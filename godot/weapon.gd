@@ -70,8 +70,11 @@ static func gain(stat: int, rate: int) -> int:
 
 
 # held_item_tick's idle frame (0x8002dde8): nothing while attack is held, the
-# pause first, then the refill -- the ring at 0x801b25d7 is not worn in the port.
-# @orig game:0x8002dde8 held_item_tick+0xb48  status:transcribed -- a label inside held_item_tick
+# pause first, then the refill. The game first changes the rate by what is on
+# the arms (0x801b25d7, 0x8002de1c): rai-jin (0x42) takes a quarter off it,
+# groundal arms (0x44) adds a half, ichrius' gloves (0x46) halve it; the port
+# takes the weapon record's +1 as it is (BACKLOG.md §12).
+# @orig game:0x8002dde8 held_item_tick+0xb48  status:partial -- a label inside held_item_tick; not the arms piece's change to the rate (0x8002de1c..0x8002de5c)
 static func refill(w: Dictionary, rec: PackedByteArray, stat: int, held: bool) -> void:
 	if held:
 		return

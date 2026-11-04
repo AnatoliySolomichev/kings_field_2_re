@@ -368,11 +368,15 @@ because no logged call ever stood in one of those cells.
 
 `0x17`, `0x18` and `0x19` each write one height into its own slot —
 `0x801e6484`, `0x801e647c`, `0x801e6480` — and nothing else in `GAME.EXE`
-writes those. The only reader is **`sync_player_pos` (`0x80028d54`)**, which
+writes those. The only reader is **`plane_depth_check` (`0x80028d54`)**, which
 every frame takes `surface + 0x640` less the player's eye (Y plus the bob at
 `0x801b2650` plus the landing crouch at `0x801b2654`) into `0x801b2638`,
 `0x801b263c` and `0x801b2640`, and when the eye has gone past one it calls
 `0x80030a6c` — which sets `player_state` to `0x11` and plays sound `0x6e`.
+It reads those six words, writes those three and calls nothing else. **Renamed**:
+this was `sync_player_pos`, "the three copies of the position move in step",
+which it does not do; kf3-enhanced's `kf_DeathPlaneCheck` sent us back to the
+code (EXTERNAL.md).
 
 So these are planes that do something to you when you are under them, and that
 is why no recording in this repository has ever hit one: nobody drowned while a
@@ -388,7 +392,7 @@ arg5 = actor[+0x1e] | ((actor[+0x28] & 0xc000) << 16)
 -- the body height in the low bits and the creature's own two bits in the top,
 landing exactly on `0x80000000` and `0x40000000`, which is what `0x18` tests.
 `player_vertical` passes a plain `0x6a4` with nothing on top. So the planes act
-on the *player* only through `sync_player_pos` and the eye height, and on a
+on the *player* only through `plane_depth_check` and the eye height, and on a
 *creature* through the mask, according to two bits in its record -- which is
 how one thing can walk on a surface another drowns in.
 
@@ -769,6 +773,13 @@ load packs or rearranges."** It is verbatim, in `FDAT.T` entry 96, and the
 search missed it because it looked for whole rows of a page while the entry
 stores a page as 64x64-pixel squares. Short samples found it: 39 of 159
 sixteen-byte pieces of those pages turned up in the one entry.
+
+**KFModTool calls it entry 84.** Its archive reader (`tfile.cpp`) folds an
+entry whose offset equals the next one's into that next one, and on our disc
+entries 84 to 95 are empty -- twelve equal offsets -- so its 84 is these
+356 352 bytes, and every number it gives `FDAT.T` from 84 on is ours less
+twelve or more (116, 117, 123 and 124 are empty too). The game asks for 96
+(`vram_stream(4, 96)`, below).
 
 Entry 96 is not a chain of blocks like its neighbours. It is **a `LoadImage`
 stream in exactly `RTIM.T`'s format** — a rect written twice, then its
@@ -1805,7 +1816,7 @@ back to `OPEN.EXE`, 3 and 4 both go to `END.EXE` with `overlay_arg` 2 and 3.
 | 16 | `render_frame` | `0x800422b8` |
 
 **The eye is `player_y + bob + crouch - 0x640`.** `camera_pose` forms it that
-way and `sync_player_pos` adds the same `0x640` back when it compares the eye
+way and `plane_depth_check` adds the same `0x640` back when it compares the eye
 with the three surface planes, so 1600 units is the eye above the feet — beside
 a body height of `0x6a4` = 1700.
 
@@ -1817,7 +1828,7 @@ Twenty-two more calls, and the shape is a PlayStation renderer exactly:
 view_pose_set          0x800357e8   the pose into player_pos_view, and its cell
 texture_scroll_step    0x800351fc   two VRAM rects moved: the water and the lava
 message_tick           0x80041f9c   the on-screen banner queue
-view_matrix_build      0x80034bf4   three game_cos/game_sin pairs into the GTE
+view_table_build       0x80034bf4   which cells are seen, off the view cone
 frame_begin_3d         0x80035630   flip the buffer, ClearOTagR on 0x2000 entries
 effect_timers_step     0x80043858   twelve byte timers at 0x801aab64
 draw_held_item         0x8003df50   the thing in the player's hands
@@ -1832,7 +1843,7 @@ resource_sweep         0x80043940
 ```
 
 The three overlays are what closes the loop on the surface planes: collision
-opcodes `0x17`, `0x18` and `0x19` place them, `sync_player_pos` measures how
+opcodes `0x17`, `0x18` and `0x19` place them, `plane_depth_check` measures how
 far the eye is under each, `player_throw` fires when it goes under, and **each
 depth has its own full-screen tint**. `0x801b2640` was named `camera_height`
 from where it is formed; it is the third of those depths.
@@ -2046,6 +2057,25 @@ cells. The tiles' vertices and their cell offsets are in world units -- the
 view matrix is unscaled, rows of 4096, in every snapshot -- so SZ is the
 distance along the view and the ranges are world units.
 
+**Which cells go this way: `view_table_build` (`0x80034bf4`).** `draw_terrain`
+hands `draw_tile` each cell's `view_table` byte, and `draw_tile` takes
+`draw_tmd_object` for a byte with 4 and `tile_prims` for the rest
+(`0x8003bd78`; the 4 is cleared when `current_draw_slot`'s `+8`, the
+primitive buffer, has come within `0x2800` of its `+4`, `0x8003bd64`).
+`view_table_build` fills the table every frame, 25x25 bytes about the eye,
+from the view cone, and has no GTE instruction among its 307: the cone's
+half-angle is `0x1b8` (38.7 degrees) widened with the pitch, about the yaw; a
+cell at d² < 5 in the cone is `0x1e`, at d² under `zone_view_byte`² in the
+cone `0x1a`, any other at d² < `0x100` 8, the rest 0 -- the four values every
+snapshot's table holds -- and a cross of five cells near the window's centre
+is `0x1e` whatever the cone. So `draw_tmd_object` draws only the cells within
+about two of the eye. **Renamed**: this was `view_matrix_build`, "three
+game_cos/game_sin pairs into the GTE", the camera's rotation for the frame; it
+builds no matrix. kf3-enhanced (`kf_BuildTileGrid`) and kf2-60fps (its
+visible-cell builder: the half-angle at `+0x8c`, its "near band of five cells"
+the d² < 5 at `+0x2b0`, its "far ring" the 256 at `+0x2f8`) had it
+(EXTERNAL.md).
+
 **In the port:** `tools/level3d.py` gives every vertex its cell's lighting-class
 near and far as TEXCOORD_1 (tiles by their own cell, objects and creatures by
 the cell they stand in), and `godot/scroll.gd` replaces every material of the
@@ -2224,7 +2254,7 @@ degrees**, and the horizontal 77.3 at 4:3. The port's camera had Godot's default
 of 75 vertical and showed more above and below than the game; it has 61.93 now,
 and a render from the `b` snapshot's pose lays the water, the wall and the herb
 on the same rows as the game's own screenshot. The eye is `player Y + EYE_HEIGHT`,
-0x640 above the feet, formed in `sync_player_pos` -- the port's 1.6 was already
+0x640 above the feet, formed in `plane_depth_check` -- the port's 1.6 was already
 that.
 
 How often a frame overruns is a question for a recording, and a cheap one:
@@ -5013,8 +5043,8 @@ code**, entry 7 of its overlay: level 0's (`0x801e89d8`), for scene 0 alone,
 puts the HP at its most and the MP 30 on, held to its most; level 1's
 (`0x801e88cc`) puts the HP at its most, for any scene. Nothing in GAME.EXE
 heals there -- the HP writers are the eaten things, the spells, the hits,
-the revive and the regeneration (`sub_80030be0`, `sub_80030c6c`, a point at
-a time). **Against the game's own code** over menu1 (`tools/ui.py
+the revive and the regeneration (`hp_add_capped`, `0x80030be0`, a point at
+a time; "What is worn, every frame"). **Against the game's own code** over menu1 (`tools/ui.py
 inn_check`): the page 4 of 4 frames, the inn run whole on scripted words
 100 of 100 runs (the answer, the words read and the gold), and the two
 levels' entry 7 run out of their overlays, laid in from the disc, 24 of 24.
@@ -6282,6 +6312,63 @@ them and no cell uses it. What the bake cannot keep is a colour
 already clamped at full light, which the darkness then dims from 1 rather
 than from above it.
 
+### What is worn, every frame: the periods, two curses and two shields
+
+`player_controller`'s last stretch (`0x80032158..0x800324cc`), after
+`held_item_tick`, is what a thing does by being held or worn. Read off the
+code on 2026-11-04, kf3-enhanced's "Hidden gear effects" and "Regeneration"
+(`game-systems.md`) laid over it; **none of it is in the port yet**
+(BACKLOG.md §12). In order:
+
+* **The weapon's two periods.** With a weapon in hand, `held_item_record`'s
+  u16 `+0x16` and `+0x18`: one HP (`hp_add_capped`, `0x80030be0`) when
+  `player_clock` (`0x801b2580`) is a multiple of the first, one MP
+  (`mp_add_capped`, `0x80030c6c`) when it is of the second; 0 is never.
+* **The earth shield** (`0x35` in `0x801b25d6`): one MP when the clock is a
+  multiple of 900 and `sky_on` is set -- and only with a weapon in hand, since
+  the branch that skips the weapon's periods (`0x80032164`) skips this too.
+* **The seven worn pieces' four periods.** For each of `0x801b25d4..da` that
+  is worn, `regen_hp` and `regen_mp` (`0x80030cbc`, `0x80030d68`) on its
+  record, through the pointers at `0x801b25b8..0x801b25d0`: `+0x14` one HP
+  gained, `+0x16` one lost, `+0x18` one MP gained, `+0x1a` one lost.
+* **The evil crescent** (weapon `0x16`): when the clock is a multiple of 150
+  and `rand() >> 12` is 0 -- one time in eight -- `paralysis_time` 200.
+* **The groundal shield** (`0x3a` in `0x801b25d6`): `sub_8003456c(10, 10, 10,
+  0xd05, 6000, 0x800)` every frame -- the background, the near and the far
+  each moved half way (`0x800` of `0x1000`) to (10, 10, 10), `0xd05` and
+  6000: a dimmer view, the darkness's colour and far ("What keeps running")
+  at half strength, with a nearer near.
+* **The evil ring** (`0x52` in either of `0x801b25d9`, `da`): when `rand() >>
+  7` is 0 -- one frame in 256 -- `poison_frames` 900.
+* then `player_clock` + 1 (`0x800324cc`).
+
+What the records on the disc carry (`tools/equip.py --regen`; FDAT 97 blocks
+1 and 2), at 15 frames a second -- 90 frames is six seconds:
+
+| Item | Kind | HP | MP |
+| --- | --- | --- | --- |
+| `0x0f` triple fang | weapon | +1 every 90 | +1 every 90 |
+| `0x10` moonlight sword | weapon | | +1 every 60 |
+| `0x11` moonlight sword | weapon | +1 every 60 | +1 every 60 |
+| `0x39` orladin's guard | shield | -1 every 240 | |
+| `0x54` ivory bracelet | ring | +1 every 90 | |
+| `0x58` globe amulet | ring | +1 every 240 | |
+| `0x5c` phantom crown | ring | | -1 every 60 |
+
+The two weapons whose gift is in the hit, the blood star (`0x1f`) and the
+silence rod (`0x20`), are `actor_take_hit`'s ("A creature takes a hit").
+
+**No set.** The four pieces kf3-enhanced calls the King of the East's --
+ryu-ga `0x08`, ryu-jin `0x37`, rai-jin `0x42`, fu-jin `0x4d` -- are never
+tested together. Of the 103 reads of the eight slots straight from their
+addresses, none compares one with `0x08` or `0x37`; rai-jin is tested alone,
+on the arms, and fu-jin alone, on the feet. Rai-jin is one of three arms
+pieces in `held_item_tick`'s refill (`0x8002de1c`): the weapon record's `+1`,
+the rate `meter_gain` divides by, three quarters with rai-jin, one and a half
+with groundal arms (`0x44`), a half with ichrius' gloves (`0x46`). Fu-jin,
+like ichrius' boots (`0x4f`), makes the meters' pause 1 frame instead of 60
+(`player_turn`, `0x800300b4`; "Casting", above).
+
 ### The 191 opcodes that share a target are not doing nothing
 
 `object_interpreter`'s table has 44 distinct targets and **two of them are not
@@ -6318,20 +6405,22 @@ line at the top of the sidebar.
 | `0x801b2502` | u16 | weapon recharge, 5000 when full | matches the "Rapid Weapon" code |
 | `0x801b2506` | u16 | magic recharge, 5000 when full | matches the "Rapid Magic" code |
 | `0x801b2534` | u32 | gold | 0 → 37 → 51; `0x8005dcc0` adds pickups to it |
-| `0x801b2538` | u16×9 | offensive rating | slash 39, blow 32, stab 9 at the start |
-| `0x801b254a` | u16×9 | defensive rating | slash 13, blow 6, stab 4 at the start |
+| `0x801b2538` | u16×8 | offensive rating | slash 39, blow 32, stab 9 at the start |
+| `0x801b254a` | u16×9 | defensive rating, the ninth the poison resistance | slash 13, blow 6, stab 4 at the start |
 
-Two corrections to the published list, both of which it had no way to notice:
+One correction to the published list, which it had no way to notice, and one
+this document made of it and took back:
 
 * **HP and MP are stored maximum first, current second.** The "Infinite HP"
   code writes both members, so it never had to tell them apart. `chest1.png`
   shows `HP 022` against 50 and 22 in RAM; `door1.png` shows `HP 050 MP 030`
   against maxima of 57 and 34.
-* the two ratings are **9-wide arrays** — slash, blow, stab, then dark, holy,
-  fire, earth, wind, water — filling `0x801b2538..0x801b2549` and
-  `0x801b254a..0x801b255b` back to back. The list names a "dark" entry on the
-  defensive side but not the offensive one, which puts every magic label it
-  gives for offence one slot low. **Settled by the game's own page**:
+* **eight offense halves and nine defense halves** -- `0x801b2538..0x801b2547`
+  and `0x801b254a..0x801b255b` -- which is what the list has. **Withdrawn**:
+  this line called both **9-wide arrays**, slash, blow, stab, then dark, holy,
+  fire, earth, wind, water, and blamed the list for naming a "dark" entry on
+  the defensive side alone, which would have put every magic label it gives
+  for offence one slot low. The list was right. **Settled by the game's own page**:
   `ui_ratings_page` (`0x80023300`), run over a snapshot's RAM with each half
   set apart (`tools/mipsrun.py`), labels the offense halves slash, blow, stab,
   holy, fire, earth, wind, water magic and the defense ones slash, blow, stab,
@@ -6420,8 +6509,10 @@ the current-level block is written from there.
 that "a level change reads no archives at all", on the strength of five
 breakpoints that caught nothing. The breakpoints were on the wrong readers:
 `level_load` uses `read_archive_entry` at `0x80019d48`, which was never among
-them. It reads entry `3n + 0` and entry `3n + 2` with the archive index 4, and
-the claim is withdrawn.
+them. It reads entries `3n + 0`, `3n + 1` and `3n + 2` with the archive index
+4 (`0x80018448`, `0x80018598`, `0x8001849c`), all three by the block's first
+byte -- the `3n + 1` read was missed here until verdite3 named it -- and the
+claim is withdrawn.
 
 Cross-level travel therefore looks like: set `0x8018fae4`, then get the loader
 invoked. *Not yet attempted* — writing the pending byte alone should do nothing
@@ -6440,7 +6531,8 @@ its arm in `object_interpreter` (`0x8004a7f8`) asks `player_in_rect` whether
 the player's cell is in it, and their y within the object's (above
 y - 0xc80, not below y + 0x800). If so, `object_trigger_args` calls
 `object_trigger(+0x3a..+0x3e, +0x40, +0x41, +0x42)`: a **level block** of five
-bytes -- the five at `0x8018fad8`, the level second, 0xff "as it is" -- and a
+bytes -- the five at `0x8018fad8`, 0xff "as it is", each a thing to load
+("What the level block's five bytes load", below) -- and a
 **shift in cells**. `object_trigger` starts a change only when none is under
 way (`0x8018fad4`) and the block is not the one in hand: the pending block at
 `0x8018fae4`, the shift at `0x8018faed`, `level_load`'s state machine at 0.
@@ -6487,6 +6579,36 @@ on as they were. The port carried only the pack, the figures, HP and MP, the
 meters, the poison and the floor until this was read; `player.gd`'s
 `carry_over` takes all sixty of the block's fields it keeps now (`CARRIED`;
 the self-test, 60 of 60 and the place).
+
+### What the level block's five bytes load
+
+`object_trigger` writes the five into the pending block (`0x8018fae4..e8`) as
+they come, `0xff` and all, and `level_load` (`0x80018358`) loads one thing for
+each that is not `0xff` and then commits each into the current block
+(`0x8018fad8..dc`) the same way (`0x800189ac` on). Read off the code on
+2026-11-04, when the two 2026 ports' readings were laid over it:
+
+| Byte | Pending | What it loads | Where |
+| --- | --- | --- | --- |
+| 0 | `pending_level` | `FDAT.T` entries 3n, 3n + 1 and 3n + 2 -- the grid, the entities and placement, the level's code -- then `apply_level_state(n)`; kept as `current_level_block` | `0x80018448`, `0x80018598`, `0x8001849c`, `0x800187f4` |
+| 1 | `0x8018fae5` | `RTMD.T` entry n, the cells' models, into `tile_models` (`read_archive_entry(5, n, ..)`); kept as `current_level`, which is why this byte read as "the level" | `0x800185f4` |
+| 2 | `0x8018fae6` | `RTIM.T` entry n, the level's textures (`vram_stream(3, n)`) | `0x8001894c` |
+| 3 | `0x8018fae7` | the sound bank, `VAB.T` entry n + 1 (`sub_80015ce0(2, n + 1, 1)`) | `0x80018b78` |
+| 4 | `0x8018fae8` | the music, `VAB.T` entry `0x222` + n % 100 (`read_archive_entry(2, ..)`), started (`sub_80015240`) when n is under 100 | `0x80018be0`, `0x80018c20` |
+
+The game's crossings carry 33 distinct blocks (`tools/crossing.py`), and all
+but two give the first three bytes one n -- level 4's `[4, 4, 4, 13, 15]`. The
+two are level 12's slots 143 and 144, at cells (47, 30..32) and (53,
+30..32): `(ff, ff, 40, ff, ff)` and `(ff, ff, 41, ff, ff)`, the textures
+alone changed, to `RTIM.T` 40 or 41, and the level, its objects and its
+creatures left as they are. kf3-enhanced reads bytes 3 and 4 the same
+(`world.md`); its "map, placement and code" for bytes 0..2 holds for byte 0
+alone.
+
+**In the port** (`godot/crossing.gd`) byte 1 is the level and any change
+loads that level's world. The other 31 blocks come out the same; level 12's
+two reload level 12 where the game swaps its textures, and nothing of bytes
+2..4 is loaded (BACKLOG.md §1).
 
 ### Identifying the loaded level (fallback)
 

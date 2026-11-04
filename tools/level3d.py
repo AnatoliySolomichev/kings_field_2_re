@@ -1428,7 +1428,7 @@ texture={{
 # and sub_8004290c sets the same -- on a 320x240 screen centred at (160, 120),
 # so the vertical field of view is 2 * atan(120 / 200) = 61.93 degrees and the
 # horizontal, at 4:3, 77.3. Godot's own 75 vertical showed more than the game
-# above and below. The eye is 1.6 up because sync_player_pos forms it as
+# above and below. The eye is 1.6 up because plane_depth_check forms it as
 # player Y + EYE_HEIGHT, 0x640.
 # A .gltf imports as a scene, so it is instanced rather than assigned to a mesh.
 # There are **no lights**: the materials are unlit and carry the game's own

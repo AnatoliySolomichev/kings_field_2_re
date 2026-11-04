@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The extra models a level places itself, and the flicker on them.
+"""The extra models a level places itself -- the flames -- and their frames.
 
     python3 tools/props.py            every level, one line each
     python3 tools/props.py 0          level 0 in full
@@ -16,9 +16,8 @@ The 16-byte record on the disc:
     +0   u16  the model, 0xffff ends the list. Bit 0x8000 picks the lit path
               -- `render_walk` adds 0x28 to `id & 0x7fff` for the model index
               -- and without it the draw is gated by `view_bits_at`
-    +2   u8   copied to the live record's +3, and it is what the flicker is
-              scaled by
-    +3   u8   copied to +4
+    +2   u8   copied to the live record's +3: how many frames
+    +3   u8   copied to +4: how many frames a frame is shown
     +4   u8   copied to +2, and `render_walk` uses it as a draw flag mask
     +5   u8   the cell's Z
     +6   u8   the cell's X
@@ -30,15 +29,26 @@ and the live record it becomes:
 
     +0    u16  the model
     +2..4 the three bytes
-    +5    u8   `rand() * record[+3] >> 15` -- rolled once at load, and
-               `render_walk` adds 0x80 to it for the brightness it draws with
+    +5    u8   the frame: `rand() * record[+3] >> 15` at load, a random
+               first one, then stepped by `render_walk`
     +8    s32  x = (cell x << 11) + the offset
     +0xc  s32  y = `collide_at_cell(x, z)` + the record's +14
     +0x10 s32  z = (cell z << 11) + the offset
 
 So a prop is placed by cell and offset like an object, but its height is
-taken from the terrain at load rather than stored, and its brightness is a
-single random roll. Torches and fires, in other words.
+taken from the terrain at load rather than stored.
+
+**`+5` is a frame, not a brightness.** This said `render_walk` drew a prop
+with `+5 + 0x80` as its brightness, rolled once. The eighth argument it hands
+`draw_model_lit` (`0x8003f304`) and `draw_model_plain` is that `+5 + 0x80`,
+and from 0x80 up the draw takes it as the TMD object to draw, `arg & 0x7f`
+-- below 0x80 it animates the model instead (`model_animate`). Then
+(`0x80041a04`) when `+4` is not 0 and `props_clock` (`0x80182964`, +1 a frame
+at `0x80041a9c`) is a multiple of it, `+5` steps, back to 0 at `+3`. Every
+one of the game's 389 props is model 40, 41 or 42, each four TMD objects,
+with `+3` 4 (352 of them) or 3 (37) and `+4` 1 or 2: a flame of three or four
+frames, cycled a frame or every other frame from a random start. kf3-enhanced
+(`graphics.md`) and kf2-60fps read the same. Not drawn in the port yet.
 
 `world_shift` moves the live positions when the world does, which is what
 says they are world-space and not per-cell.
@@ -84,7 +94,7 @@ def records(lv):
             break
         out.append((i, {"id": ident, "lit": bool(ident & LIT_BIT),
                         "model": (ident & 0x7FFF) + MODEL_BASE,
-                        "flicker": r[2], "b3": r[3], "mask": r[4],
+                        "frames": r[2], "period": r[3], "mask": r[4],
                         "cell": (r[6], r[5]),
                         "x": (r[6] << CELL) + struct.unpack_from("<h", r, 12)[0],
                         "z": (r[5] << CELL) + struct.unpack_from("<h", r, 10)[0],
@@ -106,8 +116,8 @@ def check(ram=None, level=0, out=sys.stdout):
         for name, got, want in (
                 ("id", r["id"], struct.unpack_from("<H", live, 0)[0]),
                 ("+2", r["mask"], live[2]),
-                ("+3", r["flicker"], live[3]),
-                ("+4", r["b3"], live[4]),
+                ("+3", r["frames"], live[3]),
+                ("+4", r["period"], live[4]),
                 ("x", r["x"], struct.unpack_from("<i", live, 8)[0]),
                 ("z", r["z"], struct.unpack_from("<i", live, 0x10)[0])):
             if got == want:
@@ -123,8 +133,9 @@ def check(ram=None, level=0, out=sys.stdout):
 def export(out_dir, levels=range(28)):
     doc = {"_note": "block 4 of FDAT.T entry 3n+1, unpacked by level_props_init "
                     "(0x80043a08) into level_props (0x80182968): the extra "
-                    "models a level places itself, with a brightness rolled "
-                    "once from rand() and a height taken from the terrain",
+                    "models a level places itself -- the flames, a TMD object "
+                    "a frame, `frames` of them shown `period` frames each from "
+                    "a random first -- with a height taken from the terrain",
            "model_base": MODEL_BASE, "levels": {}}
     for lv in levels:
         try:
@@ -148,7 +159,7 @@ if __name__ == "__main__":
         for i, r in records(lv):
             print(f"  {i:3d} model {r['model']:5d}{'  lit' if r['lit'] else '     '}"
                   f"  cell {r['cell']}  ({r['x']}, {r['z']})  dy {r['dy']:+6d}"
-                  f"  flicker {r['flicker']:3d} mask {r['mask']:#04x}")
+                  f"  frames {r['frames']} every {r['period']}  mask {r['mask']:#04x}")
     else:
         print(__doc__)
         check()

@@ -718,7 +718,7 @@ func _ramp(speed: int, pos: bool, neg: bool, cap: int, decay := 3) -> int:
 # The scenes' two parts of game_main's frame go round it, in the game's
 # order: object_interpreter's 0xe4 rectangles before it, cutscene_step after
 # (loot.gd scene_objects, scene_main).
-# @orig game:0x80030fcc player_controller  status:partial -- one frame: the state's arm (_frame), then the poison at its end (_poison)
+# @orig game:0x80030fcc player_controller  status:partial -- one frame: the state's arm (_frame), then the poison at its end (_poison); not the last stretch, 0x80032158..0x800324cc -- the weapon's and the armour's periods, the evil crescent and the evil ring, the groundal and earth shields, player_clock (FORMATS.md, "What is worn, every frame")
 func _tick(dir: Vector3) -> void:
 	_render_flags()
 	var lt := get_node_or_null("../Loot")

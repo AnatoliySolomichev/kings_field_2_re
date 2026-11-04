@@ -228,11 +228,11 @@
    {
     "name": "EYE_HEIGHT",
     "kind": "read",
-    "where": "game:0x8002b330 camera_pose, game:0x80028d54 sync_player_pos",
-    "evidence": "the eye above the feet. camera_pose puts the camera at player_y + bob + crouch - 0x640 (Y points down, so minus is up), and sync_player_pos adds the same 0x640 back when it compares the eye with the three surface planes.",
+    "where": "game:0x8002b330 camera_pose, game:0x80028d54 plane_depth_check",
+    "evidence": "the eye above the feet. camera_pose puts the camera at player_y + bob + crouch - 0x640 (Y points down, so minus is up), and plane_depth_check adds the same 0x640 back when it compares the eye with the three surface planes.",
     "routines": [
      "camera_pose",
-     "sync_player_pos"
+     "plane_depth_check"
     ]
    }
   ]

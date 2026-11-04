@@ -181,17 +181,17 @@ reading a row would be reading whatever follows the table.
 
   0x80049188  opcode 0x51   -- 73 objects in the game
       341 instructions in 74 blocks
-      calls object_set_present, actor_attack_player, player_in_rect, object_sound, sub_80046760, collide_query
+      calls object_set_present, actor_attack_player, player_in_rect, object_sound, object_vertex_point, collide_query
       writes current_object, points at object_type_table, writes current_object_type, points at object_op_table
 
   0x80049888  opcode 0x52   -- 21 objects in the game
       240 instructions in 51 blocks
-      calls object_sound, player_in_rect, object_set_present, sub_80046760, collide_query, actor_attack_player
+      calls object_sound, player_in_rect, object_set_present, object_vertex_point, collide_query, actor_attack_player
       writes current_object, points at object_type_table, writes current_object_type, points at object_op_table
 
   0x80048c7c  opcode 0x53   -- 24 objects in the game
       205 instructions in 55 blocks
-      calls object_sound, sub_800463bc
+      calls object_sound, object_signal
       writes current_object, points at object_type_table, writes current_object_type, points at object_op_table, reads current_level_block
 
   0x80048ecc  opcode 0x54   -- 7 objects in the game
@@ -200,7 +200,7 @@ reading a row would be reading whatever follows the table.
 
   0x80049b40  opcode 0x55   -- 2 objects in the game
       339 instructions in 66 blocks
-      calls object_sound, sub_80046760, collide_query, actor_attack_player
+      calls object_sound, object_vertex_point, collide_query, actor_attack_player
       writes current_object, points at object_type_table, writes current_object_type, points at object_op_table
 
   0x80049fcc  opcode 0x56   -- 17 objects in the game
@@ -252,7 +252,7 @@ reading a row would be reading whatever follows the table.
 
   0x8004a868  opcode 0xe1   -- 50 objects in the game
       109 instructions in 22 blocks
-      calls player_in_rect, sub_800463bc
+      calls player_in_rect, object_signal
       writes current_object, points at object_type_table, writes current_object_type, points at object_op_table, reads level_hooks
 
   0x8004a954  opcode 0xe3   -- 63 objects in the game
@@ -286,7 +286,7 @@ reading a row would be reading whatever follows the table.
 
   0x8004a5b8  opcode 0xea   -- 8 objects in the game
       95 instructions in 17 blocks
-      calls player_in_rect, grid_mark, sub_80046cb0
+      calls player_in_rect, grid_mark, world_slide
       writes current_object, points at object_type_table, writes current_object_type, points at object_op_table, reads player_pos
 
   0x8004a2e0  opcode 0xeb   -- 16 objects in the game

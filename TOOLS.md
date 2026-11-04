@@ -1422,6 +1422,17 @@ answers 0.
 python3 tools/routines.py           each routine: how many calls, and a few
 ```
 
+**`noclip.py`** asks `player_horizontal` whether an outside cheat code is for
+our disc: it walks 32 headings over `a1` until a wall stops the player, then
+five steps more with the code as it is and with `8002E4CE 1400` -- the walk
+through walls, read off a list for the Japanese release -- written over the
+refusal at `0x8002e4cc`. 4 of 4 headings that meet a wall stay put as the code
+is and walk on through with the patch (EXTERNAL.md; PLAYTEST.md, B7).
+
+```
+python3 tools/noclip.py             each heading that meets a wall, both ways
+```
+
 ### Watching the two side by side
 
 **`./emu/side.sh`** is the whole of it: the emulator under `bp29.lua`, so the
@@ -1650,6 +1661,24 @@ routine already walked, and for GAME.EXE by seeding it with every address the
 twenty-eight level overlays `jal`, since nothing inside the executable calls
 those.
 
+**What that still misses: a routine whose address is only ever built in
+registers.** A callback handed to the library in `$a0` is neither called nor
+stored as a word, so neither the walk nor the scan finds it. Seven in
+GAME.EXE, found by hand on 2026-11-04 and not in `out/rdis/game.json`:
+`0x80027ea8`, the event handler `sub_80027bb4` builds at `0x80027c1c` for
+`sub_80079580` (OpenEvent: `0xf0000003`, `0x40`, `0x1000`); `0x80071ff0`,
+libsnd's tick, given to `VSyncCallback`; `0x80061550`, `str_play`'s MDEC
+callback, which does `LoadImage` alone; and `0x800644e4`, `0x800652d4`,
+`0x80065fc0`, `0x800785fc` (`SetVideoMode`, which nothing calls). A search
+for what a routine reaches -- "does anything under `str_play` read a
+button?" -- has to add these by hand.
+
+**And one wrong annotation**: at `0x80068e5c` (`sub_80068dd8`, libsnd's
+`SsSetTickMode`) the indexed read of the jump table at `0x80013c10` is
+annotated `[0x80013d00]` -- the table plus `0x3c << 2`, the `$v0` of the
+delay slot before, which `sll $v0, $v1, 2` had replaced -- so the six-arm
+switch there is not found, and `pseudo.py` prints `goto *[0x80013d00]`.
+
 Three things it resolves that a linear disassembler cannot:
 
 * **`lui`/`%lo` pairs across basic blocks**, by constant propagation over the
@@ -1718,6 +1747,11 @@ What it is careful about, each because the obvious version is wrong:
 * **A callee-saved register is never folded**, because it survives calls and
   blocks, which is exactly where a reader loses track of where a value came
   from.
+* **Found 2026-11-04, not fixed: a block can print empty.** In `player_turn`
+  the block at `0x80030208` is a lone `sll $a1, $a1, 1` -- the magic meter's
+  rate doubled with armour `0x30` on -- and it prints as nothing, and the
+  `meter_gain()` after it with no arguments; `--check` passes it. Where a
+  block between two labels is empty, read the listing.
 * **Only the prologue's own saves are hidden.** Hiding every store of a saved
   register into the frame also hid `sw $s3, 0x10($sp)` — the fifth argument
   going into `collide_surface`, and the one thing that call needed saying
@@ -2054,7 +2088,15 @@ differently once you have killed something.
 python3 tools/equip.py              both tables, with the item names
 python3 tools/equip.py --check      against a RAM snapshot, or against the
                                     case recorded in the file
+python3 tools/equip.py --regen      the periods things gain or lose a point by
 ```
+
+`--regen` reads the weapon records' `+0x16`/`+0x18` and the armour records'
+`+0x14..+0x1a`, which `player_controller`'s last stretch takes against
+`player_clock` (FORMATS.md, "What is worn, every frame"): seven of the 114
+records carry one. The names came back with it: `item_names()` still read
+`strings.table()` as the list it once was, threw, and returned nothing, so
+this listing and `tools/weapon.py`'s printed no names for a while.
 
 `player_recalc_stats` never stores the ratings, it recomputes them, and
 `tools/equip.py` is that computation plus the two tables it reads —

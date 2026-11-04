@@ -84,7 +84,7 @@ In `game:draw_model_plain`, `game:item_consume`, `game:ui_frame`, `game:draw_til
 flag_gate masks the gate byte with 0x7f, which is why the flag array is 128 long and not 64.
 
 174 sites: 115 loaded, 22 argument, 17 mask, 11 compared with, 9 bound.
-In `open:sub_80028f70`, `open:sub_8002607c`, `game:sound_play_3d`, `game:str_play`, `game:sub_80071bb4`, `end:sub_8001c5a0`, `open:play_movie`, `open:sub_800211d0`, `game:game_main`, `game:player_controller`, `game:sub_8006a060`, `end:sub_80011d14` and 62 more.
+In `open:sub_80028f70`, `open:sub_8002607c`, `game:sound_play_3d`, `game:str_play`, `game:sub_80071bb4`, `end:sub_8001c5a0`, `open:play_movie`, `open:sub_800211d0`, `game:game_main`, `game:player_controller`, `game:sub_8006a060`, `end:end_play_movie` and 62 more.
 
 `python3 tools/consts.py 0x7f` for every site.
 
@@ -114,7 +114,7 @@ In `game:effect_tick`, `game:actor_take_hit`, `game:actor_attack_player`, `game:
 199 creature slots: the teardown at level load passes over exactly that many entries of the 0x88 table.
 
 9 sites: 9 loaded.
-In `game:ui_display_values`, `game:world_shift`, `game:level_load`, `game:render_walk`, `game:sub_80046cb0`, `game:actors_retire_marked`, `game:sub_8004d3c4`, `game:actor_table_build`.
+In `game:ui_display_values`, `game:world_shift`, `game:level_load`, `game:render_walk`, `game:world_slide`, `game:actors_retire_marked`, `game:sub_8004d3c4`, `game:actor_table_build`.
 
 `python3 tools/consts.py 0xc7` for every site.
 
@@ -163,8 +163,8 @@ In `game:effect_tick`, `game:object_interpreter`, `game:actor_animation_effects`
 
 ### `0x640` = 1600
 
-**EYE_HEIGHT** -- *read*, from `game:0x8002b330 camera_pose, game:0x80028d54 sync_player_pos`  
-the eye above the feet. camera_pose puts the camera at player_y + bob + crouch - 0x640 (Y points down, so minus is up), and sync_player_pos adds the same 0x640 back when it compares the eye with the three surface planes.
+**EYE_HEIGHT** -- *read*, from `game:0x8002b330 camera_pose, game:0x80028d54 plane_depth_check`  
+the eye above the feet. camera_pose puts the camera at player_y + bob + crouch - 0x640 (Y points down, so minus is up), and plane_depth_check adds the same 0x640 back when it compares the eye with the three surface planes.
 
 2 sites: 2 loaded.
 In `game:cast_spell`, `game:effect_tick`.
@@ -197,7 +197,7 @@ In `game:object_interpreter`, `game:actor_tick`, `game:effect_tick`, `game:effec
 The fixed point this game multiplies in: `mult` then `sra` by 12, so 0x1000 is 1.0. An object record is initialised with 0x1000 in its three scale fields (+0x2c, +0x2e, +0x30), and a TMD's scale word is the same.
 
 380 sites: 135 loaded, 127 divisor, 39 argument, 30 mask, 27 bound, 19 multiplier, 3 compared with.
-In `game:effect_spawn`, `game:player_horizontal`, `game:object_interpreter`, `game:effect_tick`, `game:RotMatrix`, `game:actor_tick`, `game:player_controller`, `game:ScaleMatrix`, `game:apply_control_scheme`, `game:view_matrix_build`, `game:sub_8003d8ec`, `game:sub_8003da10` and 107 more.
+In `game:effect_spawn`, `game:player_horizontal`, `game:object_interpreter`, `game:effect_tick`, `game:RotMatrix`, `game:actor_tick`, `game:player_controller`, `game:ScaleMatrix`, `game:apply_control_scheme`, `game:view_table_build`, `game:sub_8003d8ec`, `game:sub_8003da10` and 107 more.
 
 `python3 tools/consts.py 0x1000` for every site.
 
@@ -209,10 +209,10 @@ used sixty times in one routine is that routine's business.
 
 | number | | routines | sites | commonest roles |
 | --- | --- | --- | --- | --- |
-| `0xff` | 255 | 248 | 939 | mask 500, loaded 287, compared with 137 |
-| `0x10` | 16 | 187 | 432 | multiplier 168, mask 106, loaded 69 |
-| `0xffff` | 65535 | 165 | 393 | mask 326, loaded 44, compared with 18 |
-| `0x20` | 32 | 133 | 222 | multiplier 76, loaded 53, mask 27 |
+| `0xff` | 255 | 247 | 939 | mask 500, loaded 287, compared with 137 |
+| `0x10` | 16 | 186 | 432 | multiplier 168, mask 106, loaded 69 |
+| `0xffff` | 65535 | 164 | 393 | mask 326, loaded 44, compared with 18 |
+| `0x20` | 32 | 132 | 222 | multiplier 76, loaded 53, mask 27 |
 | `0x40` | 64 | 104 | 291 | loaded 86, divisor 81, bound 51 |
 | `0x100` | 256 | 100 | 172 | multiplier 47, mask 46, loaded 32 |
 | `0xa0` | 160 | 61 | 75 | loaded 60, argument 10, multiplier 5 |
@@ -278,7 +278,7 @@ routines is the object record's stride showing up as a field.
 
 | offset | loads | stores | routines |
 | --- | --- | --- | --- |
-| `+0x0` | 2375 | 1419 | 566 |
+| `+0x0` | 2375 | 1419 | 564 |
 | `+0x4` | 881 | 388 | 306 |
 | `+0x8` | 441 | 303 | 222 |
 | `+0xc` | 366 | 250 | 159 |

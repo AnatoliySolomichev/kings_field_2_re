@@ -46,7 +46,17 @@ finish, none of them blocking:
   two 150-byte tables are read and not used.
 * **Sound.** `OP.D`'s trailing VAB is extracted and unparsed, the title music
   is a streamed XA track inside `\OP\M2.S` that nothing decodes, and the two
-  menu sounds are ids `0x3a` and `0x5a` into that bank.
+  menu sounds are ids `0x3a` and `0x5a` into that bank. In GAME.EXE what plays
+  is read now, and none of it is in the port: `sound_play_3d`'s law of
+  distance and bearing, `sound_play`'s volume (`0x801b25db`, the menu's
+  slider) and its key-on through `0x8006dce8`, `sound_play_2d` for a sound
+  with no place (`data/symbols.json`; kf3-enhanced's `audio.md` has the same
+  law); each level's sound bank and music are its block's bytes 3 and 4,
+  `VAB.T` n + 1 and `0x222` + n % 100 (FORMATS.md, "What the level block's
+  five bytes load"); and libsnd's tick (`0x80071ff0`) runs off
+  `VSyncCallback` on our disc -- the video mode word `0x8009af94` is 0 and
+  never written, so `SsSetTickMode`'s arm for mode 1 (`0x80068e94`) takes the
+  vertical blank.
 * **The title screen's frame rate.** It gives up after `0x178` frames, and
   whether that is six seconds or twelve is OPEN.EXE's own loop, not read.
   `GAME.EXE`'s is settled: `frame_limit` holds every frame to four vertical
@@ -66,13 +76,20 @@ record names (FORMATS.md, "Walking from one level into the next";
 `tools/crossing.py`, 2 of 2 crossings bp16 recorded). The port loads the other
 level's world (`worldNN.tscn`, for each level `tools/level3d.py` has built) and
 carries the player over (`godot/crossing.gd`); the comparison follows the game
-into it. Left: what the other bytes of the block (0, 2, 3, 4) choose, the
-level_state written for the level left. The pads, opcode 0xeb, which call
-`level_load` themselves, are in (FORMATS.md, "The pads that carry the player").
+into it. Left: the level_state written for the level left, and the block's
+bytes 2..4 in the port. What each byte loads is read (FORMATS.md, "What the
+level block's five bytes load"): 0 the `FDAT.T` triple, 1 the `RTMD.T` entry,
+2 `RTIM.T`, 3 the sound bank, 4 the music. The port takes byte 1 for the
+level and loads none of 2..4, and of the game's 33 blocks only level 12's
+slots 143 and 144 tell the two apart: they change the textures alone, to
+`RTIM.T` 40 and 41, where the port reloads level 12 (PLAYTEST.md). The pads,
+opcode 0xeb, which call `level_load` themselves, are in (FORMATS.md, "The
+pads that carry the player").
 
-Still open underneath it: the per-level `FDAT.T` triples at `3n` are read by
-something we have not found, and a level change touches no archive at all, so
-the two may not be the same path.
+**Withdrawn**: "the per-level `FDAT.T` triples at `3n` are read by something
+we have not found, and a level change touches no archive at all". `level_load`
+reads all three of a level's entries, `0x80018448`, `0x80018598` and
+`0x8001849c`, by the block's byte 0 (FORMATS.md, "Crossing between levels").
 
 ## 2. The rest of the 24-byte placement record — now the blocker for objects
 
@@ -967,10 +984,32 @@ each one is also in its function's marker, as `partial` and what differs:
   the player and the timers run on; the port's load is at once.
 * **`new_character` does much more than `KFLevels.fresh`**: the gold, the
   equipment slots, the place and the spells.
-* **The movie's skip.** `godot/cutscene.gd` uses `OPEN.EXE`'s rule for
-  GAME.EXE's `str_play`, whose own pad test sits in one of its unread
-  sub-routines. And `play_movie` (`open:0x80013960`) tests START and the face
-  buttons *held*, where `opening.gd` and `cutscene.gd` wait for a new press.
+* **The movie's skip is the port's own.** GAME.EXE's `str_play` has no pad
+  test: of the 124 routines it reaches only `clear_movement_state` touches
+  `buttons`, to mask it, none calls `PadRead`, and the MDEC callback it hands
+  on (`0x80061550`, which the walk misses: TOOLS.md, "Disassembly") does
+  `LoadImage` alone -- so a movie in the game plays to its end.
+  `godot/cutscene.gd` and `crossing.gd` keep `OPEN.EXE`'s rule; and
+  `play_movie` (`open:0x80013960`) tests START and the face buttons *held*,
+  where `opening.gd` and `cutscene.gd` wait for a new press. A look in the
+  emulator settles it (PLAYTEST.md).
+* **What is worn does nothing every frame.** `player_controller`'s last
+  stretch (`0x80032158..0x800324cc`) -- the weapon's and the armour's periods
+  (seven records carry one: the triple fang, the two moonlight swords,
+  orladin's guard, the ivory bracelet, the globe amulet, the phantom crown),
+  the evil crescent's paralysis and the evil ring's poison, the groundal
+  shield's dimmer view and the earth shield's MP -- is read (FORMATS.md, "What
+  is worn, every frame"; `tools/equip.py --regen`) and not in `player.gd`.
+* **The weapon meter's rate takes no notice of the arms.** `held_item_tick`
+  changes the weapon record's `+1` by rai-jin (three quarters), groundal arms
+  (one and a half) and ichrius' gloves (a half) before `meter_gain`
+  (`0x8002de1c`); `weapon.gd refill` takes it as it is.
+* **The flames are not drawn.** `level_props`' 389 props -- models 40..42 of
+  four TMD objects each, a frame of three or four every frame or two from a
+  random first (`tools/props.py`; `render_walk`'s last loop,
+  `0x800418e4..0x80041a9c`) -- have nothing in the port.
+* **A crossing that changes only the textures reloads the level** in the
+  port: level 12's slots 143 and 144 (§1).
 * **`actor_start_anim` adds 2** to the animation while `0x80199150` is set for
   the actor at `0x80199148`; `ai.gd start_anim` does not.
 * **The effects are drawn without `render_walk`'s view test** (`+8 & 3`,

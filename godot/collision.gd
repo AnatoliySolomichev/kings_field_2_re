@@ -446,7 +446,7 @@ func _layer(i: int, ymid: int) -> int:
 #
 # What opcodes 0x17, 0x18 and 0x19 left behind on the last query, by opcode.
 # The game keeps them at 0x801e6484, 0x801e647c and 0x801e6480 and nothing but
-# sync_player_pos reads them.
+# plane_depth_check reads them.
 var surfaces := {}
 var flags := 0                       # the fifth argument's top nibble, which only 0x18 reads
 
@@ -580,7 +580,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 		elif (op == 0x17 or op == 0x18 or op == 0x19) and a.size() >= 1:
 			# The three planes that do something to you when you are under
 			# them. The game publishes each into its own slot and compares it
-			# with the eye in sync_player_pos (0x80028d54); 0x18, the water,
+			# with the eye in plane_depth_check (0x80028d54); 0x18, the water,
 			# also takes part in the mask when the caller sets the top bits of
 			# its fifth argument (`flags`): 0x80000000 makes it the floor --
 			# set, not lowered, and 0x10 no longer heard -- 0x40000000 the

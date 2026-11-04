@@ -362,7 +362,7 @@ FAR = 100000               # what the routine seeds the nearest surface with,
 
 # The three extra surfaces, at the addresses the routine leaves them at.
 # Opcodes 0x17, 0x18 and 0x19 write one each, and nothing else in the game
-# writes them. `sync_player_pos` (0x80028d54) is the only reader: each frame it
+# writes them. `plane_depth_check` (0x80028d54) is the only reader: each frame it
 # takes `surface + 0x640` less the player's eye -- Y plus the bob plus the
 # landing crouch -- into 0x801b2638, 0x801b263c and 0x801b2640, and when the
 # eye has gone past one it calls 0x80030a6c, which puts the player into state

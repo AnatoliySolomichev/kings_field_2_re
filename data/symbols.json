@@ -721,7 +721,7 @@
  "0x8003ab04": {
   "name": "draw_tmd_object",
   "kind": "code",
-  "evidence": "given a TMD object and its vertex block, draws it; the other branch at 0x80039d50 is the same call at a different level of detail"
+  "evidence": "draw_tile's near branch (0x8003bdbc): taken for a cell whose view_table byte, draw_tile's third argument, has 4 -- 0x1e alone, which view_table_build gives the cells at d^2 < 5 in the cone and its cross -- unless current_draw_slot's +8, the primitive buffer, has come within 0x2800 of its +4, when 0x8003bd64 clears the bit; tile_prims draws the rest. Given a TMD object and its vertex block, it draws it and fades each vertex itself (fog_range_set). kf3-enhanced calls it kf_DrawGroundNear"
  },
  "0x8014f164": {
   "name": "tile_models",
@@ -764,9 +764,9 @@
   "evidence": "sets the player's Y from collide_at_cell at the current X and Z; run when a level is entered"
  },
  "0x80028d54": {
-  "name": "sync_player_pos",
+  "name": "plane_depth_check",
   "kind": "code",
-  "evidence": "called at the end of player_move; the three copies of the position move in step because of this"
+  "evidence": "every frame, from player_vertical, player_move and place_player_on_terrain: the eye -- player_y + bob + crouch, with the 0x640 added back -- against the three surface planes collision opcodes 0x17, 0x18 and 0x19 leave, as surface + 0x640 less the eye, into camera_height (plane 17), depth_under_plane_18 and depth_under_plane_19, and player_throw when the eye is past one. It reads those six words and writes those three, nothing else. It was sync_player_pos, 'the three copies of the position move in step', which it does not do; kf3-enhanced's kf_DeathPlaneCheck had it (EXTERNAL.md)"
  },
  "0x80033f38": {
   "name": "collide_query",
@@ -971,7 +971,7 @@
  "0x801b2640": {
   "name": "camera_height",
   "kind": "data",
-  "evidence": "formed in sync_player_pos at 0x80028e24 as (player Y + 0x640) less the bob and the landing crouch at 0x801b2654. It is the third of the same triple: surface_plane_17 + 0x640 less the eye, and at or below zero sync_player_pos calls player_throw -- so the name is about where it is used, not about what it measures"
+  "evidence": "formed in plane_depth_check at 0x80028e24 as (player Y + 0x640) less the bob and the landing crouch at 0x801b2654. It is the third of the same triple: surface_plane_17 + 0x640 less the eye, and at or below zero plane_depth_check calls player_throw -- so the name is about where it is used, not about what it measures"
  },
  "_note_mo_wrapper": {
   "name": "MO.T entry wrapper",
@@ -1446,7 +1446,7 @@
  "0x801e647c": {
   "name": "surface_plane_18",
   "kind": "data",
-  "evidence": "written only by collision opcode 0x18 (0x80033a2c) and seeded to 100000 at tile_collision's entry; read only by sync_player_pos, which compares surface + 0x640 with the player's eye and calls 0x80030a6c when the eye is past it"
+  "evidence": "written only by collision opcode 0x18 (0x80033a2c) and seeded to 100000 at tile_collision's entry; read only by plane_depth_check, which compares surface + 0x640 with the player's eye and calls 0x80030a6c when the eye is past it"
  },
  "0x801e6480": {
   "name": "surface_plane_19",
@@ -1466,17 +1466,17 @@
  "0x80030a6c": {
   "name": "player_throw",
   "kind": "code",
-  "evidence": "sets player_state to 0x11, plays sound 0x6e and, given a pointer, copies six bytes into player_velocity; the view's pitch tilt velocity and death_frames to 0. apply_damage calls it on a killing blow with its push; sync_player_pos when the eye goes under a surface plane; player_vertical_pre and player_move on a fall of 0x5000. The port's _throw"
+  "evidence": "sets player_state to 0x11, plays sound 0x6e and, given a pointer, copies six bytes into player_velocity; the view's pitch tilt velocity and death_frames to 0. apply_damage calls it on a killing blow with its push; plane_depth_check when the eye goes under a surface plane; player_vertical_pre and player_move on a fall of 0x5000. The port's _throw"
  },
  "0x801b2638": {
   "name": "depth_under_plane_18",
   "kind": "data",
-  "evidence": "sync_player_pos: surface_plane_18 + 0x640 less the eye. Below -1000 it calls player_throw"
+  "evidence": "plane_depth_check: surface_plane_18 + 0x640 less the eye. Below -1000 it calls player_throw"
  },
  "0x801b263c": {
   "name": "depth_under_plane_19",
   "kind": "data",
-  "evidence": "sync_player_pos: surface_plane_19 + 0x640 less the eye. At or below zero it calls player_throw"
+  "evidence": "plane_depth_check: surface_plane_19 + 0x640 less the eye. At or below zero it calls player_throw"
  },
  "0x80026fe4": {
   "name": "frame_begin",
@@ -1611,7 +1611,7 @@
  "0x8002b330": {
   "name": "camera_pose",
   "kind": "code",
-  "evidence": "(pos_out, ang_out): writes the eye -- player X, player_y + bob + crouch - 0x640, player Z -- and the three view angles from 0x801b2608/0x260a/0x260c. So 0x640 is the eye above the feet, and sync_player_pos adds the same 0x640 back when it compares the eye with the three surface planes"
+  "evidence": "(pos_out, ang_out): writes the eye -- player X, player_y + bob + crouch - 0x640, player Z -- and the three view angles from 0x801b2608/0x260a/0x260c. So 0x640 is the eye above the feet, and plane_depth_check adds the same 0x640 back when it compares the eye with the three surface planes"
  },
  "0x800156bc": {
   "name": "audio_listener_set",
@@ -1621,7 +1621,7 @@
  "0x80015410": {
   "name": "sound_play_3d",
   "kind": "code",
-  "evidence": "(kind, position, ..., radius, range): takes the distance from the listener mirror through game_isqrt, drops the cue when it is past the range, and scales the volume by what is left. The low twelve bits of the first argument are a bearing and 0x8000 is a flag"
+  "evidence": "(sound, position, unused, far, fade, note): the distance d from the listener at 0x801b0a10/14/18 -- the offsets >> 3, game_isqrt, << 3. Nothing at or past far, nor when g = ((fade - d) << 7) / fade is not above 0; g held to 127. Both ears g + (127 - g) / 4, or with 0x8000 in the sound g + 32 + (127 - g) / 2 held to 127; the bearing, vec_angle less the yaw at 0x801b0a24, lowers one ear by level * sin * (127 - g) >> 7; then sound_play(sound & 0xfff, left, right, note). The low twelve bits are the sound, which sound_play keeps & 0x3ff -- not a bearing, as this said -- and the third argument is never read. sound_cue_at passes far 0x5000 and fade 0x4800. kf3-enhanced (audio.md) has the same law"
  },
  "0x8005bc50": {
   "name": "effect_driver",
@@ -1674,9 +1674,9 @@
   "evidence": "a state machine on 0x801aeaf7 over the byte sequence at 0x801aeaed indexed by 0x801aeaf5, drawing through 0x800277c0 -- the on-screen banner queue, with 0x19 taking its own path"
  },
  "0x80034bf4": {
-  "name": "view_matrix_build",
+  "name": "view_table_build",
   "kind": "code",
-  "evidence": "three game_cos/game_sin pairs on the view angles at 0x801aec5c, folded by octant, into the scratchpad at 0x1f800118 and 0x801aec6c..0x78. The camera's rotation matrix for the frame"
+  "evidence": "which cells are seen: it fills view_table, 25x25 bytes about the eye, from the view cone -- in the scratchpad at 0x1f800120, then block_copy -- and has no GTE instruction among its 307. The cone's half-angle is 0x1b8 (38.7 degrees) widened with the pitch (0x801aec5c, folded by octant) about the yaw 0x801aec5e + 0x400. A cell with d^2 < 5 in the cone is 0x1e; d^2 < zone_view_byte^2 in the cone 0x1a (the square scaled by cos(half-angle / 2) from a half-angle of 0x258 up); any other with d^2 < 0x100 8; the rest 0. A cross of five cells near the window's centre is 0x1e whatever the cone, and a second cross of five is cleared unless player_state is 0x11. Then the window's origin into 0x801aec6c..0x78 and 0x1f800118/0x11c, and 0x800345f4 or 0x800348f4 by the yaw's half. It was view_matrix_build, the camera's rotation, which it does not build; kf3-enhanced's kf_BuildTileGrid and kf2-60fps's visible-cell builder had it (EXTERNAL.md)"
  },
  "0x80035630": {
   "name": "frame_begin_3d",
@@ -2061,7 +2061,7 @@
  "0x80015790": {
   "name": "sound_play",
   "kind": "code",
-  "evidence": "sound_play_3d and ui_sound both call it; reads the equipment byte 0x801b25db and takes (cue, a, b, c)"
+  "evidence": "(sound, left, right, note): nothing for 0xff, nor while the sound effects' volume 0x801b25db -- menu_sound's first slider, 0..0x80 -- is 0. sound & 0x3ff picks a 10-byte record at 0x801b0fec (-1 for none) and through it the bank; both levels are scaled by that volume >> 7, the note gets the record's +6 and is held to 0..0x7f; then the first voice sub_800661b4 reports free is keyed on through 0x8006dce8. sound_play_3d, sound_play_2d and ui_sound call it. Read before as an equipment byte, which 0x801b25db is not"
  },
  "0x8007910c": {
   "name": "VSync",
@@ -2206,12 +2206,12 @@
  "0x80043a08": {
   "name": "level_props_init",
   "kind": "code",
-  "evidence": "level_load hands it block 4 of FDAT entry 3n+1, 2048 bytes: it unpacks 128 records of 16 into 128 of 24 at level_props, turning a cell and an offset into a world position, taking the height from collide_at_cell plus the record’s +14, and rolling the brightness once as rand() * record[+3] >> 15"
+  "evidence": "level_load hands it block 4 of FDAT entry 3n+1, 2048 bytes: it unpacks 128 records of 16 into 128 of 24 at level_props, turning a cell and an offset into a world position, taking the height from collide_at_cell plus the record’s +14, and a random first frame, rand() * record[+3] >> 15 into +5, of the +3 frames"
  },
  "0x80182968": {
   "name": "level_props",
   "kind": "data",
-  "evidence": "128 records of 24 bytes, the extra models a level places itself. render_walk walks them every frame and draws each with draw_model_lit, model index (id & 0x7fff) + 0x28 and brightness record[+5] + 0x80; world_shift moves their positions with the world. 389 of them across the game, 54 of 54 fields checked against a RAM snapshot"
+  "evidence": "128 records of 24 bytes, the extra models a level places itself -- the flames. render_walk walks them every frame: model (id & 0x7fff) + 0x28, drawn by draw_model_lit when id has 0x8000, or by draw_model_plain when view_bits_at agrees with +2, with +5 + 0x80 as the eighth argument -- which from 0x80 up picks the TMD object (arg & 0x7f) to draw -- so +5 is the frame; then, when +4 is not 0 and props_clock is a multiple of it, +5 steps, back to 0 at +3 (0x80041a04). All 389 across the game are models 40..42, four TMD objects each, with +3 4 or 3 and +4 1 or 2 (tools/props.py). It was read as a brightness rolled once, which it is not. world_shift moves their positions with the world; 54 of 54 fields checked against a RAM snapshot"
  },
  "0x801ba6fc": {
   "name": "level_map_rects",
@@ -2256,7 +2256,7 @@
  "0x801aec84": {
   "name": "view_table",
   "kind": "data",
-  "evidence": "25x25 bytes centred on the camera, one per cell; the snapshots hold 0, 8, 26 and 30 in it. Bit 2 (value 2) is what a placed object's +0 selects"
+  "evidence": "25x25 bytes centred on the camera, one per cell, filled every frame by view_table_build: 0x1e (30) the near cells in the cone, 0x1a (26) the cone to zone_view_byte, 8 the rest within 16 cells, 0 beyond -- the four values the snapshots hold. draw_tile takes draw_tmd_object for a byte with 4, tile_prims for the rest. Bit 2 (value 2) is what a placed object's +0 selects"
  },
  "0x80018c60": {
   "name": "vram_stream",
@@ -2396,7 +2396,7 @@
  "0x801aeae9": {
   "name": "zone_view_byte",
   "kind": "data",
-  "evidence": "written beside sky_on by the class-0xe3 zones, from their +0x3a (13, 12 or 9 across the game; game_main starts it at 13); view_matrix_build reads it at 0x80034de0 and 0x80034e04"
+  "evidence": "written beside sky_on by the class-0xe3 zones, from their +0x3a (13, 12 or 9 across the game; game_main starts it at 13); view_table_build reads it at 0x80034de0 and 0x80034e04: the cone's reach, a cell in the cone at d^2 under its square"
  },
  "0x80081c20": {
   "name": "compass_models",
@@ -3387,5 +3387,40 @@
   "name": "player_in_scene",
   "kind": "code",
   "evidence": "(n): player_state 8 and the scene: state 7's last frame, the player held while cutscene_step plays the movie"
+ },
+ "0x8001576c": {
+  "name": "sound_play_2d",
+  "kind": "code",
+  "evidence": "(sound, volume): sound_play(sound, volume, volume, 0) -- a sound with no place, both ears alike. spell_begin, held_item_tick, landing_sound, player_throw, render_walk, effect_spawn and sound_key_fits call it. kf3-enhanced's kf_PlaySound2D"
+ },
+ "0x80182964": {
+  "name": "props_clock",
+  "kind": "data",
+  "evidence": "render_walk's last store (0x80041a9c): +1 a frame. A prop steps its frame when this is a multiple of its +4"
+ },
+ "0x80030be0": {
+  "name": "hp_add_capped",
+  "kind": "code",
+  "evidence": "(delta): player_hp += delta, held to player_hp_max, and at 0 or below 0 with player_throw(0). regen_hp's writer, and player_controller's; kf3-enhanced's kf_AddHp"
+ },
+ "0x80030c6c": {
+  "name": "mp_add_capped",
+  "kind": "code",
+  "evidence": "(delta): player_mp += delta, held to 0..player_mp_max. regen_mp's writer, and player_controller's for the weapon's period and the earth shield"
+ },
+ "0x80030cbc": {
+  "name": "regen_hp",
+  "kind": "code",
+  "evidence": "(record): +1 HP (hp_add_capped) when player_clock is a multiple of the record's u16 +0x14, -1 when of +0x16, 0 never. player_controller calls it for each of the seven armour slots that is worn (0x80032270..0x800323d8), with the armour record pointers at 0x801b25b8..0x801b25d0"
+ },
+ "0x80030d68": {
+  "name": "regen_mp",
+  "kind": "code",
+  "evidence": "(record): the same for the MP (mp_add_capped): +1 when player_clock is a multiple of +0x18, -1 when of +0x1a"
+ },
+ "0x801b2580": {
+  "name": "player_clock",
+  "kind": "data",
+  "evidence": "+1 at the end of every player_controller (0x800324cc), and written by place_player_on_terrain (0x8002b774): the frame number the weapon's and the armour's periods, the evil crescent's 150 and the earth shield's 900 are taken against"
  }
 }

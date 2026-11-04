@@ -15,8 +15,10 @@ player's y above y - 0xc80 and not below y + 0x800). If so, at
 
     object_trigger(+0x3a, +0x3b, +0x3c, +0x3d, +0x3e, +0x40, +0x41, +0x42)
 
-The first five are a level block -- the five bytes at `0x8018fad8`, the level
-itself second, 0xff meaning "as it is" -- and `object_trigger` (`0x80017c78`)
+The first five are a level block -- the five bytes at `0x8018fad8`, 0xff
+meaning "as it is": the FDAT.T triple, the RTMD.T and RTIM.T entries, the
+sound bank and the music (FORMATS.md, "What the level block's five bytes
+load"); the port takes the second for the level -- and `object_trigger` (`0x80017c78`)
 starts a change only when nothing is changing already and the block is not the
 one in hand: the pending block at `0x8018fae4`, the flag `0x8018fad4` set,
 `level_load`'s state machine (`0x80018358`) started at 0. The last three are a

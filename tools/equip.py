@@ -6,6 +6,8 @@
     python3 tools/equip.py --check      the disc and the formula against a
                                         RAM snapshot
     python3 tools/equip.py --godot      write them out for the port
+    python3 tools/equip.py --regen      the periods a held or worn thing
+                                        gains or loses a point by
 
 `player_recalc_stats` (`0x80029500`) is the routine, and it is called from
 twelve places -- `award_exp`, `player_take_hit`, `player_action`, equipping
@@ -370,15 +372,42 @@ ITEM_ROW = 10              # the string table's row for item 0 -- tools/strings.
 
 
 def item_names():
-    """item id -> name, out of the plain-text table at 0x8007f530."""
+    """item id -> name, out of the plain-text table at 0x8007f530.
+
+    `strings.table()` keeps the item rows apart now, by id; reading it as
+    the old list of rows threw, and the `except` turned that into no names
+    at all -- this listing and `tools/weapon.py`'s printed none for a while.
+    """
     try:
         import strings
-        rows = strings.table()
-        return {n: rows[ITEM_ROW + n].strip()
-                for n in range(len(rows) - ITEM_ROW)
-                if rows[ITEM_ROW + n].strip()}
+        rows = strings.table()["item"]
+        return {n: name.strip() for n, name in rows.items() if name.strip()}
     except Exception:
         return {}
+
+
+# What player_controller's last stretch takes off the records every frame
+# (0x80032158..0x800324cc): one point when player_clock (0x801b2580) is a
+# multiple of the period, 0 for never. The weapon's two through
+# held_item_record, the armour's four through regen_hp and regen_mp
+# (0x80030cbc, 0x80030d68) for each of the seven slots worn.
+WEAPON_PERIODS = ((0x16, "HP+"), (0x18, "MP+"))
+ARMOUR_PERIODS = ((0x14, "HP+"), (0x16, "HP-"), (0x18, "MP+"), (0x1A, "MP-"))
+
+
+def regen(weapons=None, armour=None):
+    """[(item id, {"HP+": period, ...})] for every record with a period."""
+    if weapons is None:
+        weapons, armour = tables()
+    out = []
+    for first, recs, fields in ((0, weapons, WEAPON_PERIODS),
+                                (ARMOUR_FIRST, armour, ARMOUR_PERIODS)):
+        for i, r in enumerate(recs):
+            p = {what: struct.unpack_from("<H", r, at)[0] for at, what in fields}
+            p = {k: v for k, v in p.items() if v}
+            if p:
+                out.append((first + i, p))
+    return out
 
 
 def check(ram_path):
@@ -490,6 +519,13 @@ if __name__ == "__main__":
         sys.exit(0 if check(ram) else 1)
     elif arg == "--godot":
         print(export("godot"))
+    elif arg == "--regen":
+        names = item_names()
+        rows = regen()
+        for i, p in rows:
+            what = "  ".join(f"{k} every {v}" for k, v in p.items())
+            print(f"  {i:#04x} {names.get(i, ''):<20s} {what}")
+        print(f"{len(rows)} of the records carry a period")
     else:
         weapons, armour = tables()
         names = item_names()

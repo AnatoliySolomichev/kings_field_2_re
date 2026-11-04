@@ -109,7 +109,7 @@ func _process(dt: float) -> void:
 # The arm over the level's crossings, in slot order: the first the player
 # stands in whose block is not the one in hand -- {trigger, block} -- or {}.
 # @orig game:0x8004a7f8 object_interpreter+0x37e8  status:verified -- opcode 0xe0's arm, through object_trigger_args; tools/crossing.py fires on the two frames bp16 crossed on and nowhere else
-# @orig game:0x80017c78 object_trigger  status:partial -- a change starts when nothing is under way and the block is not the one in hand; not the level_state written for the level left, the story flag, or the map's marks
+# @orig game:0x80017c78 object_trigger  status:partial -- a change starts when nothing is under way and the block is not the one in hand; not the level_state written for the level left, the story flag, or the map's marks. The port takes the block's byte 1 for the level and loads none of bytes 2..4 (RTIM.T, the sound bank, the music: FORMATS.md, "What the level block's five bytes load"), so level 12's slots 143 and 144, which change the textures alone, reload level 12
 static func fire(ts: Array, p: Vector3i, current: Array) -> Dictionary:
 	for t in ts:
 		if not KFObjects.player_in_rect(p.x, p.z, int(t["cx"]), int(t["cz"]),
@@ -261,7 +261,7 @@ func _movie(n: int, then: String) -> void:
 	movie.play()
 
 
-# @port engine -- the movie to its end, or skipped
+# @port engine -- the movie to its end, or skipped: the skip is the port's own, GAME.EXE's str_play reads no button (BACKLOG.md §12)
 func _movie_tick() -> void:
 	KFPad.poll()
 	var skip := KFPad.hit_mask(KFPad.START | KFPad.TRIANGLE | KFPad.SQUARE

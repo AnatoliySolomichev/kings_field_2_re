@@ -28,7 +28,7 @@ extends Node
 #
 # and render_frame is seventeen more:
 #
-#    view_pose_set, texture_scroll_step, message_tick, view_matrix_build,
+#    view_pose_set, texture_scroll_step, message_tick, view_table_build,
 #    frame_begin_3d, effect_timers_step, draw_held_item, 0x80016a98,
 #    draw_model_cell_lit, 0x80041e68, 0x80041d9c, draw_terrain, render_walk,
 #    overlay_plane_18, overlay_plane_19, overlay_plane_17, 0x8003d568,
@@ -213,7 +213,7 @@ static func summary() -> String:
 
 # The eye, as camera_pose builds it (0x8002b330): the player's X and Z, and
 # Y + bob + crouch - EYE_HEIGHT. Y points down, so minus is up.
-const EYE_HEIGHT := 0x640            # 0x8002b370; 1600, and sync_player_pos adds it back
+const EYE_HEIGHT := 0x640            # 0x8002b370; 1600, and plane_depth_check adds it back
 
 
 # @orig game:0x8002b330 camera_pose  status:partial -- the eye; the three view angles are player.gd's _view
