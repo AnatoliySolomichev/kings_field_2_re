@@ -1433,6 +1433,24 @@ is and walk on through with the patch (EXTERNAL.md; PLAYTEST.md, B7).
 python3 tools/noclip.py             each heading that meets a wall, both ways
 ```
 
+**`worn.py`** is what a thing does by being held or worn, every frame:
+`player_controller`'s last stretch (`0x80032158..0x800324d0`) as a model, and
+`--check` runs the game's own stretch from a snapshot's RAM with a case laid
+in -- the weapon, the seven worn bytes, the clock, HP and MP, `sky_on`, the
+timers, the LCG's seed, the pointers made by the game's own `equip_armour` --
+`rand`, `sub_8003456c` and `player_throw` stood in for: 4200 of 4200 runs over
+the 21 snapshots, fields, calls, draws and all of RAM but the stack; and the
+snapshots' own record pointers against `equip_weapon`'s and `equip_armour`'s
+rule, 167 of 167. A seed that makes the first `rand` small (`seed_for`, the
+LCG run back a step) is laid in three times in ten, so the evil ring's one
+frame in 256 comes up. `export` writes `worncheck.json` for the self-test
+(`what is worn:`).
+
+```
+python3 tools/worn.py               the records with a period
+python3 tools/worn.py --check       the model against the game's own stretch
+```
+
 ### Watching the two side by side
 
 **`./emu/side.sh`** is the whole of it: the emulator under `bp29.lua`, so the
@@ -2094,7 +2112,9 @@ python3 tools/equip.py --regen      the periods things gain or lose a point by
 `--regen` reads the weapon records' `+0x16`/`+0x18` and the armour records'
 `+0x14..+0x1a`, which `player_controller`'s last stretch takes against
 `player_clock` (FORMATS.md, "What is worn, every frame"): seven of the 114
-records carry one. The names came back with it: `item_names()` still read
+records carry one, and `--godot` writes the armour's four as `periods` for
+`godot/equip.gd` (`tools/worn.py` has the stretch). The names came back with
+it: `item_names()` still read
 `strings.table()` as the list it once was, threw, and returned nothing, so
 this listing and `tools/weapon.py`'s printed no names for a while.
 

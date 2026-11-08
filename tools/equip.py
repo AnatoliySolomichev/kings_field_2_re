@@ -505,6 +505,9 @@ def export(out_dir):
             "weapons": [weapon_values(r) for r in weapons],
             "armour": [armour_values(r) for r in armour],
             "resist": [struct.unpack_from("<H", r, RESIST_AT)[0] for r in armour],
+            # regen_hp's and regen_mp's +0x14, +0x16, +0x18, +0x1a (tools/worn.py)
+            "periods": [[struct.unpack_from("<H", r, at)[0] for at, _ in ARMOUR_PERIODS]
+                        for r in armour],
             "recorded": RECORDED, "recalc": recalc_cases()}
     path = os.path.join(out_dir, "equip.json")
     with open(path, "w") as fh:

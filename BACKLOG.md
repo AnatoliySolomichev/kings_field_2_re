@@ -993,13 +993,14 @@ each one is also in its function's marker, as `partial` and what differs:
   `play_movie` (`open:0x80013960`) tests START and the face buttons *held*,
   where `opening.gd` and `cutscene.gd` wait for a new press. A look in the
   emulator settles it (PLAYTEST.md).
-* **What is worn does nothing every frame.** `player_controller`'s last
-  stretch (`0x80032158..0x800324cc`) -- the weapon's and the armour's periods
-  (seven records carry one: the triple fang, the two moonlight swords,
-  orladin's guard, the ivory bracelet, the globe amulet, the phantom crown),
-  the evil crescent's paralysis and the evil ring's poison, the groundal
-  shield's dimmer view and the earth shield's MP -- is read (FORMATS.md, "What
-  is worn, every frame"; `tools/equip.py --regen`) and not in `player.gd`.
+* **`player_controller`'s end runs in another order.** The game's is the
+  poison, the timers, the view, `held_item_tick`, then what is worn
+  (`0x80031e78..0x800324cc`); `player.gd _tick` runs the view and
+  `held_item_tick` (`_weapon`) inside `_frame`, before the poison. So on the
+  frame a timer's end runs `player_recalc_stats`, the game's `held_item_tick`
+  -- whose refill reads the effective stat and `weapon_may_cast` the working
+  skills too -- sees the new values and the port's the old ones, a frame
+  early. What is worn (`_worn`) is in the game's place, after the timers.
 * **The weapon meter's rate takes no notice of the arms.** `held_item_tick`
   changes the weapon record's `+1` by rai-jin (three quarters), groundal arms
   (one and a half) and ichrius' gloves (a half) before `meter_gain`

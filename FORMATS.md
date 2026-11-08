@@ -6315,10 +6315,13 @@ than from above it.
 ### What is worn, every frame: the periods, two curses and two shields
 
 `player_controller`'s last stretch (`0x80032158..0x800324cc`), after
-`held_item_tick`, is what a thing does by being held or worn. Read off the
-code on 2026-11-04, kf3-enhanced's "Hidden gear effects" and "Regeneration"
-(`game-systems.md`) laid over it; **none of it is in the port yet**
-(BACKLOG.md §12). In order:
+`held_item_tick`, is what a thing does by being held or worn. It runs whatever
+the player's state -- nothing earlier in the routine branches past it, and
+its one `jr $ra` comes after -- so a dying player's regeneration still runs
+(the dying arm holds the HP at 0 the next frame). Read off the code on
+2026-11-04, kf3-enhanced's "Hidden gear effects" and "Regeneration"
+(`game-systems.md`) laid over it; in the port since 2026-11-08
+(`player.gd worn_tick`, below). In order:
 
 * **The weapon's two periods.** With a weapon in hand, `held_item_record`'s
   u16 `+0x16` and `+0x18`: one HP (`hp_add_capped`, `0x80030be0`) when
@@ -6341,6 +6344,38 @@ code on 2026-11-04, kf3-enhanced's "Hidden gear effects" and "Regeneration"
 * **The evil ring** (`0x52` in either of `0x801b25d9`, `da`): when `rand() >>
   7` is 0 -- one frame in 256 -- `poison_frames` 900.
 * then `player_clock` + 1 (`0x800324cc`).
+
+**The clock is the frames since the level was entered.**
+`place_player_on_terrain` zeroes it (`0x8002b774`) and nothing else writes it.
+In the snapshots it runs from 372 to 16 903, and the five taken on menu
+screens of one session (`equip1..4`, `menu1`) all hold 551: it stands while a
+menu is up, as `player_controller` does. `hp_add_capped` (`0x80030be0`) is the
+HP, a u16, plus the delta: at 0 or under, 0 and `player_throw(0)`; over
+`player_hp_max`, the most. `mp_add_capped` (`0x80030c6c`) is the same without
+the throw, so orladin's guard can kill a player at 1 HP and the phantom crown
+only empties the MP. The pointers it reads are `equip_weapon`'s
+(`held_item_record = weapon_table + 68 * id`, `0x8002bee4`) and
+`equip_armour`'s (`0x801b25b8 + 4k` for the worn byte `0x801b25d4 + k`:
+`0x801e6078 + 32 * id`, 0 for nothing): 167 of 167 in the snapshots. `rand`
+is drawn only where a curse is: the crescent's once on every 150th frame, the
+ring's every frame.
+
+**Against the game's own code** (`tools/worn.py --check`): over every
+snapshot, 200 cases each -- the weapon, every slot (the specials among them,
+or any armour id), the clock on and off the periods and at the top of a u32,
+HP and MP at 0, 1, their most and over it, `sky_on`, the two timers and the
+LCG's seed, the pointers made by the game's own `equip_armour` -- the stretch
+run from `0x80032158` to `0x800324d0`: **4200 of 4200 runs**, the fields, the
+calls (`player_throw`, `sub_8003456c` and their arguments) in order, the draws
+and all of RAM but the stack. Among them 398 HP gained, 140 lost, 28 throws,
+509 blends, 30 paralyses, 212 poisonings, 47 of the earth shield's MP. Five
+wrong models it was tried with -- the earth shield without a weapon, the
+ring's poison missing, the slots taken backwards, the clock read after its
++1, no throw at 0 -- fail on 10 to 1247 of the 4200. In the port,
+`player.gd worn_tick` copies it, `_worn` runs it at the end of `_tick` and
+hands the groundal shield's blend to the world's shader (`scroll.gd
+set_worn`, between the light's and an effect's, in the game's order); the
+self-test holds the copy to the model on 210 of 210 frames.
 
 What the records on the disc carry (`tools/equip.py --regen`; FDAT 97 blocks
 1 and 2), at 15 frames a second -- 90 frames is six seconds:

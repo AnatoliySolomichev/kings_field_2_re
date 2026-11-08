@@ -266,6 +266,10 @@ var damage_k := 0x1000
 # half -- 0 for a new character) goes the player's way.
 var poison := 0
 var resist := 0
+# player_clock (0x801b2580): the frames since the level was entered --
+# place_player_on_terrain zeroes it, player_controller's last instruction adds
+# one -- which what is worn takes its periods against (worn_tick).
+var clock := 0
 # The rest of what a hit can leave (player_take_hit, tools/status.py): the
 # curse, the darkness and the light, each a level and a timer the status ramp
 # runs (0x801b255e/0x801b2560, 0x801b2562/0x801b2564, 0x801b2570/0x801b2572);
@@ -718,7 +722,7 @@ func _ramp(speed: int, pos: bool, neg: bool, cap: int, decay := 3) -> int:
 # The scenes' two parts of game_main's frame go round it, in the game's
 # order: object_interpreter's 0xe4 rectangles before it, cutscene_step after
 # (loot.gd scene_objects, scene_main).
-# @orig game:0x80030fcc player_controller  status:partial -- one frame: the state's arm (_frame), then the poison at its end (_poison); not the last stretch, 0x80032158..0x800324cc -- the weapon's and the armour's periods, the evil crescent and the evil ring, the groundal and earth shields, player_clock (FORMATS.md, "What is worn, every frame")
+# @orig game:0x80030fcc player_controller  status:partial -- one frame: the state's arm (_frame), then at its end the poison (_poison), the timers (_timers) and what is held or worn (_worn); the view and held_item_tick, which the game runs between the timers and _worn, are _frame's
 func _tick(dir: Vector3) -> void:
 	_render_flags()
 	var lt := get_node_or_null("../Loot")
@@ -727,6 +731,7 @@ func _tick(dir: Vector3) -> void:
 	_frame(dir)
 	_poison()
 	_timers()
+	_worn()
 	if lt and lt.has_method("scene_main"):
 		lt.scene_main()             # after a fade this frame began too, as the game's blocking one
 
@@ -748,6 +753,133 @@ func _poison() -> void:
 		if hp == 0:
 			_throw(null)
 	poison -= 1
+
+
+# --- what is held or worn, every frame -----------------------------------------
+
+const EARTH_SHIELD := 0x35           # 0x801b25d6: an MP every 900 frames under the sky
+const GROUNDAL_SHIELD := 0x3A        # 0x801b25d6: the view dimmed every frame
+const EVIL_CRESCENT := 0x16          # in hand: paralysis, 1 in 8 every 150 frames
+const EVIL_RING := 0x52              # 0x801b25d9 or da: poison, 1 frame in 256
+# sub_8003456c's arguments for the groundal shield (0x80032450): the
+# background, near and far half way to (10, 10, 10), 0xd05 and 6000
+const GROUNDAL_BLEND := [10, 10, 10, 0xD05, 0x1770, 0x800]
+
+
+# hp_add_capped (0x80030be0): the HP plus `d`; at 0 or under, 0 and
+# player_throw(0) -- a ["throw"] in `calls`; over the most, the most.
+# @orig game:0x80030be0 hp_add_capped  status:verified -- through worn_tick, tools/worn.py: 4200 of 4200 runs of the game's own; the self-test this to it
+static func hp_add_capped(st: Dictionary, d: int, calls: Array) -> void:
+	var v := int(st["hp"]) + d
+	if v <= 0:
+		st["hp"] = 0
+		calls.append(["throw", 0])
+	elif int(st["hp_max"]) < v:
+		st["hp"] = int(st["hp_max"])
+	else:
+		st["hp"] = v
+
+
+# mp_add_capped (0x80030c6c): the same for the MP, with no throw.
+# @orig game:0x80030c6c mp_add_capped  status:verified -- through worn_tick, tools/worn.py: 4200 of 4200 runs of the game's own; the self-test this to it
+static func mp_add_capped(st: Dictionary, d: int) -> void:
+	var v := int(st["mp"]) + d
+	if v <= 0:
+		st["mp"] = 0
+	elif int(st["mp_max"]) < v:
+		st["mp"] = int(st["mp_max"])
+	else:
+		st["mp"] = v
+
+
+# player_controller's last stretch (0x80032158), after held_item_tick and
+# whatever the state: with a weapon in hand, one HP when `clock` is a multiple
+# of its record's +0x16 and one MP of +0x18, and the earth shield's MP every
+# 900 frames while sky_on; then for each of the seven worn pieces regen_hp and
+# regen_mp on its record's four periods (`periods`, KFEquip's: HP gained,
+# lost, MP gained, lost); the evil crescent's paralysis (a draw only on the
+# 150th frame), the groundal shield's blend (["blend", r, g, b, near, far,
+# k] in `calls`), the evil ring's poison (a draw every frame); the clock + 1.
+# `st` holds "clock", "weapon", "worn", "hp", "hp_max", "mp", "mp_max",
+# "sky", "paralysis" and "poison"; `weapons` the 68-byte records; `rnd` rand.
+# @orig game:0x80032158 player_controller+0x118c  status:verified -- tools/worn.py: 4200 of 4200 runs of the game's own over 21 snapshots, the fields, the calls in order, the draws and all of RAM but the stack; the self-test this to it
+# @orig game:0x80030cbc regen_hp  status:verified -- the armour's +0x14 and +0x16, as worn_tick's loop
+# @orig game:0x80030d68 regen_mp  status:verified -- the armour's +0x18 and +0x1a, as worn_tick's loop
+static func worn_tick(st: Dictionary, weapons: Array, periods: Array, rnd: Callable,
+		calls: Array) -> void:
+	var clock_now := int(st["clock"])
+	var worn_now: Array = st["worn"]
+	var weapon := int(st["weapon"])
+	if weapon != NO_WEAPON and weapon < weapons.size():
+		var rec: PackedByteArray = weapons[weapon]
+		if _period(clock_now, KFWeapon.u16(rec, 0x16)):
+			hp_add_capped(st, 1, calls)
+		if _period(clock_now, KFWeapon.u16(rec, 0x18)):
+			mp_add_capped(st, 1)
+		if int(worn_now[2]) == EARTH_SHIELD and int(st["sky"]) != 0 and clock_now % 900 == 0:
+			mp_add_capped(st, 1)
+	for k in 7:
+		var id := int(worn_now[k])
+		if id == KFEquip.NONE or id - KFEquip.ARMOUR_FIRST >= periods.size():
+			continue
+		var p: Array = periods[id - KFEquip.ARMOUR_FIRST]
+		if _period(clock_now, int(p[0])):
+			hp_add_capped(st, 1, calls)
+		if _period(clock_now, int(p[1])):
+			hp_add_capped(st, -1, calls)
+		if _period(clock_now, int(p[2])):
+			mp_add_capped(st, 1)
+		if _period(clock_now, int(p[3])):
+			mp_add_capped(st, -1)
+	if weapon == EVIL_CRESCENT and clock_now % 150 == 0:
+		if int(rnd.call()) >> 12 == 0:
+			st["paralysis"] = 200
+	if int(worn_now[2]) == GROUNDAL_SHIELD:
+		calls.append(["blend"] + GROUNDAL_BLEND)
+	if int(worn_now[5]) == EVIL_RING or int(worn_now[6]) == EVIL_RING:
+		if int(rnd.call()) >> 7 == 0:
+			st["poison"] = 0x384
+	st["clock"] = (clock_now + 1) & 0xFFFFFFFF
+
+
+# @port helper -- divu and mfhi: the clock a multiple of the period, 0 never
+static func _period(c: int, period: int) -> bool:
+	return period != 0 and c % period == 0
+
+
+# worn_tick on the player, at the controller's end: what it leaves in the
+# HP, MP, the paralysis and the poison; a throw at 0 HP; the groundal
+# shield's blend to the world's shader, [] when it is not worn. F3's test,
+# the port's, keeps the HP it would take, as it does the poison's.
+# @port helper -- worn_tick on the player, the shader and the throw
+func _worn() -> void:
+	var sky := get_node_or_null("../Sky")
+	var st := {"clock": clock, "weapon": weapon_id, "worn": worn, "hp": hp,
+		"hp_max": hp_max, "mp": mp, "mp_max": int(character.get("mp_max", 30)),
+		"sky": 1 if sky == null or bool(sky.get("on")) else 0,
+		"paralysis": int(caps["paralysis"]), "poison": poison}
+	var calls := []
+	worn_tick(st, KFWeapon.records, equip.periods, _rand, calls)
+	clock = int(st["clock"])
+	mp = int(st["mp"])
+	caps["paralysis"] = int(st["paralysis"])
+	poison = int(st["poison"])
+	var blend := []
+	var thrown := false
+	for c in calls:
+		if str(c[0]) == "blend":
+			blend = [int(c[4]), int(c[5]), int(c[6]), [int(c[1]), int(c[2]), int(c[3])]]
+		elif str(c[0]) == "throw":
+			thrown = true
+	if KFGame.test and int(st["hp"]) < hp:     # F3's test: nothing taken
+		thrown = false
+	else:
+		hp = int(st["hp"])
+	if thrown:
+		_throw(null)
+	var sc := get_node_or_null("../Scroll")
+	if sc and sc.has_method("set_worn"):
+		sc.call("set_worn", blend)
 
 
 # --- casting -------------------------------------------------------------------
@@ -2913,12 +3045,13 @@ func view_pitch_now() -> int:
 	return (pitch + int(tilt[0]) + int(scene_tilt[0]) + dip) & 0xFFF
 
 
-# place_player_on_terrain (0x8002b760): the height collide_at_cell finds at
-# the player's x and z on the layer 0x801b2644 names (5 the upper, 0 the
-# lower), spawn_anywhere, the vertical state, its speed and the player's
-# state 0, clear_movement_state.
-# @orig game:0x8002b760 place_player_on_terrain  status:transcribed -- not 0x801b2580, nor grid_mark of the player's cells (the port keeps no player in the grid)
+# place_player_on_terrain (0x8002b760): player_clock 0, the height
+# collide_at_cell finds at the player's x and z on the layer 0x801b2644 names
+# (5 the upper, 0 the lower), spawn_anywhere, the vertical state, its speed
+# and the player's state 0, clear_movement_state.
+# @orig game:0x8002b760 place_player_on_terrain  status:transcribed -- not grid_mark of the player's cells (the port keeps no player in the grid)
 func place_on_terrain() -> void:
+	clock = 0                       # 0x8002b774
 	gy = coll.at_cell(2 if layer != 0 else 1, gx, gz)
 	var an := get_node_or_null("../Actors")
 	if an:

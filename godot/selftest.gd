@@ -425,6 +425,9 @@ func _init() -> void:
 	if not _casting():
 		quit(1)
 		return
+	if not _worn():
+		quit(1)
+		return
 	if not _attacks():
 		quit(1)
 		return
@@ -1552,6 +1555,66 @@ func _casting() -> bool:
 	if first != "":
 		print("  first difference: " + first)
 	return ok == n
+
+
+# What is held or worn, every frame: player.gd's worn_tick against
+# tools/worn.py's (whose model the game's own holds, 4200 of 4200) over the
+# snapshots -- the fields after, the calls and the draws, rand standing in as
+# the values the model drew.
+func _worn() -> bool:
+	if not FileAccess.file_exists("res://worncheck.json"):
+		print("what is worn: no cases to check against")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://worncheck.json"))
+	KFWeapon.load_from()
+	var eq := KFEquip.new()
+	eq.load_tables()
+	var script = load("res://player.gd")
+	var ok := 0
+	var n := 0
+	var first := ""
+	for r in d["rows"]:
+		var st: Dictionary = _ints(r["before"])
+		var draws: Array = _ints(r["rands"])
+		var drawn := [0]
+		var rnd := func() -> int:
+			var i: int = drawn[0]
+			drawn[0] = i + 1
+			return int(draws[i]) if i < draws.size() else 0
+		var calls := []
+		script.worn_tick(st, KFWeapon.records, eq.periods, rnd, calls)
+		var want: Dictionary = _ints(r["after"])
+		var same: bool = str(_ints(calls)) == str(_ints(r["calls"])) \
+			and int(drawn[0]) == draws.size()
+		for k in want:
+			if str(st[k]) != str(want[k]):
+				same = false
+		n += 1
+		if same:
+			ok += 1
+		elif first == "":
+			first = "godot %s %s %d draws, python %s %s %d" % [str(st), str(calls),
+				int(drawn[0]), str(want), str(r["calls"]), draws.size()]
+	# and the wrapper on a player, once: a moonlight sword (0x11) in hand, the
+	# ivory bracelet (0x54) and the evil ring (0x52) worn, on frame 5400 -- a
+	# multiple of the sword's 60 and the bracelet's 90 -- two HP and an MP
+	var pl = script.new()
+	pl.equip.load_tables()
+	pl.weapon_id = 0x11
+	pl.worn = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x54, 0x52]
+	pl.hp = 10
+	pl.hp_max = 50
+	pl.mp = 5
+	pl.character = {"mp_max": 30}
+	pl.clock = 5400
+	pl._worn()
+	var wrapped: bool = pl.hp == 12 and pl.mp == 6 and pl.clock == 5401 \
+		and (pl.poison == 0 or pl.poison == 0x384)
+	pl.free()
+	print("what is worn: %d of %d frames of player_controller's last stretch as tools/worn.py runs it (whose model the game's own holds); the player's wrapper %s" % [ok, n, "alike" if wrapped else "NOT alike"])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == n and wrapped
 
 
 # player_action's attacking arms, player.gd's attack_action against

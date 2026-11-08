@@ -74,6 +74,11 @@ uniform bool scrolls = false;
 uniform bool cued = true;
 uniform float dark_k = -1.0;
 uniform float light_k = -1.0;
+uniform bool worn_on = false;
+uniform float worn_near = 0.0;
+uniform float worn_far = 0.0;
+uniform float worn_k = 0.0;
+uniform vec3 worn_rgb = vec3(0.0);
 uniform bool pulse_on = false;
 uniform float pulse_near = 0.0;
 uniform float pulse_far = 0.0;
@@ -88,6 +93,7 @@ void vertex() {
 	if (b0 < 255.0) {
 		if (dark_k >= 0.0) { bk += floor((vec3(%.1f) - bk) * dark_k / 4096.0); }
 		if (light_k >= 0.0) { bk += floor((vec3(%.1f, %.1f, %.1f) - bk) * light_k / 4096.0); }
+		if (worn_on) { bk += floor((worn_rgb - bk) * worn_k / 4096.0); }
 		if (pulse_on) { bk += floor((pulse_rgb - bk) * pulse_k / 4096.0); }
 	}
 	shift = (bk - vec3(b0)) * 16.0 / 4096.0;
@@ -101,6 +107,12 @@ void vertex() {
 	}
 	if (light_k >= 0.0) {
 		farz += floor((%.1f - farz) * light_k / 4096.0);
+		if (farz < nearz + 4096.0) { nearz = farz - 4096.0; }
+	}
+	if (worn_on) {
+		nearz += floor((worn_near - nearz) * worn_k / 4096.0);
+		if (farz - 4096.0 < nearz) { farz = nearz + 4096.0; }
+		farz += floor((worn_far - farz) * worn_k / 4096.0);
 		if (farz < nearz + 4096.0) { nearz = farz - 4096.0; }
 	}
 	if (pulse_on) {
@@ -130,6 +142,7 @@ var mats: Array[ShaderMaterial] = []
 var every: Array[ShaderMaterial] = []   # all of them, for the F2 switch
 var cued := true
 var lights := [-1, -1]
+var worn_blend := []
 var pulse := []
 var clock := 0.0
 
@@ -206,6 +219,25 @@ func set_lights(dark_k: int, light_k: int) -> void:
 	for s in every:
 		s.set_shader_parameter("dark_k", float(dark_k))
 		s.set_shader_parameter("light_k", float(light_k))
+
+
+# What is worn's lighting this frame -- the groundal shield's, [near, far, k,
+# rgb], or [] for none: blended after the darkness and the light and before
+# an effect's, as player_controller's last stretch (0x80032450) runs after
+# sub_80030e14 and before effect_driver.
+# @orig game:0x8003456c sub_8003456c  status:transcribed -- the groundal shield's call: the near, the far and the background colour per vertex, as sub_80034394 moves the record's
+func set_worn(p: Array) -> void:
+	if p == worn_blend:
+		return
+	worn_blend = p
+	for s in every:
+		s.set_shader_parameter("worn_on", not p.is_empty())
+		if not p.is_empty():
+			s.set_shader_parameter("worn_near", float(p[0]))
+			s.set_shader_parameter("worn_far", float(p[1]))
+			s.set_shader_parameter("worn_k", float(p[2]))
+			s.set_shader_parameter("worn_rgb", Vector3(float(p[3][0]), float(p[3][1]),
+				float(p[3][2])))
 
 
 # An effect's lighting this frame -- earth heal's, antidote's, blessings' --

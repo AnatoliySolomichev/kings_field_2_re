@@ -63,6 +63,10 @@ const RINGS := [
 var weapons: Array = []     # id -> its eight offense values
 var armour: Array = []      # (id - 34) -> its eight defense values
 var resists: Array = []     # (id - 34) -> its +8, the ninth defense half
+# (id - 34) -> its +0x14, +0x16, +0x18, +0x1a: the frames between one HP
+# gained, one lost, one MP gained, one lost (regen_hp and regen_mp; player.gd
+# worn_tick), 0 for never
+var periods: Array = []
 
 
 # @port data -- reads equip.json, the two tables tools/equip.py cuts out of FDAT entry 97
@@ -75,6 +79,7 @@ func load_tables(path := "res://equip.json") -> bool:
 	weapons = d.get("weapons", [])
 	armour = d.get("armour", [])
 	resists = d.get("resist", [])
+	periods = d.get("periods", [])
 	return true
 
 

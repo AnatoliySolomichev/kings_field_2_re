@@ -285,6 +285,9 @@ def main(quick=False, only_check=False):
     steps.append((["tools/magic.py", "--whole"],
         "player_action and player_turn whole, against the game's own",
         ["player_action's table", "player_action whole", "player_turn whole", "first difference"]))
+    steps.append((["tools/worn.py", "--check"],
+        "what is held or worn, against the game's own last stretch of player_controller",
+        ["record pointers", "the stretch against", "of them:", "first difference"]))
     steps.append((["tools/hit.py", "--check"],
         "a creature's hit, against the game's own actor_take_hit",
         ["actor_take_hit, against", "first difference"]))
