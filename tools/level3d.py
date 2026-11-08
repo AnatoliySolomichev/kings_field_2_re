@@ -151,6 +151,19 @@ def shade(normal, llm, lcm, bk):
     return out
 
 
+def shade_opaque(normal, llm, lcm, bk):
+    """shade() for a model drawn by Godot's own material rather than the
+    world's shader (godot/scroll.gd): the effects, the props, the thing in
+    hand. Their vertex colour's alpha is not the class's background byte but
+    1 -- a material that is not the world's takes the vertex alpha as
+    opacity, and the background byte (0.5 for class 0, 0.12 for the flames'
+    class 54) made every semi-transparent part of them half or an eighth as
+    strong, the flames all but gone. On the PlayStation what blends is the
+    texel's STP bit at the page's rate, which the texture's own alpha
+    carries (rtim.page4)."""
+    return shade(normal, llm, lcm, bk)[:3] + [1.0]
+
+
 _grids = {}
 
 
@@ -684,7 +697,7 @@ def build_effects_gltf(lv, out="out/godot"):
             continue
         groups = {}
         emit_object(objs, lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
-                    lambda raw: shade(raw, llm, lcm, bk), groups,
+                    lambda raw: shade_opaque(raw, llm, lcm, bk), groups,
                     fog=fog_of(look, 0))
         prims = []
         for key, (pos, nrm, uv, col, fogs) in groups.items():
@@ -734,7 +747,7 @@ def build_props_gltf(lv, out="out/godot"):
                     pr.tpage = (pr.tpage & ~0x60) | (PROP_RATE << 5)
             groups = {}
             emit_object([obj], lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
-                        lambda raw: shade(raw, llm, lcm, bk), groups,
+                        lambda raw: shade_opaque(raw, llm, lcm, bk), groups,
                         fog=fog_of(look, PROP_CLASS))
             prims = []
             for key, (pos, nrm, uv, col, fogs) in groups.items():
@@ -776,7 +789,7 @@ def build_held_gltf(lv, out="out/godot", weapons=HELD_WEAPONS):
                 for k in range(nobj)]
         groups = {}
         emit_object(objs, lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
-                    lambda raw: shade(raw, llm, lcm, bk), groups,
+                    lambda raw: shade_opaque(raw, llm, lcm, bk), groups,
                     fog=fog_of(look, 0))
         prims = []
         for key, (pos, nrm, uv, col, fogs) in groups.items():

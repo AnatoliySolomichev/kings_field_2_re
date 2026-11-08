@@ -1,3 +1,4 @@
+class_name KFProps
 extends Node3D
 # The flames: the extra models a level places itself (tools/props.py).
 #
@@ -54,7 +55,7 @@ func _ready() -> void:
 			if n is Node3D and str(n.name).begins_with("p"):
 				templates[str(n.name)] = n
 				(n as Node3D).visible = false
-				_additive(n)
+				blend_modes(n)
 	for r in d.get("levels", {}).get(str(lv), []):
 		var rec := init_record(r, coll as KFCollision, randi() & 0x7FFF)
 		var holder := Node3D.new()
@@ -134,17 +135,26 @@ func _draw_all() -> void:
 			(h.get_child(k) as Node3D).visible = k == f
 
 
-# The GPU's rate 1: what tools/level3d.py names "_add" is added to what is
-# behind, and writes no depth -- the PlayStation has none, and a flame's two
-# sheets, 16 units apart, both add where they overlap.
+# The GPU's rates, for a model drawn by Godot's own materials rather than the
+# world's shader (the props, the effects, the thing in hand): what
+# tools/level3d.py names "_add" (rates 1 and 3) is added to what is behind,
+# "_sub" (rate 2) taken from it, and neither writes depth -- the PlayStation
+# has none, and a flame's two sheets, 16 units apart, both add where they
+# overlap. A semi texel's share is the texture's alpha (rtim.page4).
 # @port engine -- the semi-transparency rate as a Godot blend mode
-func _additive(n: Node) -> void:
+static func blend_modes(n: Node) -> void:
 	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
 		var mi := n as MeshInstance3D
 		for i in mi.mesh.get_surface_count():
 			var m = mi.mesh.surface_get_material(i)
-			if m is BaseMaterial3D and m.resource_name.ends_with("_add"):
-				(m as BaseMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-				(m as BaseMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			if not (m is BaseMaterial3D):
+				continue
+			var bm := m as BaseMaterial3D
+			if bm.resource_name.ends_with("_add"):
+				bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+				bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			elif bm.resource_name.ends_with("_sub"):
+				bm.blend_mode = BaseMaterial3D.BLEND_MODE_SUB
+				bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for c in n.get_children():
-		_additive(c)
+		blend_modes(c)

@@ -34,6 +34,7 @@ func _ready() -> void:
 			models.remove_child(nd)
 			add_child(nd)
 			nd.visible = false
+			KFProps.blend_modes(nd)        # the rates, as the GPU blends them
 			nodes[w] = nd
 
 

@@ -2245,6 +2245,26 @@ added. What it leaves out: the view test, since the port has no `view_table`
 hide only what depth hides -- and the lit path's matrix, class and rate, which
 no prop on the disc takes.
 
+**How bright: the GTE's answer, and a bug of the port's that hid it.** The
+flame's quads are lit (TMD flag 0: the light is worked out), flat, textured,
+semi. `model_prims_semi` lights each with `NCDS` (`0x80038194`), the colour
+register loaded from `0x1f800064`, which `draw_model_plain` fills from `$gp +
+0xcc` (`0x8009c2e0`): `0x808080` in GAME.EXE and in every snapshot, so the
+texel is multiplied by the light over 4096. Class 54's light along the view
+axis and its colours give (2764, 2113, 1747) of 4096: the texel times 0.67,
+0.52, 0.43, added -- the yellow texel `0x83fe` on a wall of (7, 7, 5) in five
+bits comes to (216, 184, 40), the yellow-orange of the emulator's flames. The
+port's first build drew them at an eighth of that, near invisible: the bake
+puts the class's background byte in the vertex colour's alpha for the world's
+shader, which no other material reads -- but Godot's own materials, which the
+props, the effects and the thing in hand are drawn with, take it as opacity,
+30/255 for class 54 (0.5 for class 0, the effects' and the hand's). Those three
+are baked with an alpha of 1 now (`level3d.shade_opaque`), their "_add" and
+"_sub" materials set to add and subtract (`KFProps.blend_modes`), and a yellow
+texel on the same wall comes out (215, 191, 37) through Godot's linear blend.
+A player who compared the two side by side on 2026-11-08 saw the port's
+flames faint and see-through and the emulator's bright.
+
 ### The compass: a model drawn flat
 
 The ball with the N in the top-right corner is `model_table[0]` -- `FDAT.T`

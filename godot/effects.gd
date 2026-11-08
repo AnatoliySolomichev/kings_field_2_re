@@ -149,6 +149,7 @@ func _ready() -> void:
 			if n is Node3D and str(n.name).begins_with("m"):
 				templates[str(n.name).substr(1).to_int()] = n
 				(n as Node3D).visible = false
+				KFProps.blend_modes(n)       # the rates, as the GPU blends them
 
 
 # @port data -- fxrecords.json: spell_table's records, by kind
