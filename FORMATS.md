@@ -2187,6 +2187,64 @@ under the rate's blend, scaled with the window's height; HP, MP and the meters
 are the player's, which follow the game's while comparing (`live.txt` fields
 14 to 17).
 
+### The flames: what a level places itself, turned to the eye
+
+Every level's `FDAT.T` entry `3n + 1` has, as its block 4, 128 records of 16
+bytes that `level_load` hands `level_props_init` (`0x80043a08`): it unpacks
+them into 128 of 24 at `level_props` (`0x80182968`) -- the cell and offset
+made a world position, the height `collide_at_cell` finds there on the layer
+`+2` names (1 the lower, 2 the upper) with the record's `+14` added, and a
+random first frame, `rand() * +3 >> 15` (`tools/props.py` has the layout).
+A slot whose id is `0xffff` is skipped and the walk goes on; on the disc every
+level's empty slots are at the end, none in between. There are 389 across the
+game, all models 40, 41 or 42 of the resident bank, all drawn the plain way.
+
+`render_walk`'s last loop (`0x800418e4..0x80041aa0`) draws them every frame.
+A prop whose id has `0x8000` goes to `draw_model_lit` against a static
+identity matrix (`0x8007e4c4`), class `0x3c`, flags 7; any other asks
+`view_bits_at` and, when the view byte has a bit of its `+2`, goes to
+`draw_model_plain` against **`hand_matrix`** (`0x801aec0c`) -- which
+`view_pose_set` makes `rot_matrix_x` of the view's pitch alone -- with the
+angles zero, the frame + 0x80 as the TMD object to draw, class `0x36` by
+`0x1000` and flags 5. Drawn against the pitch without the yaw, the model
+**stands upright and faces the eye's yaw** wherever the eye is. Each of the
+three models is four objects, a frame each: two quads in one plane 16 units
+apart, facing -z, 512 by 640, 768 by 960 and 1024 by 1280 units, the four
+64-pixel frames of one strip on page `0x19`. Then, drawn or not, when `+4` is
+not 0 and `props_clock` (`0x80182964`) is a multiple of it -- `div`, so the
+clock is signed -- the frame steps, back to 0 at `+3`; after the loop the
+clock goes on by one. `sub_80035394` zeroes the clock as the game starts
+(`0x800355f0`), not at each level.
+
+Class `0x36` by `0x1000` is wholly class 54: a light along the view axis, a
+colour (800, 600, 500) and the warm background (30, 25, 20), and a near and
+far of 64268 -- past 32000, where `draw_tmd_object` takes no depth cue at all.
+It is past the 48 records the darkness and the light blend (`sub_80034394`),
+so a flame shows at full strength at any distance and in any darkness. Flags
+5 send every primitive to `model_prims_semi` at rate 1, the texel added to
+what is behind it, and the fifteen colours of each of the four CLUTs (`0x7f13`
+to `0x7fd3`) carry the STP bit in every level's VRAM, 112 of 112, colour 0
+clear: a flame is pure added light.
+
+**Against the game's own loop** (`tools/props.py walk_check`): over every
+snapshot, ten cases each -- a level's own table laid in at random frames, now
+and then a frame past its count, a lit id, a period of 0 or 3, and a clock at
+0, 1, 2, 3, at random, at `0x7fffffff` and past it -- the stretch run with
+`draw_model_lit`, `draw_model_plain` and `view_bits_at` stood in for: **210
+of 210 runs**, the calls with their nine stack words, the frames, the clock
+and all of RAM but the stack. The clock taken unsigned fails 7 of them, a
+frame that steps only when drawn 169, a draw of the frame already stepped 165.
+In the port since 2026-11-08: `godot/props.gd` lays the table out as
+`level_props_init` does -- the heights by the port's own `collide_at_cell`,
+**9 of 9** of level 0's as the game's own left them in `a1`'s table -- runs
+the loop at 15 a second (the self-test: 40 of 40 runs, 960 frames, against the
+model) and shows each prop's frame turned to the camera's yaw, from
+`propsNN.gltf`, which `tools/level3d.py` bakes by class 54 with every primitive
+added. What it leaves out: the view test, since the port has no `view_table`
+-- a flame the game would leave out of its view window is drawn, and the walls
+hide only what depth hides -- and the lit path's matrix, class and rate, which
+no prop on the disc takes.
+
 ### The compass: a model drawn flat
 
 The ball with the N in the top-right corner is `model_table[0]` -- `FDAT.T`

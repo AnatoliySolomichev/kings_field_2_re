@@ -699,6 +699,56 @@ def build_effects_gltf(lv, out="out/godot"):
     return path
 
 
+PROP_MODELS = (0x28, 0x29, 0x2A)  # every prop on the disc is one of these
+PROP_CLASS = 0x36                 # render_walk's plain draw: blended wholly to class 54
+PROP_RATE = 1                     # its flags 5: semi-transparent, rate 1 -- adding
+
+
+def build_props_gltf(lv, out="out/godot"):
+    """The flames' models, one node per TMD object -- a frame each --
+    `pMMM_K`, for godot/props.gd. render_walk draws a prop that is not lit
+    with draw_model_plain, its eighth argument the frame + 0x80 (the object
+    to draw), the light class it is blended to 0x36 by 0x1000 -- wholly
+    class 54, which no darkness reaches and whose near and far (64268) put
+    it past the depth cue -- and the flags 5: every primitive
+    semi-transparent at rate 1, the texel added to what is behind it
+    (tools/props.py). So the primitives are forced semi here at that rate,
+    and lit by class 54. A lit prop (id bit 0x8000: class 0x3c, rate 3) is
+    not built; none on the disc is lit."""
+    import modelbank
+    vram = object_vram(lv)
+    look = lighting.table()
+    llm, lcm, bk = light_class(look, PROP_CLASS, 0)
+    g = gltf.Gltf()
+    mats, items = {}, []
+    for m in PROP_MODELS:
+        try:
+            _flags, objs = modelbank.load(m)
+        except Exception as e:
+            print(f"prop model {m}: {e}")
+            continue
+        for k, obj in enumerate(objs):
+            for pr in obj.prims:            # model_prims_semi: all of it, at rate 1
+                pr.mode |= 2
+                if pr.tex:
+                    pr.tpage = (pr.tpage & ~0x60) | (PROP_RATE << 5)
+            groups = {}
+            emit_object([obj], lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
+                        lambda raw: shade(raw, llm, lcm, bk), groups,
+                        fog=fog_of(look, PROP_CLASS))
+            prims = []
+            for key, (pos, nrm, uv, col, fogs) in groups.items():
+                pr = g.primitive(pos, nrm, uv, col, fogs)
+                pr["material"] = material_for(g, mats, out, lv, key, vram)
+                prims.append(pr)
+            if prims:
+                items.append((f"p{m:03d}_{k}", prims, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
+    os.makedirs(out, exist_ok=True)
+    path, _n = g.write_nodes(f"{out}/props{lv:02d}.gltf", items)
+    print(f"prop models: {len(items)} frames -> {path}")
+    return path
+
+
 HELD_WEAPONS = range(0x22)        # the weapons, items 0..33; equip_weapon installs any
 
 
@@ -1460,6 +1510,8 @@ SCENE = """[gd_scene load_steps={load_steps} format=3]
 [ext_resource type="Script" path="res://info.gd" id="29"]
 [ext_resource type="Script" path="res://menu.gd" id="30"]
 [ext_resource type="Script" path="res://crossing.gd" id="31"]
+[ext_resource type="PackedScene" path="res://props{lv:02d}.gltf" id="32"]
+[ext_resource type="Script" path="res://props.gd" id="33"]
 {gallery_res}
 
 [sub_resource type="Environment" id="Env"]
@@ -1505,6 +1557,12 @@ visible = false
 
 [node name="Effects" type="Node3D" parent="."]
 script = ExtResource("23")
+
+[node name="PropModels" parent="." instance=ExtResource("32")]
+visible = false
+
+[node name="Props" type="Node3D" parent="."]
+script = ExtResource("33")
 
 [node name="Doors" type="Node" parent="."]
 script = ExtResource("18")
@@ -1725,7 +1783,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                        f'instance=ExtResource("{100 + i}")]'
                        for i in range(len(pieces)))
     scene = SCENE.format(lv=lv, px=px, py=py, pz=pz, gallery_res=res,
-                         gallery_nodes=nodes, load_steps=24 + len(pieces))
+                         gallery_nodes=nodes, load_steps=26 + len(pieces))
     # world.tscn is the level built last, which the project is named for;
     # worldNN.tscn stays for each level built, for a crossing to load
     open(f"{out}/world.tscn", "w").write(scene)
@@ -1744,7 +1802,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  "loot.gd", "messages.gd", "document.gd", "talk.gd", "info.gd", "menu.gd",
                  "crossing.gd", "card.gd", "levelstate.gd", "loadscreen.gd", "useitem.gd",
                  "levelin.gd", "triggers.gd", "ticks.gd", "lake.gd", "ending.gd", "deaths.gd", "scenes.gd",
-                 "teleports.gd", "levers.gd", "traps.gd", "warps.gd"):
+                 "teleports.gd", "levers.gd", "traps.gd", "warps.gd", "props.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening
@@ -1906,6 +1964,7 @@ def project(lv, out="out/godot", start=(57, 4)):
     try:
         import props
         props.export(out)
+        props.export_check(out)
     except Exception as e:                       # no disc, no props
         print(f"props skipped: {e}")
     try:
@@ -2043,7 +2102,7 @@ def verify(out="out/godot"):
                             "fences:",
                             "creature run:",
                             "levels:", "use_item:", "warp_to:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "the ending:", "angles:",
-                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "FAIL", "  first",
+                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "FAIL", "  first",
                             "  level case", "  angle (", "  script level",
                             "  hit ")):
             print("   " + line.strip())
@@ -2066,6 +2125,7 @@ if __name__ == "__main__":
         build_objects_gltf(lv)
         build_actors_gltf(lv)
         build_effects_gltf(lv)
+        build_props_gltf(lv)
         build_held_gltf(lv)
         build_collision_gltf(lv)
         build_sky_gltf(lv)

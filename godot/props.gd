@@ -1,0 +1,150 @@
+extends Node3D
+# The flames: the extra models a level places itself (tools/props.py).
+#
+# level_load hands level_props_init (0x80043a08) block 4 of FDAT entry 3n+1:
+# 128 records unpacked into level_props (0x80182968), each a cell and an
+# offset made a world position, the height collide_at_cell finds there on the
+# layer +2 names with the record's +14 added, and a random first frame of its
+# +3. render_walk walks them every frame (0x800418e4): a prop that is not lit
+# is drawn by draw_model_plain while view_bits_at agrees with +2, the frame +
+# 0x80 as the TMD object to draw -- model 40, 41 or 42, four objects each, a
+# flame of three or four frames -- against hand_matrix, which view_pose_set
+# makes the view's pitch alone, so the flame turns to the eye's yaw and stands
+# upright; then the frame steps when props_clock is a multiple of +4, back to
+# 0 at +3, and props_clock goes on by one. The draw blends the model's light
+# wholly to class 54 and adds it to what is behind (flags 5); class 54 is past
+# the 48 the darkness and the light blend and its near and far put it past
+# the depth cue, so a flame shows at full strength however far and however
+# dark. tools/level3d.py bakes the models so (props.gltf).
+#
+# What is not here: the view test (the port has no view_table; the walls hide
+# what they hide by depth, and a flame the game would leave out past its 25 by
+# 25 cells is drawn), and the lit path (id bit 0x8000: an identity matrix,
+# class 0x3c, rate 3) -- none on the disc is lit.
+#
+# @exe game
+
+const TICK_HZ := 15.0
+const LIT_BIT := 0x8000
+const MODEL_BASE := 0x28
+
+var table := []        # the live records, as level_props_init leaves them
+var holders := []      # one node a prop, its frames' nodes under it
+var drawn := []        # the frame each prop was drawn at, the last frame
+var clock := 0         # props_clock (0x80182964)
+var acc := 0.0
+var camera: Node3D
+
+
+# @port data -- reads props.json and the PropModels templates, and lays the level's props out
+func _ready() -> void:
+	camera = get_node_or_null("../Player/Camera")
+	var player := get_node_or_null("../Player")
+	var lv: int = int(player.call("_level")) if player and player.has_method("_level") else 0
+	var coll = player.get("coll") if player else null
+	if not FileAccess.file_exists("res://props.json"):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://props.json"))
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	var templates := {}
+	var models := get_node_or_null("../PropModels")
+	if models:
+		for n in models.get_children():
+			if n is Node3D and str(n.name).begins_with("p"):
+				templates[str(n.name)] = n
+				(n as Node3D).visible = false
+				_additive(n)
+	for r in d.get("levels", {}).get(str(lv), []):
+		var rec := init_record(r, coll as KFCollision, randi() & 0x7FFF)
+		var holder := Node3D.new()
+		holder.position = Vector3(float(rec["x"]) / 1000.0, -float(rec["y"]) / 1000.0,
+			-float(rec["z"]) / 1000.0)
+		add_child(holder)
+		var model := (int(rec["id"]) & 0x7FFF) + MODEL_BASE
+		for k in 4:
+			var tn: Node3D = templates.get("p%03d_%d" % [model, k])
+			var made: Node3D = (tn.duplicate() as Node3D) if tn else Node3D.new()
+			made.visible = false
+			made.transform = Transform3D.IDENTITY
+			holder.add_child(made)
+		table.append(rec)
+		holders.append(holder)
+		drawn.append(int(rec["frame"]))
+	_draw_all()
+
+
+# level_props_init's unpack of one record: the place, the height
+# collide_at_cell finds on the layer +2 names and the record's +14, and the
+# first frame, `rnd` * +3 >> 15 -- rand(), here Godot's.
+# @orig game:0x80043a08 level_props_init  status:verified -- tools/props.py check, 54 of 54 fields against RAM; the heights 9 of 9 against a1's own table (the self-test); the first frame drawn from Godot's randi, not the BIOS's rand
+static func init_record(r: Dictionary, coll: KFCollision, rnd: int) -> Dictionary:
+	var mask := int(r["mask"])
+	var x := int(r["x"])
+	var z := int(r["z"])
+	var y := int(r["dy"])
+	if coll != null:
+		y += coll.at_cell(mask, x, z)
+	return {"id": int(r["id"]), "mask": mask, "frames": int(r["frames"]),
+		"period": int(r["period"]), "frame": (rnd * int(r["frames"])) >> 15,
+		"x": x, "y": y, "z": z}
+
+
+# render_walk's last loop, a frame: each prop drawn at its frame -- into
+# `shown` -- then stepped when the clock is a multiple of its +4 (div, so the
+# clock signed), back to 0 at +3; the clock after.
+# @orig game:0x800418e4 render_walk+0xe00  status:verified -- the frames and props_clock: tools/props.py walk_check, 210 of 210 runs of the game's own over 21 snapshots, the calls and all of RAM but the stack; the self-test this to it; the draw is _draw_all's
+static func tick(t: Array, c: int, shown: Array) -> int:
+	shown.clear()
+	var signed := c - 0x100000000 if c & 0x80000000 else c
+	for r in t:
+		shown.append(int(r["frame"]))
+		var p := int(r["period"])
+		if p != 0 and signed % p == 0:
+			r["frame"] = (int(r["frame"]) + 1) & 0xFF
+			if int(r["frame"]) >= int(r["frames"]):
+				r["frame"] = 0
+	return (c + 1) & 0xFFFFFFFF
+
+
+# @port engine -- runs the loop at the game's 15 frames a second
+func _process(dt: float) -> void:
+	if table.is_empty():
+		return
+	acc = minf(acc + dt, 0.25)
+	while acc >= 1.0 / TICK_HZ:
+		acc -= 1.0 / TICK_HZ
+		clock = tick(table, clock, drawn)
+	_draw_all()
+
+
+# Each prop as draw_model_plain puts it: the frame's TMD object, at its place,
+# turned by hand_matrix -- the view's pitch without its yaw -- so in the world
+# it stands upright and faces the eye's yaw.
+# @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object at its place, turned to the eye's yaw (hand_matrix); not the view test, nor the light worked out at the draw (baked by class 54)
+func _draw_all() -> void:
+	var yaw := Basis.IDENTITY
+	if camera:
+		yaw = Basis(Vector3.UP, camera.global_rotation.y)
+	for i in holders.size():
+		var h: Node3D = holders[i]
+		h.basis = yaw
+		var f := int(drawn[i]) if i < drawn.size() else 0
+		for k in h.get_child_count():
+			(h.get_child(k) as Node3D).visible = k == f
+
+
+# The GPU's rate 1: what tools/level3d.py names "_add" is added to what is
+# behind, and writes no depth -- the PlayStation has none, and a flame's two
+# sheets, 16 units apart, both add where they overlap.
+# @port engine -- the semi-transparency rate as a Godot blend mode
+func _additive(n: Node) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var m = mi.mesh.surface_get_material(i)
+			if m is BaseMaterial3D and m.resource_name.ends_with("_add"):
+				(m as BaseMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+				(m as BaseMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for c in n.get_children():
+		_additive(c)

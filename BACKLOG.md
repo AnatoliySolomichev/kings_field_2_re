@@ -1001,10 +1001,12 @@ each one is also in its function's marker, as `partial` and what differs:
   -- whose refill reads the effective stat and `weapon_may_cast` the working
   skills too -- sees the new values and the port's the old ones, a frame
   early. What is worn (`_worn`) is in the game's place, after the timers.
-* **The flames are not drawn.** `level_props`' 389 props -- models 40..42 of
-  four TMD objects each, a frame of three or four every frame or two from a
-  random first (`tools/props.py`; `render_walk`'s last loop,
-  `0x800418e4..0x80041a9c`) -- have nothing in the port.
+* **The flames are drawn without `render_walk`'s view test.** `props.gd`
+  draws all of a level's props; the game draws one only while
+  `view_bits_at(its place) & +2` (FORMATS.md, "The flames"), so a flame
+  outside the view window -- which `view_table_build` sets from the view
+  cone, not a fixed 12 cells -- shows in the port and not in the game. The
+  same test is missing for the effects; both want `view_table` in the port.
 * **A crossing that changes only the textures reloads the level** in the
   port: level 12's slots 143 and 144 (§1).
 * **`actor_start_anim` adds 2** to the animation while `0x80199150` is set for

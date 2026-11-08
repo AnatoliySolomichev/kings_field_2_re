@@ -1457,6 +1457,24 @@ python3 tools/worn.py               the records with a period
 python3 tools/worn.py --check       the model against the game's own stretch
 ```
 
+**`props.py`** is the flames every level places itself: block 4 of `FDAT.T`
+entry `3n + 1` as `level_props_init` unpacks it, and `render_walk`'s last loop
+as `walk()`. `--check` holds the unpack to `out/ram.bin` (54 of 54 fields of
+level 0's 9) and runs the game's own loop (`walk_check`, `0x800418e4..
+0x80041aa0`, `$s5` the scratchpad) over every snapshot with a level's table
+laid in and the two draws and `view_bits_at` stood in for: 210 of 210 runs,
+the calls and their stack words, the frames, the clock and all of RAM but the
+stack. `export` writes `props.json`, `export_check` `propscheck.json` --
+level 0's heights as `a1` holds them and 40 runs of the loop -- for the
+self-test (`props:`), and `tools/level3d.py` bakes `propsNN.gltf`, a node a
+frame (FORMATS.md, "The flames").
+
+```
+python3 tools/props.py              every level's count
+python3 tools/props.py 0            level 0's, one line each
+python3 tools/props.py --check      the unpack and the loop against the game
+```
+
 ### Watching the two side by side
 
 **`./emu/side.sh`** is the whole of it: the emulator under `bp29.lua`, so the

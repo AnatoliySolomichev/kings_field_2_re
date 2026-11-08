@@ -157,8 +157,8 @@ def main(quick=False, only_check=False):
         "the resident model bank, against a RAM snapshot",
         ["model pointers"]))
     steps.append((["tools/props.py", "--check"],
-        "the level's own props, against a RAM snapshot",
-        ["fields of"]))
+        "the level's own props, against a RAM snapshot and render_walk's own loop",
+        ["fields of", "props loop", "first difference"]))
     steps.append((["tools/levelstate.py", "--check"],
         "the saved level record, against what was played and the game's own two routines",
         ["decode exactly", "level_state_write, the game's", "apply_level_state, the game's",

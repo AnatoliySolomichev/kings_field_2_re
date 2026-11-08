@@ -218,8 +218,8 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   49.7% of the game's own
-                                                       code (game 50.0%, open
+how much of the game the port has (portmap progress)   49.8% of the game's own
+                                                       code (game 50.1%, open
                                                        46.7%, end 32.6%; partial at
                                                        half, the library left out)
 the port against the game, function by function        1026 of 1026 placed: 542
@@ -437,6 +437,10 @@ swing_start, weapon_may_cast, spell_begin and          400 of 400 frames of
 held_item_tick's window; player_turn's combination     each; the bows'
 and held_item_tick's second swing; the bows' draws     draws 1688 of 1688
                                                        frames, all 128 slots
+the flames, against the game's own render_walk loop    210 of 210 runs over 21
+(tools/props.py walk_check); the unpack against RAM    snapshots, the calls and
+                                                       all of RAM but the stack;
+                                                       54 of 54 fields
 the refill between swings, against the game's own     420 of 420 runs over 21
 held_item_tick, what is on the arms among it           snapshots, all of RAM but
 (tools/weapon.py refill_check)                         the stack
@@ -477,7 +481,7 @@ saves 45 of 45 · level states 46 of 46 streams, 958 of 958 things made,
 effects 1494 of 1494 runs, 27656 of 27656 frames · aims 300 of 300 · volleys 264 of 264
 the run 150129 of 150129 frames
 player_take_hit 300 of 300 · the status 40 of 40 runs, 6312 of 6312 frames
-casting 1200 of 1200 · what is worn 210 of 210 · the attacking arms 240 of 240 · creature hits 400 of 400
+casting 1200 of 1200 · what is worn 210 of 210 · props 9 of 9 heights, 40 of 40 runs · the attacking arms 240 of 240 · creature hits 400 of 400
 use_item 624 of 624 · conversation hooks 360 of 360 · entry 5 168 of 168 · triggers 200 of 200 · give and take 224 of 224 · entry 1 120 of 120 · level_overlay_tick 48 of 48 · entry 19 208 of 208 · the scenes 448 of 448 · levers 754 of 754 · traps 5700 of 5700 · warps 628 of 628 · teleports 72 of 72 · the lake 168 of 168 · the ending 31 of 31 · warp_to 55 of 55 · seals 975 of 975 · fades 117 of 117
 carry-over 61 of 61 fields and the place
 ```

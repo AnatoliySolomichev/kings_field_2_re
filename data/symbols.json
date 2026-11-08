@@ -1416,7 +1416,7 @@
  "0x801aec0c": {
   "name": "hand_matrix",
   "kind": "data",
-  "evidence": "the matrix render_walk draws an object against instead of view_matrix when record[+3] bit 0x40 is set, with the object's position written as zero -- so the object is placed in camera space, not world space (0x800413c4..0x800413dc)"
+  "evidence": "view_pose_set's rot_matrix_x of the view's pitch alone (0x800358c0), with no yaw. render_walk draws against it instead of view_matrix an object whose record[+3] has bit 0x40, its position written as zero -- so placed in camera space (0x800413c4..0x800413dc) -- and every prop that is not lit (0x800419a8), at its world position: so a flame stands upright and faces the eye's yaw"
  },
  "0x80040694": {
   "name": "view_bits_at",
@@ -3422,5 +3422,10 @@
   "name": "player_clock",
   "kind": "data",
   "evidence": "+1 at the end of every player_controller (0x800324cc), and written by place_player_on_terrain (0x8002b774): the frame number the weapon's and the armour's periods, the evil crescent's 150 and the earth shield's 900 are taken against"
+ },
+ "0x8007e4c4": {
+  "name": "identity_matrix",
+  "kind": "data",
+  "evidence": "nine halfwords 0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000 and a zero translation in GAME.EXE's data; render_walk hands it to draw_model_lit as the matrix a lit prop is turned by (0x8004193c), so such a prop would face the eye whole, and to the draws at 0x80040c5c and 0x800417b0"
  }
 }

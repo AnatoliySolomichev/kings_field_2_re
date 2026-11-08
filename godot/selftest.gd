@@ -428,6 +428,9 @@ func _init() -> void:
 	if not _worn():
 		quit(1)
 		return
+	if not _props():
+		quit(1)
+		return
 	if not _attacks():
 		quit(1)
 		return
@@ -1616,6 +1619,58 @@ func _worn() -> bool:
 	if first != "":
 		print("  first difference: " + first)
 	return ok == n and wrapped
+
+
+# The flames, props.gd against the game: level 0's heights against the table
+# the game's own level_props_init left in a1 (collide_at_cell, here the port's
+# own), and render_walk's props loop frame by frame against tools/props.py's
+# walk (whose loop the game's own holds, 210 of 210).
+func _props() -> bool:
+	if not FileAccess.file_exists("res://propscheck.json"):
+		print("props: no cases to check against")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://propscheck.json"))
+	var script = load("res://props.gd")
+	var hn := 0
+	var hok := 0
+	var first := ""
+	for h in d["heights"]:
+		var r := {"id": 0, "mask": int(h[0]), "frames": 1, "period": 0, "x": int(h[1]),
+			"z": int(h[2]), "dy": int(h[3])}
+		var rec: Dictionary = script.init_record(r, coll, 0)
+		hn += 1
+		if int(rec["y"]) == int(h[4]):
+			hok += 1
+		elif first == "":
+			first = "height at (%d, %d): godot %d, a1 %d" % [int(h[1]), int(h[2]), int(rec["y"]), int(h[4])]
+	var n := 0
+	var ok := 0
+	var frames := 0
+	for run in d["runs"]:
+		var t := []
+		for p in run["props"]:
+			t.append({"id": int(p[1]), "frames": int(p[2]), "period": int(p[3]), "frame": int(p[4])})
+		var c := int(run["clock"])
+		var shown := []
+		var same := true
+		for want in run["after"]:
+			c = script.tick(t, c, shown)
+			frames += 1
+			var got := []
+			for r in t:
+				got.append(int(r["frame"]))
+			if got != (want as Array).map(func(x): return int(x)):
+				same = false
+				if first == "":
+					first = "run %d: godot %s, python %s" % [n, str(got), str(want)]
+				break
+		n += 1
+		if same:
+			ok += 1
+	print("props: %d of %d heights of level 0's as a1's own table holds them; %d of %d runs, %d frames of render_walk's props loop as tools/props.py walks it (whose loop the game's own holds)" % [hok, hn, ok, n, frames])
+	if first != "":
+		print("  first difference: " + first)
+	return hok == hn and ok == n
 
 
 # player_action's attacking arms, player.gd's attack_action against
