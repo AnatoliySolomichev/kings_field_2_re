@@ -3679,10 +3679,19 @@ each object offered: use_answer = 1; of class 9 or 0x15 with its +0x3c not 0 --
       its +0 = the container's +0x40 (2 on every one), object_give(it) -- the
       flight, the spin, USE to take -- then its +0 and +0x38 = 0 again, and
       taken (its type 0xff), the container's +0x3a = 0xffff
-  else -- nothing in it, or taken: +0x3f under 0x23 announces +0x3f; then by
-      type 0xd4, 0xd5 (the barrels) and 0xf7 "Empty" (0x1a), 0xb7 0x1e,
-      0xf5 0xe, 0xba 0x22, 0xbe..0xc5 8
+  else -- nothing in it, or taken: +0x3f 0 says nothing at all; under 0x23
+      it announces +0x3f; then, either way, by type 0xd4, 0xd5 (the barrels)
+      and 0xf7 "Empty" (0x1a), 0xb7 0x1e, 0xf5 0xe, 0xba 0x22, 0xbe..0xc5 8
 ```
+
+**Twelve bodies over 28 levels** (counted 2026-11-08 off `tools/ovdis.py`'s
+listings): seventeen levels -- 0, 3, 5, 7, 8, 10, 13, 15..21, 25..27 -- run
+level 0's 130 instructions; 1, 2, 4, 6, 9, 11, 12, 14, 22, 23 and 24 each
+their own, with more announcements by type (0x1f, 0x20, 0x21 among them) and,
+on some, arms that are not containers at all: level 2's answers USE on class
+`0xa6` too -- while the object's `+8` is 0, its `+0x38` steps round by six
+(a multiply by `0x2aaaaaab`, `0x801e85e8`) and its `+8` becomes 1, the
+switch at the lake (`ticks.gd`'s `SWITCH`, opcode `0xa6`).
 
 The others differ in the types they announce for -- twelve variants in all,
 seventeen levels sharing level 0's -- and level 9's begins with one thing more:

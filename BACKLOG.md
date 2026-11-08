@@ -734,7 +734,13 @@ on the lid's path. Left:
   entry 0 into a model** held to the overlays' own code (as `tools/ticks.py`
   holds entry 1) **and into the port's `object_interact`** -- the port opens no
   barrel; what one holds is a node of its own already, hidden, which the
-  comparison beside the emulator shows when the game does -- and level 9's
+  comparison beside the emulator shows when the game does. Read 2026-11-08:
+  twelve bodies, seventeen levels on level 0's, the others with more
+  announcements by type and arms past the containers (level 2's class
+  `0xa6`; FORMATS.md, "What a barrel holds") -- so a model per body, each
+  run against its own overlay over every type and a spread of contents, then
+  the walk in `loot.gd` with `give`'s flight for what a container hands over.
+  A player missed the barrels' "Empty" in the port on 2026-11-08 -- and level 9's
   first lines: once (story flag `0x36`), with the moonlight sword (`0x7d`)
   carried or the level at 50 or more, `key_test_all(0xf1)` lifts every
   "Sealed", as its entry 5 does when the level comes in;
