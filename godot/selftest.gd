@@ -389,6 +389,9 @@ func _init() -> void:
 	if not _barrels():
 		quit(1)
 		return
+	if not _fountains():
+		quit(1)
+		return
 	if not _ending():
 		quit(1)
 		return
@@ -3086,6 +3089,59 @@ func _barrels() -> bool:
 	print("barrels: %d of %d runs of the levels' own entry 0 match tools/barrels.py -- the calls and every byte written" % [
 		ok, cases.size()])
 	return ok == cases.size()
+
+
+# The fountains, godot/fountains.gd against the runs tools/fountains.py made
+# of its model, which GAME.EXE's own object_interact holds: from the bytes the
+# model read, the same calls and bytes written; and each ramp's frames.
+func _fountains() -> bool:
+	if not FileAccess.file_exists("res://fountaincheck.json"):
+		print("fountains: no cases to check against")
+		return true
+	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://fountaincheck.json"))
+	var c := KFCollision.new()
+	var ok := 0
+	var told := false
+	var cases: Array = doc["cases"]
+	for cs in cases:
+		var m := {"mem": {}, "calls": []}
+		for p in cs["read"]:
+			m["mem"][int(p[0])] = int(p[1])
+		var before: Dictionary = (m["mem"] as Dictionary).duplicate()
+		var pos: Array = (cs["pos"] as Array).map(func(v): return int(v))
+		KFFountains.interact(m, [pos[0], pos[1] + KFBarrels.USE_UP, pos[2]], int(cs["facing"]), c)
+		var why := ""
+		if JSON.stringify(_norm(m["calls"])) != JSON.stringify(_norm(cs["calls"])):
+			why = "calls %s, python %s" % [str(m["calls"]), str(cs["calls"])]
+		else:
+			var want := {}
+			for p in cs["wrote"]:
+				want[int(p[0])] = int(p[1])
+			for a in want:
+				if int(m["mem"].get(a, -1)) != int(want[a]):
+					why = "0x%x: %d, python %d" % [a, int(m["mem"].get(a, -1)), int(want[a])]
+					break
+			if why == "":
+				for a in m["mem"]:
+					if not want.has(a) and int(m["mem"][a]) != int(before.get(a, -1)):
+						why = "0x%x written, python did not" % int(a)
+						break
+		if why == "":
+			ok += 1
+		elif not told:
+			told = true
+			print("  first difference: level %d: %s" % [int(cs["level"]), why])
+	var ramps := 0
+	for rp in doc["ramps"]:
+		var f := KFFountains.flash_frames(int(rp["step"]), rp["from"], rp["to"])
+		if JSON.stringify(_norm(f)) == JSON.stringify(_norm(rp["frames"])):
+			ramps += 1
+		elif not told:
+			told = true
+			print("  first difference: a ramp: %s, python %s" % [str(f), str(rp["frames"])])
+	print("fountains: %d of %d runs of object_interact's .L40 and .L41 match tools/fountains.py -- the calls and every byte written; %d of %d ramps' frames" % [
+		ok, cases.size(), ramps, (doc["ramps"] as Array).size()])
+	return ok == cases.size() and ramps == (doc["ramps"] as Array).size()
 
 
 # The levels' own entry 1, godot/ticks.gd against the runs tools/ticks.py

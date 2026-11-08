@@ -227,6 +227,9 @@ def main(quick=False, only_check=False):
     steps.append((["tools/barrels.py", "--check"],
         "what a barrel, a body or a grave gives, against every level's own entry 0",
         ["entry 0, against", "  level "]))
+    steps.append((["tools/fountains.py", "--check"],
+        "the fountains, against the game's own object_interact",
+        ["the fountains, against", "  level "]))
     steps.append((["tools/deaths.py", "--check"],
         "what a level does when a creature dies, against every level's own entry 19",
         ["entry 19, against", "first difference"]))

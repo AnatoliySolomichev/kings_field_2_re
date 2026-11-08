@@ -3763,6 +3763,51 @@ Beside the emulator none of this runs: what a container holds is a node of
 its own, hidden (`tools/level3d.py loot_slots`), shown when the game shows
 it.
 
+### The fountains: classes 0x12 and 0x16
+
+Ten fountains in the game: type 251 (`0xfb`, class `0x12`) on levels 1, 6
+and 9, type 254 (`0xfe`, class `0x16`) on levels 2, 3, 4, 5, 7, 10 and 11 --
+the ones a crystal flask is filled at (below, "A thing used"). USE at one
+is `object_interact`'s `.L40` (`0x12`) or `.L41` (`0x16`), once `find_object`
+offers it and two tests more hold: the player faces it within `0x258`
+(`facing_test` against `vec_angle` from the point -- the bearing
+`find_object` has already held to `0x200`, so this test never refuses) and it
+faces the player within `0x400` (`facing_test` of the facing plus `0x800`
+against its yaw plus `0x400`). Then:
+
+```
+sub_8005d948(0x200, 0, 0, 0, colour)   the light up, frames of its own
+HP to its most                          0x801b24fc from 0x801b24fa
+  0x12 alone: MP to its most            0x801b2500 from 0x801b24fe
+  0x12 alone: sub_8002aa54(7)           the curse, the darkness, the poison,
+                                        the slowing and the paralysis cured
+sub_8005d948(0x200, colour, 0, 0, 0)   the light back down
+clear_movement_state                    and the walk on, from the slot after
+```
+
+the colour `(0x80, 0xc8, 0xff)` for `0x12` and `(0x80, 0x80, 0xc8)` for
+`0x16`. **`sub_8005d948`** (step, `r0 g0 b0`, `r1 g1 b1`) is a light ramp in
+frames of its own: for t from 0 by the step while under `0x1000` --
+`light_table_reset`, `render_flags_reset`, `light_table_step`, the colour
+`fixed_madd(c0, c1, t)` a channel added at half into render_frame's adding
+record (`sub_8003d8ec(r, g, b, 0x800, 1)`), `status_tick` (`0x80030e14`),
+`render_frame` -- and one frame more at `c1`: nine frames up, the healing,
+nine down, a wash of blue over the screen at most `(0x40, 0x64, 0x7f)` added.
+
+**Checked against the game's own.** `tools/fountains.py --check` runs
+GAME.EXE's own object_interact at every fountain over its level, everything
+else about it taken away, the player stood about it at random, its yaw, the
+HP, the MP and their most at random, `actor_spot_taken` answering no one and
+the ramps, the cures, `clear_movement_state` and the level's entry 0 stood in
+for and logged: **400 of 400** runs make the model's calls in order and leave
+its RAM, all of it but the stack.
+
+**In the port** (since 2026-11-08): `godot/loot.gd`'s walk takes the
+fountains in slot order among its rows (`_fountain`), runs
+`godot/fountains.gd` over the port's bytes and its ramps a game frame at a
+time (`_fountain_tick`, through `player.gd` `flash_frame`, which adds the
+colour to status_tick's records), the HP and MP put back between them.
+
 ### The menus, as they are drawn
 
 Every menu screen is built out of a few routines that file sprites and

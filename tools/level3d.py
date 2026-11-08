@@ -1838,7 +1838,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  "weapon.gd", "anim.gd", "effects.gd", "held.gd",
                  "loot.gd", "messages.gd", "document.gd", "talk.gd", "info.gd", "menu.gd",
                  "crossing.gd", "card.gd", "levelstate.gd", "loadscreen.gd", "useitem.gd",
-                 "levelin.gd", "triggers.gd", "ticks.gd", "lake.gd", "barrels.gd", "ending.gd", "deaths.gd", "scenes.gd",
+                 "levelin.gd", "triggers.gd", "ticks.gd", "lake.gd", "barrels.gd", "fountains.gd", "ending.gd", "deaths.gd", "scenes.gd",
                  "teleports.gd", "levers.gd", "traps.gd", "warps.gd", "props.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
@@ -2070,6 +2070,11 @@ def project(lv, out="out/godot", start=(57, 4)):
     except Exception as e:                       # no snapshot, no entry 0 cases
         print(f"entry 0 cases skipped: {e}")
     try:
+        import fountains
+        fountains.export(out)
+    except Exception as e:                       # no snapshot, no fountain cases
+        print(f"fountain cases skipped: {e}")
+    try:
         import lake
         lake.export(out)
     except Exception as e:                       # no snapshot, no lake cases
@@ -2143,7 +2148,7 @@ def verify(out="out/godot"):
         if line.startswith(("loaded:", "movement:", "steps:", "creature steps:",
                             "fences:",
                             "creature run:",
-                            "levels:", "use_item:", "warp_to:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "barrels:", "the ending:", "angles:",
+                            "levels:", "use_item:", "warp_to:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "barrels:", "fountains:", "the ending:", "angles:",
                             "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "FAIL", "  first",
                             "  level case", "  angle (", "  script level",
                             "  hit ")):

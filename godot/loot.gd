@@ -119,6 +119,8 @@ var loaded := false                # lootNN.json read: the level's frame runs, c
 var slots := []                    # in slot order, as object_interact asks
 var acc := 0.0
 var give := {}                     # object_give while it runs
+var fountains := []                # the slots of classes 0x12 and 0x16 (godot/fountains.gd)
+var fountain := {}                 # a fountain's light ramps while they run
 var press := 0                     # a press latched for its next frame
 var reading = null                 # the document up, load_entry's frames
 var resume := 0                    # where object_interact goes on after it
@@ -209,6 +211,8 @@ func _ready() -> void:
 			scene_slots.append(int(f[0]))
 		if f.size() > 10 and int(f[10]) == KFTeleports.OP:
 			teleports.append(int(f[0]))
+		if KFFountains.COLOURS.has(int(f[1])):
+			fountains.append(int(f[0]))
 	for row in doc.get("levers", []):
 		_lever_row(row, objs)
 	for row in doc.get("traps", []):
@@ -1059,6 +1063,13 @@ func _process(dt: float) -> void:
 			if resume >= 0:                # a page use_item showed resumes nothing
 				_interact(resume, true)
 		return
+	if not fountain.is_empty():
+		acc = minf(acc + dt, 0.25)
+		while acc >= 1.0 / TICK_HZ and not fountain.is_empty():
+			acc -= 1.0 / TICK_HZ
+			_fountain_tick()
+		_draw()
+		return
 	if not give.is_empty():
 		# object_give reads the pad itself: a press is a word that is not 0
 		# after one that was
@@ -1520,10 +1531,11 @@ static func _spring_to(target: int, cur: int, vel: int) -> int:
 # object_interact (0x8005e2d0) for the chests and the things: every object
 # find_object offers in front -- in_range of the player's point 0x1f4 up at the
 # type's +6 plus 0x320, the type's +8 as its top and 0x9c4 as the point's, and
-# within 0x200 of the facing -- in slot order from `from`. A lid must also face
+# within 0x200 of the facing -- in slot order from slot `from`, the fountains
+# among them (_fountain). A lid must also face
 # the player within 0x155. After a thing is taken the walk stops. Either way
 # the level's own entry 0 comes last (_entry0): the barrels and the like.
-# @orig game:0x8005e2d0 object_interact  status:partial -- the talker first, then classes 6, 7, 0x40, 0x0d, 0x14 and 0x53 (.L13, .L14, .L26, .L28, .L38), and the level's entry 0 last (_entry0); doors.gd has the doors, and no save point is here
+# @orig game:0x8005e2d0 object_interact  status:partial -- the talker first, then classes 6, 7, 0x40, 0x0d, 0x14, 0x53 and the fountains' 0x12 and 0x16 (.L13, .L14, .L26, .L28, .L38, .L40, .L41), and the level's entry 0 last (_entry0); doors.gd has the doors; not the save point (0xe, .L44), 0x57 (.L15), 0x51 and 0x52 (.L24), 8 (.L27), 0xa5's banners (.L11)
 # @orig game:0x80045c7c find_object  status:partial -- the plain test, for a class past 2
 func _interact(from: int, talked := false) -> void:
 	var c: KFCollision = player.coll
@@ -1541,8 +1553,20 @@ func _interact(from: int, talked := false) -> void:
 					return
 	if from == 0:
 		_lever_use(px, py, pz)
-	for i in range(from, slots.size()):
-		var r: Dictionary = rows[slots[i]]
+	# in slot order, the fountains among the rows
+	var order: Array = slots.duplicate()
+	for k in fountains:
+		if not rows.has(k):
+			order.append(k)
+	order.sort()
+	for k in order:
+		if k < from:
+			continue
+		if not rows.has(k):
+			if _fountain(k):
+				return
+			continue
+		var r: Dictionary = rows[k]
 		if int(r["type"]) == GONE:
 			continue
 		var p: Vector3i = r["pos"]
@@ -1559,12 +1583,68 @@ func _interact(from: int, talked := false) -> void:
 			7:
 				_lock(r)
 			0x40:
-				if _give(r, i):
+				if _give(r, k):
 					return
 			0x0D, 0x14:
-				if _read(r, i):
+				if _read(r, k):
 					return
 	_entry0(0)
+
+
+# object_interact's .L40 and .L41 for fountain `k`, if find_object offers it
+# (KFBarrels.find_object from its slot): KFFountains.arm over the port's
+# bytes, and if it runs its ramps' frames (_fountain_tick), the HP and MP it
+# wrote put back between them; the walk goes on after, from the slot after.
+# @port engine -- a fountain's arm over the port's bytes, its frames run here
+func _fountain(k: int) -> bool:
+	var w := _bytes()
+	var m: Dictionary = w["m"]
+	var pt := [player.gx, player.gy + USE_UP, player.gz]
+	if KFBarrels.find_object(m, k, pt, int(player.facing), player.coll) != k:
+		return false
+	KFLevelIn.wr(m, KFBarrels.USE_ANSWER, 1, 4)
+	if not KFFountains.arm(m, k, pt, int(player.facing), player.coll):
+		return false
+	fountain = {"w": w, "queue": (m["calls"] as Array).duplicate(), "frames": [],
+		"flashes": 0, "healed": false, "resume": k + 1}
+	KFGame.modal = true
+	KFInfo.note("fountain: slot %d, %s" % [k, str(m["calls"])])
+	return true
+
+
+# A frame of the fountain's: the next of a ramp's frames (player.gd
+# flash_frame), or the calls between -- the HP and MP written once the light
+# is up, sub_8002aa54's cures, clear_movement_state -- and at the end the walk
+# on from the slot after.
+# @port engine -- the fountain's calls in order, a ramp's frame a game frame
+func _fountain_tick() -> void:
+	while true:
+		var frames: Array = fountain["frames"]
+		if not frames.is_empty():
+			player.flash_frame(frames.pop_front())
+			return
+		var queue: Array = fountain["queue"]
+		if int(fountain["flashes"]) >= 1 and not bool(fountain["healed"]):
+			_bytes_back(fountain["w"])          # HP to its most, and MP for 0x12
+			fountain["healed"] = true
+		if queue.is_empty():
+			var resume := int(fountain["resume"])
+			fountain = {}
+			KFGame.modal = false
+			_interact(resume, true)
+			return
+		var call: Array = queue.pop_front()
+		match str(call[0]):
+			"flash":
+				fountain["flashes"] = int(fountain["flashes"]) + 1
+				fountain["frames"] = KFFountains.flash_frames(int(call[1]), call.slice(2, 5),
+					call.slice(5, 8))
+			"cure":
+				var fx := get_node_or_null("../Effects")
+				if fx != null and fx.has_method("cure"):
+					fx.cure(fx, int(call[1]))
+			"clear":
+				player.clear_movement()
 
 
 # object_interact's last call (.L46, the jalr at 0x8005ea2c): the level's own

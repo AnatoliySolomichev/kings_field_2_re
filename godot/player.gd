@@ -207,6 +207,7 @@ var flash := 0
 # screen by it.
 var flash_colour := 0
 var tints_now := []                  # this frame's two rectangles (status_tick)
+var flash_rgb := []                  # a light ramp's colour this frame (flash_frame), else []
 # What player_recalc_stats leaves (KFEquip.recalc, recalc_stats below): the
 # eight offense ratings a blow carries (0x801b2538), the eight defence ones a
 # hit meets (0x801b254a), the effective stat (0x801b2524) both scale by, and
@@ -2641,10 +2642,24 @@ func _status() -> void:
 	if int(out["recalc"]) > 0:
 		recalc_stats()
 	tints_now = out["tints"]
+	if not flash_rgb.is_empty():
+		_tint(tints_now, 1, flash_rgb, KFFountains.HALF, true)
 	_tints(tints_now)
 	var sc := get_node_or_null("../Scroll")
 	if sc and sc.has_method("set_lights"):
 		sc.call("set_lights", int(out["dark"]), int(out["light"]))
+
+
+# A frame of sub_8005d948, the light ramp a fountain runs in frames of its own
+# (godot/fountains.gd): its colour added at half into render_frame's adding
+# record (sub_8003d8ec, mode 1, 0x800) -- which sums with status_tick's own,
+# the order not mattering -- and status_tick (0x80030e14), drawn; the world
+# itself stands still meanwhile (KFGame.modal).
+# @orig game:0x8005d9b0 sub_8005d948+0x68  status:transcribed -- a frame's colour through sub_8003d8ec and status_tick; light_table_reset, render_flags_reset and light_table_step not kept
+func flash_frame(rgb: Array) -> void:
+	flash_rgb = rgb
+	_status()
+	flash_rgb = []
 
 
 # render_frame's two rectangles over the whole screen (sub_8003d64c, adding,

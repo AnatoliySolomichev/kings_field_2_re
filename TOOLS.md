@@ -546,6 +546,27 @@ said. Seven mutations of the model, each one line, all caught.
 (`barrelcheck.json`; the objects more than 0x2000 from the player taken off
 the level first, so that a case reads hundreds of bytes, not thousands).
 
+**`fountains.py`** — the ten fountains, `object_interact`'s `.L40` and
+`.L41` (FORMATS.md, "The fountains").
+
+```
+python3 tools/fountains.py             the ten and their ramps
+python3 tools/fountains.py --check     the model against the game's own object_interact
+python3 tools/fountains.py --export D  fountaincheck.json into D, for the self-test
+```
+
+`--check` runs GAME.EXE's own object_interact at each fountain over its
+level, all else within 0x3000 taken away, the player at a random distance,
+height and facing, the fountain's yaw, the HP, the MP and their most at
+random; `actor_spot_taken` answering no one, `sub_8005d948`, `sub_8002aa54`,
+`clear_movement_state` and the level's entry 0 stood in for and logged:
+**400 of 400** runs make the model's calls in order and leave its RAM, all of
+it but the stack. Of six one-line mutations five are caught; the sixth, the
+`0x258` of the player's facing, cannot be, since `find_object` has held the
+same bearing to `0x200` already. `godot/fountains.gd` reproduces the model on
+**60 of 60** runs and the ramps' frames on 4 of 4 (`fountaincheck.json`, the
+level taken away but for the fountain).
+
 **`lake.py`** — level 2's lake: opcode `0x5f`'s stamp switches and the
 switch over them (opcode `0xa6`, the level's entry 9), FORMATS.md "Level 2's
 lake".
