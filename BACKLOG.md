@@ -656,7 +656,9 @@ Eating heals. Left, roughly in order:
   Every level's conversation hook (entry 4, 45 arms) is in (FORMATS.md,
   "What a conversation makes happen", 2400 of 2400 runs of the overlays'
   own), but for what the port does not act out: the light's frames
-  (`0x8005d948`, `0x8003da10`) of levels 6, 8 and 17, level 3's pack chooser
+  (`0x8005d948`) of levels 6, 8 and 17 are played since 2026-11-08
+  (`loot.gd` `_light`), after the arm's other work rather than around it,
+  and not `0x8003da10`'s one frame after level 6's; level 3's pack chooser
   (`0x80021d94`, `ui_panel` mode `0xc`; the port answers nothing chosen),
   level 0's play clock (not kept by the port), objects switched by `+0` or
   their scale (level 17's 63, drawn in the

@@ -3808,6 +3808,16 @@ fountains in slot order among its rows (`_fountain`), runs
 time (`_fountain_tick`, through `player.gd` `flash_frame`, which adds the
 colour to status_tick's records), the HP and MP put back between them.
 
+**The same ramp is the light the levels' own code asks for**, each time as
+a pair, up and back: green `(0x80, 0xc8, 0x80)` in the lessons of levels 6
+and 8 (their conversation hook, which unlocks the spells), white `(0xc8,
+0xc8, 0xc8)` when level 17's raises skill 4, grey `(0x64, 0x64, 0x64)` when
+level 17's entry 3 changes Orladin's guard. The models log them as
+`["light", ...]` (tools/hooks.py, tools/triggers.py, held to the overlays'
+own); the port plays them since 2026-11-08 (`loot.gd` `_light`), a game
+frame each before anything else goes on, the world held meanwhile -- after
+the rest of the arm's work, where the game runs it around it.
+
 ### The menus, as they are drawn
 
 Every menu screen is built out of a few routines that file sprites and
@@ -4289,8 +4299,9 @@ levels have one, 45 arms between them, read off the overlays whole
   8's arm 0 `0x36`, `0x37` and `0x42..0x4b` and flag 45 -- which
   `equip_weapon` unlocks again from the flags; both run the light's frames
   first (`0x8005d948(0x200, ...)`, a colour moved over frames of the game,
-  and back). Level 17's arm 1 adds `0x1e` to skill 4, with no bound, and
-  `skill_unlock(4)`.
+  and back -- "The fountains" has the ramp; the port plays it, `loot.gd`
+  `_light`). Level 17's arm 1 adds `0x1e` to skill 4, with no bound, and
+  `skill_unlock(4)`, in a white light.
 * **level 0's clock** -- arm 2 keeps the play clock's minute
   (`play_minutes % 60`) in `flags[4]` and `(player_exp % 10000) / 100` in
   `flags[5]`; arm 4 sets `flags[6]` once either has moved out of the ten

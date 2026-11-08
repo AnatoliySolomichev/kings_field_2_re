@@ -121,6 +121,8 @@ var acc := 0.0
 var give := {}                     # object_give while it runs
 var fountains := []                # the slots of classes 0x12 and 0x16 (godot/fountains.gd)
 var fountain := {}                 # a fountain's light ramps while they run
+var light := []                    # the levels' code's light ramps still to play, a frame each (_light)
+var light_holds := false           # whether the ramps hold the world (KFGame.modal) themselves
 var press := 0                     # a press latched for its next frame
 var reading = null                 # the document up, load_entry's frames
 var resume := 0                    # where object_interact goes on after it
@@ -501,9 +503,10 @@ func _move_x(k: int, x: int) -> void:
 
 # The calls the levels' own code makes that the port acts out: stamp_rect
 # into the cells (doors.gd), player_take_hit and effect_hurt_player on the
-# player, the armour put on, the stats, a banner. Not acted: the light's and
-# the scenes' frames (0x8005d948, render_frame), the sounds, the looks'
-# routines, and give_item's and take_item's level hooks, logged ["hook", ..]
+# player, the armour put on, the stats, a banner, the light's frames
+# (0x8005d948, _light). Not acted: the scenes' frames (render_frame), the
+# sounds, the looks' routines, and give_item's and take_item's level hooks,
+# logged ["hook", ..]
 # where the bytes were changed -- level 17's entry 3 alone gives and takes
 # that way, and its entries 6 and 11 are empty (tools/givetake.py); a thing
 # given through KFItems runs its level's entry 6 there.
@@ -546,6 +549,8 @@ func _act(calls: Array) -> void:
 					int(call[1]), int(call[2])])
 			"announce":
 				KFMessages.announce(int(call[1]))
+			"light":
+				_light(call)
 	if recalc:
 		player.recalc_stats()
 
@@ -1030,6 +1035,17 @@ func _process(dt: float) -> void:
 		for k in levers:
 			_draw_lever(k)
 		_draw()
+		return
+	# a light the levels' code asked for plays before anything goes on, as
+	# sub_8005d948's frames do inside the call that asks for it
+	if not light.is_empty():
+		acc = minf(acc + dt, 0.25)
+		while acc >= 1.0 / TICK_HZ and not light.is_empty():
+			acc -= 1.0 / TICK_HZ
+			player.flash_frame(light.pop_front())
+		if light.is_empty() and light_holds:
+			light_holds = false
+			KFGame.modal = false
 		return
 	# a level with nothing to open -- 25 and 27 -- still has its frame: the
 	# triggers, the level's code (_tick), USE on a creature
@@ -1683,6 +1699,20 @@ func _entry0(from: int) -> void:
 	_entry0(k + 1)
 
 
+# A light ramp the levels' own code asks for (["light", step, r0, g0, b0,
+# r1, g1, b1], sub_8005d948): its frames queued, played a game frame each
+# before anything else goes on (_process), the world held meanwhile unless
+# something holds it already -- Varde's lessons on levels 6 and 8 (green),
+# a skill raised in a conversation (white), level 17's guard changed (grey).
+# @port engine -- sub_8005d948's frames, as KFFountains.flash_frames has them, through player.gd flash_frame
+func _light(call: Array) -> void:
+	light.append_array(KFFountains.flash_frames(int(call[1]), call.slice(2, 5), call.slice(5, 8)))
+	if not KFGame.modal:
+		KFGame.modal = true
+		light_holds = true
+	KFInfo.note("light: %s, %d frames to play" % [str(call.slice(1)), light.size()])
+
+
 # Entry 0's end of a give: what container `k` held hidden again, and the
 # container empty if it was taken.
 # @port engine -- KFBarrels.given over the port's bytes
@@ -2139,6 +2169,8 @@ func _hook(lv: int, a: int) -> void:
 				recalc = true
 			"announce":
 				KFMessages.announce(int(call[1]))
+			"light":
+				_light(call)
 	if recalc:
 		player.recalc_stats()
 	KFInfo.note("talk: level %d's entry 4, arm %d: %s" % [lv, a, str(calls)])
@@ -2251,6 +2283,8 @@ func use_item(id: int) -> void:
 		match str(call[0]):
 			"announce":
 				KFMessages.announce(int(call[1]))
+			"light":
+				_light(call)
 			"load_entry":
 				var d = get_node_or_null("../UI/Document")
 				if d != null and d.open(int(call[2]) - 0x96):
