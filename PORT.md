@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1034 functions in 52 files: **545 reproduce
-code of the game** and 489 are the port's own
-(114 check, 32 data, 102 engine, 241 helper). 622 markers, 1182 addresses cited in
+1035 functions in 52 files: **545 reproduce
+code of the game** and 490 are the port's own
+(115 check, 32 data, 102 engine, 241 helper). 622 markers, 1182 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -623,17 +623,17 @@ The whole file is the port's own: **check** — the side-by-side comparison with
 | [`_reset`](godot/ghost.gd#L237) | — port's own, *check* | |
 | [`_resync`](godot/ghost.gd#L248) | — port's own, *check* | |
 | [`_read`](godot/ghost.gd#L260) | — port's own, *check* | |
-| [`_process`](godot/ghost.gd#L310) | — port's own, *check* | |
-| [`_follow`](godot/ghost.gd#L432) | — port's own, *check*: the game's swing, doors and creatures laid over the port's | |
-| [`_advance`](godot/ghost.gd#L455) | — port's own, *check* | |
-| [`_flush`](godot/ghost.gd#L492) | — port's own, *check* | |
-| [`_notification`](godot/ghost.gd#L508) | — port's own, *check* | |
-| [`_redraw_flags`](godot/ghost.gd#L513) | — port's own, *check* | |
-| [`_why_not`](godot/ghost.gd#L535) | — port's own, *check* | |
-| [`_ago`](godot/ghost.gd#L552) | — port's own, *check* | |
-| [`_hud`](godot/ghost.gd#L562) | — port's own, *check* | |
-| [`_hud_text`](godot/ghost.gd#L569) | — port's own, *check*: the comparison's lines, on the screen's label | |
-| [`_exit_tree`](godot/ghost.gd#L616) | — port's own, *engine*: the scratch label goes with the node | |
+| [`_process`](godot/ghost.gd#L313) | — port's own, *check* | |
+| [`_follow`](godot/ghost.gd#L436) | — port's own, *check*: the game's swing, doors, creatures, objects, effects and banner laid over the port's | |
+| [`_advance`](godot/ghost.gd#L461) | — port's own, *check* | |
+| [`_flush`](godot/ghost.gd#L498) | — port's own, *check* | |
+| [`_notification`](godot/ghost.gd#L514) | — port's own, *check* | |
+| [`_redraw_flags`](godot/ghost.gd#L519) | — port's own, *check* | |
+| [`_why_not`](godot/ghost.gd#L541) | — port's own, *check* | |
+| [`_ago`](godot/ghost.gd#L558) | — port's own, *check* | |
+| [`_hud`](godot/ghost.gd#L568) | — port's own, *check* | |
+| [`_hud_text`](godot/ghost.gd#L575) | — port's own, *check*: the comparison's lines, on the screen's label | |
+| [`_exit_tree`](godot/ghost.gd#L622) | — port's own, *engine*: the scratch label goes with the node | |
 
 ### [`godot/held.gd`](godot/held.gd)
 
@@ -1003,12 +1003,13 @@ The whole file is the port's own: **check** — labels for comparing the two win
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`announce`](godot/messages.gd#L64) | `game:0x80041eec` announce | transcribed |
-| [`digits`](godot/messages.gd#L76) | `game:0x800277c0` number_digits | partial |
-| [`tick`](godot/messages.gd#L91) | `game:0x80041f9c` message_tick | transcribed |
-| [`_ready`](godot/messages.gd#L132) | — port's own, *data*: the page and the six records, and a pair of rects for each | |
-| [`_process`](godot/messages.gd#L164) | — port's own, *engine*: message_tick at the game's 15 frames a second, whatever else is stopped | |
-| [`_show`](godot/messages.gd#L176) | `game:0x80041d9c` message_draw | partial |
+| [`announce`](godot/messages.gd#L66) | `game:0x80041eec` announce | transcribed |
+| [`digits`](godot/messages.gd#L78) | `game:0x800277c0` number_digits | partial |
+| [`tick`](godot/messages.gd#L93) | `game:0x80041f9c` message_tick | transcribed |
+| [`_ready`](godot/messages.gd#L134) | — port's own, *data*: the page and the six records, and a pair of rects for each | |
+| [`_process`](godot/messages.gd#L166) | — port's own, *engine*: message_tick at the game's 15 frames a second, whatever else is stopped; beside the emulator, the game's own banner instead | |
+| [`follow`](godot/messages.gd#L183) | — port's own, *check*: the game's banner laid over the port's | |
+| [`_show`](godot/messages.gd#L196) | `game:0x80041d9c` message_draw | partial |
 
 ### [`godot/objcoll.gd`](godot/objcoll.gd)
 
@@ -1583,7 +1584,7 @@ The whole file is the port's own: **check** — a model browser for naming thing
 | `game:0x80027688` ui_menu_label | [`godot/menu.gd:515`](godot/menu.gd#L515) | `func use_item_list` | verified |
 | `game:0x80027728` list_place | [`godot/menu.gd:516`](godot/menu.gd#L516) | `func use_item_list` | transcribed |
 | `game:0x800277c0` number_digits | [`godot/menu.gd:215`](godot/menu.gd#L215) | `func number_digits` | transcribed |
-| `game:0x800277c0` number_digits | [`godot/messages.gd:75`](godot/messages.gd#L75) | `func digits` | partial |
+| `game:0x800277c0` number_digits | [`godot/messages.gd:77`](godot/messages.gd#L77) | `func digits` | partial |
 | `game:0x80028398` save_title_numbers | [`godot/menu.gd:1156`](godot/menu.gd#L1156) | `func save_numbers` | verified |
 | `game:0x8002860c` save_load_slot | [`godot/card.gd:149`](godot/card.gd#L149) | `func valid` | transcribed |
 | `game:0x80028c74` save_checksum | [`godot/card.gd:140`](godot/card.gd#L140) | `func checksum` | verified |
@@ -1737,10 +1738,10 @@ The whole file is the port's own: **check** — a model browser for naming thing
 | `game:0x8004165c` render_walk+0xb78 | [`godot/effects.gd:4212`](godot/effects.gd#L4212) | `func _draw_all` | partial |
 | `game:0x800418e4` render_walk+0xe00 | [`godot/props.gd:116`](godot/props.gd#L116) | `func tick` | verified |
 | `game:0x80041ad4` hud_sprite | [`godot/hud.gd:61`](godot/hud.gd#L61) | `func _switch` | transcribed |
-| `game:0x80041d9c` message_draw | [`godot/messages.gd:175`](godot/messages.gd#L175) | `func _show` | partial |
+| `game:0x80041d9c` message_draw | [`godot/messages.gd:195`](godot/messages.gd#L195) | `func _show` | partial |
 | `game:0x80041e68` hud_draw | [`godot/hud.gd:60`](godot/hud.gd#L60) | `func _switch` | transcribed |
-| `game:0x80041eec` announce | [`godot/messages.gd:63`](godot/messages.gd#L63) | `func announce` | transcribed |
-| `game:0x80041f9c` message_tick | [`godot/messages.gd:90`](godot/messages.gd#L90) | `func tick` | transcribed |
+| `game:0x80041eec` announce | [`godot/messages.gd:65`](godot/messages.gd#L65) | `func announce` | transcribed |
+| `game:0x80041f9c` message_tick | [`godot/messages.gd:92`](godot/messages.gd#L92) | `func tick` | transcribed |
 | `game:0x80042330` render_frame+0x78 | [`godot/hud.gd:59`](godot/hud.gd#L59) | `func _switch` | transcribed |
 | `game:0x8004233c` render_frame+0x84 | [`godot/compass.gd:59`](godot/compass.gd#L59) | `func _pick` | transcribed |
 | `game:0x80042448` render_frame+0x190 | [`godot/compass.gd:84`](godot/compass.gd#L84) | `func _swing` | transcribed |

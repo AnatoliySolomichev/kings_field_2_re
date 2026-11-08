@@ -304,6 +304,9 @@ func _read() -> Dictionary:
 		elif t.begins_with("o="):
 			# twelve numbers, or fourteen with the X and Z angles
 			out["objects"] = rows.filter(func(r): return r.size() == 12 or r.size() == 14)
+		elif t.begins_with("m=") and rows.size() == 7:
+			# the banner: the brightness, then six sprites' +0, u and v
+			out["banner"] = rows
 	return out
 
 
@@ -424,11 +427,12 @@ func _process(_dt: float) -> void:
 
 
 # The game's frame laid over the port's, past the player: the swing in hand
-# (the held model draws by its clock and phase), every door's state, and every
-# creature -- so what stands and moves in the port is what stands and moves in
-# the game, frame for frame, and the port's own machines are what the
-# self-test holds to the recordings instead.
-# @port check -- the game's swing, doors and creatures laid over the port's
+# (the held model draws by its clock and phase), every door's state, every
+# creature, the objects, the effects and the banner along the bottom -- so
+# what stands and moves in the port is what stands and moves in the game,
+# frame for frame, and the port's own machines are what the self-test holds
+# to the recordings instead.
+# @port check -- the game's swing, doors, creatures, objects, effects and banner laid over the port's
 func _follow(cur: Dictionary) -> void:
 	if cur.has("swing"):
 		var w: Array = cur["swing"]
@@ -448,6 +452,8 @@ func _follow(cur: Dictionary) -> void:
 	var fx := get_node_or_null("../Effects")
 	if fx and cur.has("fx"):
 		fx.follow(cur["fx"])
+	if cur.has("banner"):
+		KFMessages.follow(cur["banner"])
 
 
 # The rungs. The controller turns and accelerates before it steps, so the facing

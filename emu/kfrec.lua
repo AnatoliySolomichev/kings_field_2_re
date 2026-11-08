@@ -157,10 +157,13 @@ function M.events(frame, out)
 end
 
 -- A frame for the port to show (godot/ghost.gd), one line in live.txt: bp16's
--- seventeen numbers and its w=, d= and a=, and two more. o= is every object in
+-- seventeen numbers and its w=, d= and a=, and three more. o= is every object in
 -- use: slot, opcode, state, clock, +0, +1, type, scale, x, y, z, yaw, and the X
 -- and Z angles (+0x24, +0x28), which a thing taken spins by. e= is every live
--- effect, slot:bytes in hex, the 76 of them as effects.gd keeps them.
+-- effect, slot:bytes in hex, the 76 of them as effects.gd keeps them. m= is the
+-- banner along the bottom as message_draw draws it: the brightness
+-- (0x801aeaf9), then each of message_tick's six sprite records (0x80081928,
+-- 0x14 apart) as its +0, u and v -- "Empty", "Locked", "12 Gold".
 -- Written beside and renamed, because Godot reads on its own clock.
 local function s16(a)
     local v = M.u16(a)
@@ -168,6 +171,15 @@ local function s16(a)
 end
 
 local function s32(a) return tonumber(ffi.cast('int32_t', w32(a))) end
+
+local function banner()
+    local t = {tostring(M.u8(0x801aeaf9))}
+    for i = 0, 5 do
+        local r = 0x80081928 + 0x14 * i
+        t[#t + 1] = string.format('%d,%d,%d', M.u8(r), M.u8(r + 2), M.u8(r + 3))
+    end
+    return table.concat(t, ';')
+end
 
 local function live_line(frame)
     local doors, objs, acts, fx = {}, {}, {}, {}
@@ -202,12 +214,13 @@ local function live_line(frame)
             fx[#fx + 1] = k .. ':' .. table.concat(h)
         end
     end
-    return string.format('%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d w=%d,%d,%d d=%s a=%s o=%s e=%s\n',
+    return string.format('%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d w=%d,%d,%d d=%s a=%s o=%s e=%s m=%s\n',
         frame, s32(0x801b25f0), s32(0x801b25f4), s32(0x801b25f8), s16(0x801b2612), M.u8(0x801b25e8),
         s16(0x801b2656), s16(0x801b2648), s16(0x801b2646), M.u16(0x801b265c), M.u8(0x8018fad9),
         s16(0x801b2610), s32(0x801c12e8), M.u16(0x801b24fc), M.u16(0x801b2500), M.u16(0x801b2502),
         M.u16(0x801b2506), s16(0x801b25a4), M.u8(0x801b25ae), M.u8(0x801b25af),
-        table.concat(doors, ';'), table.concat(acts, ';'), table.concat(objs, ';'), table.concat(fx, ';'))
+        table.concat(doors, ';'), table.concat(acts, ';'), table.concat(objs, ';'), table.concat(fx, ';'),
+        banner())
 end
 
 function M.live(frame, path)

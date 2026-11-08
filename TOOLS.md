@@ -1486,7 +1486,12 @@ playthrough") says by slot what was there. An object takes all three of the
 game's angles, so a thing taken spins as it does there; a slot the port has no
 row for -- a creature's drop, a key a level's code makes -- gets one off its
 type's template, at the game's scale; and what a barrel holds is a node of its
-own, shown when the game shows it.
+own, shown when the game shows it. The banner along the bottom -- "Empty",
+"Locked", the gold's "12 Gold" -- is the game's too since 2026-11-08: `m=` in
+`live.txt` carries `message_draw`'s brightness and its six sprites' `+0`, u
+and v, and `godot/messages.gd` draws those in place of its own ring, which
+nothing feeds while the port's objects stand still. Before that the port
+showed no banner beside the emulator at all.
 
 **A menu** stops the game's frames, so `live.txt` stands still while one is up.
 Its frames go to `menu.txt` instead (`kfrec.lua menu_arm`): every drawing

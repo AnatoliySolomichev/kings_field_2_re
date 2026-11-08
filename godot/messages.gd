@@ -54,6 +54,8 @@ static var bright := 0             # 0x801aeaf9
 static var on := PackedInt32Array([0, 0, 0, 0, 0, 0])   # each sprite's +0
 static var uv := [Vector2i(), Vector2i(), Vector2i(), Vector2i(), Vector2i(), Vector2i()]
 
+static var followed := false      # the game's banner laid in this frame (ghost.gd)
+
 var sprites := []                  # messages.json: the six records
 var rects := []                    # per sprite: [subtract, add] TextureRects
 var page: Texture2D
@@ -160,13 +162,31 @@ func _ready() -> void:
 		rects.append(pair)
 
 
-# @port engine -- message_tick at the game's 15 frames a second, whatever else is stopped
+# @port engine -- message_tick at the game's 15 frames a second, whatever else is stopped; beside the emulator, the game's own banner instead
 func _process(dt: float) -> void:
+	if KFGame.follow and followed:
+		_show()
+		return
+	followed = false
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / TICK_HZ:
 		acc -= 1.0 / TICK_HZ
 		tick()
 	_show()
+
+
+# Beside the emulator (ghost.gd, kfrec.lua's m=): what message_draw will draw
+# this frame, as the game's message_tick left it -- the brightness and each
+# sprite's +0, u and v -- in place of the port's own ring, which nothing feeds
+# while the port's objects stand still.
+# @port check -- the game's banner laid over the port's
+static func follow(rows: Array) -> void:
+	followed = true
+	bright = int(rows[0][0])
+	for i in 6:
+		var r: Array = rows[1 + i]
+		on[i] = int(r[0])
+		uv[i] = Vector2i(int(r[1]), int(r[2]))
 
 
 # What message_draw draws: each sprite that is on, its two blends coloured by
