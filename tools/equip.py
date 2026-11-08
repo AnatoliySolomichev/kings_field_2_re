@@ -54,13 +54,19 @@ split between two tables of different shapes.
 
 **The id space matches the names.** Rows `10 + id` of the plain-text table at
 `0x8007f530` (`tools/strings.py`) run: 0..33 swords, axes, bows and rods;
-34..41 helms; 42..49 body armour; 50..60 shields; 61..70 gloves; 71..79 boots;
-80..92 rings and amulets; 93..99 maps and notes. Two of the seven slots are
-named by code rather than by me: `cast_spell` **doubles** the MP cost when
-`0x801b25d4` holds `0x26`, which is *groundal crown*, a **helm**, and
-**halves** it when `0x801b25d5` holds `0x2e`, which is *orladin's mail*, a
-**body** piece. So slot 0 is the head and slot 1 the body. The other five are
-not settled, though the name groups leave little room.
+34..41 helms; 42..49 body armour; 51..60 shields; 63..70 gloves; 72..79 boots;
+81..92 rings and amulets; 95..99 maps and notes -- 50, 61, 62, 71, 80, 93 and
+94 have no name. That is the equipment screen's own ranges (`0x22..0x29`,
+`0x2a..0x32`, `0x33..0x3e`, `0x3f..0x47`, `0x48..0x50`, `0x51..0x5e`;
+FORMATS.md, "The equipment screen"), each with its unnamed ids at its end.
+This said 50..60, 61..70, 71..79, 80..92 and 93..99, each a name too early,
+until 2026-11-08, when the names at the edges were printed. Two of the seven
+slots are named by code rather than by me: `cast_spell` **doubles** the MP
+cost when `0x801b25d4` holds `0x26`, which is *groundal crown*, a **helm**,
+and **halves** it when `0x801b25d5` holds `0x2e`, which is *orladin's mail*, a
+**body** piece. So slot 0 is the head and slot 1 the body; the equipment
+screen settles the other five (`0x801b25d6` the shield, `d7` the arms, `d8`
+the feet, `d9` and `da` the two items).
 
 Checked against a RAM snapshot taken while the game was running with
 *excellector* and a *leather plate*: **3264 of 3264** weapon bytes and **2112

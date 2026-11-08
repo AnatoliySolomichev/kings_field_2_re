@@ -538,6 +538,7 @@ func _weapon() -> bool:
 	var first := ""
 	for sw in d["swings"]:
 		var rec: PackedByteArray = KFWeapon.records[int(sw[0])]
+		var arms: int = int(sw[2]) if sw.size() > 2 else 0xFF
 		var w := {"clock": -1, "meter": 5000, "pause": 0}
 		KFWeapon.start(w, rec)
 		var swinging := true
@@ -552,7 +553,7 @@ func _weapon() -> bool:
 				if int(w["clock"]) == -1:
 					swinging = false
 			else:
-				KFWeapon.refill(w, rec, 20, false)
+				KFWeapon.refill(w, rec, 20, false, arms)
 			var got := [int(w["clock"]), int(w["meter"]), int(w["pause"]), snd, hit]
 			var want := []
 			for v in fr:

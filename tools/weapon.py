@@ -30,8 +30,10 @@ Then `held_item_tick`, at the end of the controller (`0x80032150`), a frame:
 
 and while the clock is -1 and the attack button is up, the meter refills:
 after the pause, `2 * min((stat << 6) / (rec+1 + 1) + 1, 5000)` a frame up to
-5000 (`0x80029390`), the rate cut a quarter, raised a half or halved by the
-ring at `0x801b25d7` (0x42, 0x44, 0x46).
+5000 (`0x80029390`), the rate cut a quarter, raised a half or halved by what
+is on the arms, `0x801b25d7` (rai-jin 0x42, groundal arms 0x44, ichrius'
+gloves 0x46; `0x8002de1c`). `refill_check` holds it to the game's own
+`held_item_tick` over every snapshot.
 
 **The probe.** `vec_rotate` turns (0, 0, rec+0x1a) by (-pitch, facing, 0) --
 `Ry(facing) Rx(-pitch) Rz(0)`, each product through the GTE's `>> 12` --
@@ -116,8 +118,11 @@ PROBE_R, PROBE_H = 0x190, 0x258
 STRONG = 0x9C4              # 0x8004c9e8
 SUM_CAP = 0x68DB7
 PUSH_CAP = 0x200
-RINGS = {0x42: lambda r: r - (r >> 2), 0x44: lambda r: r + (r >> 1),
-         0x46: lambda r: r >> 1}
+# what is on the arms (0x801b25d7) does to the record's +1 before meter_gain
+# (0x8002de1c..0x8002de5c): rai-jin a quarter off, groundal arms a half on,
+# ichrius' gloves halved
+ARMS = {0x42: lambda r: r - (r >> 2), 0x44: lambda r: r + (r >> 1),
+        0x46: lambda r: r >> 1}
 
 
 def u16(raw, o):
@@ -143,16 +148,17 @@ def gain(stat, rate):
     return min(trunc(stat << 6, rate + 1) + 1, FULL)
 
 
-def refill(w, rec, stat, attack_held=False, ring=0xFF):
-    """held_item_tick's idle frame (0x8002dde8)."""
+def refill(w, rec, stat, attack_held=False, arms=0xFF):
+    """held_item_tick's idle frame (0x8002dde8), `arms` the byte at
+    0x801b25d7."""
     if attack_held:
         return
     if w["pause"]:
         w["pause"] -= 1
         return
     rate = rec[1]
-    if ring in RINGS:
-        rate = RINGS[ring](rate)
+    if arms in ARMS:
+        rate = ARMS[arms](rate)
     w["meter"] = (w["meter"] + 2 * gain(stat, rate)) & 0xFFFF
     if w["meter"] > FULL:
         w["meter"] = FULL
@@ -574,10 +580,11 @@ def export(out_dir):
                                  if isinstance(e, tuple) and e[0] == "hit"), -1)])
             if w["clock"] == -1:
                 break
+        arms = REFILL_ARMS[i % len(REFILL_ARMS)]
         for _ in range(40):
-            refill(w, r, 20)
+            refill(w, r, 20, arms=arms)
             frames.append([w["clock"], w["meter"], w["pause"], 0, -1])
-        swings.append([i, frames])
+        swings.append([i, frames, arms])
     probes = [[p, f, r, *probe(p, f, r)]
               for p in (0, 0x40, 0x2BC, 0xFD44 & 0xFFF)
               for f in range(0, 0x1000, 0x155)
@@ -932,6 +939,74 @@ def magic_check(out=sys.stdout, n=200):
     if first:
         print("  first difference: " + first[0], file=out)
     return all(a == b for a, b in tally.values())
+
+
+REFILL_ARMS = (0xFF, 0x42, 0x44, 0x46)
+SWING_CLOCK, SWING_PAUSE, METER = 0x801B25A4, 0x801B24F3, 0x801B2502
+STAT, ARMS_SLOT, BUTTONS, BIND_ATTACK = 0x801B2524, 0x801B25D7, 0x801B265C, 0x80081870
+HELD_ITEM_TICK = 0x8002D2A0
+
+
+def refill_check(out=sys.stdout, per=20):
+    """held_item_tick's idle frame, the game's own, over every snapshot: a
+    weapon in hand that is not a bow, the swing clock -1, and at random the
+    attack button, the pause, the effective stat, the meter and what is on
+    the arms -- the meter and the pause after it, and all of RAM but the
+    stack, against refill()."""
+    import random
+    import memcard
+    import mipsrun
+    table = records()
+    rng = random.Random(0x25D7)
+    ok = n = 0
+    seen = {a: 0 for a in REFILL_ARMS}
+    first = None
+    lo, hi = (mipsrun.STACK - 0x1000) & 0x1FFFFF, mipsrun.STACK & 0x1FFFFF
+    for path in memcard._snapshots():
+        base = bytearray(open(path, "rb").read())
+        for _ in range(per):
+            weapon = rng.choice([w_ for w_ in range(0x22) if w_ not in BOWS])
+            rec = table[weapon]
+            arms = rng.choice(REFILL_ARMS + REFILL_ARMS + (0xFF, rng.randrange(0x3F, 0x47)))
+            pause = rng.choice((0, 0, 0, 1, 10))
+            stat = rng.choice((20, 0x31, rng.randrange(0, 1000)))
+            meter = rng.choice((0, 4999, FULL, rng.randrange(0, FULL)))
+            cpu = _weapon_cpu(base, weapon)
+            attack = cpu.rd(BIND_ATTACK, 2)
+            held = rng.randrange(4) == 0
+            cpu.wr(BUTTONS, 2, (attack if held else 0) | rng.choice((0, 0x10, 0x1000)) & ~attack)
+            cpu.wr(SWING_CLOCK, 2, 0xFFFF)
+            cpu.wr(SWING_PAUSE, 1, pause)
+            cpu.wr(STAT, 2, stat)
+            cpu.wr(METER, 2, meter)
+            cpu.wr(ARMS_SLOT, 1, arms)
+            before = bytes(cpu.ram)
+            cpu.call(HELD_ITEM_TICK, 0, 0, 0)
+            w = {"clock": -1, "meter": meter, "pause": pause}
+            refill(w, rec, stat, held, arms)
+            want = bytearray(before)
+            want[METER & 0x1FFFFF:(METER & 0x1FFFFF) + 2] = w["meter"].to_bytes(2, "little")
+            want[SWING_PAUSE & 0x1FFFFF] = w["pause"]
+            bad = [i for o in range(0, len(want), 0x1000)
+                   if want[o:o + 0x1000] != cpu.ram[o:o + 0x1000]
+                   for i in range(o, o + 0x1000)
+                   if want[i] != cpu.ram[i] and not lo <= i < hi]
+            n += 1
+            ok += not bad
+            if arms in seen and not held and not pause:
+                seen[arms] += 1
+            if bad and first is None:
+                first = (f"{os.path.basename(path)} weapon {weapon:#x} arms {arms:#x} "
+                         f"pause {pause} stat {stat} meter {meter} held {held}: game meter "
+                         f"{cpu.rd(METER, 2)} pause {cpu.rd(SWING_PAUSE, 1)}, model {w}; "
+                         f"{len(bad)} bytes")
+    print(f"  held_item_tick's idle frame, against the game's own over every snapshot: "
+          f"{ok} of {n} runs, the meter, the pause and all of RAM but the stack; "
+          f"refilled with " + ", ".join(f"{v} {'nothing' if a == 0xFF else hex(a)}"
+                                        for a, v in seen.items()) + " on the arms", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
 
 
 def _weapon_cpu(base, weapon):
@@ -1430,7 +1505,7 @@ def table(out=sys.stdout):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a and a[0] == "--check":
-        sys.exit(0 if (check() and check_log() and magic_check()) else 1)
+        sys.exit(0 if (check() and check_log() and magic_check() and refill_check()) else 1)
     if a and a[0] == "--log":
         sys.exit(0 if check_log(verbose=True) else 1)
     if len(a) == 2:

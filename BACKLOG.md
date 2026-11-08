@@ -1001,10 +1001,6 @@ each one is also in its function's marker, as `partial` and what differs:
   -- whose refill reads the effective stat and `weapon_may_cast` the working
   skills too -- sees the new values and the port's the old ones, a frame
   early. What is worn (`_worn`) is in the game's place, after the timers.
-* **The weapon meter's rate takes no notice of the arms.** `held_item_tick`
-  changes the weapon record's `+1` by rai-jin (three quarters), groundal arms
-  (one and a half) and ichrius' gloves (a half) before `meter_gain`
-  (`0x8002de1c`); `weapon.gd refill` takes it as it is.
 * **The flames are not drawn.** `level_props`' 389 props -- models 40..42 of
   four TMD objects each, a frame of three or four every frame or two from a
   random first (`tools/props.py`; `render_walk`'s last loop,

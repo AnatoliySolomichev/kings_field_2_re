@@ -257,7 +257,8 @@ def main(quick=False, only_check=False):
         ["screen_fade_draw's quad", "fade_frames, the game's", "its texture", "first difference"]))
     steps.append((["tools/weapon.py", "--check"],
         "the creatures' HP and the player's weapon, against snapshots and bp25",
-        ["awake creatures", "frames of the weapon", "blows landed", "the weapons' magic"]))
+        ["awake creatures", "frames of the weapon", "blows landed", "the weapons' magic",
+         "idle frame"]))
     steps.append((["tools/anim.py", "--check"],
         "the creatures' animation, against every snapshot's actor caches",
         ["caches hold", "last drawn"]))

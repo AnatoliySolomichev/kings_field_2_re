@@ -2143,7 +2143,7 @@ func _weapon() -> void:
 		weapon_meter = int(wstate["meter"])
 		return
 	if int(wstate["clock"]) == -1:
-		KFWeapon.refill(wstate, rec, stat, KFPad.held(KFPad.ATTACK))
+		KFWeapon.refill(wstate, rec, stat, KFPad.held(KFPad.ATTACK), int(worn[3]))
 	else:
 		var may := KFWeapon.may_cast(weapon_id, rec, 0, character.get("spells", []), stat, working)
 		var ev := KFWeapon.swing(wstate, rec, KFPad.held(KFPad.ACTION), may, weapon_id, magic_meter)

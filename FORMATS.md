@@ -6367,11 +6367,11 @@ HP and MP at 0, 1, their most and over it, `sky_on`, the two timers and the
 LCG's seed, the pointers made by the game's own `equip_armour` -- the stretch
 run from `0x80032158` to `0x800324d0`: **4200 of 4200 runs**, the fields, the
 calls (`player_throw`, `sub_8003456c` and their arguments) in order, the draws
-and all of RAM but the stack. Among them 398 HP gained, 140 lost, 28 throws,
-509 blends, 30 paralyses, 212 poisonings, 47 of the earth shield's MP. Five
+and all of RAM but the stack. Among them 370 HP gained, 131 lost, 28 throws,
+523 blends, 36 paralyses, 242 poisonings, 44 of the earth shield's MP. Five
 wrong models it was tried with -- the earth shield without a weapon, the
 ring's poison missing, the slots taken backwards, the clock read after its
-+1, no throw at 0 -- fail on 10 to 1247 of the 4200. In the port,
++1, no throw at 0 -- fail on 9 to 1256 of the 4200. In the port,
 `player.gd worn_tick` copies it, `_worn` runs it at the end of `_tick` and
 hands the groundal shield's blend to the world's shader (`scroll.gd
 set_worn`, between the light's and an effect's, in the game's order); the
@@ -6400,7 +6400,14 @@ addresses, none compares one with `0x08` or `0x37`; rai-jin is tested alone,
 on the arms, and fu-jin alone, on the feet. Rai-jin is one of three arms
 pieces in `held_item_tick`'s refill (`0x8002de1c`): the weapon record's `+1`,
 the rate `meter_gain` divides by, three quarters with rai-jin, one and a half
-with groundal arms (`0x44`), a half with ichrius' gloves (`0x46`). Fu-jin,
+with groundal arms (`0x44`), a half with ichrius' gloves (`0x46`) -- the
+greater the rate the slower the meter fills, so rai-jin and the gloves fill
+it faster and groundal arms slower. **Against the game's own**
+`held_item_tick` (`tools/weapon.py refill_check`): its idle frame over every
+snapshot with a weapon that is not a bow, the clock -1 and the attack button,
+the pause, the stat, the meter and the arms at random, **420 of 420 runs**,
+the meter, the pause and all of RAM but the stack; a model without the arms
+fails 57 of them. In the port since 2026-11-08 (`weapon.gd refill`). Fu-jin,
 like ichrius' boots (`0x4f`), makes the meters' pause 1 frame instead of 60
 (`player_turn`, `0x800300b4`; "Casting", above).
 

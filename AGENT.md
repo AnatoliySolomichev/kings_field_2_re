@@ -437,6 +437,9 @@ swing_start, weapon_may_cast, spell_begin and          400 of 400 frames of
 held_item_tick's window; player_turn's combination     each; the bows'
 and held_item_tick's second swing; the bows' draws     draws 1688 of 1688
                                                        frames, all 128 slots
+the refill between swings, against the game's own     420 of 420 runs over 21
+held_item_tick, what is on the arms among it           snapshots, all of RAM but
+(tools/weapon.py refill_check)                         the stack
 the creatures' fences, against the bp16 act= log       5006 of 5006 positions
 the creatures' animation, against the actor caches     11 of 11
 the level's record, against the game's own writer     84 of 84 streams, 71 718

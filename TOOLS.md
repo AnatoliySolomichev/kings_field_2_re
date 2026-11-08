@@ -938,7 +938,13 @@ a frame at a time through a draw of 1 to 39 frames and its loosing, against
 `0x801b25a0`, the HP, the arrows, the throw and all 128 slots); an arrow
 taken from the next vertex, and a loosing one step off in yaw, fail every
 draw they touch. `bow_cases` hands 60 draws to the self-test in
-`weapon.json`.
+`weapon.json`. And the refill between swings (`refill_check`):
+`held_item_tick`'s idle frame over every snapshot, a weapon that is not a bow
+with the clock -1, and the attack button, the pause, the stat, the meter and
+what is on the arms (`0x801b25d7`: rai-jin, groundal arms, ichrius' gloves,
+another or nothing) at random -- **420 of 420 runs**, the meter, the pause and
+all of RAM but the stack; without the arms, 363. The swings in `weapon.json`
+refill under each of the four arms in turn.
 
 **`player.py`** — the player's stat block, from a snapshot or from the emulator.
 

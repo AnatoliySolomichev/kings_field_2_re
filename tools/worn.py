@@ -87,9 +87,11 @@ SHIELD_SLOT = 2                           # 0x801b25d6 among the seven
 RING_SLOTS = (5, 6)                       # 0x801b25d9, 0x801b25da
 GROUNDAL_BLEND = (10, 10, 10, 0xD05, 6000, 0x800)
 
-# the item ids each worn byte holds in play (tools/equip.py, the names)
-KINDS = {0: range(34, 42), 1: range(42, 50), 2: range(50, 61), 3: range(61, 71),
-         4: range(71, 80), 5: range(80, 93), 6: range(80, 93)}
+# the item ids each worn byte holds in play: the equipment screen's ranges,
+# less the unnamed ids at their ends (tools/equip.py, the names)
+KINDS = {0: range(0x22, 0x2A), 1: range(0x2A, 0x32), 2: range(0x33, 0x3D),
+         3: range(0x3F, 0x47), 4: range(0x48, 0x50), 5: range(0x51, 0x5D),
+         6: range(0x51, 0x5D)}
 
 
 def _u16(rec, at):
