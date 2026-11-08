@@ -11,7 +11,8 @@
 --   KF_REPORT   where to write the report
 --   KF_EVENTS   where to write what happened (kfrec.lua), if anywhere
 --   KF_LIVE     where to write each frame for the port to show, if anywhere;
---               a menu's frames go to menu.txt beside it (kfrec.lua menu_arm)
+--               a menu's frames go to menu.txt beside it (kfrec.lua menu_arm),
+--               a shown page's to page.txt (page_arm)
 --
 -- The answer is written at PadRead's return, so the emulated pad stays idle and
 -- nothing about the buttons reaches the machine but the word the game reads.
@@ -71,6 +72,7 @@ local running = false
 local frame, calls = frame0, calls0
 if live_path and live_path ~= '' then
     K.menu_arm(live_path:gsub('[^/]*$', 'menu.txt'), function() return frame end)
+    K.page_arm(live_path:gsub('[^/]*$', 'page.txt'), function() return frame end)
 end
 local rec = ffi.new('kf_frame')
 local same, diffs = 0, {}

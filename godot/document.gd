@@ -19,6 +19,9 @@ extends Control
 #
 # The world stands still meanwhile (KFGame.modal); godot/loot.gd starts it.
 # tools/readables.py is the same in Python, and writes the pages, read/N.png.
+# Beside the emulator godot/ghost.gd lays the game's own page in instead
+# (follow). The node comes after the panel, the banner and the compass
+# (tools/level3d.py), so the darkening falls on them as on the kept screen.
 #
 # @exe game
 
@@ -41,6 +44,12 @@ var page: Texture2D
 var dim: ColorRect
 var words := []                    # [subtract, add]
 var acc := 0.0
+# Beside the emulator (follow): the game's page, as load_entry was handed it,
+# and nothing of this file's own frames running.
+var followed := false
+var followed_at := Vector2i(-1, -1)  # (archive, entry)
+
+const FOLLOWED := 4                # phase: the game's frames, laid in by follow
 
 
 # @port engine -- the darkening and the two passes of the page, as nodes
@@ -70,6 +79,48 @@ func _ready() -> void:
 # @orig game:0x800441d4 load_entry  status:partial -- the page and the frames; the page comes ready-made from tools/readables.py rather than through VRAM
 func open(n: int) -> bool:
 	return open_path("res://read/%d.png" % n)
+
+
+# The page tools/readables.py or tools/talk.py wrote for what load_entry is
+# handed: archive 6, ITEM.T, from entry 0x96 on (the signs, use_item's
+# pictures and area names); archive 7, TALK.T, a conversation's lines. "" for
+# any other.
+# @port helper -- load_entry's (archive, entry) as the port's page
+static func page_path(archive: int, entry: int) -> String:
+	if archive == 6 and entry >= 0x96:
+		return "res://read/%d.png" % (entry - 0x96)
+	if archive == 7:
+		return "res://talk/%d.png" % entry
+	return ""
+
+
+# The page the game beside the emulator shows (godot/ghost.gd, kfrec.lua
+# page_arm): load_entry's archive and entry, at the s2 load_wait_screen draws
+# this frame -- through _show, as the port's own. Archive -1 puts it away. A
+# page the port has none of still darkens the screen, as the game's does.
+# @port check -- the game's shown entry laid over the port's world
+func follow(archive: int, entry: int, at: int) -> void:
+	if archive < 0:
+		if followed:
+			followed = false
+			followed_at = Vector2i(-1, -1)
+			phase = 0
+			shown = -1
+			_show()
+		return
+	var key := Vector2i(archive, entry)
+	if key != followed_at:
+		followed_at = key
+		var path := page_path(archive, entry)
+		page = load(path) if path != "" and ResourceLoader.exists(path) else null
+		for r in words:
+			(r as TextureRect).texture = page
+		if page == null:
+			KFInfo.note("page: archive %d entry %d, which the port has no page for" % [archive, entry])
+	followed = true
+	phase = FOLLOWED
+	shown = at
+	_show()
 
 
 # @port helper -- load_entry on a page tools/readables.py or tools/talk.py wrote
@@ -131,7 +182,7 @@ func step(pad: int) -> bool:
 
 # @port engine -- load_wait_screen's frames at 15 a second; the wait reads the pad every rendered frame
 func _process(dt: float) -> void:
-	if phase == 0:
+	if phase == 0 or followed:
 		_show()
 		return
 	if phase == 2:
@@ -151,7 +202,7 @@ func _show() -> void:
 	var up := phase != 0 and shown >= 0
 	dim.visible = up
 	for r in words:
-		(r as TextureRect).visible = up
+		(r as TextureRect).visible = up and page != null
 	if not up:
 		return
 	var vs := get_viewport_rect().size
@@ -162,6 +213,8 @@ func _show() -> void:
 	var s4 := 0x80 - (shown >> 1)
 	dim.color = Color(0, 0, 0, 1.0 - float(s4) / 128.0)
 	var c := float(shown) / 128.0
+	if page == null:
+		return
 	for i in 2:
 		var r: TextureRect = words[i]
 		var at := AT + (Vector2.ONE if i == 0 else Vector2.ZERO)

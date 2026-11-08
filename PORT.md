@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1035 functions in 52 files: **545 reproduce
-code of the game** and 490 are the port's own
-(115 check, 32 data, 102 engine, 241 helper). 622 markers, 1182 addresses cited in
+1038 functions in 52 files: **545 reproduce
+code of the game** and 493 are the port's own
+(117 check, 32 data, 102 engine, 242 helper). 622 markers, 1182 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -322,14 +322,16 @@ Its history (`data/progress.json`, a line whenever it moves): 2026-10-27 47.1%, 
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/document.gd#L47) | — port's own, *engine*: the darkening and the two passes of the page, as nodes | |
-| [`open`](godot/document.gd#L71) | `game:0x800441d4` load_entry | partial |
-| [`open_path`](godot/document.gd#L76) | — port's own, *helper*: load_entry on a page tools/readables.py or tools/talk.py wrote | |
-| [`is_open`](godot/document.gd#L91) | — port's own, *helper*: still up | |
-| [`step`](godot/document.gd#L100) | `game:0x80043bb8` load_wait_screen | transcribed |
+| [`_ready`](godot/document.gd#L56) | — port's own, *engine*: the darkening and the two passes of the page, as nodes | |
+| [`open`](godot/document.gd#L80) | `game:0x800441d4` load_entry | partial |
+| [`page_path`](godot/document.gd#L89) | — port's own, *helper*: load_entry's (archive, entry) as the port's page | |
+| [`follow`](godot/document.gd#L102) | — port's own, *check*: the game's shown entry laid over the port's world | |
+| [`open_path`](godot/document.gd#L127) | — port's own, *helper*: load_entry on a page tools/readables.py or tools/talk.py wrote | |
+| [`is_open`](godot/document.gd#L142) | — port's own, *helper*: still up | |
+| [`step`](godot/document.gd#L151) | `game:0x80043bb8` load_wait_screen | transcribed |
 |  | `game:0x800442c8` load_entry+0xf4 | transcribed |
-| [`_process`](godot/document.gd#L133) | — port's own, *engine*: load_wait_screen's frames at 15 a second; the wait reads the pad every rendered frame | |
-| [`_show`](godot/document.gd#L150) | `game:0x80043bb8` load_wait_screen | transcribed |
+| [`_process`](godot/document.gd#L184) | — port's own, *engine*: load_wait_screen's frames at 15 a second; the wait reads the pad every rendered frame | |
+| [`_show`](godot/document.gd#L201) | `game:0x80043bb8` load_wait_screen | transcribed |
 
 ### [`godot/doors.gd`](godot/doors.gd)
 
@@ -616,24 +618,25 @@ The whole file is the port's own: **check** — the side-by-side comparison with
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/ghost.gd#L118) | — port's own, *check* | |
-| [`_hud_waiting`](godot/ghost.gd#L159) | — port's own, *check*: says so, on the comparison's own line | |
-| [`_menu`](godot/ghost.gd#L170) | — port's own, *check*: the game's menu laid over the port's world | |
-| [`_unhandled_input`](godot/ghost.gd#L191) | — port's own, *check* | |
-| [`_reset`](godot/ghost.gd#L237) | — port's own, *check* | |
-| [`_resync`](godot/ghost.gd#L248) | — port's own, *check* | |
-| [`_read`](godot/ghost.gd#L260) | — port's own, *check* | |
-| [`_process`](godot/ghost.gd#L313) | — port's own, *check* | |
-| [`_follow`](godot/ghost.gd#L436) | — port's own, *check*: the game's swing, doors, creatures, objects, effects and banner laid over the port's | |
-| [`_advance`](godot/ghost.gd#L461) | — port's own, *check* | |
-| [`_flush`](godot/ghost.gd#L498) | — port's own, *check* | |
-| [`_notification`](godot/ghost.gd#L514) | — port's own, *check* | |
-| [`_redraw_flags`](godot/ghost.gd#L519) | — port's own, *check* | |
-| [`_why_not`](godot/ghost.gd#L541) | — port's own, *check* | |
-| [`_ago`](godot/ghost.gd#L558) | — port's own, *check* | |
-| [`_hud`](godot/ghost.gd#L568) | — port's own, *check* | |
-| [`_hud_text`](godot/ghost.gd#L575) | — port's own, *check*: the comparison's lines, on the screen's label | |
-| [`_exit_tree`](godot/ghost.gd#L622) | — port's own, *engine*: the scratch label goes with the node | |
+| [`_ready`](godot/ghost.gd#L119) | — port's own, *check* | |
+| [`_hud_waiting`](godot/ghost.gd#L160) | — port's own, *check*: says so, on the comparison's own line | |
+| [`_menu`](godot/ghost.gd#L171) | — port's own, *check*: the game's menu laid over the port's world | |
+| [`_page`](godot/ghost.gd#L198) | — port's own, *check*: the game's shown entry laid over the port's world | |
+| [`_unhandled_input`](godot/ghost.gd#L219) | — port's own, *check* | |
+| [`_reset`](godot/ghost.gd#L265) | — port's own, *check* | |
+| [`_resync`](godot/ghost.gd#L276) | — port's own, *check* | |
+| [`_read`](godot/ghost.gd#L288) | — port's own, *check* | |
+| [`_process`](godot/ghost.gd#L341) | — port's own, *check* | |
+| [`_follow`](godot/ghost.gd#L470) | — port's own, *check*: the game's swing, doors, creatures, objects, effects and banner laid over the port's | |
+| [`_advance`](godot/ghost.gd#L495) | — port's own, *check* | |
+| [`_flush`](godot/ghost.gd#L532) | — port's own, *check* | |
+| [`_notification`](godot/ghost.gd#L548) | — port's own, *check* | |
+| [`_redraw_flags`](godot/ghost.gd#L553) | — port's own, *check* | |
+| [`_why_not`](godot/ghost.gd#L575) | — port's own, *check* | |
+| [`_ago`](godot/ghost.gd#L592) | — port's own, *check* | |
+| [`_hud`](godot/ghost.gd#L602) | — port's own, *check* | |
+| [`_hud_text`](godot/ghost.gd#L609) | — port's own, *check*: the comparison's lines, on the screen's label | |
+| [`_exit_tree`](godot/ghost.gd#L656) | — port's own, *engine*: the scratch label goes with the node | |
 
 ### [`godot/held.gd`](godot/held.gd)
 
@@ -1754,10 +1757,10 @@ The whole file is the port's own: **check** — a model browser for naming thing
 | `game:0x800431e8` model_animate | [`godot/anim.gd:96`](godot/anim.gd#L96) | `func vertices` | verified |
 | `game:0x8004352c` model_vertex | [`godot/traps.gd:343`](godot/traps.gd#L343) | `func posed` | partial |
 | `game:0x80043a08` level_props_init | [`godot/props.gd:100`](godot/props.gd#L100) | `func init_record` | verified |
-| `game:0x80043bb8` load_wait_screen | [`godot/document.gd:98`](godot/document.gd#L98) | `func step` | transcribed |
-| `game:0x80043bb8` load_wait_screen | [`godot/document.gd:149`](godot/document.gd#L149) | `func _show` | transcribed |
-| `game:0x800441d4` load_entry | [`godot/document.gd:70`](godot/document.gd#L70) | `func open` | partial |
-| `game:0x800442c8` load_entry+0xf4 | [`godot/document.gd:99`](godot/document.gd#L99) | `func step` | transcribed |
+| `game:0x80043bb8` load_wait_screen | [`godot/document.gd:149`](godot/document.gd#L149) | `func step` | transcribed |
+| `game:0x80043bb8` load_wait_screen | [`godot/document.gd:200`](godot/document.gd#L200) | `func _show` | transcribed |
+| `game:0x800441d4` load_entry | [`godot/document.gd:79`](godot/document.gd#L79) | `func open` | partial |
+| `game:0x800442c8` load_entry+0xf4 | [`godot/document.gd:150`](godot/document.gd#L150) | `func step` | transcribed |
 | `game:0x800443c8` stamp_table | [`godot/doors.gd:697`](godot/doors.gd#L697) | `func _stamp_table` | transcribed |
 | `game:0x800445b8` stamp_rect | [`godot/doors.gd:804`](godot/doors.gd#L804) | `func _stamp` | transcribed |
 | `game:0x800445b8` stamp_rect | [`godot/doors.gd:862`](godot/doors.gd#L862) | `func stamp_rect` | partial |

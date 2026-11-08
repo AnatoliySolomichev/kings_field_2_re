@@ -1501,7 +1501,25 @@ the same calls through `godot/menu.gd`'s copies (`follow`) over the game's held
 world. What the port has no copy of -- the thing's model turning, the guide,
 the maps, the record of conversations -- is not drawn there. A conversation
 itself is game frames (script_interpreter calls render_frame), so the world
-follows in it, but its text is not drawn beside the emulator yet.
+follows in it, and its lines are pages, below.
+
+**A page** -- a sign's words, a conversation's line, an item's picture or an
+area's name -- stops the game's frames as well: `load_entry` shows it in
+`load_wait_screen`'s frames of its own (FORMATS.md, "How it is shown"). Since
+2026-11-08 those go to `page.txt` (`kfrec.lua page_arm`): the archive and the
+entry `load_entry` was handed (6 ITEM.T, 7 TALK.T) and the s2 of each frame,
+caught at the head of `load_wait_screen`'s loop before its step is added.
+While `load_entry` waits for the pad between the fades it draws nothing, and
+the line is written again there once a second, so the port does not take a
+page read slowly for a session that has stopped. `godot/document.gd`
+(`follow`) draws the port's own page for that entry -- `read/N.png` for ITEM.T
+0x96 + N, `talk/N.png` for TALK.T N -- at that s2 over the game's held world,
+which it darkens as the game darkens its kept screen, the panel, the banner
+and the compass with it; a page the port has none of darkens the screen and
+says so in the log. A menu and a page each take the other's file away as
+they are written, since the game never shows both. Before this a sign read
+beside the emulator showed nothing in the port, neither the words nor the
+darkening (a player's report, the Statue of the Hero on level 0).
 
 What follows is the older way, by hand, with `bp16.lua`, which compares the
 movement frame by frame.

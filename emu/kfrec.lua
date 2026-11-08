@@ -262,7 +262,8 @@ end
 --       the resistance (0x801b2538, 0x801b254a, 0x801b255a)
 --
 -- What the port has no copy of -- the thing's model turning, the guide, the
--- maps, a conversation's pages -- is not sent, and is not drawn there.
+-- maps -- is not sent, and is not drawn there. A conversation's lines are
+-- pages, not menus, and come by page_arm.
 local GP = 0x8009c214
 local function hex(a, n)
     local t = {}
@@ -332,8 +333,13 @@ local MENU_DRAW = {
     end,
 }
 
+-- A menu and a page (page_arm) are never on the screen together, so each, as
+-- it is written, takes the other's file away: the port draws what is there.
+local menu_file, page_file, menu_up, page_up = nil, nil, false, false
+
 -- Arms the breakpoints; `frame_of` answers the game frame the session is on.
 function M.menu_arm(path, frame_of)
+    menu_file = path
     kf_menu_bps = {}
     local function bp(a, fn) kf_menu_bps[#kf_menu_bps + 1] = PCSX.addBreakpoint(a, 'Exec', 4, 'kf menu', fn) end
     bp(0x80026fe4, function()
@@ -360,6 +366,57 @@ function M.menu_arm(path, frame_of)
         f:write('\n')
         f:close()
         os.rename(path .. '.tmp', path)
+        menu_up = true
+        if page_up and page_file then
+            os.remove(page_file)
+            page_up = false
+        end
+    end)
+end
+
+-- A shown entry, for the port to draw beside the emulator (godot/document.gd
+-- follow). load_entry (0x800441d4) shows a sign, a conversation's line or an
+-- item's picture in frames of its own -- load_wait_screen's (0x80043bb8),
+-- frame_begin_3d to frame_end_3d -- and none of game_main's, so live.txt
+-- stands still while one is up, as it does for a menu. One line in `path`: the
+-- game frame it came after, the archive and the entry load_entry was handed (6
+-- ITEM.T, 7 TALK.T), and the s2 of the frame being drawn, caught at the head
+-- of load_wait_screen's loop (0x80043c08), before its step is added. Between
+-- the fades load_entry waits for the pad and draws nothing (0x800442d8), the
+-- last frame standing on the screen; the line is written again there once a
+-- second, or the port would take a page read slowly for a session that has
+-- stopped.
+local page_arch, page_entry, page_s2, page_time = 0, 0, 0, 0
+
+local function page_write(frame_of)
+    local f = io.open(page_file .. '.tmp', 'w')
+    if not f then return end
+    f:write(string.format('%d %d %d %d\n', frame_of(), page_arch, page_entry, page_s2))
+    f:close()
+    os.rename(page_file .. '.tmp', page_file)
+    page_up, page_time = true, os.time()
+    if menu_up and menu_file then
+        os.remove(menu_file)
+        menu_up = false
+    end
+end
+
+function M.page_arm(path, frame_of)
+    page_file = path
+    kf_page_bps = {}
+    local function bp(a, fn) kf_page_bps[#kf_page_bps + 1] = PCSX.addBreakpoint(a, 'Exec', 4, 'kf page', fn) end
+    bp(0x800441d4, function()
+        if not M.in_game() then return end
+        local g = PCSX.getRegisters().GPR.n
+        page_arch, page_entry = bit.band(g.a0, 0xffff), bit.band(g.a1, 0xffff)
+    end)
+    bp(0x80043c08, function()
+        if not M.in_game() then return end
+        page_s2 = tonumber(ffi.cast('int32_t', PCSX.getRegisters().GPR.n.s2))
+        page_write(frame_of)
+    end)
+    bp(0x800442d8, function()
+        if M.in_game() and os.time() ~= page_time then page_write(frame_of) end
     end)
 end
 

@@ -63,6 +63,7 @@ extends Node3D
 
 const LIVE := "res://live.txt"
 const MENU := "res://menu.txt"      # a menu's frames, which live.txt does not get (kfrec.lua menu_arm)
+const PAGE := "res://page.txt"      # a shown page's frames, which it does not get either (kfrec.lua page_arm)
 const UNIT := 1000.0
 const MARKERS := 64
 # **live.txt is only news while something is rewriting it.** Nothing deletes it
@@ -185,6 +186,33 @@ func _menu(cur: Dictionary) -> bool:
 	if lab:
 		lab.text = "the game's menu, frame %s, drawn by the port's copies of its routines" % \
 			line.get_slice(" ", 1)
+	return true
+
+
+# A page up in the game -- a sign, a conversation's line, an item's picture --
+# which load_entry shows in frames of its own: page.txt's line came after the
+# frame live.txt has, and lately, as a menu's. Handed to document.gd, which
+# draws the port's page for that entry at the game's s2 over the game's held
+# world. False, and the page put away, when none is up.
+# @port check -- the game's shown entry laid over the port's world
+func _page(cur: Dictionary) -> bool:
+	var d := get_node_or_null("../UI/Document")
+	if d == null or not d.has_method("follow"):
+		return false
+	var v := PackedStringArray()
+	if FileAccess.file_exists(PAGE):
+		var t := FileAccess.get_file_as_string(PAGE).strip_edges()
+		var age := int(Time.get_unix_time_from_system()) - FileAccess.get_modified_time(PAGE)
+		if t != "" and age <= STALE and int(t.get_slice(" ", 0)) >= int(cur.get("f", -1)):
+			v = t.split(" ", false)
+	if v.size() < 4:
+		d.follow(-1, -1, -1)
+		return false
+	d.follow(int(v[1]), int(v[2]), int(v[3]))
+	KFGame.follow = not cur.is_empty()
+	var lab := get_node_or_null("../UI/Compare") as Label
+	if lab:
+		lab.text = "the game's page, archive %s entry %s at %s, drawn by the port" % [v[1], v[2], v[3]]
 	return true
 
 
@@ -313,11 +341,17 @@ func _read() -> Dictionary:
 func _process(_dt: float) -> void:
 	if player == null or not (compare or live_input):
 		KFGame.follow = false
+		var d = get_node_or_null("../UI/Document")
+		if d != null and d.get("followed"):
+			d.follow(-1, -1, -1)
 		return
 	var cur := _read()
 	var why := _why_not(cur)
-	# Beside the emulator a menu stops the game's frames and sends its own
-	if side and _menu(cur):
+	# Beside the emulator a menu or a page stops the game's frames and sends
+	# its own; both are asked, so the one not up is put away
+	var menu_up := side and _menu(cur)
+	var page_up := side and _page(cur)
+	if menu_up or page_up:
 		return
 	if side and why != "":
 		KFGame.follow = not cur.is_empty()
