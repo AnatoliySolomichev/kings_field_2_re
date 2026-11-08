@@ -863,6 +863,7 @@ def build_objects_gltf(lv, out="out/godot"):
     placed = missing = hidden = 0
     doors, door_rows = [], []
     apart = []
+    bills = []                          # turned to the eye's yaw: props.gd
     loot = loot_slots(load)
     import doors as doormod
     import levers as levermod
@@ -930,13 +931,27 @@ def build_objects_gltf(lv, out="out/godot"):
             return (ax / 4096.0, -ay / 4096.0, -az / 4096.0)
 
         freed = o["slot"] in FREED.get(lv, ())
-        own = {} if door or freed else groups
+        # A type whose +3 has 0x40 -- the trees, types 324..330, 858 of them
+        # on levels 0..11 -- render_walk draws with its angles zeroed against
+        # hand_matrix, the view's pitch alone (0x800413c4): upright, facing
+        # the eye's yaw whichever way the player stands. So it is a node of
+        # its own, its vertices scaled about its place and not turned, and
+        # godot/props.gd turns the node. Lit as if it faced the light from
+        # yaw 0; the game's light turns with it.
+        bill = bool(o["flags"] & BILLBOARD) and not door and not freed
+        if bill:
+            def place(v, sx=sx, sy=sy, sz=sz):
+                return (v[0] * sx / UNIT, -v[1] * sy / UNIT, -v[2] * sz / UNIT)
+            spin_normal = None
+        own = {} if door or freed or bill else groups
         emit_object(objs, place, lambda raw: shade(raw, llm, lcm, bk), own,
                     spin_normal, fog=fog_of(look, c[9] & 0x3F))
         if door:
             doors.append((o, own))
         elif freed:
             apart.append((o, own))
+        elif bill:
+            bills.append((o, own))
 
     mats = {}
 
@@ -974,6 +989,13 @@ def build_objects_gltf(lv, out="out/godot"):
         dp, dn = prims_of(bags)
         ntri += dn
         items.append((f"f{o['slot']:03d}", dp, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
+    for o, bags in bills:
+        dp, dn = prims_of(bags)
+        ntri += dn
+        if dp:
+            items.append((f"b{o['slot']:03d}", dp,
+                          (o["x"] / UNIT, -o["y"] / UNIT, -o["z"] / UNIT),
+                          (0.0, 0.0, 0.0, 1.0)))
     for o, bags in doors:
         dp, dn = prims_of(bags)
         ntri += dn
@@ -1000,13 +1022,15 @@ def build_objects_gltf(lv, out="out/godot"):
     with open(f"{out}/doors{lv:02d}.json", "w") as f:
         json.dump(door_rows, f, separators=(",", ":"))
     print(f"objects: {placed} placed, {len(doors)} of them doors on their own "
-          f"node, {len(apart)} the level's code frees on theirs, {len(lifts)} lift doors and "
+          f"node, {len(apart)} the level's code frees on theirs, {len(bills)} turned to "
+          f"the eye on theirs, {len(lifts)} lift doors and "
           f"gates, {len(loot_rows)} chests, things to take and things to read, {missing} "
           f"without a model, {hidden} the game does not draw, {ntri} triangles, "
           f"{len(mats)} materials -> {path}")
     return path
 
 
+BILLBOARD = 0x40         # a type's +3: drawn against hand_matrix, angles zeroed
 LOOT_OPS = (6, 7)        # the small chest's lid and the big chest (tools/chests.py)
 SEAL_OPS = (0x17, 0x1A)  # Orladin's seals and pedestals, which fade away (tools/seals.py)
 ITEM_CLASS = 0x40        # what object_give hands over

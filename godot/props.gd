@@ -1,6 +1,9 @@
 class_name KFProps
 extends Node3D
-# The flames: the extra models a level places itself (tools/props.py).
+# What render_walk draws against hand_matrix -- the view's pitch alone, so
+# upright and facing the eye's yaw: the flames, the extra models a level places
+# itself (tools/props.py), and the objects whose type's +3 has 0x40, the trees
+# (tools/level3d.py builds each as a node of its own, bNNN, under Objects).
 #
 # level_load hands level_props_init (0x80043a08) block 4 of FDAT entry 3n+1:
 # 128 records unpacked into level_props (0x80182968), each a cell and an
@@ -32,6 +35,7 @@ const MODEL_BASE := 0x28
 var table := []        # the live records, as level_props_init leaves them
 var holders := []      # one node a prop, its frames' nodes under it
 var drawn := []        # the frame each prop was drawn at, the last frame
+var bills := []        # the trees' nodes, bNNN
 var clock := 0         # props_clock (0x80182964)
 var acc := 0.0
 var camera: Node3D
@@ -43,7 +47,13 @@ func _ready() -> void:
 	var player := get_node_or_null("../Player")
 	var lv: int = int(player.call("_level")) if player and player.has_method("_level") else 0
 	var coll = player.get("coll") if player else null
+	var objs := get_node_or_null("../Objects")
+	if objs:
+		for n in objs.find_children("b*", "Node3D", true, false):
+			if str(n.name).length() == 4 and str(n.name).substr(1).is_valid_int():
+				bills.append(n)
 	if not FileAccess.file_exists("res://props.json"):
+		_draw_all()
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string("res://props.json"))
 	if typeof(d) != TYPE_DICTIONARY:
@@ -111,6 +121,7 @@ static func tick(t: Array, c: int, shown: Array) -> int:
 # @port engine -- runs the loop at the game's 15 frames a second
 func _process(dt: float) -> void:
 	if table.is_empty():
+		_draw_all()
 		return
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / TICK_HZ:
@@ -121,8 +132,10 @@ func _process(dt: float) -> void:
 
 # Each prop as draw_model_plain puts it: the frame's TMD object, at its place,
 # turned by hand_matrix -- the view's pitch without its yaw -- so in the world
-# it stands upright and faces the eye's yaw.
-# @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object at its place, turned to the eye's yaw (hand_matrix); not the view test, nor the light worked out at the draw (baked by class 54)
+# it stands upright and faces the eye's yaw; and each tree the same way, its
+# angles zeroed (render_walk, 0x800413c4).
+# @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object and a tree at their places, turned to the eye's yaw (hand_matrix); not the view test, nor the light worked out at the draw (baked: class 54 for a prop, the cell's class as from yaw 0 for a tree)
+# @orig game:0x800413c4 render_walk+0x8e0  status:transcribed -- a type with +3 bit 0x40: the angles zeroed and hand_matrix the matrix
 func _draw_all() -> void:
 	var yaw := Basis.IDENTITY
 	if camera:
@@ -133,6 +146,8 @@ func _draw_all() -> void:
 		var f := int(drawn[i]) if i < drawn.size() else 0
 		for k in h.get_child_count():
 			(h.get_child(k) as Node3D).visible = k == f
+	for b in bills:
+		(b as Node3D).basis = yaw
 
 
 # The GPU's rates, for a model drawn by Godot's own materials rather than the

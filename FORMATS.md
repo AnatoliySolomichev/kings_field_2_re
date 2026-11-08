@@ -2265,6 +2265,22 @@ texel on the same wall comes out (215, 191, 37) through Godot's linear blend.
 A player who compared the two side by side on 2026-11-08 saw the port's
 flames faint and see-through and the emulator's bright.
 
+**The trees turn to the eye the same way.** In `render_walk`'s object loop
+an object whose type's `+3` has `0x40` gets its three angles written as zero
+and `hand_matrix` as its matrix (`0x800413c4..0x800413dc`), its position
+untouched: types 324..330, the trees, 858 objects on levels 0..11 (73 on
+level 0), stand upright and face the eye's yaw wherever the player stands.
+**Withdrawn:** `data/symbols.json` had it the other way round, "drawn against
+the matrix at `0x801aec0c` with its position zeroed, the held-item path";
+the stores at `0x800413c4..cc` are `0x114..0x118` off the scratchpad, the
+angles, as for the props. A player saw it before the code was read again:
+in the game the trees turn after the hero, and in the port, which placed
+them by their own yaw, they went flat when walked round. `tools/level3d.py`
+builds each as a node of its own (`bNNN`), its vertices scaled about its
+place and not turned, and `godot/props.gd` turns it to the camera's yaw. Its
+light is baked as from yaw 0; the game's, worked out each frame against the
+turned model, changes with the eye.
+
 ### The compass: a model drawn flat
 
 The ball with the N in the top-right corner is `model_table[0]` -- `FDAT.T`
@@ -6764,7 +6780,9 @@ start -- and 28 four-bit samples: **433 of 433** whole, no block
 with a filter past 4 or a shift past 12, every one with an end (five with one
 before their last two blocks, the voice stopping there). 381 loop. Decoded by
 the SPU's five filters, 0.001% of the 8.17 million samples touch the rails;
-with the second coefficient's sign turned, 68.7%. A sequence is libsnd's SEQ:
+with the second coefficient's sign turned, 68.7%; and **by ear**, on
+2026-11-08, a player who knows the game heard them clean and as its own. A
+sequence is libsnd's SEQ:
 version 1, 480 ticks a quarter in all 23, tempos from 50 to 146 a minute, MIDI
 events with running status to `ff 2f 00`, **23 of 23** walked to it. The
 archive's checksum (`tools/tsum.py`) is on every header and every sequence,

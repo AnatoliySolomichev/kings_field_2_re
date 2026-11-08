@@ -1411,12 +1411,12 @@
  "0x8003e34c": {
   "name": "draw_model_plain",
   "kind": "code",
-  "evidence": "the other model draw: render_walk calls it for every creature in the 0x88 table, and for an object whose record[+3] has bit 0x40 -- which is drawn against the matrix at 0x801aec0c with its position zeroed, the held-item path. Its model is animated through model_animate with the actor's +0xc (under 0x80) and +0x18"
+  "evidence": "the other model draw: render_walk calls it for every creature in the 0x88 table, and for an object whose type's +3 has bit 0x40 -- drawn against hand_matrix (0x801aec0c) with its angles zeroed, so at its own place and turned to the eye's yaw: the trees (this said its position was zeroed, the held-item path, until 2026-11-08) -- and for the props that are not lit. Its model is animated through model_animate with the actor's +0xc (under 0x80) and +0x18"
  },
  "0x801aec0c": {
   "name": "hand_matrix",
   "kind": "data",
-  "evidence": "view_pose_set's rot_matrix_x of the view's pitch alone (0x800358c0), with no yaw. render_walk draws against it instead of view_matrix an object whose record[+3] has bit 0x40, its position written as zero -- so placed in camera space (0x800413c4..0x800413dc) -- and every prop that is not lit (0x800419a8), at its world position: so a flame stands upright and faces the eye's yaw"
+  "evidence": "view_pose_set's rot_matrix_x of the view's pitch alone (0x800358c0), with no yaw. render_walk draws against it instead of view_matrix an object whose type's +3 has bit 0x40, its angles written as zero (0x800413c4..0x800413dc) -- the trees -- and every prop that is not lit (0x800419a8), each at its world position: so they stand upright and face the eye's yaw. This said the object's position was zeroed and it was placed in camera space, until a player saw the game's trees turn after the hero on 2026-11-08 and the code was read again"
  },
  "0x80040694": {
   "name": "view_bits_at",

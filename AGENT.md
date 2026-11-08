@@ -441,7 +441,8 @@ the sound archive, against the disc (tools/vab.py)    111 of 111 banks, 445 of
                                                        445 tones, 433 of 433
                                                        samples, 23 of 23
                                                        sequences; 15 of 15 and
-                                                       19 of 19 level bytes
+                                                       19 of 19 level bytes;
+                                                       the samples by ear, clean
 the flames, against the game's own render_walk loop    210 of 210 runs over 21
 (tools/props.py walk_check); the unpack against RAM    snapshots, the calls and
                                                        all of RAM but the stack;
