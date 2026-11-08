@@ -520,6 +520,32 @@ lake's objects and the rest it reads at random, rand answering a sequence:
 the stack. `godot/ticks.gd` reproduces the model on **120 of 120** runs
 (`tickcheck.json`).
 
+**`barrels.py`** — what a barrel, a crate, an urn, a body, a skeleton or a
+grave gives or says: every level's entry 0, which `object_interact` calls
+last on every USE (FORMATS.md, "What a barrel holds").
+
+```
+python3 tools/barrels.py             the twelve bodies and what each says
+python3 tools/barrels.py --check     the model against every level's own entry 0
+python3 tools/barrels.py --export D  barrelcheck.json into D, for the self-test
+```
+
+`--check` runs each level's entry 0 out of its overlay over the level as its
+loader leaves it, `find_object` the game's own, the player stood about one
+of the level's containers or level 2's switch: the container's type, `+0x3a`,
+`+0x3c`, `+0x3f`, `+0x40` and what it holds, the switch's state and position,
+level 9's flag, sword and level at random, and on every fourth run (every
+other on the eleven levels whose code is their own) the next type of the
+body's table squarely in front, so that every line of every table is said;
+`object_give` and `announce` stood in for and logged, a give with the
+thing's `+0` and `+0x38` as it finds them and taken or not by a sequence:
+**2000 of 2000** runs make the model's calls in order and leave its RAM,
+all of it but the stack, and all **198** lines of the twelve tables are
+said. Seven mutations of the model, each one line, all caught.
+`godot/barrels.gd` reproduces the model on **140 of 140** runs
+(`barrelcheck.json`; the objects more than 0x2000 from the player taken off
+the level first, so that a case reads hundreds of bytes, not thousands).
+
 **`lake.py`** — level 2's lake: opcode `0x5f`'s stamp switches and the
 switch over them (opcode `0xa6`, the level's entry 9), FORMATS.md "Level 2's
 lake".

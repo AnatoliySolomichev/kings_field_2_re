@@ -386,6 +386,9 @@ func _init() -> void:
 	if not _lake_runs():
 		quit(1)
 		return
+	if not _barrels():
+		quit(1)
+		return
 	if not _ending():
 		quit(1)
 		return
@@ -3035,6 +3038,52 @@ func _lake_runs() -> bool:
 			told = true
 			print("  first difference: level %d, slot %d: %s" % [int(c["level"]), int(c["slot"]), why])
 	print("the lake: %d of %d runs of opcode 0x5f and level 2's entry 9 match tools/lake.py -- the calls and every byte written" % [
+		ok, cases.size()])
+	return ok == cases.size()
+
+
+# The levels' own entry 0, godot/barrels.gd against the runs tools/barrels.py
+# made of its model, which every level's overlay holds: from the bytes the
+# model read, with the same gives taken, the same calls -- the gives with the
+# thing's +0 and +0x38, the banners -- and the same bytes written, none besides.
+func _barrels() -> bool:
+	if not FileAccess.file_exists("res://barrelcheck.json"):
+		print("barrels: no cases to check against")
+		return true
+	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://barrelcheck.json"))
+	var c := KFCollision.new()
+	var ok := 0
+	var told := false
+	var cases: Array = doc["cases"]
+	for cs in cases:
+		var m := {"mem": {}, "calls": []}
+		for p in cs["read"]:
+			m["mem"][int(p[0])] = int(p[1])
+		var before: Dictionary = (m["mem"] as Dictionary).duplicate()
+		var pt: Array = (cs["point"] as Array).map(func(v): return int(v))
+		KFBarrels.entry0(int(cs["level"]), m, pt, int(cs["facing"]), c, cs["gives"])
+		var why := ""
+		if JSON.stringify(_norm(m["calls"])) != JSON.stringify(_norm(cs["calls"])):
+			why = "calls %s, python %s" % [str(m["calls"]), str(cs["calls"])]
+		else:
+			var want := {}
+			for p in cs["wrote"]:
+				want[int(p[0])] = int(p[1])
+			for a in want:
+				if int(m["mem"].get(a, -1)) != int(want[a]):
+					why = "0x%x: %d, python %d" % [a, int(m["mem"].get(a, -1)), int(want[a])]
+					break
+			if why == "":
+				for a in m["mem"]:
+					if not want.has(a) and int(m["mem"][a]) != int(before.get(a, -1)):
+						why = "0x%x written, python did not" % int(a)
+						break
+		if why == "":
+			ok += 1
+		elif not told:
+			told = true
+			print("  first difference: level %d: %s" % [int(cs["level"]), why])
+	print("barrels: %d of %d runs of the levels' own entry 0 match tools/barrels.py -- the calls and every byte written" % [
 		ok, cases.size()])
 	return ok == cases.size()
 

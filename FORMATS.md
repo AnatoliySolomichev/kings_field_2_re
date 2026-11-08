@@ -3687,17 +3687,56 @@ each object offered: use_answer = 1; of class 9 or 0x15 with its +0x3c not 0 --
 **Twelve bodies over 28 levels** (counted 2026-11-08 off `tools/ovdis.py`'s
 listings): seventeen levels -- 0, 3, 5, 7, 8, 10, 13, 15..21, 25..27 -- run
 level 0's 130 instructions; 1, 2, 4, 6, 9, 11, 12, 14, 22, 23 and 24 each
-their own, with more announcements by type (0x1f, 0x20, 0x21 among them) and,
-on some, arms that are not containers at all: level 2's answers USE on class
-`0xa6` too -- while the object's `+8` is 0, its `+0x38` steps round by six
-(a multiply by `0x2aaaaaab`, `0x801e85e8`) and its `+8` becomes 1, the
-switch at the lake (`ticks.gd`'s `SWITCH`, opcode `0xa6`).
+their own. All twelve walk and give alike and test the class alike; what
+differs is the chain of type tests that picks the banner, and two arms more.
+Every body says
 
-The others differ in the types they announce for -- twelve variants in all,
-seventeen levels sharing level 0's -- and level 9's begins with one thing more:
-once (story flag `0x36`), with the moonlight sword (`0x7d`) carried or the
-player's level at 50 or more, `key_test_all(0xf1)` lifts every "Sealed", as
-its entry 5 does when the level comes in.
+| type | banner |
+| --- | --- |
+| `0xd4`, `0xd5`, `0xf7` | `0x1a` "Empty" -- the barrels, crates and urns |
+| `0xb7` | `0x1e` "Dead" |
+| `0xf5` | `0x0e` "Broken" |
+| `0xba` | `0x22` "Skeleton" |
+| `0xbe`..`0xc5` | `0x08` "Tombstone" |
+
+and eleven say more, for their own types (300 and up):
+
+| level | more |
+| --- | --- |
+| 1 | `0x134` "Empty" |
+| 4 | `0x12d` "Dead Body" (`0x1f`), `0x12e` "Soldier's Body" (`0x20`), `0x12f`, `0x130` "Skeleton" (`0x22`), `0x131` "Skeleton" (`0x21`) |
+| 6 | `0x133` "Empty" |
+| 9 | `0x138`..`0x13a` "Skeleton" (`0x21`) |
+| 11 | `0x12d`, `0x12e` "Skeleton" (`0x22`), `0x12f` "Skeleton" (`0x21`) |
+| 12 | `0x132` "Dead Body", `0x133` "Soldier's Body" |
+| 14 | `0x12e`..`0x130` "Skeleton" (`0x21`) |
+| 22 | `0x141` "Dead Body", `0x142` "Soldier's Body", `0x13c`..`0x13e` "Skeleton" (`0x21`) |
+| 23 | `0x145` "Dead Body", `0x146` "Soldier's Body", `0x142`..`0x144` "Skeleton" (`0x22`) |
+| 24 | `0x13f` "Dead Body", `0x140` "Soldier's Body" |
+
+The banners' words are read off the banner page (`msgpage.png`, `0x1a`
+the eighth of the second column); `0x21` and `0x22` are two pictures of the
+same word. A type in no table says nothing even when the container is
+empty, and so does a container whose `+0x3f` is 0 -- 25 of the 610; the
+other 585 carry `0xff` there, which is not under `0x23`, so only the type's
+banner. All 610 have `+0x3c` `0xff` and `+0x40` 2 as placed.
+
+**Level 2's** answers USE on class `0xa6` too -- while the object's `+8` is
+0, its `+0x38` steps round by six (`(+0x38 + 1) mod 6`, the multiply by
+`0x2aaaaaab` at `0x801e85e8`) and its `+8` becomes 1: the switch at the lake
+(below, "Level 2's lake"), which its entry 9 then runs. **Level 9's** begins
+with one thing more: once (story flag `0x36`), with the moonlight sword
+(`0x7d`) carried or the player's level 50 or more, `key_test_all(0xf1)` lifts
+every "Sealed", as its entry 5 does when the level comes in.
+
+**Checked against the game's own.** `tools/barrels.py --check` runs each
+level's entry 0 out of its overlay over the level as its loader leaves it,
+`find_object` the game's own, the player stood about the level's containers
+and switch with their fields at random and every type of each table put in
+turn before the player; `object_give` and `announce` stood in for and logged:
+**2000 of 2000** runs make the model's calls in order -- a give with the
+thing's `+0` and `+0x38` as object_give finds them -- and leave its RAM, all
+of it but the stack, and all 198 lines of the twelve tables are said.
 
 **Seen in the game**: a session played by hand (`out/run/20261102-123604`),
 replayed with write watchpoints on object 224, the earth herb in barrel 223

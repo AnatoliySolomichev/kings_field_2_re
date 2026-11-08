@@ -224,6 +224,9 @@ def main(quick=False, only_check=False):
     steps.append((["tools/ticks.py", "--check"],
         "what a level does every frame, against every level's own entry 1 and GAME.EXE's level_overlay_tick",
         ["entry 1, against", "level_overlay_tick whole", ": rolls", "(actor", "(object", "(flag"]))
+    steps.append((["tools/barrels.py", "--check"],
+        "what a barrel, a body or a grave gives, against every level's own entry 0",
+        ["entry 0, against", "  level "]))
     steps.append((["tools/deaths.py", "--check"],
         "what a level does when a creature dies, against every level's own entry 19",
         ["entry 19, against", "first difference"]))
