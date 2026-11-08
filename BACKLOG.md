@@ -726,24 +726,18 @@ on the lid's path. Left:
   object, which spawns one in front of the player -- the overlays' way of
   giving things;
 * **the barrels, crates and urns** (classes 9 and `0x15`, 610 in the game,
-  117 holding a thing): what they hold is the level's own entry 0, which
-  `object_interact` calls last (FORMATS.md, "What a barrel holds"), seen in a
-  session played by hand. *This read "nothing in GAME.EXE calls object_mode to
-  bring them back -- the level's own code, or a creature's death, presumably";
-  the first half was right, and it is not object_mode.* Left: **every level's
-  entry 0 into a model** held to the overlays' own code (as `tools/ticks.py`
-  holds entry 1) **and into the port's `object_interact`** -- the port opens no
-  barrel; what one holds is a node of its own already, hidden, which the
-  comparison beside the emulator shows when the game does. Read 2026-11-08:
-  twelve bodies, seventeen levels on level 0's, the others with more
-  announcements by type and arms past the containers (level 2's class
-  `0xa6`; FORMATS.md, "What a barrel holds") -- so a model per body, each
-  run against its own overlay over every type and a spread of contents, then
-  the walk in `loot.gd` with `give`'s flight for what a container hands over.
-  A player missed the barrels' "Empty" in the port on 2026-11-08 -- and level 9's
-  first lines: once (story flag `0x36`), with the moonlight sword (`0x7d`)
-  carried or the level at 50 or more, `key_test_all(0xf1)` lifts every
-  "Sealed", as its entry 5 does when the level comes in;
+  117 holding a thing) -- *done 2026-11-08*: what they hold and what they say
+  is the level's own entry 0, which `object_interact` calls last (FORMATS.md,
+  "What a barrel holds"); every level's, twelve bodies, is `tools/barrels.py`,
+  held to the overlays' own (2000 of 2000 runs, every line of the twelve
+  tables said), and `godot/barrels.gd`, which `loot.gd`'s USE runs last
+  (`_entry0`): the banners, the thing handed over through `give`'s flight and
+  the walk on after it, level 2's switch turned, level 9's seals lifted. A
+  player missed the barrels' "Empty" in the port on 2026-11-08. *This read
+  "nothing in GAME.EXE calls object_mode to bring them back -- the level's own
+  code, or a creature's death, presumably"; the first half was right, and it
+  is not object_mode.* Left: **a session in the game** -- the walk is held to
+  the overlays' code, not to a recording (PLAYTEST.md, item 43);
 * **a recording**: nothing here has been checked frame by frame against the
   game; a bp script on the lid's arm and on `object_give`'s loop would. The
   drops (FORMATS.md, "What a dying creature leaves") lie in three snapshots as

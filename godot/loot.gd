@@ -366,6 +366,13 @@ func _bytes() -> Dictionary:
 			KFLevelIn.wr(m, KFLevelIn.O(k, 0xA), int(o["ha"]), 2)
 			KFLevelIn.wr(m, KFLevelIn.O(k, 0x3E), int(o["b3e"]))
 		KFLevelIn.wr(m, KFLevelIn.O(k, 0x40), int(fired.get(k, o["b40"])))
+		# what find_object reads of the type's row and of a door's record
+		if int(o["type"]) != GONE:
+			var row: int = KFBarrels.TYPES + 24 * int(o["type"])
+			KFLevelIn.wr(m, row, int(o["cls"]))
+			KFLevelIn.wr(m, row + 6, int(o["reach"]), 2)
+			KFLevelIn.wr(m, row + 8, int(o["top"]), 2)
+			KFLevelIn.wr(m, KFLevelIn.O(k, 0xC), int(o.get("height", 0)), 2)
 	return {"m": m, "before": (m["mem"] as Dictionary).duplicate(), "objs": objs, "list": list}
 
 
@@ -446,6 +453,8 @@ func _bytes_back(w: Dictionary) -> int:
 			_move_x(k, x)
 		if finds.has(k):
 			finds[k][2] = typ
+			if (finds[k] as Array).size() > 13:
+				finds[k][13] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3A), 2)
 			if typ == 0xFF:
 				_free_find(k)
 		if rows.has(k):
@@ -1512,8 +1521,9 @@ static func _spring_to(target: int, cur: int, vel: int) -> int:
 # find_object offers in front -- in_range of the player's point 0x1f4 up at the
 # type's +6 plus 0x320, the type's +8 as its top and 0x9c4 as the point's, and
 # within 0x200 of the facing -- in slot order from `from`. A lid must also face
-# the player within 0x155. After a thing is taken the walk stops.
-# @orig game:0x8005e2d0 object_interact  status:partial -- the talker first, then classes 6, 7, 0x40, 0x0d, 0x14 and 0x53 (.L13, .L14, .L26, .L28, .L38); doors.gd has the doors, and no save point is here
+# the player within 0x155. After a thing is taken the walk stops. Either way
+# the level's own entry 0 comes last (_entry0): the barrels and the like.
+# @orig game:0x8005e2d0 object_interact  status:partial -- the talker first, then classes 6, 7, 0x40, 0x0d, 0x14 and 0x53 (.L13, .L14, .L26, .L28, .L38), and the level's entry 0 last (_entry0); doors.gd has the doors, and no save point is here
 # @orig game:0x80045c7c find_object  status:partial -- the plain test, for a class past 2
 func _interact(from: int, talked := false) -> void:
 	var c: KFCollision = player.coll
@@ -1554,6 +1564,52 @@ func _interact(from: int, talked := false) -> void:
 			0x0D, 0x14:
 				if _read(r, i):
 					return
+	_entry0(0)
+
+
+# object_interact's last call (.L46, the jalr at 0x8005ea2c): the level's own
+# entry 0 (KFBarrels), from slot `from` -- every object find_object offers in
+# front answered: a barrel, a crate, an urn, a body or a grave with its
+# banner, or what it holds handed over by object_give, whose frames run
+# before the walk goes on (_give_done); level 2's switch turned; level 9's
+# seals first. Its writes go back where the port keeps them.
+# @port engine -- the level's entry 0 over the port's bytes, object_give's frames between its steps
+func _entry0(from: int) -> void:
+	var lv: int = player._level()
+	KFTalk.load_level(lv)
+	var w := _bytes()
+	var m: Dictionary = w["m"]
+	if from == 0:
+		KFBarrels.head(lv, m)
+	var pt := [player.gx, player.gy + USE_UP, player.gz]
+	var k := KFBarrels.walk(lv, m, from, pt, int(player.facing), player.coll)
+	var calls: Array = m["calls"]
+	_bytes_back(w)
+	_act(calls.filter(func(c): return str(c[0]) != "give"))
+	for c in calls:
+		if str(c[0]) == "announce":
+			KFInfo.note("entry 0: banner 0x%x" % int(c[1]))
+	if k < 0:
+		return
+	var inner := KFLevelIn.rd(m, KFLevelIn.O(k, 0x3A), 2)
+	var r = rows.get(inner)
+	KFInfo.note("entry 0: slot %d holds slot %d" % [k, inner])
+	if r != null and _give(r, -2):
+		give["resume"] = -1
+		give["entry0"] = k
+		return
+	# gold, counted at once -- or a thing the port has no row for
+	_given(k)
+	_entry0(k + 1)
+
+
+# Entry 0's end of a give: what container `k` held hidden again, and the
+# container empty if it was taken.
+# @port engine -- KFBarrels.given over the port's bytes
+func _given(k: int) -> void:
+	var w := _bytes()
+	KFBarrels.given(w["m"], k)
+	_bytes_back(w)
 
 
 # object_interact's .L14: a lever in front at state 0, its +0x3e not 0 and its
@@ -2715,12 +2771,15 @@ static func _out(g: Dictionary, frm: Vector3i, a_from: Array) -> void:
 
 # object_give's end: a thing taken is gone (type 0xff); then
 # clear_movement_state, and object_interact goes on with the next object
-# unless a thing was taken.
+# unless a thing was taken -- then its walk is over and the level's entry 0
+# runs (.L13 to .L46). A give the level's entry 0 made goes back to it, for
+# the container's end and the slots after.
 # @orig game:0x8005e284 object_give+0x754  status:transcribed
 func _give_done() -> void:
 	var r: Dictionary = give["row"]
 	var taken := bool(give["taken"])
 	var resume := int(give["resume"])
+	var entry0 := int(give.get("entry0", -1))
 	KFInfo.note("take: slot %d %s" % [int(r["slot"]), "taken" if taken else "put back"])
 	if taken:
 		r["type"] = GONE
@@ -2729,7 +2788,14 @@ func _give_done() -> void:
 	player.view_pitch = -1
 	player._view()
 	player.clear_movement()
-	if not taken and resume >= 0:         # a level's gift resumes nothing
+	if entry0 >= 0:                       # the level's entry 0 goes on after the container
+		_given(entry0)
+		_entry0(entry0 + 1)
+	elif resume < 0:                      # a level's gift resumes nothing
+		return
+	elif taken:                           # the walk ends at a thing taken: entry 0 (.L13)
+		_entry0(0)
+	else:
 		_interact(resume, true)
 
 

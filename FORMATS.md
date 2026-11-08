@@ -3749,10 +3749,19 @@ and `+0x38` (`0x801e8570`, `0x801e8578`) and writes `0xffff` at the barrel's
 `+0x3a` (`0x801e8580`). The note left there: "there should be an earth herb
 in this barrel" -- in the port beside it there was none.
 
-**In the port**: what a container holds is a node of its own, hidden
-(`tools/level3d.py loot_slots`), so the comparison beside the emulator shows
-it when the game does. The port's own `object_interact` calls no entry 0 yet
-(BACKLOG.md, section 5b').
+**In the port** (since 2026-11-08): `godot/loot.gd`'s USE ends in
+`_entry0`, which runs `godot/barrels.gd` over the port's bytes (`_bytes`,
+which now carries the type rows' class, reach and top and a door's `+0xc`,
+what `find_object` reads): a banner goes to the banner ring, a give to the
+port's own `object_give` and its frames -- the thing flies to the eye out of
+the container, USE takes it -- and after them the container's end and the
+walk from the slot after. A thing taken in `object_interact`'s own walk ends
+it in entry 0, as `.L13` does. Level 2's switch turned so runs on in
+`godot/lake.gd`; level 9's seals lift. A thing taken leaves an empty slot in
+the level's state, so the container is empty when the level comes in again.
+Beside the emulator none of this runs: what a container holds is a node of
+its own, hidden (`tools/level3d.py loot_slots`), shown when the game shows
+it.
 
 ### The menus, as they are drawn
 
