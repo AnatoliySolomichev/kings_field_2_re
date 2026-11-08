@@ -1931,7 +1931,7 @@
  "0x80015a48": {
   "name": "res_upload_spu",
   "kind": "code",
-  "evidence": "the frame's fifteenth call. Acts when the request has type 0x30 and its +0x10 is 2, and hands the data to 0x80067500 with 0xa000 -- an SPU address -- with 0x80061e00 fetching from the CD. The sound half of the same queue"
+  "evidence": "the frame's fifteenth call. Acts when the request has type 0x30 and its +0x10 is 2, and hands the data to 0x80067500 with 0xa000 -- the size of a piece, which vab_send_part takes as its second argument (this said an SPU address until 2026-11-08) -- with 0x80061e00 fetching from the CD. The sound half of the same queue"
  },
  "0x8004c668": {
   "name": "actor_take_hit",
@@ -3427,5 +3427,25 @@
   "name": "identity_matrix",
   "kind": "data",
   "evidence": "nine halfwords 0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000 and a zero translation in GAME.EXE's data; render_walk hands it to draw_model_lit as the matrix a lit prop is turned by (0x8004193c), so such a prop would face the eye whole, and to the draws at 0x80040c5c and 0x800417b0"
+ },
+ "0x80015ce0": {
+  "name": "vab_load",
+  "kind": "code",
+  "evidence": "(archive, k, slot): VAB.T's pair k into a sound slot -- slot 0 at SPU 0x1000, 1 at 0x19800, 2 at 0x41800, 3..0x32 at 0x44800 or 0x47800 by 0x801b09fc, 0x33.. and 0x93.. from two pools sub_80015b9c hands out -- then the archive reader for entry k << 1 (0x80015ee8), vab_load_step its callback. init_level_state loads pair 0 into slot 0, level_load pair n + 1 for the level block's byte 3 into slot 1, equip_weapon and set_spell_a/b a pair off the rows at 0x801b0fec (tools/vab.py; FORMATS.md, \"The sounds\")"
+ },
+ "0x80015908": {
+  "name": "vab_load_step",
+  "kind": "code",
+  "evidence": "the callback vab_load hands sub_80019df0 in $a3 -- nothing calls it or stores it as a word, so the walk reaches it from this name alone: on the header it closes what the slot held (0x80072808), opens the new one at the slot's SPU address (vab_open_head, vabid -1) and queues the samples; res_upload_spu sends them"
+ },
+ "0x80068f7c": {
+  "name": "vab_open_head",
+  "kind": "code",
+  "evidence": "(header, vabid, SPU address): libsnd's SsVabOpenHeadSticky by its use -- vab_load_step hands it the header read into RAM, -1 and the slot's address, and keeps the vab id it answers in the slot's record (0x801b0a2c + 8 slot, +4), -1 a failure"
+ },
+ "0x80067500": {
+  "name": "vab_send_part",
+  "kind": "code",
+  "evidence": "(data, size, vabid): sends min(size, what is left of the bank's samples) to the SPU (0x80067718) and answers -2 when that was the last -- libsnd's SsVabTransBodyPartly. res_upload_spu calls it with 0xa000, the size of a piece"
  }
 }

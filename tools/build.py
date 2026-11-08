@@ -156,6 +156,10 @@ def main(quick=False, only_check=False):
     steps.append((["tools/modelbank.py", "--check"],
         "the resident model bank, against a RAM snapshot",
         ["model pointers"]))
+    steps.append((["tools/vab.py", "--check"],
+        "the sound banks and sequences, against the disc",
+        ["the banks:", "the programs:", "the samples:", "the sequences:", "the checksum:",
+         "the level blocks:"]))
     steps.append((["tools/props.py", "--check"],
         "the level's own props, against a RAM snapshot and render_walk's own loop",
         ["fields of", "props loop", "first difference"]))

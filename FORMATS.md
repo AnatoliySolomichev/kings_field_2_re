@@ -6693,7 +6693,7 @@ each that is not `0xff` and then commits each into the current block
 | 0 | `pending_level` | `FDAT.T` entries 3n, 3n + 1 and 3n + 2 -- the grid, the entities and placement, the level's code -- then `apply_level_state(n)`; kept as `current_level_block` | `0x80018448`, `0x80018598`, `0x8001849c`, `0x800187f4` |
 | 1 | `0x8018fae5` | `RTMD.T` entry n, the cells' models, into `tile_models` (`read_archive_entry(5, n, ..)`); kept as `current_level`, which is why this byte read as "the level" | `0x800185f4` |
 | 2 | `0x8018fae6` | `RTIM.T` entry n, the level's textures (`vram_stream(3, n)`) | `0x8001894c` |
-| 3 | `0x8018fae7` | the sound bank, `VAB.T` entry n + 1 (`sub_80015ce0(2, n + 1, 1)`) | `0x80018b78` |
+| 3 | `0x8018fae7` | the sound bank, `VAB.T` pair n + 1 -- entries 2n + 2 and 2n + 3, the header and its samples -- into slot 1 (`vab_load(2, n + 1, 1)`) | `0x80018b78` |
 | 4 | `0x8018fae8` | the music, `VAB.T` entry `0x222` + n % 100 (`read_archive_entry(2, ..)`), started (`sub_80015240`) when n is under 100 | `0x80018be0`, `0x80018c20` |
 
 The game's crossings carry 33 distinct blocks (`tools/crossing.py`), and all
@@ -6705,10 +6705,70 @@ creatures left as they are. kf3-enhanced reads bytes 3 and 4 the same
 (`world.md`); its "map, placement and code" for bytes 0..2 holds for byte 0
 alone.
 
+**Withdrawn, 2026-11-08:** byte 3 was "`VAB.T` entry n + 1". `vab_load`
+reads the entry `k << 1` for its `k` (`0x80015ee8`), so n + 1 is a pair of
+entries, 2n + 2 and 2n + 3 ("The sounds", below); read as an entry, n + 1
+would name a bank's samples for every even n.
+
 **In the port** (`godot/crossing.gd`) byte 1 is the level and any change
 loads that level's world. The other 31 blocks come out the same; level 12's
 two reload level 12 where the game swaps its textures, and nothing of bytes
 2..4 is loaded (BACKLOG.md §1).
+
+### The sounds: `VAB.T`'s banks and sequences
+
+`VAB.T` is 594 entries, 349 of them empty: **111 sound banks, each a pair** --
+libsnd's header, `pBAV`, at the even entry `2k` and its samples at `2k + 1` --
+and **23 sequences**, `pQES`, at 546..568. The pairing is the code's.
+`vab_load(archive, k, slot)` (`0x80015ce0`) hands the archive reader the entry
+`k << 1` (`0x80015ee8`); its callback (`vab_load_step`, `0x80015908`, which
+nothing calls or stores as a word: found by hand, and walked since it was
+named) opens what arrives as a header at the slot's SPU address
+(`vab_open_head`, `0x80068f7c`, libsnd's SsVabOpenHeadSticky) and sends the
+samples after it 0xa000 bytes at a time (`vab_send_part`, `0x80067500`,
+SsVabTransBodyPartly). And the disc agrees: every header's size field is its own
+length plus exactly the next entry's samples, **111 of 111** (`tools/vab.py
+--check`).
+
+A bank is libsnd's VAB: a 32-byte head (version 6 in 72 banks, 7 in 39), 128
+programs of 16 bytes by number, 16 tones of 32 bytes for each program in use
+-- in order, and the ones in use need not be the first: eleven of the level
+banks skip some -- and 256 halfwords, each sample's size over 8, the first 0;
+each entry padded to 2048 bytes. **111 of 111** banks count their programs in
+use and their tones as their heads say, and **445 of 445** tones name their
+own program, a sample the bank has and a note range low to high.
+
+The 433 samples are the SPU's ADPCM, 16-byte blocks from a silent first, a
+shift and a filter (0..4) and a flag byte -- 1 the end, 2 repeat, 4 the loop's
+start -- and 28 four-bit samples: **433 of 433** whole, no block
+with a filter past 4 or a shift past 12, every one with an end (five with one
+before their last two blocks, the voice stopping there). 381 loop. Decoded by
+the SPU's five filters, 0.001% of the 8.17 million samples touch the rails;
+with the second coefficient's sign turned, 68.7%. A sequence is libsnd's SEQ:
+version 1, 480 ticks a quarter in all 23, tempos from 50 to 146 a minute, MIDI
+events with running status to `ff 2f 00`, **23 of 23** walked to it. The
+archive's checksum (`tools/tsum.py`) is on every header and every sequence,
+134 of 134, and on none of the 111 sample entries, which go to the SPU in
+pieces and are never summed.
+
+What loads which, off the code:
+
+| Who | What | Slot, SPU address |
+| --- | --- | --- |
+| `init_level_state`, at boot (`0x800177a4`) | pair 0: one program, 16 tones | 0, `0x1000` |
+| `level_load`, the level block's byte 3 = n (`0x80018b78`) | pair n + 1 | 1, `0x19800` |
+| `equip_weapon` (`0x8002bf44`) | pair t + `0x2f`, t the `+0` of row b + `0x60` of `0x801b0fec` (10 bytes a row), b the weapon's sound byte from the table at `0x80011760` | 2, `0x41800` |
+| `set_spell_a`, `set_spell_b` (`0x8002ba20`, `0x8002bb38`) | pair t + `0x5e`, t the `+0` of row spell + `0x90` | t: from 3 to `0x32` at `0x44800` or `0x47800`, by `0x801b09fc` |
+| `level_load`, the block's byte 4 = n (`0x80018be0`) | entry `0x222` + n % 100, a sequence, read whole and started while n is under 100 | -- |
+
+The 33 level blocks the crossings carry (`tools/crossing.py`) ask for 15
+banks, pairs 1 to 18 -- the 18 big banks at entries 2..37 -- and 19
+sequences, and every one is on the disc. The weapons' sound bytes
+(`0x80011760`, one a weapon) are 0..7 or `0xff`: ten weapons have one, the two
+bows sharing 0 and the two moonlight swords 6. In `a1` the rows `0x60..0x67`
+at `0x801b0fec` give them t = 2..9 -- pairs 49..56, entries 98..113, one
+sample each -- and the rows of spells 0..10 t = 3..13, pairs 97..107, entries
+194..215. Nothing of this is played in the port yet (BACKLOG.md §0).
 
 ### Identifying the loaded level (fallback)
 

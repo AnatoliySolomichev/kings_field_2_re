@@ -5,8 +5,8 @@ from their entry points by `tools/rdis.py`. Do not edit it: the names and
 the evidence live in `data/constants.json`, and everything else here is
 counted out of the code.
 
-556 distinct numbers over 12253 sites, and
-304 distinct displacements off a register over 16360 sites.
+556 distinct numbers over 12285 sites, and
+304 distinct displacements off a register over 16423 sites.
 
 A number's *role* is read off the instruction and its neighbours:
 
@@ -93,8 +93,8 @@ In `open:sub_80028f70`, `open:sub_8002607c`, `game:sound_play_3d`, `game:str_pla
 **VSTEP_PLACE** -- *read*, from `game:0x8002ed60 player_vertical`  
 Inside 0x80 of the surface the player is *placed* on it rather than eased towards it, and 0x80 is also the largest single step towards it. tools/movement.py reproduces 48 of 48 of the game's height stores with it.
 
-277 sites: 102 loaded, 45 bound, 41 mask, 32 divisor, 28 multiplier, 26 argument, 3 compared with.
-In `game:effect_spawn`, `game:object_interpreter`, `game:effect_tick`, `game:actor_tick`, `game:player_recalc_stats`, `game:menu_sound`, `game:load_object_placement`, `game:sound_play_3d`, `game:tile_collision`, `game:object_interact`, `open:sub_8002607c`, `game:apply_control_scheme` and 104 more.
+278 sites: 103 loaded, 45 bound, 41 mask, 32 divisor, 28 multiplier, 26 argument, 3 compared with.
+In `game:effect_spawn`, `game:object_interpreter`, `game:effect_tick`, `game:actor_tick`, `game:player_recalc_stats`, `game:menu_sound`, `game:load_object_placement`, `game:sound_play_3d`, `game:tile_collision`, `game:object_interact`, `open:sub_8002607c`, `game:apply_control_scheme` and 105 more.
 
 `python3 tools/consts.py 0x80` for every site.
 
@@ -209,12 +209,12 @@ used sixty times in one routine is that routine's business.
 
 | number | | routines | sites | commonest roles |
 | --- | --- | --- | --- | --- |
-| `0xff` | 255 | 247 | 939 | mask 500, loaded 287, compared with 137 |
-| `0x10` | 16 | 186 | 432 | multiplier 168, mask 106, loaded 69 |
+| `0xff` | 255 | 248 | 941 | mask 502, loaded 287, compared with 137 |
+| `0x10` | 16 | 187 | 439 | multiplier 171, mask 106, loaded 70 |
 | `0xffff` | 65535 | 164 | 393 | mask 326, loaded 44, compared with 18 |
 | `0x20` | 32 | 132 | 222 | multiplier 76, loaded 53, mask 27 |
-| `0x40` | 64 | 104 | 291 | loaded 86, divisor 81, bound 51 |
-| `0x100` | 256 | 100 | 172 | multiplier 47, mask 46, loaded 32 |
+| `0x40` | 64 | 105 | 293 | loaded 88, divisor 81, bound 51 |
+| `0x100` | 256 | 101 | 173 | multiplier 47, mask 46, loaded 32 |
 | `0xa0` | 160 | 61 | 75 | loaded 60, argument 10, multiplier 5 |
 | `0xb0` | 176 | 61 | 64 | loaded 59, compared with 2, argument 2 |
 | `0xfff` | 4095 | 56 | 167 | mask 109, bound 29, loaded 27 |
@@ -222,9 +222,9 @@ used sixty times in one routine is that routine's business.
 | `0x8000` | 32768 | 55 | 91 | loaded 39, divisor 19, mask 16 |
 | `0xf0` | 240 | 45 | 168 | loaded 76, bound 64, argument 15 |
 | `0x34` | 52 | 45 | 130 | multiplier 98, loaded 25, compared with 7 |
+| `0x4000` | 16384 | 45 | 95 | divisor 43, loaded 19, mask 15 |
 | `0x3f` | 63 | 45 | 91 | mask 46, compared with 26, loaded 16 |
-| `0x4000` | 16384 | 44 | 92 | divisor 40, loaded 19, mask 15 |
-| `0x200` | 512 | 43 | 91 | loaded 35, multiplier 17, bound 15 |
+| `0x200` | 512 | 44 | 92 | loaded 35, multiplier 18, bound 15 |
 | `0x2000` | 8192 | 40 | 104 | argument 34, loaded 23, bound 18 |
 | `0x3c` | 60 | 38 | 53 | loaded 32, multiplier 10, compared with 7 |
 | `0x78` | 120 | 36 | 43 | multiplier 18, loaded 16, argument 8 |
@@ -233,11 +233,11 @@ used sixty times in one routine is that routine's business.
 | `-0x63` | -99 | 30 | 66 | loaded 58, compared with 8 |
 | `0x60` | 96 | 28 | 63 | multiplier 40, loaded 16, argument 3 |
 | `0xc8` | 200 | 28 | 59 | loaded 30, argument 15, bound 7 |
+| `0x14` | 20 | 26 | 68 | loaded 38, multiplier 16, compared with 6 |
 | `0x140` | 320 | 26 | 54 | loaded 31, argument 20, multiplier 2 |
 | `0xac` | 172 | 26 | 41 | multiplier 41 |
-| `0x14` | 20 | 25 | 67 | loaded 37, multiplier 16, compared with 6 |
+| `0x15` | 21 | 24 | 53 | loaded 21, argument 17, compared with 8 |
 | `0x11` | 17 | 24 | 37 | loaded 21, bound 11, compared with 5 |
-| `0x15` | 21 | 23 | 51 | loaded 20, argument 16, compared with 8 |
 | `0x2c` | 44 | 23 | 26 | loaded 16, compared with 6, multiplier 3 |
 | `0x32` | 50 | 22 | 52 | loaded 37, argument 8, bound 7 |
 | `0xc0` | 192 | 22 | 42 | loaded 32, mask 4, bound 3 |
@@ -249,7 +249,7 @@ used sixty times in one routine is that routine's business.
 | `0x19` | 25 | 21 | 32 | loaded 12, bound 9, compared with 6 |
 | `0x12` | 18 | 20 | 34 | loaded 22, compared with 6, bound 3 |
 | `0x1f` | 31 | 20 | 26 | loaded 18, argument 4, mask 2 |
-| `0x70` | 112 | 19 | 21 | loaded 13, compared with 5, argument 3 |
+| `0x70` | 112 | 20 | 22 | loaded 13, compared with 6, argument 3 |
 | `0x81` | 129 | 17 | 44 | multiplier 18, loaded 18, bound 6 |
 | `0x7fff` | 32767 | 17 | 44 | mask 19, multiplier 16, loaded 8 |
 | `0x4c` | 76 | 17 | 20 | loaded 16, multiplier 3, compared with 1 |
@@ -263,9 +263,9 @@ used sixty times in one routine is that routine's business.
 | `0x5f` | 95 | 15 | 19 | loaded 9, compared with 4, argument 4 |
 | `0x17` | 23 | 15 | 18 | loaded 13, bound 3, compared with 2 |
 | `0xfd` | 253 | 15 | 17 | mask 11, loaded 3, compared with 2 |
+| `0xfe` | 254 | 14 | 30 | loaded 14, compared with 14, mask 1 |
 | `0x3e8` | 1000 | 14 | 25 | bound 11, loaded 7, multiplier 5 |
 | `0x1d` | 29 | 14 | 16 | loaded 6, mask 3, bound 3 |
-| `0xfe` | 254 | 13 | 29 | loaded 14, compared with 13, mask 1 |
 | `0x5c` | 92 | 13 | 28 | multiplier 10, loaded 7, compared with 7 |
 | `0xc000` | 49152 | 13 | 25 | mask 13, loaded 12 |
 | `0xc00` | 3072 | 13 | 23 | loaded 15, argument 5, bound 2 |
@@ -278,31 +278,31 @@ routines is the object record's stride showing up as a field.
 
 | offset | loads | stores | routines |
 | --- | --- | --- | --- |
-| `+0x0` | 2375 | 1419 | 564 |
-| `+0x4` | 881 | 388 | 306 |
-| `+0x8` | 441 | 303 | 222 |
-| `+0xc` | 366 | 250 | 159 |
+| `+0x0` | 2391 | 1435 | 567 |
+| `+0x4` | 889 | 393 | 309 |
+| `+0x8` | 443 | 304 | 224 |
+| `+0xc` | 367 | 251 | 161 |
 | `+0x2` | 330 | 194 | 170 |
-| `+0x10` | 291 | 223 | 146 |
+| `+0x10` | 292 | 225 | 147 |
 | `+0x6` | 288 | 158 | 145 |
 | `+0x14` | 213 | 124 | 105 |
 | `+0x18` | 206 | 127 | 115 |
 | `+0x3` | 176 | 147 | 90 |
-| `+0xe` | 123 | 171 | 94 |
-| `+0x1c` | 178 | 105 | 88 |
+| `+0xe` | 123 | 172 | 95 |
+| `+0x1c` | 178 | 106 | 89 |
 | `+0x30` | 143 | 100 | 46 |
-| `+0x12` | 148 | 85 | 81 |
+| `+0x12` | 150 | 85 | 82 |
 | `+0x7` | 118 | 112 | 73 |
 | `+0x38` | 141 | 81 | 42 |
 | `+0x2c` | 109 | 86 | 65 |
 | `+0x34` | 120 | 74 | 46 |
 | `+0x28` | 82 | 102 | 48 |
-| `+0x20` | 94 | 86 | 71 |
-| `+0x16` | 94 | 79 | 62 |
+| `+0x20` | 96 | 87 | 72 |
+| `+0x16` | 95 | 79 | 63 |
 | `+0xa` | 87 | 78 | 82 |
 | `+0x44` | 81 | 83 | 31 |
 | `+0xf` | 83 | 79 | 35 |
-| `+0x1` | 109 | 39 | 68 |
+| `+0x1` | 109 | 41 | 69 |
 | `+0x32` | 80 | 67 | 16 |
 | `+0xa8` | 127 | 4 | 9 |
 | `+0x3c` | 95 | 31 | 40 |

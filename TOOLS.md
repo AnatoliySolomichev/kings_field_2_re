@@ -1705,13 +1705,19 @@ those.
 
 **What that still misses: a routine whose address is only ever built in
 registers.** A callback handed to the library in `$a0` is neither called nor
-stored as a word, so neither the walk nor the scan finds it. Seven in
-GAME.EXE, found by hand on 2026-11-04 and not in `out/rdis/game.json`:
+stored as a word, so neither the walk nor the scan finds it. Eight in
+GAME.EXE, found by hand on 2026-11-04 and 2026-11-08, and the first seven not
+in `out/rdis/game.json`:
 `0x80027ea8`, the event handler `sub_80027bb4` builds at `0x80027c1c` for
 `sub_80079580` (OpenEvent: `0xf0000003`, `0x40`, `0x1000`); `0x80071ff0`,
 libsnd's tick, given to `VSyncCallback`; `0x80061550`, `str_play`'s MDEC
 callback, which does `LoadImage` alone; and `0x800644e4`, `0x800652d4`,
-`0x80065fc0`, `0x800785fc` (`SetVideoMode`, which nothing calls). A search
+`0x80065fc0`, `0x800785fc` (`SetVideoMode`, which nothing calls); and an
+eighth, found 2026-11-08: `vab_load_step` (`0x80015908`), the callback
+`vab_load` hands the archive reader in `$a3`. That one the walk reaches now,
+because a routine with a name in `data/symbols.json` is walked from too --
+which put its 80 instructions into the game's own code, and the port's share
+of it down a tenth of a point. A search
 for what a routine reaches -- "does anything under `str_play` read a
 button?" -- has to add these by hand.
 
@@ -2252,6 +2258,30 @@ Level detection can drift, so the page can pin a map by hand; object pins come
 straight from memory and stay right either way.
 
 **`bpwatch.py`**, **`bptest.py`** — breakpoint experiments driven from Python.
+
+### `tools/vab.py` — the sound banks and sequences
+
+```
+python3 tools/vab.py                every bank pair and sequence, one line each
+python3 tools/vab.py --check        the banks, tones, samples and sequences
+                                    against the disc, and the level blocks
+python3 tools/vab.py --wav [DIR]    every sample as a WAV, into out/sound/
+```
+
+`VAB.T`'s 111 banks (a `pBAV` header at `2k`, its samples at `2k + 1`) and
+23 SEQs (546..568), as libsnd keeps them. `--check`: **111 of 111** banks
+whose size is their header and samples, and whose programs in use and tones
+are the head's counts -- the programs in use are by number and need not be
+the first, which `tones()` once missed and eleven level banks show; **445 of
+445** tones on their own program and a sample the bank has; **433 of 433**
+samples whole, every block's filter and shift in range, every one ending;
+**23 of 23** sequences walked to the end of track; the checksum on 134 of 134
+headers and sequences and on none of the sample entries; and the level
+blocks' 15 sound and 19 music bytes all naming a pair or a sequence. `--wav`
+decodes with the SPU's five filters at 44100 a second (a tone's own pitch is
+its centre note and fine tune, not applied): 0.001% of the 8.17 million
+samples touch the rails, 68.7% with the second coefficient's sign turned. The
+WAVs are the game's sounds and stay in `out/`.
 
 ---
 

@@ -218,14 +218,14 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   49.8% of the game's own
-                                                       code (game 50.1%, open
+how much of the game the port has (portmap progress)   49.7% of the game's own
+                                                       code (game 50.0%, open
                                                        46.7%, end 32.6%; partial at
                                                        half, the library left out)
-the port against the game, function by function        1026 of 1026 placed: 542
-                                                       reproduce the game, 484 the
-                                                       port's own; 618 markers and
-                                                       1179 cited addresses, every
+the port against the game, function by function        1033 of 1033 placed: 545
+                                                       reproduce the game, 488 the
+                                                       port's own; 621 markers and
+                                                       1181 cited addresses, every
                                                        one resolving
 the object loader, against 13 snapshots                angles 4344/4352, scale and
                                                        position 4352/4352, opcode
@@ -437,6 +437,11 @@ swing_start, weapon_may_cast, spell_begin and          400 of 400 frames of
 held_item_tick's window; player_turn's combination     each; the bows'
 and held_item_tick's second swing; the bows' draws     draws 1688 of 1688
                                                        frames, all 128 slots
+the sound archive, against the disc (tools/vab.py)    111 of 111 banks, 445 of
+                                                       445 tones, 433 of 433
+                                                       samples, 23 of 23
+                                                       sequences; 15 of 15 and
+                                                       19 of 19 level bytes
 the flames, against the game's own render_walk loop    210 of 210 runs over 21
 (tools/props.py walk_check); the unpack against RAM    snapshots, the calls and
                                                        all of RAM but the stack;
@@ -457,7 +462,7 @@ the video memory, against every snapshot               2 994 944 of 2 998 544;
                                                        object pages 779 760 of
                                                        782 320 (the rest: the
                                                        water's scroll offset)
-the pseudocode, against the instructions it is read    126 168 of 126 168 block runs
+the pseudocode, against the instructions it is read    126 768 of 126 768 block runs
 from (tools/pseudo.py --check)                         over the four executables,
                                                        three ways of folding
 ```

@@ -14,8 +14,10 @@ it turned out to hold on this disc too:
 
 Verified across the nine archives on our disc: FDAT, ITEM, MO, MOF, RTMD,
 STALK and TALK match on every single entry. RTIM matches on none and VAB on
-134 of 356 -- raw texture pages and sound banks are not checksummed, which is
-the same exception the wiki notes.
+134 of its 245 that are not empty -- every bank header and every sequence,
+and none of the 111 sample entries (`tools/vab.py`): raw texture pages and
+the SPU's samples are not checksummed, which is the same exception the wiki
+notes. This said 134 of 356 until 2026-11-08.
 
 Since confirmed from the other side as well. A read watchpoint over a loading
 level caught the game running it: `0x80019b1c` seeds `$a3` with 0x12345678 via

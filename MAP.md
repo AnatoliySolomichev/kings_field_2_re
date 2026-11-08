@@ -24,13 +24,13 @@ handlers and whatever a pointer table reaches have to be.
 | library | 87 | 7591 | 59 |
 | effects | 31 | 7495 | 15 |
 | actors | 43 | 6668 | 31 |
-| unreached | 54 | 3709 | 6 |
-| level | 36 | 3702 | 15 |
+| unreached | 59 | 4252 | 8 |
+| level | 36 | 3702 | 16 |
 | menu | 44 | 3468 | 18 |
 | boot | 61 | 2865 | 8 |
 | flags | 40 | 2149 | 4 |
 | items | 20 | 2136 | 13 |
-| resources | 27 | 1119 | 4 |
+| resources | 27 | 1119 | 5 |
 | lighting | 3 | 244 | 3 |
 | sound | 2 | 115 | 2 |
 | camera | 1 | 30 | 1 |
@@ -85,7 +85,7 @@ the pad, the turn, the walk and the height.
 | `0x8002f320` | 168 | 1 | player_move | calls collide_query, player_throw, plane_depth_check, vec_length_2d; reads player_velocity, reads player_pos, reads play |
 | `0x8001babc` | 163 | 1 | sub_8001babc | calls read_entry_a, read_entry_c, VSync, DrawSync and 12 more; reads level_loaded, reads player_pos |
 | `0x8001e484` | 163 | 1 | menu_system | calls pad_wait_release, frame_begin, frame_end, menu_quit and 4 more |
-| `0x8002bdc0` | 160 | 4 | equip_weapon | calls read_entry_b, model_install, player_recalc_stats; writes swing_pause, writes weapon_meter, writes swing_strength,  |
+| `0x8002bdc0` | 160 | 4 | equip_weapon | calls read_entry_b, model_install, vab_load, player_recalc_stats; writes swing_pause, writes weapon_meter, writes swing_ |
 | `0x8001d944` | 160 | 1 | text_pager | calls frame_begin, frame_end, pad_read_latch, ui_sound and 4 more |
 | `0x8001f004` | 156 | 1 | menu_display | calls pad_wait_release, panel_colours, pad_drain_press, pad_read_latch and 4 more; reads hud_style, reads compass_style, |
 | `0x8001a774` | 154 | 1 | pause_menu | calls frame_begin, ui_status_page, frame_end, ui_sound and 9 more |
@@ -128,12 +128,12 @@ the pad, the turn, the walk and the height.
 | `0x80020fe8` | 75 | 2 | sub_80020fe8 | calls frame_begin, ui_label_plate, ui_draw_label, ui_frame and 3 more |
 | `0x8002c040` | 73 | 1 | swing_start | points at swing_clock, reads swing_clock, reads equipped_weapon, reads paralysis_time |
 | `0x800608ec` | 73 | 2 | seq_lookup | points at seq_state |
-| `0x8002ba38` | 73 | 3 | set_spell_b | points at spell_table |
+| `0x8002ba38` | 73 | 3 | set_spell_b | calls vab_load; points at spell_table |
 | `0x8003d8ec` | 73 | 3 | sub_8003d8ec |  |
 | `0x8001d784` | 72 | 1 | menu_records | calls pad_wait_release, frame_begin, frame_end, text_pager and 1 more |
 | `0x8005c1e8` | 72 | 1 | script_prescan | calls script_find_label; points at story_flags, writes script_speaker |
 | `0x800293e4` | 71 | 1 | add_armour_ratings | points at defense_ratings, reads defense_ratings, writes defense_ratings |
-| `0x8002b928` | 68 | 3 | set_spell_a | points at spell_table |
+| `0x8002b928` | 68 | 3 | set_spell_a | calls vab_load; points at spell_table |
 | `0x8001dbc4` | 67 | 1 | text_fetch_page | calls read_entry_a, read_entry_b, DrawSync, free_resource |
 | `0x8001ea34` | 66 | 3 | load_rows | calls save_title_numbers |
 | `0x80027310` | 65 | 8 | sub_80027310 |  |
@@ -403,7 +403,7 @@ everything drawn.
 | `0x80074910` | 73 | 4 | ScaleMatrix |  |
 | `0x800409c8` | 71 | 1 | sub_800409c8 | points at model_table |
 | `0x8003d280` | 67 | 1 | overlay_plane_18 | calls prim_ft4_rect; reads depth_under_plane_18 |
-| `0x800408d0` | 62 | 1 | sub_800408d0 |  |
+| `0x800408d0` | 62 | 1 | sub_800408d0 | calls vab_load |
 | `0x80014508` | 61 | 1 | sub_80014508 |  |
 | `0x80041d9c` | 51 | 1 | message_draw | calls hud_sprite; points at message_sprites |
 | `0x80040708` | 49 | 1 | view_bits_around | points at view_table |
@@ -621,17 +621,19 @@ the 199 creature slots.
 
 ## unreached
 
-54 routines, 3709 instructions.
+59 routines, 4252 instructions.
 
 | address | instructions | callers | name | what it touches |
 | --- | --- | --- | --- | --- |
 | `0x80075b50` | 345 | 1 | sub_80075b50 | uses the GTE (RTPT) |
 | `0x80075190` | 290 | 1 | sub_80075190 | uses the GTE (RTPT) |
+| `0x80068fdc` | 269 | 1 | sub_80068fdc |  |
 | `0x800756b0` | 257 | 1 | sub_800756b0 | uses the GTE (RTPT) |
 | `0x8006b5b0` | 245 | 1 | sub_8006b5b0 |  |
 | `0x8006bb54` | 242 | 1 | sub_8006bb54 |  |
 | `0x80074d90` | 221 | 1 | sub_80074d90 | uses the GTE (RTPT) |
 | `0x80035954` | 192 | 0 | tmd_prim_walk | points at tmd_prim_table |
+| `0x80069410` | 178 | 1 | sub_80069410 |  |
 | `0x8007a888` | 169 | 1 | sub_8007a888 |  |
 | `0x80021d94` | 158 | 0 | sub_80021d94 | calls item_list, ui_menu_label, frame_begin, ui_panel and 5 more; points at inventory_a, points at inventory_b |
 | `0x8001fc5c` | 144 | 1 | sub_8001fc5c | calls load_rows, ui_menu_label, pad_wait_release, ui_prompt and 6 more |
@@ -640,6 +642,7 @@ the 199 creature slots.
 | `0x80068814` | 104 | 1 | sub_80068814 |  |
 | `0x8003be50` | 96 | 0 | draw_cell_walk | calls draw_tile; points at level_grid |
 | `0x80019f60` | 87 | 2 | sub_80019f60 | calls res_wait |
+| `0x80015908` | 80 | 0 | vab_load_step | calls vab_open_head; points at fdat_load_buffer |
 | `0x80079c0c` | 74 | 4 | sub_80079c0c |  |
 | `0x8001ff94` | 62 | 1 | sub_8001ff94 |  |
 | `0x8001fe9c` | 62 | 1 | sub_8001fe9c |  |
@@ -663,12 +666,14 @@ the 199 creature slots.
 | `0x8004b8c4` | 14 | 0 | actor_spawn_slot | calls actor_spawn; points at actor_table |
 | `0x8007c078` | 13 | 5 | sub_8007c078 | calls VSync |
 | `0x80018f8c` | 12 | 1 | sub_80018f8c |  |
+| `0x80068f7c` | 12 | 1 | vab_open_head |  |
 | `0x8007c2f8` | 11 | 3 | sub_8007c2f8 |  |
 | `0x8007b7c8` | 9 | 0 | sub_8007b7c8 |  |
 | `0x80061d78` | 8 | 1 | sub_80061d78 | calls CD_sync |
 | `0x80061de8` | 6 | 1 | sub_80061de8 |  |
 | `0x80061db8` | 6 | 1 | sub_80061db8 |  |
 | `0x80078778` | 4 | 4 | sub_80078778 |  |
+| `0x80067708` | 4 | 1 | sub_80067708 |  |
 | `0x800795d0` | 3 | 1 | sub_800795d0 |  |
 | `0x8007c334` | 3 | 2 | sub_8007c334 |  |
 | `0x80079300` | 3 | 1 | sub_80079300 |  |
@@ -689,12 +694,12 @@ the level's own code, and the fades; the seven-state load.
 | address | instructions | callers | name | what it touches |
 | --- | --- | --- | --- | --- |
 | `0x80044d9c` | 843 | 1 | load_object_placement | calls block_copy, block_zero, grid_mark, player_in_rect and 3 more; reads vblank_count, points at object_table, points a |
-| `0x80018358` | 575 | 9 | level_load | calls read_archive_entry, vram_stream, free_object_resource, grid_mark and 10 more; points at level_change_busy, reads l |
+| `0x80018358` | 575 | 9 | level_load | calls vab_load, read_archive_entry, vram_stream, free_object_resource and 11 more; points at level_change_busy, reads le |
 | `0x8005c864` | 223 | 3 | warp_to | calls fade_frames, actors_retire_marked, res_upload_wait, level_load and 4 more; points at warp_records, points at scrip |
 | `0x8005f444` | 222 | 1 | apply_level_state | calls level_state_unpack, init_object_record, rand, select_cell_layer; points at actor_table, points at entity_table, po |
 | `0x8006f14c` | 207 | 1 | sub_8006f14c | calls bios_printf |
 | `0x8005eb20` | 206 | 1 | level_overlay_tick | calls warp_to, res_wait, res_upload_wait, level_load and 6 more; reads level_hooks, reads level_change_busy, points at c |
-| `0x80015ce0` | 142 | 6 | sub_80015ce0 | calls file_checksum |
+| `0x80015ce0` | 142 | 6 | vab_load | calls file_checksum; points at vab_load_step |
 | `0x800530f8` | 119 | 1 | actor_table_build | calls actor_copy_kind, actor_stand_at_home; points at actor_table, points at entity_table |
 | `0x80017aa4` | 117 | 1 | world_shift | points at effect_slots, points at player_pos, reads player_pos, writes player_pos |
 | `0x8006d2bc` | 96 | 3 | sub_8006d2bc |  |
@@ -763,7 +768,7 @@ the inventory and the pause screens.
 | `0x80026158` | 33 | 3 | sub_80026158 | calls ui_draw_label |
 | `0x800279d8` | 26 | 11 | pad_drain_press | calls PadRead, VSync |
 | `0x80027b5c` | 22 | 3 | sub_80027b5c | calls free_resource |
-| `0x80019b68` | 21 | 2 | sub_80019b68 |  |
+| `0x80019b68` | 21 | 3 | sub_80019b68 |  |
 | `0x80027e60` | 18 | 3 | sub_80027e60 | calls VSync |
 | `0x80035c44` | 16 | 1 | sub_80035c44 |  |
 | `0x80074a34` | 12 | 1 | sub_80074a34 | uses the GTE |
@@ -788,7 +793,7 @@ the entry point, before the loop.
 | --- | --- | --- | --- | --- |
 | `0x80014bd4` | 292 | 1 | game_main | calls block_zero, timers_init, load_data_screen, actor_table_clear and 29 more; points at gp_base, reads gp_base, points |
 | `0x8006bf1c` | 220 | 1 | sub_8006bf1c |  |
-| `0x80017664` | 194 | 1 | init_level_state | calls archive_open, read_entry_b, vram_stream, block_copy; points at exe_base, points at current_level, writes current_l |
+| `0x80017664` | 194 | 1 | init_level_state | calls archive_open, read_entry_b, vram_stream, vab_load and 1 more; points at exe_base, points at current_level, writes  |
 | `0x80035394` | 167 | 1 | sub_80035394 | uses the GTE; calls VSync, SetDispMask, ResetGraph, SetGraphDebug and 3 more; points at draw_env, points at disp_env, po |
 | `0x80068b14` | 161 | 1 | sub_80068b14 | calls EnterCriticalSection, ExitCriticalSection |
 | `0x8003c9dc` | 123 | 1 | load_data_screen | calls PutDispEnv, PutDrawEnv, SetDispMask, DrawSync and 1 more; reads load_buffer_ptr |
@@ -934,27 +939,27 @@ the queue that pushes a texture into VRAM or sound into the SPU.
 
 | address | instructions | callers | name | what it touches |
 | --- | --- | --- | --- | --- |
-| `0x800696d8` | 192 | 1 | sub_800696d8 |  |
+| `0x800696d8` | 192 | 2 | sub_800696d8 |  |
 | `0x80018cd0` | 163 | 5 | res_upload_vram | calls EnterCriticalSection, ExitCriticalSection, LoadImage, DrawSync; reads res_request |
-| `0x80067500` | 91 | 1 | sub_80067500 |  |
-| `0x80015a48` | 85 | 5 | res_upload_spu | calls EnterCriticalSection, ExitCriticalSection; reads res_request |
-| `0x80061e00` | 82 | 13 | sub_80061e00 | calls CD_cw |
+| `0x80067500` | 91 | 1 | vab_send_part |  |
+| `0x80015a48` | 85 | 5 | res_upload_spu | calls EnterCriticalSection, ExitCriticalSection, vab_send_part; reads res_request |
+| `0x80061e00` | 82 | 14 | sub_80061e00 | calls CD_cw |
 | `0x80063410` | 68 | 2 | sub_80063410 | calls CD_cw |
 | `0x800199b8` | 47 | 1 | sub_800199b8 |  |
 | `0x80071d84` | 42 | 1 | sub_80071d84 |  |
 | `0x800672d4` | 41 | 2 | sub_800672d4 |  |
-| `0x80072808` | 35 | 4 | sub_80072808 |  |
+| `0x80072808` | 35 | 5 | sub_80072808 |  |
 | `0x80067718` | 35 | 1 | sub_80067718 |  |
 | `0x8006719c` | 34 | 1 | sub_8006719c |  |
 | `0x80019934` | 33 | 1 | sub_80019934 |  |
 | `0x800728f0` | 31 | 1 | sub_800728f0 |  |
-| `0x8001967c` | 27 | 2 | sub_8001967c | writes res_request |
-| `0x80019a74` | 16 | 5 | sub_80019a74 |  |
+| `0x8001967c` | 27 | 3 | sub_8001967c | writes res_request |
+| `0x80019a74` | 16 | 6 | sub_80019a74 |  |
 | `0x80018c94` | 15 | 1 | sub_80018c94 |  |
 | `0x800198f8` | 15 | 1 | sub_800198f8 |  |
 | `0x800676a0` | 15 | 1 | sub_800676a0 |  |
 | `0x8006766c` | 13 | 1 | sub_8006766c |  |
-| `0x800676dc` | 11 | 2 | sub_800676dc |  |
+| `0x800676dc` | 11 | 3 | sub_800676dc |  |
 | `0x80071d5c` | 10 | 1 | sub_80071d5c |  |
 | `0x800198d8` | 8 | 1 | sub_800198d8 |  |
 | `0x800796f0` | 3 | 10 | sub_800796f0 |  |

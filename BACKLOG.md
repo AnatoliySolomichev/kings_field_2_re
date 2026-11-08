@@ -52,11 +52,19 @@ finish, none of them blocking:
   slider) and its key-on through `0x8006dce8`, `sound_play_2d` for a sound
   with no place (`data/symbols.json`; kf3-enhanced's `audio.md` has the same
   law); each level's sound bank and music are its block's bytes 3 and 4,
-  `VAB.T` n + 1 and `0x222` + n % 100 (FORMATS.md, "What the level block's
-  five bytes load"); and libsnd's tick (`0x80071ff0`) runs off
+  `VAB.T`'s pair n + 1 (entries 2n + 2 and 2n + 3) and entry `0x222` + n %
+  100 (FORMATS.md, "What the level block's five bytes load"); and libsnd's
+  tick (`0x80071ff0`) runs off
   `VSyncCallback` on our disc -- the video mode word `0x8009af94` is 0 and
   never written, so `SsSetTickMode`'s arm for mode 1 (`0x80068e94`) takes the
-  vertical blank.
+  vertical blank. **`VAB.T` is decoded** (`tools/vab.py`, FORMATS.md, "The
+  sounds"): 111 banks, their 445 tones and 433 samples, and 23 sequences,
+  checked against the disc whole, and which code loads which bank into which
+  slot. What the port needs next: the samples into Godot (`tools/vab.py
+  --wav` makes them, into `out/`), a voice a tone keys on at its centre note
+  and fine tune (`sound_play`'s key-on, `0x8006dce8`, read for its arguments),
+  the ADSR words, and a sequencer for the 23 SEQs -- libsnd's own, which is
+  in GAME.EXE and has not been read.
 * **The title screen's frame rate.** It gives up after `0x178` frames, and
   whether that is six seconds or twelve is OPEN.EXE's own loop, not read.
   `GAME.EXE`'s is settled: `frame_limit` holds every frame to four vertical
