@@ -2263,7 +2263,9 @@ are baked with an alpha of 1 now (`level3d.shade_opaque`), their "_add" and
 "_sub" materials set to add and subtract (`KFProps.blend_modes`), and a yellow
 texel on the same wall comes out (215, 191, 37) through Godot's linear blend.
 A player who compared the two side by side on 2026-11-08 saw the port's
-flames faint and see-through and the emulator's bright.
+flames faint and see-through and the emulator's bright -- and liked the
+see-through ones, which the port keeps as an improvement behind F4, added at
+0.4 of their strength (IMPROVEMENTS.md, 1).
 
 **The trees turn to the eye the same way.** In `render_walk`'s object loop
 an object whose type's `+3` has `0x40` gets its three angles written as zero

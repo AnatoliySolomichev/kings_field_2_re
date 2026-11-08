@@ -31,11 +31,14 @@ extends Node3D
 const TICK_HZ := 15.0
 const LIT_BIT := 0x8000
 const MODEL_BASE := 0x28
+const SEE_THROUGH := 0.4   # IMPROVEMENTS.md 1: the share of a flame added with F4 on
 
 var table := []        # the live records, as level_props_init leaves them
 var holders := []      # one node a prop, its frames' nodes under it
 var drawn := []        # the frame each prop was drawn at, the last frame
 var bills := []        # the trees' nodes, bNNN
+var flame_mats := []   # the flames' "_add" materials, which the switch dims
+var see_through := false   # the switch as the materials have it
 var clock := 0         # props_clock (0x80182964)
 var acc := 0.0
 var camera: Node3D
@@ -66,6 +69,12 @@ func _ready() -> void:
 				templates[str(n.name)] = n
 				(n as Node3D).visible = false
 				blend_modes(n)
+				for mi in [n] + n.find_children("*", "MeshInstance3D", true, false):
+					if mi is MeshInstance3D and (mi as MeshInstance3D).mesh:
+						for s in (mi as MeshInstance3D).mesh.get_surface_count():
+							var m = (mi as MeshInstance3D).mesh.surface_get_material(s)
+							if m is BaseMaterial3D and not flame_mats.has(m):
+								flame_mats.append(m)
 	for r in d.get("levels", {}).get(str(lv), []):
 		var rec := init_record(r, coll as KFCollision, randi() & 0x7FFF)
 		var holder := Node3D.new()
@@ -137,6 +146,8 @@ func _process(dt: float) -> void:
 # @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object and a tree at their places, turned to the eye's yaw (hand_matrix); not the view test, nor the light worked out at the draw (baked: class 54 for a prop, the cell's class as from yaw 0 for a tree)
 # @orig game:0x800413c4 render_walk+0x8e0  status:transcribed -- a type with +3 bit 0x40: the angles zeroed and hand_matrix the matrix
 func _draw_all() -> void:
+	if KFGame.enhanced != see_through:
+		_see_through(KFGame.enhanced)
 	var yaw := Basis.IDENTITY
 	if camera:
 		yaw = Basis(Vector3.UP, camera.global_rotation.y)
@@ -148,6 +159,17 @@ func _draw_all() -> void:
 			(h.get_child(k) as Node3D).visible = k == f
 	for b in bills:
 		(b as Node3D).basis = yaw
+
+
+# IMPROVEMENTS.md 1, the port's own: with the switch on (F4) a flame is added
+# at SEE_THROUGH of its strength -- see-through, the way the port's first
+# build showed it by mistake, which a player liked -- and at the game's full
+# strength with it off.
+# @port engine -- the improvements switch's see-through flames, not the game's
+func _see_through(on: bool) -> void:
+	see_through = on
+	for m in flame_mats:
+		(m as BaseMaterial3D).albedo_color = Color(1.0, 1.0, 1.0, SEE_THROUGH if on else 1.0)
 
 
 # The GPU's rates, for a model drawn by Godot's own materials rather than the

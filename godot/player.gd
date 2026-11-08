@@ -541,6 +541,8 @@ func _refresh() -> void:
 	var note := "FLY" if flying else "WALK"
 	if KFGame.test:
 		note += "   TEST: hits do nothing to you, every blow kills (F3)"
+	if KFGame.enhanced:
+		note += "   ENHANCED: the port's improvements on (F4)"
 	if not have_coll:
 		note += "  (no collision data)"
 	var above := "-"
@@ -548,7 +550,7 @@ func _refresh() -> void:
 		above = str(last_surface - gy)
 	var text := ("%s   cell (%d, %d)   height %d\n" +
 		"state %d   vy %d   speed %d/%d   %s above the surface\n" +
-		"F1 walk/fly   F2 darkening   F3 test   G collision   Esc mouse   PgUp/PgDn fly up/down\n" +
+		"F1 walk/fly   F2 darkening   F3 test   F4 improvements   G collision   Esc mouse   PgUp/PgDn fly up/down\n" +
 		"forward %s   strafe %s/%s   turn %s/%s   attack %s   use %s   menu %s   pause %s\n") % [
 		note, cx, cz, -gy, vstate, vvel, fwd_speed, stf_speed, above,
 		KFPad.slot_key(KFPad.FORWARD), KFPad.slot_key(KFPad.ALT_A),
@@ -588,6 +590,10 @@ func _unhandled_input(e: InputEvent) -> void:
 					_test_clear()
 				KFInfo.note("test: %s -- nothing a hit does to the player, every blow of the player's kills" % [
 					"on" if KFGame.test else "off"])
+				_refresh()
+			KEY_F4:
+				KFGame.enhanced = not KFGame.enhanced
+				KFInfo.note("improvements: %s (IMPROVEMENTS.md)" % ["on" if KFGame.enhanced else "off"])
 				_refresh()
 			KEY_F11:
 				_learn_all()

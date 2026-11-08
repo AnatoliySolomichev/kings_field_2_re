@@ -515,6 +515,15 @@ cells and the buttons. Whenever a finding wants a recording or a look, add it
 there (in Russian: it is written for the player-tester) as well as to BACKLOG.md,
 and take it out once its number is in "What is standing".
 
+**[IMPROVEMENTS.md](IMPROVEMENTS.md) is what the port may do better than the
+game** (in Russian: the player-tester keeps it with you). The original comes
+first: a difference from the game is a bug and goes the game's way. An
+improvement is something the game does not do, and it only ever runs behind
+the switch, **F4** (`KFGame.enhanced`, off by default): its code is the
+port's own (`@port`, never `@orig`), names its number in that file, and
+changes nothing while the switch is off. An idea goes into the file with what
+the original does there, so the two are never confused.
+
 * **Anything needing someone to play.** The emulator runs here with no window and
   a script can press its buttons (TOOLS.md, "A playthrough"), so what wants only
   a given button at a given moment can be run without anyone. Getting somewhere

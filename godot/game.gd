@@ -102,6 +102,11 @@ static var screen := [0xFF, 0, 0, 0]
 # experience, the level's entry 19. What the game makes nothing hurt (the
 # models actors.gd's UNHIT names, a body already falling) stays unhurt.
 static var test := false
+# The port's improvements over the original (IMPROVEMENTS.md), F4, off by
+# default. The original is the port's first rule: an improvement is the
+# port's own, says so in its marker, changes only what IMPROVEMENTS.md says
+# it changes, and only while this is on.
+static var enhanced := false
 
 
 # game_main's test of the word at $gp+0x1e4, after render_frame, the frame's
