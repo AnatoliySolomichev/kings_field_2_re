@@ -984,6 +984,27 @@ once. In order:
    with the test key (by its slot, so never an NPC), take what was taken, and set
    the flags, the pack and the levels side by side.
 
+
+**A replay that dies at the inn** (found 2026-11-09). Every `./emu/side.sh`
+session is recorded (14 by then, 3.4 hours of game), and they replay frame
+for frame -- `20261108-203500`, a 46-minute session played by hand with the
+sound on: 2400 of 2400 frames from its first keyframe, 900 of 900 from its
+second, 1099 of 1099 from its last to the end. But replayed from its first
+keyframe the emulator dies between frames 2400 and 2700, three times out of
+three: "Lua Breakpoint invoker threw an exception, deleting breakpoint ...
+terminate called without an active exception". That is in the 386 314
+PadRead calls the recording has after frame 2525, the player at level 0's
+innkeeper, cell (28, 60) -- a conversation and the inn's menu, no game frames.
+Not the map's change to `replay.lua` (the old one dies the same), not the Lua
+of the callbacks (a `pcall` round each catches nothing), and not the dream's
+movie (a breakpoint on `str_play` never fires first). The eleven stretches
+before it of more than 20 000 calls, up to 420 972 -- longer than this one --
+replay without trouble. So what is lost is the five minutes up to the next
+keyframe; what
+throws, and whether a session recorded with a window replays through it, is
+open. To see it: `python3 -c "import sys; sys.path.insert(0, 'tools');
+import playlog; print(playlog.replay('20261108-203500', key=0, until=3000))"`
+and `out/run/20261108-203500/replay/emulator.log`.
 ## 12. The port against the game
 
 Every function in `godot/` now says what it is in the game (AGENT.md, "The port
