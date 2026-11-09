@@ -36,6 +36,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 390px; min-
 #overlay { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
 #overlay .exit { fill: rgba(99,168,240,.22); stroke: var(--exit); stroke-width: 2; vector-effect: non-scaling-stroke; }
 #overlay .area { fill: none; stroke: rgba(235,228,212,.45); stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+#overlay .savezone { fill: rgba(78,230,176,.16); stroke: #4ee6b0; stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 #overlay .trail { fill: none; stroke: rgba(224,154,82,.55); stroke-width: 2; vector-effect: non-scaling-stroke; }
 #pins { position: absolute; inset: 0; pointer-events: none; }
 .pin { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; pointer-events: auto; cursor: pointer; }
@@ -158,7 +159,8 @@ const mx = x => x / CELL * SC, my = z => (CELLS - z / CELL) * SC;
 
 // what each kind of mark looks like, and is called
 const COL = { floor: '#5fd17f', chest: '#f0a040', seal: '#b483f2', container: '#c9a46c', stash: '#c9a46c',
-  creature: '#ec5b52', npc: '#f2d25c', fountain: '#4fb3ff', pad: '#5ad1e6', gold: '#ffd23f', drop: '#ffffff' };
+  creature: '#ec5b52', npc: '#f2d25c', fountain: '#4fb3ff', pad: '#5ad1e6', gold: '#ffd23f', drop: '#ffffff',
+  save: '#4ee6b0' };
 const ICON = {
   floor: c => `<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" fill="${c}" stroke="#000" stroke-width="1.5"/></svg>`,
   chest: c => `<svg viewBox="0 0 20 20"><rect x="2.5" y="5" width="15" height="11" rx="2" fill="${c}" stroke="#000" stroke-width="1.5"/><path d="M2.5 9.5h15" stroke="#000" stroke-width="1.3"/><rect x="8.5" y="8" width="3" height="3.5" fill="#000"/></svg>`,
@@ -169,12 +171,14 @@ const ICON = {
   npc: c => `<svg viewBox="0 0 20 20"><circle cx="10" cy="6.5" r="3.6" fill="${c}" stroke="#000" stroke-width="1.4"/><path d="M3.5 18c.6-4.6 3.3-7 6.5-7s5.9 2.4 6.5 7z" fill="${c}" stroke="#000" stroke-width="1.4"/></svg>`,
   fountain: c => `<svg viewBox="0 0 20 20"><path d="M10 2.5c3.5 5 5.5 7.6 5.5 10.2a5.5 5.5 0 0 1-11 0C4.5 10.1 6.5 7.5 10 2.5z" fill="${c}" stroke="#000" stroke-width="1.5"/></svg>`,
   pad: c => `<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="#000" stroke-width="4"/><circle cx="10" cy="10" r="7" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="10" cy="10" r="2.5" fill="${c}"/></svg>`,
+  save: c => `<svg viewBox="0 0 20 20"><path d="M10 1.5l6.5 8.5-6.5 8.5-6.5-8.5z" fill="${c}" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 4.5l3.8 5.5-3.8 5.5" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="1.3"/></svg>`,
   gold: c => `<svg viewBox="0 0 20 20"><path d="M10 1.8l2.4 5.1 5.6.7-4.1 3.9 1 5.5L10 14.3 5.1 17l1-5.5L2 7.6l5.6-.7z" fill="${c}" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
   drop: c => `<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="#000" stroke-width="4"/><circle cx="10" cy="10" r="7" fill="none" stroke="${c}" stroke-width="2"/><circle cx="10" cy="10" r="3" fill="${c}"/></svg>`,
 };
 const FILTERS = [
   ['floor', 'Лежит', COL.floor], ['chest', 'Сундуки', COL.chest], ['container', 'Бочки, тела, тайники', COL.container],
   ['creature', 'С существ', COL.creature], ['npc', 'Персонажи', COL.npc], ['gold', 'Золото ≥100', COL.gold],
+  ['save', 'Сохранение', COL.save],
   ['fountain', 'Фонтаны', COL.fountain], ['pad', 'Плиты и выходы', COL.pad], ['area', 'Местности', '#ebe4d4'],
   ['done', 'Уже взятое', '#777'],
 ];
@@ -186,7 +190,7 @@ const CATEGORY = { 0: 'возвращается, когда уйдёшь и пр
 
 const S = { names: {}, areas: [], levels: [], data: null, shown: null, follow: true, live: null,
   zoom: 1, panX: 0, panY: 0, fitted: false, sel: null, item: null, query: '',
-  on: { floor: 1, chest: 1, container: 1, creature: 1, npc: 1, gold: 1, fountain: 1, pad: 1, area: 1, done: 1 },
+  on: { floor: 1, chest: 1, container: 1, creature: 1, npc: 1, gold: 1, save: 1, fountain: 1, pad: 1, area: 1, done: 1 },
   pins: {}, drops: {}, trail: [], trailLv: null };
 try { const s = JSON.parse(localStorage.getItem('kf2map') || '{}'); if (s.on) Object.assign(S.on, s.on); if ('follow' in s) S.follow = s.follow; } catch (e) {}
 function remember() { try { localStorage.setItem('kf2map', JSON.stringify({ on: S.on, follow: S.follow })); } catch (e) {} }
@@ -241,6 +245,7 @@ function sourceText(m) {
     case 'creature': return `с существа — убить · ${c}`;
     case 'npc': return `персонаж · ${c}`;
     case 'fountain': return `фонтан · ${c}`;
+    case 'save': return `место сохранения · ${c}`;
     case 'pad': return `плита переноса · ${c}`;
     case 'drop': return `выпало из существа · ${c}`;
   }
@@ -317,6 +322,7 @@ function pinColour(m) {
 }
 function pinLabel(m) {
   if (m.kind === 'pad') return m.to != null ? `→ уровень ${m.to}` : 'плита никуда';
+  if (m.kind === 'save') return 'сохранение';
   if (m.kind === 'npc' && !thingsOf(m).length) return m.shop ? 'лавка' : m.inn ? 'гостиница' : m.sage ? 'мудрец' : 'персонаж';
   const t = thingsOf(m).map(thingLabel);
   if (m.shop) t.push('лавка');
@@ -343,6 +349,8 @@ function buildMap() {
     svg += `<rect class="exit" data-f="pad" x="${x}" y="${y}" width="${e.w * SC}" height="${e.h * SC}"/>`;
     tag('exit', x + e.w * SC / 2, y + e.h * SC / 2, `→ ${levelLabel(e.to)}`);
   }
+  for (const m of d.markers) if (m.kind === 'save')     // where USE finds it from: its reach + 0x320
+    svg += `<circle class="savezone" data-f="save" cx="${mx(m.x).toFixed(1)}" cy="${my(m.z).toFixed(1)}" r="${(m.radius / CELL * SC).toFixed(1)}"/>`;
   svg += '<polyline class="trail" id="trail" points=""/>';
   overlay.innerHTML = svg;
   for (const m of d.markers) { const p = makePin(m); S.pins[m.id] = p; pinsEl.appendChild(p.el); }
@@ -380,7 +388,7 @@ function posOf(m) {
   const a = S.live && S.live.actors && S.live.actors[m.id];
   return a ? { x: a[0], z: a[1] } : { x: m.x, z: m.z };
 }
-const ORDER = { floor: 0, chest: 1, container: 2, drop: 3, creature: 4, npc: 5, fountain: 6, pad: 7 };
+const ORDER = { floor: 0, chest: 1, container: 2, drop: 3, creature: 4, npc: 5, save: 6, fountain: 7, pad: 8 };
 function refresh() {
   if (!S.data) return;
   const all = S.data.markers.concat(liveDrops());
@@ -458,6 +466,7 @@ function renderSel(full) {
     if (m.sage) h += `<div class="src">мудрец: толкует вещи (при четырёх wise fruit)</div>`;
   }
   if (m.kind === 'fountain') h += `<div class="src">USE: ${m.heals === 'hp' ? 'HP до максимума' : 'HP и MP до максимума, снимает яд, проклятие, тьму, замедление и паралич'}; crystal flask, применённая у фонтана, станет ${esc(itemName(m.items[0].id))}</div>`;
+  if (m.kind === 'save') h += `<div class="src">встать внутри круга — ближе ${(m.radius / CELL).toFixed(2)} клетки (${m.radius} единиц) — лицом к нему (±${Math.round(m.facing * 360 / 4096)}°) и нажать USE: откроется экран сохранения на карту памяти</div>`;
   if (m.kind === 'pad') h += `<div class="src">${m.to != null ? `переносит на ${esc(levelLabel(m.to))}, клетка ${m.at[0]}, ${m.at[1]}` : 'никуда не ведёт'}</div>`;
   const things = thingsOf(m).filter(t => !t.chosen);
   if (things.length > 1 || (things.length && m.kind !== 'floor' && m.kind !== 'chest' && m.kind !== 'container' && m.kind !== 'drop'))
@@ -489,6 +498,8 @@ function bagText(bag) { if (!S.live || !S.live.ok || S.item == null) return ''; 
 async function poll() {
   let L;
   try { L = await (await fetch('/live')).json(); } catch (e) { L = { ok: false, error: 'карта не отвечает' }; }
+  // the server has a newer page than this one (tools/livemap.py was changed and restarted): take it
+  if (L.page) { if (S.page == null) S.page = L.page; else if (L.page !== S.page) { location.reload(); return; } }
   // a menu or a pause stops the game's frames: what was last seen stays, marked as old
   if (L.ok) S.good = L;
   S.live = !L.ok && S.good ? Object.assign({}, S.good, { stale: L.error }) : L;

@@ -1547,7 +1547,8 @@ showed no banner beside the emulator at all.
 the two: every thing to be had on the level the game is on, where the player
 stands and what has been taken. `bp29.lua` feeds it `out/livemap/ram.bin`
 every fourth frame. A map page left open from the last time follows the new
-map, and no second one is opened; the map stays up when the port is closed
+map, and no second one is opened -- and reloads itself when the server has a
+newer page than the one it runs; the map stays up when the port is closed
 (`python3 tools/livemap.py stop`).
 
 **A menu** stops the game's frames, so `live.txt` stands still while one is up.
@@ -2342,7 +2343,8 @@ Orladin's seals, with the key it wants and its trap; what is in a barrel, a
 crate, an urn, a body, a grave or a hidden stash; what each creature leaves
 when it is killed, always or by a chance; what a person gives in a
 conversation, sells (the shop's stock and prices) or offers (the inn, the
-sage); gold only when it is 100 or more; the fountains, the ways off the
+sage); gold only when it is 100 or more; the places to save, each with
+the circle USE finds it from; the fountains, the ways off the
 level and the areas by the truth glass's names, over flat ground -- rock,
 one floor and the walls faint, no heights or steps. A mark chosen shows the
 thing's name, the guide's page for it and its model -- `ITEM.T[id]`, the
@@ -2360,7 +2362,7 @@ a machine where another program holds :8080, the dump is the only way. A
 replay feeds it too: `KF_MAPRAM=$PWD/out/livemap/ram.bin python3
 tools/playlog.py replay` (the path whole: the emulator runs in the session's
 sandbox). Everything it makes goes to `out/livemap/`; FORMATS.md, "Live map",
-has what is checked: **885 of 885** marks' slots and **372 of 372** holders
+has what is checked: **930 of 930** marks' slots and **372 of 372** holders
 against the 21 snapshots, the arrow against the recorded sessions, and the
 walls against the game's own map of level 0 (2437 of 2544 of their pixels
 on or beside its ink).

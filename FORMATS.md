@@ -3826,6 +3826,29 @@ own); the port plays them since 2026-11-08 (`loot.gd` `_light`), a game
 frame each before anything else goes on, the world held meanwhile -- after
 the rest of the arm's work, where the game runs it around it.
 
+### Where the game saves: class 0x0e
+
+The pause menu has no SAVE -- its "system" page is LOAD, the two OPTIONs,
+BUTTON CONFIG and QUIT GAME -- and the writer, `save_write_slot`, has one
+caller, `sub_800203c8`, whose one caller is **`menu_save`** (`0x8002008c`),
+whose one caller is `object_interact`: its arm for **class `0x0e`** (`.L44`,
+`0x8005e9b4`). There, unless a level change is under way
+(`level_change_busy` 1): `res_wait`, `map_mark_seen`, `block_zero(0x801b594c,
+0, 0xc8)`, `level_state_write(current_level_block)` -- the level as it
+stands into its record, so that the save carries it -- `render_frame_bare`,
+and `menu_save`: the card probed as `menu_load` probes it, its saves listed
+by `load_rows`, and `sub_800203c8` for the slot chosen.
+
+One type has class `0x0e`, **227**, the "save point" a player named early on
+("Type ids confirmed by experiment", above), and it is placed **48 times**,
+one to four a level, on every level but 20, 21, 25 and 27. `find_object`
+offers it to USE as it offers anything (`tools/barrels.py`): the player's
+point within the type's reach, 1000, plus `0x320` -- **1800**, under nine
+tenths of a cell -- and the player facing it within `0x200`. The snapshots
+`save0` and `save1`, by their names taken at a save, have the player 1058
+and 1079 from level 0's slot 23, facing it within `0x103` and `0xc9`. The
+level map draws each with that circle (`tools/livemap.py`).
+
 ### The menus, as they are drawn
 
 Every menu screen is built out of a few routines that file sprites and
@@ -7068,7 +7091,8 @@ the game (`tools/livemap.py`'s docstring says which, mark by mark): the
 things lying about, in a chest, in a barrel, a body or a grave, under one of
 Orladin's seals; what each creature leaves when it dies, with the chance;
 what a person hands over in a conversation, a shop's stock and prices; gold
-of a hundred or more; the fountains, the crossings and pads off the level
+of a hundred or more; the places to save ("Where the game saves", above);
+the fountains, the crossings and pads off the level
 and the areas the truth glass names. Live, it reads the level byte
 (`0x8018fad9`), the player, the object and actor tables, the figures and the
 pack -- out of `out/livemap/ram.bin`, which `emu/bp29.lua` writes every
@@ -7084,7 +7108,7 @@ when its port is taken was not looked at.
 Two things it shows are checked rather than taken. **The slots**: an object
 on the disc's placement is the same slot of `object_table` and a creature
 of the actor table, and every chest and container names its thing's slot
-at `+0x3a` -- against all 21 snapshots, **885 of 885** marks' slots hold
+at `+0x3a` -- against all 21 snapshots, **930 of 930** marks' slots hold
 the type the reading says or none (taken), and **372 of 372** holders
 still name theirs (or nothing, emptied); the states fall out as the
 snapshots were taken -- `chest1` to `chest2` lid 130 opened, `a1` to

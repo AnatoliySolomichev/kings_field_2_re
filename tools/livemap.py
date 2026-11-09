@@ -54,6 +54,10 @@ the disc by models this project holds to the game; nothing is fitted:
   GAME.EXE's (`tools/ui.py`) -- or the inn.
 * **Gold** only when there is more than 99 of it: a pile, or a kind whose
   gold is that much.
+* **Where the game saves** -- class `0x0e`, type 227, 48 in the game:
+  `object_interact`'s `.L44` opens `menu_save` (FORMATS.md, "Where the game
+  saves"). USE finds one from within its reach, 1000, plus `0x320` of it,
+  facing it within `0x200` (`find_object`), and the map draws that circle.
 * The fountains (types 0xfb and 0xfe, FORMATS.md "The fountains": USE heals,
   and a crystal flask used at one becomes a gold or a blue potion), the ways
   off the level (crossings, opcode `0xe0`, `tools/crossing.py`; pads, `0xeb`,
@@ -88,8 +92,8 @@ a dying behaviour's thing, a carried thing), lying while its type is not
 -- a level coming in -- the map says so and marks nothing.
 
 **Checked** (`--check`): the object and actor slots are the placement's and
-the actor table's own, and the holders name their things' slots -- **885 of
-885** marks' slots hold the type read or none, **372 of 372** holders name
+the actor table's own, and the holders name their things' slots -- **930 of
+930** marks' slots hold the type read or none, **372 of 372** holders name
 theirs, over the 21 snapshots; of the frames the 13 sessions finished by
 2026-11-09 moved on, **52 552 of 81 315** moved along the arrow, 9 396
 against it (walking back), 10 467 aside (strafing), 8 900 between -- a
@@ -122,7 +126,7 @@ OUT = os.path.join(ROOT, "out", "livemap")
 PAGE_FILE = os.path.join(HERE, "livemap.html")
 PIDFILE = os.path.join(ROOT, "out", "livemap.pid")
 AREA_NAMES = os.path.join(ROOT, "data", "area_names.json")
-VERSION = 1                     # of what out/livemap/levelNN.json holds
+VERSION = 2                     # of what out/livemap/levelNN.json holds
 PORT = 8777
 EMU = "http://127.0.0.1:8080/api/v1"
 LEVELS = 28
@@ -149,6 +153,8 @@ CONTAINERS = (0x09, 0x15)
 STASH_CLASS = 0x15              # type 298, no model: a place to search
 AREA_CLASS = 0xE2
 PAD_OP = 0xEB
+SAVE_CLASS = 0x0E               # object_interact's .L44: menu_save
+FIND_ADD, FIND_TOL = 0x320, 0x200   # object_interact's find_object: reach + 0x320, facing within 0x200
 FOUNTAINS = {0xFB: {"heals": "hp_mp_cure", "flask": 0x78},   # class 0x12, the gold potion
              0xFE: {"heals": "hp", "flask": 0x77}}           # class 0x16, the blue potion
 UNLOCKED, OPENED, SEALED, SPELL = 0xFF, 0xFE, 0xF1, 0xF0
@@ -336,6 +342,14 @@ def level_data(lv):
                 continue
             m = {"id": f"o{k}", "kind": "floor", "slot": k, "items": [got],
                  "appears": not L.drawn(r)}
+            m.update(place(r))
+            out["markers"].append(m)
+        elif r["cls"] == SAVE_CLASS:
+            # USE finds it from within its type's reach + 0x320 of the player,
+            # facing it within 0x200 (find_object, tools/barrels.py)
+            m = {"id": f"o{k}", "kind": "save", "slot": k, "type": r["type"],
+                 "items": [], "radius": u16(L.rows[r["type"]], 6) + FIND_ADD,
+                 "facing": FIND_TOL}
             m.update(place(r))
             out["markers"].append(m)
         elif r["type"] in FOUNTAINS:
@@ -767,6 +781,8 @@ def marker_state(m, objs, acts):
         if h["inside"] == NOTHING or o["type"] == GONE:
             return "taken"
         return "here" if o["type"] == m["items"][0]["id"] else "other"
+    if kind == "save":
+        return "here" if objs[m["slot"]]["type"] == m["type"] else "other"
     if kind in ("creature", "npc"):
         a = acts[m["slot"]]
         if a["cat"] == GONE:
@@ -878,6 +894,9 @@ def describe(m, names):
         if m.get("sage"):
             s += "; the sage"
         return s
+    if k == "save":
+        return (f"save point: USE within {m['radius']} of it, facing it within "
+                f"{m['facing']:#x}")
     if k == "pad":
         return f"pad to level {m['to']} cell {m['at']}" if m["to"] is not None else "pad to nowhere"
     if k == "fountain":
@@ -889,7 +908,7 @@ def show(lv):
     d = level_json(lv)
     names = item_names()
     print(f"level {lv}{', ' + d['name'] if d.get('name') else ''}")
-    order = ("floor", "chest", "container", "creature", "npc", "fountain", "pad")
+    order = ("floor", "chest", "container", "creature", "npc", "save", "fountain", "pad")
     for k in order:
         ms = [m for m in d["markers"] if m["kind"] == k]
         for m in ms:
@@ -1012,7 +1031,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send(open(PAGE_FILE, "rb").read(), "text/html; charset=utf-8")
             elif path == "/live":
                 _seen[0] = time.time()
-                self._send(json.dumps(live()))
+                got = live()
+                # the page this server would serve now: an open one older than
+                # it reloads itself, so a map replaced under it never runs old code
+                got["page"] = int(os.path.getmtime(PAGE_FILE))
+                self._send(json.dumps(got))
             elif path == "/seen":
                 self._send(json.dumps({"age": time.time() - _seen[0]}))
             elif path == "/names":
