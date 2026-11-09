@@ -54,6 +54,9 @@ local PACK_AFTER = 150            -- frames before a keyframe is packed: the emu
 local MARK = RUNS .. 'mark.txt'
 -- KF_LIVE set, as emu/side.sh sets it: each frame for the port to show as well.
 local LIVE = os.getenv('KF_LIVE') and (HERE .. '/../out/godot/live.txt') or nil
+-- and every fourth frame, what the level map reads of RAM (tools/livemap.py)
+local MAPRAM = os.getenv('KF_LIVE') and (HERE .. '/../out/livemap/ram.bin') or nil
+local MAP_EVERY = 4
 local FONT = HERE .. '/squashfs-root/usr/share/pcsx-redux/fonts/NotoSans-Regular.ttf'
 
 PCSX.settings.emulator.Debug.Debug = true
@@ -172,6 +175,7 @@ frame_bp = PCSX.addBreakpoint(K.FRAME, 'Exec', 4, 'bp29 frame', function()
     K.fill(rec, frame, calls)
     frames_f:write(ffi.string(rec, ffi.sizeof(rec)))
     if LIVE then K.live(frame, LIVE) end
+    if MAPRAM and frame % MAP_EVERY == 0 then K.ramdump(MAPRAM) end
     if frame % FLUSH_EVERY == 0 then
         pad_out()
         pads_f:flush()

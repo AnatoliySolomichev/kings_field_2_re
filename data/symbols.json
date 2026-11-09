@@ -3447,5 +3447,15 @@
   "name": "vab_send_part",
   "kind": "code",
   "evidence": "(data, size, vabid): sends min(size, what is left of the bank's samples) to the SPU (0x80067718) and answers -2 when that was the last -- libsnd's SsVabTransBodyPartly. res_upload_spu calls it with 0xa000, the size of a piece"
+ },
+ "0x80027a9c": {
+  "name": "menu_model_pick",
+  "kind": "code",
+  "evidence": "(id): the thing whose model the lists turn. While OPTION 2's switch 0x801b25df is on it stores id & 0xff at gp+0x28 (and gp+0x48 1 either way); menu_use_item, ui_equip_page, menu_store, menu_take_out, shop_buy, shop_sell, 0x8001d3a0 and 0x80021aac call it with the row chosen. Read off the listing 2026-11-09 (tools/livemap.py: which model the map shows of a thing)"
+ },
+ "0x80027ac0": {
+  "name": "menu_model_load",
+  "kind": "code",
+  "evidence": "what sub_80025be8 calls once gp+0x28 names a thing (not -1 or 0xff): read_entry_a(6, gp+0x28) and read_entry_c(6, ..) -- archive 6, ITEM.T, at the thing's id, so a thing's turning model is ITEM.T[id], the 150 TMDs at ITEM.T 0..149 -- into a buffer of its own (gp+0x168, its sectors at gp+0x20); then gp+0x30 the id, gp+0x28 -1, the place (gp+0x180..0x184) 0, 0, 0x3e8 ahead, the angles (gp+0x188..0x18c) 0, and gp+0x190 4, which sub_80025be8 adds to the yaw (gp+0x18a) each call. Read off the listing 2026-11-09 (tools/livemap.py item_mesh)"
  }
 }

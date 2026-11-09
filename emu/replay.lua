@@ -13,6 +13,8 @@
 --   KF_LIVE     where to write each frame for the port to show, if anywhere;
 --               a menu's frames go to menu.txt beside it (kfrec.lua menu_arm),
 --               a shown page's to page.txt (page_arm)
+--   KF_MAPRAM   where to write, every fourth frame, what the level map reads of
+--               RAM (kfrec.lua ramdump; tools/livemap.py follows it), if anywhere
 --
 -- The answer is written at PadRead's return, so the emulated pad stays idle and
 -- nothing about the buttons reaches the machine but the word the game reads.
@@ -67,6 +69,8 @@ local ev_name = os.getenv('KF_EVENTS')
 local events = ev_name and ev_name ~= '' and io.open(ev_name, 'w') or nil
 
 local live_path = os.getenv('KF_LIVE')
+local map_path = os.getenv('KF_MAPRAM')
+if map_path == '' then map_path = nil end
 local shot_at = tonumber(os.getenv('KF_SHOT_AT') or '0')
 local running = false
 local frame, calls = frame0, calls0
@@ -128,6 +132,7 @@ frame_bp = PCSX.addBreakpoint(K.FRAME, 'Exec', 4, 'replay frame', function()
     if dump_f and frame >= dump_a and frame <= dump_b then K.tables(dump_f) end
     if events then K.events(frame, events) end
     if live_path then K.live(frame, live_path) end
+    if map_path and frame % 4 == 0 then K.ramdump(map_path) end
     if frame == shot_at then
         local ss = PCSX.GPU.takeScreenShot()
         local g = Support.File.open(os.getenv('KF_SHOT'), 'TRUNCATE')

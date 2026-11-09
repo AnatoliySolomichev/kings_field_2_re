@@ -763,6 +763,29 @@ FORMATS.md "A conversation, one USE at a time"). Left in them:
 * **the speaker test**: an actor's `+1` is its model, so two talkers sharing
   a model would count as one; level 0 has none.
 
+### The level map (`tools/livemap.py`) -- what it does not say yet
+
+The map marks every thing on the disc as the models read it and greys what
+the game's RAM says is gone (FORMATS.md, "Live map"). Not read for it:
+
+* **what opens a lock no key is**: level 0's chests 33 and 116 read 200,
+  which no key matches, and 344 reads 0xf1, "Sealed", which level 0's
+  entry 19 lifts when creature 32 dies (`tools/deaths.py`); the map says
+  "opened by an event" without which. Running entry 19, entry 3, entry 4
+  and `object_signal` over every level for the lock writes would name them;
+* **when a person gives**: the gift is the arm of entry 4 that a
+  conversation asks for, and the conversation reaches the `0xf4` only past
+  its `f1` guards and `f9` jumps on story flags (`tools/questgraph.py` has
+  them); the map says "when the story gets there";
+* **the categories as a level comes in**: entry 5 turns some (level 0's
+  two men by the house 1 to 8, `tools/levelin.py`); the reading is the
+  disc's, the live map RAM's own;
+* **shop 0's stock**, which what is sold to any shop adds to (FORMATS.md,
+  "The shops"): the map gives the disc's;
+* **the menu's light on the model**: `sub_80025be8` sets a light matrix and
+  colours (`0x80074a94` with 0xc00s, `0x80074a64`) before it draws, which
+  the map's viewer does not copy -- it lights the model its own way.
+
 ## 5c. Doors that open, and the ones that are hidden
 
 **The swinging doors are read and in the port** (FORMATS.md, "A door that

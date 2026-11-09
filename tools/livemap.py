@@ -1,609 +1,951 @@
 #!/usr/bin/env python3
-"""Live map: follow the player around the level in a browser, in real time.
+"""The level's map in a browser: every thing to be had on it, and the game beside it.
 
-    python3 tools/livemap.py          # then open http://localhost:8777
+    python3 tools/livemap.py              serve it on http://localhost:8777
+    python3 tools/livemap.py --open       the same, and a browser on it -- none when a
+                                          page was following the map it replaces
+    python3 tools/livemap.py --port=N     on another port (stop --port=N as well)
+    python3 tools/livemap.py stop         stop the one that is running
+    python3 tools/livemap.py 0            level 0's things as text: where each is, how it is had
+    python3 tools/livemap.py --check      the readings' slots against every RAM snapshot,
+                                          the player's arrow against every recorded session
 
-A published artifact cannot reach the emulator (different origin, and the page
-is sandboxed), so this serves the map itself and reads the emulator's HTTP API
-on the same origin. The heavy steps -- locating the object table and matching
-the level -- are cached and only redone when the table stops looking valid,
-which is what happens when a new level loads.
+`./emu/side.sh` starts it beside the emulator and the port, and opens it. It
+works without the emulator too, as a map of any level; with it, the map
+follows the level the game is on and the player on it.
+
+**What it marks, and where each fact comes from.** Everything is read off
+the disc by models this project holds to the game; nothing is fitted:
+
+* **Things lying about** -- `tools/objload.py`'s run of
+  `load_object_placement` and its first frame: an object of class `0x40`
+  (what `object_give` hands over; its type is the item) drawn when the level
+  comes in. Every one of them carries `+0x38` 0xff, so every one can be taken.
+* **In a chest** -- a lid (opcode 6), a big chest (7) or one of Orladin's
+  seals (`0x17`) names what it holds by the slot in its u16 at `+0x3a`, and
+  hides it on its first frame. The lock is `+0x38`: 0xff opens to USE; a
+  key's own number wants that key used on it first (`key_test`, FORMATS.md
+  "Keys"); 0xf1 "Sealed", 0xf0 "Spell is Cast"; any other number no key
+  is, which the level's own code lifts. A lid's `+0x3c` other than 0xff is a
+  trap (the arm's effect at the player while it opens). A seal's `+0x3c` is
+  the model of Orladin's key sunk below the floor -- not a thing to take, and
+  left off the map. Some chests hold no thing at all: on levels 4, 15, 18
+  and 23 a class-`0x0d` "Skeleton" lies in them, and they are left off too.
+* **In a barrel, a crate, an urn, a body or a grave** -- classes 9 and
+  `0x15` name a slot at `+0x3a` as well, which opcode 9 hides on the first
+  frame, and the level's entry 0 gives it on USE (`tools/barrels.py`); its
+  banner says what it is. Class `0x15` (type 298) has no model: a place to
+  search, not a thing to see.
+* **On a creature** -- what a dying creature leaves (FORMATS.md, "What a
+  dying creature leaves"; `tools/ai.py drops`): a category-1 creature the
+  thing it was placed with (`+0xb`, the placement's byte 6), always;
+  categories 0 and 4 the thing named at `+0xc` of the kind's first opcode-3
+  behaviour (`actor_switch_op(actor, 3)`), when `rand() >> 7` comes under its
+  `+0xd` -- a chance of `+0xd`/256; any other category nothing. And every one
+  the kind's gold (`+0x30`) spread by `random_spread`: 0 to twice it less one.
+* **From a person** -- a conversation's `0xf4` runs the level's entry 4: the
+  arms that call `object_give` (`tools/hooks.py`'s model of each arm, run here
+  over an empty world, and over one whose flags are all 0x5a to tell a thing
+  the arm always names from one it reads -- level 3's, the thing chosen) and
+  the conversations that ask for them (`tools/quest.py` callers) put the gift
+  on the creature that talks. A conversation's service byte (`+0x12`,
+  FORMATS.md "The shops") opens a shop -- its stock and prices are
+  GAME.EXE's (`tools/ui.py`) -- or the inn.
+* **Gold** only when there is more than 99 of it: a pile, or a kind whose
+  gold is that much.
+* The fountains (types 0xfb and 0xfe, FORMATS.md "The fountains": USE heals,
+  and a crystal flask used at one becomes a gold or a blue potion), the ways
+  off the level (crossings, opcode `0xe0`, `tools/crossing.py`; pads, `0xeb`,
+  `tools/warps.py`) and the areas the truth glass names (class `0xe2`: cells
+  `+0x14 >> 11`, `+0x1c >> 11`, `+0x38` by `+0x39`; `ITEM.T 0x32a + +0x3a`).
+
+**What it shows of a thing**: its name (GAME.EXE's table, `tools/itemtext.py`),
+the guide's page for it -- `ITEM.T 0x186 + id`, the top 0xfe x 0x50 of it, as
+`ui_guide` draws it -- and its model: `ITEM.T[id]`, the one the lists turn
+(`menu_model_pick` keeps the id, `menu_model_load` reads archive 6 at it, and
+`sub_80025be8` turns it by 4 a call), drawn in the page by WebGL of its own with its
+textures cut out of the VRAM `FDAT.T` entry 96 leaves (`tools/rtim.py`) and
+lit by a light of the page's, not the game's. A creature or a person shows the
+truth glass's page for its model (`ITEM.T 0x10e + model`, use_item's arm --
+"Mantrap", "Michael Hansen"), an area its own (`0x32a + n`).
+
+**Live**, twice a second, out of `out/livemap/ram.bin` -- five regions of
+RAM that `emu/bp29.lua` writes every fourth frame under `KF_LIVE`, as
+`./emu/side.sh` runs it (`kfrec.lua ramdump`; `emu/replay.lua` writes it
+too, given `KF_MAPRAM`) -- or, when that is more than three seconds old,
+over the emulator's HTTP API on :8080, taken for RAM only at RAM's size and
+for the game only with `frame_limit`'s first word in place (another program
+may hold the port). Read of it: the level (`0x8018fad9`, current_level_block
++ 1); the player (`player_pos`, and `player_facing`, forward being (-sin,
+cos) of it -- `player_horizontal` is asked at facing + 0x400); the figures
+and the pack; and what has happened since the level came in: a thing's slot
+whose type is 0xff has been taken, a lock at 0xfe opened, a container whose
+`+0x3a` is 0xffff emptied, a creature at state 3 gone for good; and what
+dying creatures have left in `find_free_slot`'s rings, slots 350..379 (gold,
+a dying behaviour's thing, a carried thing), lying while its type is not
+0xff. While fewer than nine in ten of the reading's slots hold what it says
+-- a level coming in -- the map says so and marks nothing.
+
+**Checked** (`--check`): the object and actor slots are the placement's and
+the actor table's own, and the holders name their things' slots -- **885 of
+885** marks' slots hold the type read or none, **372 of 372** holders name
+theirs, over the 21 snapshots; and of the frames the 13 recorded sessions
+moved on, **52 552 of 81 315** moved along the arrow, 9 396 against it
+(walking back), 10 467 aside (strafing), 8 900 between.
+
+Everything it makes goes to `out/livemap/`: the levels' readings, the terrain
+(`tools/level_map.py`), the pages and the models. The page is
+`tools/livemap.html`. Replaced on 2026-11-09: the first live map found the
+object table and the level by heuristics, recorded the crossings by hand into
+`data/transitions.json` and named levels by hand; every one of those is read
+now.
 """
 import http.server
 import json
 import os
+import re
 import socketserver
 import struct
 import sys
 import threading
+import time
 import urllib.request
 
-sys.path.insert(0, "tools")
-from objects import (find_table, table, names, which_level, slots,       # noqa: E402
-                     CELL, EMPTY, RAM_BASE, STRIDE)
-from maps import levels, W, H                                            # noqa: E402
-import player                                                            # noqa: E402
-from build_levelmap import KNOWN, CATS, cat, naming                      # noqa: E402
-import level_map                                                         # noqa: E402
-import tim                                                               # noqa: E402
-
-NAMES_FILE = "data/level_names.json"
-AREAS_FILE = "data/area_names.json"
-IGNORE_FILE = "data/ignored_ids.json"
-HIDE_FILE = "data/hidden_objects.json"      # single instances, keyed id@cx,cz
-TRANS_FILE = "data/transitions.json"        # where one level hands over to another
-POS_COPIES = [0x801B0A10, 0x801B25F0, 0x801AEC4C, 0x801FFF98]
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+ROOT = os.path.normpath(os.path.join(HERE, ".."))
+OUT = os.path.join(ROOT, "out", "livemap")
+PAGE_FILE = os.path.join(HERE, "livemap.html")
+PIDFILE = os.path.join(ROOT, "out", "livemap.pid")
+AREA_NAMES = os.path.join(ROOT, "data", "area_names.json")
+VERSION = 1                     # of what out/livemap/levelNN.json holds
 PORT = 8777
 EMU = "http://127.0.0.1:8080/api/v1"
-PLAYER = 0x801AEC4C
-# Current level index, found by intersecting a snapshot diff (0 on level 0,
-# 4 on level 4) with the disassembly's cross-references: of 32 727 raw byte
-# candidates only 28 are addressed by code at all, and this one sits in a small
-# state block that the level-setup code around 0x800179xx writes.
-LEVEL_ID = 0x8018FAD9
-SCALE = 12
+LEVELS = 28
+SCALE = 12                      # pixels a cell on the terrain
+CELL = 0x800
+W = 80
 
-_lock = threading.Lock()
-_state = {"tbl": None, "level": None, "conf": 0.0, "gen": 0, "objs": [], "sig": None,
-          "digest": [], "changed": set()}
-_names = None
-_grids = None
+# --- RAM ------------------------------------------------------------------------
+MASK = 0x1FFFFF
+LEVEL = 0x8018FAD9              # current_level_block + 1: the level the game reads
+OBJECT_TABLE, OBJ_STRIDE, OBJ_SLOTS = 0x80191A5C, 0x44, 396
+ACTOR_TABLE, ACTOR_STRIDE, ACTOR_SLOTS = 0x80185DA8, 0x88, 200
+PLAYER_POS = 0x801B25F0         # player_pos, s32 x y z
+PLAYER_FACING = 0x801B2612      # player_facing, s16, 0x1000 a turn
+INVENTORY_A, INVENTORY_B = 0x800C85E8, 0x800C867E
+RINGS = {350: "gold", 360: "dying", 370: "carried"}   # find_free_slot's, ten each
 
+# --- what the objects are ---------------------------------------------------------
+ITEM_CLASS = 0x40
+GOLD_TYPE = 0x95
+GOLD_MIN = 100                  # gold is marked only when more than 99
+CHESTS = {6: "small", 7: "big", 0x17: "seal"}
+CONTAINERS = (0x09, 0x15)
+STASH_CLASS = 0x15              # type 298, no model: a place to search
+AREA_CLASS = 0xE2
+PAD_OP = 0xEB
+FOUNTAINS = {0xFB: {"heals": "hp_mp_cure", "flask": 0x78},   # class 0x12, the gold potion
+             0xFE: {"heals": "hp", "flask": 0x77}}           # class 0x16, the blue potion
+UNLOCKED, OPENED, SEALED, SPELL = 0xFF, 0xFE, 0xF1, 0xF0
+NOTHING = 0xFFFF
+GONE = 0xFF
+# ITEM.T pages
+GUIDE, GUIDE_SHORT = 0x186, 0x21C          # ui_guide: kind 0 and its short page
+TRUTH_CREATURE, TRUTH_AREA = 0x10E, 0x32A  # use_item's truth glass
+GUIDE_W, GUIDE_H = 0xFE, 0x50              # what the guide draws of its page
 
-def ram():
-    with urllib.request.urlopen(EMU + "/cpu/ram/raw", timeout=10) as r:
-        return r.read()
-
-
-def signature(buf, tbl):
-    """Cheap fingerprint of the table: how many live records and their first ids."""
-    if tbl is None:
-        return None
-    ids = [struct.unpack_from("<H", buf, off + 6)[0] for _, off in slots(buf, tbl)]
-    return (len(ids), tuple(ids[:6])) if ids else None
-
-
-STICKY = 0.08          # a rival level must beat the current one by this much
-MIN_RECORDS = 20       # a real level table is far longer than this
-
-
-def runlen(buf, tbl):
-    return sum(1 for _ in slots(buf, tbl))
-
-
-def note_transition(old_lv, new_lv, px, pz):
-    """Record where the game swapped levels. The seams are not marked in the
-    world, so the only way to map them is to catch the moment they happen."""
-    if old_lv is None or new_lv is None or old_lv == new_lv:
-        return
-    d = load_json(TRANS_FILE, [])
-    entry = {"from": old_lv, "to": new_lv,
-             "cell": [px // CELL, pz // CELL], "x": px, "z": pz}
-    if entry not in d:
-        d.append(entry)
-        os.makedirs(os.path.dirname(TRANS_FILE), exist_ok=True)
-        json.dump(d, open(TRANS_FILE, "w"), indent=1)
-    return d
+_lock = threading.RLock()
+_cache = {}
 
 
-def refresh(buf, px=0, pz=0):
-    """Recompute the object list, and the level only when it is worth it.
-
-    Two things made the map jump to the wrong level while the player was just
-    walking: rescanning for the table on every change (the scan can land on a
-    different run of records), and taking the top scoring level even when it
-    barely edged out the current one. So the known table address is kept while
-    it still parses, and a rival level has to win by a clear margin.
-    """
-    global _names
-    if _names is None:
-        _names = names()
-    # Never trust the cached address here. RAM holds other runs of records that
-    # pass the loose per-record check -- one of 36 sits a few KB from the real
-    # table -- so a stale address can look healthy forever and the map stays
-    # empty. find_table picks the longest run, which is the real one.
-    tbl = find_table(buf)
-    if tbl is None or runlen(buf, tbl) < MIN_RECORDS:
-        return
-    objs = [o for o in table(buf, tbl) if o["id"] != EMPTY]
-    score = which_level(objs)
-    if not score:
-        return
-    conf, lv = score[0]
-    cur = _state["level"]
-    if cur is not None and lv != cur:
-        cur_conf = next((c for c, i in score if i == cur), 0.0)
-        if conf < cur_conf + STICKY:
-            lv, conf = cur, cur_conf
-    note_transition(_state["level"], lv, px, pz)
-    changed = (lv != _state["level"] or len(objs) != len(_state["objs"]))
-    _state["changed"] = set()
-    _state["digest"] = digests(buf, tbl)
-    _state.update(
-        tbl=tbl, level=lv, conf=round(conf * 100, 1), sig=signature(buf, tbl),
-        gen=_state["gen"] + 1 if changed else _state["gen"],
-        objs=[{"id": o["id"], "x": o["x"], "y": o["y"], "z": o["z"],
-               "name": naming(o["id"], _names)[0], "gold": o.get("gold"),
-               "sure": o["id"] in KNOWN, "cat": cat(o["id"])} for o in objs])
+def u16(b, i):
+    return struct.unpack_from("<H", bytes(b), i)[0]
 
 
-def digests(buf, tbl):
-    """One fingerprint per record, so a record that changes can be flagged.
-    The coordinate block is skipped: things that walk would flag constantly."""
-    return [buf[off:off + 0x14] + buf[off + 0x20:off + STRIDE]
-            for _, off in slots(buf, tbl)]
+def item_names():
+    if "names" not in _cache:
+        import itemtext
+        _cache["names"] = itemtext.names()
+    return _cache["names"]
 
 
-def poll():
-    buf = ram()
-    px, py, pz = struct.unpack_from("<iii", buf, PLAYER - RAM_BASE)
-    lvid = buf[LEVEL_ID - RAM_BASE]
+def area_names():
+    if "areas" not in _cache:
+        try:
+            _cache["areas"] = json.load(open(AREA_NAMES))
+        except (OSError, ValueError):
+            _cache["areas"] = []
+    return _cache["areas"]
+
+
+# --- the level, off the disc -------------------------------------------------------
+
+def npc_gives(lv):
+    """{entity: [{"id": item} or {"chosen": True}]}: what each person hands over.
+
+    tools/hooks.py's model of the level's entry 4 is run arm by arm over an
+    empty world -- the story flags 0, nothing carried -- and again over one
+    whose flags are all 0x5a. An arm that names its thing gives the same in
+    both; level 3's gives the thing the flag at 0x72 names, which the
+    conversation's chooser fills, so the two differ and it is marked as the
+    thing chosen. An arm that gives only on a flag set gives in the second
+    alone, and that is taken as it is."""
+    import hooks
+    import quest
+    _hook, arms = quest.arms(lv)
+    who = quest.callers([lv]).get(lv, {})
+    out = {}
+    for arm in sorted(arms):
+        got = []
+        for fill in (0, 0x5A):
+            w = {"flags": [fill] * 256, "inv_a": [0] * 150, "inv_b": [0] * 150,
+                 "weapon": 0xFF, "minutes": 0, "exp": 0, "cats": [0] * 200,
+                 "floors": [0] * 200, "chosen": -1, "bind_use": 0, "buttons": 0,
+                 "skills": [0] * 8, "spells": [0] * 128, "answer": 0,
+                 "objects": [{"op": 0xFF, "scale": [0, 0, 0], "b38": 0, "b0": 0, "b3f": 0}
+                             for _ in range(OBJ_SLOTS)]}
+            try:
+                calls = hooks.hook(w, lv, arm)
+            except (KeyError, IndexError, TypeError):
+                calls = []
+            got.append([c[1] for c in calls if c[0] == "give"])
+        a, b = got
+        if a and b and a != b:
+            things = [{"chosen": True, "arm": arm}]
+        else:
+            things = [{"id": t, "arm": arm} for t in (a or b)]
+        for ent, _pc in who.get(arm, []):
+            have = out.setdefault(ent, [])
+            for t in things:
+                if t not in have:
+                    have.append(t)
+    return out
+
+
+def shop_of(n):
+    """Shop n's stock and prices, as GAME.EXE holds them (tools/ui.py)."""
+    import mips
+    import ui
+    e = mips.load("game")
+    stock = e.bytes(ui.SHOP_STOCK + 150 * n, 150)
+    buy, pays = ui.shop_prices(e, n)
+    return {"n": n, "rows": [[i, stock[i], buy[i], pays[i]] for i in range(150) if stock[i]]}
+
+
+def service_of(f):
+    """A conversation's service byte (+0x12): what opens when it ends."""
+    s = f["service"]
+    if s >> 4 == 0 and (s & 0xF) < 5:
+        return {"shop": shop_of(s & 0xF)}
+    if s >> 4 == 4:
+        # inn 0 charges 0x96 and inn 1 nothing (FORMATS.md, "The inn")
+        return {"inn": {"n": s & 3, "price": 150 if s & 3 == 0 else 0}}
+    if s >> 4 == 3:
+        return {"sage": True}
+    return {}
+
+
+def has_page(entry):
+    try:
+        import readables
+        arc = readables.archive(6)
+        if entry + 1 >= len(arc.off):
+            return False
+        raw = arc.raw(entry)
+        return bool(raw) and struct.unpack_from("<I", raw, 0)[0] == 0x10
+    except Exception:
+        return False
+
+
+def level_data(lv):
+    """Everything the map shows of level lv, read off the disc."""
+    import actors
+    import ai
+    import barrels
+    import crossing
+    import escript
+    import objload
+    names = item_names()
+    L = objload.Load(lv).first_frame()
+    recs = L.recs
+    says = barrels.says(lv)
+    out = {"version": VERSION, "level": lv, "scale": SCALE, "cells": W,
+           "markers": [], "areas": [], "exits": []}
+
+    def place(r):
+        return {"x": r["x"], "z": r["z"], "cell": [r["x"] >> 11, r["z"] >> 11]}
+
+    def thing(s):
+        """What the slot s holds, as the map lists it, or None."""
+        o = recs.get(s)
+        if o is None or o["cls"] != ITEM_CLASS:
+            return None
+        if o["type"] == GOLD_TYPE:
+            amount = u16(o["tail"], 2)
+            return {"id": GOLD_TYPE, "gold": amount} if amount >= GOLD_MIN else None
+        return {"id": o["type"]}
+
+    held, sunk = {}, set()
+    for k, r in sorted(recs.items()):
+        if r["op"] in CHESTS:
+            held[u16(r["tail"], 2)] = k
+            if r["op"] == 0x17:
+                sunk.add(u16(r["tail"], 4))
+        elif r["cls"] in CONTAINERS and u16(r["tail"], 2) != NOTHING:
+            held[u16(r["tail"], 2)] = k
+
+    for k, r in sorted(recs.items()):
+        t = r["tail"]
+        if r["op"] in CHESTS:
+            got = thing(u16(t, 2))
+            if not got:
+                continue
+            lock = t[0]
+            m = {"id": f"o{k}", "kind": "chest", "what": CHESTS[r["op"]], "slot": k,
+                 "inside": u16(t, 2), "items": [got], "type": r["type"],
+                 "appears": not L.drawn(r)}
+            if lock == SEALED:
+                m["lock"] = "sealed"
+            elif lock == SPELL:
+                m["lock"] = "spell"
+            elif lock not in (UNLOCKED, OPENED):
+                m["lock"] = lock if lock < 150 else "event"
+            if r["op"] == 6 and t[4] != 0xFF:
+                m["trap"] = True
+            m.update(place(r))
+            out["markers"].append(m)
+        elif r["cls"] in CONTAINERS and u16(t, 2) != NOTHING:
+            got = thing(u16(t, 2))
+            if not got:
+                continue
+            banner = says.get(r["type"])
+            m = {"id": f"o{k}", "kind": "container", "slot": k, "inside": u16(t, 2),
+                 "items": [got], "type": r["type"],
+                 "says": barrels.NAMES.get(banner) if banner is not None else None,
+                 "stash": r["cls"] == STASH_CLASS, "appears": False}
+            m.update(place(r))
+            out["markers"].append(m)
+        elif r["cls"] == ITEM_CLASS and k not in held and k not in sunk:
+            got = thing(k)
+            if not got:
+                continue
+            m = {"id": f"o{k}", "kind": "floor", "slot": k, "items": [got],
+                 "appears": not L.drawn(r)}
+            m.update(place(r))
+            out["markers"].append(m)
+        elif r["type"] in FOUNTAINS:
+            m = {"id": f"o{k}", "kind": "fountain", "slot": k, "type": r["type"],
+                 "items": [{"id": FOUNTAINS[r["type"]]["flask"], "flask": True}],
+                 "heals": FOUNTAINS[r["type"]]["heals"]}
+            m.update(place(r))
+            out["markers"].append(m)
+        elif r["op"] == PAD_OP:
+            m = {"id": f"o{k}", "kind": "pad", "slot": k,
+                 "to": t[0] if t[0] != 0xFF else None,
+                 "at": [t[3], t[4]] if t[0] != 0xFF else None}
+            m.update(place(r))
+            out["markers"].append(m)
+        elif r["cls"] == AREA_CLASS:
+            n = u16(t, 2)
+            a = {"slot": k, "cell": [r["x"] >> 11, r["z"] >> 11], "w": t[0], "h": t[1],
+                 "n": None if n == NOTHING else n}
+            if n != NOTHING:
+                a["page"] = TRUTH_AREA + n
+                if n < len(area_names()):
+                    a["name"] = area_names()[n]
+            out["areas"].append(a)
+    whole = [a for a in out["areas"] if a["w"] * a["h"] >= 78 * 78 and a.get("n") is not None]
+    if whole:
+        out["name"] = whole[-1].get("name")
+        out["area"] = whole[-1]["n"]
+
+    # the ways off the level
+    for c in crossing.triggers(lv):
+        to = c["block"][1]
+        if to in (lv, 0xFF):
+            continue
+        out["exits"].append({"slot": c["slot"], "cell": [c["cx"], c["cz"]], "w": c["w"],
+                             "h": c["h"], "to": to})
+
+    # the creatures and the people
+    blob = ai.entity_blob(lv)
+    talk = {k: f for _lv, k, _rec, f, _code in escript.conversations([lv])}
+    gives = npc_gives(lv)
+    kinds = {}
+    for a in actors.table(lv):
+        if not a:
+            continue
+        k = a["kind"]
+        if k not in kinds:
+            kd = ai.kind_of(lv, k, blob)
+            dying = next((b["raw"] for b in kd["behaviours"] if b["op"] == 3), None)
+            kinds[k] = (kd, dying)
+        kd, dying = kinds[k]
+        items = []
+        if a["cat"] == 1 and a["b6"] != 0xFF:
+            items.append({"id": a["b6"], "chance": 1.0, "how": "carried"})
+        elif a["cat"] in (0, 4) and dying is not None and dying[0xC] != 0xFF and dying[0xD]:
+            items.append({"id": dying[0xC], "chance": min(dying[0xD], 256) / 256.0,
+                          "how": "dying"})
+        gold = kd["gold"]
+        person = k in talk
+        if gold >= GOLD_MIN:
+            items.append({"id": GOLD_TYPE, "gold": gold, "spread": [0, 2 * gold - 1]})
+        m = {"id": f"a{a['slot']}", "kind": "npc" if person else "creature",
+             "slot": a["slot"], "entity": k, "model": a["model"], "cat": a["cat"],
+             "hp": kd["hp"], "exp": kd["exp"], "gold": gold, "items": items,
+             "x": a["x"], "z": a["z"], "cell": [a["cx"], a["cz"]]}
+        if has_page(TRUTH_CREATURE + a["model"]):
+            m["page"] = TRUTH_CREATURE + a["model"]
+        if person:
+            m["gives"] = gives.get(k, [])
+            m.update(service_of(talk[k]))
+        elif not items:
+            continue
+        out["markers"].append(m)
+    return out
+
+
+def level_json(lv):
+    """The reading, made once and kept in out/livemap/."""
+    path = os.path.join(OUT, f"level{lv:02d}.json")
     with _lock:
-        # The cached address is only a fast path. Anything that smells wrong --
-        # a changed signature, too few records, a level match that never
-        # convinced us -- forces a full rescan.
-        stale = (_state["tbl"] is None
-                 or len(_state["objs"]) < MIN_RECORDS
-                 or _state["conf"] < 40.0
-                 or runlen(buf, _state["tbl"]) < MIN_RECORDS
-                 or signature(buf, _state["tbl"]) != _state["sig"])
-        if stale:
-            refresh(buf, px, pz)
-        elif _state["tbl"] is not None:
-            now = digests(buf, _state["tbl"])
-            old = _state["digest"]
-            if old and len(old) == len(now):
-                for i, (a, b) in enumerate(zip(old, now)):
-                    if a != b:
-                        _state["changed"].add(i)
-            _state["digest"] = now
-        # The byte is authoritative when it agrees with the terrain match;
-        # both are reported so a disagreement is visible rather than hidden.
-        lv = lvid if lvid < 28 else _state["level"]
-        stats = player.read(buf)
-        return {"ok": True, "changed": sorted(_state["changed"]),
-                "stats": {k: stats[k] for k in
-                          ("level", "hp", "hp_max", "mp", "mp_max", "gold",
-                           "exp", "exp_next")},
-                "levelId": lvid, "guessed": _state["level"],
-                "gen": _state["gen"], "level": lv,
-                "conf": _state["conf"], "player": [px, py, pz],
-                "cell": [px // CELL, pz // CELL], "count": len(_state["objs"]),
-                "table": _state["tbl"] + RAM_BASE if _state["tbl"] else 0}
+        got = _cache.get(("level", lv))
+        if got:
+            return got
+        try:
+            got = json.load(open(path))
+            if got.get("version") != VERSION:
+                got = None
+        except (OSError, ValueError):
+            got = None
+        if got is None:
+            got = level_data(lv)
+            os.makedirs(OUT, exist_ok=True)
+            with open(path, "w") as fh:
+                json.dump(got, fh, separators=(",", ":"))
+        _cache[("level", lv)] = got
+        return got
 
 
-def load_json(path, default):
-    try:
-        return json.load(open(path))
-    except (OSError, ValueError):
-        return default
-
-
-def save_level_name(lv, name):
-    d = load_json(NAMES_FILE, {})
-    if name:
-        d[str(lv)] = name
-    else:
-        d.pop(str(lv), None)
-    os.makedirs(os.path.dirname(NAMES_FILE), exist_ok=True)
-    json.dump(d, open(NAMES_FILE, "w"), indent=1, ensure_ascii=False)
-    return d
-
-
-def save_ignore(oid, on):
-    d = set(load_json(IGNORE_FILE, []))
-    d.add(oid) if on else d.discard(oid)
-    os.makedirs(os.path.dirname(IGNORE_FILE), exist_ok=True)
-    out = sorted(d)
-    json.dump(out, open(IGNORE_FILE, "w"))
+def levels():
+    """Every level's name and how many of each kind of mark it has."""
+    out = []
+    for lv in range(LEVELS):
+        d = level_json(lv)
+        counts = {}
+        for m in d["markers"]:
+            counts[m["kind"]] = counts.get(m["kind"], 0) + 1
+        out.append({"level": lv, "name": d.get("name"), "area": d.get("area"),
+                    "counts": counts})
     return out
-
-
-def save_hidden(key, on):
-    d = set(load_json(HIDE_FILE, []))
-    d.add(key) if on else d.discard(key)
-    os.makedirs(os.path.dirname(HIDE_FILE), exist_ok=True)
-    out = sorted(d)
-    json.dump(out, open(HIDE_FILE, "w"))
-    return out
-
-
-def teleport(x, z):
-    """Move the player. The position lives in four copies that the game keeps
-    in step; writing only one is overwritten again within a frame, so all four
-    go at once. Y is taken from the terrain so we land on the ground."""
-    import psxdbg
-    global _grids
-    if _grids is None:
-        _grids = dict(levels())
-    lv = _state["level"]
-    grid = _grids.get(lv)
-    gx, gz = x // CELL, z // CELL
-    from maps import cell as gcell
-    if grid is None or gcell(grid, gx, gz, 8) == 0xFF:
-        return {"ok": False, "error": "that cell is solid rock"}
-    y = -128 * gcell(grid, gx, gz, 6)
-    d = psxdbg.Dbg()
-    try:
-        d.halt()
-        for a in POS_COPIES:
-            d.write(a, struct.pack("<iii", x, y, z))
-        d._send("c")
-    finally:
-        d.close()
-    return {"ok": True, "cell": [gx, gz], "y": y}
 
 
 def terrain_png(lv):
-    path = f"out/maps/level{lv:02d}_detail.png"
-    if not os.path.exists(path):
-        global _grids
-        if _grids is None:
-            _grids = dict(levels())
-        w, h, px = level_map.render(_grids[lv], SCALE, lv=lv)
-        os.makedirs("out/maps", exist_ok=True)
-        tim.write_png(path, w, h, px)
+    """tools/level_map.py's drawing, north up, SCALE pixels a cell."""
+    path = os.path.join(OUT, f"level{lv:02d}.png")
+    with _lock:
+        if not os.path.exists(path):
+            import level_map
+            import objload
+            import tim
+            w, h, px = level_map.render(bytes(objload.grid_of(lv)), SCALE, lv=lv)
+            os.makedirs(OUT, exist_ok=True)
+            tim.write_png(path, w, h, px)
     return open(path, "rb").read()
 
 
-PAGE = """<!doctype html><html><head><meta charset="utf-8">
-<title>King's Field II - live map</title>
-<style>
-:root{--bg:#15141a;--panel:#1e1c24;--ink:#e7dfcd;--muted:#968b7b;--line:#343040;--accent:#dc8b4c}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
-.wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;padding:14px;height:100vh}
-@media(max-width:900px){.wrap{grid-template-columns:1fr;height:auto}}
-.mapwrap{overflow:auto;border:1px solid var(--line);border-radius:4px;background:#12111a}
-.map{position:relative;width:__MW__px;height:__MH__px}
-.map img{display:block;width:100%;height:100%;image-rendering:pixelated}
-.pin{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;
-  border:1.5px solid rgba(0,0,0,.65);cursor:pointer}
-.pin.big{width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border-width:2px}
-.pin.sel{box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(0,0,0,.7);z-index:6}
-.pin.sc{background:none!important;border:none;width:17px;height:17px;margin:-8.5px 0 0 -8.5px;
-  font:15px/17px system-ui;text-align:center;text-shadow:0 0 3px #000,0 0 4px #000;z-index:5}
-.pin.chg{outline:2px solid #ffd166;outline-offset:2px;border-radius:50%}
-.tp{background:#8a4a1a;border-color:#dc8b4c}
-.seam{position:absolute;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;z-index:7;
-  background:#63b3ed;border:2px solid #0b1a2a;transform:rotate(45deg);cursor:help}
-.pin[hidden]{display:none}
-.you{position:absolute;width:19px;height:19px;margin:-9.5px 0 0 -9.5px;border-radius:50%;
-  background:#fff;border:3px solid #dc8b4c;box-shadow:0 0 12px rgba(255,255,255,.8);
-  z-index:8;transition:left .18s linear,top .18s linear}
-.trail{position:absolute;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;
-  background:rgba(220,139,76,.5);z-index:4}
-aside{display:flex;flex-direction:column;gap:10px;min-height:0}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
-h1{font-size:15px;margin:0 0 4px}
-.big{font:600 26px/1.1 ui-monospace,monospace;font-variant-numeric:tabular-nums}
-.muted{color:var(--muted);font-size:12.5px}
-.near{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:120px}
-.near li{display:flex;gap:8px;align-items:baseline;padding:5px 6px;border-bottom:1px solid var(--line);cursor:pointer}
-.near li:hover{background:#26232e}
-.dot{width:9px;height:9px;border-radius:50%;flex:none}
-.d{margin-left:auto;font:12px ui-monospace,monospace;color:var(--muted)}
-.err{color:#e07a6a}
-button{font:inherit;font-size:12.5px;background:var(--panel);color:var(--ink);
-  border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer}
-</style></head><body>
-<div class="wrap">
-  <div class="mapwrap" id="mapwrap"><div class="map" id="map"><img id="terrain" alt=""></div></div>
-  <aside>
-    <div class="card">
-      <h1>Where you are</h1>
-      <div class="big" id="cell">--</div>
-      <div class="muted" id="lvl">waiting for the emulator...</div>
-      <div class="muted" id="pos"></div>
-    </div>
-    <div class="card">
-      <h1>You</h1>
-      <div class="big" id="hp">--</div>
-      <div class="muted" id="stats"></div>
-    </div>
-    <div class="card">
-      <h1>Map</h1>
-      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
-        <select id="pick" style="flex:1;min-width:0"><option value="">auto-detect</option></select>
-        <button id="lock" title="stop the map changing on its own">Lock</button>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center">
-        <input id="rename" list="areas" placeholder="name this map" style="flex:1;min-width:0">
-        <button id="save">Save</button>
-      </div>
-      <datalist id="areas"></datalist>
-      <div class="muted" id="saved"></div>
-    </div>
-    <div class="card" style="display:flex;gap:6px;flex-wrap:wrap">
-      <button id="follow">Follow: on</button>
-      <button id="clear">Clear trail</button>
-    </div>
-    <div class="card" id="selcard" hidden>
-      <h1>Selected <button id="unsel" style="float:right">clear</button></h1>
-      <div id="selinfo"></div>
-    </div>
-    <div class="card" style="display:flex;flex-direction:column;min-height:0;flex:1">
-      <h1>Nearest objects <span class="muted" id="hidnote"></span></h1>
-      <ul class="near" id="near"></ul>
-    </div>
-    <div class="card" style="display:flex;flex-direction:column;min-height:0;flex:1">
-      <h1>Types on this map <span class="muted">click to hide</span></h1>
-      <ul class="near" id="types"></ul>
-    </div>
-  </aside>
-</div>
-<script>
-const SCALE=__SCALE__, CELL=__CELL__, H=__H__, COL=__COL__;
-const map=document.getElementById('map'), img=document.getElementById('terrain');
-const near=document.getElementById('near');
-let gen=-1, objs=[], pins=[], follow=true, sel=-1, last=null, shownLv=null;
-let locked=false, lvNames={}, ignored=new Set(), last3=null;
-let hidden=new Set(), changed=new Set();
-const keyOf=o=>o.id+'@'+Math.floor(o.x/CELL)+','+Math.floor(o.z/CELL);
-const you=document.createElement('div'); you.className='you'; map.appendChild(you);
-const pick=document.getElementById('pick'), lockBtn=document.getElementById('lock');
-const rename=document.getElementById('rename'), saved=document.getElementById('saved');
+# --- the things themselves: pages and models ------------------------------------------
 
-function label(i){ return 'level '+String(i).padStart(2,'0')+(lvNames[i]?' - '+lvNames[i]:''); }
-function fillPicker(){
-  const keep=pick.value;
-  pick.innerHTML='<option value="">auto-detect</option>';
-  for(let i=0;i<28;i++){
-    const o=document.createElement('option'); o.value=i; o.textContent=label(i);
-    pick.appendChild(o);
-  }
-  pick.value=keep;
-}
-async function loadNames(){
-  const d=await (await fetch('/names')).json();
-  lvNames=d.levels||{};
-  document.getElementById('areas').innerHTML=(d.areas||[])
-    .map(a=>'<option value="'+a.replace(/"/g,'&quot;')+'">').join('');
-  fillPicker();
-}
-loadNames();
-async function loadIgnore(){
-  ignored=new Set(await (await fetch('/ignore')).json());
-}
-async function toggleIgnore(id){
-  const on=!ignored.has(id);
-  const r=await (await fetch('/ignore',{method:'POST',
-    body:JSON.stringify({id:id,on:on})})).json();
-  if(r.ok){ ignored=new Set(r.ignored); drawObjs(); renderTypes(); }
-}
-function renderTypes(){
-  const c={};
-  objs.forEach(o=>{ c[o.id]=c[o.id]||{n:0,name:o.name,cat:o.cat}; c[o.id].n++; });
-  const rows=Object.entries(c).sort((a,b)=>b[1].n-a[1].n);
-  document.getElementById('types').innerHTML=rows.map(([id,v])=>
-    '<li data-id="'+id+'" style="opacity:'+(ignored.has(+id)?.4:1)+'">'+
-    '<span class="dot" style="background:'+(COL[v.cat]||'#888')+'"></span>'+
-    '<span>'+(v.name||('id '+id))+'</span>'+
-    '<span class="d">'+(ignored.has(+id)?'hidden':v.n)+'</span></li>').join('');
-  document.querySelectorAll('#types li').forEach(li=>
-    li.onclick=()=>toggleIgnore(+li.dataset.id));
-  const hid=objs.filter(o=>ignored.has(o.id)).length;
-  document.getElementById('hidnote').textContent=hid?'('+hid+' hidden)':'';
-}
-loadIgnore();
-async function loadHidden(){ hidden=new Set(await (await fetch('/hidden')).json()); }
-async function drawSeams(){
-  const t=await (await fetch('/transitions')).json();
-  map.querySelectorAll('.seam').forEach(e=>e.remove());
-  const lv = pick.value!==''? +pick.value : shownLv;
-  t.filter(e=>e.from===lv||e.to===lv).forEach(e=>{
-    const s=document.createElement('div'); s.className='seam';
-    s.style.left=(e.x/CELL*SCALE).toFixed(1)+'px';
-    s.style.top=((H-e.z/CELL)*SCALE).toFixed(1)+'px';
-    s.title='level '+e.from+' \u2192 '+e.to+' here (cell '+e.cell.join(',')+')';
-    map.appendChild(s);
-  });
-}
-async function toggleHidden(i){
-  const o=objs[i], k=keyOf(o), on=!hidden.has(k);
-  const r=await (await fetch('/hidden',{method:'POST',
-    body:JSON.stringify({key:k,on:on})})).json();
-  if(r.ok){ hidden=new Set(r.hidden); drawObjs(); updateNear(last3?last3[0]:0,last3?last3[2]:0); }
-}
-async function gotoObj(i){
-  const o=objs[i];
-  const r=await (await fetch('/goto',{method:'POST',
-    body:JSON.stringify({x:o.x,z:o.z})})).json();
-  document.getElementById('selinfo').insertAdjacentHTML('beforeend',
-    r.ok?'<div class="muted">teleported to '+r.cell.join(',')+'</div>'
-        :'<div class="err">'+r.error+'</div>');
-}
-loadHidden();
+def page_png(entry):
+    """ITEM.T entry `entry` as load_entry lays it in VRAM (tools/readables.py),
+    cut to what is drawn: the guide's top 0xfe x 0x50 for a thing's pages,
+    the ink and a margin for the rest."""
+    path = os.path.join(OUT, "page", f"{entry}.png")
+    with _lock:
+        if not os.path.exists(path):
+            import readables
+            import tim
+            arc = readables.archive(6)
+            if entry + 1 >= len(arc.off) or not has_page(entry):
+                return None
+            px = readables.page_entry(arc, entry)
+            pw, ph = readables.PAGE_W, readables.PAGE_H
+            if GUIDE <= entry < GUIDE_SHORT + 150:
+                x0, y0, x1, y1 = 0, 0, GUIDE_W, GUIDE_H
+            else:
+                ink = [(i % pw, i // pw) for i, p in enumerate(px) if p[3]]
+                if not ink:
+                    return None
+                x0 = max(0, min(x for x, _ in ink) - 2)
+                y0 = max(0, min(y for _, y in ink) - 2)
+                x1 = min(pw, max(x for x, _ in ink) + 3)
+                y1 = min(ph, max(y for _, y in ink) + 3)
+            cut = [px[y * pw + x] for y in range(y0, y1) for x in range(x0, x1)]
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tim.write_png(path, x1 - x0, y1 - y0, cut)
+    return open(path, "rb").read()
 
-pick.onchange=()=>{ shownLv=null; locked=pick.value!==''; lockBtn.textContent=locked?'Unlock':'Lock'; };
-lockBtn.onclick=()=>{
-  if(locked){ locked=false; pick.value=''; lockBtn.textContent='Lock'; }
-  else if(shownLv!==null){ locked=true; pick.value=String(shownLv); lockBtn.textContent='Unlock'; }
-  shownLv=null;
-};
-document.getElementById('save').onclick=async()=>{
-  const lv = pick.value!==''? +pick.value : shownLv;
-  if(lv===null||lv===undefined) return;
-  const r=await (await fetch('/names',{method:'POST',
-    body:JSON.stringify({level:lv,name:rename.value})})).json();
-  if(r.ok){ lvNames=r.levels; fillPicker(); saved.textContent='saved for level '+lv; }
-  else saved.innerHTML='<span class="err">'+r.error+'</span>';
-};
-document.getElementById('follow').onclick=e=>{follow=!follow;e.target.textContent='Follow: '+(follow?'on':'off')};
-document.getElementById('clear').onclick=()=>map.querySelectorAll('.trail').forEach(t=>t.remove());
-const X=o=>o.x/CELL*SCALE, Y=o=>(H-o.z/CELL)*SCALE;
-function drawObjs(){
-  map.querySelectorAll('.pin').forEach(p=>p.remove());
-  pins=objs.map((o,i)=>{
-    const p=document.createElement('div');
-    p.className='pin'+(o.sure?' big':''); p.dataset.i=i;
-    p.hidden=ignored.has(o.id);
-    p.style.left=X(o).toFixed(1)+'px'; p.style.top=Y(o).toFixed(1)+'px';
-    if(o.gold!=null){ p.classList.add('sc'); p.textContent='\u2605';
-      p.style.color=COL[o.cat]||'#888'; }
-    else p.style.background=COL[o.cat]||'#888';
-    if(changed.has(i)) p.classList.add('chg');
-    if(hidden.has(keyOf(o))) p.hidden=true;
-    p.title='id '+o.id+(o.name?' - '+o.name:'')+(o.gold!=null?'  ['+o.gold+' gold]':'');
-    p.onclick=()=>select(i);
-    map.appendChild(p); return p;
-  });
-}
-function select(i){
-  pins.forEach(p=>p.classList.remove('sel'));
-  sel=i;
-  const o=objs[i];
-  if(!o){ document.getElementById('selcard').hidden=true; return; }
-  if(pins[i]){ pins[i].classList.add('sel');
-    pins[i].scrollIntoView({block:'center',inline:'center',behavior:'smooth'}); }
-  document.getElementById('selcard').hidden=false;
-  showSel();
-}
-function showSel(){
-  const o=objs[sel]; if(!o) return;
-  const d=last3?Math.hypot(o.x-last3[0],o.z-last3[2])/CELL:null;
-  document.getElementById('selinfo').innerHTML=
-    '<div class="big" style="font-size:17px">'+(o.name||'unidentified')+'</div>'+
-    '<div class="muted">type id '+o.id+' &middot; cell '+Math.floor(o.x/CELL)+','+
-      Math.floor(o.z/CELL)+' &middot; height '+o.y+'</div>'+
-    (o.gold!=null?'<div class="muted">&#9733; picks up as '+o.gold+' gold</div>':'')+
-    (d!=null?'<div class="muted">'+d.toFixed(1)+' cells from you</div>':'')+
-    (changed.has(sel)?'<div style="color:#ffd166">record changed since you arrived</div>':'')+
-    '<div style="display:flex;gap:6px;margin-top:6px">'+
-      '<button class="tp" onclick="gotoObj('+sel+')">Take me there</button>'+
-      '<button onclick="toggleHidden('+sel+')">'+
-        (hidden.has(keyOf(o))?'Unhide this one':'Hide just this one')+'</button>'+
-    '</div>';
-}
-document.getElementById('unsel').onclick=()=>{
-  pins.forEach(p=>p.classList.remove('sel'));
-  sel=-1; document.getElementById('selcard').hidden=true;
-};
-function updateNear(px,pz){
-  const list=objs.map((o,i)=>({o,i,d:Math.hypot(o.x-px,o.z-pz)}))
-    .filter(e=>!ignored.has(e.o.id)&&!hidden.has(keyOf(e.o)))
-    .sort((a,b)=>a.d-b.d).slice(0,12);
-  near.innerHTML=list.map(({o,i,d})=>
-    '<li data-i="'+i+'"><span class="dot" style="background:'+(COL[o.cat]||'#888')+'"></span>'+
-    '<span>'+(o.name||('id '+o.id))+(o.gold!=null?' \u2605':'')+
-    (changed.has(i)?' <b style="color:#ffd166">changed</b>':'')+
-    '</span><span class="d">'+Math.round(d/CELL*10)/10+' cells</span></li>').join('');
-  near.querySelectorAll('li').forEach(li=>li.onclick=()=>select(+li.dataset.i));
-}
-async function tick(){
-  try{
-    const r=await fetch('/live'); const s=await r.json();
-    if(!s.ok){document.getElementById('lvl').innerHTML='<span class="err">'+s.error+'</span>';return;}
-    if(s.gen!==gen){
-      gen=s.gen;
-      objs=await (await fetch('/objs')).json(); drawObjs(); renderTypes(); drawSeams();
-    }
-    const want = pick.value===''? s.level : +pick.value;
-    if(want!==shownLv){ shownLv=want; img.src='/terrain/'+want+'.png'; drawSeams(); }
-    const px=s.player[0], pz=s.player[2];
-    const x=px/CELL*SCALE, y=(H-pz/CELL)*SCALE;
-    if(last&&Math.hypot(x-last[0],y-last[1])>6){
-      const t=document.createElement('div'); t.className='trail';
-      t.style.left=last[0].toFixed(1)+'px'; t.style.top=last[1].toFixed(1)+'px';
-      map.appendChild(t);
-    }
-    last=[x,y];
-    you.style.left=x.toFixed(1)+'px'; you.style.top=y.toFixed(1)+'px';
-    document.getElementById('cell').textContent=s.cell[0]+', '+s.cell[1];
-    document.getElementById('lvl').innerHTML=
-      (locked?'<b>locked to '+label(shownLv)+'</b><br>detected: ':'')+
-      label(s.level)+' - '+s.count+' objects'+
-      (s.guessed!=null&&s.guessed!==s.levelId
-        ? ' <span class="err">(byte says '+s.levelId+', terrain says '+s.guessed+')</span>'
-        : ' - from RAM, terrain agrees')+
-      '';
-    if(!rename.matches(':focus')) rename.value=lvNames[locked?shownLv:s.level]||'';
-    document.getElementById('pos').textContent='x '+px+'  y '+s.player[1]+'  z '+pz;
-    if(s.stats){ const t=s.stats;
-      document.getElementById('hp').textContent=
-        'HP '+t.hp+'/'+t.hp_max+'   MP '+t.mp+'/'+t.mp_max;
-      document.getElementById('stats').textContent=
-        'level '+t.level+' - '+t.gold+' gold - exp '+t.exp+'/'+t.exp_next; }
-    if(s.changed){ const before=changed.size; changed=new Set(s.changed);
-      if(changed.size!==before) drawObjs(); }
-    last3=[px,s.player[1],pz];
-    updateNear(px,pz);
-    if(sel>=0) showSel();
-    if(follow) you.scrollIntoView({block:'center',inline:'center'});
-  }catch(e){ document.getElementById('lvl').innerHTML='<span class="err">emulator not reachable</span>'; }
-}
-setInterval(tick,600); tick();
-</script></body></html>"""
 
+def vram():
+    with _lock:
+        if "vram" not in _cache:
+            import rtim
+            _cache["vram"] = bytes(rtim.level_vram(0))
+        return _cache["vram"]
+
+
+def tex_png(tpage, clut, semi):
+    """One 4-bit page under one CLUT (tools/rtim.py page4). For a primitive
+    that blends, the texels with STP set -- the only ones the PlayStation
+    blends -- come out at alpha 128 whatever the page's rate (page4 at rate
+    0), the rest solid, and the viewer blends the first at the group's rate."""
+    path = os.path.join(OUT, "tex", f"{tpage:04x}_{clut:04x}{'_s' if semi else ''}.png")
+    with _lock:
+        if not os.path.exists(path):
+            import rtim
+            import tim
+            if (tpage >> 7) & 3:
+                return None                 # 8 and 16 bits a pixel: none of the things use them
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tim.write_png(path, 256, 256,
+                          rtim.page4(vram(), tpage & ~0x60 if semi else tpage, clut, semi))
+    return open(path, "rb").read()
+
+
+def item_mesh(n):
+    """ITEM.T[n], the model the menus turn, as triangles for the page's viewer:
+    a group per texture page, CLUT and blending, the PlayStation's Y and Z
+    both turned over (a half turn, not a mirror). A primitive's colour is its
+    word over 128 when textured (0x80 leaves the texel as it is) and over 255
+    when not; lit primitives carry their normals and the page's light."""
+    path = os.path.join(OUT, "item", f"{n}.json")
+    with _lock:
+        if os.path.exists(path):
+            return open(path, "rb").read()
+        import tmd
+        _flags, objs = tmd.load("ITEM", n)
+        groups = {}
+        lo, hi = [1 << 30] * 3, [-(1 << 30)] * 3
+        for o in objs:
+            for p in o.prims:
+                vs = p.verts
+                if len(vs) < 3 or max(vs) >= o.nv or len(set(vs)) < 3:
+                    continue
+                key = (f"{p.tpage:04x}_{p.clut:04x}{'_s' if p.mode & 2 else ''}"
+                       if p.tex else "")
+                g = groups.setdefault(key, {"tex": key, "semi": bool(p.tex and p.mode & 2),
+                                            "rate": (p.tpage >> 5) & 3 if p.tex else 0,
+                                            "pos": [], "nrm": [], "uv": [], "col": []})
+                rgb = p.rgb[0] if p.rgb else (128, 128, 128)
+                div = 128.0 if p.tex else 255.0
+                col = [round(c / div, 3) for c in rgb] + [1 if p.lit else 0]
+                if p.lit and p.iip and len(p.norms) >= len(vs):
+                    norms = [o.normals[i] if i < o.nn else (0, -4096, 0) for i in p.norms]
+                elif p.lit and p.norms and p.norms[0] < o.nn:
+                    norms = [o.normals[p.norms[0]]] * len(vs)
+                else:
+                    norms = [(0, -4096, 0)] * len(vs)
+                for tri in ([(0, 1, 2), (1, 3, 2)] if p.quad else [(0, 1, 2)]):
+                    for i in tri:
+                        x, y, z = o.verts[vs[i]]
+                        for a, v in enumerate((x, -y, -z)):
+                            lo[a], hi[a] = min(lo[a], v), max(hi[a], v)
+                        g["pos"] += [x, -y, -z]
+                        nx, ny, nz = norms[i]
+                        g["nrm"] += [round(nx / 4096, 3), round(-ny / 4096, 3),
+                                     round(-nz / 4096, 3)]
+                        u, v = p.uvs[i] if p.tex else (0, 0)
+                        g["uv"] += [round(u / 256, 4), round(v / 256, 4)]
+                        g["col"] += col
+        body = json.dumps({"item": n, "lo": lo, "hi": hi,
+                           "groups": sorted(groups.values(), key=lambda g: g["semi"])},
+                          separators=(",", ":")).encode()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(body)
+        return body
+
+
+# --- the game, live ------------------------------------------------------------------
+
+RAM_SIZE = 0x200000
+RAMDUMP = os.path.join(OUT, "ram.bin")      # emu/kfrec.lua ramdump, under ./emu/side.sh
+FRESH = 3.0                                 # seconds: older, and the dump is not news
+# frame_limit's first word: GAME.EXE in memory, not the shell or OPEN.EXE (kfrec.lua in_game)
+IN_GAME = (0x80019614, 0x27BDFFE8)
+
+
+def ram_from_dump(path=RAMDUMP):
+    """RAM as far as emu/kfrec.lua's ramdump has it: its regions laid in at
+    their addresses, the rest zero. bp29.lua writes it only in game frames."""
+    raw = open(path, "rb").read()
+    ram = bytearray(RAM_SIZE)
+    off = 0
+    while off + 8 <= len(raw):
+        a, n = struct.unpack_from("<II", raw, off)
+        off += 8
+        ram[a & MASK:(a & MASK) + n] = raw[off:off + n]
+        off += n
+    return bytes(ram)
+
+
+def emulator_ram():
+    """(RAM, where from), at most once every 0.2 s: the dump bp29.lua writes
+    under ./emu/side.sh while it is fresh, else the emulator's HTTP API --
+    only the dump when it is there, so that whatever else answers on :8080
+    is not asked twice a second. Raises with the reason when neither will do."""
+    now = time.time()
+    with _lock:
+        got = _cache.get("ram")
+        if got and now - got[0] < 0.2:
+            return got[1], got[2]
+    # what goes wrong is said to the page, which is the player's, in Russian
+    why = []
+    try:
+        age = now - os.path.getmtime(RAMDUMP)
+        if age < FRESH:
+            ram, src = ram_from_dump(), "out/livemap/ram.bin"
+        else:
+            why.append(f"out/livemap/ram.bin не обновлялся {age:.0f} с "
+                       "(игра в меню, на паузе или закрыта)")
+            ram = None
+    except OSError:
+        why.append("нет out/livemap/ram.bin (его пишет bp29.lua под ./emu/side.sh)")
+        ram = None
+    if ram is None:
+        # whatever answers on :8080 is asked once in five seconds, not twice a second
+        failed = _cache.get("api_failed")
+        if failed and now - failed[0] < 5:
+            raise IOError("; ".join(why + [failed[1]]))
+        try:
+            with urllib.request.urlopen(EMU + "/cpu/ram/raw", timeout=1.5) as r:
+                ram = r.read()
+        except Exception as e:                 # noqa: BLE001 -- said to the page
+            _cache["api_failed"] = (now, f"на {EMU} никто не отвечает ({e.__class__.__name__})")
+            raise IOError("; ".join(why + [_cache["api_failed"][1]]))
+        if len(ram) < RAM_SIZE:
+            _cache["api_failed"] = (now, f"на :8080 отвечает не эмулятор ({len(ram)} байт "
+                                         "вместо RAM) — порт занят другой программой")
+            raise IOError("; ".join(why + [_cache["api_failed"][1]]))
+        _cache.pop("api_failed", None)
+        a, w = IN_GAME
+        if struct.unpack_from("<I", ram, a & MASK)[0] != w:
+            raise IOError("эмулятор отвечает, но GAME.EXE ещё не запущен")
+        src = "HTTP API эмулятора"
+    with _lock:
+        _cache["ram"] = (now, ram, src)
+    return ram, src
+
+
+def objects_of(ram):
+    out = []
+    for k in range(OBJ_SLOTS):
+        a = (OBJECT_TABLE & MASK) + OBJ_STRIDE * k
+        out.append({"b0": ram[a], "op": ram[a + 4], "type": u16(ram, a + 6),
+                    "state": u16(ram, a + 8),
+                    "x": struct.unpack_from("<i", ram, a + 0x14)[0],
+                    "y": struct.unpack_from("<i", ram, a + 0x18)[0],
+                    "z": struct.unpack_from("<i", ram, a + 0x1C)[0],
+                    "lock": ram[a + 0x38], "inside": u16(ram, a + 0x3A)})
+    return out
+
+
+def actors_of(ram):
+    out = []
+    for k in range(ACTOR_SLOTS):
+        a = (ACTOR_TABLE & MASK) + ACTOR_STRIDE * k
+        out.append({"cat": ram[a], "kind": ram[a + 2], "state": ram[a + 9],
+                    "x": struct.unpack_from("<i", ram, a + 0x2C)[0],
+                    "z": struct.unpack_from("<i", ram, a + 0x34)[0]})
+    return out
+
+
+def marker_state(m, objs, acts):
+    """What has become of one marker since the level came in, or None."""
+    kind = m["kind"]
+    if kind == "floor":
+        o = objs[m["slot"]]
+        want = m["items"][0]["id"]
+        return "here" if o["type"] == want else "taken" if o["type"] == GONE else "other"
+    if kind == "chest":
+        h, o = objs[m["slot"]], objs[m["inside"]]
+        if o["type"] == GONE:
+            return "taken"
+        if o["type"] != m["items"][0]["id"]:
+            return "other"
+        return "open" if h["lock"] == OPENED else "closed"
+    if kind == "container":
+        h, o = objs[m["slot"]], objs[m["inside"]]
+        if h["inside"] == NOTHING or o["type"] == GONE:
+            return "taken"
+        return "here" if o["type"] == m["items"][0]["id"] else "other"
+    if kind in ("creature", "npc"):
+        a = acts[m["slot"]]
+        if a["cat"] == GONE:
+            return "gone"
+        if a["kind"] != m["entity"]:
+            return "other"
+        return {0: "home", 1: "up", 2: "held", 3: "dead"}.get(a["state"], "home")
+    return None
+
+
+def agreement(data, objs, acts):
+    """How many of the reading's slots the table holds as the reading has
+    them, or empty: (agree, asked). Low while a level is coming in."""
+    agree = asked = 0
+    for m in data["markers"]:
+        st = marker_state(m, objs, acts)
+        if st is None:
+            continue
+        asked += 1
+        agree += st != "other"
+    return agree, asked
+
+
+def live(level_wanted=None):
+    """The game as it stands: the level, the player, what has changed."""
+    try:
+        ram, src = emulator_ram()
+    except Exception as e:                       # noqa: BLE001 -- said to the page
+        return {"ok": False, "error": str(e)}
+    import player
+    lv = ram[LEVEL & MASK]
+    px, py, pz = struct.unpack_from("<3i", ram, PLAYER_POS & MASK)
+    facing = struct.unpack_from("<h", ram, PLAYER_FACING & MASK)[0] & 0xFFF
+    st = player.read(ram)
+    out = {"ok": True, "source": src, "level": lv if lv < LEVELS else None, "player": [px, py, pz],
+           "facing": facing, "cell": [px >> 11, pz >> 11],
+           "stats": {k: st[k] for k in ("level", "hp", "hp_max", "mp", "mp_max", "gold")},
+           "bag": {i: ram[(INVENTORY_A & MASK) + i] + ram[(INVENTORY_B & MASK) + i]
+                   for i in range(150)
+                   if ram[(INVENTORY_A & MASK) + i] + ram[(INVENTORY_B & MASK) + i]},
+           "states": {}, "drops": [], "actors": {}}
+    if lv >= LEVELS:
+        return out
+    data = level_json(lv)
+    objs, acts = objects_of(ram), actors_of(ram)
+    agree, asked = agreement(data, objs, acts)
+    out["agree"] = [agree, asked]
+    if asked and agree < 0.9 * asked:
+        out["settling"] = True                   # the table is not this level's yet
+        return out
+    for m in data["markers"]:
+        s = marker_state(m, objs, acts)
+        if s is not None:
+            out["states"][m["id"]] = s
+        if m["kind"] in ("creature", "npc"):
+            a = acts[m["slot"]]
+            if a["state"] == 1:
+                out["actors"][m["id"]] = [a["x"], a["z"]]
+    for first, why in RINGS.items():
+        for k in range(first, first + 10):
+            o = objs[k]
+            if o["type"] == GONE:
+                continue
+            d = {"slot": k, "ring": why, "id": o["type"], "x": o["x"], "z": o["z"],
+                 "cell": [o["x"] >> 11, o["z"] >> 11]}
+            if o["type"] == GOLD_TYPE:
+                d["gold"] = o["inside"]
+                if d["gold"] < GOLD_MIN:
+                    continue
+            out["drops"].append(d)
+    return out
+
+
+# --- as text ---------------------------------------------------------------------
+
+def describe(m, names):
+    def it(t):
+        if t.get("chosen"):
+            return "the thing chosen in the conversation"
+        s = names.get(t["id"], f"type {t['id']}")
+        if "gold" in t:
+            s = f"{t['gold']} gold" + (" (0..%d)" % t["spread"][1] if "spread" in t else "")
+        if t.get("flask"):
+            s = f"a crystal flask filled: {s}"
+        if t.get("chance", 1.0) < 1.0:
+            s += f" ({t['chance'] * 100:.1f}%)"
+        return s
+    things = ", ".join(it(t) for t in m.get("items", []))
+    k = m["kind"]
+    if k == "chest":
+        lock = m.get("lock")
+        how = {None: "", "sealed": ", Sealed", "spell": ", Spell is Cast",
+               "event": ", locked by no key"}.get(lock, f", wants {names.get(lock, lock)}")
+        return f"{m['what']} chest{how}{', trapped' if m.get('trap') else ''}: {things}"
+    if k == "container":
+        what = "a place to search" if m["stash"] else (m["says"] or "container")
+        return f"{what}: {things}"
+    if k in ("creature", "npc"):
+        s = f"{'person' if k == 'npc' else 'creature'} kind {m['entity']} (category {m['cat']}, " \
+            f"HP {m['hp']}, exp {m['exp']}, gold {m['gold']})"
+        if things:
+            s += f" leaves {things}"
+        if m.get("gives"):
+            s += "; gives " + ", ".join(it(t) for t in m["gives"])
+        if m.get("shop"):
+            s += f"; shop {m['shop']['n']}, {len(m['shop']['rows'])} things"
+        if m.get("inn"):
+            s += f"; the inn, {m['inn']['price']} gold"
+        if m.get("sage"):
+            s += "; the sage"
+        return s
+    if k == "pad":
+        return f"pad to level {m['to']} cell {m['at']}" if m["to"] is not None else "pad to nowhere"
+    if k == "fountain":
+        return f"fountain ({m['heals']}); {things}"
+    return f"{k}: {things}"
+
+
+def show(lv):
+    d = level_json(lv)
+    names = item_names()
+    print(f"level {lv}{', ' + d['name'] if d.get('name') else ''}")
+    order = ("floor", "chest", "container", "creature", "npc", "fountain", "pad")
+    for k in order:
+        ms = [m for m in d["markers"] if m["kind"] == k]
+        for m in ms:
+            print(f"  {k:9s} ({m['cell'][0]:2d},{m['cell'][1]:2d}) slot {m['slot']:3d}  "
+                  f"{describe(m, names)}")
+    for e in d["exits"]:
+        print(f"  exit      ({e['cell'][0]:2d},{e['cell'][1]:2d}) {e['w']}x{e['h']} to level {e['to']}")
+    for a in d["areas"]:
+        if a["w"] and a["h"]:
+            print(f"  area      ({a['cell'][0]:2d},{a['cell'][1]:2d}) {a['w']}x{a['h']} "
+                  f"{a.get('name') or a.get('n')}")
+    counts = {k: sum(1 for m in d["markers"] if m["kind"] == k) for k in order}
+    print("  " + ", ".join(f"{n} {k}" for k, n in counts.items() if n))
+
+
+def check(out=sys.stdout):
+    """The reading of each level against every RAM snapshot that has one:
+    each thing's slot holds the type the map says or none (taken), each
+    chest and container still names that slot (or nothing, emptied), each
+    creature's slot holds its kind or none."""
+    import objload
+    total = [0, 0]
+    links = [0, 0]
+    snaps = objload.snapshots()
+    for path, lv in snaps:
+        if lv >= LEVELS:
+            continue
+        ram = open(path, "rb").read()
+        data = level_json(lv)
+        objs, acts = objects_of(ram), actors_of(ram)
+        agree, asked = agreement(data, objs, acts)
+        total[0] += agree
+        total[1] += asked
+        held = 0
+        heldn = 0
+        for m in data["markers"]:
+            if m["kind"] in ("chest", "container"):
+                heldn += 1
+                held += objs[m["slot"]]["inside"] in (m["inside"], NOTHING)
+        links[0] += held
+        links[1] += heldn
+        states = {}
+        for m in data["markers"]:
+            s = marker_state(m, objs, acts)
+            if s:
+                states[s] = states.get(s, 0) + 1
+        print(f"  {os.path.basename(path):12s} level {lv:2d}: {agree} of {asked} slots as read, "
+              f"{held} of {heldn} chests and containers naming theirs; "
+              + ", ".join(f"{v} {k}" for k, v in sorted(states.items())), file=out)
+    ok = total[0] == total[1] and links[0] == links[1]
+    print(f"the map's slots against {len(snaps)} snapshots: {total[0]} of {total[1]} as read, "
+          f"{links[0]} of {links[1]} holders naming theirs", file=out)
+    return facing_check(out) and ok
+
+
+def facing_check(out=sys.stdout):
+    """The way the page points the player, (-sin, cos) of player_facing,
+    against every session bp29.lua recorded (out/run/): of the frames on which
+    the player moved, how many moved that way, how many the opposite (walking
+    back), how many a quarter turn either side (strafing) and how many none of
+    those, within 7.5 degrees. The arrow is right when the first is most of
+    them; turned a quarter or a half, another would be."""
+    import math
+    import playlog
+    bins = {"forward": 0, "back": 0, "aside": 0, "other": 0}
+    runs = playlog.sessions()
+    for s in runs:
+        fr = playlog.frames(s)
+        for a, b in zip(fr, fr[1:]):
+            dx, dz = b["x"] - a["x"], b["z"] - a["z"]
+            if a["level"] != b["level"] or math.hypot(dx, dz) < 100:
+                continue
+            f = (a["facing"] & 0xFFF) * 2 * math.pi / 4096
+            d = math.degrees(math.atan2(dz, dx) - math.atan2(math.cos(f), -math.sin(f)))
+            d = (d + 540) % 360 - 180
+            if abs(d) <= 7.5:
+                bins["forward"] += 1
+            elif abs(d) >= 172.5:
+                bins["back"] += 1
+            elif abs(abs(d) - 90) <= 7.5:
+                bins["aside"] += 1
+            else:
+                bins["other"] += 1
+    moved = sum(bins.values())
+    print(f"the player's forward, (-sin, cos) of player_facing, against {len(runs)} recorded "
+          f"sessions: {bins['forward']} of {moved} moving frames along it, {bins['back']} "
+          f"back, {bins['aside']} aside, {bins['other']} between", file=out)
+    return moved == 0 or bins["forward"] * 2 > moved
+
+
+# --- the server ------------------------------------------------------------------
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    def _send(self, body, ctype="application/json", code=200):
+    def _send(self, body, ctype="application/json", code=200, cache=False):
+        if body is None:
+            body, ctype, code = b'{"ok":false,"error":"not found"}', "application/json", 404
+        if isinstance(body, str):
+            body = body.encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=3600" if cache else "no-store")
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
+        path = self.path.split("?")[0]
         try:
-            if self.path.startswith("/live"):
-                self._send(json.dumps(poll()).encode())
-            elif self.path.startswith("/objs"):
-                with _lock:
-                    self._send(json.dumps(_state["objs"]).encode())
-            elif self.path.startswith("/ignore"):
-                self._send(json.dumps(load_json(IGNORE_FILE, [])).encode())
-            elif self.path.startswith("/hidden"):
-                self._send(json.dumps(load_json(HIDE_FILE, [])).encode())
-            elif self.path.startswith("/transitions"):
-                self._send(json.dumps(load_json(TRANS_FILE, [])).encode())
-            elif self.path.startswith("/names"):
-                self._send(json.dumps({
-                    "levels": load_json(NAMES_FILE, {}),
-                    "areas": load_json(AREAS_FILE, []),
-                }).encode())
-            elif self.path.startswith("/terrain/"):
-                lv = int(self.path.split("/")[2].split(".")[0])
-                self._send(terrain_png(lv), "image/png")
+            m = re.fullmatch(r"/level/(\d+)\.json", path)
+            if path in ("/", "/index.html"):
+                self._send(open(PAGE_FILE, "rb").read(), "text/html; charset=utf-8")
+            elif path == "/live":
+                _seen[0] = time.time()
+                self._send(json.dumps(live()))
+            elif path == "/seen":
+                self._send(json.dumps({"age": time.time() - _seen[0]}))
+            elif path == "/names":
+                self._send(json.dumps({"items": item_names(), "areas": area_names()}))
+            elif path == "/levels":
+                self._send(json.dumps(levels()))
+            elif m and int(m.group(1)) < LEVELS:
+                self._send(json.dumps(level_json(int(m.group(1)))))
+            elif (m := re.fullmatch(r"/terrain/(\d+)\.png", path)) and int(m.group(1)) < LEVELS:
+                self._send(terrain_png(int(m.group(1))), "image/png", cache=True)
+            elif (m := re.fullmatch(r"/item/(\d+)\.json", path)) and int(m.group(1)) < 150:
+                self._send(item_mesh(int(m.group(1))), cache=True)
+            elif m := re.fullmatch(r"/tex/([0-9a-f]{4})_([0-9a-f]{4})(_s)?\.png", path):
+                self._send(tex_png(int(m.group(1), 16), int(m.group(2), 16), bool(m.group(3))),
+                           "image/png", cache=True)
+            elif (m := re.fullmatch(r"/page/(\d+)\.png", path)) and 150 <= int(m.group(1)) < 970:
+                self._send(page_png(int(m.group(1))), "image/png", cache=True)
             else:
-                page = (PAGE.replace("__MW__", str(W * SCALE))
-                            .replace("__MH__", str(H * SCALE))
-                            .replace("__SCALE__", str(SCALE))
-                            .replace("__CELL__", str(CELL))
-                            .replace("__H__", str(H))
-                            .replace("__COL__", json.dumps({k: c for k, _, c in CATS})))
-                self._send(page.encode(), "text/html; charset=utf-8")
-        except Exception as e:
-            self._send(json.dumps({"ok": False, "error": str(e)}).encode(), code=200)
-
-    def do_POST(self):
-        try:
-            n = int(self.headers.get("Content-Length", 0))
-            body = json.loads(self.rfile.read(n) or b"{}")
-            if self.path.startswith("/ignore"):
-                d = save_ignore(int(body["id"]), bool(body.get("on")))
-                self._send(json.dumps({"ok": True, "ignored": d}).encode())
-                return
-            if self.path.startswith("/hidden"):
-                d = save_hidden(str(body["key"]), bool(body.get("on")))
-                self._send(json.dumps({"ok": True, "hidden": d}).encode())
-                return
-            if self.path.startswith("/goto"):
-                self._send(json.dumps(teleport(int(body["x"]), int(body["z"]))).encode())
-                return
-            d = save_level_name(int(body["level"]), body.get("name", "").strip())
-            self._send(json.dumps({"ok": True, "levels": d}).encode())
-        except Exception as e:
-            self._send(json.dumps({"ok": False, "error": str(e)}).encode())
+                self._send(None)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:                   # noqa: BLE001 -- said to the page
+            import traceback
+            traceback.print_exc()
+            self._send(json.dumps({"ok": False, "error": repr(e)}), code=500)
 
     def log_message(self, *a):
         pass
-
-    def handle_one_request(self):
-        try:
-            super().handle_one_request()
-        except (BrokenPipeError, ConnectionResetError):
-            self.close_connection = True
 
 
 class Server(socketserver.ThreadingTCPServer):
@@ -611,14 +953,19 @@ class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
 
-PIDFILE = "out/livemap.pid"
+_seen = [0.0]                   # when a page last asked for /live
 
 
-def stop():
-    """Stop a running server. The pid file holds this process's own pid, not
-    the pid of whatever shell wrapper started it."""
+def pidfile(port=PORT):
+    return PIDFILE if port == PORT else PIDFILE.replace(".pid", f"-{port}.pid")
+
+
+def stop(port=PORT):
+    """Stop the server on `port`. Its pid file holds the server's own pid,
+    not the pid of whatever shell started it."""
+    path = pidfile(port)
     try:
-        pid = int(open(PIDFILE).read().strip())
+        pid = int(open(path).read().strip())
     except (OSError, ValueError):
         print("no pid file; nothing to stop")
         return
@@ -629,25 +976,74 @@ def stop():
         print(f"pid {pid} is not running")
     finally:
         try:
-            os.remove(PIDFILE)
+            os.remove(path)
         except OSError:
             pass
+
+
+def page_seen(port):
+    """Seconds since a page last asked the map on `port` for /live, or None
+    when no map answers there."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/seen", timeout=1) as r:
+            return json.load(r).get("age")
+    except Exception:                            # noqa: BLE001 -- none there, or not ours
+        return None
+
+
+def serve(port=PORT, browse=False):
+    """Serve the map. One already on the port is stopped and replaced; a page
+    that was following it follows this one (it asks /live twice a second and
+    goes on asking), so a browser is opened only when none was."""
+    os.makedirs(OUT, exist_ok=True)              # bp29.lua's ramdump writes into it
+    age = page_seen(port)
+    if age is not None:
+        stop(port)
+        if age < 5:
+            browse = False
+    for _ in range(50):
+        try:
+            srv = Server(("127.0.0.1", port), Handler)
+            break
+        except OSError:
+            time.sleep(0.1)
+    else:
+        raise SystemExit(f"port {port} stays taken: python3 tools/livemap.py stop, or --port=N")
+    with open(pidfile(port), "w") as fh:
+        fh.write(str(os.getpid()))
+    url = f"http://localhost:{port}"
+    print(f"the level map on {url}   (the emulator: out/livemap/ram.bin, or {EMU})", flush=True)
+    print("stop it with: python3 tools/livemap.py stop" +
+          ("" if port == PORT else f" --port={port}"), flush=True)
+    if browse:
+        import webbrowser
+        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+    try:
+        srv.serve_forever()
+    finally:
+        try:
+            if int(open(pidfile(port)).read().strip()) == os.getpid():
+                os.remove(pidfile(port))
+        except (OSError, ValueError):
+            pass
+
+
+def main(argv):
+    port = PORT
+    for a in argv:
+        if a.startswith("--port="):
+            port = int(a.split("=", 1)[1])
+    if argv[:1] == ["stop"]:
+        stop(port)
+        return 0
+    if argv[:1] == ["--check"]:
+        return 0 if check() else 1
+    if argv[:1] and argv[0].isdigit():
+        show(int(argv[0]))
+        return 0
+    serve(port, browse="--open" in argv)
+    return 0
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "stop":
-        stop()
-        sys.exit(0)
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else PORT
-    os.makedirs("out", exist_ok=True)
-    with open(PIDFILE, "w") as fh:
-        fh.write(str(os.getpid()))
-    print(f"live map on http://localhost:{port}   (emulator API: {EMU})")
-    print(f"stop it with: python3 tools/livemap.py stop")
-    try:
-        Server(("127.0.0.1", port), Handler).serve_forever()
-    finally:
-        try:
-            os.remove(PIDFILE)
-        except OSError:
-            pass
+    sys.exit(main(sys.argv[1:]))

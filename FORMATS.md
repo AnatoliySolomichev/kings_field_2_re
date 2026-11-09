@@ -3655,6 +3655,14 @@ several heights end the same way, and the snapshot does not say which creature
 it was. In the port, killing creature 27 leaves 18 gold in slot 350 and the key
 in 370, at rest with 75 and 68 on its floor.
 
+*Corrected 2026-11-09:* the two golds do not lie there. Their type reads
+`0xff` in all four snapshots -- picked up already, which is what `object_give`
+leaves of gold (the amount counted, "the type 0xff") -- and only their records
+stay as the fall left them; `render_walk` skips them. So the snapshots hold
+one thing lying in a ring, the key, and the velocities above are what the
+records kept. Found by the level map, which reads a ring slot as lying only
+while its type is not `0xff` (`tools/livemap.py`).
+
 ### What a barrel holds: each level's entry 0
 
 Barrels, crates and urns are objects of class 9 (600 in the game) and class
@@ -6700,10 +6708,10 @@ block, `0x8018fad8..0x8018fae9`, written by the level-setup code around
 `0x8018fae4`. Confirmed against two levels so far, so the trailing `0d 0f`
 fields are still unread.
 
-The live map now takes the level from RAM and reports the terrain match beside
-it, so a disagreement shows up instead of being silently papered over. A later
-crossing re-confirmed it: the byte went 0 to 4 exactly when the player walked
-from level 0 to level 4.
+The live map takes the level from this byte alone (since 2026-11-09; it
+used to report the terrain match beside it). A later crossing re-confirmed
+it: the byte went 0 to 4 exactly when the player walked from level 0 to
+level 4.
 
 ### Current level versus pending level
 
@@ -6937,6 +6945,9 @@ height byte beneath it is decisive:
 
 `tools/objects.py: which_level()`. The table's address moves between sessions,
 so `find_table()` locates it by scanning for the longest run of valid records.
+*Superseded* for anything live: the level is the byte at `0x8018fad9` (above)
+and the table is `object_table` (`0x80191a5c`), which no session has moved --
+`tools/livemap.py --check` finds every mark's slot there in all 21 snapshots.
 
 Readers: `tools/objects.py`, `tools/psxlive.py`, `tools/snap.py`, `tools/diff.py`.
 
@@ -7044,50 +7055,74 @@ cross-level travel is not available.
 ### Live map
 
 ```
-python3 tools/livemap.py          # then open http://localhost:8777
+./emu/side.sh                     the emulator, the port and the map, which opens itself
+python3 tools/livemap.py          the map alone, on http://localhost:8777
+python3 tools/livemap.py 0        level 0's things as text
+python3 tools/livemap.py --check  its slots against the snapshots, its arrow against the sessions
 python3 tools/livemap.py stop
 ```
 
-The server writes its own pid to `out/livemap.pid`; a shell that launches it
-with `setsid` records the wrapper's pid instead, which is not the process to
-kill.
+**Rewritten on 2026-11-09**, and nothing in it is a heuristic any more. What
+every level holds comes off the disc through the models that are held to
+the game (`tools/livemap.py`'s docstring says which, mark by mark): the
+things lying about, in a chest, in a barrel, a body or a grave, under one of
+Orladin's seals; what each creature leaves when it dies, with the chance;
+what a person hands over in a conversation, a shop's stock and prices; gold
+of a hundred or more; the fountains, the crossings and pads off the level
+and the areas the truth glass names. Live, it reads the level byte
+(`0x8018fad9`), the player, the object and actor tables, the figures and the
+pack -- out of `out/livemap/ram.bin`, which `emu/bp29.lua` writes every
+fourth frame under `KF_LIVE` (`kfrec.lua ramdump`: five regions of RAM,
+54 860 bytes, straight from the emulator's memory), or, when the dump is
+not fresh, over the emulator's HTTP API. The dump is there because the API
+cannot always be had: on the machine this was written on, another program
+held :8080 and answered every request with a page of its own. The map
+takes an answer for RAM only at its size, and for GAME.EXE's only when
+`frame_limit`'s first word is there; what the emulator's own server does
+when its port is taken was not looked at.
 
-Level detection is a heuristic and does drift, so the page can pin a map by
-hand: pick it from the dropdown or press **Lock**, and auto-detection stops
-touching the terrain. Object pins are always read straight from memory and stay
-correct regardless — only the background image is affected.
+Two things it shows are checked rather than taken. **The slots**: an object
+on the disc's placement is the same slot of `object_table` and a creature
+of the actor table, and every chest and container names its thing's slot
+at `+0x3a` -- against all 21 snapshots, **885 of 885** marks' slots hold
+the type the reading says or none (taken), and **372 of 372** holders
+still name theirs (or nothing, emptied); the states fall out as the
+snapshots were taken -- `chest1` to `chest2` lid 130 opened, `a1` to
+`chest1` creature 27 dead and its key in slot 370, `b` to `c` the herb in
+slot 57 taken. A replay of session `20261102-123604` to frame 1900 with
+`KF_MAPRAM` (`emu/replay.lua`) wrote the dump through the emulator itself,
+1900 of 1900 frames as recorded, and the map read barrel 223 emptied and
+three earth herbs in the pack: the herb taken at frame 1836.
+**The player's arrow**: forward is (-sin, cos) of `player_facing`
+(`player_horizontal` is asked at facing + 0x400); of the frames on which the
+player moved in the 13 sessions in `out/run/`, **52 552 of 81 315** moved
+that way within 7.5 degrees, 9 396 the opposite way (walking back), 10 467
+a quarter turn aside (strafing) and 8 900 between.
 
-Maps can be named as they are recognised. The dropdown offers the 41 real area
-names lifted from `ITEM.T` entries 810-851 (`data/area_names.json`), and each
-assignment is persisted to `data/level_names.json`, so the numbering fills in
-with real names as the game is explored.
+The map is drawn north up -- the grid with Z flipped, x to the right --
+which is how the game's own map (`ITEM.T` 721) lies over the level, and a
+cell is `SCALE` (12) pixels.
 
-A published artifact cannot reach the emulator — different origin, sandboxed
-page — so this serves the map itself and talks to the emulator API from the
-same origin. It polls the player position about twice a second, drops a
-breadcrumb trail, keeps a distance-sorted list of nearby objects, and reloads
-the object list and terrain automatically when a new level loads.
+**What a thing looks like** is `ITEM.T[id]`: the lists' turning model is
+read by `menu_model_load` (`0x80027ac0`) out of archive 6 at the id that
+`menu_model_pick` (`0x80027a9c`) kept, while OPTION 2's switch `0x801b25df`
+is on, and `sub_80025be8` turns it by 4 a call; ITEM.T 0..149 are 150 TMDs,
+one a thing. The page draws it with WebGL, textured out of the VRAM
+`FDAT.T` entry 96 leaves (its pages 0x0b..0x0f), the STP texels of a
+blending primitive blended at its rate, and lit by a light of its own --
+not the menu's, whose GTE setup in `sub_80025be8` is not read.
 
-Locating the table and matching the level are the slow steps, so both are
-cached behind a cheap signature — record count plus the first few type ids —
-and only redone when that signature changes.
-
-Caching the table address across a level change is where this kept going wrong,
-and it took two attempts to get right. The per-record check is loose, so other
-places in RAM parse as runs of records — there is a 36-record decoy a few KB
-from the real table. Demanding a minimum length was not enough: the decoy
-cleared it, its signature never changed, and the map stayed empty forever
-because a rescan was never triggered.
-
-What works: treat the cached address purely as a fast path and rescan whenever
-anything smells wrong — the signature changed, the run got short, the object
-count fell below the floor, or the level match never rose above 40 %. A full
-rescan costs about 0.1 s, so there is no reason to cling to a stale address.
-`find_table` then picks the longest run, which is always the real table.
-
-Level seams are not marked in the world, so `data/transitions.json` records the
-player position at the moment the level changes and the map draws those points
-as blue diamonds.
+**Withdrawn with the old map:** finding the object table by the longest run
+of records that parse (`objects.find_table`), the level by the terrain
+under the objects (`which_level`, above), a hand-kept list of level names
+(`data/level_names.json`, empty), of ids and objects to hide
+(`data/ignored_ids.json`, `data/hidden_objects.json`), and the crossings
+recorded by hand as the player walked through them
+(`data/transitions.json`): the table and the level are at fixed addresses,
+the names are the areas' own (class `0xe2`, the truth glass's), and the
+crossings are read off the disc (`tools/crossing.py`, `tools/warps.py`).
+Gone too, its teleport through the GDB stub: a recorded session does not
+replay what was written into its RAM from outside.
 
 ---
 

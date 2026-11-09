@@ -231,6 +231,32 @@ function M.live(frame, path)
     os.rename(path .. '.tmp', path)
 end
 
+-- What the level map reads of RAM (tools/livemap.py), raw, for when the
+-- emulator's HTTP API cannot be reached -- another program holding :8080 is
+-- enough: each region as its address and length, u32 each, then its bytes.
+-- The level block, the player's block (the figures, the gold, the place and
+-- the facing), both arrays of the pack, the creatures and the objects: 54 860
+-- bytes, copied straight out of the emulator's memory.
+-- Written beside and renamed, as live.txt is; nothing if out/livemap/ is not
+-- there, which the map makes as it starts.
+M.MAP_REGIONS = {
+    {0x8018fad8, 0x10}, {0x801b24e0, 0x1a0}, {0x800c85e8, 0x12c},
+    {0x80185da8, 200 * 0x88}, {0x80191a5c, 396 * 0x44},
+}
+local map_head = ffi.new('uint32_t[2]')
+
+function M.ramdump(path)
+    local f = io.open(path .. '.tmp', 'wb')
+    if not f then return end
+    for _, r in ipairs(M.MAP_REGIONS) do
+        map_head[0], map_head[1] = r[1], r[2]
+        f:write(ffi.string(map_head, 8))
+        f:write(ffi.string(bytes + at(r[1]), r[2]))
+    end
+    f:close()
+    os.rename(path .. '.tmp', path)
+end
+
 -- The menus, for the port to draw beside the emulator (godot/menu.gd follow).
 -- A menu runs frames of its own -- frame_begin, its drawing, frame_end -- and
 -- none of game_main's, so live.txt stands still while one is up. Each of the

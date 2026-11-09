@@ -27,7 +27,7 @@ the disc alone.
 | Read a level's entity scripts | `tools/escript.py 0` |
 | See who wants which item | `tools/overlay.py` |
 | Check an archive is intact | `tools/tsum.py extract/CD/COM/*.T` |
-| Watch the game while you play | `emu/run.sh` then `tools/livemap.py` |
+| See every thing to be had on a level, and the game on it | `./emu/side.sh`, or `tools/livemap.py` alone |
 | Follow the boot chain from the entry point | `tools/rdis.py open --tree entry -d 3` |
 | Read a routine, annotated | `tools/rdis.py game 0x8002ed60` |
 | Find out what a number means | `tools/consts.py 0x800` |
@@ -177,7 +177,10 @@ matter of finding what reads it, and `out/rdis/game.json` answers that.
 
 **`level_map.py`** — one level in detail.
 
-**`build_levelmap.py`** — a level with its objects as a standalone HTML page.
+**`build_levelmap.py`** is gone (2026-11-09): it made a page of a level and its
+objects out of two snapshots, with names guessed from `ITEM.T`, and no longer
+ran. `livemap.py` ("The emulator", below) draws any level from the disc, with
+the emulator or without it.
 
 **`mapcheck.py`** — scores a guess about where the walls are against the game's
 *own* map, `ITEM.T` 721, 160×160 for the 80×80 grid.
@@ -1540,6 +1543,13 @@ and v, and `godot/messages.gd` draws those in place of its own ring, which
 nothing feeds while the port's objects stand still. Before that the port
 showed no banner beside the emulator at all.
 
+**And the level map** (`tools/livemap.py`, below) opens in the browser beside
+the two: every thing to be had on the level the game is on, where the player
+stands and what has been taken. `bp29.lua` feeds it `out/livemap/ram.bin`
+every fourth frame. A map page left open from the last time follows the new
+map, and no second one is opened; the map stays up when the port is closed
+(`python3 tools/livemap.py stop`).
+
 **A menu** stops the game's frames, so `live.txt` stands still while one is up.
 Its frames go to `menu.txt` instead (`kfrec.lua menu_arm`): every drawing
 routine of the menus the port has a copy of is caught as the game calls it,
@@ -2315,17 +2325,42 @@ what resumes the emulator if it ends up paused.
 came from taking one either side of a deliberate action and looking at what
 moved.
 
-**`livemap.py`** — follow the player around the level in a browser.
+**`livemap.py`** — the level's map in a browser: every thing to be had on it,
+and the game on it.
 
 ```
-python3 tools/livemap.py         # then open http://localhost:8777
+./emu/side.sh                       starts it with the emulator and the port, and opens it
+python3 tools/livemap.py            the map alone, on http://localhost:8777
+python3 tools/livemap.py --open     the same, and a browser on it (none if a page follows one already)
+python3 tools/livemap.py 0          level 0's things as text: where each is and how it is had
+python3 tools/livemap.py --check    its slots against every snapshot, its arrow against every session
 python3 tools/livemap.py stop
 ```
 
-It shows the map, the objects near you, your HP, MP, gold and level, and it
-records where one level hands over to another into `data/transitions.json`.
-Level detection can drift, so the page can pin a map by hand; object pins come
-straight from memory and stay right either way.
+It marks what lies about; what is in a chest, a big chest or under one of
+Orladin's seals, with the key it wants and its trap; what is in a barrel, a
+crate, an urn, a body, a grave or a hidden stash; what each creature leaves
+when it is killed, always or by a chance; what a person gives in a
+conversation, sells (the shop's stock and prices) or offers (the inn, the
+sage); gold only when it is 100 or more; the fountains, the ways off the
+level and the areas by the truth glass's names. A mark chosen shows the
+thing's name, the guide's page for it and its model -- `ITEM.T[id]`, the
+one the lists turn -- in a WebGL view that turns and can be dragged; a
+creature or a person shows the truth glass's page for its model. Filters
+by kind, a search by a thing's name, a list nearest first.
+
+Live, it follows the level the game is on, the player with the facing, the
+figures and the pack; it greys what has been taken or killed since the level
+came in and says which chests stand open with their thing still inside; what
+dying creatures have left (slots 350..379) shows where it lies. It reads that out of `out/livemap/ram.bin`, which
+`emu/bp29.lua` writes every fourth frame under `KF_LIVE` (`./emu/side.sh`
+sets it), or over the emulator's HTTP API when the dump is not fresh -- on
+a machine where another program holds :8080, the dump is the only way. A
+replay feeds it too: `KF_MAPRAM=$PWD/out/livemap/ram.bin python3
+tools/playlog.py replay` (the path whole: the emulator runs in the session's
+sandbox). Everything it makes goes to `out/livemap/`; FORMATS.md, "Live map",
+has what is checked: **885 of 885** marks' slots and **372 of 372** holders
+against the 21 snapshots, and the arrow against the 13 recorded sessions.
 
 **`bpwatch.py`**, **`bptest.py`** — breakpoint experiments driven from Python.
 
