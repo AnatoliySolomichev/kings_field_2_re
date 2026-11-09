@@ -2345,8 +2345,9 @@ when it is killed, always or by a chance; what a person gives in a
 conversation, sells (the shop's stock and prices) or offers (the inn, the
 sage); gold only when it is 100 or more; the places to save, each with
 the circle USE finds it from; the fountains, the ways off the
-level and the areas by the truth glass's names, over flat ground -- rock,
-one floor and the walls faint, no heights or steps. A mark chosen shows the
+level and the areas by the truth glass's names, over the game's own map
+(`ITEM.T` 721 + level, its lines without the stairs' sign) on one floor and
+the rock, no heights or steps. A mark chosen shows the
 thing's name, the guide's page for it and its model -- `ITEM.T[id]`, the
 one the lists turn -- in a WebGL view that turns and can be dragged; a
 creature or a person shows the truth glass's page for its model. Filters
@@ -2364,8 +2365,8 @@ tools/playlog.py replay` (the path whole: the emulator runs in the session's
 sandbox). Everything it makes goes to `out/livemap/`; FORMATS.md, "Live map",
 has what is checked: **930 of 930** marks' slots and **372 of 372** holders
 against the 21 snapshots, the arrow against the recorded sessions, and the
-walls against the game's own map of level 0 (2437 of 2544 of their pixels
-on or beside its ink).
+ground against the cells it is drawn from (96.2% of floor and rock as their
+cell, the edges moved to the map's lines).
 
 **`bpwatch.py`**, **`bptest.py`** — breakpoint experiments driven from Python.
 

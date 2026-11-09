@@ -332,7 +332,7 @@ function pinLabel(m) {
 function buildMap() {
   const d = S.data;
   pinsEl.innerHTML = ''; S.pins = {}; S.drops = {};
-  $('#terrain').src = `/terrain/${d.level}.png?v=2`;   // v: how the ground is drawn (livemap.py TERRAIN)
+  $('#terrain').src = `/terrain/${d.level}.png?v=3`;   // v: how the ground is drawn (livemap.py TERRAIN)
   $('#terrain').width = $('#terrain').height = SC * CELLS;
   overlay.setAttribute('width', SC * CELLS); overlay.setAttribute('height', SC * CELLS);
   overlay.setAttribute('viewBox', `0 0 ${SC * CELLS} ${SC * CELLS}`);

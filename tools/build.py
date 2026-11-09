@@ -263,8 +263,8 @@ def main(quick=False, only_check=False):
         "what Orladin's key opens, against the game's own arms",
         ["the seals", "Orladin's pedestals"]))
     steps.append((["tools/livemap.py", "--check"],
-        "the level map's slots against every snapshot, its arrow against every session, its walls against the game's map",
-        ["the map's slots", "the player's forward", "the map's walls"]))
+        "the level map's slots against every snapshot, its arrow against every session, its ground against the cells",
+        ["the map's slots", "the player's forward", "the map's ground"]))
     steps.append((["tools/fade.py", "--check"],
         "the screen's fade, against the game's own screen_fade, its quad and fade_frames",
         ["screen_fade_draw's quad", "fade_frames, the game's", "its texture", "first difference"]))

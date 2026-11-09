@@ -424,13 +424,12 @@ Orladin's seals and pedestals, against the game's      7600 of 7600 frames of th
 own arms (tools/seals.py)                              seals, 3240 of 3240 of the
                                                        pedestals, every field
 the level map's marks, against every snapshot, its    930 of 930 slots as read,
-arrow against every finished session and its walls     372 of 372 holders naming
-against the game's own map of level 0                  theirs; 52 552 of 81 315
-(tools/livemap.py --check)                             moving frames along the
+arrow against every finished session and its ground   372 of 372 holders naming
+against the cells (tools/livemap.py --check)           theirs; 52 552 of 81 315
+                                                       moving frames along the
                                                        arrow, 9 396 back (13
-                                                       sessions); 2437 of 2544
-                                                       wall pixels on or beside
-                                                       the map's ink
+                                                       sessions); 96.2% of floor
+                                                       and rock as their cells
 the screen's fade, against the game's own              840 of 840 quads, 40 of 40
 screen_fade, screen_fade_draw and fade_frames          runs of fade_frames, the
 (tools/fade.py)                                        texture in 19 of 19 VRAMs

@@ -9,7 +9,7 @@
     python3 tools/livemap.py 0            level 0's things as text: where each is, how it is had
     python3 tools/livemap.py --check      the readings' slots against every RAM snapshot,
                                           the player's arrow against every recorded session,
-                                          the walls against the game's own map of level 0
+                                          the ground against the cells it is drawn from
 
 `./emu/side.sh` starts it beside the emulator and the port, and opens it. It
 works without the emulator too, as a map of any level; with it, the map
@@ -98,11 +98,13 @@ theirs, over the 21 snapshots; of the frames the 13 sessions finished by
 2026-11-09 moved on, **52 552 of 81 315** moved along the arrow, 9 396
 against it (walking back), 10 467 aside (strafing), 8 900 between -- a
 session still being recorded is left out, and each new one adds; and the
-walls, laid on the game's own map of level 0 (`ITEM.T` 721), **2437 of 2544**
-of their pixels on or beside its ink.
+ground, over the 28 levels, **96.2%** of the pixels of floor and rock drawn
+as their cell is -- the edges the map's lines moved -- and 2190 pixels of
+the stairs' hatching left out of 25 pictures.
 
 Everything it makes goes to `out/livemap/`: the levels' readings, the ground
-(`terrain`: rock, one floor and the walls), the pages and the models. The page is
+(`terrain`: the game's own map's lines over one floor and the rock), the
+pages and the models. The page is
 `tools/livemap.html`. Replaced on 2026-11-09: the first live map found the
 object table and the level by heuristics, recorded the crossings by hand into
 `data/transitions.json` and named levels by hand; every one of those is read
@@ -460,52 +462,148 @@ def levels():
     return out
 
 
-TERRAIN = 2                     # how the ground is drawn; a new one makes new files
-ROCK, FLOOR, WALL = (26, 24, 32, 255), (156, 164, 142, 255), (128, 135, 115, 255)
+TERRAIN = 3                     # how the ground is drawn; a new one makes new files
+ROCK, FLOOR, WALL = (26, 24, 32, 255), (156, 164, 142, 255), (70, 62, 52, 255)
+MAP_PICTURE = 0x2D1             # ITEM.T 0x2d1 + level: the map view's picture (sub_8001babc)
+WALL_WIDTH = 3                  # pixels of ours a line of the map's is drawn
 
 
-def wall_lines(grid, lv):
-    """The walls as the map draws them: (cell x, map row, axis, offset in
-    pixels), north up -- the collision's planes where they stand inside the
-    cell (tools/level_map.py wall_segments, off tools/collision.py)."""
-    import level_map
-    for cx, cz, axis, off in level_map.wall_segments(grid, lv):
-        row = W - 1 - cz
-        if not (0 <= cx < W and 0 <= row < W):
-            continue
-        d = max(0, min(SCALE - 1, off * SCALE // CELL))
-        yield cx, row, axis, (d if axis == "x" else SCALE - 1 - d)
+def map_ink(lv):
+    """The inked pixels of the level's map picture -- what the game's own map
+    view shows: `sub_8001babc` reads `ITEM.T[level + 0x2d1]` (archive 6) into
+    VRAM (960, 256), and `ui_draw_map` lays it out a seen rectangle at a time
+    (`level_map_rects`, tools/levelmap.py). 160 by 160, two pixels a cell, north
+    up as ours: a set of (x, y), and the picture's width; empty if it has none."""
+    import readables
+    import tim
+    arc = readables.archive(6)
+    try:
+        w, h, px = tim.parse(arc.raw(MAP_PICTURE + lv))[:3]
+    except Exception:                        # noqa: BLE001 -- no picture: no lines
+        return set(), 2 * W
+    return {(i, j) for j in range(h) for i in range(w) if px[j * w + i][3]}, w
 
 
-def terrain(lv):
-    """(w, h, RGBA rows) of the level's ground, north up, SCALE pixels a cell.
+def stair_hatching(ink):
+    """The bars of the stairs' sign on the game's map: three or more one-pixel
+    bars a pixel apart, down a row or across a column, between the corridor's
+    two walls. The map leaves them out -- a player asked for no steps on it --
+    and keeps the walls. Every one found on the 28 pictures is that sign."""
+    out = set()
+    for axis in (0, 1):
+        def at(i, j):
+            return ((i, j) if axis == 0 else (j, i)) in ink
+        cand = set()
+        for x, y in ink:
+            i, j = (x, y) if axis == 0 else (y, x)
+            if not at(i - 1, j) and not at(i + 1, j) and (at(i - 2, j) or at(i + 2, j)):
+                cand.add((i, j))
+        for i, j in cand:
+            run, k = 1, i - 2
+            while (k, j) in cand:
+                run, k = run + 1, k - 2
+            k = i + 2
+            while (k, j) in cand:
+                run, k = run + 1, k + 2
+            if run >= 3:
+                out.add((i, j) if axis == 0 else (j, i))
+    return out
 
-    Solid rock dark and every floor one colour, with the walls over it, and
-    nothing else: no shading by height, no edge where the floor steps --
-    terraces and stairs drew as nests of dark lines -- and no grid. A player
-    found the lines took the eye off the marks (2026-11-09); the first map
-    drew all of them, through tools/level_map.py render. The walls stay:
-    on level 0, 2437 of their 2544 pixels at the game's own map's scale lie on
-    or beside its ink, and 2668 of its 2999 inked pixels have one of them
-    beside (`--check`, against `ITEM.T` 721)."""
+
+def wall_mask(ink, k):
+    """The map's lines at our scale, `k` of our pixels to one of its: a stroke
+    WALL_WIDTH wide through the middles of every two inked pixels that touch,
+    the diagonal only where no straight pair joins them already, and a line two
+    pixels thick on the map filled as one band rather than drawn as a ladder."""
+    size = W * SCALE
+    m = bytearray(size * size)
+    r = WALL_WIDTH / 2.0
+
+    def box(x0, y0, x1, y1):
+        xa, xb = max(0, int(x0)), min(size, int(x1 + 0.999))
+        for yy in range(max(0, int(y0)), min(size, int(y1 + 0.999))):
+            if xb > xa:
+                m[yy * size + xa:yy * size + xb] = b"\x01" * (xb - xa)
+
+    def stamp(x, y):
+        box(x - r + 0.5, y - r + 0.5, x + r - 0.5, y + r - 0.5)
+    for i, j in ink:
+        cx, cy = i * k + k / 2, j * k + k / 2
+        stamp(cx, cy)
+        for di, dj in ((1, 0), (0, 1), (1, 1), (-1, 1)):
+            if (i + di, j + dj) not in ink:
+                continue
+            if di and dj and ((i + di, j) in ink or (i, j + dj) in ink):
+                continue
+            for t in range(1, k):
+                stamp(cx + di * t, cy + dj * t)
+        if (i + 1, j) in ink and (i, j + 1) in ink and (i + 1, j + 1) in ink:
+            box(cx, cy, cx + k, cy + k)
+    return m
+
+
+def ground(lv):
+    """(the wall mask, the class of every other pixel: 0 floor, 1 rock) at our
+    scale. The walls are the game's map's lines (map_ink, without the stairs'
+    hatching). The floor and the rock come from the cells (tools/level_map.py
+    solid: shape 255) but are drawn up to the lines: each cell that is deep in
+    its kind -- its eight neighbours the same -- seeds its pixels, and the two
+    spread together through everything that is not a wall, so that where a
+    line runs between floor and rock the edge is the line, and where none does
+    it falls between the two. A pocket nothing reaches takes its cell's kind."""
+    from collections import deque
     import level_map
     import objload
     grid = bytes(objload.grid_of(lv))
     size = W * SCALE
-    px = [FLOOR] * (size * size)
+
+    def solid(cx, cz):
+        return not (0 <= cx < W and 0 <= cz < W) or level_map.solid(grid, cx, cz)
+    ink, iw = map_ink(lv)
+    ink -= stair_hatching(ink)
+    wall = wall_mask(ink, size // iw) if ink else bytearray(size * size)
+    cls = bytearray(b"\xff" * (size * size))
+    q = deque()
     for row in range(W):
+        cz = W - 1 - row
         for cx in range(W):
-            if level_map.solid(grid, cx, W - 1 - row):
-                for dy in range(SCALE):
-                    a = (row * SCALE + dy) * size + cx * SCALE
-                    px[a:a + SCALE] = [ROCK] * SCALE
-    for cx, row, axis, d in wall_lines(grid, lv):
-        for k in range(SCALE):
-            if axis == "x":
-                px[(row * SCALE + k) * size + cx * SCALE + d] = WALL
-            else:
-                px[(row * SCALE + d) * size + cx * SCALE + k] = WALL
-    return size, size, px
+            c = solid(cx, cz)
+            if any(solid(cx + dx, cz + dz) != c for dx in (-1, 0, 1) for dz in (-1, 0, 1)):
+                continue
+            for dy in range(SCALE):
+                a = (row * SCALE + dy) * size + cx * SCALE
+                for p in range(a, a + SCALE):
+                    if not wall[p]:
+                        cls[p] = c
+                        q.append(p)
+    while q:
+        p = q.popleft()
+        y, x = divmod(p, size)
+        for n in ((p - 1) if x else -1, (p + 1) if x + 1 < size else -1,
+                  (p - size) if y else -1, (p + size) if y + 1 < size else -1):
+            if n >= 0 and cls[n] == 0xFF and not wall[n]:
+                cls[n] = cls[p]
+                q.append(n)
+    for p in range(size * size):
+        if cls[p] == 0xFF and not wall[p]:
+            y, x = divmod(p, size)
+            cls[p] = solid(x // SCALE, W - 1 - y // SCALE)
+    return wall, cls
+
+
+def terrain(lv):
+    """(w, h, RGBA rows) of the level's ground, north up, SCALE pixels a cell:
+    the floor one colour, the rock dark, the walls the game's own map's lines
+    (`ground`). Nothing of the heights and no steps: the first map shaded the
+    floor by its height byte and drew a dark edge wherever it stepped, terraces
+    and stairs came out as nests of lines, and its walls were the collision's
+    planes cell by cell, which met ragged; a player asked for both gone
+    (2026-11-09). The map view's own lines are what the game shows of the
+    level, and they run whole."""
+    wall, cls = ground(lv)
+    size = W * SCALE
+    return size, size, [WALL if wall[p] else (ROCK if cls[p] else FLOOR)
+                        for p in range(size * size)]
 
 
 def terrain_png(lv):
@@ -519,41 +617,36 @@ def terrain_png(lv):
     return open(path, "rb").read()
 
 
-def walls_check(out=sys.stdout):
-    """The walls the map draws against the map the game draws of level 0,
-    `ITEM.T` 721 (tools/mapcheck.py: 160 by 160, two pixels a cell, Z
-    flipped): each of ours put on the nearer edge of its cell, and how many
-    lie on or beside the game's ink, and how much of that ink has one of
-    ours beside it."""
-    import mapcheck
+def ground_check(out=sys.stdout, levels=range(LEVELS)):
+    """The ground against the cells it comes from: of every open cell's pixels
+    how many are drawn floor, of every solid cell's how many rock (walls apart)
+    -- what the lines moved, which is the edges, and nothing more -- and how
+    many bars of the stairs' sign were left out, over every level's picture."""
+    import level_map
     import objload
-    if not os.path.exists(os.path.join(ROOT, mapcheck.MAP0)):
-        print(f"the map's walls: no {mapcheck.MAP0} to hold them to", file=out)
-        return True
-    cwd = os.getcwd()
-    os.chdir(ROOT)
-    try:
-        ink, _c = mapcheck.load(0)
-    finally:
-        os.chdir(cwd)
-    theirs = {(x, y) for y in range(160) for x in range(160) if ink(x, y)}
-    mine = set()
-    for cx, row, axis, d in wall_lines(bytes(objload.grid_of(0)), 0):
-        if axis == "x":
-            col = cx * 2 + (1 if d >= SCALE // 2 else 0)
-            mine |= {(col, row * 2), (col, row * 2 + 1)}
-        else:
-            r = row * 2 + (1 if d >= SCALE // 2 else 0)
-            mine |= {(cx * 2, r), (cx * 2 + 1, r)}
-
-    def beside(p, of):
-        return any((p[0] + dx, p[1] + dy) in of for dx in (-1, 0, 1) for dy in (-1, 0, 1))
-    ours = sum(beside(p, theirs) for p in mine)
-    them = sum(beside(p, mine) for p in theirs)
-    print(f"the map's walls against the game's own map of level 0: {ours} of {len(mine)} "
-          f"of ours on or beside its ink, {them} of its {len(theirs)} beside one of ours",
+    size = W * SCALE
+    agree = total = hatch = pictures = 0
+    for lv in levels:
+        ink, _iw = map_ink(lv)
+        if ink:
+            pictures += 1
+            hatch += len(stair_hatching(ink))
+        wall, cls = ground(lv)
+        grid = bytes(objload.grid_of(lv))
+        for row in range(W):
+            for cx in range(W):
+                c = level_map.solid(grid, cx, W - 1 - row)
+                for dy in range(SCALE):
+                    a = (row * SCALE + dy) * size + cx * SCALE
+                    for p in range(a, a + SCALE):
+                        if not wall[p]:
+                            total += 1
+                            agree += cls[p] == c
+    print(f"the map's ground over {len(levels)} levels, {pictures} of them with the game's "
+          f"map picture: {agree} of {total} pixels drawn as their cell is "
+          f"({100 * agree / max(total, 1):.1f}%), {hatch} pixels of stairs' hatching left out",
           file=out)
-    return ours * 10 >= len(mine) * 9
+    return agree * 100 >= total * 95
 
 
 # --- the things themselves: pages and models ------------------------------------------
@@ -962,8 +1055,8 @@ def check(out=sys.stdout):
     print(f"the map's slots against {len(snaps)} snapshots: {total[0]} of {total[1]} as read, "
           f"{links[0]} of {links[1]} holders naming theirs", file=out)
     facing = facing_check(out)
-    walls = walls_check(out)
-    return facing and walls and ok
+    ground_ok = ground_check(out)
+    return facing and ground_ok and ok
 
 
 def facing_check(out=sys.stdout):

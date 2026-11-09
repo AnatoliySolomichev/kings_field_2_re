@@ -7126,16 +7126,35 @@ between. A session still being recorded is left out; each new one adds.
 
 The map is drawn north up -- the grid with Z flipped, x to the right --
 which is how the game's own map (`ITEM.T` 721) lies over the level, and a
-cell is `SCALE` (12) pixels. **The ground is flat**: solid rock dark, every
-floor one colour and the walls faint over it -- the collision's planes
-where they stand (`tools/level_map.py wall_segments`). Nothing of the
-heights: the first version shaded the floor by its height byte and drew a
-dark edge wherever it stepped, which put terraces and stairs on the map as
-nests of lines, and a player asked for them gone (2026-11-09); the grid's
-dotted lines went with them. The walls are the game's own: put at the game
-map's scale, two pixels a cell, **2437 of their 2544 pixels** on level 0 lie
-on or beside its ink, and **2668 of its 2999** inked pixels have one of them
-beside (`--check`).
+cell is `SCALE` (12) pixels.
+
+**The walls are the game's own map.** The map view (`sub_8001babc`, one of
+the use-item screen's views of a map) reads `ITEM.T[level + 0x2d1]` --
+**721 + level** -- into VRAM (960, 256), and `ui_draw_map` (`0x8001bd48`)
+lays it out a seen rectangle at a time: for each of `level_map_rects` whose
+bit in `map_seen_bits` is set, a quad of that picture, UV (x, 0xa0 - z - h)
+in half cells (`tools/levelmap.py`). So the picture is the map, and the
+rectangles only uncover it; 25 levels have one (21, 25 and 27 an empty
+page), 160 by 160, two pixels a cell, north up as ours. The level map draws
+its lines as strokes three pixels wide through the middles of inked pixels
+that touch -- a two-pixel line as one band -- and **leaves out the stairs'
+sign**: three or more one-pixel bars a pixel apart between a corridor's two
+walls, 2190 pixels on 22 levels, every one of them that sign. The floor and
+the rock come from the cells (shape 255 is rock) but run up to the lines:
+the cells deep in their kind seed their pixels and the two spread together
+through everything that is not a line, so that a line between floor and
+rock is the edge and, where there is none, the edge falls between -- over
+the 28 levels **96.2%** of the pixels of floor and rock are as their cell
+is, the rest the edges moved (`--check`).
+
+**What it replaced**, both on 2026-11-09 at a player's word: the floor
+shaded by its height byte with a dark edge wherever it stepped --
+terraces and stairs as nests of lines -- and then walls drawn from the
+collision's planes cell by cell (`tools/level_map.py wall_segments`),
+ragged where the cells met. Those planes are not wrong: put at the game
+map's scale on level 0, 2437 of their 2544 pixels lie on or beside its ink
+and 2668 of its 2999 inked pixels have one of them beside. They are only
+not drawn to be read.
 
 **What a thing looks like** is `ITEM.T[id]`: the lists' turning model is
 read by `menu_model_load` (`0x80027ac0`) out of archive 6 at the id that
