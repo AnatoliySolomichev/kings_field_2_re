@@ -2343,7 +2343,8 @@ crate, an urn, a body, a grave or a hidden stash; what each creature leaves
 when it is killed, always or by a chance; what a person gives in a
 conversation, sells (the shop's stock and prices) or offers (the inn, the
 sage); gold only when it is 100 or more; the fountains, the ways off the
-level and the areas by the truth glass's names. A mark chosen shows the
+level and the areas by the truth glass's names, over flat ground -- rock,
+one floor and the walls faint, no heights or steps. A mark chosen shows the
 thing's name, the guide's page for it and its model -- `ITEM.T[id]`, the
 one the lists turn -- in a WebGL view that turns and can be dragged; a
 creature or a person shows the truth glass's page for its model. Filters
@@ -2360,7 +2361,9 @@ replay feeds it too: `KF_MAPRAM=$PWD/out/livemap/ram.bin python3
 tools/playlog.py replay` (the path whole: the emulator runs in the session's
 sandbox). Everything it makes goes to `out/livemap/`; FORMATS.md, "Live map",
 has what is checked: **885 of 885** marks' slots and **372 of 372** holders
-against the 21 snapshots, and the arrow against the 13 recorded sessions.
+against the 21 snapshots, the arrow against the recorded sessions, and the
+walls against the game's own map of level 0 (2437 of 2544 of their pixels
+on or beside its ink).
 
 **`bpwatch.py`**, **`bptest.py`** — breakpoint experiments driven from Python.
 

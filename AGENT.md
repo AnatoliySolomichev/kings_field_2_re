@@ -423,11 +423,14 @@ the walk (tools/crossing.py player_check)              the place, spawn_anywhere
 Orladin's seals and pedestals, against the game's      7600 of 7600 frames of the
 own arms (tools/seals.py)                              seals, 3240 of 3240 of the
                                                        pedestals, every field
-the level map's marks, against every snapshot, and    885 of 885 slots as read,
-its arrow against every recorded session               372 of 372 holders naming
-(tools/livemap.py --check)                             theirs; 52 552 of 81 315
-                                                       moving frames along the
-                                                       arrow, 9 396 back
+the level map's marks, against every snapshot, its    885 of 885 slots as read,
+arrow against every finished session and its walls     372 of 372 holders naming
+against the game's own map of level 0                  theirs; 52 552 of 81 315
+(tools/livemap.py --check)                             moving frames along the
+                                                       arrow, 9 396 back (13
+                                                       sessions); 2437 of 2544
+                                                       wall pixels on or beside
+                                                       the map's ink
 the screen's fade, against the game's own              840 of 840 quads, 40 of 40
 screen_fade, screen_fade_draw and fade_frames          runs of fade_frames, the
 (tools/fade.py)                                        texture in 19 of 19 VRAMs

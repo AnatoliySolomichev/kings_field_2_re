@@ -7095,13 +7095,23 @@ slot 57 taken. A replay of session `20261102-123604` to frame 1900 with
 three earth herbs in the pack: the herb taken at frame 1836.
 **The player's arrow**: forward is (-sin, cos) of `player_facing`
 (`player_horizontal` is asked at facing + 0x400); of the frames on which the
-player moved in the 13 sessions in `out/run/`, **52 552 of 81 315** moved
-that way within 7.5 degrees, 9 396 the opposite way (walking back), 10 467
-a quarter turn aside (strafing) and 8 900 between.
+player moved in the 13 sessions finished in `out/run/` by 2026-11-09,
+**52 552 of 81 315** moved that way within 7.5 degrees, 9 396 the opposite
+way (walking back), 10 467 a quarter turn aside (strafing) and 8 900
+between. A session still being recorded is left out; each new one adds.
 
 The map is drawn north up -- the grid with Z flipped, x to the right --
 which is how the game's own map (`ITEM.T` 721) lies over the level, and a
-cell is `SCALE` (12) pixels.
+cell is `SCALE` (12) pixels. **The ground is flat**: solid rock dark, every
+floor one colour and the walls faint over it -- the collision's planes
+where they stand (`tools/level_map.py wall_segments`). Nothing of the
+heights: the first version shaded the floor by its height byte and drew a
+dark edge wherever it stepped, which put terraces and stairs on the map as
+nests of lines, and a player asked for them gone (2026-11-09); the grid's
+dotted lines went with them. The walls are the game's own: put at the game
+map's scale, two pixels a cell, **2437 of their 2544 pixels** on level 0 lie
+on or beside its ink, and **2668 of its 2999** inked pixels have one of them
+beside (`--check`).
 
 **What a thing looks like** is `ITEM.T[id]`: the lists' turning model is
 read by `menu_model_load` (`0x80027ac0`) out of archive 6 at the id that

@@ -8,7 +8,8 @@
     python3 tools/livemap.py stop         stop the one that is running
     python3 tools/livemap.py 0            level 0's things as text: where each is, how it is had
     python3 tools/livemap.py --check      the readings' slots against every RAM snapshot,
-                                          the player's arrow against every recorded session
+                                          the player's arrow against every recorded session,
+                                          the walls against the game's own map of level 0
 
 `./emu/side.sh` starts it beside the emulator and the port, and opens it. It
 works without the emulator too, as a map of any level; with it, the map
@@ -89,12 +90,15 @@ a dying behaviour's thing, a carried thing), lying while its type is not
 **Checked** (`--check`): the object and actor slots are the placement's and
 the actor table's own, and the holders name their things' slots -- **885 of
 885** marks' slots hold the type read or none, **372 of 372** holders name
-theirs, over the 21 snapshots; and of the frames the 13 recorded sessions
-moved on, **52 552 of 81 315** moved along the arrow, 9 396 against it
-(walking back), 10 467 aside (strafing), 8 900 between.
+theirs, over the 21 snapshots; of the frames the 13 sessions finished by
+2026-11-09 moved on, **52 552 of 81 315** moved along the arrow, 9 396
+against it (walking back), 10 467 aside (strafing), 8 900 between -- a
+session still being recorded is left out, and each new one adds; and the
+walls, laid on the game's own map of level 0 (`ITEM.T` 721), **2437 of 2544**
+of their pixels on or beside its ink.
 
-Everything it makes goes to `out/livemap/`: the levels' readings, the terrain
-(`tools/level_map.py`), the pages and the models. The page is
+Everything it makes goes to `out/livemap/`: the levels' readings, the ground
+(`terrain`: rock, one floor and the walls), the pages and the models. The page is
 `tools/livemap.html`. Replaced on 2026-11-09: the first live map found the
 object table and the level by heuristics, recorded the crossings by hand into
 `data/transitions.json` and named levels by hand; every one of those is read
@@ -442,18 +446,100 @@ def levels():
     return out
 
 
+TERRAIN = 2                     # how the ground is drawn; a new one makes new files
+ROCK, FLOOR, WALL = (26, 24, 32, 255), (156, 164, 142, 255), (128, 135, 115, 255)
+
+
+def wall_lines(grid, lv):
+    """The walls as the map draws them: (cell x, map row, axis, offset in
+    pixels), north up -- the collision's planes where they stand inside the
+    cell (tools/level_map.py wall_segments, off tools/collision.py)."""
+    import level_map
+    for cx, cz, axis, off in level_map.wall_segments(grid, lv):
+        row = W - 1 - cz
+        if not (0 <= cx < W and 0 <= row < W):
+            continue
+        d = max(0, min(SCALE - 1, off * SCALE // CELL))
+        yield cx, row, axis, (d if axis == "x" else SCALE - 1 - d)
+
+
+def terrain(lv):
+    """(w, h, RGBA rows) of the level's ground, north up, SCALE pixels a cell.
+
+    Solid rock dark and every floor one colour, with the walls over it, and
+    nothing else: no shading by height, no edge where the floor steps --
+    terraces and stairs drew as nests of dark lines -- and no grid. A player
+    found the lines took the eye off the marks (2026-11-09); the first map
+    drew all of them, through tools/level_map.py render. The walls stay:
+    on level 0, 2437 of their 2544 pixels at the game's own map's scale lie on
+    or beside its ink, and 2668 of its 2999 inked pixels have one of them
+    beside (`--check`, against `ITEM.T` 721)."""
+    import level_map
+    import objload
+    grid = bytes(objload.grid_of(lv))
+    size = W * SCALE
+    px = [FLOOR] * (size * size)
+    for row in range(W):
+        for cx in range(W):
+            if level_map.solid(grid, cx, W - 1 - row):
+                for dy in range(SCALE):
+                    a = (row * SCALE + dy) * size + cx * SCALE
+                    px[a:a + SCALE] = [ROCK] * SCALE
+    for cx, row, axis, d in wall_lines(grid, lv):
+        for k in range(SCALE):
+            if axis == "x":
+                px[(row * SCALE + k) * size + cx * SCALE + d] = WALL
+            else:
+                px[(row * SCALE + d) * size + cx * SCALE + k] = WALL
+    return size, size, px
+
+
 def terrain_png(lv):
-    """tools/level_map.py's drawing, north up, SCALE pixels a cell."""
-    path = os.path.join(OUT, f"level{lv:02d}.png")
+    path = os.path.join(OUT, f"terrain{TERRAIN}_{lv:02d}.png")
     with _lock:
         if not os.path.exists(path):
-            import level_map
-            import objload
             import tim
-            w, h, px = level_map.render(bytes(objload.grid_of(lv)), SCALE, lv=lv)
+            w, h, px = terrain(lv)
             os.makedirs(OUT, exist_ok=True)
             tim.write_png(path, w, h, px)
     return open(path, "rb").read()
+
+
+def walls_check(out=sys.stdout):
+    """The walls the map draws against the map the game draws of level 0,
+    `ITEM.T` 721 (tools/mapcheck.py: 160 by 160, two pixels a cell, Z
+    flipped): each of ours put on the nearer edge of its cell, and how many
+    lie on or beside the game's ink, and how much of that ink has one of
+    ours beside it."""
+    import mapcheck
+    import objload
+    if not os.path.exists(os.path.join(ROOT, mapcheck.MAP0)):
+        print(f"the map's walls: no {mapcheck.MAP0} to hold them to", file=out)
+        return True
+    cwd = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        ink, _c = mapcheck.load(0)
+    finally:
+        os.chdir(cwd)
+    theirs = {(x, y) for y in range(160) for x in range(160) if ink(x, y)}
+    mine = set()
+    for cx, row, axis, d in wall_lines(bytes(objload.grid_of(0)), 0):
+        if axis == "x":
+            col = cx * 2 + (1 if d >= SCALE // 2 else 0)
+            mine |= {(col, row * 2), (col, row * 2 + 1)}
+        else:
+            r = row * 2 + (1 if d >= SCALE // 2 else 0)
+            mine |= {(cx * 2, r), (cx * 2 + 1, r)}
+
+    def beside(p, of):
+        return any((p[0] + dx, p[1] + dy) in of for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+    ours = sum(beside(p, theirs) for p in mine)
+    them = sum(beside(p, mine) for p in theirs)
+    print(f"the map's walls against the game's own map of level 0: {ours} of {len(mine)} "
+          f"of ours on or beside its ink, {them} of its {len(theirs)} beside one of ours",
+          file=out)
+    return ours * 10 >= len(mine) * 9
 
 
 # --- the things themselves: pages and models ------------------------------------------
@@ -856,7 +942,9 @@ def check(out=sys.stdout):
     ok = total[0] == total[1] and links[0] == links[1]
     print(f"the map's slots against {len(snaps)} snapshots: {total[0]} of {total[1]} as read, "
           f"{links[0]} of {links[1]} holders naming theirs", file=out)
-    return facing_check(out) and ok
+    facing = facing_check(out)
+    walls = walls_check(out)
+    return facing and walls and ok
 
 
 def facing_check(out=sys.stdout):
@@ -869,7 +957,13 @@ def facing_check(out=sys.stdout):
     import math
     import playlog
     bins = {"forward": 0, "back": 0, "aside": 0, "other": 0}
-    runs = playlog.sessions()
+    # a session still being recorded grows under the check: left out until it ends
+    runs, busy = [], 0
+    for s in playlog.sessions():
+        if time.time() - os.path.getmtime(os.path.join(playlog.RUNS, s, "frames.bin")) < 60:
+            busy += 1
+        else:
+            runs.append(s)
     for s in runs:
         fr = playlog.frames(s)
         for a, b in zip(fr, fr[1:]):
@@ -890,7 +984,8 @@ def facing_check(out=sys.stdout):
     moved = sum(bins.values())
     print(f"the player's forward, (-sin, cos) of player_facing, against {len(runs)} recorded "
           f"sessions: {bins['forward']} of {moved} moving frames along it, {bins['back']} "
-          f"back, {bins['aside']} aside, {bins['other']} between", file=out)
+          f"back, {bins['aside']} aside, {bins['other']} between"
+          + (f" ({busy} still being recorded, left out)" if busy else ""), file=out)
     return moved == 0 or bins["forward"] * 2 > moved
 
 
