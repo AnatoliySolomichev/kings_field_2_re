@@ -341,6 +341,9 @@ func _init() -> void:
 	if not _fades():
 		quit(1)
 		return
+	if not _sounds():
+		quit(1)
+		return
 	if not _carry():
 		quit(1)
 		return
@@ -2322,6 +2325,57 @@ func _fades() -> bool:
 					str(have), str(want)]
 	print("fades: %d of %d frames and quads match tools/fade.py (whose model the game's own holds)" % [
 		n - bad, n])
+	if bad > 0:
+		print("  first difference: " + first)
+	return bad == 0
+
+
+# The game's sound calls, sound.gd against tools/sound.py (whose model the
+# game's own sound_play and its callers hold): every routine with the world at
+# random, the calls each makes to the library, in order.
+func _sounds() -> bool:
+	if not FileAccess.file_exists("res://soundcheck.json") or KFSound.records().is_empty():
+		print("sounds: no cases to check against")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://soundcheck.json"))
+	var n := 0
+	var bad := 0
+	var keyed := 0
+	var first := ""
+	for c in d["cases"]:
+		var banks := {}
+		var bl: Array = c["banks"]
+		for k in bl.size():
+			banks[k] = int(bl[k])
+		var seq: Array = _ints(c["rand"])
+		var at := [0]
+		var w := {"volume": int(c["volume"]), "banks": banks, "status": _ints(c["status"]),
+			"listener": _ints(c["listener"]), "yaw": int(c["yaw"]), "coll": coll,
+			"calls": [], "rand": func() -> int:
+				at[0] += 1
+				return int(seq[at[0] - 1])}
+		var a: Array = _ints(c["args"])
+		match String(c["name"]):
+			"sound_play": KFSound.sound_play(w, a[0], a[1], a[2], a[3])
+			"sound_play_2d": KFSound.sound_play_2d(w, a[0], a[1])
+			"sound_play_3d": KFSound.sound_play_3d(w, a[0], a[1], a[3], a[4], a[5])
+			"sound_cue_far": KFSound.cue_far(w, a[0], a[1], a[3], a[4], a[5])
+			"sound_cue_at": KFSound.sound_cue_at(w, a[0], a[1], a[3])
+			"object_sound": KFSound.object_sound(w, a[1], a[0])
+			"landing_sound": KFSound.landing_sound(w, a[0])
+			"ui_sound": KFSound.ui_sound(w, a[0])
+			"actor_step_sound": KFSound.actor_step_sound(w, a[0], a[1], a[2], a[3])
+		var want: Array = _ints(c["calls"])
+		n += 1
+		for x in want:
+			if String(x[0]) == "key_on":
+				keyed += 1
+		if str(w["calls"]) != str(want):
+			bad += 1
+			if first == "":
+				first = "%s%s: godot %s python %s" % [c["name"], str(a), str(w["calls"]), str(want)]
+	print("sounds: %d of %d runs make the calls tools/sound.py does (whose model the game's own holds), %d keyed on" % [
+		n - bad, n, keyed])
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0

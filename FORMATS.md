@@ -6954,6 +6954,100 @@ at `0x801b0fec` give them t = 2..9 -- pairs 49..56, entries 98..113, one
 sample each -- and the rows of spells 0..10 t = 3..13, pairs 97..107, entries
 194..215. Nothing of this is played in the port yet (BACKLOG.md §0).
 
+### The sounds played: `sound_play` and its callers
+
+Every sound the game makes goes through **`sound_play(sound, left, right,
+note)`** (`0x80015790`), and every one of its callers is a few instructions
+over it; what it hands libsnd's `SsUtKeyOn` (`0x8006dce8`) is the whole of the
+game's part.
+
+**The records.** `init_level_state` copies FDAT entry 97's eighth
+length-prefixed block -- after the scenes' table, before `seq_index` -- to
+`sound_records` (`0x801b0fec`): **528 records of five halfwords**, the bank's
+slot (-1: no sound), the program, the tone, the note and 0. 21 of 21
+snapshots hold the disc's 5280 bytes. A sound is its index: 0..0x5f and the
+rest of the low ones are slot 0's (the system bank, pair 0; program 0, tone
+by sound), 0x60..0x67 the weapons' (+0 is the pair `equip_weapon` loads, less
+0x2f), 0x90..0x9a the spells', and 0xf0 up the creatures' and the level
+models', four or five tones to a slot.
+
+**The banks** (`sound_banks`, `0x801b0a2c`): eight bytes a slot, `+0` the SPU
+region's record and `+4` the vab id libsnd gave the bank, -1 for none and
+0xfe while it loads. Slot 0 is pair 0, 1 the level's (its block's byte 3 +
+1), 2 the weapon's, and from 3 up **pair = slot + 0x5e**: the spells'
+(`set_spell_a`, `set_spell_b`), the creatures' at 0x33..0x92 and the level
+models' at 0x93..0xb2, which `render_walk` asks for through `sub_800408d0` as
+they come into view.
+
+```
+sound_play(sound, left, right, note):
+  nothing for 0xff, nor while the effects' volume (0x801b25db) is 0
+  r = sound_records[sound & 0x3ff];      nothing for slot -1
+  bank = sound_banks[slot], but 0x60..0x8f take slot 2's, the weapon's
+  nothing while its vab id is -1 or 0xfe
+  left, right = left * volume >> 7, right * volume >> 7
+  note = note + r.note, held to 0..0x7f
+  SpuGetAllKeysStatus (0x800661b4); from voice 22 down to 0 the first whose
+  status is 0 -- keyed off and silent -- and then, once:
+  SsUtKeyOn(vab, r.program, r.tone, note, 0, left, right)
+```
+
+So a sound is dropped when voices 0 to 22 are all keyed or sounding; voice
+23 is never looked at, and which voice the library then takes is its own
+choice. A sound past 527 would read the bank regions that follow the table;
+nothing hands one.
+
+**`sound_play_3d(sound, position, -, far, fade, note)`** (`0x80015410`),
+against the listener `audio_listener_set` copies from `camera_pose` every
+frame (`0x801b0a10` the eye, the view's yaw at `0x801b0a24`):
+
+```
+d = isqrt(dx^2 + dy^2 + dz^2) << 3, each of dx dy dz (position - eye) >> 3
+nothing unless d < far;  g = ((fade - d) << 7) / fade, nothing unless above 0,
+                         held to 0x7f
+both = g + (0x7f - g) / 4;  with 0x8000 in the sound, g + 0x20 + (0x7f - g) / 2
+                            held to 0x7f
+a = vec_angle(dx, dz) - yaw, in 0..0xfff
+s = ((both * sin a) >> 12) * (0x7f - g) / 128,  toward 0
+a below 0x800: the right ear both - s; else the left both + s
+sound_play(sound & 0xfff, left, right, note), and 1
+```
+
+-- so the nearer, the louder and the more both ears alike; the third
+argument is never read, and the sound's top bits but 0x8000 are dropped.
+The callers:
+
+```
+sound_play_2d(s, v)        0x8001576c  sound_play(s, v, v, 0)
+sound_cue_at(s, p, -, n)   0x80015654  sound_play_3d far 0x5000, fade 0x4800
+sound_cue_far(s, p, -, far, fade, n)   0x80015688, the caller's own
+object_sound(r, s)         0x8004482c  sound_cue_at at the object, r + 0x14, note 0
+landing_sound(v)           0x8002ed1c  v >= 0x140: sound 7 at (min(v - 0x140,
+                                       0x380) >> 3) + 0x20
+sound_key_fits()           0x8005bd34  sound 0x10 at 0x64
+ui_sound(m)                0x8002792c  m 0xc, 0xd, 0xe: sound m at 0x38 both ears;
+                                       9: sound 9 at the right ear 0x48, two
+                                       VSyncs, then at the left; else nothing
+actor_step_sound(a)        0x80050010  sound kind[+4] + 0xf0 at a + 0x2c, the note
+                                       actor_step_note's; sound_cue_far 0x6000,
+                                       0x7800 with 0x800000 in a[+0x28], else
+                                       sound_cue_at
+actor_step_note(a)         0x8004ffa0  clamp(0x10 - (s16 a[+0x4a] >> 8), -12, 12)
+                                       - 2 + (rand() * 5 >> 15): higher the
+                                       smaller the creature is drawn
+```
+
+**Held to the game** (`tools/sound.py --check`): GAME.EXE's own routines,
+run by `tools/mipsrun.py` over every snapshot with the effects' volume, the
+listener and its yaw, the banks' vab ids and the voices' status at random --
+the two library calls stood in for and their arguments logged -- **1260 of
+1260 runs** make the model's calls in order: which bank, program, tone, note
+and both levels, or nothing, and VSync and rand between. The bearings
+exactly ahead, beside and behind are among them. In the port
+`godot/sound.gd`, the self-test holding it to the model (400 of 400 runs).
+What is not in the port yet is what `SsUtKeyOn` does with those arguments
+-- the voice, its pitch, volume and envelope -- and the playing of it.
+
 ### Identifying the loaded level (fallback)
 
 Walkability alone is useless — the levels whose grids carry no solid cells

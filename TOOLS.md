@@ -2394,6 +2394,28 @@ its centre note and fine tune, not applied): 0.001% of the 8.17 million
 samples touch the rails, 68.7% with the second coefficient's sign turned. The
 WAVs are the game's sounds and stay in `out/`.
 
+### `tools/sound.py` — what the game asks the sound chip for
+
+```
+python3 tools/sound.py              the record table, and the model against
+                                    the game's own, run by run
+python3 tools/sound.py --check      the counts alone
+python3 tools/sound.py records      the 528 records, the ones in use
+```
+
+`sound_play` (`0x80015790`) and every caller of it that is a few
+instructions over it -- `sound_play_2d`, `sound_play_3d`, `sound_cue_at`,
+`sound_cue_far`, `object_sound`, `landing_sound`, `sound_key_fits`,
+`ui_sound`, `actor_step_sound` and `actor_step_note` -- in Python, and the
+record table off FDAT entry 97's eighth block. `--check`: the table against
+every snapshot's `0x801b0fec` (21 of 21), and **1260 of 1260 runs** of
+GAME.EXE's own routines (`tools/mipsrun.py`, every snapshot, the effects'
+volume, the listener, the banks' vab ids and the voices' status at random)
+making the model's calls to `SpuGetAllKeysStatus`, `SsUtKeyOn`, `VSync` and
+`rand`, in order, with the model's arguments. `export()` writes `sound.json`
+and `soundcheck.json` for `godot/sound.gd` and the self-test. FORMATS.md,
+"The sounds played".
+
 ---
 
 ## A playthrough, recorded and played back

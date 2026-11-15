@@ -46,12 +46,14 @@ finish, none of them blocking:
   two 150-byte tables are read and not used.
 * **Sound.** `OP.D`'s trailing VAB is extracted and unparsed, the title music
   is a streamed XA track inside `\OP\M2.S` that nothing decodes, and the two
-  menu sounds are ids `0x3a` and `0x5a` into that bank. In GAME.EXE what plays
-  is read now, and none of it is in the port: `sound_play_3d`'s law of
-  distance and bearing, `sound_play`'s volume (`0x801b25db`, the menu's
-  slider) and its key-on through `0x8006dce8`, `sound_play_2d` for a sound
-  with no place (`data/symbols.json`; kf3-enhanced's `audio.md` has the same
-  law); each level's sound bank and music are its block's bytes 3 and 4,
+  menu sounds are ids `0x3a` and `0x5a` into that bank. In GAME.EXE the
+  game's own part is read and in the port: `sound_play` and its callers, the
+  record table and the banks' slots (FORMATS.md, "The sounds played";
+  `tools/sound.py`, 1260 of 1260 runs of the game's own; `godot/sound.gd`),
+  as far as the call to libsnd's `SsUtKeyOn` -- which nothing in the port
+  answers yet, so nothing is heard. The port's callers of it are not wired
+  either: the menus' `ui_sound`, the objects' `object_sound`, the effects'
+  and the player's `sound_play_2d`, the creatures' steps. Each level's sound bank and music are its block's bytes 3 and 4,
   `VAB.T`'s pair n + 1 (entries 2n + 2 and 2n + 3) and entry `0x222` + n %
   100 (FORMATS.md, "What the level block's five bytes load"); and libsnd's
   tick (`0x80071ff0`) runs off

@@ -3462,5 +3462,35 @@
   "name": "menu_save",
   "kind": "code",
   "evidence": "the save screen: object_interact's only call of it is its class-0x0e arm (.L44, 0x8005ea04), after res_wait, map_mark_seen, block_zero(0x801b594c, 0, 0xc8), level_state_write(current_level_block) and render_frame_bare. It probes the card as menu_load does (sub_80028034, sub_800280d4 up to ten times while it answers, sub_800281c4), lists what is on it through load_rows, and goes to sub_800203c8 for the slot chosen, whose one call out is save_write_slot. The pause menu has no SAVE: this is the only way to the writer. Read off the listing 2026-11-09 (tools/livemap.py marks the 48 places)"
+ },
+ "0x80015688": {
+  "name": "sound_cue_far",
+  "kind": "code",
+  "evidence": "(sound, position, unused, far, fade, note): sound_play_3d with the caller's own far and fade, where sound_cue_at passes 0x5000 and 0x4800. actor_step_sound passes 0x6000 and 0x7800 for a creature whose +0x28 has 0x800000; 0x800532d4 and effect_tick call it too. Held to the game's own by tools/sound.py, 1260 of 1260 runs"
+ },
+ "0x8004ffa0": {
+  "name": "actor_step_note",
+  "kind": "code",
+  "evidence": "(actor) -> clamp(0x10 - (s16 actor[+0x4a] >> 8), -12, 12) - 2 + (rand() * 5 >> 15): the note of a creature's step, higher the smaller it is drawn. actor_step_sound's alone; tools/sound.py, 1260 of 1260 runs of the game's own"
+ },
+ "0x801b0fec": {
+  "name": "sound_records",
+  "kind": "data",
+  "evidence": "528 records of five halfwords -- the bank's slot (-1 none), program, tone, note, 0 -- FDAT entry 97's eighth length-prefixed block, which init_level_state copies here (block_copy at 0x800178a4). sound_play indexes it by sound & 0x3ff; 21 of 21 snapshots hold the disc's 5280 bytes (tools/sound.py)"
+ },
+ "0x801b0a2c": {
+  "name": "sound_banks",
+  "kind": "data",
+  "evidence": "8 bytes a slot, 0xb3 slots: +0 the SPU region's record (0x801b248c.., the pools vab_load hands out), +4 the vab id libsnd gave the bank, -1 none and 0xfe while it loads. Slot 0 the system bank (pair 0), 1 the level's (its block's byte 3 + 1), 2 the weapon's, 3..0x32 the spells' and 0x33.. the creatures' and the level models' (pair slot + 0x5e, render_walk through sub_800408d0). sound_play skips a sound whose bank is -1 or 0xfe"
+ },
+ "0x800661b4": {
+  "name": "SpuGetAllKeysStatus",
+  "kind": "code",
+  "evidence": "libspu's, by what it does: for each of the 24 voices a byte -- 1 keyed on and sounding, 3 keyed on with its envelope at 0, 2 keyed off and still sounding, 0 off and silent -- from the key mask libspu keeps at 0x80082ed8 and the voice's ENVX register (SPU base [0x80082e28] + 16 v + 0xc). sound_play calls it to find a voice off and silent among 0..22"
+ },
+ "0x8006dce8": {
+  "name": "SsUtKeyOn",
+  "kind": "code",
+  "evidence": "libsnd's, by its arguments and what it does with them: (vab id, program, tone, note, fine, left, right) -- the bank's tables (sub_8006ee9c), a voice from the voice manager (sub_80069dbc), the tone's ADSR, sample address and pitch (sub_8006b0a8, the note against the tone's centre) into the voice's shadow registers at 0x8009e844 + 16 v. sound_play is its only caller"
  }
 }
