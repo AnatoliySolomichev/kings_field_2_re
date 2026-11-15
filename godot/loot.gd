@@ -115,6 +115,9 @@ const GOLD := 0x19
 var after_service := false         # a service a conversation ended in is up
 var player: Node3D
 var rows := {}                     # slot -> row, lootNN.json and the state
+# the seals' and the pedestals' object_sound, as their arms name it: [slot,
+# sound] -- -1 for the seal's own type row's +0xf -- played after the frame
+static var heard: Array = []
 var loaded := false                # lootNN.json read: the level's frame runs, chests or none
 var slots := []                    # in slot order, as object_interact asks
 var acc := 0.0
@@ -551,8 +554,27 @@ func _act(calls: Array) -> void:
 				KFMessages.announce(int(call[1]))
 			"light":
 				_light(call)
+			"sound":                    # object_sound(record, tone): levers, the lake
+				var p := _obj_place(int(call[1]))
+				if not p.is_empty():
+					KFAudio.get_audio().object(p, int(call[2]))
+			"sound_at":                 # sound_cue_at(kind, place, -, note): the triggers
+				var q := _obj_place(int(call[2]))
+				if not q.is_empty():
+					KFAudio.get_audio().cue(int(call[1]), q, int(call[4]))
 	if recalc:
 		player.recalc_stats()
+
+
+# The place of the object whose record holds `addr` (KFLevelIn's bytes:
+# a record's own address or its +0x14), as the port keeps it, or [].
+# @port helper -- an address in the objects' bytes back to the object's place
+func _obj_place(addr: int) -> Array:
+	var k: int = (addr - KFLevelIn.OBJECTS) / KFLevelIn.OSTRIDE
+	if addr < KFLevelIn.OBJECTS or k >= 396:
+		return []
+	var o = views()[k]
+	return [] if o == null else [int(o["x"]), int(o["y"]), int(o["z"])]
 
 
 # Opcode 0xe1 for every trigger rectangle, a frame of object_interpreter's
@@ -1142,7 +1164,21 @@ func _process(dt: float) -> void:
 		_triggers()
 		_teleports()
 		_tick()
+		_heard()
 	_draw()
+
+
+# The seals' and the pedestals' sounds this frame, where each stands.
+# @port engine -- heard handed to KFAudio
+func _heard() -> void:
+	for h in heard:
+		var r: Dictionary = rows.get(int(h[0]), {})
+		if r.is_empty():
+			continue
+		var p: Vector3i = r["pos"] if r.has("pos") else Vector3i(int(r.get("x", 0)), int(r.get("y", 0)), int(r.get("z", 0)))
+		var au := KFAudio.get_audio()
+		au.object([p.x, p.y, p.z], au.tone_of(int(r.get("type", -1))) if int(h[1]) < 0 else int(h[1]))
+	heard.clear()
 
 
 # spawn_gold (0x80046294) and spawn_thing (0x800460bc), for a drop tools/ai.py's way --
@@ -1358,7 +1394,7 @@ static func _fade(r: Dictionary) -> void:
 # and the key goes, the seal unseen; the thing lifts 0x30 a frame for 0x1f
 # frames, takes opcode 0x10 with its height at +0x40, and is free to take.
 # tools/seals.py seal_step.
-# @orig game:0x8004847c object_interpreter+0x146c  status:verified -- 7600 of 7600 frames of the game's own arm over levels 14, 16 and 17, every seal opened in play and before, every field of the seal, the thing and the key (tools/seals.py); not object_sound, nor the fade drawn (+2, +5, +0x10) or +0xe
+# @orig game:0x8004847c object_interpreter+0x146c  status:verified -- 7600 of 7600 frames of the game's own arm over levels 14, 16 and 17, every seal opened in play and before, every field of the seal, the thing and the key (tools/seals.py); its object_sound at the key's arrival (heard); not the fade drawn (+2, +5, +0x10) or +0xe
 static func seal_step(s: Dictionary, a: Dictionary, b: Dictionary, c: KFCollision) -> void:
 	var st := int(s["state"])
 	if st == 0:
@@ -1388,6 +1424,7 @@ static func seal_step(s: Dictionary, a: Dictionary, b: Dictionary, c: KFCollisio
 			lerp_i(int(v[1]), int(w[1]), t) + p.y, lerp_i(int(v[2]), int(w[2]), t) + p.z)
 		b["angles"][1] = (int(b["angles"][1]) + SEAL_SPIN) & 0xFFFF
 		if int(s["n"]) >= SEAL_FRAMES:
+			heard.append([int(s.get("slot", -1)), -1])  # object_sound(the seal, row +0xf)
 			s["n"] = 0
 			s["state"] = 3
 	elif st == 3:
@@ -1854,8 +1891,10 @@ func _trap_world() -> void:
 		"attack": func(mask: int, pct: int, att: Array, p: Array) -> void:
 			if fx:
 				fx.trap_hit(mask, att, pct, p),
-		"sound": func(_s: int) -> void:
-			pass,
+		"sound": func(tone: int) -> void:     # object_sound at the trap being run
+			var d: Dictionary = trap_world.get("at", {})
+			if not d.is_empty():
+				KFAudio.get_audio().object([int(d["x"]), int(d["y"]), int(d["z"])], tone),
 		"stamp": func(b0: int, sx: int, sz: int, dx: int, dz: int, w: int, h: int, ang: int,
 				mask: int) -> void:
 			var dn := get_node_or_null("../Doors")
@@ -1994,6 +2033,7 @@ func _slide(dx: int, dz: int) -> void:
 func _traps() -> void:
 	for k in traps:
 		var d: Dictionary = held_locks[k]
+		trap_world["at"] = d
 		if int(d["op"]) in KFTraps.OPS:
 			KFTraps.step(d, trap_rows[k], trap_world)
 		elif int(d["op"]) == KFWarps.OP:
@@ -2112,7 +2152,7 @@ func _talk_next() -> void:
 # and a thing given (object_give) once the call is over, where the game runs
 # its frames inside the call. Not acted: the light's frames (0x8005d948,
 # 0x8003da10), the pack's chooser (the port answers nothing chosen),
-# sound_key_fits, an object switched off or on by +0 (the port draws the
+# an object switched off or on by +0 (the port draws the
 # static objects as one mesh); the play clock, which the port does not keep,
 # is 0.
 # @port engine -- the world handed to KFTalk.hook and its calls acted out
@@ -2154,6 +2194,8 @@ func _hook(lv: int, a: int) -> void:
 	var recalc := false
 	for call in calls:
 		match str(call[0]):
+			"sound_key_fits":
+				KFAudio.get_audio().play_2d(0x10, 0x64)
 			"give":
 				gifts.append(int(call[1]))
 			"stamp":
@@ -2281,6 +2323,8 @@ func use_item(id: int) -> void:
 	var warp := {}
 	for call in calls:
 		match str(call[0]):
+			"sound_key_fits":
+				KFAudio.get_audio().play_2d(0x10, 0x64)
 			"announce":
 				KFMessages.announce(int(call[1]))
 			"light":
@@ -2553,7 +2597,7 @@ static func pedestal_step(p: Dictionary, key, gate: Dictionary, c: KFCollision) 
 # up and the key stands at the pedestal plus fixed_madd from `from` to `to`,
 # both turned by the pedestal's angles, count / 20 of the way. At 20 the
 # key's +0x38 is 0xff, free to take, the state 0x63, and the answer true.
-# @orig game:0x80046914 object_use_state  status:verified -- with the pedestals' arguments: 72 frames of the game's own code with Silviera's, and silv2's end; 3240 with Orladin's (tools/seals.py); not the sound (0x12), nor +0xe
+# @orig game:0x80046914 object_use_state  status:verified -- with the pedestals' arguments: 72 frames of the game's own code with Silviera's, and silv2's end; 3240 with Orladin's (tools/seals.py); its sound (0x12) as the key comes to rest (heard); not +0xe
 static func use_state(p: Dictionary, key: Dictionary, c: KFCollision,
 		from: Array = KEY_START, to: Array = KEY_END) -> bool:
 	if int(p["state"]) == 0:
@@ -2582,6 +2626,7 @@ static func use_state(p: Dictionary, key: Dictionary, c: KFCollision,
 		lerp_i(int(a[2]), int(b[2]), t) + at.z)
 	if int(p["n"]) < KEY_FRAMES:
 		return false
+	heard.append([int(key.get("slot", -1)), 0x12])     # object_sound(the key, 0x12): no level change here
 	key["lock"] = FREE
 	p["state"] = AT_REST
 	return true

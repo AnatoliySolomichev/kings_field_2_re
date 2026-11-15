@@ -66,8 +66,9 @@ finish, none of them blocking:
   they come into view (`sub_800408d0`, slots from 0x33, four and two
   regions) --
   and of the callers the landing (`landing_sound`), every effect's
-  (`effect_sound` and its kin in `effect_spawn` and `effect_tick`) and the
-  menus' noises
+  (`effect_sound` and its kin in `effect_spawn` and `effect_tick`), the
+  doors', the levers', the traps', the lake's, the triggers' and a key's
+  that fits, and the menus' noises
   on the screens whose pad the checks hold -- the lists' chrome and the
   prompt, the storage, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2,
   QUIT GAME, and the main page as it opens (FORMATS.md, "The sounds

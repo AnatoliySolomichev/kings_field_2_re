@@ -38,6 +38,7 @@ var slots := {}                       # slot -> vab id (sound_banks +4)
 var region := [-1, -1]                # the spells' two regions: the slot each holds
 var weapon_sound := PackedByteArray() # 0x80011760
 var spell_sound := PackedByteArray()  # spell_table +2
+var type_tone := {}                   # level -> its 332 type rows' +0xf
 var loaded := {}                      # slot -> the pair in it
 var pairs := {}                       # pairs.json: pair -> its samples
 var listener := [0, 0, 0]             # audio_listener_set's 0x801b0a10
@@ -81,6 +82,7 @@ func _init() -> void:
 		if typeof(d) == TYPE_DICTIONARY:
 			weapon_sound = PackedByteArray(d.get("weapon_sound", []))
 			spell_sound = PackedByteArray(d.get("spell_sound", []))
+			type_tone = d.get("type_tone", {})
 	for lv in 28:
 		if FileAccess.file_exists("res://coll%02d.json" % lv):
 			coll.load_from("res://coll%02d.json" % lv)
@@ -176,6 +178,20 @@ func spell_bank(which: int, spell: int) -> void:
 		loaded.erase(held)
 	region[which] = slot
 	load_pair(slot, slot + 0x5E, 0x44800 if which == 0 else 0x47800)
+
+
+# The sound a door's arm hands object_sound: its type row's +0xf, on the
+# level in hand (from type 300 the level's own rows).
+# @port data -- type_tone, the rows' +0xf tools/sound.py exports
+func tone_of(type: int) -> int:
+	var t: Array = type_tone.get(str(KFGame.level if KFGame.level >= 0 else 0), [])
+	return int(t[type]) if type >= 0 and type < t.size() else 0xFF
+
+
+# A door's sound where it stands: object_sound(r, its row's +0xf).
+# @port engine -- the doors' object_sound acted out
+func door(d: Dictionary) -> void:
+	object([int(d["x"]), int(d["y"]), int(d["z"])], tone_of(int(d["type"])))
 
 
 # What KFSound's routines read: the world as sound_play sees it.

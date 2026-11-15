@@ -167,6 +167,14 @@ def spell_sounds():
     return [r[2] for r in spells.rows()]
 
 
+def type_tones():
+    """Each level's object type rows' +0xf, the sound object_sound is handed
+    by the doors' arms (and the lifts', the gate's): {level: [332 bytes]},
+    the 300 shared rows and the 32 the level brings (tools/objops.py)."""
+    import objops
+    return {str(lv): [r[0xF] for r in objops.type_rows(level=lv)] for lv in range(28)}
+
+
 # --- the model ----------------------------------------------------------------
 
 class World:
@@ -524,7 +532,8 @@ def export(out_dir, n=400, seed=0x50D2):
     with open(os.path.join(out_dir, "sound.json"), "w") as fh:
         json.dump({"records": [list(r) for r in records()],
                    "pitch": libsnd.pitch_table(),
-                   "weapon_sound": weapon_sounds(), "spell_sound": spell_sounds()},
+                   "weapon_sound": weapon_sounds(), "spell_sound": spell_sounds(),
+                   "type_tone": type_tones()},
                   fh, separators=(",", ":"))
     rng = random.Random(seed)
     cases = []

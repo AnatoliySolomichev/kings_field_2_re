@@ -7070,6 +7070,22 @@ OPTION 1's `sound_play` and music volume, against the models' -- the
 storage 200 of 200 runs, the shops 200, BUTTON CONFIG 120, OPTION 2 120,
 OPTION 1 160, QUIT GAME 100, the inn 100, with every sound in order.
 
+**The objects' sounds.** `object_interpreter`'s arms call `object_sound` 28
+times, nearly all with the type row's `+0xf` (each level's own rows from type
+300): a lift (opcodes 3, 4, 5) and the gate (2) as they start to move, at
+counter 0, the gate after its first stamp; the swinging door (1) as it
+starts and as it shuts; the double doors (0x1b, 0) as they start and as they shut; the
+levers, the slabs, the trees, the traps and level 2's lake in their own
+arms ("The levers", "The traps", "Level 2's lake" above), and the seals
+and the pedestals -- the seal's own `+0xf` as the key arrives, 0x12 as a
+key comes to rest (`object_use_state`) -- whose models in
+`tools/levers.py`, `traps.py`, `lake.py`, `seals.py` and `doors.py` log
+them against the game's own; the trigger rectangles' `sound_cue_at(0x28)`
+(level 4's), and `sound_key_fits` when a key fits. In the port each arm's
+copy names them and `godot/loot.gd` and `godot/doors.gd` play them where
+the object stands. Not yet: a chest's lid (opcode 6, `0x80048638`) and
+opcode 8's, which no object uses.
+
 **The effects' sounds.** Every one goes through **`effect_sound`**
 (`sub_800532d4`): `sound_cue_far(sound, slot + 0x18, -, 0x6d60, 0x7148, 0)`
 -- where the effect is, far 0x6d60, the fade 0x7148 -- and effect_tick's own

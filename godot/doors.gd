@@ -365,13 +365,14 @@ func _interact() -> void:
 		_use(d, int(d["tail"][0]), "door")
 
 
-# @orig game:0x8004814c object_interpreter+0x113c  status:verified -- opcode 1's arm: the swing, the shove, the stamps and the wait; 226 of 226 recorded steps (emu/bp24.lua, tools/doors.py)
+# @orig game:0x8004814c object_interpreter+0x113c  status:verified -- opcode 1's arm: the swing, the shove, the stamps and the wait; 226 of 226 recorded steps (emu/bp24.lua, tools/doors.py); its sounds as it starts (0x800481e4) and as it shuts (0x80048448) transcribed
 func _step(d: Dictionary) -> void:
 	var c: KFCollision = player.coll
 	if int(d["state"]) == 1:
 		d["state"] = 2
 		d["counter"] = 0
 		d["push"] = player.facing
+		KFAudio.get_audio().door(d)     # 0x800481e4, object_sound(it, row +0xf)
 	var n := int(d["counter"])
 	d["counter"] = n + 1
 	if n < OPENING:
@@ -403,6 +404,7 @@ func _step(d: Dictionary) -> void:
 				d["counter"] = CLOSE_AT
 				return
 			_stamp(d, 2)
+			KFAudio.get_audio().door(d)     # 0x80048448, as it shuts
 		d["yaw"] = int(d["yaw"]) - SWING
 		return
 	d["state"] = 0
@@ -414,7 +416,7 @@ func _double(d: Dictionary) -> void:
 		"view": int(player.view_angles()[1]), "saved": int(saved[int(d["op"])]),
 		"stf": player.stf_speed, "fwd": player.fwd_speed}
 	double_step(d, w, player.coll, func() -> bool: return _double_clear(d),
-		func(k: int) -> void: _stamp(d, k))
+		func(k: int) -> void: _stamp(d, k), func() -> void: KFAudio.get_audio().door(d))
 	player.gx = int(w["x"])
 	player.gz = int(w["z"])
 	player.stf_speed = int(w["stf"])
@@ -437,10 +439,10 @@ static func double_query(d: Dictionary, c: KFCollision) -> Vector2i:
 # word, stf, fwd), `clear` collide_query about the doorway and `stamp(k)` the
 # template k along. tools/doors.py double_step; +1 and +0xe of the leaves, and
 # the partner's class, are not kept: nothing the port draws reads them.
-# @orig game:0x80047858 object_interpreter+0x848  status:verified -- opcode 0x1b's arm; 18200 of 18200 frames of the game's own arms (tools/doors.py double_game_runs, both opcodes), the calls in order and all of RAM but the stack; the object_sounds not played
+# @orig game:0x80047858 object_interpreter+0x848  status:verified -- opcode 0x1b's arm; 18200 of 18200 frames of the game's own arms (tools/doors.py double_game_runs, both opcodes), the calls in order and all of RAM but the stack, the object_sounds among them (tools/doors.py logs them); played where the door stands
 # @orig game:0x80047cbc object_interpreter+0xcac  status:verified -- opcode 0's, the same arm with the leaf the other way round and the doorway's point ahead
 static func double_step(d: Dictionary, w: Dictionary, c: KFCollision, clear: Callable,
-		stamp: Callable) -> void:
+		stamp: Callable, sound := Callable()) -> void:
 	if int(d["state"]) == 0:
 		return
 	var has := d.has("px")
@@ -449,6 +451,8 @@ static func double_step(d: Dictionary, w: Dictionary, c: KFCollision, clear: Cal
 		d["state"] = 2
 		d["counter"] = 0
 		w["saved"] = int(w["facing"])
+		if sound.is_valid():
+			sound.call()                # 0x800479c4 (0x1b), 0x80047e28 (0)
 	var n := KFWeapon.s16(int(d["counter"]))
 	d["counter"] = (int(d["counter"]) + 1) & 0xFFFF
 	var turn: int = DOUBLE_TURN[int(d["op"])]
@@ -486,6 +490,8 @@ static func double_step(d: Dictionary, w: Dictionary, c: KFCollision, clear: Cal
 				d["counter"] = CLOSE_AT
 				return
 			stamp.call(DOUBLE_SHUT)
+			if sound.is_valid():
+				sound.call()            # 0x80047c64 (0x1b), 0x800480e8 (0)
 		d["yaw"] = (int(d["yaw"]) - turn) & 0xFFFF
 		if has:
 			d["pyaw"] = (int(d["pyaw"]) + turn) & 0xFFFF
@@ -511,21 +517,25 @@ func _double_clear(d: Dictionary) -> bool:
 # @port helper -- hands lift_step the doorway test and the stamps
 func _lift(d: Dictionary) -> void:
 	lift_step(d, func() -> bool: return _lift_clear(d),
-		func(t: int, sel: int) -> void: _stamp_table(d, t, sel))
+		func(t: int, sel: int) -> void: _stamp_table(d, t, sel),
+		func() -> void: KFAudio.get_audio().door(d))
 
 
 # One frame of the lift arm (0x800470c4) on d's state, counter and scale;
 # `clear` answers collide_query about the doorway and `stamp(t, sel)` lays
 # table t down. tools/doors.py lift_step, which selftest.gd holds this to.
-# @orig game:0x800470c4 object_interpreter+0xb4  status:verified -- opcode 3's arm: the lift, the stamps and the wait; 3528 of 3528 recorded steps of doors 51 and 123 over 15 lifts (emu/bp27.lua, tools/doors.py)
+# @orig game:0x800470c4 object_interpreter+0xb4  status:verified -- opcode 3's arm: the lift, the stamps and the wait; 3528 of 3528 recorded steps of doors 51 and 123 over 15 lifts (emu/bp27.lua, tools/doors.py); its sound as it starts moving, object_sound(it, row +0xf), transcribed
 # @orig game:0x80047290 object_interpreter+0x280  status:transcribed -- opcode 4's, the same arm with its own tables
 # @orig game:0x80047444 object_interpreter+0x434  status:transcribed -- opcode 5's
-static func lift_step(d: Dictionary, clear: Callable, stamp: Callable) -> void:
+static func lift_step(d: Dictionary, clear: Callable, stamp: Callable,
+		sound := Callable()) -> void:
 	var st := int(d["state"])
 	if st == 0:
 		return
 	if st == 1:
 		if int(d["counter"]) == 0:
+			if sound.is_valid():
+				sound.call()            # 0x80047118 (3), 0x800472d4 (4), 0x80047488 (5)
 			stamp.call(1, 1)
 			d["scale"] = 0x1000
 		d["counter"] = (int(d["counter"]) + LIFT_RATE) & 0xFFFF
@@ -572,14 +582,16 @@ func _gate(d: Dictionary) -> void:
 	gate_step(d, func() -> bool: return _gate_clear(d),
 		func(k: int) -> void:
 			_stamp(d, k * int(d["w"]))
-			d["laid"] = k)
+			d["laid"] = k,
+		func() -> void: KFAudio.get_audio().door(d))
 
 
 # One frame of the gate's arm (0x800475f8) on d's state, counter and lock;
 # `clear` answers collide_query about the gateway, `stamp(k)` lays the
 # template k gate-widths along down. tools/doors.py gate_step.
-# @orig game:0x800475f8 object_interpreter+0x5e8  status:verified -- 520 of 520 frames of the game's own arm, run over silv1 by tools/mipsrun.py (four gates: three turns and a lock that opens itself; the doorway test scripted), as tools/doors.py gate_step; no recording of a gate yet
-static func gate_step(d: Dictionary, clear: Callable, stamp: Callable) -> void:
+# @orig game:0x800475f8 object_interpreter+0x5e8  status:verified -- 520 of 520 frames of the game's own arm, run over silv1 by tools/mipsrun.py (four gates: three turns and a lock that opens itself; the doorway test scripted), as tools/doors.py gate_step; no recording of a gate yet; its sound as it starts moving, object_sound(it, row +0xf), transcribed
+static func gate_step(d: Dictionary, clear: Callable, stamp: Callable,
+		sound := Callable()) -> void:
 	var st := int(d["state"])
 	var auto := (((int(d["lock"]) + 0x6A) & 0xFF) < 0x31) and (int(d["lock"]) & 1) != 0
 	if st == 0:
@@ -589,6 +601,8 @@ static func gate_step(d: Dictionary, clear: Callable, stamp: Callable) -> void:
 	if st == 1:
 		if int(d["counter"]) == 0:
 			stamp.call(GATE_MOVING)
+			if sound.is_valid():
+				sound.call()            # 0x800476d4, after the stamp
 		d["counter"] = (int(d["counter"]) + LIFT_RATE) & 0xFFFF
 		if int(d["counter"]) == LIFT_PASSABLE:
 			stamp.call(GATE_OPEN)
