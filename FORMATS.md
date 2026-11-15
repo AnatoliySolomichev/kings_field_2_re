@@ -8831,7 +8831,7 @@ every level's kinds put about a player at random -- place, yaw, height,
 flags, the running record, opcode and phase, the swing, the paralysis, a
 distance at one of the kind's thresholds -- and four in ten with a record's
 opcode changed to one no record on the disc holds, so every arm runs:
-**10806 of 10806** scores, the rolls drawn and the flags after, and
+**10934 of 10934** scores, the rolls drawn and the flags after, and
 `actor_pick` whole **1680 of 1680**, the rolls and all of RAM but the stack.
 
 **What they do** (`actor_tick`'s arms, `tools/ai.py tick`):
@@ -8850,8 +8850,73 @@ opcode changed to one no record on the disc holds, so every arm runs:
 6    burrow   radius and height from the record; crawl at +0xe on a looping
               clock until the player is within +0xc (16384) at the loop's end,
               then rise over a cycle -- radius and height from the record's
-              to the kind's by fixed_madd -- and walk two frames more
+              to the kind's by fixed_madd, walking out at +0xe from +0x14 of
+              the clock on -- and walk +0x12 frames more
 ```
+
+**The rest of the arms, and what is around them.** Every arm a record on
+the disc reaches is read now but the fliers' (0xc, 0xd and their twins 0x10,
+0x11: four records each, levels 9, 21, 22 and 23):
+
+```
+0x18  charge    the clock; below +0x20 run at the player at +0x1c with +0xd's
+                grip, to +0x22 with +0x24's, then stand (speed 0) with
+                +0x26's; most +0x1e, the kind's +4 to turn, flags 4; the aim
+                +0x64 the bearing; at +0x18 the same blow as 4's; no brake
+0x13  guard     the animation (0x8004c184: actor_start_anim unless already
+                playing) and the clock to +0x10, then held while the player
+                swings (swing_clock not -1), then the rest; braking by the
+                kind's +3 throughout
+0x15  rise      radius and height from +0x14 and +0x16; waits for the player
+                nearer than +0xc; grows over a cycle to the kind's size,
+                walking out at +0xe (no turn of its own) from +0x12 of the
+                clock; then animation +0x18 and +0x10 frames more on a
+                looping clock at +0x19; the record's sound only while growing
+0x1a  out of a  scale 0 (unseen) until the object its placement's +0x20 names
+      chest     -- a chest, object opcode 6 -- stands at state 2 or past with
+                its lid (+0x24) at 1..0xbff: then the kind's size and scale,
+                the chest's yaw, 0x800 down, and up by 0x100 a frame for 8.
+                Levels 0 (objects 202 and 215), 12 and 15
+0x1f  fade      +0x80 counts: at 0 with +0xe set, turned from the view (yaw
+                0x801b260a + 0x800) and switched into its volley (0x19); then
+                flag 0x1000000 off, the blend 0x32 at 1 and +0x16 up by 0xc0
+                a frame, and at 0x26 the death branch by its category --
+                without the level's entry 19, which a death (3) asks first
+0xf0            +0xd 0x60 (level 3's one record)
+the rest        the level's entry 17, jr $ra but on 25 and 27 (0x85)
+```
+
+Around the switch: **the head** plays the running record's sound
+(`actor_step_sound`, the record's +4 plus 0xf0) -- at +0xa's time on the
+clock, on the frames `0x8018facc mod t == (t * slot / 3) mod t` picks
+(+0xa & 0xc000 = 0x4000: 197 records), or a roll (0x8000: none) -- whose note
+(`actor_step_note`) is **a roll**: every creature's step draws `rand`, which
+the port had not. Then **the flash** of flag 0x200000, for a kind with a hit
+(op 2): +0x84 steps it, +0x16 up by 0x200 to 0xfff and back, the blend (+0x14)
+0x3b and +0x13's low bits the hit's +0xe, then the blend the creature wakes
+with. A flinch (2) and a death (3) carry the same tint, which the port had
+left out; a death also clears flag 0x10000 and stops at +0x70 0x63 (what
+**the tail** gives a part whose leader died). The tail: a part (+0x28 & 0x10)
+is placed by its leader -- not read further -- else `actor_move_vertical`
+unless +0x28 has 0x10000.
+
+`actor_turn`'s limit is the caller's halfword as loaded, unsigned: past
+0x7fff no rate reaches it (the port had taken it signed; no record on the
+disc has one that large).
+
+**Checked against the game's own** (`tools/ai.py --arms`): creatures of
+every level put into each of these arms -- their kind's records, or another
+record's opcode changed to one, so every arm runs on every level -- at a
+random phase, sub, clock, counter, tint and flags, the chest open or not, the
+player swinging or not, `actor_tick` run a frame at a time by
+`tools/mipsrun.py` with `actor_move_horizontal` answering a script and moving
+nothing, and the vertical move, the blow, the sounds, the volley's effects
+and the death's calls stood in for -- `walk_to`, `drive`, `brake`, the turn
+and the choosing the game's own: **26110 of 26110** frames over 1120 runs,
+every field the arms touch, the steps asked with their flags and velocity,
+407 sounds with their notes, 130 blows, 134 volley entries and the rolls. It
+found three things in what was already ported: opcode 6 walks while it
+rises, the flinch's and the death's tint, and the turn's unsigned limit.
 
 **How they move.** A velocity at +0x50/+0x54 eases towards the record's speed
 along the yaw -- `(-sin, cos) * speed >> 11`, so twice the speed -- by the

@@ -237,7 +237,125 @@ func _ai_kind(kd: Dictionary) -> Dictionary:
 		recs.append((r as Array).map(func(x): return int(x)))
 	return {"accel": int(kd["accel"]), "turn_accel": int(kd["turn_accel"]),
 		"fall": int(kd["fall"]), "radius": int(kd["radius"]),
-		"height": int(kd["height"]), "behaviours": recs}
+		"height": int(kd["height"]), "behaviours": recs,
+		"model_byte": int(kd.get("model_byte", 0)), "scale": int(kd.get("scale", 0x1000)),
+		"gold": int(kd.get("gold", 0))}
+
+
+# ai.gd with the world stood in for as tools/ai.py arm_check stands it in:
+# a step answers the case's script and moves nothing, the vertical move does
+# nothing, and both are counted.
+class StubAI extends KFCreatureAI:
+	var steps := []
+	var mv := 0
+	var answers := []
+
+	# actor_move_horizontal as arm_check answers it
+	func move_horizontal(a: Dictionary, flags: int, _others: Array, _player: Vector3i) -> int:
+		steps.append([flags, s16(int(a["vx"])), s16(int(a["vz"]))])
+		return int(answers[(steps.size() - 1) % answers.size()])
+
+	# actor_move_vertical as arm_check stands it in
+	func move_vertical(_a: Dictionary, _kind: Dictionary) -> void:
+		mv += 1
+
+
+var _roll_list := []
+var _rolled := 0
+
+
+# @port check -- rand answering a case's list in turn
+func _roll() -> int:
+	_rolled += 1
+	return int(_roll_list[_rolled - 1]) if _rolled <= _roll_list.size() else 0
+
+
+# actor_tick's arms: ai.gd's tick a frame at a time against tools/ai.py's
+# (which the game's own holds, arm_check) on every level's creatures, the
+# world stood in for alike: every field, the record, the steps asked, the
+# vertical moves, the sounds and notes, the volley's entries, the blow, the
+# going and the rolls drawn.
+# @port check -- KFCreatureAI.tick against aicheck.json's arms
+func _ai_arms() -> bool:
+	var f := FileAccess.open("res://aicheck.json", FileAccess.READ)
+	if f == null:
+		print("creature arms: no aicheck.json")
+		return true
+	var d = JSON.parse_string(f.get_as_text())
+	if not d.has("arms"):
+		print("creature arms: none in aicheck.json")
+		return true
+	var names: Array = d["fields"]
+	var sizes: Array = _ints(d["sizes"])
+	var ok := 0
+	var n := 0
+	var runs := 0
+	var good_runs := 0
+	var first := ""
+	for c in d["arms"]:
+		var brain := StubAI.new()
+		brain.coll = coll
+		brain.rand = Callable(self, "_roll")
+		brain.answers = _ints(c["answers"])
+		brain.swing = int(c["swing"])
+		brain.paralysis = int(c["paralysis"])
+		brain.level = int(c["lv"])
+		brain.view_yaw = int(c["view_yaw"])
+		brain.index = int(c["index"])
+		var ob: Array = _ints(c["object"])
+		brain.object_at = func(_slot: int) -> Dictionary:
+			return {"state": ob[0], "lift": ob[1], "yaw": ob[2]}
+		var kind := _ai_kind(c["kind"])
+		var recs: Array = kind["behaviours"]
+		var a: Dictionary = _ints(c["a"])
+		a["rec"] = recs[int(a["rec"])]
+		var p: Array = _ints(c["player"])
+		var player := Vector3i(p[0], p[1], p[2])
+		_roll_list = _ints(c["rolls"])
+		_rolled = 0
+		var count := int(c["count"])
+		var good := true
+		runs += 1
+		for fr in c["frames"]:
+			count = (count + 1) & 0xFFFFFFFF
+			brain.count = count
+			brain.steps = []
+			brain.mv = 0
+			for key in ["heard", "fired", "drop", "retire", "vanish"]:
+				a.erase(key)
+			var blow := brain.tick(a, kind, player, [a])
+			var dead: bool = a.get("retire", false) or a.get("vanish", false)
+			var got := []
+			for i in names.size():
+				got.append(int(a.get(names[i], 0)) & ((1 << (8 * int(sizes[i]))) - 1))
+			got.append(recs.find(a["rec"]) if a["rec"] != null else -1)
+			got.append(brain.steps)
+			got.append(brain.mv)
+			got.append(a.get("heard", []))
+			got.append((a.get("fired", []) as Array).size() if a.has("fired") else 0)
+			got.append(not blow.is_empty())
+			got.append(dead)
+			got.append(_rolled)
+			var want: Array = _ints(fr["fields"]) + [int(fr["rec"]), _ints(fr["steps"]),
+				int(fr["mv"]), _ints(fr["heard"]), int(fr["fired"]), bool(fr["blow"]),
+				bool(fr["dead"]), int(fr["rolls"])]
+			n += 1
+			if str(got) == str(want):
+				ok += 1
+			else:
+				good = false
+				if first == "":
+					first = "level %d slot %d op 0x%x: godot %s, python %s" % [int(c["lv"]),
+						int(c["index"]), int(a["op"]), str(got), str(want)]
+				break
+			if dead:
+				break
+		if good:
+			good_runs += 1
+	print("creature arms: %d of %d runs, %d of %d frames of actor_tick as tools/ai.py steps them (whose arms the game's own hold, every level), every field, the steps, sounds and rolls" % [good_runs, runs, ok, n])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == n and good_runs == runs
 
 
 # Choosing: ai.gd's score over every record of the creature's kind and then
@@ -368,6 +486,9 @@ func _init() -> void:
 		quit(1)
 		return
 	if not _ai_scores():
+		quit(1)
+		return
+	if not _ai_arms():
 		quit(1)
 		return
 	if not _levels():

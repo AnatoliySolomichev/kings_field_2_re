@@ -161,9 +161,9 @@ func _toward(a: Dictionary, player: Vector3i) -> int:
 
 # Every arm of the 133-arm switch: what a behaviour scores, rand_score of the
 # record's +2 (+3 when it is the running one) where a test lets it through.
-# tools/ai.py score, held to the game's own (score_check): 10806 of 10806
+# tools/ai.py score, held to the game's own (score_check): 10934 of 10934
 # scores over every level's kinds, every arm, the rolls and the flags.
-# @orig game:0x8004b984 actor_behaviour  status:verified 10806/10806 -- every arm, tools/ai.py score_check against the game's own over every level's kinds; the self-test this to it
+# @orig game:0x8004b984 actor_behaviour  status:verified 10934/10934 -- every arm, tools/ai.py score_check against the game's own over every level's kinds; the self-test this to it
 func score(a: Dictionary, rec: Array, dist: int, player: Vector3i) -> int:
 	var op := int(rec[0])
 	if op == 0xFF:
@@ -312,12 +312,14 @@ func turn(a: Dictionary, target: int, most: int, accel: int) -> void:
 	if ((yaw - target) & 0xFFF) == 0:
 		a["turn"] = 0
 		return
+	# `most` as the caller loaded it, an unsigned halfword (lhu) that
+	# actor_walk_to hands on untouched: past 0x7fff no rate reaches it
 	if ((target - yaw) & 0xFFF) < 0x801:
 		var r := s16(int(a["turn"]) + accel)
-		a["turn"] = s16(most) if s16(most) < r else r
+		a["turn"] = s16(most) if most < r else r
 	else:
 		var r := s16(int(a["turn"]) - accel)
-		a["turn"] = -s16(most) if r < -s16(most) else r
+		a["turn"] = s16(-most) if r < -most else r
 	var old := yaw
 	a["ry"] = s16(old + int(a["turn"]))
 	if int(a["turn"]) > 0:
@@ -583,18 +585,136 @@ func move_vertical(a: Dictionary, kind: Dictionary) -> void:
 
 # -- one frame --------------------------------------------------------------------
 
-# Returns a blow opcode 4 struck this frame -- {reach, lift, arc, rec} -- or {}.
-# A flinch (op 2) held (+0x28 bit 0x800) past its first half runs no clock,
-# so waits; a death (op 3) held with its clock at 0x400 or past does nothing
-# but the tail -- no clock, no drop, no brake -- until the hold is let go.
-# @orig game:0x800500a8 actor_tick  status:partial -- the arms of opcodes 0 to 6 and 0x19: 8 of the 30 its switch has besides the one 209 opcodes share; the hold in 2 and 3 against the game's own, tools/ai.py hold_check, 1680 of 1680
+# One frame of actor_tick: the head (_head), the arm of the running opcode,
+# the tail (_tail). Returns a blow opcodes 4 and 0x18 struck this frame --
+# {reach, lift, arc, rec} -- or {}; what else the frame did it leaves on the
+# creature for actors.gd: "heard" (the record's sound and its note), "fired"
+# (a volley's entries), "drop", "retire" (a death: entry 19, then by its
+# category) and "vanish" (0x1f's: by its category alone). A flinch (op 2)
+# held (+0x28 bit 0x800) past its first half runs no clock, so waits; a
+# death (op 3) held with its clock at 0x400 or past does nothing but the tail.
+# tools/ai.py tick, held to the game's own (arm_check): 26110 of 26110 frames
+# of every level's creatures, every field, the steps, blows, sounds and rolls.
+# @orig game:0x800500a8 actor_tick  status:partial -- every arm but the fliers' (0xc, 0xd, 0x10, 0x11), 9, 0xa, 0xb, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17, 0x1b..0x1e and 0x84 -- no record of the 28 levels holds those but the fliers' -- and the tail's part for a follower (+0x28 & 0x10); the rest as tools/ai.py's, which the game's own holds (arm_check, 26110 of 26110 frames)
 func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> Dictionary:
 	var blow := {}
 	if a["rec"] == null:
 		return blow
 	var raw: Array = a["rec"]
+	_head(a, kind, raw)
 	var dist := dist_to(a, player)
 	match int(a["op"]):
+		0x18:                           # 0x800516d4, the charge
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF0
+				start_anim(a, int(raw[1]))
+			clock(a, s16f(raw, 8))
+			# three stretches of the clock: run at +0x1c with +0xd's grip, then
+			# with +0x24's, then stand (speed 0) with +0x26's
+			var speed := 0
+			var grip := s16f(raw, 0x26)
+			if int(a["clock"]) < u16f(raw, 0x22):
+				speed = u16f(raw, 0x1C)
+				grip = int(raw[0xD]) if int(a["clock"]) < u16f(raw, 0x20) else s16f(raw, 0x24)
+			var brg := coll.vec_angle(player.x - int(a["px"]), player.z - int(a["pz"]))
+			a["aim"] = s16(brg)
+			walk_to(a, s16(brg), speed, u16f(raw, 0x1E), grip, int(kind["turn_accel"]), 4,
+				others, player)
+			if clock_passed(a, u16f(raw, 0x18)):
+				blow = {"reach": int(raw[0xE]) << 6, "lift": int(raw[0xF]) << 5,
+					"arc": int(raw[0x10]) << 4, "rec": raw}
+			_done(a, kind, player)
+		0x13:                           # 0x80051d1c, a guard
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF0
+				a["sub"] = 0
+				set_anim(a, int(raw[1]))
+			var s13 := s16(int(a["sub"]))
+			if s13 == 0:                # up to +0x10 of the clock
+				clock(a, s16f(raw, 8))
+				if not int(a["clock"]) < u16f(raw, 0x10):
+					a["sub"] = 0x10
+			elif s13 == 0x10:           # held while the player swings
+				if s16(swing) == -1:
+					a["sub"] = 0x20
+			elif s13 == 0x20:           # the rest of it
+				clock(a, s16f(raw, 8))
+				_done(a, kind, player)
+			brake(a, int(kind["accel"]), 0xA, others, player)
+		0x15:                           # 0x80051ea8, out of the ground
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF0
+				a["sub"] = 0
+				start_anim(a, int(raw[1]))
+				a["radius"] = u16f(raw, 0x14)
+				a["height"] = u16f(raw, 0x16)
+			var s15 := s16(int(a["sub"]))
+			if s15 == 0:                # waits for the player
+				if dist < u16f(raw, 0xC):
+					a["sub"] = 2
+			elif s15 == 2:              # grows to the kind's size
+				clock(a, s16f(raw, 8))
+				a["radius"] = lerp_fixed(u16f(raw, 0x14), int(kind["radius"]), int(a["clock"])) & 0xFFFF
+				a["height"] = lerp_fixed(u16f(raw, 0x16), int(kind["height"]), int(a["clock"])) & 0xFFFF
+				if not int(a["clock"]) < 0xFFF:
+					a["radius"] = kind["radius"]
+					a["height"] = kind["height"]
+					a["sub"] = 3
+					a["n72"] = u16f(raw, 0x10)
+					start_anim(a, int(raw[0x18]))
+				if not int(a["clock"]) < u16f(raw, 0x12):   # 0x80052240
+					walk_to(a, s16(int(a["aim"])), u16f(raw, 0xE), 0, 0xFF, 0, 5, others, player)
+			elif s15 == 3:              # and walks out, +0x10 frames
+				walk_to(a, s16(int(a["aim"])), u16f(raw, 0xE), 0, 0xFF, 0, 5, others, player)
+				a["n72"] = s16(int(a["n72"]) - 1)
+				if int(a["n72"]) == -1:
+					finish(a, kind, player)
+				clock_loop(a, int(raw[0x19]))   # 0x80052700
+		0x1A:                           # 0x800522f8, out of a chest
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF0
+				a["sub"] = 0
+				start_anim(a, int(raw[1]))
+				a["scale3"] = [0, 0, 0]
+			var s1a := s16(int(a["sub"]))
+			if s1a == 0:
+				# the object its placement's +0x20 names (a chest, opcode 6) open:
+				# its state +8 past 1, its lid +0x24 1..0xbff
+				var o: Dictionary = object_at.call(int(a.get("yaw", 0))) if object_at.is_valid() else {}
+				var lid := s16(int(o.get("lift", 0)))
+				if (int(o.get("state", 0)) & 0xFFFF) >= 2 and lid != 0 and lid < 0xC00:
+					a["sub"] = 2
+					a["n72"] = 8
+					a["radius"] = kind["radius"]
+					a["height"] = kind["height"]
+					a["py"] = int(a["py"]) + 0x800
+					var sc := int(kind.get("scale", 0x1000))
+					a["scale3"] = [sc, sc, sc]
+					a["ry"] = s16(int(o.get("yaw", 0)))
+					s1a = 2
+			if s1a == 2:                # 0x800523e0: up 0x100 a frame
+				a["vst"] = 0
+				a["py"] = int(a["py"]) - 0x100
+				a["n72"] = s16(int(a["n72"]) - 1)
+				if int(a["n72"]) == 0:
+					finish(a, kind, player)
+		0x1F:                           # 0x80052aac, fading away
+			var n1f := s16(int(a.get("c80", 0)))
+			if n1f == 0 and u16f(raw, 0xE) != 0:
+				# first, turned from the view and into its volley (0x19)
+				a["c80"] = 1
+				a["ry"] = s16(view_yaw + 0x800)
+				switch_to(a, with_op(kind, 0x19))
+			else:
+				a["eflags"] = int(a.get("eflags", 0)) & ~0x1000000
+				a["c80"] = (int(a.get("c80", 0)) + 1) & 0xFFFF
+				if n1f > 0 and n1f < 0x26:
+					_fade_out(a, n1f == 1)
+				elif n1f >= 0x26:       # 0x80052b7c: gone by its category, entry 19 not asked
+					a["vanish"] = true
+			brake(a, int(kind["accel"]) << 1, 0xA, others, player)
+		0xF0:                           # 0x80052be8
+			a["vst"] = 0x60
 		0:
 			if int(a["phase"]) == 0:
 				a["phase"] = 0xF0
@@ -647,6 +767,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 				toggle = got != 0
 			if toggle:
 				a["flee"] = 0 if int(a["flee"]) else 1
+			a["sub"] = int(a["flee"]) | (int(a["cut"]) << 8)   # the two bytes of +0x70
 			clock(a, s16f(raw, 8))
 			_done(a, kind, player)
 		4:
@@ -684,16 +805,26 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 				a["phase"] = 0xF0
 				a["sub"] = 0
 				start_anim(a, int(raw[1]))
-			var s2: int = int(a["sub"])
-			if s16(s2) < 2 or (int(a.get("eflags", 0)) & HOLD) == 0:   # 0x80050424: held,
-				clock(a, s16f(raw, 8))                                  # the second half waits
-			if s2 == 0:
+			var s2 := s16(int(a["sub"]))
+			if s2 < 2 or (int(a.get("eflags", 0)) & HOLD) == 0:   # 0x80050424: held,
+				clock(a, s16f(raw, 8))                            # the second half waits
+			if s2 == 0:                 # the tint: the record's +0xe, faded in and out
+				a["b14"] = 0x3B
+				a["fade"] = 0
+				a["b13"] = (int(a.get("b13", 0)) & 0xF8) | int(raw[0xE])
 				a["sub"] = 1
-			elif s2 == 1 and int(a["clock"]) >= 0x7FF:
-				a["sub"] = 2
-			elif s2 == 2 and int(a["clock"]) >= 0xFFF:
-				a["sub"] = 3
+			elif s2 == 1:
+				if s16(int(a.get("fade", 0))) < 0x1000:
+					a["fade"] = (int(a.get("fade", 0)) + 0x200) & 0xFFFF
+				if int(a["clock"]) >= 0x7FF:
+					a["sub"] = 2
+			elif s2 == 2:
+				if s16(int(a.get("fade", 0))) > 0:
+					a["fade"] = (int(a.get("fade", 0)) - 0x200) & 0xFFFF
+				if int(a["clock"]) >= 0xFFF:
+					a["sub"] = 3
 			elif s2 == 3:
+				_untint(a, kind)
 				finish(a, kind, player)
 			brake(a, int(kind["accel"]) << 1, 0xA, others, player)   # 0x80052bd0
 		3:                              # 0x800505a4, dying
@@ -701,24 +832,171 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 				a["phase"] = 0xF0
 				a["sub"] = 0
 				start_anim(a, int(raw[1]))
-			var s3: int = int(a["sub"])
+				a["eflags"] = int(a.get("eflags", 0)) & ~0x10000
+				var r2: Variant = with_op(kind, 2)   # the hit's tint, if it has one
+				if r2 != null:
+					a["b14"] = 0x3B
+					a["fade"] = 0
+					a["b13"] = (int(a.get("b13", 0)) & 0xF8) | int(r2[0xE])
+			var s3 := s16(int(a["sub"]))
 			if s3 == 0 and int(a["clock"]) >= 0x400 and (int(a.get("eflags", 0)) & HOLD) != 0:
-				move_vertical(a, kind)      # 0x8005063c: held, nothing but the tail (0x80052c14)
+				_tail(a, kind)              # 0x8005063c: held, nothing but the tail (0x80052c14)
 				return blow
 			if s3 == 0:
 				clock(a, s16f(raw, 8))
+				if with_op(kind, 2) != null:    # in under 0x800, out after
+					var f3 := s16(int(a.get("fade", 0)))
+					if int(a["clock"]) < 0x800:
+						if f3 < 0x1000:
+							a["fade"] = (f3 + 0x200) & 0xFFFF
+					elif f3 > 0:
+						a["fade"] = (f3 - 0x200) & 0xFFFF
 				if clock_passed(a, 0x800):  # 0x800506c0: what it leaves
 					a["drop"] = drops(a, kind, raw)
 				if int(a["clock"]) >= 0xFFF or s16f(raw, 8) == 0:
 					a["sub"] = 0xF
+					if with_op(kind, 2) != null:
+						_untint(a, kind)
+			elif s3 == 0x63:            # a part whose leader died (the tail sets it)
+				_tail(a, kind)
+				return blow
 			else:
-				a["sub"] = s3 + 1
-				if s3 >= 0x26:          # 0x80050868: gone -- the level's entry 19 (deaths.gd), then by its category
+				a["sub"] = (s3 + 1) & 0xFFFF
+				if s3 >= 0x26:          # 0x80050868: gone -- the level's entry 19 (deaths.gd), then by its category -- and on through the brake
 					a["retire"] = true
-					return blow
+				elif s3 >= 0x14:        # from 0x14, fading
+					_fade_out(a, s3 == 0x14)
 			brake(a, int(kind["accel"]) << 1, 0xA, others, player)
-	move_vertical(a, kind)
+		_:
+			if not ARMS.has(int(a["op"])):  # 0x80052bf8: the level's entry 17
+				entry17(a)
+	_tail(a, kind)
 	return blow
+
+
+# the opcodes actor_tick's switch has an arm for, besides the one 209 share
+const ARMS := [0, 1, 2, 3, 4, 5, 6, 9, 0xA, 0xB, 0xC, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13,
+	0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x84, 0xF0]
+
+# What actor_tick reads past the creature, besides swing and level above:
+# the view's yaw (0x801b260a, 0x1f turns from it), actor_tick_driver's frame
+# count (0x8018facc) and the slot (0x8018fac0) for a record's sound in mode
+# 0x4000, and the object a creature of 0x1a waits on -- object_at(slot) gives
+# {state, lift, yaw}, its +8, +0x24 and +0x26 (loot.gd's chests).
+var view_yaw := 0
+var count := 0
+var index := 0
+var object_at: Callable
+
+
+# @orig game:0x8004c184 sub_8004c184  status:transcribed -- actor_start_anim unless the animation is the one playing; not the +2 it adds while 0x80199150 is set for the actor at 0x80199148
+static func set_anim(a: Dictionary, anim: int) -> void:
+	if anim != 0xFF and int(a["anim"]) != anim:
+		a["anim"] = anim
+		a["clock"] = 0
+
+
+# @orig game:0x8004c068 kind_behaviour_with_op  status:transcribed
+static func with_op(kind: Dictionary, op: int) -> Variant:
+	for rec in kind["behaviours"]:
+		if int(rec[0]) == op:
+			return rec
+	return null
+
+
+# The level's entry 17 (level_hooks + 0x44), which actor_tick hands every
+# opcode it has no arm for: jr $ra on 26 levels. Levels 25 and 27 run
+# opcode 0x85 there, which is not read yet.
+# @port helper -- the overlays' entry 17 as actor_tick calls it: nothing, on the 26 levels whose entry is jr $ra; levels 25 and 27 not read
+func entry17(a: Dictionary) -> void:
+	if (level == 25 or level == 27) and int(a["op"]) == 0x85:
+		a["unread"] = true
+
+
+# actor_tick before its switch: the running record's sound -- at +0xa's time
+# on the clock (mode 0), on the frames a count picks (0x4000: the slot, the
+# frame), or a roll (0x8000) -- through actor_step_sound, whose note is a
+# roll too, left on the creature as "heard" for actors.gd to play; a record
+# of 0x15 only in its sub 2. Then the flash of flag 0x200000 while the kind
+# has a hit (op 2): +0x84 steps it, +0x16 up by 0x200 to 0xfff and down,
+# then the tint taken off and the flag cleared.
+# @orig game:0x80050114 actor_tick+0x6c  status:transcribed -- the sound's three modes and the flash; tools/ai.py _head, which the game's own holds (arm_check)
+# @orig game:0x8004ffa0 actor_step_note  status:transcribed -- the note's roll, as KFSound.step_note draws it
+func _head(a: Dictionary, kind: Dictionary, raw: Array) -> void:
+	if int(raw[4]) != 0xFF and not (int(raw[0]) == 0x15 and s16(int(a["sub"])) != 2):
+		var t := u16f(raw, 0xA) & 0x3FFF
+		var mode := u16f(raw, 0xA) & 0xC000
+		var fire := false
+		if mode == 0:
+			fire = clock_passed(a, t)
+		elif mode == 0x4000 and t != 0:
+			fire = count % t == ((t * index) / 3) % t
+		elif mode == 0x8000:
+			fire = (int(rand.call()) >> 3) < t
+		if fire:
+			var sc: Array = a.get("scale3", [int(kind.get("scale", 0x1000))])
+			var n := clampi(0x10 - (s16(int(sc[1] if sc.size() > 1 else sc[0])) >> 8), -12, 12)
+			var note := n - 2 + ((int(rand.call()) * 5) >> 15)
+			if not a.has("heard"):
+				a["heard"] = []
+			a["heard"].append([int(raw[4]), note])
+	if int(a.get("eflags", 0)) & 0x200000:
+		var r2: Variant = with_op(kind, 2)
+		if r2 != null:
+			var st := int(a.get("b84", 0))
+			if st == 0:
+				a["b14"] = 0x3B
+				a["fade"] = 0
+				a["b84"] = 1
+				a["b13"] = (int(a.get("b13", 0)) & 0xF8) | int(r2[0xE])
+			elif st == 1:
+				a["fade"] = (int(a.get("fade", 0)) + 0x200) & 0xFFFF
+				if s16(int(a["fade"])) >= 0x1000:
+					a["fade"] = 0xFFF
+					a["b84"] = 2
+			elif st == 2:
+				a["fade"] = (int(a.get("fade", 0)) - 0x200) & 0xFFFF
+				if s16(int(a["fade"])) < 0:
+					a["fade"] = 0
+					a["b84"] = 3
+			elif st == 3:
+				_untint(a, kind)
+				a["eflags"] = int(a["eflags"]) & ~0x200000
+
+
+# The tint taken off: the blend the creature wakes with -- 0x3e for a model
+# under 0x32, else 0x37 -- its +0x13 by flag 0x80, +0x16 0x800.
+# @orig game:0x80050534 actor_tick+0x48c  status:transcribed -- a flinch's end; the death's and the flash's are the same lines
+static func _untint(a: Dictionary, kind: Dictionary) -> void:
+	a["b14"] = 0x3E if int(kind.get("model_byte", 0)) < 0x32 else 0x37
+	if int(a.get("eflags", 0)) & 0x80:
+		a["b13"] = int(a.get("b13", 0)) | 7
+	else:
+		a["b13"] = int(a.get("b13", 0)) & 0xFB
+	a["fade"] = 0x800
+
+
+# The fading a death and 0x1f share: the first frame the blend 0x32 and +0x16
+# 0x400, then +0x16 up by 0xc0 a frame while under 0x1000, 0x1000 once there.
+# @orig game:0x80052b24 actor_tick+0x2a7c  status:transcribed -- the fading, a label inside actor_tick
+static func _fade_out(a: Dictionary, first: bool) -> void:
+	if first:
+		a["b14"] = 0x32
+		a["fade"] = 0x400
+		a["b13"] = (int(a.get("b13", 0)) & 7) | 5
+	else:
+		var f := s16(int(a.get("fade", 0)))
+		a["fade"] = (f + 0xC0) & 0xFFFF if f < 0x1000 else 0x1000
+
+
+# The tail every arm comes to: a part that follows its leader (+0x28 & 0x10)
+# is placed by it -- not in the port; else the vertical move unless +0x28
+# has 0x10000.
+# @orig game:0x80052c14 actor_tick+0x2b6c  status:partial -- the vertical move by the flags; not a follower's placing by its leader (0x80052c28..0x80052e2c) nor the grid_mark at the end, which actors.gd's solid() stands in for
+func _tail(a: Dictionary, kind: Dictionary) -> void:
+	var f := int(a.get("eflags", 0))
+	if not f & 0x10 and not f & 0x10000:
+		move_vertical(a, kind)
 
 
 # What a dying creature leaves when its clock crosses 0x800: the gold -- its
@@ -792,6 +1070,9 @@ func _burrowed(a: Dictionary, kind: Dictionary, raw: Array, player: Vector3i,
 				a["height"] = kind["height"]
 				a["sub"] = 3
 				a["n72"] = u16f(raw, 0x12)
+			elif not int(a["clock"]) < u16f(raw, 0x14):
+				# 0x80052240: from +0x14 of the clock it walks out as it rises
+				walk_to(a, s16(int(a["aim"])), u16f(raw, 0xE), 0, 0xFF, 0, 5, others, player)
 		3:
 			# 0x80052284: walk_to the aim, most 0 and turn accel 0 -- a rate it
 			# has still turns it while the aim is behind

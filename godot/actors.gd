@@ -116,7 +116,7 @@ func _ready() -> void:
 					recs.append(raw)
 				kd["behaviours"] = recs
 				for field in ["accel", "turn_accel", "fall", "radius", "height",
-						"weight", "arc_face", "arc_back", "hp", "exp", "gold", "scale"]:
+						"weight", "arc_face", "arc_back", "hp", "exp", "gold", "scale", "model_byte"]:
 					kd[field] = int(kd.get(field, 0x1000 if field == "scale" else 0))
 				var dfn := []
 				for v in kd.get("defence", []):
@@ -184,10 +184,15 @@ func _unhandled_input(e: InputEvent) -> void:
 # @orig game:0x80052e5c actor_tick_driver  status:transcribed -- the loop over the 199 slots, activation, choosing and the tick
 func _pass(px: int, pz: int) -> void:
 	var p := Vector3i(px, int(player.get("gy")), pz) if player else Vector3i(px, 0, pz)
-	if player:                  # what actor_behaviour reads past the creature
+	if player:                  # what actor_behaviour and actor_tick read past the creature
 		ai.swing = int(player.get("wstate")["clock"])
 		ai.paralysis = int(player.get("caps")["paralysis"])
+		if player.has_method("view_angles"):
+			ai.view_yaw = int(player.call("view_angles")[1])
 	ai.level = maxi(KFGame.level, 0)
+	ai.count = frame
+	if not ai.object_at.is_valid():
+		ai.object_at = Callable(self, "_object_at")
 	var awake := []
 	for k in SLOTS:
 		var a = actors[k]
@@ -207,7 +212,10 @@ func _pass(px: int, pz: int) -> void:
 		var kind: Dictionary = kinds[int(a["kind"])]
 		if (frame & 3) == (n & 3):
 			ai.pick(a, kind, p)
+		ai.index = k
 		var blow := ai.tick(a, kind, p, awake)
+		if a.has("heard"):
+			_heard(a)
 		if a.has("fired"):
 			_launch(a, kind, a["fired"])
 			a.erase("fired")
@@ -223,12 +231,47 @@ func _pass(px: int, pz: int) -> void:
 			_kill(k)
 			refresh()
 			continue
+		if a.get("vanish", false):  # 0x1f's: the death branch without entry 19
+			a.erase("vanish")
+			_kill(k)
+			refresh()
+			continue
 		if not blow.is_empty():
 			_blow(a, blow)
 		n += 1
 		_place(k)
 	frame += 1
 	spawn_anywhere = false
+
+
+# The running record's sound the head of actor_tick asked for, through
+# actor_step_sound: the record's +4 plus 0xf0 at the creature, far-carrying
+# (0x6000 and 0x7800) for flag 0x800000; the note ai.gd drew.
+# @orig game:0x80050010 actor_step_sound  status:transcribed -- the two calls, as KFSound.actor_step_sound makes them; the note's roll is ai.gd _head's
+func _heard(a: Dictionary) -> void:
+	var au := KFAudio.get_audio()
+	var pos := [int(a["px"]), int(a["py"]), int(a["pz"])]
+	for h in a["heard"]:
+		if int(a.get("eflags", 0)) & 0x800000:
+			au.cue(int(h[0]) + 0xF0, pos, int(h[1]), 0x6000, 0x7800)
+		else:
+			au.cue(int(h[0]) + 0xF0, pos, int(h[1]))
+	a.erase("heard")
+
+
+# The object a creature of opcode 0x1a waits on, by its slot: a chest's
+# state (+8) and its lid's two angles (+0x24, +0x26) as loot.gd keeps them.
+# @port helper -- object_table[slot] +8, +0x24, +0x26 out of loot.gd's rows
+func _object_at(slot: int) -> Dictionary:
+	var lt := get_node_or_null("../Loot")
+	if lt == null:
+		return {}
+	var rows: Dictionary = lt.get("rows")
+	if not rows.has(slot):
+		return {}
+	var r: Dictionary = rows[slot]
+	var ang: Array = r.get("angles", [0, 0, 0])
+	return {"state": int(r.get("state", 0)), "lift": int(ang[0]), "yaw": int(ang[1])}
 
 
 # The game's creatures, while the port follows the emulator (ghost.gd, C):
@@ -270,6 +313,12 @@ func _place(k: int) -> void:
 	var nd: Node3D = nodes[k]
 	nd.position = Vector3(float(a["px"]) / 1000.0, float(-int(a["py"])) / 1000.0,
 		float(-int(a["pz"])) / 1000.0)
+	# a scale of 0 on an axis draws nothing; Godot wants an invertible basis
+	var flat: bool = a.has("scale3") and (a["scale3"] as Array).has(0)
+	if flat:
+		nd.visible = false
+		return
+	nd.visible = show_all or (a["st"] == ACTIVE and a["cat"] != FREE)   # refresh's rule
 	nd.basis = _draw_basis(a)
 	_animate(k)
 
@@ -361,13 +410,18 @@ func vertex_offset(a: Dictionary, vertex: int) -> Array:
 # @orig game:0x80040c94 render_walk+0x1b0  status:transcribed -- a label inside render_walk
 func _draw_basis(a: Dictionary) -> Basis:
 	# the kind's +0x32, at the actor's +0x48..+0x4c: draw_model_plain's
-	# ScaleMatrix -- 0x1400 for level 0's commonest monsters, a quarter larger
+	# ScaleMatrix -- 0x1400 for level 0's commonest monsters, a quarter larger;
+	# 0 while a creature of opcode 0x1a waits in its chest (ai.gd scale3)
 	var s := float(kinds[int(a["kind"])].get("scale", 0x1000)) / 4096.0 \
 		if kinds.has(int(a["kind"])) else 1.0
+	var sc := Vector3(s, s, s)
+	if a.has("scale3"):
+		var t: Array = a["scale3"]
+		sc = Vector3(float(t[0]), float(t[1]), float(t[2])) / 4096.0
 	if int(a.get("eflags", 0)) & 0x20:
-		return Basis().scaled_local(Vector3(s, s, s))
+		return Basis().scaled_local(sc)
 	return Basis(Vector3.UP, float((int(a["ry"]) + 0x800) & 0xFFF) * TAU / 4096.0) \
-		.scaled_local(Vector3(s, s, s))
+		.scaled_local(sc)
 
 
 # A blow opcode 4 struck: the player within its reach of the creature raised by
@@ -966,6 +1020,9 @@ func refresh() -> void:
 		var a: Dictionary = actors[k]
 		var n: Node3D = nodes[k]
 		n.visible = show_all or (a["st"] == ACTIVE and a["cat"] != FREE)
+		if a.has("scale3") and (a["scale3"] as Array).has(0):
+			n.visible = false       # a scale of 0 draws nothing (opcode 0x1a in its chest)
+			continue
 		n.basis = _draw_basis(a)
 	shown = changes
 	var g := get_node_or_null("../Ghost")
