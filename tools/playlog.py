@@ -2,7 +2,7 @@
 """A playthrough, recorded in the emulator and played back there.
 
     python3 tools/playlog.py                     the sessions recorded
-    python3 tools/playlog.py replay [S] [--key N] [--until F]
+    python3 tools/playlog.py replay [S] [--key N] [--until F] [--script X.lua]
                                                  the emulator with no window over the
                                                  session's buttons: does it come out the same
     python3 tools/playlog.py dump [S] A B        frames A..B's tables whole, out of a replay
@@ -140,8 +140,10 @@ def sandbox(s, key):
     return d, state
 
 
-def replay(s, key=0, until=0, dump=None, events=None):
-    """The emulator over session s from keyframe `key`: the report, as text."""
+def replay(s, key=0, until=0, dump=None, events=None, script="replay.lua"):
+    """The emulator over session s from keyframe `key`: the report, as text.
+    `script` is the Lua it runs, replay.lua or a recorder that arms its
+    breakpoints and runs replay.lua itself (emu/bp30.lua)."""
     d, state = sandbox(s, key)
     k = next(t for t in keys(s) if t[0] == key)
     report = os.path.join(d, "report.txt")
@@ -156,7 +158,7 @@ def replay(s, key=0, until=0, dump=None, events=None):
         try:
             subprocess.run([APP, "-no-ui", "-stdout", "-bios", BIOS, "-iso", CUE, "-run",
                             "-interpreter", "-lua_stdout", "-dofile",
-                            os.path.join(EMU, "replay.lua")], cwd=d, env=env, stdout=log,
+                            os.path.join(EMU, script)], cwd=d, env=env, stdout=log,
                            stderr=subprocess.STDOUT, timeout=120 + 3 * n / SPEED)
         except subprocess.TimeoutExpired:
             stuck = "the emulator did not finish in time\n"
@@ -251,11 +253,12 @@ def main():
     if cmd == "replay":
         key = int(rest[rest.index("--key") + 1]) if "--key" in rest else 0
         until = int(rest[rest.index("--until") + 1]) if "--until" in rest else 0
+        script = rest[rest.index("--script") + 1] if "--script" in rest else "replay.lua"
         names = [v for i, v in enumerate(rest) if not v.startswith("--")
                  and (i == 0 or not rest[i - 1].startswith("--"))]
         s = session(names[0] if names else None)
         t0 = time.time()
-        text = replay(s, key, until)
+        text = replay(s, key, until, script=script)
         print(f"{s}, keyframe {key}, {time.time() - t0:.0f} s:")
         print(text.rstrip())
         m = re.search(r"^frames (\d+) same (\d+)", text, re.M)

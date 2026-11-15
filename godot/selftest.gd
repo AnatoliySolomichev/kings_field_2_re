@@ -347,6 +347,9 @@ func _init() -> void:
 	if not _libsnd():
 		quit(1)
 		return
+	if not _spu():
+		quit(1)
+		return
 	if not _carry():
 		quit(1)
 		return
@@ -455,6 +458,7 @@ func _init() -> void:
 	if not _level_states():
 		quit(1)
 		return
+	KFAudio.release()
 	quit(0)
 
 
@@ -2470,6 +2474,42 @@ func _libsnd_state_of(st: Dictionary) -> Dictionary:
 		"masks": _ints(st["masks"]), "mask_at": int(st["mask_at"]), "cur": st["cur"],
 		"kon": _ints(st["kon"]), "koff": _ints(st["koff"]), "rev": _ints(st["rev"]),
 		"busy": int(st["busy"])}
+
+
+# The chip's envelope, spu.gd against tools/spu.py's sample-by-sample
+# reference (psx-spx's, not the game's: the chip has no code to read): the
+# banks' own ADSR words and random ones, keyed off somewhere or never, ENVX
+# after every vertical blank.
+func _spu() -> bool:
+	if not FileAccess.file_exists("res://spucheck.json"):
+		print("the chip: no cases to check against")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://spucheck.json"))
+	var s := KFSpu.new()
+	var n := 0
+	var bad := 0
+	var blanks := 0
+	var first := ""
+	for c in d["cases"]:
+		var a: Array = _ints(c["adsr"])
+		var want: Array = _ints(c["envx"])
+		var got := s.envelope_run(a[0], a[1], want.size(), int(c["off"]))
+		n += 1
+		blanks += want.size()
+		if str(got) != str(want):
+			bad += 1
+			if first == "":
+				var i := 0
+				while i < want.size() and int(got[i]) == int(want[i]):
+					i += 1
+				first = "adsr %x %x off %d: blank %d godot %s python %s" % [a[0], a[1],
+					int(c["off"]), i, str(got.slice(i, i + 4)), str(want.slice(i, i + 4))]
+	s.free()
+	print("the chip: %d of %d envelopes, %d blanks, as tools/spu.py's sample by sample" % [
+		n - bad, n, blanks])
+	if bad > 0:
+		print("  first difference: " + first)
+	return bad == 0
 
 
 # A crossing's carry_over and the next world's _arrive, player.gd against

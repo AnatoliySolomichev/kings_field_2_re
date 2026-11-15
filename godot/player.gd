@@ -2765,6 +2765,9 @@ func _knock_end() -> void:
 # The player node carries the facing, so the camera takes what is left of it.
 # @orig game:0x8002b330 camera_pose  status:partial -- the eye's bob and crouch, and the three angles with the tilts, as the view takes them
 func _view() -> void:
+	var eye := KFGame.camera_pose(gx, gy, gz, bob, crouch)    # and game_main's audio_listener_set after it
+	KFAudio.get_audio().listen([eye.x, eye.y, eye.z],
+		(facing + int(tilt[1]) + int(scene_tilt[1])) & 0xFFF)
 	var cam := get_node_or_null("Camera")
 	if cam == null:
 		return
@@ -3129,7 +3132,7 @@ func _bob(mag: int) -> void:
 # The height's step goes to 0x801b2602 (`step.y`): 0 (0x8002eda0), or the
 # velocity before this frame's pull in the rise, the short drop and a clear
 # frame of the fall.
-# @orig game:0x8002ed60 player_vertical  status:verified -- 48 of 48 of the game's own height stores, tools/movement.py bp15; step.y read, not in a recording
+# @orig game:0x8002ed60 player_vertical  status:verified -- 48 of 48 of the game's own height stores, tools/movement.py bp15; step.y read, not in a recording; the landing's sound (landing_sound) transcribed
 func _move(dx: int, dz: int) -> void:
 	gx += dx
 	gz += dz
@@ -3174,6 +3177,7 @@ func _move(dx: int, dz: int) -> void:
 		if vvel < 0:
 			vvel = 0                                  # into a ceiling: stopped
 			return
+		KFAudio.get_audio().landing(vvel)             # 0x8002ef60, landing_sound
 		if vvel >= FALL_HURTS:                        # 0x8002efc0
 			_apply_damage(fall_damage(vvel), false, Vector3i.ZERO, 0)
 		gy = last_surface if vvel < V_SQUASH else last_surface - (vvel >> 1)

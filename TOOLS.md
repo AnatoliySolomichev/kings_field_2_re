@@ -2433,6 +2433,28 @@ served at random, 1260 of 1260 with every write to the SPU; 102 of 102 open
 banks. `export()` writes `libsndcheck.json` for `godot/libsnd.gd` and the
 self-test. FORMATS.md, "The library's voices".
 
+### `tools/spu.py` — the chip's envelope, the reference
+
+```
+python3 tools/spu.py                  a few envelopes, blank by blank
+python3 tools/spu.py --check          every ADSR pair on the disc, keyed off
+python3 tools/spu.py --emu LOG        a log of emu/bp30.lua against it
+```
+
+The SPU's ADSR envelope a sample at a time, **from the chip's documentation,
+not the game** (psx-spx). `export()` writes `spucheck.json`: 160 envelopes
+off the banks' own words and random ones, which `godot/spu.gd` must give
+blank for blank. `--emu`: `emu/bp30.lua` logs, every vertical blank from
+inside libsnd's tick, each voice's ENVX, the voices keyed and their
+registers; run it over a recorded session with `python3 tools/playlog.py
+replay S --key K --until F --script bp30.lua` (`KF_BP30` the log's path).
+PCSX-Redux's envelopes are not this model's (FORMATS.md, "The chip, as the
+port plays it").
+
+`tools/vab.py --godot [DIR]` writes, into `DIR/sound/`, each pair's header,
+its samples decoded as a voice plays them (to the first end; the loop from
+the last loop-start block) and `pairs.json`, for `godot/audio.gd`.
+
 ---
 
 ## A playthrough, recorded and played back
@@ -2455,6 +2477,7 @@ playthroughs, and `tools/playlog.py` plays them back.
 python3 tools/playlog.py                     the sessions in out/run/
 python3 tools/playlog.py replay              the emulator, no window, the same buttons
 python3 tools/playlog.py replay --key 3      from keyframe 3
+python3 tools/playlog.py replay --script bp30.lua   with a recorder over it (emu/bp30.lua)
 python3 tools/playlog.py mark "text"         a note at the frame the recorder is on
 python3 tools/playlog.py notes               the notes
 python3 tools/playlog.py note 1              note 1: the place, the objects and the creatures

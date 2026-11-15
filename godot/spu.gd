@@ -1,0 +1,331 @@
+class_name KFSpu
+extends Node
+# The sound chip: what the game's sound is once libsnd has written its
+# registers. The game has no code for this -- it is the PlayStation's SPU --
+# so everything here is the port's own, and what it does is the hardware's as
+# documented (psx-spx, "SPU ADSR Envelope", "SPU Voice Flags"), not read off
+# the game: the one part of the sound that is not.
+#
+# 24 voices. A voice's registers, as libsnd's tick sends them (KFLibSnd.spu,
+# offsets from 0x1f801c00): +0 +2 the volumes (0x4000 the whole), +4 the
+# pitch (0x1000 the sample's own 44100 a second), +6 the sample's address / 8,
+# +8 +0xa the ADSR; 0x188/0x18a key on, 0x18c/0x18e key off, 0x198/0x19a
+# the reverb's voices, 0x194/0x196 the noise's.
+#
+# A key-on starts the voice's envelope from 0 in its attack; it rises, decays
+# to the sustain level, holds or moves as the sustain says, and a key-off
+# releases it. The sample plays from its address; at the block flagged as its
+# end it loops back if the end repeats and otherwise the voice falls silent at
+# once. The envelope is what the SPU reads back as ENVX, which libsnd's tick
+# reads every vertical blank (KFLibSnd.voice_tick) and sound_play asks after
+# (SpuGetAllKeysStatus) -- so a voice's life here is counted in samples, as
+# the chip counts it, and only its sound is handed to Godot.
+#
+# What differs from the chip, and is said here so it is not taken for the
+# game: the sample is decoded once (tools/vab.py voice_decode), so a loop's
+# first samples come round with the first pass's filter state; Godot
+# resamples linearly where the SPU interpolates over four; the envelope
+# reaches Godot's players at each vertical blank, not each sample; the
+# reverb and the noise are not here; the pitch's modulation is not; the main
+# volume is taken as whole.
+
+const RATE := 44100
+const VBLANK := 735                  # samples a vertical blank, 44100 / 60
+const VOICES := 24
+enum { OFF, ATTACK, DECAY, SUSTAIN, RELEASE }
+
+var regs := PackedInt32Array()       # 24 x 8 halfwords
+var phase := PackedInt32Array()
+var level := PackedInt32Array()      # ENVX
+var wait := PackedInt32Array()       # samples to the envelope's next step
+var pend := PackedInt32Array()       # and the step it takes then
+var pos := PackedFloat64Array()      # where in its sample, in samples
+var sample: Array = []               # the sample each voice plays, or {}
+var samples := {}                    # address / 8 -> {"stream", "length", "loop"}
+var players: Array = []              # [left, right] AudioStreamPlayers a voice
+var reverb := 0
+var master := 1.0
+
+
+# @port engine -- the voices, and two players each on a bus that keeps only its own ear: all before the tree has it, so the sound can be asked for at once
+func _init() -> void:
+	regs.resize(VOICES * 8)
+	phase.resize(VOICES)
+	level.resize(VOICES)
+	wait.resize(VOICES)
+	pend.resize(VOICES)
+	pos.resize(VOICES)
+	sample.resize(VOICES)
+	var buses := [_bus("KF left", -1.0), _bus("KF right", 1.0)]
+	for v in VOICES:
+		sample[v] = {}
+		var pair := []
+		for b in buses:
+			var p := AudioStreamPlayer.new()
+			p.bus = b
+			add_child(p)
+			pair.append(p)
+		players.append(pair)
+
+
+# @port engine -- a bus panned all the way to one side, once
+static func _bus(name: String, pan: float) -> String:
+	if AudioServer.get_bus_index(name) >= 0:
+		return name
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, name)
+	var e := AudioEffectPanner.new()
+	e.pan = pan
+	AudioServer.add_bus_effect(i, e)
+	return name
+
+
+# A sample at an address, as a bank put it into the chip's memory.
+# @port engine -- the samples by address, as open_head lays the addresses out
+func place(addr8: int, pcm: PackedByteArray, loop: int) -> void:
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = RATE
+	s.stereo = false
+	s.data = pcm
+	var n := pcm.size() / 2
+	if loop >= 0 and loop < n:
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_begin = loop
+		s.loop_end = n
+	samples[addr8] = {"stream": s, "length": n, "loop": loop}
+
+
+# libsnd's writes, as its tick sends them.
+# @port engine -- the chip's registers written: a key-on starts a voice, a key-off releases it
+func write(off: int, value: int) -> void:
+	value &= 0xFFFF
+	if off < VOICES * 16:
+		regs[off >> 1] = value
+		var v := off >> 4
+		if (off & 0xF) == 4 and phase[v] != OFF:
+			_pitch(v)
+		return
+	match off:
+		0x188, 0x18A:
+			var base := 0 if off == 0x188 else 16
+			for b in 16:
+				if value & (1 << b) and base + b < VOICES:
+					_key_on(base + b)
+		0x18C, 0x18E:
+			var base := 0 if off == 0x18C else 16
+			for b in 16:
+				if value & (1 << b) and base + b < VOICES and phase[base + b] != OFF:
+					phase[base + b] = RELEASE
+					_begin(base + b)
+		0x198:
+			reverb = (reverb & 0xFF0000) | value
+		0x19A:
+			reverb = (reverb & 0xFFFF) | (value << 16)
+
+
+# @port engine -- a key-on: the envelope from 0 in its attack, the sample from its address
+func _key_on(v: int) -> void:
+	phase[v] = ATTACK
+	level[v] = 0
+	_begin(v)
+	pos[v] = 0.0
+	var s: Dictionary = samples.get(regs[v * 8 + 3], {})
+	sample[v] = s
+	for p in players[v]:
+		(p as AudioStreamPlayer).stop()
+	if s.is_empty():
+		phase[v] = OFF
+		return
+	for p in players[v]:
+		var ap := p as AudioStreamPlayer
+		ap.stream = s["stream"]
+		ap.volume_db = -80.0
+		if ap.is_inside_tree():
+			ap.play()
+	_pitch(v)
+
+
+# @port engine -- the pitch register as Godot's pitch scale (0x1000 the sample's own rate; the chip goes no higher than 0x3fff)
+func _pitch(v: int) -> void:
+	var p := mini(regs[v * 8 + 2], 0x3FFF)
+	for ap in players[v]:
+		(ap as AudioStreamPlayer).pitch_scale = maxf(p / 4096.0, 0.01)
+
+
+# The envelopes, for libsnd's tick: ENVX of each voice.
+# @port engine -- the chip's ENVX registers
+func envx() -> Array:
+	return Array(level)
+
+
+# One vertical blank of the chip: every voice's envelope and place in its
+# sample on by 735 samples, a voice that came to its end without a repeat
+# silent at once, and what Godot plays set to it.
+# @port engine -- the chip's 735 samples a vertical blank
+func vblank() -> void:
+	for v in VOICES:
+		if phase[v] == OFF:
+			continue
+		var s: Dictionary = sample[v]
+		var step := VBLANK * mini(regs[v * 8 + 2], 0x3FFF) / 4096.0
+		pos[v] += step
+		if int(s["loop"]) < 0 and pos[v] >= float(s["length"]):
+			phase[v] = OFF
+			level[v] = 0
+		else:
+			_envelope(v, VBLANK)
+		_gain(v)
+
+
+# @port engine -- the voice's two volumes times its envelope, onto its players
+func _gain(v: int) -> void:
+	var on := phase[v] != OFF
+	var e := level[v] / 32768.0
+	for i in 2:
+		var ap := players[v][i] as AudioStreamPlayer
+		if not on:
+			if ap.playing:
+				ap.stop()
+			continue
+		var reg := regs[v * 8 + i]
+		var g := (reg & 0x7FFF) / 16384.0 if (reg & 0x8000) == 0 else 0.0
+		ap.volume_db = linear_to_db(maxf(g * e * master, 0.00001))
+
+
+# The ADSR's four parts: [shift, step, exponential, decreasing] for the
+# voice's phase, off its two words.
+# @port engine -- psx-spx's ADSR word layout, as tools/spu.py rate
+func _rate(v: int) -> Array:
+	var a1 := regs[v * 8 + 4]
+	var a2 := regs[v * 8 + 5]
+	match phase[v]:
+		ATTACK:
+			return [(a1 >> 10) & 0x1F, 7 - ((a1 >> 8) & 3), (a1 >> 15) & 1, false]
+		DECAY:
+			return [(a1 >> 4) & 0xF, -8, 1, true]
+		SUSTAIN:
+			var dec := ((a2 >> 14) & 1) == 1
+			var st := (a2 >> 6) & 3
+			return [(a2 >> 8) & 0x1F, (-8 + st) if dec else (7 - st), (a2 >> 15) & 1, dec]
+		RELEASE:
+			return [a2 & 0x1F, -8, (a2 >> 5) & 1, true]
+	return [0, 0, 0, false]
+
+
+# The next wait and the step at its end, off the level it begins at: every
+# `cycles` samples the level moves by `step`, an exponential rise waiting four
+# times as long past 0x6000 and an exponential fall stepping by its step
+# times the level / 0x8000.
+# @port engine -- psx-spx's envelope step, as tools/spu.py Voice._begin
+func _begin(v: int) -> void:
+	var r := _rate(v)
+	var shift: int = r[0]
+	var cycles := 1 << maxi(0, shift - 11)
+	var st: int = int(r[1]) << maxi(0, 11 - shift)
+	if int(r[2]) == 1 and not r[3] and level[v] > 0x6000:
+		cycles *= 4
+	if int(r[2]) == 1 and r[3]:
+		st = (st * level[v]) >> 15
+	wait[v] = cycles
+	pend[v] = st
+
+
+# `n` samples of the voice's envelope, as tools/spu.py takes them one at a
+# time: the attack ends at 0x7fff, the decay at the sustain level ((ADSR1 &
+# 0xf) + 1) * 0x800, the release at 0, where the voice is off. Steps that
+# would come out alike -- the same wait and step, no end of a phase among
+# them -- are taken together, so a long fall costs a few steps, not a sample
+# each; the self-test holds the result to the sample-by-sample reference.
+# @port engine -- psx-spx's envelope, counted in samples (tools/spu.py)
+func _envelope(v: int, n: int) -> void:
+	var sustain := ((regs[v * 8 + 4] & 0xF) + 1) * 0x800
+	while n > 0 and phase[v] != OFF:
+		if wait[v] > n:
+			wait[v] -= n
+			return
+		n -= wait[v]
+		level[v] = clampi(level[v] + pend[v], 0, 0x7FFF)
+		match phase[v]:
+			ATTACK:
+				if level[v] >= 0x7FFF:
+					phase[v] = DECAY
+			DECAY:
+				if level[v] <= sustain:
+					phase[v] = SUSTAIN
+			RELEASE:
+				if level[v] <= 0:
+					phase[v] = OFF
+		if phase[v] == OFF:
+			return
+		_begin(v)
+		var k := _alike(v, sustain)
+		if k > 0:
+			k = mini(k, n / wait[v])
+			level[v] += k * pend[v]
+			n -= k * wait[v]
+
+
+# How many steps after this one would come out the same as it -- the same
+# wait and the same step, the level never at a phase's end or the edges --
+# so they can be taken at once: the levels each would begin at must lie
+# where the wait and step are this one's.
+# @port helper -- the run of envelope steps alike, for _envelope
+func _alike(v: int, sustain: int) -> int:
+	var st := pend[v]
+	if st == 0:
+		return 1 << 30
+	var r := _rate(v)
+	var expo := int(r[2]) == 1
+	var dec: bool = r[3]
+	var lo := 0
+	var hi := 0x7FFF
+	match phase[v]:
+		ATTACK:
+			hi = 0x7FFE
+		DECAY:
+			lo = sustain + 1
+		RELEASE:
+			lo = 1
+	if expo and not dec:
+		if level[v] > 0x6000:
+			lo = maxi(lo, 0x6001)
+		else:
+			hi = mini(hi, 0x6000)
+	if expo and dec:
+		var st0: int = int(r[1]) << maxi(0, 11 - int(r[0]))
+		hi = mini(hi, (-st * 32768) / (-st0))
+		lo = maxi(lo, (-(st + 1) * 32768) / (-st0) + 1)
+	var lv := level[v]
+	if lv < lo or lv > hi:
+		return 0
+	if st > 0:
+		return maxi(0, (hi - lv) / st)
+	return maxi(0, (lv - lo) / (-st))
+
+
+# The envelope alone, for the self-test: voice 0 keyed on with these two
+# words and no sample, keyed off before blank `off` (or never), and ENVX
+# after each blank.
+# @port check -- the envelope against tools/spu.py's, a blank at a time
+func envelope_run(a1: int, a2: int, blanks: int, off: int) -> Array:
+	if regs.is_empty():
+		regs.resize(VOICES * 8)
+		phase.resize(VOICES)
+		level.resize(VOICES)
+		wait.resize(VOICES)
+		pend.resize(VOICES)
+	regs[4] = a1
+	regs[5] = a2
+	phase[0] = ATTACK
+	level[0] = 0
+	_begin(0)
+	var out := []
+	for b in blanks:
+		if b == off and phase[0] != OFF:
+			phase[0] = RELEASE
+			_begin(0)
+		_envelope(0, VBLANK)
+		out.append(level[0])
+	return out

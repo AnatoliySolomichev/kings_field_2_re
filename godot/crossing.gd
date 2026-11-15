@@ -62,6 +62,7 @@ func _ready() -> void:
 			trig = d
 	if KFGame.block.is_empty() or int(KFGame.block[1]) != lv:
 		KFGame.block = own_block(lv, trig)
+	KFAudio.get_audio().level_bank(KFGame.block)
 	if scene_back >= 0:
 		var n := scene_back
 		scene_back = -1

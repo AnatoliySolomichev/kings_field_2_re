@@ -56,10 +56,16 @@ finish, none of them blocking:
   what a bank is once open (FORMATS.md, "The library's voices";
   `tools/libsnd.py`, the library's own byte for byte; `godot/libsnd.gd`).
   Not the noise voice (`sub_8006a910`; no bank has one), a sequence's
-  vibrato and portamento, nor the sequences. What the port lacks is the SPU
-  itself -- the samples played at the pitch, the ADSR envelope (ENVX, which
-  the tick reads back), the loops -- so nothing is heard yet. The port's
-  callers of `sound_play` are not wired
+  vibrato and portamento, nor the sequences. **The chip is in the port**
+  (`godot/spu.gd`, `godot/audio.gd`: the documented ADSR, the samples as a
+  voice plays them, run every vertical blank with libsnd's tick; FORMATS.md,
+  "The chip, as the port plays it"), the system bank in slot 0 and the
+  level's in slot 1 -- not the weapon's, the spells' or the creatures' --
+  and of the callers only the landing (`landing_sound`) is wired; what
+  PCSX-Redux's SPU does differs from the model (a decay at sustain level 15,
+  the linear release's speed), and which is the console's is open. Missing
+  from the chip: the reverb, the noise, the Gaussian interpolation, the main
+  volume. The port's other callers of `sound_play` are not wired
   either: the menus' `ui_sound`, the objects' `object_sound`, the effects'
   and the player's `sound_play_2d`, the creatures' steps. Each level's sound bank and music are its block's bytes 3 and 4,
   `VAB.T`'s pair n + 1 (entries 2n + 2 and 2n + 3) and entry `0x222` + n %

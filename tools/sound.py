@@ -493,13 +493,16 @@ def check(out=sys.stdout):
 
 
 def export(out_dir, n=400, seed=0x50D2):
-    """sound.json -- the 528 records, for godot/sound.gd -- and
+    """sound.json -- the 528 records, for godot/sound.gd, and libsnd's pitch
+    table with what is about it, for godot/audio.gd -- and
     soundcheck.json, for godot/selftest.gd: the model's runs of every routine
     with the world at random (as game_check draws them) and the calls each
     made."""
     import json
+    import libsnd
     with open(os.path.join(out_dir, "sound.json"), "w") as fh:
-        json.dump({"records": [list(r) for r in records()]}, fh, separators=(",", ":"))
+        json.dump({"records": [list(r) for r in records()],
+                   "pitch": libsnd.pitch_table()}, fh, separators=(",", ":"))
     rng = random.Random(seed)
     cases = []
     for _ in range(n):

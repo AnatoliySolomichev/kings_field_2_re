@@ -7137,6 +7137,48 @@ the 192 halfwords before the table and the 64 after as every snapshot holds
 them -- nine bytes of them written by libsnd's start-up, so **borrowed** --
 and the sample sizes after the tone rows, and reads 0 past those.
 
+### The chip, as the port plays it
+
+What the SPU does with its registers is the hardware's, so nothing in the
+game says it; `godot/spu.gd` and `tools/spu.py` take it from the chip's
+documentation (psx-spx, "SPU ADSR Envelope") and **say so**: a key-on starts
+the envelope from 0 in its attack, every `1 << max(0, shift - 11)` samples
+the level moves by `step << max(0, 11 - shift)` -- an exponential rise
+waiting four times as long past 0x6000, an exponential fall stepping by its
+step times the level / 0x8000 -- the attack to 0x7fff, the decay
+(exponential, step -8) to `((ADSR1 & 0xf) + 1) * 0x800`, the sustain as
+ADSR2 says until a key-off, the release to 0. ENVX is the level, and it is
+what libsnd's tick reads back and lets a voice go by. A sample plays from its
+address at `pitch / 0x1000` of 44100 a second and at the block flagged as its
+end loops back if the end repeats, else the voice is silent at once.
+
+`tools/spu.py` runs the envelope a sample at a time; `godot/spu.gd` takes
+steps that come out alike together and the self-test holds it to the
+reference, **160 of 160 envelopes, 11 460 blanks** -- two of this project's
+readings, not the chip. The samples are the disc's (`tools/vab.py --godot`
+decodes each as a voice plays it, to its first end; 92 of the 433 loop as a
+voice plays them, none of pair 0's, the system bank's).
+
+**Against PCSX-Redux's own SPU** (`emu/bp30.lua`, ENVX out of libsnd's voice
+table every blank, over 900 frames of a session played by hand):
+the emulator's envelopes are not this model's. A decay whose sustain level
+is 15 takes no step there (ENVX stays 0x7fff; the model's first step makes it
+0x7ff7, as DuckStation's does), and a linear release of shift 12 (`ADSR2`
+0x5fcc, the level music's) ends in 8 blanks there and 11 here -- the model's
+-8 every two samples. PCSX-Redux's SPU is the P.E.Op.S. one, with its own
+rate tables; which matches the console no recording here can say. The
+samples behind most of the logged voices are not settled by their address
+alone (the bank in each slot is not logged yet), so the sample ends are not
+compared.
+
+What the port does not do that the chip does: Gaussian interpolation (Godot
+resamples linearly), the reverb (the tones' mode & 4, `0x8009f100`), the
+noise, pitch modulation, a loop's filter state on its second pass (the
+sample is decoded once), and the envelope between blanks (Godot's players
+take it at each). The main volume `sub_8001509c` sets at start
+(`sub_80067c10(0x28, 0x28)`, through `0x80067d4c`: 32767 * 0x28 / 0x7f each
+side) is not applied; libspu's use of it is not read.
+
 ### Identifying the loaded level (fallback)
 
 Walkability alone is useless — the levels whose grids carry no solid cells

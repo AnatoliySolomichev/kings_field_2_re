@@ -8,6 +8,8 @@
                                        ask for
     python3 tools/vab.py --wav [DIR]   every sample as a 16-bit WAV, into
                                        out/sound/ unless told otherwise
+    python3 tools/vab.py --godot [DIR] the headers and the samples as voices
+                                       play them, for the port (out/godot/)
 
 **`VAB.T` is 594 entries, and 349 of them are empty.** The rest are 111
 banks, each a pair -- a header, `pBAV`, at the even entry `2k`, and its
@@ -48,8 +50,9 @@ What loads what, off the code:
 shift and every sample's end, every sequence walked to its end, the archive
 checksum (`tools/tsum.py`) on every header and sequence -- the samples carry
 none -- and every sound and music byte of the 33 level blocks the crossings
-carry (`tools/crossing.py`) naming a bank pair or a sequence. Nothing here is
-played yet: the port has no sound (BACKLOG.md §0).
+carry (`tools/crossing.py`) naming a bank pair or a sequence. `--godot`
+writes the headers and the samples as a voice plays them for the port
+(godot/audio.gd, godot/spu.gd); the sequences are not played yet.
 """
 import os
 import struct
@@ -321,10 +324,75 @@ def wav(out_dir, path=VAB):
     return n
 
 
+def voice_decode(vag):
+    """The sample as a voice plays it: decoded by the SPU's five filters up to
+    the first block whose flags have the end (bit 0), and the loop -- with
+    the repeat (bit 1) at that end, from the last block flagged as the loop's
+    start (bit 2) at or before it, which is where the SPU's repeat address
+    stands, else from the first block (the repeat address the voice had: not
+    known here). (pcm, loop_begin or -1). The decoder's state at the loop is
+    the first pass's, not the one coming round again: a few samples' worth."""
+    pcm = []
+    old = older = 0
+    start = 0
+    for k in range(0, len(vag) - 15, 16):
+        flags = vag[k + 1]
+        if flags & 4:
+            start = len(pcm)
+        shift, filt = vag[k] & 15, min(vag[k] >> 4, 4)
+        f0, f1 = FILTERS[filt]
+        for b in vag[k + 2:k + 16]:
+            for nib in (b & 15, b >> 4):
+                x = (nib - 16 if nib & 8 else nib) << 12
+                x >>= shift
+                x += (old * f0 + older * f1 + 32) >> 6
+                x = max(-0x8000, min(0x7FFF, x))
+                pcm.append(x)
+                older, old = old, x
+        if flags & 1:
+            return pcm, (start if flags & 2 else -1)
+    return pcm, -1
+
+
+def godot(out_dir, path=VAB):
+    """For the port (godot/audio.gd), into `out_dir`/sound/: each pair's
+    header as the disc has it (`pairNNN.vh`), its samples as a voice plays
+    them, signed 16-bit one after another (`pairNNN.pcm`), and `pairs.json`
+    -- for each pair, each sample by number from 1 its place and length in
+    the .pcm, its loop's start (or -1) and its size in the SPU's memory, the
+    header's halfword << 3, which open_head lays the addresses out by."""
+    import json
+    d = os.path.join(out_dir, "sound")
+    os.makedirs(d, exist_ok=True)
+    index = {}
+    for k, vh, vb in banks(path):
+        n, sizes = layout(vh)
+        vs = head(vh)["samples"]
+        rows, pcm, at = [], [], 0
+        for j in range(1, vs + 1):
+            sz = sizes[j]
+            p, loop = voice_decode(vb[at:at + sz]) if sz else ([], -1)
+            rows.append([len(pcm), len(p), loop, sz])
+            pcm.extend(p)
+            at += sz
+        with open(os.path.join(d, f"pair{k:03d}.vh"), "wb") as fh:
+            fh.write(vh[:n])
+        with open(os.path.join(d, f"pair{k:03d}.pcm"), "wb") as fh:
+            fh.write(struct.pack(f"<{len(pcm)}h", *pcm))
+        index[k] = {"samples": rows}
+    with open(os.path.join(d, "pairs.json"), "w") as fh:
+        json.dump(index, fh, separators=(",", ":"))
+    return len(index)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a and a[0] == "--check":
         sys.exit(0 if check() else 1)
+    if a and a[0] == "--godot":
+        d = a[1] if len(a) > 1 else os.path.join(ROOT, "out", "godot")
+        print(f"{godot(d)} pairs -> {d}/sound")
+        sys.exit(0)
     if a and a[0] == "--wav":
         d = a[1] if len(a) > 1 else os.path.join(ROOT, "out", "sound")
         print(f"{wav(d)} samples -> {d}")
