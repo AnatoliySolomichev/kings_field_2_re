@@ -6979,6 +6979,17 @@ region's record and `+4` the vab id libsnd gave the bank, -1 for none and
 models' at 0x93..0xb2, which `render_walk` asks for through `sub_800408d0` as
 they come into view.
 
+`equip_weapon` loads slot 2 at every equip (`0x8002bf00`): the weapon's
+byte off the table at `0x80011760` (32 of them, ten not 0xff), pair
+`sound_records[0x60 + byte].slot + 0x2f`. `set_spell_a` and `set_spell_b`
+(`0x8002b928`, `0x8002ba38`) set `0x801b09fc` to 0 or 1, take the spell's
+byte (`spell_table +2`, ten spells have one), the slot of record `0x90 +
+byte`, and unless that slot holds a bank already -- in either region -- load
+pair slot + 0x5e into it at SPU `0x44800` (A) or `0x47800` (B), `vab_load`
+first closing the slot the region held (`0x80015d40`). So a spell set in B
+whose bank A already holds plays from A, until A's next spell takes the
+region. `save_loaded_fixup` calls all three after a load.
+
 ```
 sound_play(sound, left, right, note):
   nothing for 0xff, nor while the effects' volume (0x801b25db) is 0

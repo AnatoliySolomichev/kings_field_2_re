@@ -11,13 +11,19 @@ extends Node
 #   slot 0      pair 0, at boot (init_level_state, 0x800177a4), SPU 0x1000
 #   slot 1      the level's: its block's byte 3 + 1 (level_load, 0x80018b78),
 #               SPU 0x19800
+#   slot 2      the weapon's: sound_records[0x60 + its byte at 0x80011760]'s
+#               slot + 0x2f (equip_weapon, 0x8002bf44), SPU 0x41800
+#   slot 3..    a spell's: sound_records[0x90 + spell_table +2]'s slot, pair
+#               slot + 0x5e (set_spell_a, set_spell_b), into region A
+#               (SPU 0x44800) or B (0x47800) by which; the slot the region
+#               held before closed
 #
 # -- vab_load (0x80015ce0) and vab_load_step's header arm (0x80015908): what
 # the slot held closed, the new bank opened at the slot's address under the
 # first free vab id, which the slot keeps (sound_banks, 0x801b0a2c + 8 slot,
-# +4). The weapon's slot 2, the spells' 3..0x32 and the creatures' and
-# models' from 0x33, which render_walk asks for as they come into view, are
-# not loaded yet; nor are the sequences, the music.
+# +4). The creatures' and the models' from 0x33, which render_walk asks for
+# as they come into view, are not loaded yet; nor are the sequences, the
+# music.
 #
 # @exe game
 
@@ -29,6 +35,9 @@ var lib := KFLibSnd.new()
 var spu: KFSpu = null
 var coll := KFCollision.new()         # the game's sine, root and angle, for sound_play_3d
 var slots := {}                       # slot -> vab id (sound_banks +4)
+var region := [-1, -1]                # the spells' two regions: the slot each holds
+var weapon_sound := PackedByteArray() # 0x80011760
+var spell_sound := PackedByteArray()  # spell_table +2
 var loaded := {}                      # slot -> the pair in it
 var pairs := {}                       # pairs.json: pair -> its samples
 var listener := [0, 0, 0]             # audio_listener_set's 0x801b0a10
@@ -69,6 +78,9 @@ func _init() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string("res://sound.json"))
 		if typeof(d) == TYPE_DICTIONARY and d.has("pitch"):
 			lib.pitch_table = PackedInt32Array(d["pitch"])
+		if typeof(d) == TYPE_DICTIONARY:
+			weapon_sound = PackedByteArray(d.get("weapon_sound", []))
+			spell_sound = PackedByteArray(d.get("spell_sound", []))
 	for lv in 28:
 		if FileAccess.file_exists("res://coll%02d.json" % lv):
 			coll.load_from("res://coll%02d.json" % lv)
@@ -94,8 +106,10 @@ func level_bank(block: Array) -> void:
 # Pair `pair` into `slot`: what the slot held closed, the header opened at
 # the slot's address under the first free vab id, its samples into the chip.
 # @orig game:0x80015908 vab_load_step  status:partial -- the header's arm: the slot's bank closed and the new one opened at its address, vab id -1; the port's load is at once, so not the samples sent in pieces or the 0xfe of a bank on its way
-func load_pair(slot: int, pair: int) -> void:
-	if not BASE.has(slot):
+func load_pair(slot: int, pair: int, base := -1) -> void:
+	if base < 0:
+		base = int(BASE.get(slot, -1))
+	if base < 0:
 		return
 	var old := int(slots.get(slot, -1))
 	if old >= 0:
@@ -105,7 +119,6 @@ func load_pair(slot: int, pair: int) -> void:
 	if not FileAccess.file_exists(path) or not pairs.has(str(pair)):
 		return
 	var vh := FileAccess.get_file_as_bytes(path)
-	var base: int = BASE[slot]
 	var id := lib.open_bank(vh, base)
 	if id < 0:
 		return
@@ -119,6 +132,50 @@ func load_pair(slot: int, pair: int) -> void:
 		var n := int(r[1]) * 2
 		spu.place(at >> 3, pcm.slice(off, off + n), int(r[2]))
 		at += int(r[3])
+
+
+# The weapon's bank, as equip_weapon loads it: its sound byte b (0xff none),
+# pair sound_records[0x60 + b].slot + 0x2f into slot 2 -- every equip in the
+# game; the port keeps the one there when it is the same.
+# @orig game:0x8002bf00 equip_weapon+0x140  status:transcribed -- the byte, the record and vab_load(2, t + 0x2f, 2)
+func weapon_bank(weapon: int) -> void:
+	if weapon < 0 or weapon >= weapon_sound.size():
+		return
+	var b := int(weapon_sound[weapon])
+	if b == 0xFF:
+		return
+	var rec := KFSound.records()
+	if 0x60 + b >= rec.size():
+		return
+	var pair := int(rec[0x60 + b][0]) + 0x2F
+	if int(loaded.get(2, -1)) != pair:
+		load_pair(2, pair)
+
+
+# A spell's bank, as set_spell_a (which 0) and set_spell_b (1) load it: the
+# spell's sound byte b (spell_table +2, 0xff none), the slot of record 0x90 +
+# b, and unless that slot holds a bank already -- in either region -- pair
+# slot + 0x5e into it at the region's address, the slot the region held
+# before closed (vab_load's arm for slots 3..0x32, 0x80015d40).
+# @orig game:0x8002b928 set_spell_a  status:partial -- the bank it loads; the slot and the hand are menu.gd's and player.gd's
+# @orig game:0x8002ba38 set_spell_b  status:partial -- the same, region B; the slot and the thing cleared are menu.gd's
+func spell_bank(which: int, spell: int) -> void:
+	if spell < 0 or spell >= spell_sound.size():
+		return
+	var b := int(spell_sound[spell])
+	if b == 0xFF:
+		return
+	var rec := KFSound.records()
+	var slot := int(rec[0x90 + b][0])
+	if slot < 3 or slot >= 0x33 or int(slots.get(slot, -1)) >= 0:
+		return
+	var held := int(region[which])
+	if held >= 0 and int(slots.get(held, -1)) >= 0:
+		lib.open[int(slots[held])] = 0
+		slots[held] = -1
+		loaded.erase(held)
+	region[which] = slot
+	load_pair(slot, slot + 0x5E, 0x44800 if which == 0 else 0x47800)
 
 
 # What KFSound's routines read: the world as sound_play sees it.

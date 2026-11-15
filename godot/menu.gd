@@ -2324,6 +2324,7 @@ func _step(press: int) -> void:
 				var k := int(chooser["sel"])
 				if state == "magic_prompt":
 					player.spell_a = int(chooser["ids"][k])            # set_spell_a
+					KFAudio.get_audio().spell_bank(0, player.spell_a)   # and its bank
 				else:
 					_set_button(int(chooser["spells"][k]), int(chooser["items"][k]))
 				state = "equip"
@@ -2372,10 +2373,11 @@ func _kept(id: int) -> bool:
 # The BUTTON page's end (0x8001d734): set_spell_b with the row's spell, then
 # set_button_item with its thing -- either clears the other when it puts
 # one, so a spell's row leaves no thing and a thing's no spell.
-# @orig game:0x8002ba38 set_spell_b  status:partial -- the slot and the thing cleared; not the spell's sound bank
+# @orig game:0x8002ba38 set_spell_b  status:partial -- the slot and the thing cleared, and the spell's bank through KFAudio.spell_bank
 # @orig game:0x8002bb5c set_button_item  status:transcribed -- the slot, and the spell cleared with one
 func _set_button(spell: int, item: int) -> void:
 	player.spell_b = spell
+	KFAudio.get_audio().spell_bank(1, spell)
 	if spell != 0xFF:
 		player.item_b = 0xFF
 	player.item_b = item

@@ -59,8 +59,12 @@ finish, none of them blocking:
   vibrato and portamento, nor the sequences. **The chip is in the port**
   (`godot/spu.gd`, `godot/audio.gd`: the documented ADSR, the samples as a
   voice plays them, run every vertical blank with libsnd's tick; FORMATS.md,
-  "The chip, as the port plays it"), the system bank in slot 0 and the
-  level's in slot 1 -- not the weapon's, the spells' or the creatures' --
+  "The chip, as the port plays it"), the system bank in slot 0, the
+  level's in slot 1, the weapon's in slot 2 and the spells' in their two
+  regions as `equip_weapon`, `set_spell_a` and `set_spell_b` load them --
+  not the creatures' or the level models', which `render_walk` asks for as
+  they come into view (`sub_800408d0`, slots from 0x33, four and two
+  regions) --
   and of the callers the landing (`landing_sound`), every effect's
   (`effect_sound` and its kin in `effect_spawn` and `effect_tick`) and the
   menus' noises

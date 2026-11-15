@@ -146,6 +146,27 @@ def records():
     return _REC
 
 
+WEAPON_SOUNDS = 0x80011760      # a byte a weapon, equip_weapon copies it to its frame
+
+
+def weapon_sounds():
+    """The weapons' sound bytes (0x80011760, 32 of them, off GAME.EXE):
+    equip_weapon loads pair sound_records[0x60 + b].slot + 0x2f into slot 2
+    for a byte b not 0xff -- ten weapons have one."""
+    import disasm
+    import mips
+    base, _e, text = disasm.load_text(mips.load("game").path)
+    return list(text[WEAPON_SOUNDS - base:WEAPON_SOUNDS - base + 32])
+
+
+def spell_sounds():
+    """spell_table's +2 for each of the 96 spells (tools/spells.py): b, whose
+    record 0x90 + b names the slot set_spell_a or set_spell_b loads (pair
+    slot + 0x5e), 0xff none -- ten spells have one."""
+    import spells
+    return [r[2] for r in spells.rows()]
+
+
 # --- the model ----------------------------------------------------------------
 
 class World:
@@ -502,7 +523,9 @@ def export(out_dir, n=400, seed=0x50D2):
     import libsnd
     with open(os.path.join(out_dir, "sound.json"), "w") as fh:
         json.dump({"records": [list(r) for r in records()],
-                   "pitch": libsnd.pitch_table()}, fh, separators=(",", ":"))
+                   "pitch": libsnd.pitch_table(),
+                   "weapon_sound": weapon_sounds(), "spell_sound": spell_sounds()},
+                  fh, separators=(",", ":"))
     rng = random.Random(seed)
     cases = []
     for _ in range(n):

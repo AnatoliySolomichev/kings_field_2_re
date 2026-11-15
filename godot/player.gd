@@ -340,6 +340,10 @@ func _ready() -> void:
 		item_b = int(carried[5][2])
 	carried = null
 	recalc_stats()
+	var au := KFAudio.get_audio()       # the hand's banks, as equip_weapon and set_spell_a/b left them
+	au.weapon_bank(weapon_id)
+	au.spell_bank(0, spell_a)
+	au.spell_bank(1, spell_b)
 	if respawn is Array:
 		flying = false              # back on foot after a death
 		if respawn.size() == 4:     # the crystal's spot (0x80031d60)
@@ -394,7 +398,7 @@ func _arrive(d: Dictionary) -> void:
 # stats; and the magic meter is game_main's block_zero of the player block,
 # which nothing restores.
 # @orig game:0x8005ffd0 save_restore  status:partial -- the player's fields the port keeps; the curse and the timers (0x801b255e..0x801b2578), 0x801b2522, 0x801b250a..0x801b2512, 0x801b2514, 0x801b24f1, the panel's bytes and the minutes are read and not used
-# @orig game:0x80028f90 save_loaded_fixup  status:partial -- the clearing (sub_80028e9c), equip_weapon and the stats; not equip_armour(0xff, 0xff), the three bonus timers' effects respawned (effect_spawn), set_spell_a/b's resources or the control scheme
+# @orig game:0x80028f90 save_loaded_fixup  status:partial -- the clearing (sub_80028e9c), equip_weapon and the stats; not equip_armour(0xff, 0xff), the three bonus timers' effects respawned (effect_spawn) or the control scheme; set_spell_a/b's banks through KFAudio.spell_bank
 func take_save(f: Dictionary) -> void:
 	flying = false
 	gx = KFCard.num(f, "x", true)
@@ -450,6 +454,8 @@ func take_save(f: Dictionary) -> void:
 	practice = KFCard.halves(f, "b250a")
 	guard = 0
 	equip_weapon(KFCard.num(f, "weapon"))       # the meter 0, the pause, the stats
+	KFAudio.get_audio().spell_bank(0, spell_a)  # set_spell_a's and set_spell_b's banks
+	KFAudio.get_audio().spell_bank(1, spell_b)
 	rotation.y = float(facing) * TAU / 4096.0
 	_to_godot()
 	KFInfo.note("save: level %d at (%d, %d, %d), facing 0x%x; %d exp, %d gold" % [
@@ -486,9 +492,10 @@ func _take_recalc(r: Dictionary) -> void:
 # equip_weapon (0x8002bdc0), from the equipment screen: the weapon in the
 # slot, its meter emptied and the swing's pause 0xa, its clock -1, and the
 # stats again. The model it installs held.gd finds by the id.
-# @orig game:0x8002bdc0 equip_weapon  status:partial -- the slot, the meter, the pause, the clock, the swords' spells story flags 39 and 45 unlock, and the stats; not the sound it plays
+# @orig game:0x8002bdc0 equip_weapon  status:partial -- the slot, the meter, the pause, the clock, the swords' spells story flags 39 and 45 unlock, the stats and the weapon's sound bank (KFAudio.weapon_bank); not the model it installs, which held.gd finds by the id
 func equip_weapon(id: int) -> void:
 	weapon_id = id
+	KFAudio.get_audio().weapon_bank(id)
 	wstate["pause"] = 0xA
 	wstate["meter"] = 0
 	wstate["strength"] = 0
