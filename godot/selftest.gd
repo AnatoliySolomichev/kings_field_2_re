@@ -344,6 +344,9 @@ func _init() -> void:
 	if not _sounds():
 		quit(1)
 		return
+	if not _libsnd():
+		quit(1)
+		return
 	if not _carry():
 		quit(1)
 		return
@@ -2379,6 +2382,94 @@ func _sounds() -> bool:
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0
+
+
+# libsnd's voices, libsnd.gd against tools/libsnd.py (whose model the library's
+# own SsUtKeyOn and voice tick hold byte for byte): key-ons and ticks over
+# every snapshot's banks, the library's state after each and what went to the SPU.
+func _libsnd() -> bool:
+	if not FileAccess.file_exists("res://libsndcheck.json"):
+		print("libsnd: no cases to check against")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://libsndcheck.json"))
+	var pitch := PackedInt32Array(_ints(d["pitch"]))
+	var n := 0
+	var bad := 0
+	var keyed := 0
+	var first := ""
+	for c in d["cases"]:
+		var l := KFLibSnd.new()
+		l.pitch_table = pitch
+		var bk: Dictionary = d["snaps"][c["snap"]]
+		for k in bk:
+			var b: Dictionary = bk[k]
+			var hdr: PackedByteArray = String(b["hdr"]).hex_decode()
+			l.banks[int(k)] = {"limit": 0x80, "hdr": hdr,
+				"prog": String(b["prog"]).hex_decode(), "tone": String(b["tone"]).hex_decode()}
+			l.open[int(k)] = 1
+		_libsnd_load(l, c["before"])
+		var a: Array = _ints(c["args"])
+		var ret := 0
+		if String(c["call"]) == "key_on":
+			ret = l.key_on(a[0], a[1], a[2], a[3], a[4], a[5], a[6])
+		else:
+			l.voice_tick(a)
+		var got := _libsnd_state(l)
+		var want := _libsnd_state_of(c["after"])
+		n += 1
+		if ret >= 0 and String(c["call"]) == "key_on":
+			keyed += 1
+		var spu_want: Array = _ints(c["spu"])
+		if ret != int(c["ret"]) or str(got) != str(want) or str(l.spu) != str(spu_want):
+			bad += 1
+			if first == "":
+				var which := ""
+				for key in want:
+					if str(got[key]) != str(want[key]):
+						which += " " + key
+				first = "%s%s in %s: godot %d python %d, differ:%s, spu %s / %s" % [c["call"],
+					str(a.slice(0, 7)), c["snap"], ret, int(c["ret"]), which,
+					str(l.spu.slice(0, 4)), str(spu_want.slice(0, 4))]
+	print("libsnd: %d of %d key-ons and ticks leave the library's state as tools/libsnd.py does (whose model the library's own holds byte for byte), %d keyed on" % [
+		n - bad, n, keyed])
+	if bad > 0:
+		print("  first difference: " + first)
+	return bad == 0
+
+
+# @port check -- a case's state into a KFLibSnd
+func _libsnd_load(l: KFLibSnd, st: Dictionary) -> void:
+	l.voice = String(st["voice"]).hex_decode()
+	l.regs = String(st["regs"]).hex_decode()
+	l.dirty = String(st["dirty"]).hex_decode()
+	l.masks = PackedInt64Array(_ints(st["masks"]))
+	l.mask_at = int(st["mask_at"])
+	l.cur = String(st["cur"]).hex_decode()
+	l.kon = _ints(st["kon"])
+	l.koff = _ints(st["koff"])
+	l.rev = _ints(st["rev"])
+	l.busy = int(st["busy"])
+	l.mono = int(st["mono"])
+	l.adsr2_add = int(st["adsr2_add"])
+	l.progs_max = int(st["progs_max"])
+	l.in_use = int(st["in_use"])
+	l.hold = int(st["hold"])
+
+
+# @port check -- a KFLibSnd's state as the cases keep it
+func _libsnd_state(l: KFLibSnd) -> Dictionary:
+	return {"voice": l.voice.hex_encode(), "regs": l.regs.hex_encode(),
+		"dirty": l.dirty.hex_encode(), "masks": Array(l.masks), "mask_at": l.mask_at,
+		"cur": l.cur.hex_encode(), "kon": l.kon, "koff": l.koff, "rev": l.rev,
+		"busy": l.busy}
+
+
+# @port check -- a case's state as _libsnd_state gives it
+func _libsnd_state_of(st: Dictionary) -> Dictionary:
+	return {"voice": st["voice"], "regs": st["regs"], "dirty": st["dirty"],
+		"masks": _ints(st["masks"]), "mask_at": int(st["mask_at"]), "cur": st["cur"],
+		"kon": _ints(st["kon"]), "koff": _ints(st["koff"]), "rev": _ints(st["rev"]),
+		"busy": int(st["busy"])}
 
 
 # A crossing's carry_over and the next world's _arrive, player.gd against

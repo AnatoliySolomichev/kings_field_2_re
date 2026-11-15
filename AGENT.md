@@ -455,6 +455,10 @@ and held_item_tick's second swing; the bows' draws     draws 1688 of 1688
 the sound calls, against the game's own sound_play,   1260 of 1260 runs, every
 sound_play_3d and the rest (tools/sound.py)            call to the library in order;
                                                        the records 21 of 21
+libsnd's voices, against the library's own SsUtKeyOn  1260 of 1260 runs byte for
+and its tick (tools/libsnd.py)                         byte, 1260 of 1260 ticks with
+                                                       every write to the SPU; 102
+                                                       of 102 open banks
 the sound archive, against the disc (tools/vab.py)    111 of 111 banks, 445 of
                                                        445 tones, 433 of 433
                                                        samples, 23 of 23
@@ -481,7 +485,7 @@ the video memory, against every snapshot               2 994 944 of 2 998 544;
                                                        object pages 779 760 of
                                                        782 320 (the rest: the
                                                        water's scroll offset)
-the pseudocode, against the instructions it is read    126 768 of 126 768 block runs
+the pseudocode, against the instructions it is read    129 762 of 129 762 block runs
 from (tools/pseudo.py --check)                         over the four executables,
                                                        three ways of folding
 ```
@@ -506,7 +510,7 @@ effects 1494 of 1494 runs, 27656 of 27656 frames · aims 300 of 300 · volleys 2
 the run 150129 of 150129 frames
 player_take_hit 300 of 300 · the status 40 of 40 runs, 6312 of 6312 frames
 casting 1200 of 1200 · what is worn 210 of 210 · props 9 of 9 heights, 40 of 40 runs · the attacking arms 240 of 240 · creature hits 400 of 400
-use_item 624 of 624 · conversation hooks 360 of 360 · entry 5 168 of 168 · triggers 200 of 200 · give and take 224 of 224 · entry 1 120 of 120 · level_overlay_tick 48 of 48 · entry 19 208 of 208 · the scenes 448 of 448 · levers 754 of 754 · traps 5700 of 5700 · warps 628 of 628 · teleports 72 of 72 · the lake 168 of 168 · barrels 140 of 140 · fountains 60 of 60, 4 of 4 ramps · the ending 31 of 31 · warp_to 55 of 55 · seals 975 of 975 · fades 117 of 117 · sounds 400 of 400
+use_item 624 of 624 · conversation hooks 360 of 360 · entry 5 168 of 168 · triggers 200 of 200 · give and take 224 of 224 · entry 1 120 of 120 · level_overlay_tick 48 of 48 · entry 19 208 of 208 · the scenes 448 of 448 · levers 754 of 754 · traps 5700 of 5700 · warps 628 of 628 · teleports 72 of 72 · the lake 168 of 168 · barrels 140 of 140 · fountains 60 of 60, 4 of 4 ramps · the ending 31 of 31 · warp_to 55 of 55 · seals 975 of 975 · fades 117 of 117 · sounds 400 of 400 · libsnd 252 of 252
 carry-over 61 of 61 fields and the place
 ```
 

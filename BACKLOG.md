@@ -50,8 +50,16 @@ finish, none of them blocking:
   game's own part is read and in the port: `sound_play` and its callers, the
   record table and the banks' slots (FORMATS.md, "The sounds played";
   `tools/sound.py`, 1260 of 1260 runs of the game's own; `godot/sound.gd`),
-  as far as the call to libsnd's `SsUtKeyOn` -- which nothing in the port
-  answers yet, so nothing is heard. The port's callers of it are not wired
+  and libsnd's part as far as the SPU's registers: `SsUtKeyOn`'s voice,
+  pitch, volumes, envelope words and sample, the tick that hands them over
+  every vertical blank and lets a voice go after fifteen silent ones, and
+  what a bank is once open (FORMATS.md, "The library's voices";
+  `tools/libsnd.py`, the library's own byte for byte; `godot/libsnd.gd`).
+  Not the noise voice (`sub_8006a910`; no bank has one), a sequence's
+  vibrato and portamento, nor the sequences. What the port lacks is the SPU
+  itself -- the samples played at the pitch, the ADSR envelope (ENVX, which
+  the tick reads back), the loops -- so nothing is heard yet. The port's
+  callers of `sound_play` are not wired
   either: the menus' `ui_sound`, the objects' `object_sound`, the effects'
   and the player's `sound_play_2d`, the creatures' steps. Each level's sound bank and music are its block's bytes 3 and 4,
   `VAB.T`'s pair n + 1 (entries 2n + 2 and 2n + 3) and entry `0x222` + n %

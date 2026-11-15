@@ -1,0 +1,467 @@
+class_name KFLibSnd
+extends RefCounted
+# libsnd's voices as GAME.EXE links them: what SsUtKeyOn writes for the SPU,
+# and the tick that hands it over every vertical blank.
+#
+# The Sony library, which the port's share leaves out of its count; but its
+# numbers are the sound -- which voice, its pitch, both volumes, its envelope
+# and its sample -- so it is here as it is in the game, on the same bytes:
+# tools/libsnd.py is the same in Python, held to the library's own code over
+# every snapshot byte for byte, and the self-test holds this to it.
+#
+#   voice  24 x 52 bytes, 0x8009e9dc: +0 the sample, +2 its age, +4 the pitch,
+#          +6 the envelope as last read (0x7fff at a key-on), +0xc the note,
+#          +0xe 0x21 (SsUtKeyOn's; a sequence's channel otherwise), +0x10 the
+#          program's index, +0x12 the program, +0x14 the tone, +0x16 the vab,
+#          +0x18 the priority, +0x1b 0 off, 1 on, 2 noise
+#   regs   24 x 16 bytes, 0x8009e844: the voice's registers as they will go
+#          to the SPU -- +0 +2 the volumes, +4 the pitch, +6 the sample's
+#          address / 8, +8 +0xa the ADSR
+#   dirty  0x8009e9c4: which changed -- 1 the volumes, 4 the pitch, 8 the
+#          address, 0x10 the ADSR
+#   masks  0x8009eec4: sixteen words, the voices silent at each of the last
+#          sixteen ticks; mask_at (0x8009eebc) this tick's
+#   cur    0x801b569c: the call's own record, 32 bytes
+#
+# A bank is what vab_open_head (SsVabOpenHeadSticky) leaves in place:
+# {"limit", "hdr" (0x20 bytes), "prog" (16 * limit), "tone"}, by vab id.
+#
+# @exe game
+
+const VOICES := 24
+const STRIDE := 52
+const MARK := 0x21
+
+var voice := PackedByteArray()
+var regs := PackedByteArray()
+var dirty := PackedByteArray()
+var masks := PackedInt64Array()
+var cur := PackedByteArray()
+var mask_at := 0
+var hold := 0                        # 0x801ba97c: set, no voice is let go
+var in_use := VOICES                 # 0x801b2684
+var busy := 0                        # 0x80185d68
+var mono := 0                        # 0x8014f15c
+var adsr2_add := 0                   # 0x800c8904
+var progs_max := 0x80                # 0x80185d70
+var kon := [0, 0]                    # 0x8009f0f0, 0x8009f0f8
+var koff := [0, 0]                   # 0x801e82f8, 0x801e8300
+var rev := [0, 0]                    # 0x8009f100, 0x8009f108
+var open := PackedByteArray()        # 0x801b56bc: 1 open
+var banks: Array = []                # by vab id
+var bank := -1                       # the one SsUtKeyOn selected (0x80185d90/7c/98)
+# 0x8008363c, 12 x 16 halfwords, with the 192 before it and the 64 after
+# that a note far below a tone's centre or a fine tune past an octave of
+# steps reads (tools/libsnd.py pitch_table: nine of those bytes borrowed from
+# the snapshots, where libsnd's start-up writes them)
+var pitch_table := PackedInt32Array()
+const PITCH_BEFORE := 192
+var spu: Array = []                  # what goes to the SPU: [offset from 0x1f801c00, value]
+
+
+# @orig game:0x8006bf1c sub_8006bf1c  status:partial -- the voice table's defaults, every voice off; not the SPU's own registers it clears, the banks' flags or the sequences
+func _init() -> void:
+	voice.resize(VOICES * STRIDE)
+	regs.resize(VOICES * 16)
+	dirty.resize(VOICES)
+	masks.resize(16)
+	cur.resize(0x20)
+	open.resize(16)
+	banks.resize(16)
+	for v in VOICES:
+		_w16(v, 0x2, 0x18)
+		_w16(v, 0x0, 0xFF)
+		_w16(v, 0xE, -1)
+		_w16(v, 0x14, 0xFF)
+		voice[v * STRIDE + 0xA] = 0x40
+
+
+# @port helper -- a voice's halfword
+func _u16(v: int, o: int) -> int:
+	return voice.decode_u16(v * STRIDE + o)
+
+
+# @port helper -- a voice's halfword, signed
+func _h16(v: int, o: int) -> int:
+	return voice.decode_s16(v * STRIDE + o)
+
+
+# @port helper -- a voice's halfword written
+func _w16(v: int, o: int, x: int) -> void:
+	voice.encode_u16(v * STRIDE + o, x & 0xFFFF)
+
+
+# @port helper -- a halfword's sign
+static func s16(x: int) -> int:
+	x &= 0xFFFF
+	return x - 0x10000 if x & 0x8000 else x
+
+
+# @port helper -- a word's sign
+static func s32(x: int) -> int:
+	x &= 0xFFFFFFFF
+	return x - 0x100000000 if x & 0x80000000 else x
+
+
+# @port helper -- the MIPS div, toward zero
+static func tdiv(a: int, b: int) -> int:
+	var q := absi(a) / absi(b)
+	return -q if (a < 0) != (b < 0) else q
+
+
+# @port helper -- the call's record: a byte at 0x801b569c + o
+func _c(o: int) -> int:
+	return cur[o]
+
+
+# @orig game:0x80068fdc sub_80068fdc  status:partial -- the header left in place as the library leaves it, at the SPU address the caller gives (vab_open_head's sticky form); not SpuMalloc, the id the caller names or the open count; tools/libsnd.py open_head, which 102 of 102 banks open in the snapshots hold byte for byte
+static func open_head(vh: PackedByteArray, base: int) -> Dictionary:
+	if vh.size() < 0x20 or (vh.decode_u32(0) >> 8) != 0x564142:
+		return {}
+	var ver := vh.decode_u32(4)
+	var limit := 0x80 if (vh[0] == 0x70 and ver >= 5) else 0x40
+	var ps := vh.decode_u16(0x12)
+	if limit < ps:
+		return {}
+	var prog := vh.slice(0x20, 0x20 + 16 * limit)
+	var k := 0
+	for i in limit:
+		prog.encode_u32(16 * i + 8, k)
+		if prog[16 * i] != 0:
+			k += 1
+	var tones_at := 0x20 + 16 * limit
+	var tone := vh.slice(tones_at, tones_at + 512 * ps)
+	var vs := vh[0x16]
+	var sizes_at := tones_at + 512 * ps
+	var total := 0
+	for j in vs + 1:
+		total += vh.decode_u16(sizes_at + 2 * j) << (2 if ver < 5 else 3)
+		prog.encode_u16(16 * (j >> 1) + (0xE if j & 1 else 0xC), ((base + total) >> 3) & 0xFFFF)
+	return {"limit": limit, "hdr": vh.slice(0, 0x20), "prog": prog, "tone": tone}
+
+
+# The first vab id not open, the bank into it, open; -1 when all sixteen are.
+# @port engine -- vab_open_head's id taken as sub_80068fdc takes one for -1 (the first free), and the bank open at once: the port has no body to send
+func open_bank(vh: PackedByteArray, base: int) -> int:
+	for id in 16:
+		if open[id] == 0:
+			var b := open_head(vh, base)
+			if b.is_empty():
+				return -1
+			banks[id] = b
+			open[id] = 1
+			progs_max = int(b["limit"])
+			return id
+	return -1
+
+
+# @orig game:0x8006ee9c sub_8006ee9c  status:verified -- through tools/libsnd.py, 1260 of 1260 runs of the library's own SsUtKeyOn
+func _select(vab: int, prog: int) -> bool:
+	if (vab & 0xFFFF) >= 0x10:
+		return false
+	var a0 := s16(vab)
+	if open[a0] != 1:
+		return false
+	var a1 := s16(prog)
+	if not a1 < progs_max:
+		return false
+	cur[0x1] = vab & 0xFF
+	cur[0x6] = prog & 0xFF
+	bank = a0
+	cur[0x7] = _p8((a1 << 4) + 8)
+	return true
+
+
+# @port helper -- a byte of the selected bank's program rows, 0 outside them
+func _p8(at: int) -> int:
+	var pr: PackedByteArray = banks[bank]["prog"]
+	return pr[at] if at >= 0 and at < pr.size() else 0
+
+
+# @port helper -- the tone's 32 bytes' offset in the bank's tone rows
+func _tone_at() -> int:
+	return (cur[0xC] + (cur[0x7] << 4)) << 5
+
+
+# @port helper -- a byte of the selected tone
+func _t8(o: int) -> int:
+	var t: PackedByteArray = banks[bank]["tone"]
+	var at := _tone_at() + o
+	return t[at] if at < t.size() else 0
+
+
+# @port helper -- a halfword of the selected tone
+func _t16(o: int) -> int:
+	var t: PackedByteArray = banks[bank]["tone"]
+	var at := _tone_at() + o
+	return t.decode_u16(at) if at + 1 < t.size() else 0
+
+
+# @orig game:0x80069dbc sub_80069dbc  status:verified -- through tools/libsnd.py, 1260 of 1260 runs of the library's own SsUtKeyOn, all voices busy and their ties among them
+func _alloc() -> int:
+	var n := in_use
+	var s0 := 0x63
+	var t1 := 0x63
+	var t2 := 0
+	var t3 := 0xFFFF
+	var t0 := 0
+	var t4 := cur[0xF]
+	var a3 := 0
+	while a3 < n:
+		if voice[a3 * STRIDE + 0x1B] == 0 and _u16(a3, 6) == 0:
+			s0 = a3
+			break
+		var a2 := _h16(a3, 0x18)
+		var a0 := t4 & 0xFFFF
+		if a2 < a0:
+			t4 = a2
+			t3 = _u16(a3, 6)
+			t0 = _u16(a3, 2)
+			t1 = a3
+			t2 = 1
+		elif a2 == a0:
+			a0 = t3 & 0xFFFF
+			var a1 := _u16(a3, 6)
+			t2 += 1
+			if a1 < a0:
+				t3 = a1
+				t0 = _u16(a3, 2)
+				t1 = a3
+			elif a1 == a0:
+				var age := _h16(a3, 2)
+				if s32(t0) < age:
+					t0 = age
+					t1 = a3
+		a3 += 1
+	if (s0 & 0xFF) == 0x63:
+		s0 = t1
+		if (t2 & 0xFF) == 0:
+			s0 = in_use
+	if not (s0 & 0xFF) < in_use:
+		return s0 & 0xFF
+	for v in in_use:
+		_w16(v, 2, _u16(v, 2) + 1)
+	var k := s0 & 0xFF
+	_w16(k, 2, 0)
+	_w16(k, 0x18, cur[0xF])
+	if voice[k * STRIDE + 0x1B] == 2:
+		_noise_off()
+	return k
+
+
+# The noise turned off on every voice, 0x8006ed70(0, 0xffffff): the SPU's
+# noise-on registers, which the port does not keep, written 0.
+# @orig game:0x8006ed70 sub_8006ed70  status:verified -- through tools/libsnd.py, with every write to the SPU
+func _noise_off() -> void:
+	spu.append([0x194, 0])
+	spu.append([0x196, 0])
+
+
+# @orig game:0x8006a6d8 sub_8006a6d8  status:verified -- through tools/libsnd.py, 1260 of 1260 runs of the library's own SsUtKeyOn
+func _setup() -> void:
+	var v := s16(cur.decode_u16(0x1A))
+	cur.encode_u16(0x1C, (v << 3) & 0xFFFF)
+	cur.encode_u16(0x1E, cur[0xC] + (cur[0x7] << 4))
+	_w16(v, 6, 0x7FFF)
+	for i in 16:
+		masks[i] = masks[i] & ~(1 << (v & 31)) & 0xFFFFFFFF
+	var vag := cur.decode_u16(0x18)
+	var k := tdiv(s16(vag) - 1, 2)
+	var pr: PackedByteArray = banks[bank]["prog"]
+	var at := (k << 4) + (0xC if vag & 1 else 0xE)
+	regs.encode_u16(16 * v + 6, pr.decode_u16(at) if at >= 0 and at + 1 < pr.size() else 0)
+	dirty[v] |= 8
+	regs.encode_u16(16 * v + 8, _t16(0x10))
+	regs.encode_u16(16 * v + 0xA, (_t16(0x12) + adsr2_add) & 0xFFFF)
+	dirty[v] |= 0x30
+
+
+# @orig game:0x8006b0a8 sub_8006b0a8  status:verified -- through tools/libsnd.py, 1260 of 1260 runs of the library's own SsUtKeyOn, the fine tune past an octave of steps among them
+func note_pitch(note: int, fine: int) -> int:
+	var f := (fine & 0xFFFF) + _t8(5)
+	var o := f >> 3
+	var carry := 0
+	if not o < 0x10:
+		carry = 1
+		o -= 0x10
+	var n := s16(carry + (note + 0x3C - _t8(4)))
+	var q := tdiv(n, 12)
+	var r := n - q * 12
+	var idx := (r << 4) + s16(o) + PITCH_BEFORE
+	var p := pitch_table[idx] if idx >= 0 and idx < pitch_table.size() else 0
+	var sh := s16(q - 5)
+	if sh > 0:
+		p = (p << sh) & 0xFFFFFFFF
+	elif sh < 0:
+		p = (p & 0xFFFF) >> (-sh)
+	return p & 0xFFFF
+
+
+# @port helper -- one of sub_8006a060's three pans: below 0x40 the right scaled, else the left
+static func _pan(pan: int, a1: int, a2: int, a3: int, first: bool) -> Array:
+	if pan < 0x40:
+		a2 = ((a2 * pan) & 0xFFFFFFFF) / 0x3F
+		if first:
+			a1 = a3
+	else:
+		a1 = (((a3 if first else a1) * (0x7F - pan)) & 0xFFFFFFFF) / 0x3F
+	return [a1, a2]
+
+
+# @orig game:0x8006a060 sub_8006a060  status:partial -- SsUtKeyOn's arm (the mark 0x21): not a sequence's own two volumes, which the port has no sequence to give; through tools/libsnd.py, 1260 of 1260 runs of the library's own SsUtKeyOn
+func _volume(pitch: int) -> void:
+	var mv: int = banks[bank]["hdr"][0x18]
+	var v0 := s32(cur[4] * ((mv << 14) - mv))
+	var a3 := tdiv(v0, 0x3F01) & 0xFFFFFFFF
+	var x := (a3 * cur[0xA]) & 0xFFFFFFFF
+	x = (x * cur[0xD]) & 0xFFFFFFFF
+	var a2 := x / 0x3F01
+	a3 = a2
+	var p := _pan(cur[0xE], 0, a2, a3, true)
+	p = _pan(cur[0xB], p[0], p[1], 0, false)
+	p = _pan(cur[0x5], p[0], p[1], 0, false)
+	var a1: int = p[0]
+	a2 = p[1]
+	if mono == 1:
+		if a1 < a2:
+			a1 = a2
+		else:
+			a2 = a1
+	var v := s16(cur.decode_u16(0x1A))
+	regs.encode_u16(16 * v + 4, pitch)
+	regs.encode_u16(16 * v + 0, (((a1 * a1) & 0xFFFFFFFF) / 0x3FFF) & 0xFFFF)
+	regs.encode_u16(16 * v + 2, (((a2 * a2) & 0xFFFFFFFF) / 0x3FFF) & 0xFFFF)
+	dirty[v] |= 7
+	_w16(v, 4, pitch)
+	voice[v * STRIDE + 0x1B] = 1
+	var lo := (1 << v) if v < 0x10 else 0
+	var hi := 0 if v < 0x10 else (1 << (v - 0x10))
+	if cur[0x14] & 4:
+		rev[0] = (rev[0] | lo) & 0xFFFF
+		rev[1] = (rev[1] | hi) & 0xFFFF
+	else:
+		rev[0] = rev[0] & ~lo & 0xFFFF
+		rev[1] = rev[1] & ~hi & 0xFFFF
+	kon[0] = (kon[0] | lo) & 0xFFFF
+	kon[1] = (kon[1] | hi) & 0xFFFF
+	koff[0] = koff[0] & ~kon[0] & 0xFFFF
+	koff[1] = koff[1] & ~kon[1] & 0xFFFF
+
+
+# The voice, or -1.
+# @orig game:0x8006dce8 SsUtKeyOn  status:partial -- every arm but a sample of 0xff, the noise (sub_8006a910, not read; no bank on the disc has one); tools/libsnd.py, which 1260 of 1260 runs of the library's own hold byte for byte; the self-test this to it
+func key_on(vab: int, prog: int, tone: int, note: int, fine: int, left: int, right: int) -> int:
+	if busy == 1:
+		return -1
+	busy = 1
+	if not _select(s16(vab), s16(prog)):
+		busy = 0
+		return -1
+	cur.encode_u16(0x16, MARK)
+	cur[0x2] = note & 0xFF
+	cur[0x3] = fine & 0xFF
+	cur[0xC] = tone & 0xFF
+	var lv := s16(left)
+	var rv := s16(right)
+	if lv == rv:
+		cur[0x5] = 0x40
+		cur[0x4] = left & 0xFF
+	elif rv < lv:
+		cur[0x4] = left & 0xFF
+		cur[0x5] = tdiv(s32(rv << 6), lv) & 0xFF
+	else:
+		cur[0x4] = right & 0xFF
+		cur[0x5] = (0x7F - tdiv(s32(lv << 6), rv)) & 0xFF
+	var po := s16(prog) << 4
+	cur[0xA] = _p8(po + 1)
+	cur[0xB] = _p8(po + 4)
+	cur[0x0] = _p8(po + 0)
+	cur[0xF] = _t8(0)
+	var vag := _t16(0x16)
+	cur.encode_u16(0x18, vag)
+	cur[0xD] = _t8(2)
+	cur[0xE] = _t8(3)
+	cur[0x10] = _t8(4)
+	cur[0x11] = _t8(5)
+	cur[0x14] = _t8(1)
+	cur[0x12] = _t8(6)
+	cur[0x13] = _t8(7)
+	if s16(vag) == 0:
+		busy = 0
+		return -1
+	var v := _alloc()
+	if v == in_use:
+		busy = 0
+		return -1
+	cur.encode_u16(0x1A, v)
+	_w16(v, 0xE, MARK)
+	_w16(v, 0x16, vab)
+	_w16(v, 0x12, prog)
+	_w16(v, 0x10, cur[0x7])
+	_w16(v, 0, cur.decode_u16(0x18))
+	_w16(v, 0xC, note)
+	voice[v * STRIDE + 0x1B] = 1
+	_w16(v, 2, 0)
+	_w16(v, 0x14, cur[0xC])
+	_setup()
+	if s16(cur.decode_u16(0x18)) == 0xFF:
+		busy = 0
+		return -1                   # the noise, sub_8006a910: not read
+	_volume(note_pitch(s16(note), s16(fine)))
+	busy = 0
+	return v
+
+
+# Every vertical blank: `envx` the 24 voices' envelopes as the SPU has them.
+# What goes to the SPU is appended to `spu`, as [offset from 0x1f801c00, value].
+# @orig game:0x8006c720 sub_8006c720  status:partial -- not a voice's vibrato or portamento (+0x1c, +0x28: 0x8006b5b0, 0x8006bb54), which only a sequence sets and no snapshot has; tools/libsnd.py, which 1260 of 1260 runs of the library's own hold, every write to the SPU in order
+func voice_tick(envx: Array) -> void:
+	var k := (mask_at + 1) & 0xF
+	mask_at = k
+	masks[k] = 0
+	for v in in_use:
+		_w16(v, 6, int(envx[v]))
+		if int(envx[v]) == 0:
+			masks[k] = masks[k] | (1 << v)
+	if hold == 0:
+		var quiet := 0xFFFFFFFF
+		for i in 15:
+			quiet &= masks[i]
+		for v in in_use:
+			if quiet & (1 << v):
+				if voice[v * STRIDE + 0x1B] == 2:
+					_noise_off()
+				voice[v * STRIDE + 0x1B] = 0
+	kon[0] = kon[0] & ~koff[0] & 0xFFFF
+	kon[1] = kon[1] & ~koff[1] & 0xFFFF
+	for v in VOICES:
+		var d := dirty[v]
+		if d & 1:
+			spu.append([16 * v + 0, regs.decode_u16(16 * v + 0)])
+			spu.append([16 * v + 2, regs.decode_u16(16 * v + 2)])
+		if d & 4:
+			spu.append([16 * v + 4, regs.decode_u16(16 * v + 4)])
+		if d & 8:
+			spu.append([16 * v + 6, regs.decode_u16(16 * v + 6)])
+		if d & 0x10:
+			spu.append([16 * v + 8, regs.decode_u16(16 * v + 8)])
+			spu.append([16 * v + 0xA, regs.decode_u16(16 * v + 0xA)])
+		dirty[v] = 0
+	var w := [[0x18C, koff[0]], [0x18E, koff[1]], [0x188, kon[0]], [0x18A, kon[1]],
+		[0x198, rev[0]], [0x19A, rev[1]]]
+	koff = [0, 0]
+	kon = [0, 0]
+	for x in w:
+		spu.append(x)
+
+
+# The whole of libsnd's tick, on our disc every vertical blank: nothing while
+# a key-on is inside, else the voices -- and the sequences, which the port
+# has none of yet.
+# @orig game:0x80071ff0 snd_tick  status:partial -- the busy test and the voices (0x8006c720); not the sequences' arms (0x80072b44 and the rest)
+func tick(envx: Array) -> void:
+	if busy == 1:
+		return
+	busy = 1
+	voice_tick(envx)
+	busy = 0

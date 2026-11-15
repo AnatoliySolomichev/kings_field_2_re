@@ -7048,6 +7048,95 @@ exactly ahead, beside and behind are among them. In the port
 What is not in the port yet is what `SsUtKeyOn` does with those arguments
 -- the voice, its pitch, volume and envelope -- and the playing of it.
 
+### The library's voices: `SsUtKeyOn` and the tick
+
+`sound_play` ends in libsnd's `SsUtKeyOn` (`0x8006dce8`), and what that does
+is the Sony library's -- outside the port's count, but its numbers are the
+sound: which voice, its pitch, both volumes, its envelope and its sample.
+`tools/libsnd.py` reads it off the library's code in GAME.EXE and runs on the
+same bytes the library keeps:
+
+```
+0x8009e9dc + 52 v  the voice table (0x801b2684 voices in use, 24): +0 the
+                   sample, +2 its age, +4 the pitch, +6 the envelope as last
+                   read (0x7fff at a key-on), +0xc the note, +0xe 0x21 for
+                   SsUtKeyOn (a sequence's channel otherwise), +0x10 the
+                   program's index, +0x12 the program, +0x14 the tone, +0x16
+                   the vab, +0x18 the priority, +0x1b 0 off, 1 on, 2 noise
+0x8009e844 + 16 v  the voice's registers as they will go to the SPU: +0 +2
+                   the volumes, +4 the pitch, +6 the sample's address / 8,
+                   +8 +0xa the ADSR; 0x8009e9c4 + v which changed
+0x8009eec4         sixteen words: the voices silent at each of the last
+                   sixteen ticks, 0x8009eebc this tick's
+0x8009f0f0/f8      the voices to key on, 0x801e82f8/8300 off, 0x8009f100/108
+                   the reverb's; 0x801b569c the call's own 32 bytes
+```
+
+**`SsUtKeyOn(vab, program, tone, note, fine, left, right)`**: nothing (-1)
+while another call is inside (`0x80185d68`), for a vab id past 15 or not
+open, a program at or past the bank's limit (0x80), or a tone with no
+sample. The pan and level from the two volumes -- alike: pan 0x40, level
+`left`; the right quieter: pan `(right << 6) / left`, level `left`; else pan
+`0x7f - (left << 6) / right`, level `right`. **The voice** (`sub_80069dbc`):
+the first whose state is off and whose last envelope is 0; else the lowest
+priority below the tone's -- among equals the smallest envelope, then the
+oldest -- and none when no voice's priority is at or below the tone's; every
+voice ages a step, the chosen to 0, its priority the tone's, and a noise
+voice taken over turns the noise off everywhere. **The registers**: the
+sample's address from the program rows (`sub_8006a6d8`; below), the ADSR
+words off the tone (+0x10, +0x12), and
+
+```
+pitch  sub_8006b0a8: f = fine + the tone's shift; o = f >> 3, past 15 o - 16
+       and a carry; n = note + 0x3c - the tone's centre + carry;
+       table[n % 12][o] (0x8008363c, 16 halfwords a semitone) << (n / 12 - 5),
+       or >> below 0 -- C's division, so a note far below the centre reads
+       before the table
+level  sub_8006a060: v = level * 16383 * the bank's volume / 0x3f01, then
+       v * the program's volume * the tone's / 0x3f01, both ears v; three
+       pans, the tone's, the program's and the call's -- below 0x40 the right
+       times pan / 0x3f, else the left times (0x7f - pan) / 0x3f -- mono both
+       the louder; then left = l * l / 0x3fff, right = r * r / 0x3fff
+```
+
+The voice into the key-on mask and out of the key-off one, and into the
+reverb's or out by the tone's mode & 4. A sample of 0xff would be the noise
+(`sub_8006a910`), not read: no bank on the disc has one.
+
+**The tick.** libsnd's tick (`snd_tick`, `0x80071ff0`, named: the word at
+`0x80083628`, handed to `VSyncCallback`; nothing calls it, so the walk
+missed it) runs every vertical blank but while a key-on is inside, and first
+of all `sub_8006c720`: each voice's envelope as the SPU has it (ENVX) into
+its +6, the silent ones into this tick's mask; **a voice silent in all of
+masks 0..14 is let go** (state 0) -- so about fifteen blanks after it went
+quiet, and only then is it the first choice of the next key-on; the key-on
+mask less the key-off; every changed register to the SPU, then the key-off,
+key-on and reverb masks, which are cleared. Then the sequences. A voice's
+vibrato and portamento (+0x1c, +0x28, `0x8006b5b0`, `0x8006bb54`) only a
+sequence sets; no snapshot has one.
+
+**A bank** is what `vab_open_head` (`SsVabOpenHeadSticky`, through
+`sub_80068fdc`) leaves in place: the header, 128 program rows -- each one's
+word at +8 the number of programs with tones before it, the index of its
+sixteen tone rows -- and the tone rows; and sample k's SPU address / 8 at row
+(k - 1) / 2's +0xc (k odd) or +0xe (k even): the address the caller gives
+plus the sizes before it, each the header's halfword << 3. The address is
+the slot's, `vab_load`'s (FORMATS.md, "The sounds played").
+
+**Held to the library** (`tools/libsnd.py --check`): its own `SsUtKeyOn`
+over every snapshot -- the banks each has open, the voices at random, all
+busy and their ties among them -- **1260 of 1260 runs** leave the voice
+table, the registers, the masks and the call's record byte for byte the
+model's, with the SPU's noise register written alike; its own tick, the
+envelopes served at random, **1260 of 1260**, every write to the SPU in
+order; **102 of 102** banks open in the snapshots are `open_head` of the
+disc's pair. In the port `godot/libsnd.gd`, held to the model by the
+self-test (252 of 252 key-ons and ticks). Reading before the pitch table or
+past the tone rows is reading the library's other variables: the port keeps
+the 192 halfwords before the table and the 64 after as every snapshot holds
+them -- nine bytes of them written by libsnd's start-up, so **borrowed** --
+and the sample sizes after the tone rows, and reads 0 past those.
+
 ### Identifying the loaded level (fallback)
 
 Walkability alone is useless — the levels whose grids carry no solid cells

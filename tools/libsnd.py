@@ -1,0 +1,875 @@
+#!/usr/bin/env python3
+"""libsnd's voices as GAME.EXE links them: what SsUtKeyOn writes for the SPU.
+
+    python3 tools/libsnd.py             the model against the library's own code,
+                                        run by run
+    python3 tools/libsnd.py --check     the counts alone
+
+`sound_play` (tools/sound.py) ends in **`SsUtKeyOn(vab, program, tone,
+note, fine, left, right)`** (`0x8006dce8`). This is what that does, read off
+the library's code in GAME.EXE -- the Sony library, which the port's share
+leaves out of its count, but whose numbers are the sound: which voice, its
+pitch, both volumes, its envelope and its sample.
+
+The library keeps its voices in RAM, and the model runs on the same bytes:
+
+```
+0x8009e9dc + 52 v   the voice table, 24 voices (0x801b2684 of them in use):
+                    +0 the sample (the tone's vag), +2 its age, +4 the pitch,
+                    +6 0x7fff at a key-on, +0xc the note, +0xe 0x21 (SsUtKeyOn's
+                    mark; a sequence's channel otherwise), +0x10 the program's
+                    index, +0x12 the program, +0x14 the tone, +0x16 the vab,
+                    +0x18 the priority, +0x1b 0 off, 1 on, 2 noise
+0x8009e844 + 16 v   the voice's registers as they will go to the SPU: +0 and
+                    +2 the volumes, +4 the pitch, +6 the sample's address / 8,
+                    +8 and +0xa the ADSR
+0x8009e9c4 + v      which of them changed: 1 2 4 the volumes and pitch, 8 the
+                    address, 0x10 0x20 the ADSR
+0x8009f0f0/f8       the voices to key on (0..15, 16..23); 0x801e82f8/8300 the
+                    ones to key off, which a key-on clears; 0x8009f100/108 the
+                    reverb's
+0x80185d90/7c/98    the open bank's header, programs and tones (per vab id at
+                    0x800c88c4, 0x800c8728, 0x800c890c; open while 0x801b56bc
+                    + id is 1)
+```
+
+**SsUtKeyOn**: nothing (-1) while another call is inside (`0x80185d68`),
+for a vab id past 15 or not open, or a program at or past `0x80185d70`.
+The pan and the level from the two volumes -- alike: pan 0x40 and the
+level `left`; right the quieter: pan `(right << 6) / left`, level `left`;
+else pan `0x7f - (left << 6) / right`, level `right`. The program's volume
+(+1) and pan (+4); the tone -- `16 * the program's index (+8) + tone` in
+the tone table -- its priority, mode, volume, pan, centre, shift and sample
+(+0, +1, +2, +3, +4, +5, +0x16); no sample, nothing. Then the voice
+(`sub_80069dbc`): the first in use whose state is off and whose +6 is 0,
+else the lowest priority below the tone's -- among equals the smallest +6,
+then the oldest -- and none if no voice's priority is at or below the
+tone's; every voice ages a step, the chosen one to 0, its priority the
+tone's, and a noise voice taken over turns the noise off everywhere
+(`0x8006ed70`, the SPU's 0x1f801d94). Its table entry; the sample's address
+from the program table (vag 2k + 1 at program k's +0xc, 2k + 2 at +0xe, as
+SsVabOpenHead left them) and the ADSR off the tone (+0x10, +0x12 plus
+`0x800c8904`) (`sub_8006a6d8`), the voice's bit out of sixteen masks at
+`0x8009eec4`. Then for a sample of 0xff the noise (`sub_8006a910`), else
+the pitch and the volumes (`sub_8006a060`):
+
+```
+pitch  sub_8006b0a8: f = fine + shift; o = f >> 3, past 15 o - 16 and a
+       carry; n = note + 0x3c - centre + carry;  table[n % 12][o] at
+       0x8008363c (16 halfwords a semitone) << (n / 12 - 5), or >> when
+       below 0
+level  v = level * 16383 * vab master volume / 0x3f01
+       v = v * program volume * tone volume / 0x3f01
+       both v (a sequence would take its own two volumes here; 0x21 skips)
+       then three pans, the tone's, the program's and the call's: below 0x40
+       the right times pan / 0x3f, else the left times (0x7f - pan) / 0x3f
+       mono (0x8014f15c 1): both the louder
+       left, right = l * l / 0x3fff, r * r / 0x3fff
+```
+
+-- written to the voice's registers, its bits 7 set, the pitch into the
+table, the state 1, the voice into the key-on mask and out of the key-off
+one, and into the reverb's or out by the tone's mode & 4.
+
+**How it is held to the game.** `check()` runs the library's own
+`SsUtKeyOn` with `tools/mipsrun.py` over every snapshot -- the banks the
+snapshot has open, every voice's table entry at random -- and all of the
+library's state above must come out byte for byte the model's, the SPU's
+noise register written alike, and the answer.
+"""
+import os
+import random
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+KEY_ON = 0x8006DCE8
+VOICES_IN_USE = 0x801B2684
+BUSY = 0x80185D68
+VOICE = 0x8009E9DC                 # 52 bytes a voice
+STRIDE = 52
+REGS = 0x8009E844                  # 16 bytes a voice
+DIRTY = 0x8009E9C4
+MASKS16 = 0x8009EEC4               # sixteen words
+KON_LO, KON_HI = 0x8009F0F0, 0x8009F0F8
+KOFF_LO, KOFF_HI = 0x801E82F8, 0x801E8300
+REV_LO, REV_HI = 0x8009F100, 0x8009F108
+HDR_OF, PROG_OF, TONE_OF = 0x800C88C4, 0x800C8728, 0x800C890C
+OPEN = 0x801B56BC
+PROGS_MAX = 0x80185D70
+CUR_HDR, CUR_PROG, CUR_TONE = 0x80185D90, 0x80185D7C, 0x80185D98
+ADSR2_ADD = 0x800C8904
+MONO = 0x8014F15C
+PITCH_TABLE = 0x8008363C
+SEQ_TABLE = 0x801E6CF8             # a sequence's record, by its number
+SPU_BASE = 0x80082E28              # the word holding 0x1f801c00
+NOISE_LO, NOISE_HI = 0x1F801D94, 0x1F801D96
+SPUCNT = 0x1F801DAA
+
+# the library's scratch record for the call ("_svm_cur"), 0x801b569c..
+CUR = 0x801B569C
+
+
+def s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def s32(v):
+    v &= 0xFFFFFFFF
+    return v - 0x100000000 if v & 0x80000000 else v
+
+
+def tdiv(a, b):
+    q = abs(a) // abs(b)
+    return q if (a < 0) == (b < 0) else -q
+
+
+def tmod(a, b):
+    return a - tdiv(a, b) * b
+
+
+class Mem:
+    """RAM to read and write, by address: a snapshot's bytes, and the SPU's
+    registers kept apart (`io`, read as 0 as mipsrun has them, every write
+    logged)."""
+
+    def __init__(self, ram):
+        self.ram = bytearray(ram)
+        self.io = []
+
+    def rd(self, a, n):
+        p = a & 0x1FFFFFFF
+        if p >= 0x800000:
+            return 0
+        p &= 0x1FFFFF
+        return int.from_bytes(self.ram[p:p + n], "little")
+
+    def wr(self, a, n, v):
+        p = a & 0x1FFFFFFF
+        if p >= 0x800000:
+            self.io.append((a, n, v & ((1 << (8 * n)) - 1)))
+            return
+        p &= 0x1FFFFF
+        self.ram[p:p + n] = (v & ((1 << (8 * n)) - 1)).to_bytes(n, "little")
+
+    def u8(self, a):
+        return self.rd(a, 1)
+
+    def u16(self, a):
+        return self.rd(a, 2)
+
+    def h16(self, a):
+        return s16(self.rd(a, 2))
+
+    def u32(self, a):
+        return self.rd(a, 4)
+
+
+def _v(voice, off):
+    return VOICE + STRIDE * voice + off
+
+
+def vab_select(m, vab, prog):
+    """0x8006ee9c: the bank's three tables and the program's index; False if
+    the bank is not open or the program past its count."""
+    if (vab & 0xFFFF) >= 0x10:
+        return False
+    a0 = s16(vab)
+    if m.u8(OPEN + a0) != 1:
+        return False
+    a1 = s16(prog)
+    if not a1 < m.h16(PROGS_MAX):
+        return False
+    hdr = m.u32(HDR_OF + 4 * a0)
+    pr = m.u32(PROG_OF + 4 * a0)
+    to = m.u32(TONE_OF + 4 * a0)
+    m.wr(CUR + 0x1, 1, vab)            # 0x801b569d
+    m.wr(CUR + 0x6, 1, prog)           # 0x801b56a2
+    m.wr(CUR_HDR, 4, hdr)
+    m.wr(CUR_PROG, 4, pr)
+    m.wr(CUR_TONE, 4, to)
+    m.wr(CUR + 0x7, 1, m.u8((pr + (a1 << 4) + 8) & 0xFFFFFFFF))   # 0x801b56a3, the index
+    return True
+
+
+def voice_alloc(m):
+    """0x80069dbc: the voice the tone goes to, or the count in use for none."""
+    n = m.u8(VOICES_IN_USE)
+    s0, t1, t2, t3, t0 = 0x63, 0x63, 0, 0xFFFF, 0
+    t4 = m.u8(CUR + 0xF)               # the tone's priority, 0x801b56ab
+    a3 = 0
+    while a3 < n:
+        if m.u8(_v(a3, 0x1B)) == 0 and m.u16(_v(a3, 6)) == 0:
+            s0 = a3
+            break
+        a2 = m.h16(_v(a3, 0x18))
+        a0 = t4 & 0xFFFF
+        if a2 < a0:
+            t4 = a2
+            t3 = m.u16(_v(a3, 6))
+            t0 = m.u16(_v(a3, 2))
+            t1 = a3
+            t2 = 1
+        elif a2 == a0:
+            a0 = t3 & 0xFFFF
+            a1 = m.u16(_v(a3, 6))
+            t2 = (t2 + 1) & 0xFFFFFFFF
+            if a1 < a0:
+                t3 = a1
+                t0 = m.u16(_v(a3, 2))
+                t1 = a3
+            elif a1 == a0:
+                v = m.h16(_v(a3, 2))
+                if s32(t0) < v:
+                    t0 = v
+                    t1 = a3
+        a3 += 1
+    if (s0 & 0xFF) == 0x63:
+        s0 = t1
+        if (t2 & 0xFF) == 0:
+            s0 = m.u8(VOICES_IN_USE)
+    n = m.u8(VOICES_IN_USE)
+    if not (s0 & 0xFF) < n:
+        return s0 & 0xFF
+    for v in range(n):
+        m.wr(_v(v, 2), 2, m.u16(_v(v, 2)) + 1)
+    k = s0 & 0xFF
+    m.wr(_v(k, 2), 2, 0)
+    m.wr(_v(k, 0x18), 2, m.u8(CUR + 0xF))
+    if m.u8(_v(k, 0x1B)) == 2:
+        noise_off(m, 0xFFFFFF)
+    return k
+
+
+def noise_off(m, mask):
+    """0x8006ed70(0, mask) through 0x8006ede8: the SPU's noise-on registers
+    with `mask` taken out -- read as 0 here, as mipsrun has them."""
+    base = m.u32(SPU_BASE)
+    lo_at, hi_at = base + 0xCA * 2, base + 0xCB * 2
+    lo = m.u16(lo_at)
+    m.wr(lo_at, 2, lo & ~mask)
+    hi = m.u16(hi_at)
+    m.wr(hi_at, 2, hi & ~((mask >> 16) & 0xFF))
+
+
+def _tone(m):
+    return (m.u32(CUR_TONE) + ((m.u8(CUR + 0xC) + (m.u8(CUR + 0x7) << 4)) << 5)) & 0xFFFFFFFF
+
+
+def voice_setup(m):
+    """0x8006a6d8: the sample's address and the ADSR into the voice's
+    registers, +6 0x7fff, the voice out of the sixteen masks."""
+    v = m.h16(CUR + 0x1A)              # 0x801b56b6
+    m.wr(CUR + 0x1C, 2, v << 3)        # 0x801b56b8
+    m.wr(CUR + 0x1E, 2, m.u8(CUR + 0xC) + (m.u8(CUR + 0x7) << 4))   # 0x801b56ba
+    m.wr(_v(v, 6), 2, 0x7FFF)
+    for i in range(16):
+        a = MASKS16 + 4 * i
+        m.wr(a, 4, m.u32(a) & ~(1 << (m.h16(CUR + 0x1A) & 31)))
+    vag = m.u16(CUR + 0x18)            # 0x801b56b4
+    k = tdiv(s16(vag) - 1, 2)
+    at = (m.u32(CUR_PROG) + (k << 4) + (0xC if vag & 1 else 0xE)) & 0xFFFFFFFF
+    regs = REGS + 2 * m.h16(CUR + 0x1C)
+    m.wr(regs + 6, 2, m.u16(at))
+    vv = m.h16(CUR + 0x1A)
+    m.wr(DIRTY + vv, 1, m.u8(DIRTY + vv) | 8)
+    t = _tone(m)
+    regs = REGS + 2 * m.h16(CUR + 0x1C)
+    m.wr(regs + 8, 2, m.u16(t + 0x10))
+    m.wr(regs + 0xA, 2, m.u16(t + 0x12) + m.u16(ADSR2_ADD))
+    vv = m.h16(CUR + 0x1A)
+    m.wr(DIRTY + vv, 1, m.u8(DIRTY + vv) | 0x30)
+
+
+def note_pitch(m, note, fine):
+    """0x8006b0a8: the SPU's pitch for `note` and `fine` on the tone."""
+    t = _tone(m)
+    f = (fine & 0xFFFF) + m.u8(t + 5)
+    o = f >> 3
+    carry = 0
+    if not o < 0x10:
+        carry = 1
+        o -= 0x10
+    n = s16(carry + (note + 0x3C - m.u8(t + 4)))
+    q, r = tdiv(n, 12), tmod(n, 12)
+    p = m.u16((PITCH_TABLE + 2 * ((r << 4) + s16(o))) & 0xFFFFFFFF)
+    sh = s16(q - 5)
+    if sh > 0:
+        p = (p << sh) & 0xFFFFFFFF
+    elif sh < 0:
+        p = (p & 0xFFFF) >> (-sh)
+    return p & 0xFFFF
+
+
+def _pan(m, at, a1, a2, a3=None):
+    """One of the three pans: below 0x40 the right scaled, else the left."""
+    pan = m.u8(at)
+    if pan < 0x40:
+        a2 = ((a2 * pan) & 0xFFFFFFFF) // 0x3F
+        if a3 is not None:
+            a1 = a3
+    else:
+        a1 = (((a3 if a3 is not None else a1) * (0x7F - pan)) & 0xFFFFFFFF) // 0x3F
+    return a1, a2
+
+
+def voice_volume(m, pitch):
+    """0x8006a060(1, pitch): the volumes and the pitch into the voice, its
+    state on, the key-on, key-off and reverb masks."""
+    hdr = m.u32(CUR_HDR)
+    mv = m.u8(hdr + 0x18)
+    v0 = s32(m.u8(CUR + 4) * ((mv << 14) - mv))
+    a3 = tdiv(v0, 0x3F01) & 0xFFFFFFFF
+    x = (a3 * m.u8(CUR + 0xA)) & 0xFFFFFFFF
+    x = (x * m.u8(CUR + 0xD)) & 0xFFFFFFFF
+    a2 = x // 0x3F01
+    mark = m.u16(CUR + 0x16)           # 0x801b56b2
+    a3 = a2
+    if s16(mark) != 0x21:
+        rec = (m.u32(SEQ_TABLE + 4 * (mark & 0xFF)) + 4 * 43 * ((mark >> 8) & 0xFF)) & 0xFFFFFFFF
+        a3 = ((a2 * m.u16(rec + 0x74)) & 0xFFFFFFFF) // 0x7F
+        a2 = ((a2 * m.u16(rec + 0x76)) & 0xFFFFFFFF) // 0x7F
+    a1, a2 = _pan(m, CUR + 0xE, None, a2, a3)      # the tone's, 0x801b56aa
+    a1, a2 = _pan(m, CUR + 0xB, a1, a2)           # the program's, 0x801b56a7
+    a1, a2 = _pan(m, CUR + 0x5, a1, a2)           # the call's, 0x801b56a1
+    if m.h16(MONO) == 1:
+        if a1 < a2:
+            a1 = a2
+        else:
+            a2 = a1
+    left = ((a1 * a1) & 0xFFFFFFFF) // 0x3FFF
+    right = ((a2 * a2) & 0xFFFFFFFF) // 0x3FFF
+    v = m.h16(CUR + 0x1A)
+    regs = REGS + 2 * ((v << 3) & 0xFFFF)
+    m.wr(regs + 4, 2, pitch)
+    m.wr(regs + 0, 2, left)
+    m.wr(regs + 2, 2, right)
+    v = m.h16(CUR + 0x1A)
+    m.wr(DIRTY + v, 1, m.u8(DIRTY + v) | 7)
+    m.wr(_v(m.h16(CUR + 0x1A), 4), 2, pitch)
+    m.wr(_v(m.h16(CUR + 0x1A), 0x1B), 1, 1)
+    v = m.h16(CUR + 0x1A)
+    if v < 0x10:
+        lo, hi = 1 << v, 0
+    else:
+        lo, hi = 0, 1 << (v - 0x10)
+    if m.u8(CUR + 0x14) & 4:
+        m.wr(REV_LO, 2, lo | m.u16(REV_LO))
+        m.wr(REV_HI, 2, hi | m.u16(REV_HI))
+    else:
+        m.wr(REV_LO, 2, m.u16(REV_LO) & ~lo)
+        m.wr(REV_HI, 2, m.u16(REV_HI) & ~hi)
+    kl = lo | m.u16(KON_LO)
+    kh = hi | m.u16(KON_HI)
+    m.wr(KON_LO, 2, kl)
+    m.wr(KON_HI, 2, kh)
+    m.wr(KOFF_LO, 2, m.u16(KOFF_LO) & ~kl)
+    m.wr(KOFF_HI, 2, m.u16(KOFF_HI) & ~kh)
+
+
+def key_on(m, vab, prog, tone, note, fine, left, right):
+    """0x8006dce8: the voice, or -1."""
+    if m.u32(BUSY) == 1:
+        return -1
+    m.wr(BUSY, 4, 1)
+    if not vab_select(m, s16(vab), s16(prog)):
+        m.wr(BUSY, 4, 0)
+        return -1
+    m.wr(CUR + 0x16, 2, 0x21)          # 0x801b56b2
+    m.wr(CUR + 0x2, 1, note)           # 0x801b569e
+    m.wr(CUR + 0x3, 1, fine)           # 0x801b569f
+    m.wr(CUR + 0xC, 1, tone)           # 0x801b56a8
+    lv, rv = s16(left), s16(right)
+    if lv == rv:
+        m.wr(CUR + 0x5, 1, 0x40)
+        m.wr(CUR + 0x4, 1, left)
+    elif rv < lv:
+        m.wr(CUR + 0x4, 1, left)
+        m.wr(CUR + 0x5, 1, tdiv(s32(rv << 6), lv))
+    else:
+        m.wr(CUR + 0x4, 1, right)
+        m.wr(CUR + 0x5, 1, 0x7F - tdiv(s32(lv << 6), rv))
+    pr = (m.u32(CUR_PROG) + (s16(prog) << 4)) & 0xFFFFFFFF
+    m.wr(CUR + 0xA, 1, m.u8(pr + 1))   # 0x801b56a6, its volume
+    m.wr(CUR + 0xB, 1, m.u8(pr + 4))   # 0x801b56a7, its pan
+    m.wr(CUR + 0x0, 1, m.u8(pr + 0))   # 0x801b569c, its tones
+    t = _tone(m)
+    m.wr(CUR + 0xF, 1, m.u8(t + 0))    # 0x801b56ab, priority
+    vag = m.u16(t + 0x16)
+    m.wr(CUR + 0x18, 2, vag)           # 0x801b56b4
+    m.wr(CUR + 0xD, 1, m.u8(t + 2))    # 0x801b56a9, volume
+    m.wr(CUR + 0xE, 1, m.u8(t + 3))    # 0x801b56aa, pan
+    m.wr(CUR + 0x10, 1, m.u8(t + 4))   # 0x801b56ac, centre
+    m.wr(CUR + 0x11, 1, m.u8(t + 5))   # 0x801b56ad, shift
+    m.wr(CUR + 0x14, 1, m.u8(t + 1))   # 0x801b56b0, mode
+    m.wr(CUR + 0x12, 1, m.u8(t + 6))   # 0x801b56ae, min
+    m.wr(CUR + 0x13, 1, m.u8(t + 7))   # 0x801b56af, max
+    if s16(vag) == 0:
+        m.wr(BUSY, 4, 0)
+        return -1
+    v = voice_alloc(m)
+    if v == m.u8(VOICES_IN_USE):
+        m.wr(BUSY, 4, 0)
+        return -1
+    m.wr(CUR + 0x1A, 2, v)
+    m.wr(_v(v, 0xE), 2, 0x21)
+    m.wr(_v(v, 0x16), 2, vab)
+    m.wr(_v(v, 0x12), 2, prog)
+    m.wr(_v(v, 0x10), 2, m.u8(CUR + 0x7))
+    m.wr(_v(v, 0), 2, m.u16(CUR + 0x18))
+    m.wr(_v(v, 0xC), 2, note)
+    m.wr(_v(v, 0x1B), 1, 1)
+    m.wr(_v(v, 2), 2, 0)
+    m.wr(_v(v, 0x14), 2, m.u8(CUR + 0xC))
+    voice_setup(m)
+    if m.h16(CUR + 0x18) == 0xFF:
+        noise(m, v)
+    else:
+        voice_volume(m, note_pitch(m, s16(note), s16(fine)))
+    m.wr(BUSY, 4, 0)
+    return v
+
+
+def noise(m, v):
+    """0x8006a910: a tone whose sample is 0xff -- not read yet; no bank on the
+    disc has one (tools/vab.py)."""
+    raise NotImplementedError("the noise voice, 0x8006a910")
+
+
+MASK_AT = 0x8009EEBC               # which of the sixteen masks is this tick's
+HOLD = 0x801BA97C                  # set: no voice is let go
+SPU_VOICES = 0x80083638            # the word holding the SPU's voice registers
+
+
+def voice_tick(m, envx):
+    """0x8006c720, snd_tick's first call, every vertical blank: each voice's
+    envelope (ENVX, `envx[v]` -- the SPU's, read at its +0xc) into its +6,
+    the silent ones into this tick's mask; a voice silent in all fifteen of
+    the masks 0..14 let go (state 0; a noise voice turns the noise off); the
+    key-on mask less the key-off one; then every changed register to the SPU
+    and the four masks, which are cleared."""
+    k = (m.u32(MASK_AT) + 1) & 0xF
+    m.wr(MASK_AT, 4, k)
+    here = MASKS16 + 4 * k
+    m.wr(here, 4, 0)
+    n = m.u8(VOICES_IN_USE)
+    for v in range(n):
+        m.wr(_v(v, 6), 2, envx[v])
+        if envx[v] == 0:
+            m.wr(here, 4, m.u32(here) | (1 << v))
+    if m.u8(HOLD) == 0:
+        quiet = 0xFFFFFFFF
+        for i in range(15):
+            quiet &= m.u32(MASKS16 + 4 * i)
+        for v in range(m.u8(VOICES_IN_USE)):
+            if quiet & (1 << v):
+                if m.u8(_v(v, 0x1B)) == 2:
+                    noise_off(m, 0xFFFFFF)
+                m.wr(_v(v, 0x1B), 1, 0)
+    m.wr(KON_LO, 2, m.u16(KON_LO) & ~m.u16(KOFF_LO))
+    m.wr(KON_HI, 2, m.u16(KON_HI) & ~m.u16(KOFF_HI))
+    for v in range(24):
+        if m.h16(_v(v, 0x1C)) or m.h16(_v(v, 0x28)):
+            raise NotImplementedError("a voice's vibrato or portamento, 0x8006b5b0, 0x8006bb54")
+    base = m.u32(SPU_VOICES)
+    for v in range(24):
+        d = m.u8(DIRTY + v)
+        r, spu = REGS + 16 * v, base + 16 * v
+        if d & 1:
+            m.wr(spu + 0, 2, m.u16(r + 0))
+            m.wr(spu + 2, 2, m.u16(r + 2))
+        if d & 4:
+            m.wr(spu + 4, 2, m.u16(r + 4))
+        if d & 8:
+            m.wr(spu + 6, 2, m.u16(r + 6))
+        if d & 0x10:
+            m.wr(spu + 8, 2, m.u16(r + 8))
+            m.wr(spu + 0xA, 2, m.u16(r + 0xA))
+        m.wr(DIRTY + v, 1, 0)
+    koff_lo, koff_hi = m.u16(KOFF_LO), m.u16(KOFF_HI)
+    kon_lo, kon_hi = m.u16(KON_LO), m.u16(KON_HI)
+    rev_lo, rev_hi = m.u16(REV_LO), m.u16(REV_HI)
+    for a in (KOFF_LO, KOFF_HI, KON_LO, KON_HI):
+        m.wr(a, 2, 0)
+    for off, v in ((0x18C, koff_lo), (0x18E, koff_hi), (0x188, kon_lo),
+                   (0x18A, kon_hi), (0x198, rev_lo), (0x19A, rev_hi)):
+        m.wr(base + off, 2, v)
+
+
+# --- the library's own ----------------------------------------------------------
+
+# What the check compares after a call: every byte of the library's state.
+STATE = [(VOICE, 24 * STRIDE), (REGS, 24 * 16), (DIRTY, 24), (MASKS16, 64), (MASK_AT, 4),
+         (KON_LO, 2), (KON_HI, 2), (KOFF_LO, 2), (KOFF_HI, 2), (REV_LO, 2),
+         (REV_HI, 2), (CUR, 0x20), (CUR_HDR, 4), (CUR_PROG, 4), (CUR_TONE, 4),
+         (BUSY, 4)]
+
+
+def open_banks(ram):
+    m = Mem(ram)
+    return [k for k in range(16) if m.u8(OPEN + k) == 1]
+
+
+def _scramble(m, rng):
+    """Every voice's table entry at random, as a game in play leaves them."""
+    n = m.u8(VOICES_IN_USE)
+    for v in range(24):
+        if rng.random() < 0.5:
+            m.wr(_v(v, 0x1B), 1, rng.choice((0, 0, 1, 1, 2)))
+            m.wr(_v(v, 6), 2, rng.choice((0, 0, 0x7FFF, rng.randrange(0x10000))))
+            m.wr(_v(v, 2), 2, rng.choice((0, 1, 5, rng.randrange(0x10000))))
+            m.wr(_v(v, 0x18), 2, rng.choice((0, 1, 0x7F, rng.randrange(0x80),
+                                             rng.randrange(0x10000))))
+    if rng.random() < 0.3:              # all busy: a voice to take over, ties and all
+        pri, e2 = rng.randrange(0x80), rng.choice((0x7FFF, 0, rng.randrange(0x10000)))
+        for v in range(24):
+            m.wr(_v(v, 0x1B), 1, rng.choice((1, 1, 2)))
+            m.wr(_v(v, 0x18), 2, rng.choice((pri, pri, rng.randrange(0x80))))
+            m.wr(_v(v, 6), 2, rng.choice((e2, e2, rng.randrange(0x10000))))
+            m.wr(_v(v, 2), 2, rng.choice((3, 3, rng.randrange(0x10000))))
+    if rng.random() < 0.05:
+        m.wr(VOICES_IN_USE, 1, rng.randrange(0, 25))
+    if rng.random() < 0.1:
+        m.wr(ADSR2_ADD, 2, rng.randrange(0x10000))
+    if rng.random() < 0.1:
+        m.wr(MONO, 2, 1)
+    if rng.random() < 0.05:
+        m.wr(BUSY, 4, 1)
+    return n
+
+
+def _call(rng, banks):
+    vab = rng.choice(banks + banks + [rng.randrange(0x14), -1])
+    prog = rng.choice((0, 0, rng.randrange(4), rng.randrange(0x90)))
+    tone = rng.choice((0, rng.randrange(6), rng.randrange(16)))
+    note = rng.randrange(0x80)
+    fine = rng.choice((0, 0, rng.randrange(0x80), rng.randrange(0x100)))
+    lv = rng.choice((0x38, 0x48, 0, rng.randrange(0x80), rng.randrange(0x100)))
+    rv = rng.choice((lv, lv, 0, rng.randrange(0x80), rng.randrange(0x100)))
+    return vab, prog, tone, note, fine, lv, rv
+
+
+def game_check(out=sys.stdout, per=60, seed=0x5501):
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    ok = n = keyed = 0
+    first = None
+    for path in memcard._snapshots():
+        ram = open(path, "rb").read()
+        banks = open_banks(ram)
+        for _ in range(per):
+            m = Mem(ram)
+            _scramble(m, rng)
+            args = _call(rng, banks)
+            cpu = mipsrun.CPU(bytes(m.ram))
+            io = []
+            wr0 = cpu.wr
+
+            def wr(a, k, v, wr0=wr0, io=io):
+                if (a & 0x1FFFFFFF) >= 0x800000:
+                    io.append((a, k, v & ((1 << (8 * k)) - 1)))
+                wr0(a, k, v)
+
+            cpu.wr = wr
+            vab, prog, tone, note, fine, lv, rv = args
+            got = s32(cpu.call(KEY_ON, vab & 0xFFFFFFFF, prog, tone, note,
+                               fine, lv & 0xFFFFFFFF, rv & 0xFFFFFFFF))
+            try:
+                want = key_on(m, *args)
+            except NotImplementedError:
+                continue
+            n += 1
+            same = got == want and io == m.io and all(
+                cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k] == m.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k]
+                for a, k in STATE)
+            if same:
+                ok += 1
+                keyed += want >= 0
+            elif first is None:
+                diffs = [hex(a + i) for a, k in STATE for i in range(k)
+                         if cpu.ram[(a & 0x1FFFFF) + i] != m.ram[(a & 0x1FFFFF) + i]]
+                first = (f"{os.path.basename(path)} key_on{args}: game {got} model {want}, "
+                         f"bytes {diffs[:8]}, io {io} / {m.io}")
+    print(f"  SsUtKeyOn, the library's own over every snapshot: {ok} of {n} runs "
+          f"alike -- the voice, the voice table, the registers for the SPU, the "
+          f"masks and the call's record, byte for byte; {keyed} keyed a voice on",
+          file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
+def open_head(vh, base):
+    """sub_80068fdc, through vab_open_head (SsVabOpenHeadSticky): the bank's
+    header as the library leaves it in place, with the SPU address `base`
+    its samples go to -- (programs' count limit, the header's 0x20 bytes, the
+    128 program rows, the tone rows) -- or None for a header that is not
+    `pBAV` or has more programs than the limit. Each program row's word at
+    +8 becomes the number of programs with tones before it (the index of its
+    sixteen rows in the tone table), and sample k's address / 8 goes to row
+    (k - 1) / 2's +0xc (k odd) or +0xe (k even): base plus the sizes of the
+    samples before it, each the header's halfword << 3 (<< 2 before version
+    5)."""
+    form, ver = struct.unpack_from("<2I", vh, 0)
+    if form >> 8 != 0x564142:
+        return None
+    limit = 0x80 if (form & 0xFF) == 0x70 and ver >= 5 else 0x40
+    ps = struct.unpack_from("<H", vh, 0x12)[0]
+    if limit < ps:
+        return None
+    prog = bytearray(vh[0x20:0x20 + 16 * limit])
+    k = 0
+    for i in range(limit):
+        struct.pack_into("<I", prog, 16 * i + 8, k)
+        if prog[16 * i]:
+            k += 1
+    tones_at = 0x20 + 16 * limit
+    tone = bytes(vh[tones_at:tones_at + 512 * ps])
+    vs = vh[0x16]
+    sizes_at = tones_at + 512 * ps
+    sizes = [struct.unpack_from("<H", vh, sizes_at + 2 * j)[0] << (2 if ver < 5 else 3)
+             for j in range(vs + 1)]
+    total = 0
+    for j in range(vs + 1):
+        total += sizes[j]
+        a = ((base + total) >> 3) & 0xFFFF
+        struct.pack_into("<H", prog, 16 * (j >> 1) + (0xE if j & 1 else 0xC), a)
+    return limit, bytes(vh[:0x20]), bytes(prog), tone
+
+
+def open_check(out=sys.stdout):
+    """Every bank open in every snapshot, against open_head of the disc's
+    pair whose header and tones it holds, at the SPU address its first
+    sample has: the program rows byte for byte."""
+    import memcard
+    import vab
+    pairs = vab.banks()
+    ok = n = 0
+    first = None
+    for path in memcard._snapshots():
+        m = Mem(open(path, "rb").read())
+        for vid in range(16):
+            if m.u8(OPEN + vid) != 1:
+                continue
+            hdr = m.u32(HDR_OF + 4 * vid)
+            pr = m.u32(PROG_OF + 4 * vid)
+            to = m.u32(TONE_OF + 4 * vid)
+            head = bytes(m.ram[hdr & 0x1FFFFF:(hdr & 0x1FFFFF) + 0x20])
+            ps = struct.unpack_from("<H", head, 0x12)[0]
+            ram_tone = bytes(m.ram[to & 0x1FFFFF:(to & 0x1FFFFF) + 512 * ps])
+            ram_prog = bytes(m.ram[pr & 0x1FFFFF:(pr & 0x1FFFFF) + 16 * 0x80])
+            base = m.u16(pr + 0xC) << 3
+            n += 1
+            hit = None
+            for k, vh, _vb in pairs:
+                if vh[:0x20] == head and vh[0x820:0x820 + 512 * ps] == ram_tone:
+                    hit = (k, open_head(vh, base))
+                    break
+            if hit and hit[1] and hit[1][2] == ram_prog and hit[1][0] == m.h16(PROGS_MAX):
+                ok += 1
+            elif first is None:
+                first = f"{os.path.basename(path)} vab {vid}: pair {hit[0] if hit else None}"
+    print(f"  the banks open, against open_head of the disc's pair: {ok} of {n} -- the "
+          f"program rows, their tone indices and every sample's address, byte for "
+          f"byte", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
+VOICE_TICK = 0x8006C720
+
+
+def tick_check(out=sys.stdout, per=60, seed=0x71C):
+    """The library's own voice_tick over every snapshot -- the voices' state,
+    the sixteen masks and the changed registers at random, every voice's
+    envelope served from the SPU at random -- against the model: the library's
+    state byte for byte and every write to the SPU, in order."""
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    ok = n = freed = 0
+    first = None
+    for path in memcard._snapshots():
+        ram = open(path, "rb").read()
+        for _ in range(per):
+            m = Mem(ram)
+            _scramble(m, rng)
+            for v in range(24):
+                m.wr(DIRTY + v, 1, rng.choice((0, 0, 0x3F, rng.randrange(0x40))))
+                for o in range(0, 12, 2):
+                    m.wr(REGS + 16 * v + o, 2, rng.randrange(0x10000))
+            for i in range(16):
+                if rng.random() < 0.5:
+                    m.wr(MASKS16 + 4 * i, 4, rng.choice((0xFFFFFF, rng.randrange(1 << 24),
+                                                          0xFFFFFFFF)))
+            m.wr(MASK_AT, 4, rng.randrange(16))
+            for a in (KON_LO, KON_HI, KOFF_LO, KOFF_HI, REV_LO, REV_HI):
+                m.wr(a, 2, rng.choice((0, rng.randrange(0x10000))))
+            if rng.random() < 0.1:
+                m.wr(HOLD, 1, 1)
+            envx = [rng.choice((0, 0, 0, rng.randrange(0x8000))) for _ in range(24)]
+            before = sum(1 for v in range(24) if m.u8(_v(v, 0x1B)))
+            cpu = mipsrun.CPU(bytes(m.ram))
+            io = []
+            wr0, rd0 = cpu.wr, cpu.rd
+            base = m.u32(SPU_VOICES)
+
+            def wr(a, k, v, wr0=wr0, io=io):
+                if (a & 0x1FFFFFFF) >= 0x800000:
+                    io.append((a, k, v & ((1 << (8 * k)) - 1)))
+                wr0(a, k, v)
+
+            def rd(a, k, rd0=rd0, base=base, envx=envx):
+                if (a & 0x1FFFFFFF) >= 0x800000:
+                    o = (a - base) & 0xFFFFFFFF
+                    if o < 24 * 16 and o % 16 == 0xC and k == 2:
+                        return envx[o // 16]
+                    return 0
+                return rd0(a, k)
+
+            cpu.wr, cpu.rd = wr, rd
+            cpu.call(VOICE_TICK)
+            try:
+                voice_tick(m, envx)
+            except NotImplementedError:
+                continue
+            n += 1
+            same = io == m.io and all(
+                cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k] == m.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k]
+                for a, k in STATE)
+            if same:
+                ok += 1
+                freed += before - sum(1 for v in range(24) if m.u8(_v(v, 0x1B)))
+            elif first is None:
+                diffs = [hex(a + i) for a, k in STATE for i in range(k)
+                         if cpu.ram[(a & 0x1FFFFF) + i] != m.ram[(a & 0x1FFFFF) + i]]
+                first = (f"{os.path.basename(path)}: bytes {diffs[:8]}, io {io[:6]} / {m.io[:6]}")
+    print(f"  the voices' tick (0x8006c720), the library's own over every snapshot: "
+          f"{ok} of {n} runs alike -- the voice table, the masks and every write to "
+          f"the SPU in order; {freed} voices let go", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
+def _regions(m):
+    """The library's state off `m`, as godot/libsnd.gd keeps it."""
+    def b(a, n):
+        o = a & 0x1FFFFF
+        return bytes(m.ram[o:o + n]).hex()
+    return {"voice": b(VOICE, 24 * STRIDE), "regs": b(REGS, 24 * 16), "dirty": b(DIRTY, 24),
+            "masks": [m.u32(MASKS16 + 4 * i) for i in range(16)], "mask_at": m.u32(MASK_AT),
+            "cur": b(CUR, 0x20), "kon": [m.u16(KON_LO), m.u16(KON_HI)],
+            "koff": [m.u16(KOFF_LO), m.u16(KOFF_HI)], "rev": [m.u16(REV_LO), m.u16(REV_HI)],
+            "busy": m.u32(BUSY), "mono": m.h16(MONO), "adsr2_add": m.u16(ADSR2_ADD),
+            "progs_max": m.h16(PROGS_MAX), "in_use": m.u8(VOICES_IN_USE), "hold": m.u8(HOLD)}
+
+
+def _banks(m):
+    out = {}
+    for vid in range(16):
+        if m.u8(OPEN + vid) != 1:
+            continue
+        hdr, pr, to = (m.u32(HDR_OF + 4 * vid), m.u32(PROG_OF + 4 * vid),
+                       m.u32(TONE_OF + 4 * vid))
+        ps = m.u16(hdr + 0x12)
+        g = lambda a, n: bytes(m.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + n]).hex()   # noqa: E731
+        out[vid] = {"hdr": g(hdr, 0x20), "prog": g(pr, 0x800), "tone": g(to, 512 * ps + 512)}
+    return out
+
+
+def _past_tones(m, args):
+    """Whether a key-on would read a tone row past the bank's tone rows and
+    the sample sizes after them -- RAM that is not the bank's, which the port
+    does not keep (it reads 0 there)."""
+    vab, prog = s16(args[0]), s16(args[1])
+    if not 0 <= vab < 16 or m.u8(OPEN + vab) != 1 or not 0 <= prog < m.h16(PROGS_MAX):
+        return False
+    hdr, pr = m.u32(HDR_OF + 4 * vab), m.u32(PROG_OF + 4 * vab)
+    idx = m.u8(pr + (prog << 4) + 8)
+    return ((args[2] & 0xFF) + (idx << 4) + 1) * 32 > 512 * m.u16(hdr + 0x12) + 512
+
+
+PITCH_BEFORE, PITCH_AFTER = 192, 256
+
+
+def pitch_table():
+    """0x8008363c: 12 semitones of 16 halfwords -- and the 192 halfwords
+    before it and the 64 after, which a note far below a tone's centre, or a
+    fine tune past an octave of steps, reads instead. Halfwords from 192
+    before the table to 256 into it: GAME.EXE's, but for nine bytes libsnd's
+    start-up writes there (0x80083614..0x80083632, the tick's mode among
+    them), which are **borrowed from the snapshots**: all 21 hold the same."""
+    import disasm
+    import memcard
+    import mips
+    lo = PITCH_TABLE - 2 * PITCH_BEFORE
+    n = PITCH_BEFORE + PITCH_AFTER
+    snaps = memcard._snapshots()
+    if snaps:
+        ram = open(snaps[0], "rb").read()
+        return list(struct.unpack_from(f"<{n}H", ram, lo & 0x1FFFFF))
+    base, _e, text = disasm.load_text(mips.load("game").path)
+    return list(struct.unpack_from(f"<{n}H", text, lo - base))
+
+
+def export(out_dir, per=12, seed=0x5D):
+    """libsndcheck.json for godot/selftest.gd: key-ons and ticks of the model
+    over every snapshot, the library's state before and after, what went to
+    the SPU, and the banks each snapshot has open; and the pitch table."""
+    import json
+    import memcard
+    rng = random.Random(seed)
+    cases = []
+    snaps = {}
+    for path in memcard._snapshots():
+        ram = open(path, "rb").read()
+        banks = open_banks(ram)
+        name = os.path.basename(path)
+        snaps[name] = _banks(Mem(ram))
+        for i in range(per):
+            m = Mem(ram)
+            _scramble(m, rng)
+            before = _regions(m)
+            if i % 3 != 2:
+                args = _call(rng, banks)
+                if i % 3 == 1:              # one the bank has: its program 0, a low tone
+                    args = (rng.choice(banks), 0, rng.randrange(4)) + args[3:]
+                if _past_tones(m, args):
+                    continue
+                try:
+                    r = key_on(m, *args)
+                except NotImplementedError:
+                    continue
+                c = {"call": "key_on", "args": [int(a) for a in args], "ret": r}
+            else:
+                envx = [rng.choice((0, 0, rng.randrange(0x8000))) for _ in range(24)]
+                try:
+                    voice_tick(m, envx)
+                except NotImplementedError:
+                    continue
+                c = {"call": "tick", "args": envx, "ret": 0}
+            base = m.u32(SPU_VOICES)
+            c.update({"before": before, "after": _regions(m), "snap": name,
+                      "spu": [[(a - base) & 0xFFFFFFFF, v] for a, _n, v in m.io]})
+            cases.append(c)
+    path = os.path.join(out_dir, "libsndcheck.json")
+    with open(path, "w") as fh:
+        json.dump({"pitch": pitch_table(), "snaps": snaps, "cases": cases}, fh,
+                  separators=(",", ":"))
+    return path
+
+
+def check(out=sys.stdout):
+    a = game_check(out)
+    b = tick_check(out)
+    c = open_check(out)
+    return a and b and c
+
+
+if __name__ == "__main__":
+    sys.exit(0 if check() else 1)

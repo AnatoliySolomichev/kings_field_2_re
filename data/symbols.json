@@ -3492,5 +3492,10 @@
   "name": "SsUtKeyOn",
   "kind": "code",
   "evidence": "libsnd's, by its arguments and what it does with them: (vab id, program, tone, note, fine, left, right) -- the bank's tables (sub_8006ee9c), a voice from the voice manager (sub_80069dbc), the tone's ADSR, sample address and pitch (sub_8006b0a8, the note against the tone's centre) into the voice's shadow registers at 0x8009e844 + 16 v. sound_play is its only caller"
+ },
+ "0x80071ff0": {
+  "name": "snd_tick",
+  "kind": "code",
+  "evidence": "libsnd's tick: the word at 0x80083628, beside the tick mode SsSetTickMode (0x80068dd8) keeps at 0x80083620/24, and on our disc handed to VSyncCallback -- the video mode word 0x8009af94 is 0, so the mode-1 arm takes the vertical blank (BACKLOG.md 0). Nothing calls it or builds it in registers, so the walk missed it until it had this name (TOOLS.md, 'Disassembly')"
  }
 }

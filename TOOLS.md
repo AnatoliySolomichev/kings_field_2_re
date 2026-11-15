@@ -2416,6 +2416,23 @@ making the model's calls to `SpuGetAllKeysStatus`, `SsUtKeyOn`, `VSync` and
 and `soundcheck.json` for `godot/sound.gd` and the self-test. FORMATS.md,
 "The sounds played".
 
+### `tools/libsnd.py` — libsnd's voices
+
+```
+python3 tools/libsnd.py             the model against the library's own code
+python3 tools/libsnd.py --check     the counts alone
+```
+
+`SsUtKeyOn` (`0x8006dce8`) with its voice manager, note-to-pitch and
+volumes, the voices' tick (`0x8006c720`, the first thing `snd_tick` does
+every vertical blank) and `open_head` (`sub_80068fdc`, what
+`vab_open_head` leaves of a bank), all on the bytes the library keeps (a
+`Mem` over a snapshot). `--check`: the library's own `SsUtKeyOn` over every
+snapshot, 1260 of 1260 runs byte for byte; its tick with the envelopes
+served at random, 1260 of 1260 with every write to the SPU; 102 of 102 open
+banks. `export()` writes `libsndcheck.json` for `godot/libsnd.gd` and the
+self-test. FORMATS.md, "The library's voices".
+
 ---
 
 ## A playthrough, recorded and played back
