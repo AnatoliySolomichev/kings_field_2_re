@@ -603,9 +603,9 @@ func move_vertical(a: Dictionary, kind: Dictionary) -> void:
 # category) and "vanish" (0x1f's: by its category alone). A flinch (op 2)
 # held (+0x28 bit 0x800) past its first half runs no clock, so waits; a
 # death (op 3) held with its clock at 0x400 or past does nothing but the tail.
-# tools/ai.py tick, held to the game's own (arm_check): 26072 of 26072 frames
+# tools/ai.py tick, held to the game's own (arm_check): 26309 of 26309 frames
 # of every level's creatures, every field, the steps, blows, sounds and rolls.
-# @orig game:0x800500a8 actor_tick  status:partial -- every arm but the fliers' (0xc, 0xd, 0x10, 0x11), 9, 0xa, 0xb, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17, 0x1b..0x1e and 0x84 -- no record of the 28 levels holds those but the fliers' -- and the tail's part for a follower (+0x28 & 0x10); the rest as tools/ai.py's, which the game's own holds (arm_check)
+# @orig game:0x800500a8 actor_tick  status:partial -- every arm a record of the 28 levels reaches; not 9, 0xa, 0xb, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17, 0x1b..0x1e and 0x84, which none does, nor the tail's part for a follower (+0x28 & 0x10); the rest as tools/ai.py's, which the game's own holds (arm_check)
 func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> Dictionary:
 	var blow := {}
 	if a["rec"] == null:
@@ -723,6 +723,10 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 				elif n1f >= 0x26:       # 0x80052b7c: gone by its category, entry 19 not asked
 					a["vanish"] = true
 			brake(a, int(kind["accel"]) << 1, 0xA, others, player)
+		0xC, 0x10:                      # 0x80050978, a flier about its home
+			_hover(a, kind, raw, player, others)
+		0xD, 0x11:                      # 0x80050cf4, a flier at the player
+			_swoop(a, kind, raw, player, others)
 		0xF0:                           # 0x80052be8
 			a["vst"] = 0x60
 		0:
@@ -1043,6 +1047,231 @@ func _head(a: Dictionary, kind: Dictionary, raw: Array) -> void:
 			elif st == 3:
 				_untint(a, kind)
 				a["eflags"] = int(a["eflags"]) & ~0x200000
+
+
+# -- the fliers -------------------------------------------------------------------
+
+# collide_at_cell as a flier asks it at its home: the nearest surface on the
+# floor `layer` picks, from that floor's base. The selftest stands it in.
+var cell_floor: Callable
+
+
+# @orig game:0x80033b8c collide_at_cell  status:partial -- through KFCollision.at_cell, which takes no radius or height
+func _cell_floor(layer: int, x: int, z: int, r: int, h: int) -> int:
+	if cell_floor.is_valid():
+		return int(cell_floor.call(layer, x, z, r, h))
+	return coll.at_cell(layer, x, z)
+
+
+# collide_query as sub_8004ec08 asks it of a flier's next height: the tiles at
+# its radius and height, the fence, the creatures and the player; not 0 is no.
+# @orig game:0x80033f38 collide_query  status:partial -- a creature's 0x93 at a height of its own, through _query
+func fly_query(a: Dictionary, x: int, y: int, z: int, others: Array, player: Vector3i) -> int:
+	var keep := int(a["py"])
+	a["py"] = y
+	var q := _query(a, x, z, others, player)
+	a["py"] = keep
+	return int(q["mask"])
+
+
+# @orig game:0x80016928 vec_scale  status:transcribed
+static func vec_scale(k: int, v: Array) -> Array:
+	return [s16((s16(int(v[0])) * s16(k)) >> 12), s16((s16(int(v[1])) * s16(k)) >> 12),
+		s16((s16(int(v[2])) * s16(k)) >> 12)]
+
+
+# @orig game:0x80015f18 angle_approach  status:transcribed -- the copy tools/chests.py approach_angle is; loot.gd has another
+static func angle_approach(a: int, b: int, step: int) -> int:
+	a &= 0xFFF
+	b &= 0xFFF
+	if a == b:
+		return b
+	if a < b:
+		if b - a < 0x801:
+			var n := s16(a + step)
+			return b if b < n else n
+		var n2 := (a - step) & 0xFFF
+		if n2 < 0x800:
+			return n2
+		return n2 if b < n2 else b
+	if a - b < 0x801:
+		var n3 := s16(a - step)
+		return b if n3 < b else n3
+	var n4 := (a + step) & 0xFFF
+	if n4 >= 0x801:
+		return n4
+	return n4 if n4 < b else b
+
+
+# @orig game:0x80016c44 vec_length_3d  status:transcribed
+func vec_length_3d(x: int, y: int, z: int) -> int:
+	return coll.isqrt(((x >> 3) * (x >> 3) + (y >> 3) * (y >> 3) + (z >> 3) * (z >> 3))
+		& 0xFFFFFFFF) << 3
+
+
+# @orig game:0x80016c90 vec_to_angles  status:transcribed -- [pitch, yaw, 0]
+func vec_to_angles(dx: int, dy: int, dz: int) -> Array:
+	var yaw := s16(coll.vec_angle(dx, dz))
+	var ln := coll.isqrt(((dx >> 3) * (dx >> 3) + (dz >> 3) * (dz >> 3)) & 0xFFFFFFFF) << 3
+	return [(-coll.vec_angle(dy, ln)) & 0xFFF, yaw, 0]
+
+
+# The velocity, all three axes, towards `speed` along the direction of the
+# pitch (+0x40) and yaw by `accel` along the same; actor_move_horizontal for
+# the ground plane (1 if it answers more than 0), then the height by the
+# vertical velocity unless collide_query says no there (2).
+# @orig game:0x8004ec08 sub_8004ec08  status:transcribed -- tools/ai.py fly_move, which the game's own holds (arm_check)
+func fly_move(a: Dictionary, speed: int, accel: int, flags: int, others: Array,
+		player: Vector3i) -> int:
+	var d := coll.direction_from_angles(int(a.get("pitch", 0)), int(a["ry"]))
+	var dv := [d[0], d[1], d[2]]
+	var t := vec_scale(speed, dv)
+	var st := vec_scale(accel, dv)
+	a["vx"] = s16(approach(s16(int(a["vx"])), t[0], st[0]))
+	a["vy"] = s16(approach(s16(int(a["vy"])), t[1], st[1]))
+	a["vz"] = s16(approach(s16(int(a["vz"])), t[2], st[2]))
+	var r := move_horizontal(a, flags, others, player)
+	var got := 1 if lo32(r) > 0 else 0
+	var ny := lo32(s16(int(a["vy"])) + int(a["py"]))
+	if fly_query(a, int(a["px"]), ny, int(a["pz"]), others, player) == 0:
+		a["py"] = ny
+	else:
+		got |= 2
+	return got
+
+
+# The yaw turned towards target's second angle, the pitch towards its first
+# by 8, and fly_move.
+# @orig game:0x8004ed50 sub_8004ed50  status:transcribed -- tools/ai.py fly_to, which the game's own holds (arm_check)
+func fly_to(a: Dictionary, target: Array, speed: int, most: int, accel: int, turn_accel: int,
+		flags: int, others: Array, player: Vector3i) -> int:
+	turn(a, s16(int(target[1])), most, turn_accel)
+	a["pitch"] = s16(angle_approach(s16(int(a.get("pitch", 0))), s16(int(target[0])), 8))
+	return fly_move(a, speed, accel, flags, others, player)
+
+
+# The animation by how the flier turns and climbs: left or right by the
+# turn's sign, climbing or diving when the vertical velocity (past 10 either
+# way) is more than the turn; the base one looping and switched at the loop's
+# end, the others run to the half and then to their end before the next.
+# @orig game:0x8004f008 sub_8004f008  status:transcribed -- tools/ai.py fly_anim, which the game's own holds (arm_check)
+static func fly_anim(a: Dictionary, base: int, left: int, right: int, climb: int, dive: int,
+		rate: int) -> void:
+	var want := base
+	var t := 0
+	var tr := s16(int(a["turn"]))
+	if tr > 0:
+		want = right
+		t = tr
+	elif tr < 0:
+		want = left
+		t = -tr
+	var vy := s16(int(a["vy"]))
+	if vy >= 0xB:
+		if t < vy:
+			want = climb
+	elif vy < 0xA and t < -vy:
+		want = dive
+	rate = s16(rate)
+	var an := int(a["anim"])
+	if an == base:
+		clock_loop(a, rate)
+		if clock_passed(a, 0):
+			set_anim(a, want & 0xFF)
+	elif an == left or an == right or an == climb or an == dive:
+		if int(a["clock"]) < 0x800:
+			clock(a, rate)
+		elif want != an:
+			clock(a, rate)
+			if not int(a["clock"]) < 0xFFF:
+				start_anim(a, want & 0xFF)
+
+
+# Opcodes 0xc and 0x10: a flier about its home. Coming in (phase 0xf1, which
+# lets it be chosen out of): its cruising height +0x78 the placement's +0x26
+# over collide_at_cell at home, the angles it steers by (+0x72 the pitch,
+# +0x74 the yaw), +0x76 0, flying state 0x60. Then fly_to them at +0xc; a roll
+# of +0x13 or a knock picks a new yaw, one or a climb refused a new pitch;
+# kept within +0x10 of the cruising height by +0x12 on the vertical velocity.
+# @orig game:0x80050978 actor_tick+0x8d0  status:transcribed -- opcodes 0xc and 0x10's arm; tools/ai.py _hover, which the game's own holds (arm_check)
+func _hover(a: Dictionary, kind: Dictionary, raw: Array, player: Vector3i, others: Array) -> void:
+	var got := 0
+	if int(a["phase"]) == 0:
+		a["phase"] = 0xF1
+		a["c76"] = 0
+		a["c74"] = 0
+		a["n72"] = 0
+		var x := (int(a.get("cx", 0)) << 11) + s16(int(a.get("fx", 0)))
+		var z := (int(a.get("cz", 0)) << 11) + s16(int(a.get("fz", 0)))
+		var f := _cell_floor(int(a.get("layer", 0)), x, z, int(a["radius"]), int(a["height"]))
+		a["c78"] = (int(a.get("h", 0)) + f) & 0xFFFF
+		set_anim(a, int(raw[1]))
+		a["vst"] = 0x60
+		got = 3
+	else:
+		got = fly_to(a, [int(a["n72"]), int(a.get("c74", 0))], u16f(raw, 0xC), u16f(raw, 0xE),
+			int(kind["accel"]), int(kind["turn_accel"]), 0x11, others, player)
+		if (int(rand.call()) >> 5) < int(raw[0x13]):
+			got |= 1
+		if (int(rand.call()) >> 5) < int(raw[0x13]):
+			got |= 2
+		var cruise := s16(int(a.get("c78", 0)))
+		var band := u16f(raw, 0x10)
+		if cruise + band < int(a["py"]):
+			a["vy"] = s16(int(a["vy"]) - int(raw[0x12]))
+		elif int(a["py"]) < cruise - band:
+			a["vy"] = s16(int(raw[0x12]) + int(a["vy"]))
+	if got & 1:
+		a["c74"] = int(rand.call()) >> 3
+	if got & 2:
+		a["n72"] = s16((int(rand.call()) >> 5) - 0x200)
+	if int(a["op"]) == 0x10:
+		fly_anim(a, int(raw[1]), int(raw[0x14]), int(raw[0x15]), int(raw[0x16]), int(raw[0x17]),
+			u16f(raw, 8))
+	else:
+		clock_loop(a, s16f(raw, 8))
+
+
+# Opcodes 0xd and 0x11: a flier at the player. The angles to the player's eye
+# (0x640 above the feet) at +0x72..+0x76, the pitch held to 0x200 below the
+# level (0xe00 past 0xe00); farther than +0x16 it may be chosen out of (phase
+# 0xf1) and closes in, nearer than +0x14 it turns away (+0x70 1, phase 0xf0):
+# pitch -0x200, the yaw +0x800 off.
+# @orig game:0x80050cf4 actor_tick+0xc4c  status:transcribed -- opcodes 0xd and 0x11's arm; tools/ai.py _swoop, which the game's own holds (arm_check)
+func _swoop(a: Dictionary, kind: Dictionary, raw: Array, player: Vector3i, others: Array) -> void:
+	if int(a["phase"]) == 0:
+		a["phase"] = 0xF0
+		set_anim(a, int(raw[1]))
+		a["sub"] = 0
+	var dx := lo32(player.x - int(a["px"]))
+	var dy := lo32(player.y - int(a["py"]) - 0x640)
+	var dz := lo32(player.z - int(a["pz"]))
+	var d := vec_length_3d(dx, dy, dz)
+	var ang := vec_to_angles(dx, dy, dz)
+	a["n72"] = s16(int(ang[0]))
+	a["c74"] = s16(int(ang[1]))
+	a["c76"] = s16(int(ang[2]))
+	var p := s16(int(a["n72"]))
+	if not p < 0xE01:
+		a["n72"] = 0xE00
+	elif not p < 0x201:
+		a["n72"] = 0x200
+	if not d < u16f(raw, 0x16):
+		a["sub"] = 0
+		a["phase"] = 0xF1
+	elif not u16f(raw, 0x14) < d:
+		a["sub"] = 1
+		a["phase"] = 0xF0
+	var target := [int(a["n72"]), int(a["c74"])]
+	if s16(int(a["sub"])) != 0:
+		target = [-0x200, (int(a["c74"]) + 0x800) & 0xFFFF]
+	fly_to(a, target, u16f(raw, 0xC), u16f(raw, 0xE), int(kind["accel"]),
+		int(kind["turn_accel"]), 0x11, others, player)
+	if int(a["op"]) == 0x11:
+		fly_anim(a, int(raw[1]), int(raw[0x18]), int(raw[0x19]), int(raw[0x1A]), int(raw[0x1B]),
+			u16f(raw, 8))
+	else:
+		clock_loop(a, s16f(raw, 8))
 
 
 # The tint taken off: the blend the creature wakes with -- 0x3e for a model

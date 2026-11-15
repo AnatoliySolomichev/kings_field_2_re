@@ -8855,8 +8855,8 @@ opcode changed to one no record on the disc holds, so every arm runs:
 ```
 
 **The rest of the arms, and what is around them.** Every arm a record on
-the disc reaches is read now but the fliers' (0xc, 0xd and their twins 0x10,
-0x11: four records each, levels 9, 21, 22 and 23):
+the disc reaches is read now, the fliers' last (0xc, 0xd and their twins
+0x10, 0x11: four records each, levels 9, 21, 22 and 23):
 
 ```
 0x18  charge    the clock; below +0x20 run at the player at +0x1c with +0xd's
@@ -8882,6 +8882,28 @@ the disc reaches is read now but the fliers' (0xc, 0xd and their twins 0x10,
                 flag 0x1000000 off, the blend 0x32 at 1 and +0x16 up by 0xc0
                 a frame, and at 0x26 the death branch by its category --
                 without the level's entry 19, which a death (3) asks first
+0xc   hover     about its home: coming in (phase 0xf1, which lets it be
+0x10            chosen out of) its cruising height +0x78 is the placement's
+                +0x26 over collide_at_cell at the home cell, the angles it
+                steers by (+0x72 pitch, +0x74 yaw) 0, flying state 0x60
+                (actor_move_vertical does nothing in it); then sub_8004ed50
+                at them -- actor_turn for the yaw, angle_approach by 8 for
+                the pitch +0x40, and sub_8004ec08: the velocity on all three
+                axes towards +0xc along direction_from_angles by the kind's
+                +3, the ground plane through actor_move_horizontal, the
+                height through collide_query; a roll of +0x13 or a knock a
+                new yaw, a roll or a climb refused a new pitch -0x200..0x1ff;
+                within +0x10 of the cruising height by +0x12 a frame
+0xd   swoop     the angles to the player's eye (0x640 up), the pitch held
+0x11            under 0x200 (0xe00 past 0xe00); beyond +0x16 free to be
+                chosen out of and closing in, within +0x14 turned away
+                (pitch -0x200, the yaw + 0x800) until beyond +0x16 again
+                0x10 and 0x11 animate by sub_8004f008 -- left or right by
+                the turn's sign, climb or dive by the vertical velocity past
+                10 when it is more than the turn; the base animation loops
+                and switches at its end, the others run to the half and on
+                to their end -- with +0x14..+0x17 and +0x18..+0x1b; 0xc and
+                0xd loop their clock
 0xf0            +0xd 0x60 (level 3's one record)
 the rest        the level's entry 17, jr $ra but on 25 and 27 (0x85)
 0x85  levels    entry 17 (0x801e87a0 on 25, 0x801e86f0 on 27: the same but
@@ -8924,9 +8946,11 @@ player swinging or not, `actor_tick` run a frame at a time by
 `tools/mipsrun.py` with `actor_move_horizontal` answering a script and moving
 nothing, and the vertical move, the blow, the sounds, the volley's effects
 and the death's calls stood in for -- `walk_to`, `drive`, `brake`, the turn
-and the choosing the game's own: **26072 of 26072** frames over 1120 runs,
+and the choosing the game's own: **26309 of 26309** frames over 1120 runs,
 every field the arms touch, the steps asked with their flags and velocity,
-457 sounds with their notes, 124 blows, 151 volley entries and the rolls;
+463 sounds with their notes, 93 blows, 137 volley entries and the rolls --
+the fliers' 2844 frames with every collide_query and collide_at_cell they
+ask, in order;
 the levels' own entry 17 runs out of their overlays, levels 25 and 27 alone
 **6223 of 6223** frames of 0x85. It found four things in what was already
 ported: opcode 6 walks while it rises, the flinch's and the death's tint,

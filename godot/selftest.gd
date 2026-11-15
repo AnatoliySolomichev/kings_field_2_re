@@ -259,6 +259,25 @@ class StubAI extends KFCreatureAI:
 	func move_vertical(_a: Dictionary, _kind: Dictionary) -> void:
 		mv += 1
 
+	var fly := []
+	var floors := []
+	var asked_q := []
+	var asked_c := []
+	var n_fly := 0
+	var n_cell := 0
+
+	# collide_query of a flier's next height, as arm_check answers it
+	func fly_query(_a: Dictionary, x: int, y: int, z: int, _others: Array, _player: Vector3i) -> int:
+		asked_q.append([x, y, z])
+		n_fly += 1
+		return int(fly[(n_fly - 1) % fly.size()])
+
+	# collide_at_cell at a flier's home, as arm_check answers it
+	func floor_at(layer: int, x: int, z: int, _r: int, _h: int) -> int:
+		asked_c.append([layer, x, z])
+		n_cell += 1
+		return int(floors[(n_cell - 1) % floors.size()])
+
 
 var _roll_list := []
 var _rolled := 0
@@ -297,6 +316,9 @@ func _ai_arms() -> bool:
 		brain.coll = coll
 		brain.rand = Callable(self, "_roll")
 		brain.answers = _ints(c["answers"])
+		brain.fly = _ints(c.get("fly", [0]))
+		brain.floors = _ints(c.get("floors", [0]))
+		brain.cell_floor = Callable(brain, "floor_at")
 		brain.swing = int(c["swing"])
 		brain.paralysis = int(c["paralysis"])
 		brain.level = int(c["lv"])
@@ -321,6 +343,8 @@ func _ai_arms() -> bool:
 			brain.count = count
 			brain.steps = []
 			brain.mv = 0
+			brain.asked_q = []
+			brain.asked_c = []
 			for key in ["heard", "fired", "drop", "retire", "vanish"]:
 				a.erase(key)
 			var blow := brain.tick(a, kind, player, [a])
@@ -336,9 +360,10 @@ func _ai_arms() -> bool:
 			got.append(not blow.is_empty())
 			got.append(dead)
 			got.append(_rolled)
+			got.append(brain.asked_q + brain.asked_c)
 			var want: Array = _ints(fr["fields"]) + [int(fr["rec"]), _ints(fr["steps"]),
 				int(fr["mv"]), _ints(fr["heard"]), int(fr["fired"]), bool(fr["blow"]),
-				bool(fr["dead"]), int(fr["rolls"])]
+				bool(fr["dead"]), int(fr["rolls"]), _ints(fr.get("asked", []))]
 			n += 1
 			if str(got) == str(want):
 				ok += 1

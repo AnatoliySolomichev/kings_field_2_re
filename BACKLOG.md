@@ -1097,15 +1097,17 @@ each one is also in its function's marker, as `partial` and what differs:
   (`0x8004c184`), which has the same case.
 * **The creature machine: what is left of `actor_tick`.** Every arm a record
   on the disc reaches is in and held to the game's own (`tools/ai.py
-  --arms`, FORMATS.md "The rest of the arms") but **the fliers'** -- 0xc and
-  0xd with their twins 0x10 and 0x11, four records each on levels 9, 21, 22
-  and 23, which move in three dimensions (`vec_to_angles`, the pitch +0x40,
-  `0x8004ed50`, `0x8004f008`); **the tail's part for a follower** (+0x28 &
+  --arms`, FORMATS.md "The rest of the arms"), the fliers' among them -- but
+  **the tail's part for a follower** (+0x28 &
   0x10: a creature of several parts placed by its leader through
   `actor_vertex_point`, `collide_query` and a death passed on as +0x70
   0x63). Opcode 0x85, levels 25's and 27's entry 17, is in. The arms
   no record holds (9, 0xa, 0xb, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17, 0x1b..0x1e,
   0x84) are not ported; `actor_behaviour`'s arms for them are.
+* **A flier's pitch is kept, not drawn**: `render_walk` turns a creature by
+  +0x40, +0x42 + 0x800 and +0x44; `actors.gd _draw_basis` by the yaw alone.
+  `collide_at_cell` at a flier's home goes through `KFCollision.at_cell`,
+  which takes no radius or height.
 * **The tint is kept, not drawn.** A flinch, a death, the flash of flag
   0x200000 and 0x1f's fading write the blend +0x14, +0x13's low bits and
   +0x16 (`ai.gd` b14, b13, fade), which `render_walk` hands the drawing;
