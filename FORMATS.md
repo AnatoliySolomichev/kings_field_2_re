@@ -7037,6 +7037,28 @@ actor_step_note(a)         0x8004ffa0  clamp(0x10 - (s16 a[+0x4a] >> 8), -12, 12
                                        smaller the creature is drawn
 ```
 
+**The menus' noises.** Seventy-three calls of `ui_sound` in 32 routines,
+four modes: **0xc** a move -- the cursor, a quantity changed, a slider, a
+page as it opens (`pause_menu` at `0x8001a7ec`, `menu_inn` at
+`0x8002209c`); **0xd** a choice -- a line chosen, a confirm let through to
+its prompt, a prompt's answer; **0xe** a refusal or the way out -- a
+quantity or a confirm refused, the cancel, any button on an empty list; and
+**9** a thing used up (`item_consume`). In `ui_menu_chrome` the confirm makes
+no sound of its own: the screen behind it says 0xd or 0xe as it lets the
+choice through or not (`menu_store`, `menu_take_out`, `shop_buy`,
+`shop_sell`). OPTION 1 (`menu_sound`) is the one screen that plays
+`sound_play` itself: after RIGHT or LEFT, by the row the cursor is on
+(`0x8001ee30`), the effects' slider plays sound 0xc at 0x80 both ears at its
+new volume, which it leaves in `0x801b25db` -- the effects' volume changes
+as the slider moves -- the music's plays it at the music's volume while no
+music plays (`gp + 0x170` 0) and otherwise sets the music's volume
+(`0x800677e8`, the value less one, held to 0x7f), and the brightness makes
+the menu's 0xc. **Held to the game**: the menus' checks in `tools/ui.py` log
+every `ui_sound` the game's own screens make (`mipsrun.menu_cpu`), and
+OPTION 1's `sound_play` and music volume, against the models' -- the
+storage 200 of 200 runs, the shops 200, BUTTON CONFIG 120, OPTION 2 120,
+OPTION 1 160, QUIT GAME 100, the inn 100, with every sound in order.
+
 **Held to the game** (`tools/sound.py --check`): GAME.EXE's own routines,
 run by `tools/mipsrun.py` over every snapshot with the effects' volume, the
 listener and its yaw, the banks' vab ids and the voices' status at random --

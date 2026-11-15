@@ -185,15 +185,23 @@
    "end": 32.6,
    "game": 50.7,
    "open": 46.7
+  },
+  {
+   "all": 50.7,
+   "boot": 43.5,
+   "date": "2026-11-15",
+   "end": 32.6,
+   "game": 51.0,
+   "open": 46.7
   }
  ],
  "instructions": {
   "all": {
    "library": 46359,
    "own": 81346,
-   "partial": 29650,
+   "partial": 29165,
    "transcribed": 8844,
-   "verified": 17308
+   "verified": 17793
   },
   "boot": {
    "library": 0,
@@ -212,9 +220,9 @@
   "game": {
    "library": 19807,
    "own": 77815,
-   "partial": 28688,
+   "partial": 28203,
    "transcribed": 7846,
-   "verified": 17238
+   "verified": 17723
   },
   "open": {
    "library": 17266,
@@ -225,10 +233,10 @@
   }
  },
  "now": {
-  "all": 50.4,
+  "all": 50.7,
   "boot": 43.5,
   "end": 32.6,
-  "game": 50.7,
+  "game": 51.0,
   "open": 46.7
  }
 }

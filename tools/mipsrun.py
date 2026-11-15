@@ -511,12 +511,21 @@ def clear_otag_r(cpu):
     return ot
 
 
+# What the menus asked to hear, in order: ui_sound's mode for each call of it
+# (menu_cpu stands in for it and logs it here), and what a screen hands
+# sound_play or the music's volume itself where it logs those (tools/ui.py).
+HEARD = []
+SOUND_PLAY = 0x80015790
+
+
 def menu_cpu(ram):
-    """A machine on a snapshot's RAM with what a menu frame needs stood in for."""
+    """A machine on a snapshot's RAM with what a menu frame needs stood in for,
+    ui_sound's every call logged into HEARD."""
     cpu = CPU(ram)
     cpu.hooks[CLEAR_OTAG_R] = clear_otag_r
-    for a in (UI_SOUND, VSYNC, DRAW_SYNC):
+    for a in (VSYNC, DRAW_SYNC):
         cpu.hooks[a] = lambda c: 0
+    cpu.hooks[UI_SOUND] = lambda c: HEARD.append(c.r[4])
     cpu.hooks[PAD_READ] = lambda c: 0
     return cpu
 

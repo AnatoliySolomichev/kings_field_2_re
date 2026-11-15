@@ -2759,6 +2759,7 @@ func _menus() -> bool:
 						else KFMenu.shop_sell_list(sh, inv, case["equip"], gold, 2)
 					var used := 0
 					var end := -0x63
+					KFMenu.heard.clear()
 					for press in r["presses"]:
 						used += 1
 						end = KFMenu.shop_press(sl, int(press), inv, stock0, 0x40, 0x20)
@@ -2766,7 +2767,8 @@ func _menus() -> bool:
 							break
 					if not (used == int(r["used"]) and end == int(r["end"]) and int(sl["gold"]) == int(r["gold"])
 							and int(sl["sel"]) == int(r["sel"]) and inv == PackedByteArray(r["inv"])
-							and stock0 == PackedByteArray(r["stock0"])):
+							and stock0 == PackedByteArray(r["stock0"])
+							and str(KFMenu.heard) == str(_ints(r["heard"]))):
 						runs_bad += 1
 						if first == "":
 							first = "shop run %s: godot end %d used %d gold %d" % [str(r["presses"]), end, used, int(sl["gold"])]
@@ -2778,13 +2780,15 @@ func _menus() -> bool:
 					var st := {"n": int(r["start"]["n"]), "sel": 0, "gold": int(r["start"]["gold"])}
 					var used := 0
 					var ans := -0x63
+					KFMenu.heard.clear()
 					for press in r["presses"]:
 						used += 1
 						ans = KFMenu.inn_press(st, int(press), 0x40, 0x20)
 						if ans != -0x63:
 							break
 					if not (used == int(r["used"]) and ans == int(r["answer"]) and
-							int(st["gold"]) == int(r["end"]["gold"]) and int(st["sel"]) == int(r["end"]["sel"])):
+							int(st["gold"]) == int(r["end"]["gold"]) and int(st["sel"]) == int(r["end"]["sel"])
+							and str(KFMenu.heard) == str(_ints(r["heard"]))):
 						runs_bad += 1
 						if first == "":
 							first = "inn run %s: godot %d %d" % [str(r["presses"]), used, ans]
@@ -2819,6 +2823,7 @@ func _menus() -> bool:
 						var sel := 1
 						var used := 0
 						var ans = null
+						KFMenu.heard.clear()
 						for press in r["presses"]:
 							used += 1
 							var q := KFMenu.quit_press(sel, int(press), 0x40, 0x20)
@@ -2826,7 +2831,8 @@ func _menus() -> bool:
 							ans = q[1]
 							if ans != null:
 								break
-						if not (used == int(r["used"]) and sel == int(r["sel"]) and int(ans) == int(r["answer"])):
+						if not (used == int(r["used"]) and sel == int(r["sel"]) and int(ans) == int(r["answer"])
+								and str(KFMenu.heard) == str(_ints(r["heard"]))):
 							runs_bad += 1
 							if first == "":
 								first = "QUIT GAME run %s: godot %d %d %s" % [str(r["presses"]), used, sel, str(ans)]
@@ -2835,6 +2841,7 @@ func _menus() -> bool:
 						"row": 0}
 					var used := 0
 					var left := false
+					KFMenu.heard.clear()
 					for press in r["presses"]:
 						used += 1
 						var gone: bool = KFMenu.sound_press(st, int(press), 0x20) \
@@ -2845,7 +2852,8 @@ func _menus() -> bool:
 							break
 					var want: Array = (r["end"]["values"] as Array).map(func(v): return int(v))
 					if not (left == bool(r["left"]) and used == int(r["used"])
-							and st["values"] == want and int(st["row"]) == int(r["end"]["row"])):
+							and st["values"] == want and int(st["row"]) == int(r["end"]["row"])
+							and str(KFMenu.heard) == str(_ints(r["heard"]))):
 						runs_bad += 1
 						if first == "":
 							first = "OPTION 2 run %s: godot %s, python %s" % [str(r["presses"]),
@@ -2866,6 +2874,7 @@ func _menus() -> bool:
 						"row": int(r["start"]["row"])}
 					var used := 0
 					var left := false
+					KFMenu.heard.clear()
 					for press in r["presses"]:
 						used += 1
 						if KFMenu.button_config_press(st, int(press), 0x20):
@@ -2874,7 +2883,8 @@ func _menus() -> bool:
 					if not (left == bool(r["left"]) and used == int(r["used"])
 							and int(st["action"]) == int(r["end"]["action"])
 							and int(st["move"]) == int(r["end"]["move"])
-							and int(st["row"]) == int(r["end"]["row"])):
+							and int(st["row"]) == int(r["end"]["row"])
+							and str(KFMenu.heard) == str(_ints(r["heard"]))):
 						runs_bad += 1
 						if first == "":
 							first = "button config run %s: godot %s, python %s" % [
@@ -2906,6 +2916,7 @@ func _menus() -> bool:
 						int(r["cursor"]))
 					var end := -0x63
 					var used := 0
+					KFMenu.heard.clear()
 					for press in r["presses"]:
 						used += 1
 						end = KFMenu.storage_press(sl, int(press), ia, ib, 0x40, 0x20)
@@ -2913,7 +2924,8 @@ func _menus() -> bool:
 							break
 					var same: bool = end == int(r["end"]) and used == int(r["used"]) \
 						and int(sl["qty"]) == int(r["qty"]) and int(sl["sel"]) == int(r["sel"]) \
-						and ia == PackedByteArray(r["inventory_a"]) and ib == PackedByteArray(r["inventory_b"])
+						and ia == PackedByteArray(r["inventory_a"]) and ib == PackedByteArray(r["inventory_b"]) \
+						and str(KFMenu.heard) == str(_ints(r["heard"]))
 					if not same:
 						runs_bad += 1
 						if first == "":
@@ -2946,7 +2958,7 @@ func _menus() -> bool:
 				first = "%s sel %d: godot %s ... python %s ..." % [case["screen"], int(case["sel"]),
 					got.substr(0, 300), want.substr(0, 300)]
 	print("menus: %d of %d screens drawn as tools/ui.py draws them" % [n - bad, n])
-	print("menus: %d of %d runs of pad words through the storage, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2 and QUIT GAME, and panel colours, as tools/ui.py has them" % [
+	print("menus: %d of %d runs of pad words through the storage, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2 and QUIT GAME, and panel colours, as tools/ui.py has them, the sounds among them" % [
 		runs - runs_bad, runs])
 	if schemes > 0:
 		print("menus: %d of %d control schemes fill the slots as the game's own apply_control_scheme does" % [

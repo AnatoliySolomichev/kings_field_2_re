@@ -171,6 +171,16 @@ func ui(mode: int) -> void:
 	run(w)
 
 
+# sound_play itself with the effects' volume at `vol` (OPTION 1's sliders,
+# which set it as they move).
+# @port engine -- KFSound.sound_play's calls acted out, at a volume of the caller's
+func play_at(sound: int, left: int, right: int, note: int, vol: int) -> void:
+	var w := world()
+	w["volume"] = vol
+	KFSound.sound_play(w, sound, left, right, note)
+	run(w)
+
+
 # A sound with no place (sound_play_2d).
 # @port engine -- KFSound.sound_play_2d's calls acted out
 func play_2d(sound: int, v: int) -> void:

@@ -255,7 +255,11 @@ against the game's own ui_panel (modes 4, 0x10, 2      MAGIC's list as the game'
 and 7) over menu1                                      own menu_use_magic builds
                                                        it, 40 of 40
 the storage, against the game's own menu_store and    200 of 200 runs of scripted
-menu_take_out run whole over menu1                     pad words; 200 of 200 lists
+menu_take_out run whole over menu1                     pad words, every ui_sound in
+                                                       order (the shops, BUTTON
+                                                       CONFIG, OPTIONs 1 and 2, QUIT
+                                                       and the inn alike); 200 of
+                                                       200 lists
 BUTTON CONFIG, against the game's own options_screen   112 of 112 frames; 120 of
 and menu_button_config over menu1                      120 runs of scripted words
 OPTION 2, against the game's own sub_800252f4,         72 of 72 frames; 120 of 120
@@ -500,7 +504,7 @@ conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 2484 of 2484 · weapon 12020 of 12020
 fences 600 of 600 · animation 540 of 540
 equipment 16 of 16 · menus 88 of 88, 256 of 256 storage, shop, inn,
-BUTTON CONFIG, OPTION and QUIT runs, heals and panel colours, 28 of 28 control schemes as the game's
+BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel colours, 28 of 28 control schemes as the game's
 own apply_control_scheme
 directions 400 of 400
 routines 15363 of 15363

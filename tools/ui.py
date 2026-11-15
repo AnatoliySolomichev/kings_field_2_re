@@ -791,6 +791,17 @@ def list_screen(e, look, s, mode, prompt=None, word=0):
 
 UP, DOWN, LEFT, RIGHT = 0x1000, 0x4000, 0x8000, 0x2000
 
+# What the models ask to hear, in the game's order: ui_sound's mode (0xc a
+# move, 0xd a choice, 0xe a refusal or the way out), or ("play", sound,
+# left, right, note, the effects' volume as it is then) for sound_play, or
+# ("music", left, right) for the music's volume -- against mipsrun.HEARD,
+# which the game's own runs fill.
+HEARD = []
+
+
+def hear(c):
+    HEARD.append(c)
+
 
 def chrome(s, press, kind, confirm, cancel):
     """ui_menu_chrome's pad (0x800222fc): one word read, one thing done, in
@@ -801,12 +812,18 @@ def chrome(s, press, kind, confirm, cancel):
     the gold pays for one more at the row's price and what is carried stays
     under 100 with it, and with any kind LEFT lowers it to no less than 1;
     the confirm asks (mode 1), the cancel leaves (-1). Returns (mode,
-    result): mode 0 or 1, result -0x63 for nothing or -1."""
+    result): mode 0 or 1, result -0x63 for nothing or -1. The sounds: 0xc
+    for a move and a quantity changed, 0xe for a quantity refused, the
+    cancel and any button on an empty list; none for the confirm."""
     n = s["count"]
     if n == 0:
-        return (0, -1) if press else (0, -0x63)
+        if press:
+            hear(0xE)
+            return 0, -1
+        return 0, -0x63
     rows = s["rows"]
     if press & UP:
+        hear(0xC)
         if s["sel"]:
             s["sel"] -= 1
             if s["sel_row"]:
@@ -820,6 +837,7 @@ def chrome(s, press, kind, confirm, cancel):
             else:
                 s["first"], s["sel_row"] = n - rows, rows - 1
     elif press & DOWN:
+        hear(0xC)
         if s["sel"] < n - 1:
             s["sel"] += 1
             if s["sel_row"] == rows - 1:
@@ -829,17 +847,27 @@ def chrome(s, press, kind, confirm, cancel):
         else:
             s["sel"] = s["first"] = s["sel_row"] = 0
     elif press & RIGHT:
-        if kind == 2 and s["counts"][s["sel"]] >= s["qty"] + 1:
-            s["qty"] += 1
-        elif kind == 1 and s["gold"] >= (s["qty"] + 1) * s["costs"][s["sel"]] \
-                and s["counts"][s["sel"]] + 1 + s["qty"] < 0x64:
-            s["qty"] += 1
+        if kind == 2:
+            if s["counts"][s["sel"]] >= s["qty"] + 1:
+                hear(0xC)
+                s["qty"] += 1
+            else:
+                hear(0xE)
+        elif kind == 1:
+            if s["gold"] >= (s["qty"] + 1) * s["costs"][s["sel"]] \
+                    and s["counts"][s["sel"]] + 1 + s["qty"] < 0x64:
+                hear(0xC)
+                s["qty"] += 1
+            else:
+                hear(0xE)
     elif press & LEFT:
         if kind and s["qty"] >= 2:
+            hear(0xC)
             s["qty"] -= 1
     elif press & confirm:
         return 1, -0x63
     elif press & cancel:
+        hear(0xE)
         return 0, -1
     return 0, -0x63
 
@@ -849,10 +877,13 @@ def prompt_press(sel, press, confirm, cancel):
     its two answers, the confirm answers -- 0 for the first, -1 for the
     second -- and the cancel answers -1. (sel, answer or None)."""
     if press & (UP | DOWN):
+        hear(0xC)
         return 1 - sel, None
     if press & confirm:
+        hear(0xD)
         return sel, -sel
     if press & cancel:
+        hear(0xE)
         return sel, -1
     return sel, None
 
@@ -932,7 +963,10 @@ def storage_press(s, press, inv_a, inv_b, confirm, cancel):
         k = s["sel"]
         other = inv_b if s["which"] == 0 else inv_a
         if not (s["counts"][k] < s["qty"] or other[s["ids"][k]] + s["qty"] >= 0x64):
+            hear(0xD)
             s["mode"], s["prompt"] = 1, 0
+        else:
+            hear(0xE)
     return None
 
 
@@ -1261,7 +1295,11 @@ def storage_check(out=sys.stdout, n=200):
             # the quantity raised on one row, then another chosen: the refusal
             presses = ([RIGHT] * rng.randrange(2, 7) + [rng.choice((UP, DOWN)), confirm]
                        + presses)
+        import mipsrun
+        mipsrun.HEARD.clear()
         g = game_storage_run(base, which, inv_a, inv_b, st, cursor, presses)
+        g = g + (list(mipsrun.HEARD),)
+        HEARD.clear()
         s = storage_list(e, which, inv_b if which else inv_a, st, cursor)
         gl = game_storage_list(base, which, inv_a, inv_b, st, cursor)
         keys = [k for k in gl if k in s]
@@ -1272,16 +1310,18 @@ def storage_check(out=sys.stdout, n=200):
                            f"game {gl[k]} model {s[k]}")
         ma, mb = list(inv_a), list(inv_b)
         end, used = storage_run(s, presses, ma, mb, confirm, cancel)
-        m = (end is not None, used, ma, mb, s["qty"], s["sel"])
+        m = (end is not None, used, ma, mb, s["qty"], s["sel"], list(HEARD))
         same = g == m
         ok += same
         ends["up" if end is None else "left" if end == -1 else "moved"] += 1
         if not same and first is None:
-            k = next(j for j in range(6) if g[j] != m[j])
-            name = ("returned", "words read", "inventory_a", "inventory_b", "quantity", "cursor")[k]
+            k = next(j for j in range(7) if g[j] != m[j])
+            name = ("returned", "words read", "inventory_a", "inventory_b", "quantity", "cursor",
+                    "sounds")[k]
             first = f"case {i} ({'take out' if which else 'store'}), {name}: game {g[k]} model {m[k]}"
     print(f"  the storage's STORE and TAKE OUT, as the game's own menu_store and "
-          f"menu_take_out run them press by press over menu1: {ok} of {n} runs alike "
+          f"menu_take_out run them press by press over menu1: {ok} of {n} runs alike, "
+          f"the sounds among them "
           f"({ends['moved']} moved something, {ends['left']} left, {ends['up']} still up)",
           file=out)
     if first:
@@ -1353,14 +1393,18 @@ def button_config_press(st, press, cancel):
     0..3 and 0..6. `st` holds "action", "move", "row"; True when it leaves,
     and then the caller stores the two and runs apply_control_scheme."""
     if press & cancel:
+        hear(0xE)
         return True
     if press & (UP | DOWN):
+        hear(0xC)
         st["row"] = 1 if st["row"] == 0 else 0
     elif press & LEFT:
+        hear(0xC)
         k = "move" if st["row"] else "action"
         if st[k]:
             st[k] -= 1
     elif press & RIGHT:
+        hear(0xC)
         k = "move" if st["row"] else "action"
         st[k] = min(st[k] + 1, 6 if st["row"] else 3)
     return False
@@ -1417,7 +1461,11 @@ def options_check(out=sys.stdout):
         presses = [rng.choice(words[:-1]) for _ in range(rng.randrange(0, 20))]
         if rng.randrange(4):
             presses.append(cancel)
+        import mipsrun
+        mipsrun.HEARD.clear()
         g = game_button_config(base, st["action"], st["move"], presses)
+        g = g + (list(mipsrun.HEARD),)
+        HEARD.clear()
         used = 0
         left = False
         for p in presses:
@@ -1425,13 +1473,13 @@ def options_check(out=sys.stdout):
             if button_config_press(st, p, cancel):
                 left = True
                 break
-        m = (left, used, st["action"], st["move"], None if left else st["row"])
+        m = (left, used, st["action"], st["move"], None if left else st["row"], list(HEARD))
         ok2 += g == m
         if g != m and first2 is None:
             first2 = f"run {i}: game {g} model {m}"
     print(f"  BUTTON CONFIG run whole by the game's own code, the pad scripted: {ok2} of {n} "
           f"runs end alike, read as many words and leave the two schemes (and, still up, "
-          f"the row) alike", file=out)
+          f"the row) alike, the sounds among them", file=out)
     if first2:
         print("  first difference: " + first2, file=out)
     return ok == runs and ok2 == n
@@ -1541,10 +1589,13 @@ def display_press(st, press, confirm, cancel):
     v = st["values"]
     r = st["row"]
     if press & UP:
+        hear(0xC)
         st["row"] = 4 if r == 0 else r - 1
     elif press & DOWN:
+        hear(0xC)
         st["row"] = 0 if r == 4 else r + 1
     elif press & (confirm | RIGHT | LEFT):
+        hear(0xD)
         if r >= 2:
             v[r] = 1 if v[r] < 1 else 0
         elif press & (confirm | RIGHT):
@@ -1552,6 +1603,7 @@ def display_press(st, press, confirm, cancel):
         else:
             v[r] = 0 if v[r] == 2 else v[r] + 1
     elif press & cancel:
+        hear(0xE)
         return True
     return False
 
@@ -1674,7 +1726,11 @@ def display_check(out=sys.stdout):
                    for _ in range(rng.randrange(0, 20))]
         if rng.randrange(4):
             presses.append(cancel)
+        import mipsrun
+        mipsrun.HEARD.clear()
         g = game_display(base, values, presses)
+        g = g + (list(mipsrun.HEARD),)
+        HEARD.clear()
         st = {"values": list(values), "row": 0}
         used, left = 0, False
         for p in presses:
@@ -1682,13 +1738,13 @@ def display_check(out=sys.stdout):
             if display_press(st, p, confirm, cancel):
                 left = True
                 break
-        m = (left, used, st["values"], None if left else st["row"])
+        m = (left, used, st["values"], None if left else st["row"], list(HEARD))
         ok2 += g == m
         if g != m and first2 is None:
             first2 = f"run {i}: game {g} model {m}"
     print(f"  OPTION 2 run whole by the game's own code, the pad scripted: {ok2} of {n} runs "
           f"end alike, read as many words and leave the five values (and, still up, the "
-          f"row) alike", file=out)
+          f"row) alike, the sounds among them", file=out)
     if first2:
         print("  first difference: " + first2, file=out)
     ok3 = n3 = 0
@@ -1755,19 +1811,42 @@ def sound_page(f, look, e, values, row):
 def sound_press(st, press, cancel):
     """One pad word on OPTION 1 (0x8001ec84): UP and DOWN round the three
     rows; RIGHT moves the row's slider 3 on, to 0x80 at most; LEFT 3 back, to
-    0; the cancel leaves. True when it leaves."""
+    0; the cancel leaves. True when it leaves. `st` may hold "music_on"
+    (gp + 0x170) and keeps "sfx", what 0x801b25db is while the screen is up
+    (the effects' slider, once it has moved)."""
     v, r = st["values"], st["row"]
+    left = False
     if press & UP:
+        hear(0xC)
         st["row"] = 2 if r == 0 else r - 1
     elif press & DOWN:
+        hear(0xC)
         st["row"] = 0 if r == 2 else r + 1
     elif press & RIGHT:
         v[r] = min((v[r] + 3) & 0xFF, 0x80)
     elif press & LEFT:
         v[r] = v[r] - 3 if v[r] >= 3 else 0
     elif press & cancel:
-        return True
-    return False
+        hear(0xE)
+        left = True
+    if press & (RIGHT | LEFT):
+        # 0x8001ee30: whatever arm ran, by the row the cursor is on now --
+        # the effects' slider sounds 0xc at its new volume, which stays in
+        # 0x801b25db; the music's sounds it at the music's while no music
+        # plays (gp + 0x170), else sets the music's volume; the brightness
+        # makes the menu's noise
+        r = st["row"]
+        if r == 0:
+            st["sfx"] = v[0]
+            hear(("play", 0xC, 0x80, 0x80, 0, v[0]))
+        elif r == 1 and not st.get("music_on"):
+            hear(("play", 0xC, 0x80, 0x80, 0, v[1]))
+        elif r == 1:
+            m = 0 if v[1] == 0 else min(v[1] - 1, 0x7F)
+            hear(("music", m, m))
+        else:
+            hear(0xC)
+    return left
 
 
 def game_sound(base, bytes_, presses):
@@ -1791,9 +1870,12 @@ def game_sound(base, bytes_, presses):
         return script.pop(0)
 
     cpu.hooks[0x800279A4] = latch
-    for at in (0x80027A40, 0x800279D8, 0x80026FE4, 0x800270F8, 0x800252F4, 0x80024A78,
-               0x800677E8, 0x80015790):
+    for at in (0x80027A40, 0x800279D8, 0x80026FE4, 0x800270F8, 0x800252F4, 0x80024A78):
         cpu.hooks[at] = lambda c: 0
+    cpu.hooks[mipsrun.SOUND_PLAY] = lambda c: mipsrun.HEARD.append(
+        ("play", c.r[4], c.r[5], c.r[6], c.r[7], c.ram[0x1B25DB]))
+    cpu.hooks[0x800677E8] = lambda c: mipsrun.HEARD.append(
+        ("music", mipsrun.s32(c.r[5]), mipsrun.s32(c.r[6])))
     try:
         cpu.call(0x8001EC84)
     except _Out:
@@ -1860,8 +1942,13 @@ def sound_check(out=sys.stdout):
         semi = rng.randrange(2)
         b2 = bytearray(base)
         b2[0x1B25E4] = semi
+        music_on = rng.randrange(2)
+        b2[(GP + 0x170) & 0x1FFFFF] = music_on
+        mipsrun.HEARD.clear()
         g = game_sound(b2, bytes_, presses)
-        st = {"values": sound_values(bytes_), "row": 0}
+        g = g + (list(mipsrun.HEARD),)
+        HEARD.clear()
+        st = {"values": sound_values(bytes_), "row": 0, "music_on": music_on}
         used, left = 0, False
         for p in presses:
             used += 1
@@ -1878,12 +1965,14 @@ def sound_check(out=sys.stdout):
             m = (True, used, stored, None, text)
         else:
             m = (False, used, st["values"], st["row"], None)
+        m = m + (list(HEARD),)
         ok2 += g == m
         if g != m and first2 is None:
             first2 = f"run {i}: game {g} model {m}"
     print(f"  OPTION 1 run whole by the game's own code, the pad scripted: {ok2} of {n2} runs "
           f"end alike, read as many words and leave the three bytes, the text colours (and, "
-          f"still up, the row) alike", file=out)
+          f"still up, the row) alike, the sounds and what the sliders play among them",
+          file=out)
     if first2:
         print("  first difference: " + first2, file=out)
     return ok == n and ok2 == n2
@@ -1909,10 +1998,13 @@ def quit_press(sel, press, confirm, cancel):
     0x800102f8, overlay_arg, to 1 -- and -1 on "no"; the cancel answers -1.
     (sel, the answer or None). It starts on "no", 1."""
     if press & (UP | DOWN | LEFT | RIGHT):
+        hear(0xC)
         return 1 - sel, None
     if press & confirm:
+        hear(0xD)
         return sel, 0 if sel == 0 else -1
     if press & cancel:
+        hear(0xE)
         return sel, -1
     return sel, None
 
@@ -1992,7 +2084,11 @@ def quit_check(out=sys.stdout):
         presses = [rng.choice((UP, DOWN, LEFT, RIGHT, 0x10, 0x80)) for _ in range(rng.randrange(0, 8))]
         if rng.randrange(5):
             presses.append(rng.choice((confirm, confirm, cancel)))
+        import mipsrun
+        mipsrun.HEARD.clear()
         g = game_quit(base, presses)
+        g = g + (list(mipsrun.HEARD),)
+        HEARD.clear()
         sel, used, ans = 1, 0, None
         for p in presses:
             used += 1
@@ -2000,11 +2096,12 @@ def quit_check(out=sys.stdout):
             if ans is not None:
                 break
         m = ((True, ans, used, 1 if ans == 0 else 0, None) if ans is not None
-             else (False, None, used, 0, sel))
+             else (False, None, used, 0, sel)) + (list(HEARD),)
         ok2 += g == m
         if g != m and first2 is None:
             first2 = f"run {i}: game {g} model {m}"
-    print(f"  QUIT GAME run whole by the game's own code, the pad scripted: {ok2} of {n2} runs "
+    print(f"  QUIT GAME run whole by the game's own code, the pad scripted, its sounds among "
+          f"what is compared: {ok2} of {n2} runs "
           f"answer alike, read as many words and leave overlay_arg alike", file=out)
     if first2:
         print("  first difference: " + first2, file=out)
@@ -2348,7 +2445,10 @@ def shop_press(s, press, inv, stock0, confirm, cancel):
         else:
             bad = s["counts"][k] < s["qty"]
         if not bad:
+            hear(0xD)
             s["mode"], s["prompt"] = 1, 0
+        else:
+            hear(0xE)
     return None
 
 
@@ -2473,7 +2573,11 @@ def shop_check(out=sys.stdout, n=200):
             presses = ([rng.choice((UP, DOWN))] * rng.randrange(3) + [RIGHT] * rng.randrange(6)
                        + [confirm, confirm])
         presses += [cancel, cancel]
+        import mipsrun
+        mipsrun.HEARD.clear()
         g = game_shop(base, buy, shop, inv, gold, stocks, st, cursor, presses)
+        g = g + (list(mipsrun.HEARD),)
+        HEARD.clear()
         ma, mstocks = list(inv), list(stocks)
         stock = mstocks[150 * shop:150 * shop + 150]
         s = (shop_buy_list(e, shop, stock, ma, gold) if buy
@@ -2487,13 +2591,13 @@ def shop_check(out=sys.stdout, n=200):
                 break
         mstocks[0:150] = stock0
         m = (end is not None, used, ma, s["gold"] & 0xFFFFFFFF, mstocks,
-             s["sel"] if not buy else cursor)
+             s["sel"] if not buy else cursor, list(HEARD))
         ok2 += g == m
         tally["left" if end in (None, -1) else ("bought" if buy else "sold")] += 1
         if g != m and first2 is None:
-            j = next(j for j in range(6) if g[j] != m[j])
+            j = next(j for j in range(7) if g[j] != m[j])
             first2 = (f"run {i} (shop {shop}, {'buy' if buy else 'sell'}), "
-                      f"{('returned', 'words', 'inventory', 'gold', 'stock', 'cursor')[j]}: "
+                      f"{('returned', 'words', 'inventory', 'gold', 'stock', 'cursor', 'sounds')[j]}: "
                       f"game {g[j] if j not in (2, 4) else [x for x in range(len(g[j])) if g[j][x] != m[j][x]][:6]} "
                       f"model {m[j] if j not in (2, 4) else ''}")
     # two paths the random runs seldom reach: buying 0x6b at shop 0, whose
@@ -2533,8 +2637,8 @@ def shop_check(out=sys.stdout, n=200):
     print(f"  ... and five runs aimed at shop 0's stock -- buying 0x6b, selling into 97..99: "
           f"{targeted} of 5", file=out)
     print(f"  shop_buy and shop_sell, the game's own run whole over menu1 for the five "
-          f"shops: {ok2} of {n} runs alike -- gold, inventory, stock and the sell "
-          f"cursor ({tally['bought']} bought, {tally['sold']} sold, {tally['left']} left)",
+          f"shops: {ok2} of {n} runs alike -- gold, inventory, stock, the sell "
+          f"cursor and the sounds ({tally['bought']} bought, {tally['sold']} sold, {tally['left']} left)",
           file=out)
     if first2:
         print("  first difference: " + first2, file=out)
@@ -2552,12 +2656,16 @@ def page_press(sel, last, press, confirm, cancel):
     line, the cancel leaving. (sel, the line chosen or -1, -1 on the cancel
     or None)."""
     if press & UP:
+        hear(0xC)
         return (last if sel == 0 else sel - 1), -1, None
     if press & DOWN:
+        hear(0xC)
         return (0 if sel == last else sel + 1), -1, None
     if press & confirm:
+        hear(0xD)
         return sel, sel, None
     if press & cancel:
+        hear(0xE)
         return sel, -1, -1
     return sel, -1, None
 
@@ -2586,6 +2694,7 @@ def inn_press(st, press, confirm, cancel):
         if st["gold"] >= INN_PRICE:
             st["gold"] -= INN_PRICE
             return 0
+        hear(0xE)
     return None
 
 
@@ -2680,7 +2789,12 @@ def inn_check(out=sys.stdout):
         presses = [rng.choice((UP, DOWN, confirm, confirm, 0x10)) for _ in range(rng.randrange(1, 8))]
         if rng.randrange(3):
             presses.append(rng.choice((cancel, confirm)))
+        import mipsrun
+        mipsrun.HEARD.clear()
         g = game_inn(base, inn, gold, presses)
+        g = g + (list(mipsrun.HEARD),)
+        HEARD.clear()
+        hear(0xC)                       # 0x8002209c: the page drawn, its noise
         st = {"n": inn, "sel": 0, "gold": gold}
         used, ans = 0, None
         for p in presses:
@@ -2688,12 +2802,13 @@ def inn_check(out=sys.stdout):
             ans = inn_press(st, p, confirm, cancel)
             if ans is not None:
                 break
-        m = (ans is not None, ans, used, st["gold"])
+        m = (ans is not None, ans, used, st["gold"], list(HEARD))
         ok2 += g == m
         if g != m and first2 is None:
             first2 = f"run {i} (inn {inn}, gold {gold}): game {g} model {m}"
     print(f"  the inn run whole by the game's own code, the pad scripted: {ok2} of {n2} runs "
-          f"answer alike, read as many words and leave the gold alike", file=out)
+          f"answer alike, read as many words and leave the gold alike, the sounds among "
+          f"them", file=out)
     if first2:
         print("  first difference: " + first2, file=out)
     ok3 = n3 = 0
@@ -3119,10 +3234,11 @@ def export_cases(e):
         cursor = rng.randrange(6)
         ma, mb = list(sinv_a), list(sinv_b)
         ss = storage_list(e, which, mb if which else ma, sst, cursor)
+        HEARD.clear()
         end, used = storage_run(ss, presses, ma, mb, 0x40, 0x20)
         runs.append({"which": which, "cursor": cursor, "presses": presses,
                      "end": -0x63 if end is None else end, "used": used, "qty": ss["qty"],
-                     "sel": ss["sel"], "inventory_a": ma, "inventory_b": mb})
+                     "sel": ss["sel"], "inventory_a": ma, "inventory_b": mb, "heard": [list(h) if isinstance(h, tuple) else h for h in HEARD]})
     cases.append({"screen": "storage_runs", "inventory_a": sinv_a, "inventory_b": sinv_b,
                   "equip": sst, "runs": runs, "sel": 0, "pulse": 0, "prims": []})
     # BUTTON CONFIG's page (which the game's own options_screen holds,
@@ -3142,6 +3258,7 @@ def export_cases(e):
         presses = [rng.choice((UP, DOWN, LEFT, RIGHT, 0x40)) for _ in range(rng.randrange(0, 16))]
         if rng.randrange(3):
             presses.append(0x20)
+        HEARD.clear()
         used, left = 0, False
         for p in presses:
             used += 1
@@ -3149,7 +3266,7 @@ def export_cases(e):
                 left = True
                 break
         oruns.append({"start": start, "presses": presses, "left": left, "used": used,
-                      "end": st})
+                      "end": st, "heard": [list(h) if isinstance(h, tuple) else h for h in HEARD]})
     cases.append({"screen": "options_runs", "runs": oruns, "sel": 0, "pulse": 0, "prims": []})
     # OPTION 2's page (which the game's own sub_800252f4 and ui_display_values hold,
     # display_check), some with the panel solid, runs through display_press,
@@ -3176,6 +3293,7 @@ def export_cases(e):
         presses = [rng.choice((UP, DOWN, LEFT, RIGHT, 0x40)) for _ in range(rng.randrange(0, 16))]
         if rng.randrange(3):
             presses.append(0x20)
+        HEARD.clear()
         used, left = 0, False
         for p in presses:
             used += 1
@@ -3183,7 +3301,7 @@ def export_cases(e):
                 left = True
                 break
         druns.append({"start": start, "presses": presses, "left": left, "used": used,
-                      "end": st})
+                      "end": st, "heard": [list(h) if isinstance(h, tuple) else h for h in HEARD]})
     # LOAD's list, mode 8 (which the game's own ui_panel holds, load_check),
     # from made-up saves' first bytes
     lsaves = []
@@ -3235,6 +3353,7 @@ def export_cases(e):
         s = (shop_buy_list(e, shop, stocks0[150 * shop:150 * shop + 150] if shop else stock0, inv, gold)
              if buy else shop_sell_list(e, shop, inv, sst, gold, 2))
         start = {"inv": list(inv), "stock0": list(stock0), "gold": gold}
+        HEARD.clear()
         used, end = 0, None
         for p in presses:
             used += 1
@@ -3243,7 +3362,7 @@ def export_cases(e):
                 break
         shruns.append({"shop": shop, "buy": buy, "start": start, "presses": presses,
                        "used": used, "end": -0x63 if end is None else end, "inv": inv,
-                       "stock0": stock0, "gold": s["gold"], "sel": s["sel"]})
+                       "stock0": stock0, "gold": s["gold"], "sel": s["sel"], "heard": [list(h) if isinstance(h, tuple) else h for h in HEARD]})
     cases.append({"screen": "shop_runs", "runs": shruns, "equip": sst, "sel": 0, "pulse": 0,
                   "prims": []})
     # the inn's page and runs (which the game's own holds, inn_check), and the
@@ -3260,6 +3379,7 @@ def export_cases(e):
         st = {"n": i % 2, "sel": 0, "gold": rng.choice((0, 149, 150, 999))}
         start = dict(st)
         presses = [rng.choice((UP, DOWN, 0x40, 0x40)) for _ in range(rng.randrange(1, 6))] + [0x20]
+        HEARD.clear()
         used, ans = 0, None
         for p in presses:
             used += 1
@@ -3267,7 +3387,7 @@ def export_cases(e):
             if ans is not None:
                 break
         iruns.append({"start": start, "presses": presses, "used": used, "answer": ans,
-                      "end": st})
+                      "end": st, "heard": [list(h) if isinstance(h, tuple) else h for h in HEARD]})
     heals = []
     for level, scene, hp, hp_max, mp, mp_max in ((0, 0, 10, 50, 5, 30), (0, 0, 50, 50, 25, 30),
                                                  (0, 1, 10, 50, 5, 30), (1, 1, 7, 80, 3, 40),
@@ -3311,6 +3431,7 @@ def export_cases(e):
     for i in range(20):
         presses = [rng.choice((UP, DOWN, LEFT, RIGHT, 0x10)) for _ in range(rng.randrange(0, 8))]
         presses.append(rng.choice((0x40, 0x20, 0x40)))
+        HEARD.clear()
         sel, used, ans = 1, 0, None
         for p in presses:
             used += 1
@@ -3319,7 +3440,7 @@ def export_cases(e):
                 break
         druns.append({"kind": "quit", "presses": presses, "used": used, "sel": sel,
                       "answer": ans, "start": {"values": [], "row": 0}, "left": True,
-                      "end": {"values": [], "row": 0}})
+                      "end": {"values": [], "row": 0}, "heard": [list(h) if isinstance(h, tuple) else h for h in HEARD]})
     # OPTION 1's page (which the game's own sub_800252f4 and sub_80024a78
     # hold, sound_check) and runs through sound_press
     for values, row, pulse in (([0x80, 0x51, 0x80], 0, 0x12), ([0, 3, 0x7F], 2, 0x40),
@@ -3336,6 +3457,7 @@ def export_cases(e):
         presses = [rng.choice((UP, DOWN, LEFT, RIGHT, 0x40)) for _ in range(rng.randrange(0, 30))]
         if rng.randrange(3):
             presses.append(0x20)
+        HEARD.clear()
         used, left = 0, False
         for p in presses:
             used += 1
@@ -3343,7 +3465,7 @@ def export_cases(e):
                 left = True
                 break
         druns.append({"kind": "sound", "start": start, "presses": presses, "left": left,
-                      "used": used, "end": st})
+                      "used": used, "end": st, "heard": [list(h) if isinstance(h, tuple) else h for h in HEARD]})
     cases.append({"screen": "display_runs", "runs": druns,
                   "looks": [[semi, bright, panel_look(semi, bright)]
                             for semi in (0, 1) for bright in (0x40, 0x80, 0x81, 0xA0, 0xC0)],

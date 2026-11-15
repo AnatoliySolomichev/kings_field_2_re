@@ -1193,6 +1193,11 @@ prompt's `0x8000`: 80 of 80 frames alike; and the USE MAGIC screen's
 `menu_use_magic` up to `list_place` to build the list itself
 (`game_use_magic_list`, which stops it with a hook on its next call): 40 of
 40 lists alike; and the storage's in mode 7, with the quantity, 40 of 40.
+**The menus' sounds**: `mipsrun.menu_cpu` stands in for `ui_sound` and
+logs its every call in `mipsrun.HEARD` (and `game_sound` OPTION 1's
+`sound_play` and the music's volume), the models say theirs in `ui.HEARD`,
+and the screens' checks below compare the two lists with everything else --
+so every run of them holds the sounds too.
 `storage_check` runs the storage's two screens, `menu_store` and
 `menu_take_out`, whole over menu1 -- `pad_read_latch` hooked to hand them a
 scripted pad word at a time, the drawing, the models and the guide stood in

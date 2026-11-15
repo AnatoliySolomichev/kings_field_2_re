@@ -61,7 +61,13 @@ finish, none of them blocking:
   voice plays them, run every vertical blank with libsnd's tick; FORMATS.md,
   "The chip, as the port plays it"), the system bank in slot 0 and the
   level's in slot 1 -- not the weapon's, the spells' or the creatures' --
-  and of the callers only the landing (`landing_sound`) is wired; what
+  and of the callers the landing (`landing_sound`) and the menus' noises
+  on the screens whose pad the checks hold -- the lists' chrome and the
+  prompt, the storage, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2,
+  QUIT GAME, and the main page as it opens (FORMATS.md, "The sounds
+  played") -- are wired; not yet the main page's and the system page's own
+  moves, use item, use magic, the equipment's lists, the status pages,
+  LOAD and SAVE, the guide or `item_consume`'s 9; what
   PCSX-Redux's SPU does differs from the model (a decay at sustain level 15,
   the linear release's speed), and which is the console's is open. Missing
   from the chip: the reverb, the noise, the Gaussian interpolation, the main

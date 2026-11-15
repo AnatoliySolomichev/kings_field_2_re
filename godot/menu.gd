@@ -73,6 +73,11 @@ const ICON_SIZE := 0xE
 const ICON_DEPTH := 0x1E
 
 static var data := {}
+# What the screens asked to hear, in the game's order, as tools/ui.py HEARD:
+# ui_sound's mode, or ["play", sound, left, right, note, the effects' volume]
+# (OPTION 1's sliders), or ["music", left, right]; the menu plays and empties
+# it after each pad word (_heard)
+static var heard: Array = []
 var tex := {}                       # "tpage_clut" -> [solid, semi]
 var ot := {}                        # the screen being drawn: depth -> [prim]
 var look := {"box": 0x78, "text": 0x80, "shadow": 0x30, "pulse": 0,
@@ -541,6 +546,11 @@ static func place(s: Dictionary, selected: int) -> void:
 		s["sel_row"] = 0
 
 
+# @port helper -- a sound asked for, into heard
+static func hear(c) -> void:
+	heard.append(c)
+
+
 # ui_menu_chrome's up and down (0x800223a4..0x800224d0): the selection
 # moves one, the bar with it until it reaches the edge of the rows shown and
 # then the rows under it; past either end it goes round -- to the last, the
@@ -739,8 +749,8 @@ static func storage_list(which: int, inv: PackedByteArray, st: Dictionary, curso
 # the answer lit) "STORE" or "MOVE", and "CANCEL" back to the list. The first
 # answer moves the quantity across. -0x63 while the screen is up, -1 when it
 # goes, or the id of the thing moved.
-# @orig game:0x8001dfcc menu_store+0xe8  status:partial -- its loop, tools/ui.py storage_press: verified, storage_check 200 of 200 runs of both screens as the game's own, the self-test this to it; not the guide, the model or the sounds
-# @orig game:0x8001e29c menu_take_out+0xe8  status:partial -- the same loop, take out's, verified with it; not the guide, the model or the sounds
+# @orig game:0x8001dfcc menu_store+0xe8  status:partial -- its loop, tools/ui.py storage_press: verified, storage_check 200 of 200 runs of both screens as the game's own, the sounds among them, the self-test this to it; not the guide or the model
+# @orig game:0x8001e29c menu_take_out+0xe8  status:partial -- the same loop, take out's, verified with it; not the guide or the model
 static func storage_press(s: Dictionary, press: int, inv_a: PackedByteArray,
 		inv_b: PackedByteArray, confirm: int, cancel: int) -> int:
 	if int(s["mode"]) == 1:
@@ -768,8 +778,11 @@ static func storage_press(s: Dictionary, press: int, inv_a: PackedByteArray,
 		var other := inv_b if int(s["which"]) == 0 else inv_a
 		if not (int(s["counts"][k]) < int(s["qty"]) \
 				or int(other[int(s["ids"][k])]) + int(s["qty"]) >= 0x64):
+			hear(0xD)
 			s["mode"] = 1
 			s["prompt"] = 0
+		else:
+			hear(0xE)
 	return -0x63
 
 
@@ -781,25 +794,39 @@ static func storage_press(s: Dictionary, press: int, inv_a: PackedByteArray,
 # what is carried stays under 100 with it -- and with any kind LEFT lowers
 # it to no less than 1; the confirm asks (mode 1), the cancel leaves (-1).
 # [mode, result -0x63 or -1].
-# @orig game:0x80022374 ui_menu_chrome+0x78  status:partial -- the pad's arms, verified through storage_check and shop_check (200 of 200 runs each as the game's own): the up, the down, both quantities, the confirm and the cancel; not the model's turning or the sounds
+# @orig game:0x80022374 ui_menu_chrome+0x78  status:partial -- the pad's arms, verified through storage_check and shop_check (200 of 200 runs each as the game's own): the up, the down, both quantities, the confirm and the cancel, and their sounds (0xc a move, 0xe a refusal and the way out); not the model's turning
 static func chrome_pad(s: Dictionary, press: int, kind: int, confirm: int, cancel: int) -> Array:
 	if int(s["count"]) == 0:
-		return [0, -1 if press != 0 else -0x63]
+		if press != 0:
+			hear(0xE)
+			return [0, -1]
+		return [0, -0x63]
 	if press & (UP | DOWN):
+		hear(0xC)
 		chrome_move(s, press)
 	elif press & RIGHT:
 		var k := int(s["sel"])
-		if kind == 2 and int(s["counts"][k]) >= int(s["qty"]) + 1:
-			s["qty"] = int(s["qty"]) + 1
-		elif kind == 1 and int(s["gold"]) >= (int(s["qty"]) + 1) * int(s["costs"][k]) \
-				and int(s["counts"][k]) + 1 + int(s["qty"]) < 0x64:
-			s["qty"] = int(s["qty"]) + 1
+		if kind == 2:
+			if int(s["counts"][k]) >= int(s["qty"]) + 1:
+				hear(0xC)
+				s["qty"] = int(s["qty"]) + 1
+			else:
+				hear(0xE)
+		elif kind == 1:
+			if int(s["gold"]) >= (int(s["qty"]) + 1) * int(s["costs"][k]) \
+					and int(s["counts"][k]) + 1 + int(s["qty"]) < 0x64:
+				hear(0xC)
+				s["qty"] = int(s["qty"]) + 1
+			else:
+				hear(0xE)
 	elif press & LEFT:
 		if kind != 0 and int(s["qty"]) >= 2:
+			hear(0xC)
 			s["qty"] = int(s["qty"]) - 1
 	elif press & confirm:
 		return [1, -0x63]
 	elif press & cancel:
+		hear(0xE)
 		return [0, -1]
 	return [0, -0x63]
 
@@ -807,13 +834,16 @@ static func chrome_pad(s: Dictionary, press: int, kind: int, confirm: int, cance
 # One word of ui_prompt's loop: UP or DOWN turns between its two answers,
 # the confirm answers -- 0 for the first, -1 for the second -- and the
 # cancel answers -1. [sel, the answer or null].
-# @orig game:0x80024e84 ui_prompt+0x214  status:partial -- the answer, verified through storage_check, 200 of 200 runs as the game's own; its drawing is the callers' (panel, options); not the model or the sounds
+# @orig game:0x80024e84 ui_prompt+0x214  status:partial -- the answer and its sounds, verified through storage_check, 200 of 200 runs as the game's own; its drawing is the callers' (panel, options); not the model
 static func prompt_press(sel: int, press: int, confirm: int, cancel: int) -> Array:
 	if press & (UP | DOWN):
+		hear(0xC)
 		return [1 - sel, null]
 	if press & confirm:
+		hear(0xD)
 		return [sel, -sel]
 	if press & cancel:
+		hear(0xE)
 		return [sel, -1]
 	return [sel, null]
 
@@ -863,17 +893,21 @@ static func options_page(o: Dictionary, lk: Dictionary, action: int, move: int, 
 # the row's scheme and RIGHT raises it, held to 0..3 and 0..6. `st` holds
 # "action", "move", "row"; true when it leaves, the caller then storing the
 # two (0x801b25e2, e3) and running apply_control_scheme.
-# @orig game:0x8001f31c menu_button_config  status:partial -- the pad, verified: tools/ui.py button_config_press, 120 of 120 runs as the game's own runs them whole (options_check); the self-test this to it; not the sounds
+# @orig game:0x8001f31c menu_button_config  status:verified 120/120 -- the pad and its sounds, tools/ui.py button_config_press, 120 of 120 runs as the game's own runs them whole (options_check); the self-test this to it; its frame is options_page, its end the caller's (the two bytes, apply_control_scheme)
 static func button_config_press(st: Dictionary, press: int, cancel: int) -> bool:
 	if press & cancel:
+		hear(0xE)
 		return true
 	if press & (UP | DOWN):
+		hear(0xC)
 		st["row"] = 1 if int(st["row"]) == 0 else 0
 	elif press & LEFT:
+		hear(0xC)
 		var k := "move" if int(st["row"]) != 0 else "action"
 		if int(st[k]) != 0:
 			st[k] = int(st[k]) - 1
 	elif press & RIGHT:
+		hear(0xC)
 		var k := "move" if int(st["row"]) != 0 else "action"
 		st[k] = mini(int(st[k]) + 1, 6 if int(st["row"]) != 0 else 3)
 	return false
@@ -943,15 +977,18 @@ static func display_page(o: Dictionary, lk: Dictionary, values: Array, row: int)
 # switches turned over by any of them -- and the cancel leaves. `st` holds
 # "values" (five) and "row"; true when it leaves, the caller then storing the
 # five and running panel_colours.
-# @orig game:0x8001f004 menu_display  status:partial -- the pad, verified: tools/ui.py display_press, 120 of 120 runs as the game's own runs them whole (display_check); the self-test this to it; not the sounds
+# @orig game:0x8001f004 menu_display  status:verified 120/120 -- the pad and its sounds, tools/ui.py display_press, 120 of 120 runs as the game's own runs them whole (display_check); the self-test this to it; its frame is display_page, its end the caller's (the five bytes, panel_colours)
 static func display_press(st: Dictionary, press: int, confirm: int, cancel: int) -> bool:
 	var v: Array = st["values"]
 	var r := int(st["row"])
 	if press & UP:
+		hear(0xC)
 		st["row"] = 4 if r == 0 else r - 1
 	elif press & DOWN:
+		hear(0xC)
 		st["row"] = 0 if r == 4 else r + 1
 	elif press & (confirm | RIGHT | LEFT):
+		hear(0xD)
 		if r >= 2:
 			v[r] = 1 if int(v[r]) < 1 else 0
 		elif press & (confirm | RIGHT):
@@ -959,6 +996,7 @@ static func display_press(st: Dictionary, press: int, confirm: int, cancel: int)
 		else:
 			v[r] = 0 if int(v[r]) == 2 else int(v[r]) + 1
 	elif press & cancel:
+		hear(0xE)
 		return true
 	return false
 
@@ -1000,22 +1038,42 @@ static func sound_page(o: Dictionary, lk: Dictionary, values: Array, row: int) -
 
 # One pad word on OPTION 1: UP and DOWN round the three rows; RIGHT moves the
 # row's slider 3 on, to 0x80 at most; LEFT 3 back, to 0; the cancel leaves.
-# The sound it plays and the music's volume it sets as they move are not here.
-# @orig game:0x8001ec84 menu_sound  status:partial -- the pad, the sliders and the bytes stored, verified: tools/ui.py sound_press, 160 of 160 runs as the game's own runs them whole (sound_check); not the sounds or the music's volume
+# Then, with RIGHT or LEFT, by the row now chosen (0x8001ee30): the effects'
+# slider plays sound 0xc at its new volume, which stays the effects' volume
+# (0x801b25db) while the screen is up; the music's plays it at the music's
+# while no music plays (gp + 0x170, "music_on"), else sets the music's
+# volume; the brightness makes the menu's noise.
+# @orig game:0x8001ec84 menu_sound  status:verified 160/160 -- the pad, the sliders, the bytes stored and the sounds, tools/ui.py sound_press, 160 of 160 runs as the game's own runs them whole (sound_check), what the sliders play among them; the self-test this to it; the music's volume it asks for the port has no music to set (KFMenu._heard drops it)
 static func sound_press(st: Dictionary, press: int, cancel: int) -> bool:
 	var v: Array = st["values"]
 	var r := int(st["row"])
+	var left := false
 	if press & UP:
+		hear(0xC)
 		st["row"] = 2 if r == 0 else r - 1
 	elif press & DOWN:
+		hear(0xC)
 		st["row"] = 0 if r == 2 else r + 1
 	elif press & RIGHT:
 		v[r] = mini((int(v[r]) + 3) & 0xFF, 0x80)
 	elif press & LEFT:
 		v[r] = int(v[r]) - 3 if int(v[r]) >= 3 else 0
 	elif press & cancel:
-		return true
-	return false
+		hear(0xE)
+		left = true
+	if press & (RIGHT | LEFT):
+		var row := int(st["row"])
+		if row == 0:
+			st["sfx"] = int(v[0])
+			hear(["play", 0xC, 0x80, 0x80, 0, int(v[0])])
+		elif row == 1 and not bool(st.get("music_on", false)):
+			hear(["play", 0xC, 0x80, 0x80, 0, int(v[1])])
+		elif row == 1:
+			var m := 0 if int(v[1]) == 0 else mini(int(v[1]) - 1, 0x7F)
+			hear(["music", m, m])
+		else:
+			hear(0xC)
+	return left
 
 
 # The MAGIC line's list (0x8001d0c4): the attacking spells 0..0x16 unlocked,
@@ -1254,7 +1312,7 @@ static func shop_mode(s: Dictionary) -> int:
 # Selling: kind 2, refused when the row's count is under the quantity,
 # ui_prompt(s, 4); yes adds the gold, takes the quantity, and puts it into
 # shop 0's stock, held to 99. -0x63 while up, -1 when it goes, or the id.
-# @orig game:0x80021298 shop_buy  status:partial -- the pad, the checks and the purchase, verified: tools/ui.py shop_press, 200 of 200 runs of both as the game's own and 5 of 5 aimed at shop 0's stock (shop_check); the self-test this to it; not the model's turning, the guide or the sounds
+# @orig game:0x80021298 shop_buy  status:partial -- the pad, the checks and the purchase, verified: tools/ui.py shop_press, 200 of 200 runs of both as the game's own and 5 of 5 aimed at shop 0's stock (shop_check); the self-test this to it, the sounds among them; not the model's turning or the guide
 # @orig game:0x80021724 shop_sell  status:partial -- the same, selling, verified with it
 static func shop_press(s: Dictionary, press: int, inv: PackedByteArray, stock0: PackedByteArray,
 		confirm: int, cancel: int) -> int:
@@ -1298,8 +1356,11 @@ static func shop_press(s: Dictionary, press: int, inv: PackedByteArray, stock0: 
 		else:
 			bad = int(s["counts"][k]) < int(s["qty"])
 		if not bad:
+			hear(0xD)
 			s["mode"] = 1
 			s["prompt"] = 0
+		else:
+			hear(0xE)
 	return -0x63
 
 
@@ -1307,17 +1368,21 @@ static func shop_press(s: Dictionary, press: int, inv: PackedByteArray, stock0: 
 # takes 150 gold, or with less is refused and the choosing goes on; at
 # another inn it is free. 0 for a night, -1 for "do not stay" or the cancel,
 # -0x63 while it asks. `st` holds "n", "sel" and "gold".
-# @orig game:0x8002200c menu_inn  status:verified -- tools/ui.py inn_press, 100 of 100 runs as the game's own runs it whole (inn_check); the self-test this to it; not the sounds
+# @orig game:0x8002200c menu_inn  status:verified -- tools/ui.py inn_press, 100 of 100 runs as the game's own runs it whole (inn_check), the sounds among them -- the page's 0xc as it opens is the caller's here; the self-test this to it
 static func inn_press(st: Dictionary, press: int, confirm: int, cancel: int) -> int:
 	var sel := int(st["sel"])
 	var line := -1
 	if press & UP:
+		hear(0xC)
 		sel = 1 if sel == 0 else sel - 1
 	elif press & DOWN:
+		hear(0xC)
 		sel = 0 if sel == 1 else sel + 1
 	elif press & confirm:
+		hear(0xD)
 		line = sel
 	elif press & cancel:
+		hear(0xE)
 		return -1
 	st["sel"] = sel
 	if line == 1:
@@ -1328,6 +1393,7 @@ static func inn_press(st: Dictionary, press: int, confirm: int, cancel: int) -> 
 		if int(st["gold"]) >= 0x96:
 			st["gold"] = int(st["gold"]) - 0x96
 			return 0
+		hear(0xE)
 	return -0x63
 
 
@@ -1388,13 +1454,16 @@ static func quit_page(o: Dictionary, lk: Dictionary, sel: int) -> void:
 # One pad word on QUIT GAME: any of the four directions turns between the
 # answers; the confirm answers 0 on "yes" (and sets overlay_arg to 1), -1 on
 # "no"; the cancel -1. [sel, the answer or null]; it starts on "no", 1.
-# @orig game:0x8001f8b4 menu_quit  status:verified -- tools/ui.py quit_press, 100 of 100 runs as the game's own runs it whole (quit_check); the self-test this to it; not the sounds
+# @orig game:0x8001f8b4 menu_quit  status:verified -- tools/ui.py quit_press, 100 of 100 runs as the game's own runs it whole (quit_check), the sounds among them; the self-test this to it
 static func quit_press(sel: int, press: int, confirm: int, cancel: int) -> Array:
 	if press & (UP | DOWN | LEFT | RIGHT):
+		hear(0xC)
 		return [1 - sel, null]
 	if press & confirm:
+		hear(0xD)
 		return [sel, 0 if sel == 0 else -1]
 	if press & cancel:
+		hear(0xE)
 		return [sel, -1]
 	return [sel, null]
 
@@ -1604,9 +1673,25 @@ func _process(dt: float) -> void:
 		if frames & 1 == 0:
 			_step(latch)
 			latch = 0
+			_heard()
 	latch |= KFPad.now & ~KFPad.prev
 	_build()
 	queue_redraw()
+
+
+# What the screens asked to hear this pad word, played: ui_sound's modes and
+# the sliders' sound at the volume they set; the music's volume asked for is
+# dropped, the port having no music.
+# @port engine -- heard handed to KFAudio
+func _heard() -> void:
+	var a := KFAudio.get_audio()
+	for c in heard:
+		if c is Array:
+			if String(c[0]) == "play":
+				a.play_at(int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5]))
+		else:
+			a.ui(int(c))
+	heard.clear()
 
 
 # render_frame_bare (0x80030568), which sub_800305d8 calls before pause_menu and
@@ -1742,12 +1827,14 @@ func _may_open() -> bool:
 
 # pause_menu's start (0x80027198 and its first frames): the world held, the
 # main page up.
-# @orig game:0x8001a774 pause_menu  status:partial -- the six lines, the status page behind them, "use item", "use magic", "equipment", "status/records", "storage" and "system" (all five)
+# @orig game:0x8001a774 pause_menu  status:partial -- the six lines, the status page behind them, "use item", "use magic", "equipment", "status/records", "storage" and "system" (all five); its noise as the page is up (0x8001a7ec), not the other screens' own
 func _open() -> void:
 	KFGame.modal = true
 	state = "main"
 	visible = true
 	acc = 0.0
+	hear(0xC)                           # 0x8001a7ec, ui_sound(0xc) after the first frames
+	_heard()
 	KFInfo.note("menu: open")
 
 
@@ -1808,13 +1895,15 @@ func open_shop(n: int) -> void:
 
 # The service at a conversation's end that is an inn (+0x12's high nibble
 # 4): render_frame_bare, then the inn's question; its 0 starts the night.
-# @orig game:0x8005c6e0 script_interpreter+0x3d8  status:transcribed -- .L24: the inn's service, and the scene it starts (n & 3)
+# @orig game:0x8005c6e0 script_interpreter+0x3d8  status:transcribed -- .L24: the inn's service, and the scene it starts (n & 3); and menu_inn's noise as its page is up (0x8002209c)
 func open_inn(n: int) -> void:
 	KFGame.modal = true
 	inn = {"n": n & 0xF, "sel": 0, "gold": int(player.gold)}
 	state = "inn"
 	visible = true
 	acc = 0.0
+	hear(0xC)                           # menu_inn's own, 0x8002209c, its page drawn
+	_heard()
 	KFInfo.note("menu: inn %d" % (n & 0xF))
 
 
@@ -2074,7 +2163,11 @@ func _step(press: int) -> void:
 				moved = true
 		"sound":
 			var was := int(sound["row"])
-			if sound_press(sound, press, cancel):
+			var gone := sound_press(sound, press, cancel)
+			if sound.has("sfx"):
+				# 0x8001ee88: the effects' slider is the effects' volume as it moves
+				KFGame.sound[0] = int(sound["sfx"])
+			if gone:
 				# menu_sound's end: the three stored, and with the panel clear
 				# the text from the brightness
 				var v: Array = sound["values"]
