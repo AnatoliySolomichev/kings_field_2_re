@@ -184,6 +184,10 @@ func _unhandled_input(e: InputEvent) -> void:
 # @orig game:0x80052e5c actor_tick_driver  status:transcribed -- the loop over the 199 slots, activation, choosing and the tick
 func _pass(px: int, pz: int) -> void:
 	var p := Vector3i(px, int(player.get("gy")), pz) if player else Vector3i(px, 0, pz)
+	if player:                  # what actor_behaviour reads past the creature
+		ai.swing = int(player.get("wstate")["clock"])
+		ai.paralysis = int(player.get("caps")["paralysis"])
+	ai.level = maxi(KFGame.level, 0)
 	var awake := []
 	for k in SLOTS:
 		var a = actors[k]

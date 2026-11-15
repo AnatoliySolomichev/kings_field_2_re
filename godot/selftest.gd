@@ -230,6 +230,68 @@ func _ai_holds() -> bool:
 	return ok == n
 
 
+# @port check -- a kind of aicheck.json as ai.gd takes one
+func _ai_kind(kd: Dictionary) -> Dictionary:
+	var recs := []
+	for r in kd["behaviours"]:
+		recs.append((r as Array).map(func(x): return int(x)))
+	return {"accel": int(kd["accel"]), "turn_accel": int(kd["turn_accel"]),
+		"fall": int(kd["fall"]), "radius": int(kd["radius"]),
+		"height": int(kd["height"]), "behaviours": recs}
+
+
+# Choosing: ai.gd's score over every record of the creature's kind and then
+# its pick, against tools/ai.py's (which the game's own actor_behaviour and
+# actor_pick hold, score_check) on every level's kinds, every arm of the
+# switch among them: each score -- anything under -2 as never -- the flags
+# after, and what pick leaves.
+# @port check -- KFCreatureAI.score and pick against aicheck.json's scores
+func _ai_scores() -> bool:
+	var f := FileAccess.open("res://aicheck.json", FileAccess.READ)
+	if f == null:
+		print("creature scores: no aicheck.json")
+		return true
+	var d = JSON.parse_string(f.get_as_text())
+	var brain := KFCreatureAI.new()
+	brain.coll = coll
+	brain.rand = Callable(self, "_lcg")
+	var ok := 0
+	var n := 0
+	var first := ""
+	for c in d["scores"]:
+		var kind := _ai_kind(c["kind"])
+		var recs: Array = kind["behaviours"]
+		var p: Array = _ints(c["player"])
+		var player := Vector3i(p[0], p[1], p[2])
+		var dist := int(c["dist"])
+		brain.swing = int(c["swing"])
+		brain.paralysis = int(c["paralysis"])
+		brain.level = int(c["lv"])
+		var got := []
+		for way in 2:
+			var a: Dictionary = _ints(c["a"])
+			a["rec"] = recs[int(a["rec"])] if int(a["rec"]) >= 0 else null
+			_seed = int(c["seed"])
+			if way == 0:
+				for rec in recs:
+					got.append(maxi(brain.score(a, rec, dist, player), -3))
+				got.append(int(a["eflags"]))
+			else:
+				brain.pick(a, kind, player, dist)
+				got += [recs.find(a["rec"]) if a["rec"] != null else -1, int(a["op"]),
+					int(a["phase"]), int(a["prev"]), int(a["eflags"])]
+		var want: Array = _ints(c["scores"]) + [int(c["flags"])] + _ints(c["pick"])
+		n += 1
+		if got == want:
+			ok += 1
+		elif first == "":
+			first = "level %d case %d: godot %s, python %s" % [int(c["lv"]), n, str(got), str(want)]
+	print("creature scores: %d of %d creatures, every record's score and the pick, as tools/ai.py chooses (whose actor_behaviour and actor_pick the game's own hold, every level's kinds)" % [ok, n])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == n
+
+
 func _one_run(d: Dictionary, run: Dictionary) -> bool:
 	var kd: Dictionary = d["kinds"][str(int(run["kind"]))]
 	var recs := []
@@ -303,6 +365,9 @@ func _init() -> void:
 		quit(1)
 		return
 	if not _ai_holds():
+		quit(1)
+		return
+	if not _ai_scores():
 		quit(1)
 		return
 	if not _levels():

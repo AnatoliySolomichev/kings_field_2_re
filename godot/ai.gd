@@ -121,12 +121,85 @@ static func entrance(kind: Dictionary):
 
 # -- choosing -------------------------------------------------------------------
 
-# @orig game:0x8004b984 actor_behaviour  status:partial -- the opcodes level 0's kinds use
+# What actor_behaviour returns where it hands back actor_pick's own $s0, the
+# record's address -- a word 0x8018.... that as a signed one is so far under
+# -2 that it never wins: opcode 9's two ways out, and the level's entry 16
+# answering 0. The port keeps no addresses; any word that low does the same.
+const NEVER := -0x7FE00000
+
+
+# The level's entry 16 (level_hooks + 0x40), which actor_behaviour asks for an
+# opcode of 0x80 and up: on 26 levels jr $ra, which leaves $v0 the entry's
+# own address, not 0, so the record scores as any other; on levels 25 and 27
+# the same 17 instructions (0x801e875c, 0x801e86ac): 1 for an opcode not
+# 0x85, and for 0x85 1 only while the player is beyond +0x12 and within +0x10.
+# @port helper -- the overlays' entry 16 as actor_behaviour reads its answer; tools/ai.py entry16, held to the overlays' own by score_check
+static func entry16(lv: int, rec: Array, dist: int) -> bool:
+	if not (lv == 25 or lv == 27) or int(rec[0]) != 0x85:
+		return true
+	return dist < u16f(rec, 0x10) and u16f(rec, 0x12) < dist
+
+
+# What actor_behaviour reads past the creature: the player's swing
+# (swing_clock, 0x801b25a4, -1 for none), the paralysis (0x801b2568) and the
+# level, for its entry 16. actors.gd sets them each pass.
+var swing := -1
+var paralysis := 0
+var level := 0
+
+
+# The opcodes under 0x85 the switch sends to 0x8004be94 with those past it:
+# under 0x80 the plain score, 0x80..0x83 the level's entry 16.
+const SCORED_OWN := [0, 1, 2, 3, 4, 5, 9, 0xB, 0xD, 0x12, 0x13, 0x14, 0x16, 0x17, 0x18,
+	0x19, 0x1B, 0x1F, 0x70, 0x84]
+
+
+# @port helper -- the bearing from the creature to the player, as actor_behaviour's arms take it
+func _toward(a: Dictionary, player: Vector3i) -> int:
+	return s16(coll.vec_angle(player.x - int(a["px"]), player.z - int(a["pz"])))
+
+
+# Every arm of the 133-arm switch: what a behaviour scores, rand_score of the
+# record's +2 (+3 when it is the running one) where a test lets it through.
+# tools/ai.py score, held to the game's own (score_check): 10806 of 10806
+# scores over every level's kinds, every arm, the rolls and the flags.
+# @orig game:0x8004b984 actor_behaviour  status:verified 10806/10806 -- every arm, tools/ai.py score_check against the game's own over every level's kinds; the self-test this to it
 func score(a: Dictionary, rec: Array, dist: int, player: Vector3i) -> int:
-	# actor_behaviour (0x8004b984), the opcodes level 0's kinds use
 	var op := int(rec[0])
+	if op == 0xFF:
+		return 0
 	var cur: bool = is_same(rec, a["rec"])
 	var base := int(rec[3]) if cur else int(rec[2])
+	if op >= 0x85 or not SCORED_OWN.has(op):            # 0x8004be94
+		if op < 0x80 or entry16(level, rec, dist):
+			return rand_score(base)
+		return NEVER
+	match op:
+		9:                              # 0x8004bb44: within +0xc, faced
+			if u16f(rec, 0xC) < dist:
+				return 0
+			if ((player.y - int(a["py"]) + 0x3FF) & 0xFFFFFFFF) < 0x7FF \
+					and not int(rand.call()) < 0x1000:
+				return NEVER
+			if facing_test(s16(a["ry"]), _toward(a, player), 0x140):
+				return rand_score(base)
+			return NEVER
+		0x1F:                           # 0x8004bd94: nearer than +0xc
+			return rand_score(base) if dist < u16f(rec, 0xC) else 0
+		0xB:                            # 0x8004bda0: within +0x1a, faced
+			if u16f(rec, 0x1A) < dist:
+				return 0
+			return rand_score(base) if facing_test(s16(a["ry"]), _toward(a, player), 0x140) else 0
+		0x13, 0x14:                     # 0x8004bdfc: the player swinging, faced
+			if u16f(rec, 0xE) < dist or s16(swing) == -1:
+				return 0
+			if facing_test(s16(a["ry"]), _toward(a, player), int(rec[0xC]) << 5):
+				return rand_score(base)
+			return 0
+		0x1B:                           # 0x8004be78: at +0xc or beyond
+			return 0 if dist < u16f(rec, 0xC) else rand_score(base)
+		0x16:                           # 0x8004be8c, with 2 and 3
+			return 0
 	match op:
 		0:
 			return rand_score(base) if u16f(rec, 0xC) < dist else 0
@@ -134,14 +207,14 @@ func score(a: Dictionary, rec: Array, dist: int, player: Vector3i) -> int:
 			if not u16f(rec, 0x10) < dist or u16f(rec, 0x12) < dist:
 				return 0
 			return rand_score(base)
-		5:
+		5, 0xD:
 			if cur:
 				return 0 if u16f(rec, 0x12) < dist else rand_score(int(rec[3]))
 			var sc := 0 if u16f(rec, 0x10) < dist else rand_score(int(rec[2]))
 			if int(a["op"]) in [4, 0x12, 0x17, 0x18, 0x84]:
 				sc <<= 1
 			return sc
-		4:
+		4, 0x12, 0x17, 0x18, 0x84:
 			if int(a["eflags"]) & 0x100 or u16f(rec, 0x1A) < dist:
 				return 0
 			var y: int = a["py"]
@@ -163,7 +236,7 @@ func score(a: Dictionary, rec: Array, dist: int, player: Vector3i) -> int:
 			# 0x8004bcdc: at range and facing; flag 0x100 holds it back, and a
 			# record whose +0xc is 0x27 lifts that
 			if int(a["eflags"]) & 0x100:
-				if int(rec[0xC]) == 0x27:
+				if int(rec[0xC]) == 0x27 and s16(paralysis) == 0:
 					a["eflags"] = int(a["eflags"]) & ~0x100
 				return 0
 			if u16f(rec, 0x16) < dist or dist < u16f(rec, 0x14):
@@ -174,20 +247,19 @@ func score(a: Dictionary, rec: Array, dist: int, player: Vector3i) -> int:
 			return rand_score(base)
 		2, 3:
 			return 0
-		0x70:
+		0x70:                           # 0x8004be70
 			return -1
-	if op < 0x80:
-		return rand_score(base)
-	return -2
+	return 0
 
 
 # @orig game:0x8004c01c actor_choose  status:transcribed -- the distance, through dist_to
-# @orig game:0x8004bf1c actor_pick  status:transcribed
-func pick(a: Dictionary, kind: Dictionary, player: Vector3i) -> void:
-	# actor_pick (0x8004bf1c)
+# @orig game:0x8004bf1c actor_pick  status:verified 1680/1680 -- tools/ai.py score_check, the rolls and all of RAM but the stack; the list ends at its first empty slot
+func pick(a: Dictionary, kind: Dictionary, player: Vector3i, dist := -1) -> void:
+	# actor_pick (0x8004bf1c); the distance actor_choose measures, unless given
 	if int(a["phase"]) == 0xF0 or int(a["phase"]) == 0:
 		return
-	var dist := dist_to(a, player)
+	if dist < 0:
+		dist = dist_to(a, player)
 	var best := -2
 	var best_rec = null
 	for rec in kind["behaviours"]:

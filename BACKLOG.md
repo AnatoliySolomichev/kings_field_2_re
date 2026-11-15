@@ -1172,6 +1172,17 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone); not
   their guide page or the spells' sound banks.
 
+**Found later, and fixed: a creature could choose a behaviour the game
+never reaches.** `actor_pick` and `kind_behaviour_with_op` walk a kind's
+sixteen slots to the first empty one; `tools/ai.py kinds` (and so
+`aiNN.json`) took every slot that held a record. Level 22's kind 4 and
+level 24's kind 2 (model 95) hold a second idle (opcode 0) in the sixteenth
+slot after ten empty ones, which the port could choose and the game never
+does. Found by `tools/ai.py --score`, `actor_behaviour` whole against the
+game's own; the port's `score` had only the arms level 0 uses, and scored
+everything else -- 0x13's swing test, 0x1f's range, 0x85's entry 16 among
+them -- as a plain roll.
+
 **Found later, and fixed: shape 255 is the void, not nothing.** Every
 empty cell carries it, and the tools and the port answered nothing there;
 `tile_collision` reads the level's last shape for it, a floor 32000 above the

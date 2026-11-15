@@ -821,7 +821,7 @@
  "0x800500a8": {
   "name": "actor_tick",
   "kind": "code",
-  "evidence": "the per-frame creature machine: walks the 199 records of actor_table and switches on actor[+0xe] through the 241-arm table at 0x800128f0, guarded by `sltiu $v0, $v1, 0xf1`. Thirty arms are behaviours -- opcodes 0x00..0x1f without 0x07 and 0x08, plus 0x84 and 0xf0 -- and 209 opcodes reach 0x80052bf8, which calls level_hooks+0x24, the same escape into the level's own code the object machine has. It also reads a record at actor[+0x60] whose +0, +4 and +0xa it branches on. Confirmed live: a read of the running emulator on level 0 shows actor[+0xe] holding 6 on two active creatures and 0 on three others, which is the dispatch byte taking real values"
+  "evidence": "the per-frame creature machine: walks the 199 records of actor_table and switches on actor[+0xe] through the 241-arm table at 0x800128f0, guarded by `sltiu $v0, $v1, 0xf1`. Thirty arms are behaviours -- opcodes 0x00..0x1f without 0x07 and 0x08, plus 0x84 and 0xf0 -- and 209 opcodes reach 0x80052bf8, which calls level_hooks+0x44 -- the level's entry 17, the creatures' escape into the level's own code as entry 9 (+0x24) is the objects' (an earlier reading here had +0x24 for both; `lw $v0, 0x44($v0)` at 0x80052c04). Entry 17 is jr $ra on every level but 25 and 27, whose code runs opcode 0x85. It also reads a record at actor[+0x60] whose +0, +4 and +0xa it branches on. Confirmed live: a read of the running emulator on level 0 shows actor[+0xe] holding 6 on two active creatures and 0 on three others, which is the dispatch byte taking real values"
  },
  "0x8004dbc8": {
   "name": "actor_move_horizontal",
@@ -2046,7 +2046,7 @@
  "0x8004b984": {
   "name": "actor_behaviour",
   "kind": "code",
-  "evidence": "a 133-arm switch under 0x8004bf1c using vec_angle and facing_test five times each against player_pos and rand once -- an actor deciding what to do, keyed the way actor_animation_effects is keyed"
+  "evidence": "a 133-arm switch under 0x8004bf1c using vec_angle and facing_test five times each against player_pos and rand once -- an actor deciding what to do, keyed the way actor_animation_effects is keyed. What a behaviour record (a0) scores at the distance (a1): thirteen arms, rand_score of +2 (+3 running) where a test lets it through; 0x80 and up ask the level's entry 16 (level_hooks+0x40). tools/ai.py score, against this routine run by tools/mipsrun.py over every level's kinds: 10806 of 10806 scores (FORMATS.md, \"The whole switch\")"
  },
  "0x80017158": {
   "name": "fixed_madd",

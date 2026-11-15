@@ -479,6 +479,11 @@ the flames, against the game's own render_walk loop    210 of 210 runs over 21
 the refill between swings, against the game's own     420 of 420 runs over 21
 held_item_tick, what is on the arms among it           snapshots, all of RAM but
 (tools/weapon.py refill_check)                         the stack
+the creatures' choice, against the game's own          10806 of 10806 scores over
+actor_behaviour and actor_pick (tools/ai.py --score)   every level's kinds, every
+                                                       arm; actor_pick 1680 of
+                                                       1680, all of RAM but the
+                                                       stack
 the creatures' fences, against the bp16 act= log       5006 of 5006 positions
 the creatures' animation, against the actor caches     11 of 11
 the level's record, against the game's own writer     84 of 84 streams, 71 718
@@ -501,7 +506,7 @@ and in the Godot self-test:
 
 ```
 movement 690 of 690 · steps 750 of 750 · creature steps 384 of 384
-creature runs 480 of 480 twice
+creature runs 480 of 480 twice · creature scores 224 of 224
 levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 2484 of 2484 · weapon 12020 of 12020

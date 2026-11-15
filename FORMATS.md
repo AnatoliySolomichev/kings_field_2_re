@@ -2445,10 +2445,16 @@ arms are the same target:
 | `actor_tick` | `actor[+0xe]` of 199 creatures | 241 | 209 | **a call through `level_hooks`** |
 | `player_action` | its own argument | 77 | 35 | the routine's own epilogue |
 
-Two of the three **hand an opcode they do not know to the level's own code**,
-through `level_hooks + 0x24`, the same entry of the same structure. That is the
-game's extension point: a level can give a creature or an object behaviour the
-executable has never heard of. The player's machine has no such escape — the
+Two of the three **hand an opcode they do not know to the level's own code**:
+`object_interpreter` through `level_hooks + 0x24` (entry 9), `actor_tick`
+through `level_hooks + 0x44` (entry 17), and `actor_behaviour` asks entry 16
+(`+0x40`) what such a creature's record scores. That is the game's extension
+point: a level can give a creature or an object behaviour the executable has
+never heard of. *Withdrawn:* this paragraph had both machines going through
+`+0x24`, "the same entry of the same structure"; `actor_tick`'s is
+`lw $v0, 0x44($v0)` at `0x80052c04`. Entries 16 and 17 are `jr $ra` on every
+level but 25 and 27, which give opcode 0x85 its own code -- the only
+creatures that use it (3 records, on levels 24, 25 and 27). The player's machine has no such escape — the
 opcodes it does not know do nothing.
 
 And the three join up. `player_turn` reads the button edges and calls
@@ -8778,10 +8784,55 @@ with none of them is scored. Level 0's monsters come in on **opcode 6**.
 1 between +0x10 and +0x12 (10240 to 30720); 5 nearer than +0x10 (15000) --
 doubled straight after a strike -- and, while running, until +0x12 (20000);
 4 within +0x1a (3300), the bodies sharing height and the player within
-(+0x10) << 4 of the yaw, less a sixth or a third with distance; 6, 2 and 3
+(+0x10) << 4 of the yaw, less a sixth or a third with distance; 2 and 3
 nothing; 0x70 -1. The running behaviour scores on its +3. A behaviour runs to
 the end of its animation clock -- phase 0xf0 is not interrupted -- and
 `actor_finish` chooses again at once.
+
+**The whole switch.** The 133 arms (`0x800124d0`, opcodes under 0x85; any
+past them go where the default does) come to thirteen:
+
+```
+0                  R when farther than +0xc
+1                  R between +0x10 and +0x12
+5, 0xd             close in, as above
+4, 0x12, 0x17,     strike, as above (0x18 the charge, 0x17 a two-blow strike)
+0x18, 0x84
+0x19               the volley: R between +0x14 and +0x16, faced within
+                   +0xd << 4; held back while +0x28 has 0x100, which a record
+                   whose +0xc is 0x27 lifts while paralysis_time is 0
+0x1f               R nearer than +0xc
+0xb                R within +0x1a, faced within 0x140
+0x13, 0x14         R within +0xe while the player swings (swing_clock not
+                   -1), faced within +0xc << 5
+0x1b               R at +0xc or beyond
+9                  0 beyond +0xc; with the player within 0x3ff up or down, a
+                   roll under 0x1000 or never; faced within 0x140 R, else never
+2, 3, 0x16         0
+0x70               -1
+the rest           under 0x80 R -- 6, 0xc, 0x15, 0x1a and 0xf0 among them;
+                   0x80 and up ask the level's entry 16 (level_hooks + 0x40)
+                   with the record and the distance: not 0, R; 0, never
+```
+
+"Never" is the arm handing back `$s0` -- which it never set, so actor_pick's,
+the record's own address, 0x8018.... and so far below -2 as a signed word
+that it never wins. Entry 16 is `jr $ra` on 26 levels, which leaves `$v0` the
+entry's address -- not 0 -- so there 0xf0 scores as any record; levels 25
+and 27 share 17 instructions (`0x801e875c`, `0x801e86ac`): an opcode not 0x85
+answers 1, and 0x85 1 only while the player is beyond the record's +0x12
+and within its +0x10. `actor_pick` walks the sixteen slots **to the first
+empty one**, as `kind_behaviour_with_op` does: level 22's kind 4 and level
+24's kind 2 hold a record in the sixteenth slot after ten empty ones, which
+the game never reaches.
+
+**Checked against the game's own** (`tools/ai.py --score`): creatures of
+every level's kinds put about a player at random -- place, yaw, height,
+flags, the running record, opcode and phase, the swing, the paralysis, a
+distance at one of the kind's thresholds -- and four in ten with a record's
+opcode changed to one no record on the disc holds, so every arm runs:
+**10806 of 10806** scores, the rolls drawn and the flags after, and
+`actor_pick` whole **1680 of 1680**, the rolls and all of RAM but the stack.
 
 **What they do** (`actor_tick`'s arms, `tools/ai.py tick`):
 

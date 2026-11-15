@@ -2,7 +2,10 @@
 """What a creature does: its kind's behaviours, and the machine that runs them.
 
     python3 tools/ai.py 0            a level's kinds and their behaviours
-    python3 tools/ai.py --check      the tables against every snapshot's RAM
+    python3 tools/ai.py --check      the tables against every snapshot's RAM,
+                                     and every check below
+    python3 tools/ai.py --score [-v] actor_behaviour and actor_pick against
+                                     the game's own, every level's kinds
 
 ## Where the behaviours are
 
@@ -76,6 +79,12 @@ def kinds(lv, blob=None):
 
     A record is {'addr', 'op', 'anim', 'score', 'raw'}: its bytes run to the next
     record the level holds.
+
+    The behaviours are the list **to its first empty slot**: actor_pick
+    (0x8004bf1c) and kind_behaviour_with_op (0x8004c068) both stop there. Two
+    kinds hold a record in the sixteenth slot after ten empty ones -- level
+    22's kind 4 and level 24's kind 2 -- which the game never reaches;
+    'ptrs' keeps every slot's record, for where the records end.
     """
     blob = blob or entity_blob(lv)
     addrs = set()
@@ -84,15 +93,17 @@ def kinds(lv, blob=None):
         e = blob[k * ENTITY:(k + 1) * ENTITY]
         if e[0] == 0xFF:
             break
-        ptrs = [p for p in struct.unpack_from("<16I", e, LISTS) if p]
+        slots = struct.unpack_from("<16I", e, LISTS)
+        ptrs = [p for p in slots if p]
+        reached = list(slots[:slots.index(0)] if 0 in slots else slots)
         addrs.update(ptrs)
         out.append({"kind": k, "model": struct.unpack_from("<H", e, 0)[0] - 0x400,
-                    "ptrs": ptrs})
+                    "ptrs": ptrs, "reached": reached})
     order = sorted(addrs) + [ENTITY_TABLE + len(blob)]
     nxt = {a: b for a, b in zip(order, order[1:])}
     for kd in out:
         kd["behaviours"] = []
-        for p in kd["ptrs"]:
+        for p in kd.pop("reached"):
             o = p - ENTITY_TABLE
             raw = bytes(blob[o:nxt[p] - ENTITY_TABLE])
             kd["behaviours"].append({"addr": p, "op": raw[0], "anim": raw[1],
@@ -173,24 +184,90 @@ def switch(a, rec):
         a["rec"], a["op"], a["phase"] = rec, rec["op"], 0
 
 
-def score(a, rec, dist, player, rand):
-    """actor_behaviour (0x8004b984) for the opcodes level 0's kinds use."""
+SWING_CLOCK = 0x801B25A4      # the player's swing, -1 when none (lh)
+PARALYSIS = 0x801B2568        # the player's paralysis, frames (lh)
+LEVEL_25_27 = (25, 27)        # the levels whose entries 16 and 17 are not jr $ra
+
+
+def never(rec):
+    """What actor_behaviour returns where it hands back actor_pick's own $s0
+    -- the record's address, a word 0x8018.... and so far below -2 as a
+    signed one that it never wins: opcode 9's two ways out, and the level's
+    entry 16 answering 0."""
+    v = rec.get("addr", 0x80000000) & 0xFFFFFFFF
+    return v - 0x100000000 if v & 0x80000000 else v
+
+
+def entry16(lv, rec, dist):
+    """The level's entry 16 (level_hooks + 0x40), which actor_behaviour asks
+    for an opcode of 0x80 and up: on 26 levels `jr $ra`, which leaves $v0 the
+    entry's own address -- not 0, so the record scores as any other; on
+    levels 25 and 27 the same 17 instructions (0x801e875c, 0x801e86ac): 1 for
+    an opcode not 0x85, and for 0x85 1 only while the player is beyond the
+    record's +0x12 and within its +0x10."""
+    if lv not in LEVEL_25_27 or rec["op"] != 0x85:
+        return 1
+    raw = rec["raw"]
+    return 1 if dist < u16f(raw, 0x10) and u16f(raw, 0x12) < dist else 0
+
+
+def score(a, rec, dist, player, rand, env=None):
+    """actor_behaviour (0x8004b984), every arm of its 133-arm switch: what a
+    behaviour scores, `rand_score` of the record's +2 (+3 when it is the
+    running one) where a test lets it through. `env` holds what it reads
+    past the creature: 'swing' (swing_clock), 'paralysis' and 'lv' for the
+    level's entry 16 -- by default no swing, none and level 0."""
+    env = env or {}
     op, raw, cur = rec["op"], rec["raw"], rec is a["rec"]
+    if op == 0xFF:
+        return 0
     base = raw[3] if cur else raw[2]
+
+    def toward():
+        brg = s16(vec_angle(player[0] - a["x"], player[2] - a["z"]))
+        return brg
+    if op >= 0x85 or op in DEFAULT_SCORE:         # 0x8004be94
+        if op < 0x80 or entry16(env.get("lv", 0), rec, dist):
+            return rand_score(base, rand)
+        return never(rec)
+    if op == 9:                                   # 0x8004bb44: within +0xc, faced
+        if u16f(raw, 0xC) < dist:
+            return 0
+        if (player[1] - a["y"] + 0x3FF) & 0xFFFFFFFF < 0x7FF and not rand() < 0x1000:
+            return never(rec)
+        if facing_test(s16(a["yaw"]), toward(), 0x140):
+            return rand_score(base, rand)
+        return never(rec)
+    if op == 0x1F:                                # 0x8004bd94: nearer than +0xc
+        return rand_score(base, rand) if dist < u16f(raw, 0xC) else 0
+    if op == 0xB:                                 # 0x8004bda0: within +0x1a, faced
+        if u16f(raw, 0x1A) < dist:
+            return 0
+        return rand_score(base, rand) if facing_test(s16(a["yaw"]), toward(), 0x140) else 0
+    if op in (0x13, 0x14):                        # 0x8004bdfc: a swing, faced
+        if u16f(raw, 0xE) < dist or s16(env.get("swing", -1)) == -1:
+            return 0
+        if facing_test(s16(a["yaw"]), toward(), raw[0xC] << 5):
+            return rand_score(base, rand)
+        return 0
+    if op == 0x1B:                                # 0x8004be78: at +0xc or beyond
+        return 0 if dist < u16f(raw, 0xC) else rand_score(base, rand)
+    if op == 0x16:                                # 0x8004be8c, with 2 and 3
+        return 0
     if op == 0:                                   # 0x8004b9e8: idle when far
         return rand_score(base, rand) if u16f(raw, 0xC) < dist else 0
     if op == 1:                                   # 0x8004ba34: wander at middling range
         if not u16f(raw, 0x10) < dist or u16f(raw, 0x12) < dist:
             return 0
         return rand_score(base, rand)
-    if op == 5:                                   # 0x8004baa8: close in
+    if op in (5, 0xD):                            # 0x8004baa8: close in
         if cur:
             return 0 if u16f(raw, 0x12) < dist else rand_score(raw[3], rand)
         sc = 0 if u16f(raw, 0x10) < dist else rand_score(raw[2], rand)
         if a["op"] in (4, 0x12, 0x17, 0x18, 0x84):
             sc <<= 1
         return sc
-    if op == 4:                                   # 0x8004bbd8: strike
+    if op in (4, 0x12, 0x17, 0x18, 0x84):         # 0x8004bbd8: strike
         if a["flags"] & 0x100 or u16f(raw, 0x1A) < dist:
             return 0
         if not overlap_y(a["y"], a["height"], player[1] + 0xC8, 0x834):
@@ -210,7 +287,7 @@ def score(a, rec, dist, player, rand):
         if a["flags"] & 0x100:
             # flag 0x100 (+0x28) holds it back; a record whose +0xc is 0x27
             # lifts it while the player is free to move (0x801b2568 is 0)
-            if raw[0xC] == 0x27:
+            if raw[0xC] == 0x27 and s16(env.get("paralysis", 0)) == 0:
                 a["flags"] &= ~0x100
             return 0
         if u16f(raw, 0x16) < dist or dist < u16f(raw, 0x14):
@@ -221,20 +298,24 @@ def score(a, rec, dist, player, rand):
         return rand_score(base, rand)
     if op in (2, 3):                              # a hit and a death: forced
         return 0
-    if op == 0x70:
+    if op == 0x70:                                # 0x8004be70
         return -1
-    if op < 0x80:                                 # 0x8004be94 and on
-        return rand_score(base, rand)
-    return -2                                     # the level's own code: not here
+    raise AssertionError(f"opcode {op:#x} has no arm")
 
 
-def pick(a, kind, dist, player, rand):
+# The opcodes under 0x85 the switch sends to 0x8004be94 with those past it:
+# under 0x80 the plain score, 0x80..0x83 the level's entry 16 (0x84 is a strike).
+DEFAULT_SCORE = frozenset(range(0x85)) - {0, 1, 2, 3, 4, 5, 9, 0xB, 0xD, 0x12, 0x13, 0x14,
+                                          0x16, 0x17, 0x18, 0x19, 0x1B, 0x1F, 0x70, 0x84}
+
+
+def pick(a, kind, dist, player, rand, env=None):
     """actor_pick (0x8004bf1c): the best score above -2, switched to if new."""
     if a["phase"] in (0xF0, 0):
         return
     best, best_rec = -2, None
     for rec in kind["behaviours"]:
-        sc = score(a, rec, dist, player, rand)
+        sc = score(a, rec, dist, player, rand, env)
         if best < sc:
             best, best_rec = sc, rec
     if best_rec is not None and (best_rec is not a["rec"] or a["phase"] == 0xFF):
@@ -1241,6 +1322,76 @@ def export(out_dir, lv):
     return path
 
 
+def _gd_kind(kind):
+    return {"accel": kind["accel"], "turn_accel": kind["turn_accel"], "fall": kind["fall"],
+            "radius": kind["radius"], "height": kind["height"],
+            "behaviours": [list(b["raw"]) for b in kind["behaviours"]]}
+
+
+def _gd_actor(m, kind):
+    """The model's creature in ai.gd's keys; `rec` the record's index, -1 none."""
+    recs = kind["behaviours"]
+    ri = next((i for i, b in enumerate(recs) if b is m["rec"]), -1)
+    return {"px": m["x"], "py": m["y"], "pz": m["z"], "ry": m["yaw"],
+            "height": m["height"], "eflags": m["flags"] & 0xFFFFFFFF, "rec": ri,
+            "op": m["op"], "phase": m["phase"], "prev": m["prev"]}
+
+
+def score_export(per_level=8, seed=101):
+    """aicheck.json's 'scores': runs of score_cases with the model's answers,
+    the rand a BIOS one from a seed as the self-test's: every record's score
+    (anything under -2 as -3: never chosen either way) and the flags after,
+    then what actor_pick leaves -- the record's index, the opcode, the phase
+    and the one before."""
+    import random
+    import hit
+    rng = random.Random(seed)
+    out = []
+    for lv in range(28):
+        try:
+            cases = score_cases(lv, per_level, rng)
+        except Exception:                                          # noqa: BLE001
+            continue
+        blob = entity_blob(lv)
+        for ram, k, kk, dist, _rolls, patch in cases:
+            kind = _patched(kind_of(lv, kk, blob), patch, blob)
+            q = hit.Ram(bytearray(ram))
+            a = ACTOR_TABLE + ACTOR_STRIDE * k
+            player = (q.s32(PLAYER_POS), q.s32(PLAYER_POS + 4), q.s32(PLAYER_POS + 8))
+            env = _env(q, lv)
+            s = rng.randrange(1, 1 << 31)
+            m = _model_actor(q, a, kind)
+            before = _gd_actor(m, kind)
+            rnd = bios_rand(s)
+            scores = []
+            for rec in kind["behaviours"]:
+                v = score(m, rec, dist, player, rnd, env)
+                scores.append(max(v, -3))
+            flags = m["flags"] & 0xFFFFFFFF
+            m = _model_actor(q, a, kind)
+            pick(m, kind, dist, player, bios_rand(s), env)
+            out.append({"lv": lv, "kind": _gd_kind(kind), "a": before,
+                        "player": list(player), "dist": dist, "seed": s,
+                        "swing": env["swing"], "paralysis": env["paralysis"],
+                        "scores": scores, "flags": flags,
+                        "pick": [_gd_actor(m, kind)[f] for f in ("rec", "op", "phase", "prev")]
+                        + [m["flags"] & 0xFFFFFFFF]})
+    return out
+
+
+def export_cases(out_dir):
+    """aicheck.json for godot/selftest.gd: actor_behaviour and actor_pick over
+    every level's kinds (score_export)."""
+    import json
+    doc = {"_note": "tools/ai.py score_export: the model's actor_behaviour and "
+                    "actor_pick, which the game's own holds (score_check)",
+           "scores": score_export()}
+    path = os.path.join(out_dir, "aicheck.json")
+    with open(path, "w") as f:
+        json.dump(doc, f, separators=(",", ":"))
+    return path
+
+
 HOLD = 0x800            # +0x28: bortecth's hold (actor_attack_player's code bit 0x10000)
 CURRENT, CURRENT_DEF = 0x8018FAB4, 0x8018FAB0
 ACTOR_TICK = 0x800500A8
@@ -1402,13 +1553,229 @@ def hold_check(out=sys.stdout, seed=0x800):
     return ok == cases and cases > 0
 
 
+BEHAVIOUR, PICK = 0x8004B984, 0x8004BF1C
+RAND = 0x800796C0
+PLAYER_POS = 0x801B25F0
+
+
+def level_machine(lv, snap="a1"):
+    """tools/mipsrun.py's machine with level `lv` put in a snapshot, and its
+    kinds and behaviours where level_load and entity_table_init leave them."""
+    import mipsrun
+    cpu = mipsrun.level_cpu(lv, snap)
+    blob = entity_blob(lv)
+    o = ENTITY_TABLE & 0x1FFFFF
+    cpu.ram[o:o + len(blob)] = blob
+    return cpu
+
+
+def _thresholds(kind):
+    """The distances the kind's records test against, and each one off by one."""
+    out = {0, 0x7FFF}
+    for b in kind["behaviours"]:
+        for off in (0xC, 0xE, 0x10, 0x12, 0x14, 0x16, 0x1A):
+            v = u16f(b["raw"], off)
+            out.update((v - 1, v, v + 1))
+        out.add((b["raw"][0xE] << 6) if len(b["raw"]) > 0xE else 0)
+    return sorted(x for x in out if 0 <= x < 0x10000)
+
+
+def score_cases(lv, n, rng, snap="a1"):
+    """`n` creatures of level `lv` put about a player at random: their kind,
+    place, yaw, height, flags, running record, opcode and phase, the player's
+    swing and paralysis, a distance at one of the kind's thresholds or
+    anywhere, and the rolls. [(ram, slot, kind, dist, rolls)]."""
+    cpu = level_machine(lv, snap)
+    blob = entity_blob(lv)
+    kd = [k for k in kinds(lv, blob) if k["behaviours"]]
+    out = []
+    if not kd:
+        return out
+    ram0 = bytes(cpu.ram)
+    for _ in range(n):
+        ram = bytearray(ram0)
+        q = __import__("hit").Ram(ram)
+        k = rng.randrange(ACTORS - 1)
+        a = ACTOR_TABLE + ACTOR_STRIDE * k
+        kind = rng.choice(kd)
+        recs = kind["behaviours"]
+        q.w8(a + 2, kind["kind"])
+        px, py, pz = (rng.randrange(-0x40000, 0x40000) for _ in range(3))
+        q.w32(PLAYER_POS, px & 0xFFFFFFFF)
+        q.w32(PLAYER_POS + 4, py & 0xFFFFFFFF)
+        q.w32(PLAYER_POS + 8, pz & 0xFFFFFFFF)
+        reach = rng.choice((0x100, 0x1000, 0x4000, 0x10000))
+        q.w32(a + 0x2C, (px + rng.randrange(-reach, reach)) & 0xFFFFFFFF)
+        q.w32(a + 0x30, (py + rng.choice((0, rng.randrange(-0x900, 0x900),
+                                              rng.randrange(-0x4000, 0x4000)))) & 0xFFFFFFFF)
+        q.w32(a + 0x34, (pz + rng.randrange(-reach, reach)) & 0xFFFFFFFF)
+        q.w16(a + 0x42, rng.randrange(0x10000))
+        q.w16(a + 0x1E, rng.choice((0x400, 0x834, rng.randrange(0x1000))))
+        q.w32(a + 0x28, rng.choice((0, 0, 0x100, rng.randrange(1 << 32))))
+        run = rng.choice(recs + [None])
+        q.w32(a + 0x60, run["addr"] if run else 0)
+        q.w8(a + 0xE, run["op"] if run and rng.random() < 0.7 else
+             rng.choice((0, 4, 0x12, 0x17, 0x18, 0x19, 0x84, rng.randrange(0x100))))
+        q.w8(a + 0xF, rng.choice((0, 0xF0, 0xFF, 0xFF, 0xFF, rng.randrange(0x100))))
+        q.w16(SWING_CLOCK, rng.choice((0xFFFF, 0xFFFF, 0, 3, rng.randrange(0x10000))))
+        q.w16(PARALYSIS, rng.choice((0, 0, 0, 7, rng.randrange(0x10000))))
+        q.w32(CURRENT, a)
+        q.w32(CURRENT_DEF, ENTITY_TABLE + ENTITY * kind["kind"])
+        dist = rng.choice(_thresholds(kind_of(lv, kind["kind"], blob)) + [rng.randrange(0x8000)])
+        rolls = [rng.randrange(0x8000) for _ in range(4 * len(recs) + 4)]
+        # the arms no record on the disc reaches, by a record's opcode put in
+        patch = {}
+        if rng.random() < 0.4:
+            i = rng.randrange(len(recs))
+            patch[i] = rng.choice(UNUSED_SCORE_OPS)
+            q.w8(recs[i]["addr"], patch[i])
+        out.append((bytes(ram), k, kind["kind"], dist, rolls, patch))
+    return out
+
+
+# opcodes actor_behaviour has an arm for that no record of the 28 levels holds
+UNUSED_SCORE_OPS = (7, 8, 9, 0xA, 0xB, 0xE, 0x10, 0x12, 0x14, 0x16, 0x17, 0x1B, 0x1C,
+                    0x20, 0x7F, 0x80, 0x83, 0x84, 0xC0, 0xFF)
+
+
+def _patched(kind, patch, blob):
+    """The kind with the opcodes score_cases put into its records -- each such
+    record's bytes taken on past its end, as the game reads them, since the
+    arm of an opcode it was not written for reads further."""
+    if not patch:
+        return kind
+    kind = dict(kind)
+
+    def long(b, op):
+        o = b["addr"] - ENTITY_TABLE
+        return dict(b, op=op, raw=bytes([op]) + bytes(blob[o + 1:o + 0x40]))
+    kind["behaviours"] = [long(b, patch[i]) if i in patch else b
+                          for i, b in enumerate(kind["behaviours"])]
+    return kind
+
+
+def _model_actor(q, a, kind):
+    """The creature at `a` in RAM as the model's dictionary, for choosing."""
+    run = q.u32(a + 0x60)
+    rec = next((b for b in kind["behaviours"] if b["addr"] == run), None)
+    if run and rec is None:
+        rec = {"addr": run, "op": q.u8(run), "raw": bytes(q.m[run & 0x1FFFFF:][:0x40])}
+    return {"x": q.s32(a + 0x2C), "y": q.s32(a + 0x30), "z": q.s32(a + 0x34),
+            "yaw": q.s16(a + 0x42), "height": q.u16(a + 0x1E), "flags": q.u32(a + 0x28),
+            "rec": rec, "op": q.u8(a + 0xE), "phase": q.u8(a + 0xF), "prev": q.u8(a + 0x10)}
+
+
+def _env(q, lv):
+    return {"swing": q.u16(SWING_CLOCK), "paralysis": q.u16(PARALYSIS), "lv": lv}
+
+
+def score_check(out=sys.stdout, per_level=60, seed=97, verbose=False):
+    """The model's actor_behaviour and actor_pick against the game's own, run
+    by tools/mipsrun.py on every level's kinds (tools/ai.py score_cases):
+    every record of the creature's kind scored at the distance, then
+    actor_pick over all of them. Compared: each score, the rolls drawn and
+    the creature's flags after (0x19's arm may lift 0x100); then what
+    actor_pick leaves -- the running record, its opcode, the phase and the
+    one before -- and all of RAM but the stack, the rolls drawn."""
+    import random
+    import hit
+    import levelin
+    rng = random.Random(seed)
+    scores = sc_ok = picks = pk_ok = 0
+    seen = {}
+    told = 0
+    for lv in range(28):
+        try:
+            cases = score_cases(lv, per_level, rng)
+        except Exception as e:                                     # noqa: BLE001
+            print(f"  level {lv}: no machine ({e})", file=out)
+            continue
+        blob = entity_blob(lv)
+        for ram, k, kk, dist, rolls, patch in cases:
+            kind = _patched(kind_of(lv, kk, blob), patch, blob)
+            a = ACTOR_TABLE + ACTOR_STRIDE * k
+            # every record, one call each, on one machine
+            cpu = __import__("effects")._game(ram)
+            drawn = [0]
+
+            def rand_g(c, rolls=rolls, drawn=drawn):
+                drawn[0] += 1
+                return rolls[drawn[0] - 1]
+            cpu.hooks[RAND] = rand_g
+            q = hit.Ram(bytearray(ram))
+            m = _model_actor(q, a, kind)
+            mdrawn = [0]
+
+            def rand_m(rolls=rolls, mdrawn=mdrawn):
+                mdrawn[0] += 1
+                return rolls[mdrawn[0] - 1]
+            player = (q.s32(PLAYER_POS), q.s32(PLAYER_POS + 4), q.s32(PLAYER_POS + 8))
+            env = _env(q, lv)
+            for rec in kind["behaviours"]:
+                cpu.r[16] = rec["addr"]           # actor_pick's $s0, the record
+                g = __import__("mipsrun").s32(cpu.call(BEHAVIOUR, rec["addr"], dist))
+                v = score(m, rec, dist, player, rand_m, env)
+                gf = hit.Ram(cpu.ram).u32(a + 0x28)
+                scores += 1
+                if (g, drawn[0], gf) == (v, mdrawn[0], m["flags"] & 0xFFFFFFFF):
+                    sc_ok += 1
+                    seen[rec["op"]] = seen.get(rec["op"], 0) + 1
+                elif told < (20 if verbose else 1):
+                    told += 1
+                    print(f"  level {lv} slot {k} kind {kk} op {rec['op']:#x} dist {dist:#x}: "
+                          f"game {g} rolls {drawn[0]} flags {gf:#x}, model {v} rolls "
+                          f"{mdrawn[0]} flags {m['flags'] & 0xFFFFFFFF:#x}", file=out)
+            # actor_pick, whole, on a fresh machine
+            cpu = __import__("effects")._game(ram)
+            drawn[0] = 0
+            cpu.hooks[RAND] = rand_g
+            cpu.call(PICK, dist)
+            m = _model_actor(q, a, kind)
+            mdrawn[0] = 0
+            pick(m, kind, dist, player, rand_m, env)
+            mine = bytearray(ram)
+            r2 = hit.Ram(mine)
+            r2.w32(a + 0x28, m["flags"] & 0xFFFFFFFF)
+            if m["rec"] is not (_model_actor(q, a, kind)["rec"]) or m["phase"] != q.u8(a + 0xF):
+                r2.w8(a + 0x10, m["prev"])
+                r2.w32(a + 0x60, m["rec"]["addr"] if m["rec"] else 0)
+                r2.w8(a + 0xE, m["op"])
+                r2.w8(a + 0xF, m["phase"])
+            picks += 1
+            why = None
+            if drawn[0] != mdrawn[0]:
+                why = f"rolls game {drawn[0]}, model {mdrawn[0]}"
+            else:
+                for lo, hi in ((0, levelin.STACK_LO), (levelin.STACK_HI, len(mine))):
+                    if mine[lo:hi] != cpu.ram[lo:hi]:
+                        i = next(i for i in range(lo, hi) if mine[i] != cpu.ram[i])
+                        why = (f"{0x80000000 | i:#x}: model {mine[i]:#x}, game {cpu.ram[i]:#x} "
+                               f"({levelin._where(0x80000000 | i)})")
+                        break
+            if why is None:
+                pk_ok += 1
+            elif told < (20 if verbose else 1):
+                told += 1
+                print(f"  level {lv} slot {k} kind {kk} actor_pick dist {dist:#x}: {why}",
+                      file=out)
+    print(f"  actor_behaviour, against the game's own on every level's kinds: {sc_ok} of "
+          f"{scores} scores, the rolls and the flags; opcodes "
+          + ", ".join(f"{op:#x} {n}" for op, n in sorted(seen.items())), file=out)
+    print(f"  actor_pick, against the game's own: {pk_ok} of {picks} runs, the rolls and all "
+          f"of RAM but the stack", file=out)
+    return sc_ok == scores and pk_ok == picks and scores > 0
+
+
 def main():
     a = sys.argv[1] if len(sys.argv) > 1 else "0"
+    if a == "--score":
+        sys.exit(0 if score_check(verbose="-v" in sys.argv) else 1)
     if a == "--locked":
         sys.exit(0 if check_locked(verbose=True) else 1)
     if a == "--check":
         ok = check()
         ok = hold_check() and ok
+        ok = score_check() and ok
         # every level the log walked on, each with its own creatures in the slots
         import replay
         rows, _ = replay.load()
