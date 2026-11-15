@@ -780,7 +780,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
         a["vst"] = 0x60
         return _tail(a, lvl, kind, blow)
     if op not in ARMS:                                  # 0x80052bf8: the level's
-        entry17(env.get("lv", 0), a, kind, env)         # entry 17
+        entry17(env.get("lv", 0), a, kind, env, lvl, player, others, rand)   # entry 17
         return _tail(a, lvl, kind, blow)
     if op == 0:                                         # 0x800508b4
         if a["phase"] == 0:
@@ -856,7 +856,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
         if a["phase"] == 0:
             a["phase"] = 0xF0
             start_anim(a, raw[1])
-            a["sub"], a["n72"] = u16f(raw, 0xE), 0
+            a["sub"], a["n72"], a["c74"] = u16f(raw, 0xE), 0, 0
             if raw[7] == 1:
                 a["vst"] = 0x10
         clock(a, s16f(raw, 8))
@@ -866,6 +866,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
                 a["sub"] = 0
             import effects
             a["fired"], a["n72"] = effects.volley(raw, a["n72"])
+            a["c74"] = (a.get("c74", 0) + 1) & 0xFFFF   # 0x800525e0: the volleys fired
         if a["clock"] >= 0xFFF:
             finish(a, kind, player, rand, env)
         brake(a, lvl, kind["accel"], 0xA, others, player)    # 0x80052610
@@ -938,7 +939,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
 ARMS = frozenset(set(range(0x20)) - {7, 8} | {0x84, 0xF0})
 # the arms this model has: the rest are the fliers' (0xc, 0xd, 0x10, 0x11) and
 # opcodes no record of the 28 levels holds
-MODELLED = frozenset({0, 1, 2, 3, 4, 5, 6, 0x13, 0x15, 0x18, 0x19, 0x1A, 0x1F, 0xF0})
+MODELLED = frozenset({0, 1, 2, 3, 4, 5, 6, 0x13, 0x15, 0x18, 0x19, 0x1A, 0x1F, 0x85, 0xF0})
 
 
 def s32w(v):
@@ -958,12 +959,72 @@ def with_op(kind, op):
     return next((b for b in kind["behaviours"] if b["op"] == op), None)
 
 
-def entry17(lv, a, kind, env):
+def _lo32(v):
+    v &= 0xFFFFFFFF
+    return v - 0x100000000 if v & 0x80000000 else v
+
+
+def entry17(lv, a, kind, env, lvl=None, player=(0, 0, 0), others=(), rand=None):
     """The level's entry 17 (level_hooks + 0x44), which actor_tick hands every
-    opcode it has no arm for: jr $ra on 26 levels. Levels 25 and 27 run
-    opcode 0x85 there -- not read yet."""
-    if lv in LEVEL_25_27 and a["op"] == 0x85:
-        a["unread"] = True
+    opcode it has no arm for: jr $ra on 26 levels. On levels 25 and 27 it
+    runs opcode 0x85 (0x801e87a0, 0x801e86f0 -- the same code but for the
+    fade's step, 0x400 on 25 and 0x40 on 27): from +0x16 -0x2ee0 and the
+    blend 0x32 it fades in by the step to 0xfff while the clock runs, walking
+    at the player at +0xc (most +0xe, the kind's grip and turn) or, after a
+    knock, driving straight away from it, turning about at the next; past
+    0x5000 of the player (the squares against 0x19000000) or at the clock's
+    end it comes on -- +0xc a frame straight at the player besides, the fade
+    flickering by rand() >> 6 less 0x100 -- until within +0x14, then fades
+    out by the step and, faded under 0x401 at the clock's end, finishes
+    with the blend 0x37. Braking by the kind's +3 after each."""
+    import movement
+    if lv not in LEVEL_25_27 or a["op"] != 0x85:
+        return
+    raw = a["rec"]["raw"]
+    step = 0x400 if lv == 25 else 0x40
+    if a["phase"] == 0:
+        a["phase"] = 0xF0
+        a["fade"], a["b14"] = (-0x2EE0) & 0xFFFF, 0x32
+        a["sub"], a["c74"], a["clock"], a["b13"] = 0, 0, 0, 7
+        start_anim(a, raw[1])
+    dx, dz = _lo32(player[0] - a["x"]), _lo32(player[2] - a["z"])
+    ang = s16(movement.ratan2(dz, dx))
+    speed = u16f(raw, 0xC)
+    fx = _lo32(speed * movement.game_cos(ang)) >> 12
+    fz = _lo32(speed * movement.game_sin(ang)) >> 12
+    brg = vec_angle(dx, dz)
+    a["aim"] = s16(brg)
+    if s16(a.get("c74", 0)) == 0:
+        got = walk_to(a, lvl, s16(brg), speed, u16f(raw, 0xE), kind["accel"],
+                      kind["turn_accel"], 5, others, player)
+    else:
+        got = drive(a, lvl, s16(brg) + 0x800, speed, kind["accel"], 5, others, player)
+    if got:
+        a["c74"] = 1 if s16(a.get("c74", 0)) == 0 else 0
+    d2 = _lo32(_lo32(dx * dx) + _lo32(dz * dz))
+    r2 = _lo32(u16f(raw, 0x14) * u16f(raw, 0x14))
+    s = s16(a["sub"])
+    if s == 0:
+        f = s16(a["fade"])
+        a["fade"] = (f + step) & 0xFFFF if f < 0xFFF else 0xFFF
+        clock(a, u16f(raw, 8))
+        if 0x19000000 < d2 or a["clock"] >= 0xFFF:
+            a["sub"], a["clock"] = 1, 0
+    elif s == 1:
+        clock(a, u16f(raw, 8))
+        a["x"], a["z"] = _lo32(a["x"] + fx), _lo32(a["z"] + fz)
+        a["fade"] = (a["fade"] - 0x100 + (rand() >> 6)) & 0xFFFF
+        if d2 < r2 or a["clock"] >= 0xFFF:
+            a["sub"], a["clock"] = 2, 0
+    elif s == 2:
+        clock(a, u16f(raw, 8))
+        a["fade"] = (a["fade"] - step) & 0xFFFF
+        if a["clock"] >= 0xFFF and s16(a["fade"]) < 0x401:
+            a["b14"], a["b13"], a["fade"] = 0x37, 0, 0x800
+            finish(a, kind, player, rand, env)
+    else:
+        return
+    brake(a, lvl, kind["accel"], 0xA, others, player)
 
 
 def _head(a, kind, raw, rand, env):
@@ -1094,16 +1155,28 @@ def drop_item(a, typ, rand, ring):
 
 
 def _dist(a, player):
-    """vec_length_2d (0x80016c08), through the game's own root."""
+    """vec_length_2d (0x80016c08) of the player less the creature, as the arms
+    take it (0x6's and 0x15's waits), through the game's own root."""
     import movement
     dx, dz = (player[0] - a["x"]) >> 3, (player[2] - a["z"]) >> 3
+    return movement.game_isqrt(dx * dx + dz * dz) << 3
+
+
+def choose_dist(a, player):
+    """The distance actor_choose (0x8004c01c) hands actor_pick: vec_length_2d
+    of **the creature less the player** -- the other way round from the arms,
+    and not the same number: each axis is shifted down by 3 first, which
+    floors a negative one, so the two differ by up to 8 near any threshold
+    (found by arm_check: a creature at 15015 of opcode 5's 15000)."""
+    import movement
+    dx, dz = (a["x"] - player[0]) >> 3, (a["z"] - player[2]) >> 3
     return movement.game_isqrt(dx * dx + dz * dz) << 3
 
 
 def finish(a, kind, player, rand, env=None):
     """actor_finish (0x8004c104): done, and choose again at once."""
     a["phase"] = 0xFF
-    pick(a, kind, _dist(a, player), player, rand, env)
+    pick(a, kind, choose_dist(a, player), player, rand, env)
 
 
 def _finish_if_done(a, kind, player, rand, env=None):
@@ -1550,7 +1623,7 @@ def run(lv=0, slot=20, frames=480, seed=1):
         p = (home["x"] + 9000 - t * 18, home["y"], home["z"] + 3000 - t * 6)
         path.append(list(p))
         if f & 3 == 0:
-            pick(a, kind, _dist(a, p), p, rand)
+            pick(a, kind, choose_dist(a, p), p, rand)
         tick(a, kind, lvl, p, [a], rand)
         out.append([a["x"], a["y"], a["z"], a["yaw"] & 0xFFFF, a["op"]])
     return {"level": lv, "slot": slot, "kind": home["kind"], "seed": seed,
@@ -1666,7 +1739,8 @@ def arm_export(per_level=3, frames=24, seed=127):
     try:
         for lv in range(28):
             try:
-                cases = arm_cases(lv, per_level, rng)
+                # more on 25 and 27, whose entry 17 runs opcode 0x85
+                cases = arm_cases(lv, per_level * (5 if lv in LEVEL_25_27 else 1), rng)
             except Exception:                                      # noqa: BLE001
                 continue
             blob = entity_blob(lv)
@@ -2146,7 +2220,7 @@ ARM_FIELDS = (("x", 0x2C, 4, 1), ("y", 0x30, 4, 1), ("z", 0x34, 4, 1),
               ("aim", 0x64, 2, 1), ("sub", 0x70, 2, 1), ("n72", 0x72, 2, 1),
               ("radius", 0x1C, 2, 0), ("height", 0x1E, 2, 0), ("flags", 0x28, 4, 0),
               ("c80", 0x80, 2, 0), ("b13", 0x13, 1, 0), ("b14", 0x14, 1, 0),
-              ("fade", 0x16, 2, 0), ("b84", 0x84, 1, 0))
+              ("fade", 0x16, 2, 0), ("b84", 0x84, 1, 0), ("c74", 0x74, 2, 0))
 
 
 def _rd(q, a, size, signed):
@@ -2242,12 +2316,15 @@ def arm_cases(lv, n, rng, snap="a1"):
         q.w16(a + 0x66, rng.choice((0, 0x80, 0xA0, rng.randrange(0x200))))
         q.w16(a + 0x64, rng.randrange(0x10000))
         q.w16(a + 0x70, rng.choice((0, 2, 3, 0x10, 0x20, 1, 0x101, rng.randrange(0x40))))
-        q.w16(a + 0x72, rng.choice((0, 1, 8, rng.randrange(0x40))))
+        # +0x72: a count for 6 and 0x15, a volley's place in its list -- which
+        # the game never leaves past the list's end, so 0 for 0x19
+        q.w16(a + 0x72, 0 if rec["op"] == 0x19 else rng.choice((0, 1, 8, rng.randrange(0x40))))
         q.w16(a + 0x1C, rng.choice((kf["radius"], rng.randrange(0x800))))
         q.w16(a + 0x1E, rng.choice((kf["height"], rng.randrange(0x1000))))
         for o in (0x48, 0x4A, 0x4C):
             q.w16(a + o, kf["scale"])
         q.w16(a + 0x80, rng.choice((0, 0, 1, 2, 0x10, 0x25, 0x26)))
+        q.w16(a + 0x74, rng.choice((0, 0, 1, 2, rng.randrange(0x10000))))
         q.w8(a + 0x84, rng.randrange(4))
         q.w8(a + 0x13, rng.randrange(0x100))
         q.w8(a + 0x14, rng.choice((0x37, 0x3E, 0x32)))
@@ -2320,7 +2397,8 @@ def _s16(v):
     return v - 0x10000 if v & 0x8000 else v
 
 
-def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False):
+def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False,
+              levels=range(28)):
     """actor_tick's arms against the game's own, run by tools/mipsrun.py on
     every level (arm_cases): each creature a frame at a time while it runs
     an opcode the model has, actor_move_horizontal answering a script and
@@ -2341,7 +2419,7 @@ def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False):
     told = 0
     keep = (move_horizontal, move_vertical)
     try:
-        for lv in range(28):
+        for lv in levels:
             try:
                 cases = arm_cases(lv, per_level, rng)
             except Exception as e:                                 # noqa: BLE001

@@ -1103,8 +1103,7 @@ each one is also in its function's marker, as `partial` and what differs:
   `0x8004ed50`, `0x8004f008`); **the tail's part for a follower** (+0x28 &
   0x10: a creature of several parts placed by its leader through
   `actor_vertex_point`, `collide_query` and a death passed on as +0x70
-  0x63); and **opcode 0x85**, the level's entry 17 on levels 25 and 27 (212
-  instructions each, not read; their entry 16, its score, is in). The arms
+  0x63). Opcode 0x85, levels 25's and 27's entry 17, is in. The arms
   no record holds (9, 0xa, 0xb, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17, 0x1b..0x1e,
   0x84) are not ported; `actor_behaviour`'s arms for them are.
 * **The tint is kept, not drawn.** A flinch, a death, the flash of flag
@@ -1202,6 +1201,14 @@ does. Found by `tools/ai.py --score`, `actor_behaviour` whole against the
 game's own; the port's `score` had only the arms level 0 uses, and scored
 everything else -- 0x13's swing test, 0x1f's range, 0x85's entry 16 among
 them -- as a plain roll.
+
+**Found later, and fixed: a creature chose at the wrong distance.**
+`actor_choose` measures `vec_length_2d` of the creature less the player,
+the arms the player less the creature; each axis shifted down by 3 first,
+a negative one floors, and the two differ by up to 8. `tools/ai.py` and
+`ai.gd` measured the arms' way for both, so near a threshold -- opcode 5's
+15000, opcode 0's 10240 -- the port could choose otherwise than the game.
+Found by `tools/ai.py --arms` (FORMATS.md, "The rest of the arms").
 
 **Found later, and fixed: shape 255 is the void, not nothing.** Every
 empty cell carries it, and the tools and the port answered nothing there;

@@ -252,14 +252,13 @@ func score(a: Dictionary, rec: Array, dist: int, player: Vector3i) -> int:
 	return 0
 
 
-# @orig game:0x8004c01c actor_choose  status:transcribed -- the distance, through dist_to
 # @orig game:0x8004bf1c actor_pick  status:verified 1680/1680 -- tools/ai.py score_check, the rolls and all of RAM but the stack; the list ends at its first empty slot
 func pick(a: Dictionary, kind: Dictionary, player: Vector3i, dist := -1) -> void:
 	# actor_pick (0x8004bf1c); the distance actor_choose measures, unless given
 	if int(a["phase"]) == 0xF0 or int(a["phase"]) == 0:
 		return
 	if dist < 0:
-		dist = dist_to(a, player)
+		dist = choose_dist(a, player)
 	var best := -2
 	var best_rec = null
 	for rec in kind["behaviours"]:
@@ -278,11 +277,22 @@ func finish(a: Dictionary, kind: Dictionary, player: Vector3i) -> void:
 	pick(a, kind, player)
 
 
-# @orig game:0x80016c08 vec_length_2d  status:transcribed -- of the actor to the player, as actor_choose takes it
+# @orig game:0x80016c08 vec_length_2d  status:transcribed -- of the player less the actor, as the arms take it
 func dist_to(a: Dictionary, player: Vector3i) -> int:
 	# vec_length_2d (0x80016c08)
 	var dx: int = (player.x - int(a["px"])) >> 3
 	var dz: int = (player.z - int(a["pz"])) >> 3
+	return coll.isqrt(dx * dx + dz * dz) << 3
+
+
+# What actor_choose hands actor_pick: vec_length_2d of the actor less the
+# player -- the other way round from the arms, and not the same number, since
+# each axis is shifted down by 3 first and a negative one floors; the two
+# differ by up to 8 near a threshold. tools/ai.py choose_dist.
+# @orig game:0x8004c01c actor_choose  status:verified -- the distance, actor less player; tools/ai.py's, held to the game's own by arm_check, every choice a behaviour's end makes
+func choose_dist(a: Dictionary, player: Vector3i) -> int:
+	var dx: int = (int(a["px"]) - player.x) >> 3
+	var dz: int = (int(a["pz"]) - player.z) >> 3
 	return coll.isqrt(dx * dx + dz * dz) << 3
 
 
@@ -593,9 +603,9 @@ func move_vertical(a: Dictionary, kind: Dictionary) -> void:
 # category) and "vanish" (0x1f's: by its category alone). A flinch (op 2)
 # held (+0x28 bit 0x800) past its first half runs no clock, so waits; a
 # death (op 3) held with its clock at 0x400 or past does nothing but the tail.
-# tools/ai.py tick, held to the game's own (arm_check): 26110 of 26110 frames
+# tools/ai.py tick, held to the game's own (arm_check): 26072 of 26072 frames
 # of every level's creatures, every field, the steps, blows, sounds and rolls.
-# @orig game:0x800500a8 actor_tick  status:partial -- every arm but the fliers' (0xc, 0xd, 0x10, 0x11), 9, 0xa, 0xb, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17, 0x1b..0x1e and 0x84 -- no record of the 28 levels holds those but the fliers' -- and the tail's part for a follower (+0x28 & 0x10); the rest as tools/ai.py's, which the game's own holds (arm_check, 26110 of 26110 frames)
+# @orig game:0x800500a8 actor_tick  status:partial -- every arm but the fliers' (0xc, 0xd, 0x10, 0x11), 9, 0xa, 0xb, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17, 0x1b..0x1e and 0x84 -- no record of the 28 levels holds those but the fliers' -- and the tail's part for a follower (+0x28 & 0x10); the rest as tools/ai.py's, which the game's own holds (arm_check)
 func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> Dictionary:
 	var blow := {}
 	if a["rec"] == null:
@@ -789,6 +799,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 				start_anim(a, int(raw[1]))
 				a["sub"] = u16f(raw, 0xE)
 				a["n72"] = 0
+				a["c74"] = 0
 				if int(raw[7]) == 1:
 					a["vst"] = 0x10
 			clock(a, s16f(raw, 8))
@@ -797,6 +808,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 				if u16f(raw, 0x10) < s16(int(a["sub"])):
 					a["sub"] = 0
 				a["fired"] = volley(raw, a)     # actors.gd launches them
+				a["c74"] = (int(a.get("c74", 0)) + 1) & 0xFFFF   # 0x800525e0: the volleys fired
 			if int(a["clock"]) >= 0xFFF:
 				finish(a, kind, player)
 			brake(a, int(kind["accel"]), 0xA, others, player)
@@ -869,7 +881,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 			brake(a, int(kind["accel"]) << 1, 0xA, others, player)
 		_:
 			if not ARMS.has(int(a["op"])):  # 0x80052bf8: the level's entry 17
-				entry17(a)
+				entry17(a, kind, player, others)
 	_tail(a, kind)
 	return blow
 
@@ -904,13 +916,82 @@ static func with_op(kind: Dictionary, op: int) -> Variant:
 	return null
 
 
+# @port helper -- a word's low 32 bits, signed: what mflo and addu leave
+static func lo32(v: int) -> int:
+	v &= 0xFFFFFFFF
+	return v - 0x100000000 if v & 0x80000000 else v
+
+
 # The level's entry 17 (level_hooks + 0x44), which actor_tick hands every
-# opcode it has no arm for: jr $ra on 26 levels. Levels 25 and 27 run
-# opcode 0x85 there, which is not read yet.
-# @port helper -- the overlays' entry 17 as actor_tick calls it: nothing, on the 26 levels whose entry is jr $ra; levels 25 and 27 not read
-func entry17(a: Dictionary) -> void:
-	if (level == 25 or level == 27) and int(a["op"]) == 0x85:
-		a["unread"] = true
+# opcode it has no arm for: jr $ra on 26 levels. On levels 25 and 27 it runs
+# opcode 0x85 -- the same code but for the fade's step, 0x400 on 25 and 0x40
+# on 27: from +0x16 -0x2ee0 and the blend 0x32 it fades in while the clock
+# runs, walking at the player at +0xc or, after a knock, driving straight
+# away, turning about at the next; past 0x5000 (the squares against
+# 0x19000000) or at the clock's end it comes on, +0xc a frame straight at
+# the player besides and the fade flickering, until within +0x14; then it
+# fades out and, faded under 0x401 at the clock's end, finishes with the
+# blend 0x37. Braking by the kind's +3 after each. tools/ai.py entry17.
+# @orig game:0x80052bf8 actor_tick+0x2b50  status:verified -- the escape into the level's entry 17 (level_hooks + 0x44); levels 25's and 27's own (0x801e87a0, 0x801e86f0) written out here, as tools/ai.py entry17, which the game's actor_tick and the overlays hold (arm_check, levels 25 and 27: 6223 of 6223 frames of 0x85); jr $ra on the rest
+func entry17(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> void:
+	if not (level == 25 or level == 27) or int(a["op"]) != 0x85:
+		return
+	var raw: Array = a["rec"]
+	var step := 0x400 if level == 25 else 0x40
+	if int(a["phase"]) == 0:
+		a["phase"] = 0xF0
+		a["fade"] = (-0x2EE0) & 0xFFFF
+		a["b14"] = 0x32
+		a["sub"] = 0
+		a["c74"] = 0
+		a["clock"] = 0
+		a["b13"] = 7
+		start_anim(a, int(raw[1]))
+	var dx := lo32(player.x - int(a["px"]))
+	var dz := lo32(player.z - int(a["pz"]))
+	var ang := s16(coll.ratan2(dz, dx))
+	var speed := u16f(raw, 0xC)
+	var fx := lo32(speed * coll.game_cos(ang)) >> 12
+	var fz := lo32(speed * coll.game_sin(ang)) >> 12
+	var brg := coll.vec_angle(dx, dz)
+	a["aim"] = s16(brg)
+	var got := 0
+	if s16(int(a.get("c74", 0))) == 0:
+		got = walk_to(a, s16(brg), speed, u16f(raw, 0xE), int(kind["accel"]),
+			int(kind["turn_accel"]), 5, others, player)
+	else:
+		got = drive(a, s16(brg) + 0x800, speed, int(kind["accel"]), 5, others, player)
+	if got != 0:
+		a["c74"] = 1 if s16(int(a.get("c74", 0))) == 0 else 0
+	var d2 := lo32(lo32(dx * dx) + lo32(dz * dz))
+	var r2 := lo32(u16f(raw, 0x14) * u16f(raw, 0x14))
+	var s := s16(int(a["sub"]))
+	if s == 0:
+		var f := s16(int(a["fade"]))
+		a["fade"] = (f + step) & 0xFFFF if f < 0xFFF else 0xFFF
+		clock(a, u16f(raw, 8))
+		if 0x19000000 < d2 or int(a["clock"]) >= 0xFFF:
+			a["sub"] = 1
+			a["clock"] = 0
+	elif s == 1:
+		clock(a, u16f(raw, 8))
+		a["px"] = lo32(int(a["px"]) + fx)
+		a["pz"] = lo32(int(a["pz"]) + fz)
+		a["fade"] = (int(a["fade"]) - 0x100 + (int(rand.call()) >> 6)) & 0xFFFF
+		if d2 < r2 or int(a["clock"]) >= 0xFFF:
+			a["sub"] = 2
+			a["clock"] = 0
+	elif s == 2:
+		clock(a, u16f(raw, 8))
+		a["fade"] = (int(a["fade"]) - step) & 0xFFFF
+		if int(a["clock"]) >= 0xFFF and s16(int(a["fade"])) < 0x401:
+			a["b14"] = 0x37
+			a["b13"] = 0
+			a["fade"] = 0x800
+			finish(a, kind, player)
+	else:
+		return
+	brake(a, int(kind["accel"]), 0xA, others, player)
 
 
 # actor_tick before its switch: the running record's sound -- at +0xa's time

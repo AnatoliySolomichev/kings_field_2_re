@@ -8884,6 +8884,18 @@ the disc reaches is read now but the fliers' (0xc, 0xd and their twins 0x10,
                 without the level's entry 19, which a death (3) asks first
 0xf0            +0xd 0x60 (level 3's one record)
 the rest        the level's entry 17, jr $ra but on 25 and 27 (0x85)
+0x85  levels    entry 17 (0x801e87a0 on 25, 0x801e86f0 on 27: the same but
+      25, 27    the fade's step, 0x400 and 0x40): from +0x16 -0x2ee0 and the
+                blend 0x32 it fades in by the step to 0xfff while its clock
+                runs, walking at the player at +0xc (most +0xe) -- or, after
+                a knock (+0x74 toggled), driving straight away; past 0x5000
+                of the player (squares against 0x19000000) or at the clock's
+                end it comes on, +0xc a frame straight at the player besides
+                (ratan2, game_cos and game_sin) and the fade flickering by
+                rand() >> 6 less 0x100, until within +0x14; then it fades
+                out by the step and, faded under 0x401 at the clock's end,
+                finishes with the blend 0x37. Entry 16 scores it only
+                between +0x12 and +0x10
 ```
 
 Around the switch: **the head** plays the running record's sound
@@ -8912,11 +8924,19 @@ player swinging or not, `actor_tick` run a frame at a time by
 `tools/mipsrun.py` with `actor_move_horizontal` answering a script and moving
 nothing, and the vertical move, the blow, the sounds, the volley's effects
 and the death's calls stood in for -- `walk_to`, `drive`, `brake`, the turn
-and the choosing the game's own: **26110 of 26110** frames over 1120 runs,
+and the choosing the game's own: **26072 of 26072** frames over 1120 runs,
 every field the arms touch, the steps asked with their flags and velocity,
-407 sounds with their notes, 130 blows, 134 volley entries and the rolls. It
-found three things in what was already ported: opcode 6 walks while it
-rises, the flinch's and the death's tint, and the turn's unsigned limit.
+457 sounds with their notes, 124 blows, 151 volley entries and the rolls;
+the levels' own entry 17 runs out of their overlays, levels 25 and 27 alone
+**6223 of 6223** frames of 0x85. It found four things in what was already
+ported: opcode 6 walks while it rises, the flinch's and the death's tint,
+the turn's unsigned limit, and the distance a choice is made at --
+`actor_choose` hands `actor_pick` `vec_length_2d` of the creature *less* the
+player, the arms the player less the creature, and since each axis is
+shifted down by 3 first and a negative one floors, the two differ by up to 8
+(a creature at 15015 chose 1 where the port, at 15000 of opcode 5's 15000,
+had closed in). And a volley counts its firings at +0x74, cleared as it
+starts, which it hands its effects.
 
 **How they move.** A velocity at +0x50/+0x54 eases towards the record's speed
 along the yaw -- `(-sin, cos) * speed >> 11`, so twice the speed -- by the
