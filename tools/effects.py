@@ -427,7 +427,7 @@ def export(out_dir):
                                      [None if v is None else {"b": v.hex()} if isinstance(v, (bytes, bytearray))
                                       else v for v in args]]
                                     for a0, a1, kind, point, args in spawns],
-                         "frames": frames})
+                         "frames": frames, "heard": [list(h) for h in mach.heard]})
     # and the healing and protecting spells' effects, with the player's fields
     # they read and write, the rand values drawn and the lighting asked for
     import levelstate
@@ -488,7 +488,7 @@ def export(out_dir):
                           "spawns": [[a0, a1, kd, pt.hex(),
                                       [{"b": v.hex()} if isinstance(v, (bytes, bytearray)) else v
                                        for v in args]] for a0, a1, kd, pt, args in spawns],
-                          "frames": frames})
+                          "frames": frames, "heard": [list(h) for h in mach.heard]})
     # and the fire ball, collide_query and actor_attack_player stood in for
     # as fire_check stands them in: the answers, and the hits handed over
     fires = []
@@ -689,7 +689,8 @@ def export(out_dir):
                                       [[a0, a1, kd, pt.hex(),
                                         [{"b": v.hex()} if isinstance(v, bytes) else v for v in args]]
                                        for a0, a1, kd, pt, args in sps],
-                            "volley": volley_spec, "frames": frames})
+                            "volley": volley_spec, "frames": frames,
+                            "heard": [list(h) for h in mach.heard]})
     # and what a creature's volley throws: an arm of actor_animation_effects
     # fired at the player from a point about a creature, the slots after
     volleys = []
@@ -919,6 +920,7 @@ VBLANK, SPLASH_SOUND = 0x801C12E8, 0x8009C214 + 0x1DC   # vblank_count, gp + 0x1
 WORKING = 0x801B2526             # the five working skills
 SURFACE = 0x801E647C             # surface_plane_18, the water's top
 COLLIDE_QUERY, ATTACK_HIT, SOUND_AT = 0x80033F38, 0x800533E8, 0x80015688
+SOUND_2D, EFFECT_SOUND = 0x8001576C, 0x800532D4
 ACTORS, ACTOR_STRIDE, ACTOR_N = 0x80185DA8, 0x88, 200
 ENTITIES, ENTITY_STRIDE = 0x8018C7E8, 120     # entity_table: a creature's kind
 ACTOR_SKIP, CURRENT_ACTOR, COLLIDE_ACTOR = 0x8018FAA8, 0x8018FAB4, 0x801E648C
@@ -953,6 +955,17 @@ def div5(x):
     return (q >> 1) + (1 if _s32(x) < 0 else 0)
 
 
+# effect_spawn's sound by kind (sub_800532d4's a1): read off each arm's call,
+# and the same as the game's own effect_spawn makes for every kind
+SPAWN_SOUND = {0x00: 0x31, 0x01: 0x31, 0x3E: 0x31, 0x66: 0x31, 0x04: 0x90, 0x05: 0x91,
+               0x06: 0x32, 0x33: 0x32, 0x07: 0x23, 0x16: 0x23, 0x5A: 0x23, 0x09: 0x92,
+               0x0C: 0x95, 0x0D: 0x2B, 0x38: 0x2B, 0x10: 0x97, 0x11: 0x98, 0x13: 0x26,
+               0x29: 0x26, 0x2D: 0x26, 0x5E: 0x26, 0x15: 0x9A, 0x2C: 0x04, 0x37: 0x63,
+               0x3A: 0x64, 0x40: 0x67, 0x46: 0x2D, 0x5F: 0x2D, 0x4B: 0x66, 0x78: 0x66,
+               0x7A: 0x66, 0x4C: 0x36, 0x71: 0x2E, 0x7D: 0x2E, 0x81: 0x2E, 0x7B: 0x65,
+               0x7C: 0x65}
+
+
 class Machine:
     """effect_spawn (0x80053c84), effect_driver (0x8005bc50) and effect_tick's
     arms 0x23/0x24, 0x26 and 0x6f, over RAM `m`."""
@@ -961,6 +974,41 @@ class Machine:
         import levelstate
         self.m, self.w = m, world
         self.rand = rand or levelstate.Lcg()
+        self.heard = []
+
+    def effect_sound(self, s, sound):
+        """sub_800532d4 (effect_sound): sound_cue_far(sound, s + 0x18, -,
+        0x6d60, 0x7148, 0) -- the effect's sound where it is, far 0x6d60, the
+        fade 0x7148; effect_tick's three calls of sound_cue_far itself hand
+        the same. Logged as the game's own runs log it (_game)."""
+        self.heard.append(("far", sound, self.s32(s + 0x18), self.s32(s + 0x1C),
+                           self.s32(s + 0x20)))
+
+    def _spawn_sound(self, s, kind, args):
+        """effect_spawn's sound for the kind, its arm's last call but one
+        (none writes the place after it): SPAWN_SOUND's, and four by what
+        the arm is handed -- fire storm's only the third of a cast's
+        (args[2] 2, 0x80054138), haze's only the player's (+0 & 0x40) with
+        args[1] 3 (0x80054b24), tornado's only the first (args[2] 0,
+        0x80054298), Seath's sword's 0x62 for the player's and 0x2c else
+        (0x80054940); the healing three a sound with no place,
+        sound_play_2d(9, 0x78)."""
+        if kind in (0x17, 0x19, 0x1E):
+            self.heard.append(("2d", 9, 0x78))
+            return
+        word = lambda i: (args[i] if i < len(args) and isinstance(args[i], int) else 0)   # noqa: E731
+        if kind == FIRE_STORM:
+            snd = 0x2D if _s32(word(2)) == 2 else None
+        elif kind == HAZE:
+            snd = 0x94 if self.u8(s) & 0x40 and _s32(word(1)) == 3 else None
+        elif kind == TORNADO:
+            snd = 0x96 if word(2) == 0 else None
+        elif kind == SEATHS:
+            snd = 0x62 if self.u8(s) & 0x40 else 0x2C
+        else:
+            snd = SPAWN_SOUND.get(kind)
+        if snd is not None:
+            self.effect_sound(s, snd)
 
     def u8(self, a):
         return self.m[a & MASK]
@@ -1086,6 +1134,7 @@ class Machine:
         if arm is None:
             raise NotImplementedError(f"effect_spawn's arm {kind:#x}")
         arm(s, args)
+        self._spawn_sound(s, kind, args)
         return s
 
     def _spawn_06(self, s, args):           # 0x800541f4, stone
@@ -1289,6 +1338,7 @@ class Machine:
             hit = self.move(0xB4, 0x80000000, 0)
             if hit & 0xF:
                 self.w16(s + 0x44, self.u16(s + 0x44) + 1)
+                self.effect_sound(s, 0x27)      # 0x80058388
         elif n == 1:
             self.w16(s + 0x44, self.u16(s + 0x44) + 1)
             self.w32(s + 0x1C, self.s32(s + 0x1C) - 0xA0)
@@ -1769,7 +1819,8 @@ class Machine:
             self.w8(s + 4, 0)
             for o in (0x30, 0x32, 0x34, 0x28, 0x2A, 0x2C):
                 self.w16(s + o, 0)
-            self.w16(s + 0xE, 0x40)             # and the sound, 0x28
+            self.w16(s + 0xE, 0x40)
+            self.effect_sound(s, 0x28)          # 0x800578d4
             self.spawn(0xA, 3, BURST, self.get(s + 0x18, 16), [None, 0x80, 1], direct=True)
             return
         v = [((20 * self.rand()) >> 15) - 0xA for _i in range(3)]
@@ -1824,6 +1875,7 @@ class Machine:
             if ph != 0x64:
                 if ph == 0:                     # its sound, 0x2c: sub_80015688's two words
                     self.out_words([0x7148, 0])
+                    self.effect_sound(s, 0x2C)  # 0x80059c24
                 self.w8(s + 7, ph + 1)
                 r = self.seek(self.s16(s + 0x44), self.s16(s + 0x46), self.s16(s + 0x48), 0xA0, 0,
                               0x1770, self.s16(s + 0x4A), 0x800)
@@ -1844,7 +1896,8 @@ class Machine:
         for o in (0x34, 0x32, 0x30):
             self.w16(s + o, 0)
         self.w16(s + 0xE, 0x40)
-        self.w8(s, self.u8(s) | 3)              # and the sound, 0x28
+        self.w8(s, self.u8(s) | 3)
+        self.effect_sound(s, 0x28)              # 0x80059cd4
         self._flash_grow(s, kind)
 
     def _flash_grow(self, s, kind):         # 0x80059be0
@@ -1902,7 +1955,8 @@ class Machine:
         if hit:
             if not hit & 0xF:
                 self.attack(s, hit)
-            self.w8(s, 0xFF)                    # and the sound, 0x27
+            self.w8(s, 0xFF)
+            self.effect_sound(s, 0x27)          # 0x80056cf4, then the bursts
             for size in (0, 0x40, 0x80):
                 self.spawn(0xA, 3, BURST, self.get(s + 0x18, 16), [None, size, 2], direct=True)
         self.splash_one(s + 0x18, 0x2000, 0x2000, 0x1F4)
@@ -1946,7 +2000,8 @@ class Machine:
         for i in range(3):
             self.spawn(0xA, self.u8(s) | 3, MOON_BURST, self.get(s + 0x18, 16), [None, i],
                        direct=True)
-        self.w8(s, 0xFF)                        # with the sound, 0x27
+        self.effect_sound(s, 0x27)              # 0x8005856c, 0x80058614: after the bursts
+        self.w8(s, 0xFF)
 
     def _tick_78(self, s):                  # 0x8005857c, the first moonlight sword's mark
         """effect_move at 0xb4, 0x168 high; meeting something, or with a
@@ -2089,12 +2144,14 @@ class Machine:
         self.put(TICK_SP + 0x30, struct.pack("<3i", x, y, z))
         self.out_words([0x2710])
         a = self.w.spot_taken(x, y, z, 0x64, 0x2710)
-        if a != -1:                             # the sound, 0x27
+        if a != -1:
+            self.effect_sound(s, 0x27)          # 0x80058938
             self.spawn(0xA, self.u8(s), SPHERE2, self.w.actor_point(a), [None, 0x4EC], direct=True)
         else:
             self.out_words([0x2710, 0xB0])
             self.w.collide_query(x, y, z, 0x64, 0x2710, 0xB0)
-            if self.w.collide_mask == 0x80:     # the sound, 0x27
+            if self.w.collide_mask == 0x80:
+                self.effect_sound(s, 0x27)      # 0x800589bc
                 self.spawn(self.u8(s + 6), self.u8(s), SPHERE2, self.w.player_point(),
                            [None, 0x4EC], direct=True)
         self.splash_one(TICK_SP + 0x30, 0x2000, 0x7FFF, 0x2710)
@@ -2194,7 +2251,8 @@ class Machine:
             bolt, last = {LIGHTNING: (0x72, 1), 0x7D: (0x7E, 3), 0x81: (0x80, 0)}[kind]
             self.spawn(0xA, self.u8(s) | 3, bolt, point, [vel, drop], direct=True)
             self.spawn(0xA, self.u8(s), 0x16, point, [vel, drop >> 1, drop >> 4, 0x800, last],
-                       direct=True)                 # and the sound, 0x27
+                       direct=True)
+            self.effect_sound(s, 0x27)              # 0x80059448
         for _k in range(4):
             v = [(self.rand() >> 7) - 0x80 for _i in range(3)]
             struct.pack_into("<3h", self.m, (TICK_SP + 0x160) & MASK, *v)
@@ -2379,7 +2437,9 @@ class Machine:
         elif ph == 4:
             if kind == FREEZE:
                 for n in range(0x17, -1, -1):
-                    vx = _div7fff(600 * self.rand()) - 0x12C          # sound 0x27 at n & 7 == 0
+                    if n & 7 == 0:
+                        self.effect_sound(s, 0x27)                    # 0x8005a9e0
+                    vx = _div7fff(600 * self.rand()) - 0x12C
                     vy = _div7fff(-300 * self.rand())
                     vz = _div7fff(600 * self.rand()) - 0x12C
                     struct.pack_into("<3h", self.m, (TICK_SP + 0x1C8) & MASK, vx, vy, vz)
@@ -2930,7 +2990,8 @@ class Machine:
         self._puffs(s, -0x2BC, self.s16(s + 0x30), 3, 9)
         if clock < self.u16(s + 0x48):
             return
-        self.out_words([0, -1, 0x400, 5])               # 0x800532d4's sound, then effect_aim
+        self.effect_sound(s, 0x33)                      # 0x80057434, then effect_aim
+        self.out_words([0, -1, 0x400, 5])
         player = struct.unpack_from("<3i", self.m, PLAYER_POS & MASK)
         step = struct.unpack_from("<3h", self.m, PLAYER_VEL & MASK)
         v, _yaw = aim(angles, player, 0x28A, [self.s32(s + 0x18 + 4 * i) for i in range(3)],
@@ -2965,6 +3026,7 @@ class Machine:
             return
         if self.s16(s + 0x46) == 0:                 # its sound, 4: sub_80015688's two words
             self.out_words([0x7148, 0])
+            self.effect_sound(s, 4)                 # 0x80056ee8
         t = _s16_(self.u16(s + 0x46) + 1)
         self.w16(s + 0x46, t)
         y0 = self.s32(s + 0x1C)
@@ -2992,6 +3054,7 @@ class Machine:
             self.seek(0x12C, 0xA, 0x100, 0x14, 0x168, 0x2000, 0x30, 0x800)
         if self.s16(s + 0x46) == 0:
             self.out_words([0x7148, 0])
+            self.effect_sound(s, 4)                 # 0x80057114
         t = _s16_(self.u16(s + 0x46) + 1)
         self.w16(s + 0x46, t)
         y0 = self.s32(s + 0x1C)
@@ -3246,7 +3309,8 @@ class Machine:
                 self.splash(s + 0x18, 8, 0x190, 0x2000, 0x8000, 0x400)
                 c = self.spawn(0xA, self.u8(s) | 3, FLAME, self.get(s + 0x18, 16),
                                [None, self.get(s + 0x28, 8)], direct=True)
-                self.w8(c + 7, 2)                   # and the sound, 0x27
+                self.w8(c + 7, 2)
+                self.effect_sound(s, 0x27)          # 0x8005a450
                 self._burst_04(s)
                 return
             self.w16(s + 0x14, (self.u16(s + 0x14) + 0x80) & 0xFFF)
@@ -3354,7 +3418,8 @@ class Machine:
             return
         point = self.get(s + 0x18, 16)
         self.spawn(0xA, 0x43, BURST, point, [None, 0, 1], direct=True)
-        self.spawn(0xA, 0x43, BURST, point, [None, 0x80, 1], direct=True)      # and the sound, 0x25
+        self.spawn(0xA, 0x43, BURST, point, [None, 0x80, 1], direct=True)
+        self.effect_sound(s, 0x25)                                              # 0x800580c4
         x, y, z = self.s32(s + 0x18), self.s32(s + 0x1C), self.s32(s + 0x20)
         for a in range(0, 0x1000, 0x100):
             vx = (45 * movement.game_sin(a)) >> 9
@@ -3604,10 +3669,17 @@ class Machine:
                0x30: self._tick_30, 0x35: self._tick_30, 0x33: self._tick_06,
                0x64: self._tick_64, 0x2E: self._tick_2e, 0x50: self._tick_51,
                0x51: self._tick_51, 0x53: self._tick_51, 0x52: self._tick_52,
-               0x55: self._tick_55}.get(kind)
+               0x55: self._tick_55, 8: self._tick_08}.get(kind)
         if arm is None:
             raise NotImplementedError(f"effect_tick's arm {kind:#x}")
         arm(s)
+
+    def _tick_08(self, s):                  # 0x8005b8c8
+        """Kind 8, whose spawning arm is the empty one, so no slot holds it
+        long enough to tick: its sound 0x23 and a sphere growing 0x50 a frame
+        to 0x1e0, striking between four times its sizes, 0xc00, 0x8000."""
+        self.effect_sound(s, 0x23)
+        self.grow(0x4000, 0x1E0, 0x50, 0xC00, 0x8000)
 
     def _puff(self, s, b, e):
         """The puff a bolt leaves at its point, two fifths of its velocity:
@@ -4495,13 +4567,56 @@ def _strike_row(m, point, near, radius, mode, edge, stat, scale, flags):
 SCRATCH = 0x801FF100              # free RAM above the overlay, below mipsrun's stack
 
 
+def _heard_differ(cpu, mach):
+    """[] when the game's own run asked for the sounds the machine did, in
+    order and at the same places; else the first that differs, for _bad_text."""
+    if cpu.heard == mach.heard:
+        return []
+    i = next((k for k, (a, b) in enumerate(zip(cpu.heard, mach.heard)) if a != b),
+             min(len(cpu.heard), len(mach.heard)))
+    return [("sound", i, cpu.heard[i] if i < len(cpu.heard) else None,
+             mach.heard[i] if i < len(mach.heard) else None)]
+
+
+def _bad_text(bad):
+    k, off, g, h = bad[0]
+    if k == "sound":
+        return f"sound {off}: game {g} here {h}"
+    return f"slot {k} +{off:#x} game {g:#x} here {h:#x}"
+
+
 def _game(ram):
-    """A machine over `ram` with the BIOS's rand an Lcg from 1."""
+    """A machine over `ram` with the BIOS's rand an Lcg from 1, and the
+    sound stood in for: every sound_cue_far (the effects' sub_800532d4
+    and effect_tick's own calls) logged in cpu.heard with the place it is
+    handed, every sound_play_2d with its two words -- as Machine.heard;
+    those of the code the effects call out to (the player's hit, a
+    creature's) are not the effects' and are not logged."""
     import levelstate
     import mipsrun
     cpu = mipsrun.CPU(ram)
     lcg = levelstate.Lcg()
     cpu.hooks[RAND] = lambda c: lcg()
+    cpu.heard = []
+
+    def mine(c):                        # called from the effects' own code
+        ra = c.r[31]
+        return (EFFECT_SOUND <= ra < EFFECT_SOUND + 0x3C
+                or 0x80053C84 <= ra < 0x80055B4C or 0x800568BC <= ra < 0x8005BBF4)
+
+    def far(c):
+        a = c.r[5]
+        if mine(c):
+            c.heard.append(("far", c.r[4], _s32(c.rd(a, 4)), _s32(c.rd(a + 4, 4)),
+                            _s32(c.rd(a + 8, 4))))
+        return 0
+
+    def two_d(c):
+        if mine(c):
+            c.heard.append(("2d", c.r[4], c.r[5]))
+        return 0
+    cpu.hooks[SOUND_AT] = far
+    cpu.hooks[SOUND_2D] = two_d
     return cpu
 
 
@@ -4663,6 +4778,7 @@ def machine_check(out=sys.stdout, frames=90):
                 _call(cpu, DRIVER, [])
                 mach.driver()
                 bad = _differ(_slots(cpu.ram), _slots(m))
+                bad = bad or _heard_differ(cpu, mach)
                 nframes += 1
                 fgood += not bad
                 nhurt += max(len(hurts), len(world.hurts))
@@ -4672,7 +4788,7 @@ def machine_check(out=sys.stdout, frames=90):
                     ok = False
                     if len(first) < 6:
                         first.append(f"  {os.path.basename(path)} {label}, frame {f}: "
-                                     + (f"slot {bad[0][0]} +{bad[0][1]:#x} game {bad[0][2]:#x} here {bad[0][3]:#x}"
+                                     + (_bad_text(bad)
                                         if bad else f"strikes {hurts} here {world.hurts}"))
                 if all(cpu.rd(SLOTS + STRIDE * k, 1) == 0xFF for k in range(COUNT)):
                     break
@@ -4723,7 +4839,6 @@ def magic_check(out=sys.stdout, per=6, frames=40):
             spawns = ([(0xA, 0x40, kind, point, [vel, 0]), (0xA, 0x40, kind, point, [vel, 1])]
                       if kind in (0x1A, 0x1C) else [(0xA, 0x40, kind, point, [vel])])
             cpu = _game(bytes(ram))
-            cpu.hooks[0x8001576C] = lambda c: 0            # the sound
             m = bytearray(ram)
             mach = Machine(m, RamWorld(m, lv), levelstate.Lcg())
             for sp in spawns:
@@ -4735,6 +4850,7 @@ def magic_check(out=sys.stdout, per=6, frames=40):
                 _call(cpu, DRIVER, [])
                 mach.driver()
                 bad = _differ(_slots(cpu.ram), _slots(m))
+                bad = bad or _heard_differ(cpu, mach)
                 fields = [a for a in PLAYER_FIELDS
                           if cpu.rd(a, 2) != struct.unpack_from("<H", m, a & MASK)[0]]
                 look = bytes(cpu.ram[lo:lo + 48 * 0x6C]) == bytes(m[lo:lo + 48 * 0x6C])
@@ -4745,7 +4861,7 @@ def magic_check(out=sys.stdout, per=6, frames=40):
                     ok = False
                     if len(first) < 4:
                         first.append(f"  {os.path.basename(path)} kind {kind:#x}, frame {f}: "
-                                     + (f"slot {bad[0][0]} +{bad[0][1]:#x} game {bad[0][2]:#x} here {bad[0][3]:#x}"
+                                     + (_bad_text(bad)
                                         if bad else f"fields {[hex(a) for a in fields]}" if fields
                                         else "the lighting records"))
                 if all(cpu.rd(SLOTS + STRIDE * k, 1) == 0xFF for k in range(COUNT)):
@@ -5042,7 +5158,6 @@ def fire_hit_check(out=sys.stdout, per=10, frames=60, kind=None, speed=0x384, na
             lcg = levelstate.Lcg(seed)
             cpu.hooks[RAND] = lambda c, lcg=lcg: lcg()
             g_calls = []
-            cpu.hooks[SOUND_AT] = lambda c: 0
             cpu.hooks[SOUND_CUE] = lambda c: 0
             cpu.hooks[hit.SKILL_PRACTICE] = lambda c, g=g_calls: g.append(("practice", c.r[4]))
             cpu.hooks[hit.STRONG_BLOW] = lambda c, g=g_calls: g.append(("strong",))
@@ -5105,6 +5220,7 @@ def fire_hit_check(out=sys.stdout, per=10, frames=60, kind=None, speed=0x384, na
                     _call(cpu, DRIVER, [])
                     mach.driver()
                     bad = _differ(_slots(cpu.ram), _slots(m))
+                    bad = bad or _heard_differ(cpu, mach)
                     acts = bytes(cpu.ram[oa:oa + ACTOR_STRIDE * ACTOR_N]) == bytes(m[oa:oa + ACTOR_STRIDE * ACTOR_N])
                     if before != bytes(cpu.ram[oa:oa + ACTOR_STRIDE * ACTOR_N]):
                         hurt += 1
@@ -5118,7 +5234,7 @@ def fire_hit_check(out=sys.stdout, per=10, frames=60, kind=None, speed=0x384, na
                         ok = False
                         if len(first) < 4:
                             first.append(f"  {os.path.basename(path)} frame {f}: " + (
-                                f"slot {bad[0][0]} +{bad[0][1]:#x} game {bad[0][2]:#x} here {bad[0][3]:#x}"
+                                _bad_text(bad)
                                 if bad else "the creatures differ" if not acts
                                 else f"calls {g_calls} / {m_calls}"))
                     if all(cpu.rd(SLOTS + STRIDE * k, 1) == 0xFF for k in range(COUNT)):
@@ -5176,7 +5292,6 @@ def fire_world_check(out=sys.stdout, per=10, frames=60):
             sp = (0xA, 0x42, FIRE_BALL, point, [vel])
             cpu = _game(bytes(ram))
             g_hits = []
-            cpu.hooks[SOUND_AT] = lambda c: 0
 
             def hit(c, g_hits=g_hits):
                 sp_ = c.r[29]
@@ -5206,6 +5321,7 @@ def fire_world_check(out=sys.stdout, per=10, frames=60):
                     _call(cpu, DRIVER, [])
                     mach.driver()
                     bad = _differ(_slots(cpu.ram), _slots(m))
+                    bad = bad or _heard_differ(cpu, mach)
                     same = not bad and g_hits == w.hits
                     creature_hits += sum(1 for h in g_hits if h[6] is not None and h[6] != -1)
                     nframes += 1
@@ -5214,7 +5330,7 @@ def fire_world_check(out=sys.stdout, per=10, frames=60):
                         ok = False
                         if len(first) < 4:
                             first.append(f"  {os.path.basename(path)} frame {f}: " + (
-                                f"slot {bad[0][0]} +{bad[0][1]:#x} game {bad[0][2]:#x} here {bad[0][3]:#x}"
+                                _bad_text(bad)
                                 if bad else f"hits {g_hits} / {w.hits}"))
                     if all(cpu.rd(SLOTS + STRIDE * k, 1) == 0xFF for k in range(COUNT)):
                         break
@@ -5277,7 +5393,6 @@ def fire_check(out=sys.stdout, per=8, frames=60, kind=FIRE_BALL, speed=0x384,
                 g_asked.append([x, y, z, c.r[7], c.rd(sp_ + 0x10, 4), c.rd(sp_ + 0x14, 4)])
                 return StandIn.answer(mipsrun.s32(x), mipsrun.s32(y), mipsrun.s32(z))
             cpu.hooks[COLLIDE_QUERY] = query
-            cpu.hooks[SOUND_AT] = lambda c: 0
 
             def hit(c, g_hits=g_hits):
                 sp_ = c.r[29]
@@ -5299,6 +5414,7 @@ def fire_check(out=sys.stdout, per=8, frames=60, kind=FIRE_BALL, speed=0x384,
                     _call(cpu, DRIVER, [])
                     mach.driver()
                     bad = _differ(_slots(cpu.ram), _slots(m))
+                    bad = bad or _heard_differ(cpu, mach)
                     same = not bad and g_asked == w.asked and g_hits == w.hits
                     nframes += 1
                     fgood += same
@@ -5306,7 +5422,7 @@ def fire_check(out=sys.stdout, per=8, frames=60, kind=FIRE_BALL, speed=0x384,
                         ok = False
                         if len(first) < 4:
                             first.append(f"  {os.path.basename(path)} frame {f}: " + (
-                                f"slot {bad[0][0]} +{bad[0][1]:#x} game {bad[0][2]:#x} here {bad[0][3]:#x}"
+                                _bad_text(bad)
                                 if bad else f"queries {g_asked} / {w.asked}, hits {g_hits} / {w.hits}"))
                     if all(cpu.rd(SLOTS + STRIDE * k, 1) == 0xFF for k in range(COUNT)):
                         break
@@ -5390,7 +5506,6 @@ def volley_check(out=sys.stdout, per=3):
                 cpu = _game(bytes(ram))
                 lcg = levelstate.Lcg(seed)
                 cpu.hooks[RAND] = lambda c, lcg=lcg: lcg()
-                cpu.hooks[SOUND_AT] = lambda c: 0
                 cpu.hooks[SOUND_CUE] = lambda c: 0
                 if charge:
                     _call(cpu, AAE, [arm, pct, charge[0], SCRATCH_LIST], [0, 0, 0])
@@ -5399,12 +5514,13 @@ def volley_check(out=sys.stdout, per=3):
                           [oy & 0xFFFFFFFF, oz & 0xFFFFFFFF, 0])
                 runs += 1
                 bad = _differ(_slots(cpu.ram), _slots(m))
+                bad = bad or _heard_differ(cpu, mach)
                 acts = bytes(cpu.ram[oa:oa + ACTOR_STRIDE * ACTOR_N]) == bytes(m[oa:oa + ACTOR_STRIDE * ACTOR_N])
                 if not bad and acts:
                     good += 1
                 elif len(first) < 4:
                     first.append(f"  {os.path.basename(path)} arm {arm:#x}: " + (
-                        f"slot {bad[0][0]} +{bad[0][1]:#x} game {bad[0][2]:#x} here {bad[0][3]:#x}"
+                        _bad_text(bad)
                         if bad else "the creatures differ"))
     for line in first:
         print(line, file=out)

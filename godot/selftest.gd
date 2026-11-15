@@ -764,6 +764,13 @@ func _anim() -> bool:
 # answers replayed in the order the Python machine asked for them. Every
 # frame: the same questions asked, the same strikes on the player, and the 128
 # slots byte for byte (an md5 of their hex).
+# @port check -- an effect run's sounds against the model's, where the case has them
+func _fx_heard(fx, run: Dictionary) -> bool:
+	if not run.has("heard"):
+		return true
+	return str(fx.heard) == str(_ints(run["heard"]))
+
+
 func _effects() -> bool:
 	if not FileAccess.file_exists("res://fxcheck.json"):
 		print("effects: no cases to check against")
@@ -815,6 +822,10 @@ func _effects() -> bool:
 					first = "%s, frame %d: %s" % [run["label"], frames,
 						rp.bad if rp.bad != "" else ("strikes %s, python %s" % [str(got_h), str(want_h)]
 							if got_h != want_h else "the slots differ")]
+		if not _fx_heard(fx, run):
+			if ok and first == "":
+				first = "%s: sounds %s, python %s" % [run["label"], str(fx.heard), str(run.get("heard"))]
+			ok = false
 		if ok:
 			good += 1
 	# effect_aim: the velocity and the yaw
@@ -865,6 +876,10 @@ func _effects() -> bool:
 				ok = false
 				if first == "":
 					first = "%s, frame %d: %s" % [run["label"], frames, rp.bad if rp.bad != "" else "the slots, fields or lighting differ"]
+		if not _fx_heard(fx, run):
+			if ok and first == "":
+				first = "%s: sounds %s, python %s" % [run["label"], str(fx.heard), str(run.get("heard"))]
+			ok = false
 		if ok:
 			hgood += 1
 	runs += heals
@@ -952,6 +967,10 @@ func _effects() -> bool:
 						"%s; hits %s, python %s; strikes %s, python %s; hurts %s, python %s" % [
 							str(left), str(rp.hits), str(f["hits"]), str(rp.strikes),
 							str(f.get("strikes")), str(rp.hurts), str(f.get("hurts"))]]
+		if not _fx_heard(fx, run):
+			if ok and first == "":
+				first = "%s: sounds %s, python %s" % [run["label"], str(fx.heard), str(run.get("heard"))]
+			ok = false
 		if ok:
 			good += 1
 	# what a creature's volley throws: the slots after one arm

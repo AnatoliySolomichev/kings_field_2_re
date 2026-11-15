@@ -298,7 +298,10 @@ the spores, against the bp26 recording                 118 of 118 frames,
                                                        118 of 118 strikes
 the effect machine, against the game's own             189 of 189 runs, 5144 of
 effect_spawn and effect_driver over the snapshots      5144 frames all 128 slots,
-                                                       4284 of 4284 strikes;
+                                                       4284 of 4284 strikes, every
+                                                       sound in order at its place
+                                                       (and so in every check of
+                                                       the machine below);
                                                        effect_aim 600 of 600
 the walking, against the recording (replay rung 2)     124 891 of 125 116 frames;
                                                        447 of the 455 that touch

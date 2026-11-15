@@ -7059,6 +7059,42 @@ OPTION 1's `sound_play` and music volume, against the models' -- the
 storage 200 of 200 runs, the shops 200, BUTTON CONFIG 120, OPTION 2 120,
 OPTION 1 160, QUIT GAME 100, the inn 100, with every sound in order.
 
+**The effects' sounds.** Every one goes through **`effect_sound`**
+(`sub_800532d4`): `sound_cue_far(sound, slot + 0x18, -, 0x6d60, 0x7148, 0)`
+-- where the effect is, far 0x6d60, the fade 0x7148 -- and effect_tick's own
+three calls of `sound_cue_far` hand the same. `effect_spawn` makes a kind's
+sound as its arm's last call but one (no arm writes the place after it):
+
+```
+0x31  fire ball (0), fire wall (1), anorium (0x3e), 0x66      0x32  stone (6), 0x33
+0x23  earth wave (7, 0x16), meteor's blast (0x5a)             0x2b  wind cutter, ryu-ga
+0x26  the bolt's spheres (0x13, 0x29, 0x2d), shudom's ring    0x2d  triple fang (0x46),
+0x2e  lightning (0x71, 0x7d, 0x81)                                  meteor (0x5f)
+0x90 flame  0x91 thedek  0x92 shudom  0x95 bortecth  0x97 freeze  0x98 walwind
+0x9a orladin  4 (0x2c)  0x63 the excellector's second  0x64 capricorn  0x67 vaculacia
+0x36 morguline  0x66 the moonlight swords' marks (0x4b, 0x78, 0x7a)  0x65 dark slayer's
+fire storm   0x2d, only the third of a cast's (args[2] 2)
+haze         0x94, only the player's (+0 & 0x40) and with args[1] 3
+tornado      0x96, only the first (args[2] 0)
+Seath's      0x62 the player's (+0 & 0x40), else 0x2c
+the healing three (0x17, 0x19, 0x1e)   sound_play_2d(9, 0x78), no place
+```
+
+and effect_tick's arms where they happen: 0x27 for the moon's bursts, the
+marks' ends after their bursts, dark slayer's second as it finds a creature
+or the player, walwind's wave as it lands, lightning's bolts after their two
+spawns, flame's head with its child, freeze every eighth of its twenty-four
+puffs; 0x28 triple fang's and flash's bursts; 0x25 orladin's two; 0x33 the
+charged fire ball as it is thrown; 4 an arrow's first frame in flight; 0x2c
+flash's first. **A splash makes none**: its arm keeps the sound's timer
+(`gp + 0x1dc`, 30 blanks) and computes a volume, but the call itself is not
+in the code -- compiled out. Kind 8's tick arm (sound 0x23 and a growing
+sphere) no slot reaches: its spawning arm is the empty one. **Held to the
+game**: `tools/effects.py`'s game runs log every `sound_cue_far` and
+`sound_play_2d` the effects' own code makes (not the player's hit or a
+creature's, which the model stands in for) and every check of the machine
+compares them with the model's, in order, with the place.
+
 **Held to the game** (`tools/sound.py --check`): GAME.EXE's own routines,
 run by `tools/mipsrun.py` over every snapshot with the effects' volume, the
 listener and its yaw, the banks' vab ids and the voices' status at random --

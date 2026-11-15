@@ -61,7 +61,9 @@ finish, none of them blocking:
   voice plays them, run every vertical blank with libsnd's tick; FORMATS.md,
   "The chip, as the port plays it"), the system bank in slot 0 and the
   level's in slot 1 -- not the weapon's, the spells' or the creatures' --
-  and of the callers the landing (`landing_sound`) and the menus' noises
+  and of the callers the landing (`landing_sound`), every effect's
+  (`effect_sound` and its kin in `effect_spawn` and `effect_tick`) and the
+  menus' noises
   on the screens whose pad the checks hold -- the lists' chrome and the
   prompt, the storage, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2,
   QUIT GAME, and the main page as it opens (FORMATS.md, "The sounds
@@ -1157,10 +1159,10 @@ each one is also in its function's marker, as `partial` and what differs:
   `actor_take_hit`, a part passing its hit to its actor and a follower's
   push handed to its leader (the healing and protecting six are in), the
   drawing of everything with `+8 & 0xc` set -- the protecting marks and the
-  sparkles, in front of the eye -- of the weapons' magic, the sounds (every
-  spell's effects are in now, the excellector's, triple fang's, dark
-  slayer's, the moonlight swords' and `0x3c` the last; nothing has checked
-  them in play: `emu/bp28.lua`, PLAYTEST.md). The button's thing is in
+  sparkles, in front of the eye -- of the weapons' magic (every spell's
+  effects are in now, the excellector's, triple fang's, dark slayer's, the
+  moonlight swords' and `0x3c` the last, and the effects' sounds with them;
+  nothing has checked them in play: `emu/bp28.lua`, PLAYTEST.md). The button's thing is in
   (`0x8002ff28`, 1260 of 1260 runs of the game's own stretch). The equipment screen's MAGIC and BUTTON lines are in
   (light goes on the button: magic A lists the attacking spells alone); not
   their guide page or the spells' sound banks.

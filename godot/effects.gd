@@ -129,6 +129,10 @@ var collision_surface := 100000     # 0x801e6474: the nearest surface the last t
 var trails := PackedByteArray()     # 0x801e7594: freeze's and thedek's four trails
 var trail_next := 0                 # gp+0x124: the next of them
 var acc := 0.0
+# What the effects asked to hear, in order, as tools/effects.py Machine.heard:
+# ["far", sound, x, y, z] where an effect is (effect_sound), ["2d", sound, v]
+# for one with no place; the node plays and empties it each frame (_heard)
+var heard: Array = []
 var player: Node3D
 var coll: KFCollision
 var templates := {}                # model_table index -> its node in effectsNN.gltf
@@ -165,6 +169,7 @@ func load_records(path := "res://fxrecords.json") -> void:
 
 # @port helper -- every slot free, as init leaves them
 func clear() -> void:
+	heard.clear()
 	m.resize(COUNT * STRIDE)
 	m.fill(0)
 	for k in COUNT:
@@ -188,7 +193,23 @@ func _process(dt: float) -> void:
 	while acc >= 1.0 / TICK_HZ:
 		acc -= 1.0 / TICK_HZ
 		driver()
+	_heard()
 	_draw_all()
+
+
+# What the effects asked to hear since the last frame -- their own driver's
+# and the spawns the player's and the creatures' code made -- played.
+# @port engine -- heard handed to KFAudio
+func _heard() -> void:
+	if heard.is_empty():
+		return
+	var a := KFAudio.get_audio()
+	for c in heard:
+		if String(c[0]) == "far":
+			a.cue(int(c[1]), [int(c[2]), int(c[3]), int(c[4])], 0, 0x6D60, 0x7148)
+		else:
+			a.play_2d(int(c[1]), int(c[2]))
+	heard.clear()
 
 
 # --- bytes ----------------------------------------------------------------
@@ -280,7 +301,7 @@ func alloc() -> int:
 # bytes it points at. The slot's offset, or -1 when none is free.
 # `direct`: called by effect_tick itself, which leaves the stack words in its
 # frame (out_words).
-# @orig game:0x80053c84 effect_spawn  status:partial -- the common setting up and the arms of 58 kinds: 0 (fire ball), 1 (fire wall), 2 (fire storm), 3 (a spark), 4 (flame), 6 (stone), 7 and 0x16 (earth wave), 9 (shudom), 0xb (haze), 0xc (bortecth), 0xd (wind cutter), 0xf (tornado), 0x11 (walwind), 0x12 and 0x14 (flash), 0x15 (orladin), 0x17, 0x19, 0x1a, 0x1b, 0x1c, 0x1e (the healing and protecting), 0x1f, 0x22, 0x23, 0x24, 0x26 (the creatures'), 0x44, 0x45, 0x48, 0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x65 (the spells' children), 0x6f (puff), 0x70 (splash), and 0x36, 0x37, 0x38, 0x3a, 0x3c, 0x3e, 0x40, 0x42, 0x46, 0x47, 0x4b, 0x4c, 0x78, 0x7a, 0x7b and 0x7c (the weapons' spells); tools/effects.py's, which the game's own holds (machine_check, magic_check, fire_check, spell_hit_check) and the self-test holds this to. 35 kinds have the empty arm, which frees the slot, as here; the other 37 arms are not here
+# @orig game:0x80053c84 effect_spawn  status:verified 189/189 -- all 130 kinds: the common setting up, the 95 arms and the 35 empty ones that free the slot, and their sounds (_spawn_sound); tools/effects.py's, which the game's own holds -- machine_check 189 of 189 runs, magic_check, fire_check, fire_world_check, spell_hit_check's parts and volley_check, every slot, frame and sound -- and the self-test holds this to
 func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 		direct := false) -> int:
 	if direct:
@@ -361,7 +382,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w16(s + 0x32, 0)
 			w16(s + 0x34, int(args[1]))
 			w16(s + 0x30, int(args[1]))
-			w16(s + 0x44, int(args[2]))      # and its sound, every 30 blanks at most: not here
+			w16(s + 0x44, int(args[2]))      # its sound's timer (gp+0x1dc) the game keeps, the call itself compiled out
 		STONE, 0x33:                        # 0x800541f4; 0x33's 0x800541ec, +0xe 0
 			w16(s + 0xE, 0x40 if kind == STONE else 0)
 			w8(s + 8, 1)
@@ -369,7 +390,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w8(s + 2, 0xF)
 			w8(s + 3, 0xF)
 			w8(s + 0x44, 0)
-			w16(s + 0x10, 0x46)             # and its sound (0x32), not here
+			w16(s + 0x10, 0x46)             # and its sound (0x32): _spawn_sound
 		WIND_CUTTER, RYU_GA:                # 0x800544b8
 			setup(s, 0xD, 0x1400, 5)        # after its sound (0x2b)
 			w16(s + 0x10, 0x2D)
@@ -385,13 +406,13 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 		HAZE:                               # 0x80054b08
 			particle(s, 0x16, 0x1000, 5)
 			w16(s + 0x10, 0x46)
-			w16(s + 0xE, 0xC0)              # its sound (0x94) with a cast's third, not here
+			w16(s + 0xE, 0xC0)              # its sound (0x94) with a cast's third: _spawn_sound
 		SHUDOM:                             # 0x80054e54
 			_flat(s, 0x33, 0x4B0)
 			w16(s + 0xE, 0)
-			w16(s + 0x46, int(world.field("vy")))   # and its sound (0x92), not here
+			w16(s + 0x46, int(world.field("vy")))   # and its sound (0x92): _spawn_sound
 		WALWIND:                            # 0x80054804
-			_flat(s, 0x32, 0xBB8)           # and its sound (0x98), not here
+			_flat(s, 0x32, 0xBB8)           # and its sound (0x98): _spawn_sound
 		RING:                               # 0x80054b7c
 			w8(s + 8, 1)
 			w8(s + 4, 0x80)
@@ -405,7 +426,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w16(s + 0x28, 0x400)
 			w16(s + 0x2C, 0)
 			w16(s + 0xE, 0)
-			w16(s + 0x2A, int(args[1]))     # and its sound (0x26), not here
+			w16(s + 0x2A, int(args[1]))     # and its sound (0x26): _spawn_sound
 		WAVE:                               # 0x80054894
 			w8(s + 8, 1)
 			w8(s + 2, 0x1F)
@@ -432,14 +453,14 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w16(s + 0x44, int(args[1]))     # how far it goes
 			w16(s + 0x46, int(args[2]))     # how fast
 			w16(s + 0x48, int(args[3]))     # the strike's scale
-			w16(s + 0xE, (int(args[4]) & 0xFFFF) << 6)   # and its sound (0x23), not here
+			w16(s + 0xE, (int(args[4]) & 0xFFFF) << 6)   # and its sound (0x23): _spawn_sound
 		BORTECTH:                           # 0x80054a84
 			setup(s, 0x1F, 0xAF0, 5)
 			w16(s + 0x10, 0x3C)
 			w16(s + 0x32, 0x1400)
 			for o in [0x4A, 0x48, 0x46, 0x44]:
 				w16(s + o, 0)
-			w16(s + 0xE, 0x80)              # and its sound (0x95), not here
+			w16(s + 0xE, 0x80)              # and its sound (0x95): _spawn_sound
 		HOLD:                               # 0x80054ac8
 			setup(s, 0x20, 0x1B58, 5)
 			w16(s + 0x10, 0x3C)
@@ -463,7 +484,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			put(s + 0x28, (args[1] as PackedByteArray).slice(0, 8))   # the view's angles, pitch too
 			w16(s + 0x10, 0x96)
 			w8(s + 0x45, 0)
-			w16(s + 0xE, 0x80)              # and its sound (0x90), not here
+			w16(s + 0xE, 0x80)              # and its sound (0x90): _spawn_sound
 		FIRE_STORM:                         # 0x800540b8
 			particle(s, 9, 0x1B58, 5)
 			for o in [0x38, 0x3A, 0x3C]:
@@ -472,7 +493,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w8(s + 0xB, 3)
 			w16(s + 0xE, 0x40)
 			w8(s + 0x44, int(args[1]))      # its creature: the slot, 0xfe the player, 0xff none
-			# and the last of a cast's three (args[2] 2), its sound (0x2d), not here
+			# and the last of a cast's three (args[2] 2), its sound (0x2d): _spawn_sound
 		FIRE_WALL:                          # 0x80053fa8
 			w8(s + 9, 5)
 			w8(s + 2, 0x28)
@@ -491,7 +512,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w16(s + 0x44, 0)
 			w16(s + 0x10, 0x78)
 			w16(s + 0xE, 0)
-			w8(s + 0xD, 1)                  # and its sound (0x31), not here
+			w8(s + 0xD, 1)                  # and its sound (0x31): _spawn_sound
 		TORNADO:                            # 0x80054294
 			var i := int(args[2])           # the first of the two 0, the second 1
 			w8(s + 4, 0x80)
@@ -506,13 +527,13 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w16(s + 0xE, 0x40)
 			w16(s + 0x30, 2000 * i + 0xC80)
 			w16(s + 0x34, 2000 * i + 0xC80)
-			w16(s + 0x2A, i << 11)          # and the first, its sound (0x96), not here
+			w16(s + 0x2A, i << 11)          # and the first, its sound (0x96): _spawn_sound
 		ORLADIN:                            # 0x800543e8
 			particle(s, 0x37, 0x1800, 5)
 			w16(s + 0x10, 0x78)
 			w8(s + 0xD, 1)
 			w16(s + 0x44, 0)
-			w16(s + 0xE, 0x40)              # and its sound (0x9a), not here
+			w16(s + 0xE, 0x40)              # and its sound (0x9a): _spawn_sound
 		BURST:                              # 0x800548ec
 			setup(s, 0x15, 0, 5)
 			for o in [0x30, 0x32, 0x34]:
@@ -546,17 +567,17 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w16(s + 0x44, int(args[1]))     # how far it goes
 			w16(s + 0x46, int(args[2]))     # how fast
 			w16(s + 0xE, 0)
-			w16(s + 0x48, int(args[3]))     # the strike's scale; and its sound (0x23), not here
+			w16(s + 0x48, int(args[3]))     # the strike's scale; and its sound (0x23): _spawn_sound
 		FIRE_BALL, ANORIUM:                 # 0x80053e98, anorium's 0x80053e8c
 			particle(s, 9 if kind == FIRE_BALL else 0x3B, 0x1000, 5)
 			w16(s + 0xE, 0x40)
-			w16(s + 0x10, 0x32)             # sub_800532d4's sound between, not here
+			w16(s + 0x10, 0x32)             # sub_800532d4's sound between: _spawn_sound
 			w8(s + 0xD, 1)
 		CAPRICORN:                          # 0x800543b4
 			particle(s, 0xA, 0xC00, 5)
 			w16(s + 0x10, 0x32)
 			w8(s + 0xD, 1)
-			w16(s + 0xE, 0x40)              # with its sound (0x64), not here
+			w16(s + 0xE, 0x40)              # with its sound (0x64): _spawn_sound
 		SEATHS:                             # 0x80054940
 			_spawn_seaths(s)
 		MORGULINE:                          # 0x8005422c
@@ -565,13 +586,13 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w8(s + 2, 0xF)
 			w8(s + 3, 0xF)
 			w16(s + 0x10, 0x50)
-			w16(s + 0xE, 0x80)              # with its sound (0x36), not here
+			w16(s + 0xE, 0x80)              # with its sound (0x36): _spawn_sound
 		VACULACIA:                          # 0x8005474c
 			particle(s, 0x43, 0x1400, 5)
 			w16(s + 0x10, 0x46)
 			w8(s + 0x44, 0)
 			w8(s + 0xD, 0)
-			w16(s + 0xE, 0)                 # with its sound (0x67), not here
+			w16(s + 0xE, 0)                 # with its sound (0x67): _spawn_sound
 		0x1A:                               # 0x8005585c, fire resist's mark
 			var i := int(args[1]) if args.size() > 1 and args[1] != null else 0
 			orbit(s, 0x18, i << 11, 14 * i - 7)
@@ -612,7 +633,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w8(s + 0xD, 0)
 			w16(s + 0xE, 0x40)
 			_face(s)
-			w16(s + 0x2C, 0)                # with its sound (0x63), not here
+			w16(s + 0x2C, 0)                # with its sound (0x63): _spawn_sound
 		FALLER:                             # 0x8005477c
 			setup(s, 0x1E, 0x64, 0)
 			w16(s + 0x32, 0x800)
@@ -636,7 +657,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			put(s + 0x28, _view())
 			w16(s + 0x44, 0)
 			w16(s + 0xE, 0x100)
-			w16(s + 0x46, int(args[1]))     # with its sound (0x2d), not here
+			w16(s + 0x46, int(args[1]))     # with its sound (0x2d): _spawn_sound
 		FLASH, 0x14, 0x12:                  # 0x80055424; 0x12 at 0x80055414
 			_spawn_flash(s, kind, args)
 		MOON:                               # 0x80054188
@@ -646,7 +667,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w16(s + 0x10, 0x64)
 			w8(s + 0xB, 5)
 			w8(s + 0x44, 0)
-			w16(s + 0xE, 0)                 # with its sound (0x66), not here
+			w16(s + 0xE, 0)                 # with its sound (0x66): _spawn_sound
 		SPARK:                              # 0x8005415c
 			particle(s, 0x45, 0x1000, 5)
 			w16(s + 0x10, 0xC)
@@ -665,7 +686,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w16(s + 0x30, 0x1800)
 			w16(s + 0x32, 0xA00)
 			w16(s + 0x34, 0xC00)
-			w16(s + 0xE, 0)                 # with its sound (0x66), not here
+			w16(s + 0xE, 0)                 # with its sound (0x66): _spawn_sound
 		PILLAR, PILLAR2:                    # 0x800555b4, 0x800555e8
 			particle(s, 0xB, 0x1800, 5)
 			w16(s + 0x32, 0)
@@ -696,10 +717,10 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w16(s + 0x2C, 0)
 			w16(s + 0x3A, 0)
 			w16(s + 0xE, 0x40)
-			w32(s + 0x1C, s32(s + 0x1C) + 0x960)   # with its sound (0x65), not here
+			w32(s + 0x1C, s32(s + 0x1C) + 0x960)   # with its sound (0x65): _spawn_sound
 		SLAYER:                             # 0x80055718: not drawn
 			w8(s + 8, 0)
-			w16(s + 0x10, 0x14)             # with its sound (0x65), not here
+			w16(s + 0x10, 0x14)             # with its sound (0x65): _spawn_sound
 		FREEZE, THEDEK:                     # 0x80054f5c, 0x8005506c
 			_spawn_freeze(s, kind, args)
 		SEGMENT, SEGMENT2:                  # 0x8005516c, 0x800551e0
@@ -754,7 +775,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 		0x66:                               # 0x8005437c
 			particle(s, 0xA, 0xC00, 5)
 			w16(s + 0x10, 0x32)
-			w8(s + 0xD, 1)                  # and its sound (0x31), not here
+			w8(s + 0xD, 1)                  # and its sound (0x31): _spawn_sound
 		0x32:                               # 0x80054420: the velocity scattered
 			particle(s, 0x42, 0x800, 5)
 			w16(s + 0x10, 0x46)
@@ -782,7 +803,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			w16(s + 0x10, 0x37)
 			w8(s + 0xD, 1)
 			w16(s + 0x44, 0)
-			w16(s + 0xE, 0x40)              # and its sound (4), not here
+			w16(s + 0xE, 0x40)              # and its sound (4): _spawn_sound
 		0x2F:                               # 0x80053ef0
 			setup(s, 0x40, 0x1000, 5)
 			w16(s + 0x10, 0x32)
@@ -843,7 +864,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			particle(s, 0xA, 0x800 if kind == LIGHTNING else 0x1000, 5)
 			w16(s + 0xE, 0x40 if kind == LIGHTNING else (0 if kind == 0x7D else 0xC0))
 			w16(s + 0x10, 0x64)
-			w16(s + 0x44, int(args[1]))     # the frames it flies level; its sound (0x2e), not here
+			w16(s + 0x44, int(args[1]))     # the frames it flies level; its sound (0x2e): _spawn_sound
 		0x72, 0x7E, 0x80:                   # 0x800552d0, a bolt
 			particle(s, 0xB, 0x1000, 5)
 			w16(s + 0xE, 0x40)
@@ -856,7 +877,7 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 			_from_nothing(s, u16(s + 0xE))
 			for o in [0x2C, 0x2A, 0x28]:
 				w16(s + o, 0)
-			w16(s + 0x44, _trunc(int(args[1]), 4))   # and its sound (0x26), not here
+			w16(s + 0x44, _trunc(int(args[1]), 4))   # and its sound (0x26): _spawn_sound
 		TRAIL:                              # 0x80055738
 			particle(s, int(args[4]), int(args[1]), int(args[6]) | 4)
 			w16(s + 0x44, int(args[2]))
@@ -866,7 +887,54 @@ func spawn(a0: int, a1: int, kind: int, point: PackedByteArray, args: Array,
 		_:
 			w8(s, 0xFF)                     # an arm not here: no effect at all
 			KFInfo.note("effect: kind 0x%x is not in the port" % kind)
+			return s
+	_spawn_sound(s, kind, args)
 	return s
+
+
+# effect_spawn's sound by kind, sub_800532d4's a1 in each arm (tools/effects.py
+# SPAWN_SOUND, which the game's own effect_spawn makes for every kind)
+const SPAWN_SOUND := {0x00: 0x31, 0x01: 0x31, 0x3E: 0x31, 0x66: 0x31, 0x04: 0x90, 0x05: 0x91,
+	0x06: 0x32, 0x33: 0x32, 0x07: 0x23, 0x16: 0x23, 0x5A: 0x23, 0x09: 0x92,
+	0x0C: 0x95, 0x0D: 0x2B, 0x38: 0x2B, 0x10: 0x97, 0x11: 0x98, 0x13: 0x26,
+	0x29: 0x26, 0x2D: 0x26, 0x5E: 0x26, 0x15: 0x9A, 0x2C: 0x04, 0x37: 0x63,
+	0x3A: 0x64, 0x40: 0x67, 0x46: 0x2D, 0x5F: 0x2D, 0x4B: 0x66, 0x78: 0x66,
+	0x7A: 0x66, 0x4C: 0x36, 0x71: 0x2E, 0x7D: 0x2E, 0x81: 0x2E, 0x7B: 0x65,
+	0x7C: 0x65}
+
+
+# The sound where the effect is: sound_cue_far(sound, s + 0x18, -, 0x6d60,
+# 0x7148, 0); effect_tick's own three calls of sound_cue_far hand the same.
+# @orig game:0x800532d4 sub_800532d4  status:verified -- through tools/effects.py, every check of the machine against the game's own logging what it hands sound_cue_far; the self-test this to it
+func effect_sound(s: int, sound: int) -> void:
+	heard.append(["far", sound, s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)])
+
+
+# effect_spawn's sound, its arm's last call but one (none writes the place
+# after it): SPAWN_SOUND's, and four by what the arm is handed -- fire storm's
+# only the third of a cast's (args[2] 2), haze's only the player's (+0 & 0x40)
+# with args[1] 3, tornado's only the first (args[2] 0), Seath's sword's 0x62
+# for the player's and 0x2c else; the healing three sound_play_2d(9, 0x78).
+# @orig game:0x80054138 effect_spawn+0x4b4  status:verified -- fire storm's call, and every arm's own (0x80053eb8, 0x80054034, 0x80054b24, 0x80054298, 0x80054940 and the rest, sub_800532d4's 23 calls and sound_play_2d's 3), held to the game's own through tools/effects.py's checks
+func _spawn_sound(s: int, kind: int, args: Array) -> void:
+	if kind == 0x17 or kind == 0x19 or kind == 0x1E:
+		heard.append(["2d", 9, 0x78])
+		return
+	var word := func(i: int) -> int:
+		return int(args[i]) if i < args.size() and typeof(args[i]) == TYPE_INT else 0
+	var snd := -1
+	if kind == FIRE_STORM:
+		snd = 0x2D if s32v(word.call(2)) == 2 else -1
+	elif kind == HAZE:
+		snd = 0x94 if (u8(s) & 0x40) != 0 and s32v(word.call(1)) == 3 else -1
+	elif kind == TORNADO:
+		snd = 0x96 if word.call(2) == 0 else -1
+	elif kind == SEATHS:
+		snd = 0x62 if (u8(s) & 0x40) != 0 else 0x2C
+	else:
+		snd = int(SPAWN_SOUND.get(kind, -1))
+	if snd >= 0:
+		effect_sound(s, snd)
 
 
 # What shudom's and walwind's arms share (0x80054e54, 0x80054804): model
@@ -1004,7 +1072,7 @@ func driver() -> void:
 
 
 # effect_tick's switch on the kind (0x80056908), with the arms the port has.
-# @orig game:0x800568bc effect_tick  status:partial -- the switch, and the arms of the same 58 kinds as effect_spawn's, and 0x31's (the excellector's); the other 36 do nothing here
+# @orig game:0x800568bc effect_tick  status:verified 189/189 -- the switch and every arm: the 95 kinds', the 34 that do nothing, and kind 8's (_tick_08), which no slot reaches -- and their sounds; tools/effects.py's, which the game's own effect_driver holds over every check of the machine, every slot, frame and sound; the stack words one arm leaves the next are only the effects' own here (effect_tick+0x32ec)
 func tick(s: int) -> void:
 	match u8(s + 1):
 		0x1F:
@@ -1145,6 +1213,17 @@ func tick(s: int) -> void:
 			_tick_segment(s)
 		BLADE:
 			_tick_blade(s)
+		0x08:
+			_tick_08(s)
+
+
+# Kind 8 (0x8005b8c8), whose spawning arm is the empty one, so no slot holds
+# it long enough to tick: its sound 0x23 and a sphere growing 0x50 a frame to
+# 0x1e0, striking between four times its sizes, 0xc00, 0x8000.
+# @orig game:0x8005b8c8 effect_tick+0x500c  status:transcribed -- tools/effects.py _tick_08; no slot can hold kind 8, so no run reaches it
+func _tick_08(s: int) -> void:
+	effect_sound(s, 0x23)
+	grow(0x4000, 0x1E0, 0x50, 0xC00, 0x8000)
 
 
 # The fire ball (0x80056910): in flight (+7 0) effect_move at radius 0xb4 and
@@ -1438,7 +1517,8 @@ func _tick_fang(s: int) -> void:
 		w8(s + 4, 0)
 		for o in [0x30, 0x32, 0x34, 0x28, 0x2A, 0x2C]:
 			w16(s + o, 0)
-		w16(s + 0xE, 0x40)                  # and the sound (0x28), not here
+		w16(s + 0xE, 0x40)
+		effect_sound(s, 0x28)               # 0x800578d4
 		spawn(0xA, 3, BURST, m.slice(s + 0x18, s + 0x28), [null, 0x80, 1], true)
 		return
 	for i in 3:
@@ -1455,7 +1535,7 @@ func _tick_fang(s: int) -> void:
 # and it bursts: model 0x15, +7 0x6e, +0 | 3 (the player struck too), growing
 # from nothing 0x46 a frame. The second one's life is the stack's word at
 # sp+0x28, which the puff in flight leaves 1: it is freed before it bursts.
-# @orig game:0x80059ba8 effect_tick+0x32ec  status:partial -- tools/effects.py spell_hit_check against the game's own end to end, flash and triple fang's second; the second one's numbers are effect_tick's stack leftovers, which here only the effects write (out_words); the sounds not here
+# @orig game:0x80059ba8 effect_tick+0x32ec  status:partial -- tools/effects.py spell_hit_check against the game's own end to end, flash and triple fang's second; the second one's numbers are effect_tick's stack leftovers, which here only the effects write (out_words); the sounds held with it
 func _tick_flash(s: int) -> void:
 	var kind := u8(s + 1)
 	var ph := u8(s + 7)
@@ -1469,6 +1549,7 @@ func _tick_flash(s: int) -> void:
 		if ph != 0x64:
 			if ph == 0:
 				out_words([0x7148, 0])      # its sound's (0x2c) two words
+				effect_sound(s, 0x2C)       # 0x80059c24
 			w8(s + 7, ph + 1)
 			var r := seek(s16(s + 0x44), s16(s + 0x46), s16(s + 0x48), 0xA0, 0, 0x1770,
 				s16(s + 0x4A), 0x800)
@@ -1491,7 +1572,8 @@ func _tick_flash(s: int) -> void:
 	for o in [0x34, 0x32, 0x30]:
 		w16(s + o, 0)
 	w16(s + 0xE, 0x40)
-	w8(s, u8(s) | 3)                        # and the sound (0x28), not here
+	w8(s, u8(s) | 3)
+	effect_sound(s, 0x28)                   # 0x80059cd4
 	_flash_grow(s, kind)
 
 
@@ -1547,7 +1629,8 @@ func _tick_moon(s: int) -> void:
 	if hit != 0:
 		if hit & 0xF == 0:
 			_attack(s, hit)
-		w8(s, 0xFF)                         # and the sound (0x27), not here
+		w8(s, 0xFF)
+		effect_sound(s, 0x27)               # 0x80056cf4, then the bursts
 		for size in [0, 0x40, 0x80]:
 			spawn(0xA, 3, BURST, m.slice(s + 0x18, s + 0x28), [null, size, 2], true)
 	_splash_one(s + 0x18, 0x2000, 0x2000, 0x1F4)
@@ -1574,7 +1657,8 @@ func _tick_spark(s: int) -> void:
 func _moon_burst(s: int) -> void:
 	for i in 3:
 		spawn(0xA, u8(s) | 3, MOON_BURST, m.slice(s + 0x18, s + 0x28), [null, i], true)
-	w8(s, 0xFF)                             # with the sound (0x27), not here
+	effect_sound(s, 0x27)                   # 0x8005856c, 0x80058614: after the bursts
+	w8(s, 0xFF)
 
 
 # The first moonlight sword's mark (0x8005857c): effect_move at 0xb4, 0x168
@@ -1673,12 +1757,14 @@ func _tick_slayer2(s: int) -> void:
 	var z := s32(s + 0x20)
 	out_words([0x2710])
 	var a: int = world.spot_taken(x, y, z, 0x64, 0x2710)
-	if a != -1:                             # the sound (0x27), not here
+	if a != -1:
+		effect_sound(s, 0x27)               # 0x80058938
 		spawn(0xA, u8(s), SPHERE2, world.actor_point(a), [null, 0x4EC], true)
 	else:
 		out_words([0x2710, 0xB0])
 		world.collide_query(x, y, z, 0x64, 0x2710, 0xB0)
-		if int(world.collide_mask) == 0x80:     # the sound (0x27), not here
+		if int(world.collide_mask) == 0x80:
+			effect_sound(s, 0x27)           # 0x800589bc
 			spawn(u8(s + 6), u8(s), SPHERE2, world.player_point(), [null, 0x4EC], true)
 	_splash_one_at([x, y, z], 0x2000, 0x7FFF, 0x2710)
 
@@ -1718,7 +1804,7 @@ func _tick_slayer(s: int) -> void:
 # as it fell, and an earth wave (0x16) there, half that far at a sixteenth a
 # frame -- their velocity the last puff's. 2: shrinking 0x80 a frame, gone at
 # nothing. While 0 or 1, four puffs a frame where it is.
-# @orig game:0x8005917c effect_tick+0x28c0  status:verified -- tools/effects.py spell_hit_check against the game's own end to end, the player's and the creatures' kinds; the self-test this to it; the sounds not here
+# @orig game:0x8005917c effect_tick+0x28c0  status:verified -- tools/effects.py spell_hit_check against the game's own end to end, the player's and the creatures' kinds, the sounds among them; the self-test this to it
 func _tick_lightning(s: int) -> void:
 	var kind := u8(s + 1)
 	var ph := u8(s + 7)
@@ -1777,7 +1863,8 @@ func _tick_lightning(s: int) -> void:
 			bolt = 0x80
 			last = 0
 		spawn(0xA, u8(s) | 3, bolt, point, [vel, drop], true)
-		spawn(0xA, u8(s), 0x16, point, [vel, drop >> 1, drop >> 4, 0x800, last], true)   # and the sound (0x27), not here
+		spawn(0xA, u8(s), 0x16, point, [vel, drop >> 1, drop >> 4, 0x800, last], true)
+		effect_sound(s, 0x27)                   # 0x80059448
 	for _k in 4:
 		for i in 3:
 			tick_frame.encode_s16(0x160 + 2 * i, (int(world.rand()) >> 7) - 0x80)
@@ -1878,7 +1965,7 @@ func _spawn_freeze(s: int, kind: int, args: Array) -> void:
 	w16(s + 0x10, 0x96)
 	w8(s + 0x48, 0)
 	w8(s + 0x49, 0)
-	w16(s + 0xE, 0x40 if kind == FREEZE else 0)    # and its sound (0x97, 0x91), not here
+	w16(s + 0xE, 0x40 if kind == FREEZE else 0)    # and its sound (0x97, 0x91): _spawn_sound
 
 
 # Freeze (0x8005a64c) and thedek (0x8005ab20), by +7. 0: eight segments
@@ -1892,7 +1979,7 @@ func _spawn_freeze(s: int, kind: int, args: Array) -> void:
 # with eight blades (0x6c) about it and a puff off it a frame; at +0x49 0x3c
 # it lets go (+7 4). 3: the trail wound back, then gone and the creature let
 # go. 4: freeze 24 puffs, thedek two, the creature let go, gone.
-# @orig game:0x8005a64c effect_tick+0x3d90  status:verified -- freeze's; thedek's (0x8005ab20) the same but its blades and puffs; tools/effects.py spell_hit_check against the game's own end to end; the self-test this to it; the sounds not here
+# @orig game:0x8005a64c effect_tick+0x3d90  status:verified -- freeze's; thedek's (0x8005ab20) the same but its blades and puffs; tools/effects.py spell_hit_check against the game's own end to end, the sounds among them; the self-test this to it
 func _tick_freeze(s: int) -> void:
 	var kind := u8(s + 1)
 	var ph := u8(s + 7)
@@ -1953,12 +2040,14 @@ func _tick_freeze(s: int) -> void:
 			w8(s + 0x49, u8(s + 0x49) - 1)
 	elif ph == 4:
 		if kind == FREEZE:
-			for _n in 24:
+			for i in 24:
+				if ((0x17 - i) & 7) == 0:
+					effect_sound(s, 0x27)       # 0x8005a9e0, every eighth
 				tick_frame.encode_s16(0x1C8, _div7fff(600 * int(world.rand())) - 0x12C)
 				tick_frame.encode_s16(0x1CA, _div7fff(-300 * int(world.rand())))
 				tick_frame.encode_s16(0x1CC, _div7fff(600 * int(world.rand())) - 0x12C)
 				spawn(0xA, 0, TRAIL, m.slice(s + 0x18, s + 0x28), [tick_frame.slice(0x1C8, 0x1D0),
-					0x5DC, -0x80, 9, 0x30, 0, 1, 0], true)   # a sound (0x27) every eighth, not here
+					0x5DC, -0x80, 9, 0x30, 0, 1, 0], true)
 		else:
 			for _n in 2:
 				tick_frame.encode_s16(0x1C8, _div7fff(200 * int(world.rand())) - 0x64)
@@ -2375,7 +2464,8 @@ func _tick_charge(s: int) -> void:
 	_puffs(s, -0x2BC, s16(s + 0x30), 3, 9)
 	if int(c[3]) < u16(s + 0x48):
 		return
-	out_words([0, -1, 0x400, 5])        # 0x800532d4's sound, then effect_aim
+	effect_sound(s, 0x33)               # 0x80057434, then effect_aim
+	out_words([0, -1, 0x400, 5])
 	var p := Vector3i(int(world.field("px")), int(world.field("py")), int(world.field("pz")))
 	var a := aim(int(c[4]), int(c[5]), p, 0x28A, Vector3i(s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)),
 		0x400, -1, 5)
@@ -2395,6 +2485,7 @@ func _tick_arrow(s: int) -> void:
 		return
 	if s16(s + 0x46) == 0:
 		out_words([0x7148, 0])          # its sound (4): sub_80015688's two words
+		effect_sound(s, 4)              # 0x80056ee8
 	var t := s16v(u16(s + 0x46) + 1)
 	w16(s + 0x46, t)
 	var y0 := s32(s + 0x1C)
@@ -2425,6 +2516,7 @@ func _tick_arrow52(s: int) -> void:
 		seek(0x12C, 0xA, 0x100, 0x14, 0x168, 0x2000, 0x30, 0x800)
 	if s16(s + 0x46) == 0:
 		out_words([0x7148, 0])
+		effect_sound(s, 4)              # 0x80057114
 	var t := s16v(u16(s + 0x46) + 1)
 	w16(s + 0x46, t)
 	var y0 := s32(s + 0x1C)
@@ -2543,6 +2635,7 @@ func _tick_wave(s: int) -> void:
 	if n == 0:
 		if move(0xB4, 0x80000000, 0) & 0xF:
 			w16(s + 0x44, u16(s + 0x44) + 1)
+			effect_sound(s, 0x27)           # 0x80058388
 	elif n == 1:
 		w16(s + 0x44, u16(s + 0x44) + 1)
 		w32(s + 0x1C, s32(s + 0x1C) - 0xA0)
@@ -2663,7 +2756,7 @@ func _spawn_meteor(s: int) -> void:
 	for o in [0x34, 0x32, 0x30]:
 		w16(s + o, 0x1000)
 	w16(s + 0xE, 0x80)
-	w32(s + 0x20, z - 0x9D8)                # and its sound (0x2d), not here
+	w32(s + 0x20, z - 0x9D8)                # and its sound (0x2d): _spawn_sound
 
 
 # Meteor (0x8005b8f8): falling, turning 0x100 a frame, asking collide_query
@@ -2956,7 +3049,8 @@ func _tick_flame(s: int) -> void:
 			var c := spawn(0xA, u8(s) | 3, FLAME, m.slice(s + 0x18, s + 0x28),
 				[null, m.slice(s + 0x28, s + 0x30)], true)
 			if c >= 0:
-				w8(c + 7, 2)                # and its sound (0x27), not here
+				w8(c + 7, 2)
+				effect_sound(s, 0x27)       # 0x8005a450
 			_flame_burst(s)
 			return
 		w16(s + 0x14, (u16(s + 0x14) + 0x80) & 0xFFF)
@@ -3111,7 +3205,8 @@ func _tick_orladin(s: int) -> void:
 		return
 	var point := m.slice(s + 0x18, s + 0x28)
 	spawn(0xA, 0x43, BURST, point, [null, 0, 1], true)
-	spawn(0xA, 0x43, BURST, point, [null, 0x80, 1], true)     # and its sound (0x25), not here
+	spawn(0xA, 0x43, BURST, point, [null, 0x80, 1], true)
+	effect_sound(s, 0x25)                                     # 0x800580c4
 	var x := s32(s + 0x18)
 	var y := s32v(s32(s + 0x1C) + 0x4B0)
 	var z := s32(s + 0x20)
