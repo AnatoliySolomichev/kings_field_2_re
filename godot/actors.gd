@@ -196,6 +196,9 @@ func _pass(px: int, pz: int) -> void:
 	ai.count = frame
 	if not ai.object_at.is_valid():
 		ai.object_at = Callable(self, "_object_at")
+	if not ai.leader_of.is_valid():
+		ai.leader_of = Callable(self, "_leader")
+		ai.vertex_point = Callable(self, "vertex_offset")
 	var awake := []
 	for k in SLOTS:
 		var a = actors[k]
@@ -239,6 +242,9 @@ func _pass(px: int, pz: int) -> void:
 			_kill(k)
 			refresh()
 			continue
+		if a.get("dormant", false):  # a part whose leader is not awake (the tail's +9 0)
+			a.erase("dormant")
+			_state(k, DORMANT, "its leader is not awake")
 		if not blow.is_empty():
 			_blow(a, blow)
 		n += 1
@@ -385,23 +391,31 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 
 
 # actor_vertex_point (0x8004ede0): vertex `vertex` of the creature's animated
-# model, scaled by its kind's +0x32 (+0x48) and turned by the yaw + 0x800 --
-# off its place; with no model (0, -height / 2, -radius) unscaled. Where a
-# volley's plain entry fires from, and where kind 0x55 sits while it charges.
-# @orig game:0x8004ede0 actor_vertex_point  status:partial -- the yaw alone (the port keeps no pitch or roll for a creature), one scale for three; tools/effects.py actor_vertex holds the game's own (volley_check, foe-0x55)
+# model, scaled on each axis by +0x48, +0x4a, +0x4c (its kind's +0x32, or
+# opcode 0x1a's scale) and turned by its angles +0x40, +0x42 + 0x800, +0x44 --
+# off its place; with no model (0, -height >> 1, -radius) unscaled. Where a
+# volley's plain entry fires from, where kind 0x55 sits while it charges, and
+# where a part stands on its leader (ai.gd follow).
+# @orig game:0x8004ede0 actor_vertex_point  status:transcribed -- tools/effects.py actor_vertex holds the game's own (volley_check, foe-0x55); the vertex is KFAnim's
 func vertex_offset(a: Dictionary, vertex: int) -> Array:
 	var m := int(a["model"])
 	var kind: Dictionary = kinds.get(int(a["kind"]), {})
+	var ang := [int(a.get("pitch", 0)) & 0xFFFF, (int(a["ry"]) + 0x800) & 0xFFFF,
+		int(a.get("roll", 0)) & 0xFFFF]
 	if not KFAnim.models.has(m):
-		return KFWeapon.vec_rotate(coll, 0, (int(a["ry"]) + 0x800) & 0xFFF, 0,
-			[0, -(int(a["height"]) >> 1), -int(a["radius"])])
+		return KFWeapon.vec_rotate(coll, ang[0], ang[1], ang[2],
+			[0, KFCreatureAI.s16((-int(a["height"])) >> 1), KFCreatureAI.s16(-int(a["radius"]))])
 	var v := Vector3i.ZERO
 	var vs := KFAnim.vertices(m, int(a.get("anim", 0x80)) & 0xFF, int(a["clock"]))
 	if vertex >= 0 and vertex < vs.size():
 		v = vs[vertex]
 	var sc := int(kind.get("scale", 0x1000))
-	return KFWeapon.vec_rotate(coll, 0, (int(a["ry"]) + 0x800) & 0xFFF, 0,
-		[(v.x * sc) >> 12, (v.y * sc) >> 12, (v.z * sc) >> 12])
+	var s3 := [sc, sc, sc]
+	if a.has("scale3"):
+		s3 = a["scale3"]
+	return KFWeapon.vec_rotate(coll, ang[0], ang[1], ang[2],
+		[KFCreatureAI.s16((v.x * int(s3[0])) >> 12), KFCreatureAI.s16((v.y * int(s3[1])) >> 12),
+		KFCreatureAI.s16((v.z * int(s3[2])) >> 12)])
 
 
 # How render_walk (0x80040c94) turns a creature to draw it: its angles +0x40,
@@ -472,7 +486,8 @@ func strike(p: Vector3i, step: Array, view_yaw: int, stat: int,
 			continue
 		if not KFCreatureAI.facing_test(int(a["ry"]), KFCreatureAI.s16(b + 0x800), int(kind["arc_back"])):
 			continue
-		var dmg := KFWeapon.creature_damage(stat, attacks, kind["defence"], strength)
+		var dmg := KFWeapon.creature_damage(stat, attacks,
+			kinds[int(actors[hit_slot(k)]["kind"])]["defence"], strength)
 		var point := Vector3i(p.x, p.y - KFWeapon.EYE_DROP, p.z)
 		var out := _take_hit(k, dmg, strength, point if push else null)
 		out["slot"] = k
@@ -493,6 +508,17 @@ func _spot(q: Vector3i) -> int:
 				int(o["radius"]) + KFWeapon.PROBE_R, o["height"], KFWeapon.PROBE_H) != -1:
 			return j
 	return -1
+
+
+# A part (category 3) passes a hit to the creature its +0x22 names, before
+# the damage is reckoned against a kind (actor_take_hit, 0x8004c728): the
+# blow finds the part, its leader is struck.
+# @orig game:0x8004c728 actor_take_hit+0xc0  status:transcribed -- tools/hit.py's, which the game's own holds; no snapshot has a part to try it on
+func hit_slot(k: int) -> int:
+	var a = actors[k] if k >= 0 and k < actors.size() else null
+	if a != null and int(a.get("cat", 0)) == 3 and int(a.get("leader", -1)) >= 0:
+		return int(a["leader"])
+	return k
 
 
 # actor_take_hit (0x8004c668) after the damage, for the player's blow: flags
@@ -521,14 +547,17 @@ const KILL_COUNT := 0x7A
 # else the first behaviour of op 2 the damage reaches and its chance allows,
 # bit 0x200000 and +0x84 0 for one it does not reach; then the push and
 # vertical state 0x10. {damage, exp, strong, practice, special, hp}.
-# @orig game:0x8004c668 actor_take_hit  status:verified -- tools/hit.py, 1260 of 1260 hits of the game's own on the snapshots' creatures, every flag path; the self-test this to it; not a part (+0 3) passing it to its actor, nor a follower's push handed to its leader; F3's test (KFGame.test, the port's) gives the player's hit all of the HP and no way round it
+# @orig game:0x8004c668 actor_take_hit  status:verified -- tools/hit.py, 1260 of 1260 hits of the game's own on the snapshots' creatures, every flag path; the self-test this to it; a part passing it to its leader (hit_slot) and a follower's push handed to its leader transcribed from tools/hit.py, no snapshot having one; F3's test (KFGame.test, the port's) gives the player's hit all of the HP and no way round it
 func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point) -> Dictionary:
 	var a: Dictionary = actors[k]
+	if int(a.get("model", 0)) in UNHIT:
+		return {"damage": 0, "exp": 0, "strong": false, "practice": false, "special": 0,
+			"hp": int(a.get("hp", 0))}
+	k = hit_slot(k)
+	a = actors[k]
 	var kind: Dictionary = kinds[int(a["kind"])]
 	var out := {"damage": 0, "exp": 0, "strong": false, "practice": false, "special": 0,
 		"hp": int(a.get("hp", 0))}
-	if int(a.get("model", 0)) in UNHIT:
-		return out
 	var op := int(a.get("op", 0))
 	if op == 0x1A or (op == 3 and int(a["clock"]) >= 0x60C):
 		return out
@@ -605,13 +634,23 @@ func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point) -> Dicti
 					KFCreatureAI.switch_to(a, rec)
 					break
 			a["hp"] = left
+	var lead = _leader(a) if int(a.get("eflags", 0)) & 0x10 else null
+	var weight := int(kind["weight"])
+	if lead != null and kinds.has(int(lead["kind"])):
+		weight = int(kinds[int(lead["kind"])]["weight"])   # a follower's push is its leader's
 	if point != null:
-		var v := KFWeapon.knock(coll, dmg, int(kind["weight"]), point,
+		var v := KFWeapon.knock(coll, dmg, weight, point,
 			Vector3i(int(a["px"]), int(a["py"]), int(a["pz"])), int(a["height"]))
 		if not v.is_empty():
 			a["vx"] = v[0]
 			a["vy"] = v[1]
 			a["vz"] = v[2]
+			if lead != null:
+				lead["vx"] = v[0]
+				lead["vy"] = v[1]
+				lead["vz"] = v[2]
+				if int(lead.get("op", 0)) != 3 and kinds.has(int(lead["kind"])):
+					KFCreatureAI.switch_to(lead, _with_op(kinds[int(lead["kind"])], 2))
 	a["vst"] = 0x10
 	out["hp"] = int(a["hp"])
 	KFInfo.note("actors: f%d  slot %d  model %d  struck for %d, %d HP left%s" % [
@@ -635,7 +674,8 @@ func take_spell(k: int, stat: int, attacks: Array, strength: int, flags: int, po
 		if not KFCreatureAI.facing_test(int(a["ry"]), KFCreatureAI.s16(b), int(kind["arc_back"])):
 			return {}
 	var f := (flags & 0xC0) | (0x10 if hi & 0x20000 else 0x20)
-	var dmg := KFWeapon.creature_damage(stat, attacks, kind["defence"], strength)
+	var dmg := KFWeapon.creature_damage(stat, attacks,
+		kinds[int(actors[hit_slot(k)]["kind"])]["defence"], strength)
 	var out := take_hit_flags(k, dmg, strength, f, point)
 	if hi & 0x10000:
 		a["eflags"] = int(a.get("eflags", 0)) | 0x800
@@ -682,7 +722,8 @@ func strike_area(p: Array, near: int, radius: int, mode: int, edge: int, stat: i
 		var s := KFDamage.falloff(d, near, radius, edge, scale)
 		if s < 0:
 			continue
-		var dmg := KFWeapon.creature_damage(stat, attacks, kinds[int(a["kind"])]["defence"], s & 0xFFFF)
+		var dmg := KFWeapon.creature_damage(stat, attacks,
+			kinds[int(actors[hit_slot(k)]["kind"])]["defence"], s & 0xFFFF)
 		outs.append(take_hit_flags(k, dmg, s & 0xFFFF, flags, pt))
 	return outs
 

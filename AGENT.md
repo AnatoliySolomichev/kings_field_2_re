@@ -491,7 +491,8 @@ the game's own (tools/ai.py --arms); levels 25's and   1120 runs, every level:
                                                        137 volley entries, rolls;
                                                        the fliers 2844 of 2844;
                                                        0x85 on 25 and 27 6223 of
-                                                       6223
+                                                       6223; the tail for a part
+                                                       840 of 840 (--tail)
 which cells are seen, against the game's own          1120 of 1120 runs over
 view_table_build (tools/view.py --check)               every level, view_table
                                                        and all of RAM but the
@@ -526,7 +527,7 @@ and in the Godot self-test:
 
 ```
 movement 690 of 690 · steps 750 of 750 · creature steps 384 of 384
-creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 2524 of 2524 frames · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120
+creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 2524 of 2524 frames · creature parts 160 of 160 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120
 levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 2484 of 2484 · weapon 12020 of 12020

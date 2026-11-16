@@ -1284,10 +1284,249 @@ def _fade_out(a, first):
 
 def _tail(a, lvl, kind, blow):
     """0x80052c14: a part that follows its leader (+0x28 & 0x10) is placed by
-    it -- not in this model; else the vertical move unless +0x28 has 0x10000."""
+    it (`follow`, which the arms' cases do not reach); else the vertical move
+    unless +0x28 has 0x10000."""
     if not a["flags"] & 0x10 and not a["flags"] & 0x10000:
         move_vertical(a, lvl, kind)
     return blow
+
+
+FOLLOWER, NO_FALL = 0x10, 0x10000
+
+
+def follow(a, leader, offset, vertex, query, switch_op):
+    """actor_tick's tail for a part (+0x28 & 0x10, 0x80052c28), the leader
+    actor_select found in actor_leader (the slot its +0x22 names):
+
+    category 3   its floor (+3) 0 -- never drawn; with the leader not awake
+                 (+9 not 1) dormant itself (+9 0); with the leader dying (op
+                 3) dying too: op 3, phase 0xf0, +0x70 0x63; else placed
+    any other    the leader's floor; with the leader awake placed; else let
+                 go: +0x28 loses 0x10 and gains 0x100, collide_query(its place,
+                 radius, height, 0x81) -- 0x80 moves it 0x320 + its radius
+                 along x, a bit of 0xf gives +0x28 0x400 -- +0x28 0x200
+                 actor_switch_op(3), and the leader's velocity
+
+    Placed: the leader's +0x40 and +0x44 (not its yaw), and the place
+    leader + actor_vertex_point(leader, +0x24) - vec_rotate(the leader's three
+    angles, the kind's SVECTOR at +0xc). `vertex(leader, n)` and
+    `query(x, y, z, r, h, mask)` answer for the world, `switch_op(a, op)` acts."""
+    import weapon
+    if a["cat"] == 3:
+        a["floor"] = 0
+        if leader["st"] != 1:
+            a["st"] = 0
+            return
+        if leader["op"] == 3:
+            a["op"], a["phase"], a["sub"] = 3, 0xF0, 0x63
+            return
+    else:
+        a["floor"] = leader["floor"]
+        if leader["st"] != 1:
+            a["flags"] = (a["flags"] & ~FOLLOWER & 0xFFFFFFFF) | 0x100
+            q = query(a["x"], a["y"], a["z"], a["radius"], a["height"], 0x81)
+            if q & 0x80:
+                a["x"] = _lo32(a["x"] + 0x320 + a["radius"])
+            if q & 0xF:
+                a["flags"] |= 0x400
+            if a["flags"] & 0x200:
+                switch_op(a, 3)
+            a["vx"], a["vy"], a["vz"] = leader["vx"], leader["vy"], leader["vz"]
+            return
+    a["pitch"], a["roll"] = leader["pitch"], leader["roll"]
+    off = weapon.vec_rotate((leader["pitch"], leader["yaw"], leader["roll"]), offset)
+    vp = vertex(leader, s16(a["vertex"]))
+    for i, f in enumerate(("x", "y", "z")):
+        a[f] = _lo32(leader[f] + vp[i] - off[i])
+
+
+def tail_export(n=160, seed=0x3C4):
+    """follow's cases for godot/selftest.gd: a part and its leader at random,
+    the kind's offset, the vertex and the query's answer, and what the model
+    leaves -- the part's fields and the calls."""
+    import random
+    rng = random.Random(seed)
+    out = []
+    for _ in range(n):
+        pair = []
+        for me in (True, False):
+            pair.append({"cat": rng.choice((3, 3, 4, 0)) if me else rng.choice((0, 1)),
+                         "st": rng.choice((1, 1, 1, 0, 2)),
+                         "op": rng.choice((3, 2, 6, rng.randrange(0x40))),
+                         "phase": 0, "sub": 0, "floor": rng.choice((1, 2, 0)),
+                         "flags": 0x10 | rng.choice((0, 0x200, 0x100)) if me else 0,
+                         "pitch": rng.randrange(0x10000), "yaw": rng.randrange(0x10000),
+                         "roll": rng.choice((0, rng.randrange(0x10000))),
+                         "vx": rng.randrange(-0x8000, 0x8000), "vy": rng.randrange(-0x8000, 0x8000),
+                         "vz": rng.randrange(-0x8000, 0x8000),
+                         "x": rng.randrange(0, 80 << 11), "y": -rng.randrange(0x2000),
+                         "z": rng.randrange(0, 80 << 11), "radius": rng.randrange(0x800),
+                         "height": rng.randrange(0x1000), "vertex": rng.randrange(0x200)})
+        a, lead = pair
+        offset = [rng.choice((0, rng.randrange(-0x400, 0x400))) for _ in range(3)]
+        point = [rng.randrange(-0x800, 0x800) for _ in range(3)]
+        answer = rng.choice((0, 0x80, 1, 0x81))
+        before = dict(a)
+        calls = []
+        follow(a, lead, offset, lambda _l, v: point,
+               lambda *q: answer, lambda _a, op: calls.append(["switch", op]))
+        out.append({"part": before, "leader": lead, "offset": offset, "point": point,
+                    "answer": answer, "after": a, "calls": calls})
+    return out
+
+
+# actor_tick's tail as the game's own runs it, from 0x80052c14 to 0x80052e2c
+TAIL, TAIL_END = 0x80052C14, 0x80052E2C
+VERTEX_POINT, SWITCH_OP = 0x8004EDE0, 0x8004C0B0
+ACTOR_LEADER = 0x8018FABC
+PART = {"cat": (0, 1), "floor": (3, 1), "st": (9, 1), "op": (0xE, 1), "phase": (0xF, 1),
+        "radius": (0x1C, 2), "height": (0x1E, 2), "vertex": (0x24, 2), "flags": (0x28, 4),
+        "x": (0x2C, 4), "y": (0x30, 4), "z": (0x34, 4), "pitch": (0x40, 2), "yaw": (0x42, 2),
+        "roll": (0x44, 2), "vx": (0x50, 2), "vy": (0x52, 2), "vz": (0x54, 2), "sub": (0x70, 2)}
+
+
+def _part_of(ram, at):
+    d = {}
+    for f, (o, n) in PART.items():
+        v = int.from_bytes(ram[at + o:at + o + n], "little")
+        if f in ("x", "y", "z"):
+            v = _lo32(v)
+        d[f] = v
+    return d
+
+
+def _part_into(ram, at, d):
+    for f, (o, n) in PART.items():
+        ram[at + o:at + o + n] = (d[f] & ((1 << (8 * n)) - 1)).to_bytes(n, "little")
+
+
+def tail_check(out=sys.stdout, per=40, seed=0x3C3):
+    """The tail against the game's own: actor_tick run from 0x80052c14 to
+    0x80052e2c by tools/mipsrun.py over every snapshot with $s3 a part and
+    $s6 its kind, actor_leader another slot, both strewn at random -- the
+    category, the states, the opcodes, the flags, the angles, the kind's
+    offset -- actor_vertex_point, collide_query and actor_switch_op stood in
+    for and logged, actor_move_vertical and grid_mark logged: the part's
+    every byte, the leader's, and the calls in order."""
+    import memcard
+    import mipsrun
+    import effects
+    import random
+    rng = random.Random(seed)
+    ok = n = 0
+    first = None
+    tally = {"placed": 0, "dormant": 0, "dying": 0, "let go": 0, "fall": 0}
+    for path in memcard._snapshots():
+        ram0 = open(path, "rb").read()
+        for _ in range(per):
+            ram = bytearray(ram0)
+            k, j = rng.sample(range(ACTORS), 2)
+            pa = (ACTOR_TABLE & 0x1FFFFF) + ACTOR_STRIDE * k
+            la = (ACTOR_TABLE & 0x1FFFFF) + ACTOR_STRIDE * j
+            for at, me in ((pa, True), (la, False)):
+                d = _part_of(ram, at)
+                d["cat"] = rng.choice((3, 3, 4, 0, 1)) if me else rng.choice((0, 1, 2))
+                d["st"] = rng.choice((1, 1, 1, 0, 2))
+                d["op"] = rng.choice((3, 2, 6, 0x19, rng.randrange(0x40)))
+                d["floor"] = rng.choice((1, 2, 0))
+                fl = d["flags"] & ~0x10710 & 0xFFFFFFFF
+                if me:
+                    fl |= rng.choice((0x10, 0x10, 0x10, 0x10010, 0))
+                fl |= rng.choice((0, 0x200, 0x100, 0x400))
+                d["flags"] = fl
+                for f in ("pitch", "yaw", "roll"):
+                    d[f] = rng.choice((0, rng.randrange(0x1000), rng.randrange(0x10000)))
+                for f in ("vx", "vy", "vz"):
+                    d[f] = rng.randrange(0x10000)
+                d["x"] = rng.randrange(0, 80 << 11)
+                d["y"] = -rng.randrange(0x2000)
+                d["z"] = rng.randrange(0, 80 << 11)
+                d["vertex"] = rng.choice((134, rng.randrange(0x200)))
+                _part_into(ram, at, d)
+            kind = ram[pa + 2]
+            dfn = (ENTITY_TABLE & 0x1FFFFF) + ENTITY * kind
+            offset = [rng.choice((0, rng.randrange(-0x400, 0x400))) for _ in range(3)]
+            for i, v in enumerate(offset):
+                struct.pack_into("<h", ram, dfn + 0xC + 2 * i, v)
+            struct.pack_into("<I", ram, ACTOR_LEADER & 0x1FFFFF, ACTOR_TABLE + ACTOR_STRIDE * j)
+            points = [[rng.randrange(-0x800, 0x800) for _ in range(3)] for _ in range(2)]
+            answers = [rng.choice((0, 0, 0x80, 1, 0x81, 0x10)) for _ in range(2)]
+            before = bytes(ram)
+            cpu = effects._game(before)
+            calls = []
+
+            def vp(c):
+                calls.append(("vertex", (c.r[4] - ACTOR_TABLE) // ACTOR_STRIDE, _s16(c.r[5])))
+                for i, v in enumerate(points[0]):
+                    c.wr(c.r[6] + 4 * i, 4, v & 0xFFFFFFFF)
+                return 1
+
+            def cq(c):
+                sp = c.r[29]
+                calls.append(("query", _s32w(c.r[4]), _s32w(c.r[5]), _s32w(c.r[6]), c.r[7] & 0xFFFF,
+                              c.rd(sp + 0x10, 4) & 0xFFFF, c.rd(sp + 0x14, 4)))
+                return answers[0]
+            cpu.hooks[VERTEX_POINT] = vp
+            cpu.hooks[COLLIDE_QUERY] = cq
+            cpu.hooks[SWITCH_OP] = lambda c: calls.append(
+                ("switch", (c.r[4] - ACTOR_TABLE) // ACTOR_STRIDE, c.r[5])) or 0
+            cpu.hooks[MOVE_V] = lambda c: calls.append(("vertical",)) or 0
+            cpu.hooks[GRID_MARK] = lambda c: calls.append(
+                ("mark", _s32w(c.r[4]), _s32w(c.r[5]), c.r[6] & 0xFFFF, c.r[7])) or 0
+            cpu.r[19] = ACTOR_TABLE + ACTOR_STRIDE * k
+            cpu.r[22] = ENTITY_TABLE + ENTITY * kind
+            cpu.r[29] = mipsrun.STACK - 0x200
+            cpu.pc = TAIL
+            steps = 0
+            while cpu.pc != TAIL_END:
+                cpu.step()
+                steps += 1
+                if steps > 100000:
+                    raise RuntimeError("the tail ran away")
+            want = bytearray(before)
+            a, ld = _part_of(want, pa), _part_of(want, la)
+            m_calls = []
+
+            def m_vertex(l, v):
+                m_calls.append(("vertex", j, v))
+                return points[0]
+
+            def m_query(x, y, z, r, h, mask):
+                m_calls.append(("query", x, y, z, r, h, mask))
+                return answers[0]
+            was = dict(a)
+            if a["flags"] & FOLLOWER:
+                follow(a, ld, offset, m_vertex, m_query,
+                       lambda me, op: m_calls.append(("switch", k, op)))
+            elif not a["flags"] & NO_FALL:
+                m_calls.append(("vertical",))
+            if a["st"] == 1:
+                m_calls.append(("mark", a["x"], a["z"], a["radius"], 1))
+            _part_into(want, pa, a)
+            lo, hi = (mipsrun.STACK - 0x1000) & 0x1FFFFF, mipsrun.STACK & 0x1FFFFF
+            bad = [i for i in range(len(want)) if want[i] != cpu.ram[i] and not lo <= i < hi] \
+                if want != cpu.ram else []
+            same = not bad and calls == m_calls
+            n += 1
+            ok += same
+            if was["flags"] & FOLLOWER:
+                if was["cat"] == 3:
+                    tally["dormant" if ld["st"] != 1 else "dying" if ld["op"] == 3
+                          else "placed"] += 1
+                else:
+                    tally["placed" if ld["st"] == 1 else "let go"] += 1
+            else:
+                tally["fall"] += 1
+            if not same and first is None:
+                off = [hex(0x80000000 + i) for i in bad[:4]]
+                first = (f"{os.path.basename(path)} part {k} leader {j}: bytes {off}; "
+                         f"game {calls[:3]}, model {m_calls[:3]}")
+    print(f"  actor_tick's tail, the game's own from 0x80052c14 over every snapshot: {ok} of "
+          f"{n} runs -- the part's every byte, the leader's and the calls in order; "
+          + ", ".join(f"{v} {k}" for k, v in tally.items()), file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
 
 
 def gold_spread(gold, rand):
@@ -1826,7 +2065,8 @@ def export(out_dir, lv):
     blob = entity_blob(lv)
     doc = {"_note": "entity_table as entity_table_init leaves it: a kind's "
                     "accel (+3), turn accel (+4), fall (+5), its two sound banks "
-                    "(+7, +8, 0xff none), radius (+0x12), height (+0x14) and "
+                    "(+7, +8, 0xff none), a part's offset (the SVECTOR at +0xc), "
+                    "radius (+0x12), height (+0x14) and "
                     "behaviour records, raw; tools/ai.py",
            "kinds": {}}
     for kd in kinds(lv, blob):
@@ -1840,6 +2080,7 @@ def export(out_dir, lv):
             "defence": kf["defence"], "gold": kf["gold"], "scale": kf["scale"],
             "model_byte": kf["model_byte"],
             "banks": [blob[k * ENTITY + 7], blob[k * ENTITY + 8]],
+            "offset": list(struct.unpack_from("<3h", blob, k * ENTITY + 0xC)),
             "behaviours": [list(b["raw"]) for b in kf["behaviours"]]}
     if lv == 0:
         doc["run"] = run(lv)
@@ -2021,7 +2262,7 @@ def export_cases(out_dir):
                     "holds (score_check, arm_check)",
            "fields": [GD_KEYS.get(key, key) for key, _o, _n, _s in ARM_FIELDS],
            "sizes": [n for _k, _o, n, _s in ARM_FIELDS],
-           "scores": score_export(), "arms": arm_export()}
+           "scores": score_export(), "arms": arm_export(), "tails": tail_export()}
     path = os.path.join(out_dir, "aicheck.json")
     with open(path, "w") as f:
         json.dump(doc, f, separators=(",", ":"))
@@ -2807,6 +3048,8 @@ def main():
         sys.exit(0 if arm_check(verbose="-v" in sys.argv) else 1)
     if a == "--score":
         sys.exit(0 if score_check(verbose="-v" in sys.argv) else 1)
+    if a == "--tail":
+        sys.exit(0 if tail_check() else 1)
     if a == "--locked":
         sys.exit(0 if check_locked(verbose=True) else 1)
     if a == "--check":
@@ -2814,6 +3057,7 @@ def main():
         ok = hold_check() and ok
         ok = score_check() and ok
         ok = arm_check() and ok
+        ok = tail_check() and ok
         # every level the log walked on, each with its own creatures in the slots
         import replay
         rows, _ = replay.load()

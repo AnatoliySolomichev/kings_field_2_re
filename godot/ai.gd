@@ -856,7 +856,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 					a["b13"] = (int(a.get("b13", 0)) & 0xF8) | int(r2[0xE])
 			var s3 := s16(int(a["sub"]))
 			if s3 == 0 and int(a["clock"]) >= 0x400 and (int(a.get("eflags", 0)) & HOLD) != 0:
-				_tail(a, kind)              # 0x8005063c: held, nothing but the tail (0x80052c14)
+				_tail(a, kind, player)      # 0x8005063c: held, nothing but the tail (0x80052c14)
 				return blow
 			if s3 == 0:
 				clock(a, s16f(raw, 8))
@@ -874,7 +874,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 					if with_op(kind, 2) != null:
 						_untint(a, kind)
 			elif s3 == 0x63:            # a part whose leader died (the tail sets it)
-				_tail(a, kind)
+				_tail(a, kind, player)
 				return blow
 			else:
 				a["sub"] = (s3 + 1) & 0xFFFF
@@ -886,7 +886,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 		_:
 			if not ARMS.has(int(a["op"])):  # 0x80052bf8: the level's entry 17
 				entry17(a, kind, player, others)
-	_tail(a, kind)
+	_tail(a, kind, player)
 	return blow
 
 
@@ -1300,13 +1300,99 @@ static func _fade_out(a: Dictionary, first: bool) -> void:
 
 
 # The tail every arm comes to: a part that follows its leader (+0x28 & 0x10)
-# is placed by it -- not in the port; else the vertical move unless +0x28
+# goes where its leader puts it (follow); else the vertical move unless +0x28
 # has 0x10000.
-# @orig game:0x80052c14 actor_tick+0x2b6c  status:partial -- the vertical move by the flags; not a follower's placing by its leader (0x80052c28..0x80052e2c) nor the grid_mark at the end, which actors.gd's solid() stands in for
-func _tail(a: Dictionary, kind: Dictionary) -> void:
+# @orig game:0x80052c14 actor_tick+0x2b6c  status:transcribed -- the follower's branch (follow) and the vertical move by the flags; not the grid_mark at the end, which actors.gd's solid() stands in for
+func _tail(a: Dictionary, kind: Dictionary, player := Vector3i.ZERO) -> void:
 	var f := int(a.get("eflags", 0))
-	if not f & 0x10 and not f & 0x10000:
+	if f & 0x10:
+		var lead = leader_of.call(a) if leader_of.is_valid() else null
+		if lead != null:
+			follow(a, lead, kind, player)
+	elif not f & 0x10000:
 		move_vertical(a, kind)
+
+
+# The leader of a part (the slot its +0x22 names, which actor_select puts in
+# actor_leader), and the offset of a creature's vertex off its place
+# (actor_vertex_point): actors.gd's.
+var leader_of: Callable
+var vertex_point: Callable
+
+
+# actor_tick's tail for a part (0x80052c28). Category 3: its floor 0, so it
+# is never drawn; with its leader not awake it goes dormant itself, with its
+# leader dying it dies too (op 3, phase 0xf0, +0x70 0x63); else placed. Any
+# other: its leader's floor; with the leader awake placed, else let go --
+# +0x28 loses 0x10 and gains 0x100, collide_query(its place, radius, height,
+# 0x81): the player in the way moves it 0x320 + its radius along x, a tile
+# gives +0x28 0x400 (a fall), +0x28 0x200 switches it to its op 3 -- and the
+# leader's velocity. Placed: the leader's pitch and roll (+0x40, +0x44, not
+# its yaw) and the place leader + actor_vertex_point(leader, +0x24) less the
+# kind's SVECTOR at +0xc turned by the leader's three angles. On the disc
+# the parts are level 3's kind 11, category 3, each at vertex 134 of a kind
+# 10, its offset 0.
+# @orig game:0x80052c28 actor_tick+0x2b80  status:verified -- tools/ai.py follow, which the game's own tail holds (tail_check, over every snapshot); the self-test this to it; the let-go branch's collide_query is _query's tiles and player
+func follow(a: Dictionary, lead: Dictionary, kind: Dictionary, player: Vector3i) -> void:
+	if int(a["cat"]) == 3:
+		a["floor"] = 0
+		if int(lead["st"]) != 1:
+			a["dormant"] = true             # +9 0: actors.gd's _state
+			return
+		if int(lead.get("op", 0)) == 3:
+			a["op"] = 3
+			a["phase"] = 0xF0
+			a["sub"] = 0x63
+			return
+	else:
+		a["floor"] = int(lead.get("floor", 0))
+		if int(lead["st"]) != 1:
+			a["eflags"] = (int(a.get("eflags", 0)) & ~0x10) | 0x100
+			var q := let_go_query(a, player)
+			if q & 0x80:
+				a["px"] = lo32(int(a["px"]) + 0x320 + int(a["radius"]))
+			if q & 0xF:
+				a["eflags"] = int(a["eflags"]) | 0x400
+			if int(a["eflags"]) & 0x200:
+				switch_op(a, kind, 3)
+			a["vx"] = int(lead.get("vx", 0))
+			a["vy"] = int(lead.get("vy", 0))
+			a["vz"] = int(lead.get("vz", 0))
+			return
+	a["pitch"] = int(lead.get("pitch", 0))
+	a["roll"] = int(lead.get("roll", 0))
+	var o: Array = kind.get("offset", [0, 0, 0])
+	var off := KFWeapon.vec_rotate(coll, int(a["pitch"]) & 0xFFFF, int(lead["ry"]) & 0xFFFF,
+		int(a["roll"]) & 0xFFFF, [int(o[0]), int(o[1]), int(o[2])])
+	var vp: Array = vertex_point.call(lead, s16(int(a.get("fx", 0)))) if vertex_point.is_valid() \
+		else [0, 0, 0]
+	a["px"] = lo32(int(lead["px"]) + int(vp[0]) - int(off[0]))
+	a["py"] = lo32(int(lead["py"]) + int(vp[1]) - int(off[1]))
+	a["pz"] = lo32(int(lead["pz"]) + int(vp[2]) - int(off[2]))
+
+
+# actor_switch_op: the kind's first behaviour with that opcode switched in.
+# @orig game:0x8004c0b0 actor_switch_op  status:transcribed
+func switch_op(a: Dictionary, kind: Dictionary, op: int) -> void:
+	switch_to(a, with_op(kind, op))
+
+
+# collide_query(x, y, z, radius, height, 0x81) as the let-go part asks it:
+# the tiles (1) and the player (0x80).
+# @orig game:0x80033f38 collide_query  status:partial -- mask 0x81 through _query's tiles and player, its fence aside
+func let_go_query(a: Dictionary, player: Vector3i) -> int:
+	var keep_r := coll.radius
+	var keep_b := coll.body
+	coll.radius = int(a["radius"])
+	coll.body = int(a["height"])
+	var q := coll.query(int(a["px"]), int(a["py"]), int(a["pz"]))
+	coll.radius = keep_r
+	coll.body = keep_b
+	var m := int(q["mask"]) & 0xF
+	if coll.in_range(player.x, player.y, player.z, int(a["px"]), int(a["py"]), int(a["pz"]),
+			0x320 + int(a["radius"]), 0x6A4, a["height"]) != -1:
+		m |= 0x80
+	return m
 
 
 # What a dying creature leaves when its clock crosses 0x800: the gold -- its

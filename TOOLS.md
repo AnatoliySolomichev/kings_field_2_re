@@ -1319,6 +1319,8 @@ python3 tools/ai.py --check       168 896 of 168 896 bytes, 69 of 69 actors,
                                   103 of 103 behaviour runs against bp16
 python3 tools/ai.py --locked      every creature frame stepped from bp16's
                                   log: 8539 of 8933 land exactly
+python3 tools/ai.py --tail        actor_tick's tail for a part and its leader,
+                                  against the game's own: 840 of 840
 ```
 
 `ai.py` also carries the machine itself -- `pick`, `tick`, the moves -- and
@@ -1327,7 +1329,12 @@ python3 tools/ai.py --locked      every creature frame stepped from bp16's
 `--check`) holds the flinch and the death, held by bortecth's bit 0x800 and
 not, to the game's own `actor_tick` run by `tools/mipsrun.py` on every
 snapshot's awake creatures: **1680 of 1680**; `aiNN.json` for level 0
-carries 1500 such cases (`holds`) for the self-test.
+carries 1500 such cases (`holds`) for the self-test. `tail_check` (`--tail`,
+in `--check` too) runs `actor_tick` from its tail (`0x80052c14`) with a part
+in `$s3` and its leader in `actor_leader`, `actor_vertex_point`,
+`collide_query` and `actor_switch_op` stood in for, and holds `follow` to
+it; `aicheck.json` carries 160 of `follow`'s cases (`tails`) for the
+self-test (`creature parts:`).
 
 **`compass.py`** — the ball in the top-right corner: its records, the model
 (`modelbank.load(0)`, entry 97 block 9), the library's `RotMatrix` with its own

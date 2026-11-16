@@ -386,9 +386,65 @@ class StubAI extends KFCreatureAI:
 		n_cell += 1
 		return int(floors[(n_cell - 1) % floors.size()])
 
+	var answer := 0
+	var switched := []
+
+	# collide_query as the let-go part asks it, the case's answer
+	func let_go_query(_a: Dictionary, _player: Vector3i) -> int:
+		return answer
+
+	# actor_switch_op, logged
+	func switch_op(_a: Dictionary, _kind: Dictionary, op: int) -> void:
+		switched.append(["switch", op])
+
 
 var _roll_list := []
 var _rolled := 0
+
+
+# A part placed by its leader: ai.gd follow against tools/ai.py's (which the
+# game's own tail holds, tail_check) -- the part's fields and the calls.
+# @port check -- KFCreatureAI.follow against aicheck.json's tails
+func _ai_tails(cases: Array) -> bool:
+	var ai := StubAI.new()
+	ai.coll = coll
+	var ok := 0
+	var first := ""
+	var to_gd := {"flags": "eflags", "x": "px", "y": "py", "z": "pz", "yaw": "ry", "vertex": "fx"}
+	for c in cases:
+		var pair := []
+		for which in ["part", "leader"]:
+			var d := {}
+			for key in c[which]:
+				d[to_gd.get(key, key)] = int(c[which][key])
+			pair.append(d)
+		var a: Dictionary = pair[0]
+		var lead: Dictionary = pair[1]
+		var pt: Array = _ints(c["point"])
+		ai.vertex_point = func(_l, _v): return pt
+		ai.answer = int(c["answer"])
+		ai.switched = []
+		ai.follow(a, lead, {"offset": _ints(c["offset"]), "behaviours": []}, Vector3i.ZERO)
+		var why := ""
+		for key in c["after"]:
+			var gk: String = to_gd.get(key, key)
+			var want := int(c["after"][key])
+			var got := int(a.get(gk, 0))
+			if key == "st" and a.get("dormant", false):
+				got = 0
+			if got != want:
+				why = "%s: godot %d, python %d" % [key, got, want]
+				break
+		if why == "" and str(ai.switched) != str(_ints(c["calls"])):
+			why = "calls: godot %s, python %s" % [str(ai.switched), str(c["calls"])]
+		if why == "":
+			ok += 1
+		elif first == "":
+			first = "case %d %s" % [ok + 1, why]
+	print("creature parts: %d of %d placed, let go, put to sleep or killed by their leaders as tools/ai.py follow does (whose tail the game's own holds)" % [ok, cases.size()])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == cases.size()
 
 
 # @port check -- rand answering a case's list in turn
@@ -488,7 +544,8 @@ func _ai_arms() -> bool:
 	print("creature arms: %d of %d runs, %d of %d frames of actor_tick as tools/ai.py steps them (whose arms the game's own hold, every level), every field, the steps, sounds and rolls" % [good_runs, runs, ok, n])
 	if first != "":
 		print("  first difference: " + first)
-	return ok == n and good_runs == runs
+	var parts := _ai_tails(d.get("tails", []))
+	return ok == n and good_runs == runs and parts
 
 
 # Choosing: ai.gd's score over every record of the creature's kind and then

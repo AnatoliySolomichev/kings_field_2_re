@@ -9050,8 +9050,47 @@ the port had not. Then **the flash** of flag 0x200000, for a kind with a hit
 with. A flinch (2) and a death (3) carry the same tint, which the port had
 left out; a death also clears flag 0x10000 and stops at +0x70 0x63 (what
 **the tail** gives a part whose leader died). The tail: a part (+0x28 & 0x10)
-is placed by its leader -- not read further -- else `actor_move_vertical`
-unless +0x28 has 0x10000.
+is placed by its leader (below), else `actor_move_vertical` unless +0x28 has
+0x10000; then `grid_mark` of an awake one's cells.
+
+**A part and its leader** (`0x80052c28`). A kind whose `+0x34` has 0x10 is a
+part: `actor_select` puts the creature its `+0x22` names (the disc's fine z,
+a slot) in `actor_leader` (`0x8018fabc`), and the tail goes by its category:
+
+```
+category 3   +3 (its floor) 0, so render_walk never draws it; the leader
+             not awake: +9 0, dormant; the leader dying (op 3): op 3, phase
+             0xf0, +0x70 0x63, which the death's arm takes to the tail alone;
+             else placed
+any other    the leader's +3; the leader awake: placed; else let go -- +0x28
+             less 0x10 and with 0x100, collide_query(its place, radius,
+             height, 0x81): the player in the way (0x80) moves it 0x320 + its
+             radius along x, a tile (0xf) gives +0x28 0x400, a fall; +0x28
+             0x200 actor_switch_op(3); the leader's velocity
+placed       the leader's +0x40 and +0x44 (not its yaw); its place the
+             leader's + actor_vertex_point(leader, +0x24) less the kind's
+             SVECTOR at +0xc turned by the leader's three angles (vec_rotate,
+             whose ApplyMatrixLV loads VXY0 and VZ0: three halfwords)
+```
+
+`actor_vertex_point` (`0x8004ede0`) turns the vertex by all three angles of
+the leader with the yaw + 0x800 and scales it by +0x48, +0x4a, +0x4c. On the
+disc the parts are level 3's three of kind 11, category 3, at vertex 134 of
+a kind 10 (slots 4, 46, 50 on 3, 2, 42), its offset 0 -- an invisible body
+at the head of each. A hit on a part is its leader's (`actor_take_hit`
+passes it on before the damage meets a kind), and a follower's push is
+handed to its leader with op 2 unless that is dying.
+
+**Checked** (`tools/ai.py --tail`): `actor_tick` run from its tail
+(`0x80052c14`) to its end by `tools/mipsrun.py` over every snapshot, `$s3`
+a part and `$s6` its kind, another slot in `actor_leader`, both at random --
+the category, the states, the opcodes, the flags, the angles, the kind's
+offset -- `actor_vertex_point`, `collide_query` and `actor_switch_op` stood
+in for: **840 of 840** runs, the part's every byte, the leader's and the
+calls in order; a model that turns the offset by the yaw + 0x800, or the
+other way, fails 38 of 84. The port (`ai.gd follow`) is held to the model by
+the self-test, 160 of 160; on level 3 the part keeps to its leader's vertex
+134 as it walks.
 
 `actor_turn`'s limit is the caller's halfword as loaded, unsigned: past
 0x7fff no rate reaches it (the port had taken it signed; no record on the
