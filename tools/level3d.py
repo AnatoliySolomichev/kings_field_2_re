@@ -864,6 +864,7 @@ def build_objects_gltf(lv, out="out/godot"):
     doors, door_rows = [], []
     apart = []
     bills = []                          # turned to the eye's yaw: props.gd
+    statics = []                        # standing, each its own node: walk.gd
     loot = loot_slots(load)
     import doors as doormod
     import levers as levermod
@@ -943,7 +944,10 @@ def build_objects_gltf(lv, out="out/godot"):
             def place(v, sx=sx, sy=sy, sz=sz):
                 return (v[0] * sx / UNIT, -v[1] * sy / UNIT, -v[2] * sz / UNIT)
             spin_normal = None
-        own = {} if door or freed or bill else groups
+        # Every object a node of its own -- sNNN for one that only stands --
+        # so godot/walk.gd can leave it out as render_walk does when the view
+        # does not reach its cell.
+        own = {}
         emit_object(objs, place, lambda raw: shade(raw, llm, lcm, bk), own,
                     spin_normal, fog=fog_of(look, c[9] & 0x3F))
         if door:
@@ -952,6 +956,8 @@ def build_objects_gltf(lv, out="out/godot"):
             apart.append((o, own))
         elif bill:
             bills.append((o, own))
+        else:
+            statics.append((o, own))
 
     mats = {}
 
@@ -985,6 +991,11 @@ def build_objects_gltf(lv, out="out/godot"):
                    # which level_state_write looks a thing's arm up by
                    "classes": [r[0] if r else 0 for r in load.rows[:332]]},
                   f, separators=(",", ":"))
+    for o, bags in statics:
+        dp, dn = prims_of(bags)
+        ntri += dn
+        if dp:
+            items.append((f"s{o['slot']:03d}", dp, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
     for o, bags in apart:
         dp, dn = prims_of(bags)
         ntri += dn
@@ -1018,6 +1029,18 @@ def build_objects_gltf(lv, out="out/godot"):
             p = load.recs[q]
             row.update({"partner": q, "px": p["x"], "pz": p["z"], "pyaw": p["angles"][1]})
         door_rows.append(row)
+    # What render_walk's object loop asks of each record it would draw
+    # (tools/view.py object_seen): its +0, +3, place, its type's +0xc (the
+    # cells about it, for +3 & 0xa of 2) and +2 (the bank it marks).
+    walk = []
+    for k, o in sorted(load.recs.items()):
+        if o["op"] in (0xE9, 0xE5, 0x1F, 0xF0, 0xF2) or not load.drawn(o):
+            continue
+        tr = load.rows[o["type"]]
+        walk.append([k, o["b0"], o["flags"], o["x"], o["z"], tr[0xC] if tr else 0,
+                     tr[2] if tr else 0xFF])
+    with open(f"{out}/walk{lv:02d}.json", "w") as f:
+        json.dump({"objects": walk}, f, separators=(",", ":"))
     path, nbytes = g.write_nodes(f"{out}/objects{lv:02d}.gltf", items)
     with open(f"{out}/doors{lv:02d}.json", "w") as f:
         json.dump(door_rows, f, separators=(",", ":"))
@@ -1550,6 +1573,7 @@ SCENE = """[gd_scene load_steps={load_steps} format=3]
 [ext_resource type="PackedScene" path="res://props{lv:02d}.gltf" id="32"]
 [ext_resource type="Script" path="res://props.gd" id="33"]
 [ext_resource type="Script" path="res://ambient.gd" id="34"]
+[ext_resource type="Script" path="res://walk.gd" id="35"]
 {gallery_res}
 
 [sub_resource type="Environment" id="Env"]
@@ -1622,6 +1646,9 @@ script = ExtResource("19")
 
 [node name="Ambient" type="Node" parent="."]
 script = ExtResource("34")
+
+[node name="Walk" type="Node" parent="."]
+script = ExtResource("35")
 
 [node name="Ghost" type="Node3D" parent="."]
 script = ExtResource("5")
@@ -1824,7 +1851,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                        f'instance=ExtResource("{100 + i}")]'
                        for i in range(len(pieces)))
     scene = SCENE.format(lv=lv, px=px, py=py, pz=pz, gallery_res=res,
-                         gallery_nodes=nodes, load_steps=27 + len(pieces))
+                         gallery_nodes=nodes, load_steps=28 + len(pieces))
     # world.tscn is the level built last, which the project is named for;
     # worldNN.tscn stays for each level built, for a crossing to load
     open(f"{out}/world.tscn", "w").write(scene)
@@ -1846,7 +1873,8 @@ def project(lv, out="out/godot", start=(57, 4)):
                  "teleports.gd", "levers.gd", "traps.gd", "warps.gd", "props.gd", "view.gd",
                  # the sound: until 2026-11-16 these four were left to whatever
                  # copy the project already had, and a new audio.gd never reached it
-                 "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd"):
+                 "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",
+                 "walk.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening

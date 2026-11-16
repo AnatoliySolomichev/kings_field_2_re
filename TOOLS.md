@@ -1552,8 +1552,11 @@ self-test (`the view:`), which holds `godot/view.gd` to it. The grid's byte
 `effect_seen` -- to the game's own creature loop and effects loop, run over
 the table the game's own `view_table_build` leaves with the creature and
 effect slots strewn about the eye: the creatures asked for, the marks they
-leave for the banks and the effects drawn, 280 of 280; `viewcheck.json`
-carries sixteen such tests a table for the self-test.
+leave for the banks and the effects drawn, 280 of 280 -- and to its object
+loop (`object_check`), half the level's objects strewn about the eye: the
+objects drawn, the marks for the models and the banks, the zones' sounds and
+all of RAM but the stack, 224 of 224; `viewcheck.json` carries sixteen such
+tests a table, an object's among them, for the self-test.
 
 ```
 python3 tools/view.py --check [-v]  the model against the game's own, every level

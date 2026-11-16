@@ -542,6 +542,157 @@ def walk_check(out=sys.stdout, per_level=10, seed=0x3A1):
     return ok == n
 
 
+
+# --- the object loop ------------------------------------------------------
+
+OBJECT_LOOP, OBJECT_END = 0x80040E24, 0x80041530
+OBJECT_TABLE, OBJECT_STRIDE, OBJECTS = 0x80191A5C, 0x44, 396
+TYPE_TABLE, TYPE_STRIDE = 0x8018FB3C, 24
+DRAW_LIT, DRAW_AT_EYE, OBJECT_IN_VIEW = 0x8003F304, 0x800400AC, 0x800407CC
+SOUND_PLAY_2D = 0x8001576C
+VBLANK_COUNT = 0x801C12E8
+SKIPPED = (0xE9, 0xE5)
+ZONE, SKY, AT_EYE = 0x1F, 0xF0, 0xF2
+OBJECT_MARKS = 0x124              # + the type: the models'; 0x270 + type +2: the banks'
+
+
+def object_seen(table, ox, oz, x, z, b0, flags3, n):
+    """render_walk's test for an object of no class of its own (0x800412ac):
+    the view's byte at +0x14 -- or, for +3 & 0xa of 2, the OR of the (2n+1)^2
+    cells about it, n the type's +0xc -- against +0; +3 bit 8 drawn
+    regardless."""
+    if flags3 & 0xA == 2:
+        bits = bits_around(table, ox, oz, x, z, n)
+    else:
+        bits = bits_at(table, ox, oz, x, z)
+    return (bits & b0) != 0 or (flags3 & 8) != 0
+
+
+def object_loop(ram, table, ox, oz, vblank, slot_of):
+    """render_walk's object loop over RAM `ram` (changed in place): every
+    slot's +3 losing 0x80; the zones (tools/ambient.py zone); the sky and
+    the models at the eye as object_in_view answers 0; the rest by
+    object_seen -- a drawn one's model and bank marked and +3 gaining 0x80.
+    (drawn slots, the scratchpad's marks {offset: 1}, the sounds)."""
+    import ambient
+    drawn, marks, sounds = [], {}, []
+    px, py, pz = struct.unpack_from("<iii", ram, ambient.PLAYER_POS & 0x1FFFFF)
+    for k in range(OBJECTS):
+        at = (OBJECT_TABLE & 0x1FFFFF) + OBJECT_STRIDE * k
+        typ = struct.unpack_from("<H", ram, at + 6)[0]
+        if typ == 0xFF:
+            continue
+        ram[at + 3] &= 0x7F
+        cls = ram[at + 4]
+        if cls in SKIPPED or cls in (SKY, AT_EYE):
+            continue
+        if cls == ZONE:
+            z = ambient.of_record(ram[at:at + OBJECT_STRIDE])
+            mark, sound = ambient.zone(z, (px, py, pz), vblank, slot_of)
+            struct.pack_into("<I", ram, at + 0x40, z["clock"])
+            if mark is not None:
+                marks[ambient.MARKS + mark] = 1
+            if sound:
+                sounds.append(sound)
+            continue
+        row = (TYPE_TABLE & 0x1FFFFF) + TYPE_STRIDE * typ
+        x, _y, zz = struct.unpack_from("<iii", ram, at + 0x14)
+        if not object_seen(table, ox, oz, x, zz, ram[at], ram[at + 3], ram[row + 0xC]):
+            continue
+        marks[OBJECT_MARKS + typ] = 1
+        marks[ambient.MARKS + ram[row + 2]] = 1
+        drawn.append(k)
+        ram[at + 3] |= 0x80
+    return drawn, marks, sounds
+
+
+def object_check(out=sys.stdout, per_level=8, seed=0x0B1):
+    """render_walk's object loop against the game's own over every level's
+    objects as load_object_placement leaves them (mipsrun.level_cpu), the
+    table the game's own view_table_build leaves, the records' +0 and +3
+    and places strewn about the eye: the objects drawn, the marks for the
+    models and the banks, the zones' sounds and all of RAM but the stack."""
+    import effects
+    import ambient
+    import mipsrun
+    rng = random.Random(seed)
+    ok = n = 0
+    first = None
+    tally = {"drawn": 0, "unseen": 0, "around": 0}
+    lo, hi = (mipsrun.STACK - 0x1000) & 0x1FFFFF, mipsrun.STACK & 0x1FFFFF
+    for lv in range(28):
+        try:
+            runs = cases(lv, per_level, rng)
+        except Exception as e:                                     # noqa: BLE001
+            print(f"  level {lv}: no machine ({e})", file=out)
+            continue
+        for ram in runs:
+            ram = bytearray(ram)
+            ex = struct.unpack_from("<i", ram, EYE_X & 0x1FFFFF)[0]
+            ez = struct.unpack_from("<i", ram, EYE_Z & 0x1FFFFF)[0]
+            for k in range(OBJECTS):
+                at = (OBJECT_TABLE & 0x1FFFFF) + OBJECT_STRIDE * k
+                if struct.unpack_from("<H", ram, at + 6)[0] == 0xFF or ram[at + 4] == ZONE:
+                    continue
+                if rng.random() < 0.5:
+                    ram[at] = rng.choice((2, 2, 0, 1, 3, rng.randrange(256)))
+                    ram[at + 3] = (ram[at + 3] & ~0xA & 0xFF) | rng.choice((0, 0, 2, 0xA, 8, 0x80))
+                    struct.pack_into("<i", ram, at + 0x14,
+                                     ((ex + rng.randrange(-15, 16)) << 11) + rng.randrange(2048))
+                    struct.pack_into("<i", ram, at + 0x1C,
+                                     ((ez + rng.randrange(-15, 16)) << 11) + rng.randrange(2048))
+            p = ((ex << 11) + rng.randrange(2048), -rng.randrange(0x1000), (ez << 11) + rng.randrange(2048))
+            struct.pack_into("<iii", ram, ambient.PLAYER_POS & 0x1FFFFF, *p)
+            vblank = rng.randrange(1 << 20)
+            table, (ox, oz), _w = model_of(ram)
+            table = _game_table(ram, table)
+            cpu = effects._game(bytes(ram))
+            effects._call(cpu, BUILD, [])
+            cpu.scratch[0x124:0x290] = bytes(0x290 - 0x124)
+            before = bytes(cpu.ram)
+            g_drawn, g_sounds = [], []
+
+            def mp(c):
+                c.wr(c.r[5], 4, 0x80100000)       # resident: the draw follows
+                return 0
+
+            def draw(c):
+                g_drawn.append((c.r[20] - OBJECT_TABLE) // OBJECT_STRIDE)
+                return 0
+            cpu.hooks[MODEL_PTR] = mp
+            cpu.hooks[DRAW_PLAIN] = draw
+            cpu.hooks[DRAW_LIT] = draw
+            cpu.hooks[DRAW_AT_EYE] = draw
+            cpu.hooks[OBJECT_IN_VIEW] = lambda c: 0
+            cpu.hooks[SOUND_PLAY_2D] = lambda c: g_sounds.append((c.r[4], ambient.s32(c.r[5]))) or 0
+            cpu.wr(mipsrun.STACK - 0x200 + 0x60, 4, vblank)   # render_walk's frame word
+            _run_to(cpu, OBJECT_LOOP, OBJECT_END, ((21, SCRATCH), (23, 0x18B)))
+            want = bytearray(before)
+            sb = lambda s, ram=before: struct.unpack_from(          # noqa: E731
+                "<H", ram, (ambient.SOUND_RECORDS & 0x1FFFFF) + 10 * s)[0]
+            m_drawn, m_marks, m_sounds = object_loop(want, table, ox, oz, vblank, sb)
+            bad = [i for i in range(len(want)) if want[i] != cpu.ram[i] and not lo <= i < hi] \
+                if want != cpu.ram else []
+            g_marks = {i: 1 for i in range(0x124, 0x290) if cpu.scratch[i]}
+            m_marks = {i: v for i, v in m_marks.items() if 0x124 <= i < 0x290}
+            same = not bad and g_drawn == m_drawn and g_marks == m_marks and g_sounds == m_sounds
+            n += 1
+            ok += same
+            tally["drawn"] += len(m_drawn)
+            if not same and first is None:
+                first = (f"level {lv}: bytes {[hex(0x80000000 + i) for i in bad[:3]]}; drawn "
+                         f"game-only {[k for k in g_drawn if k not in m_drawn][:3]} model-only "
+                         f"{[k for k in m_drawn if k not in g_drawn][:3]}; marks "
+                         f"{sorted(set(g_marks) ^ set(m_marks))[:4]}; sounds {g_sounds} {m_sounds}")
+    print(f"  render_walk's object loop, the game's own over the table its own "
+          f"view_table_build leaves, on every level: {ok} of {n} runs -- the objects drawn, "
+          f"the marks for the models and the banks, the zones' sounds and all of RAM but "
+          f"the stack; {tally['drawn']} drawn", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
 def port_grid(lv):
     """The grid's byte +5 as the port reads it (godot/view.gd _upper): by the
     flat cell index 80 * row + col, which is the game's address arithmetic
@@ -576,7 +727,13 @@ def export(out_dir, n=160, seed=0x5EF, lv=0):
         for _ in range(16):
             x = ((args[2] + rng.randrange(-15, 16)) << 11) + rng.randrange(2048)
             z = ((args[3] + rng.randrange(-15, 16)) << 11) + rng.randrange(2048)
-            if rng.random() < 0.6:
+            if rng.random() < 0.25:
+                b0 = rng.choice((2, 2, 0, 1, rng.randrange(256)))
+                f3 = rng.choice((0, 0, 2, 0xA, 8, rng.randrange(256)))
+                nn = rng.choice((1, 2, 3, rng.randrange(8)))
+                seen.append(["o", x, z, b0, f3, nn,
+                             int(object_seen(t, ox, oz, x, z, b0, f3, nn))])
+            elif rng.random() < 0.6:
                 fl = rng.choice((2, 2, 1, 0, 0x10, rng.randrange(256)))
                 flags = rng.choice((0, 0, SEEN_AROUND, SEEN_ANY, SEEN_AROUND | SEEN_ANY))
                 seen.append(["c", x, z, fl, flags,
@@ -599,7 +756,9 @@ def main():
     if a and a[0] == "--check":
         sys.exit(0 if check(verbose="-v" in a) else 1)
     if a and a[0] == "--walk":
-        sys.exit(0 if walk_check() else 1)
+        ok = walk_check()
+        ok = object_check() and ok
+        sys.exit(0 if ok else 1)
     if a and a[0] == "--export":
         print(export(a[1] if len(a) > 1 else os.path.join(os.path.dirname(
             os.path.abspath(__file__)), "..", "out", "godot")))

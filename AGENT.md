@@ -498,9 +498,10 @@ view_table_build (tools/view.py --check)               every level, view_table
                                                        and all of RAM but the
                                                        stack
 what render_walk asks of the view, against its own     280 of 280 runs, every
-creature and effects loops (tools/view.py --walk)      level: the creatures
-                                                       drawn and their marks,
-                                                       the effects drawn
+creature, effects and object loops (tools/view.py      level: the creatures
+--walk)                                                drawn and their marks,
+                                                       the effects drawn; the
+                                                       objects 224 of 224
 the sounds of a place, against the game's own         1464 of 1464 runs over
 stretch of render_walk (tools/ambient.py --check)      every level's 61 zones:
                                                        the mark, the sound,

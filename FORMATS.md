@@ -2144,7 +2144,29 @@ knock-back's tilt -- the eye's cell, `zone_view_byte` (`sky.gd`, from the
 class-`0xe3` zones' `+0x3a`: 13, 12, 11 or 9) and the player's state;
 `actors.gd`, `effects.gd` and `props.gd` ask it, so a creature, an effect or
 a flame past the view's reach or behind a wall the shade clears is not drawn.
-The objects do not ask it yet.
+
+**The objects.** `render_walk`'s object loop (`0x80040e24`) clears every
+slot's `+3` bit 0x80, passes over classes 0xe9 and 0xe5, has its own paths
+for the zones (0x1f, "The sounds of a place"), the sky (0xf0) and the models
+at the eye (0xf2, `object_in_view`), and draws the rest by the test above:
+the byte at `+0x14`, or the OR of the `(2n + 1)²` cells about it for `+3 &
+0xa` of 2 (n the type's `+0xc`), against `+0`, `+3` bit 8 regardless. A
+drawn one marks its type (`0x1f800124 + type`, for `models_keep`) and its
+type's `+2` (the level models' banks), and gains `+3` 0x80 once its model is
+resident and drawn. Every first frame of the disc's objects has `+0` 2 or 0
+and no bit 8, and 260 of them the cells about. **Checked** (`tools/view.py
+--walk`): the game's own loop over every level's objects as
+`load_object_placement` leaves them, half of them strewn about the eye with
+`+0` and `+3` at random, the table the game's own `view_table_build` leaves,
+`object_in_view` answering 0: **224 of 224** runs, the objects drawn, both
+marks, the zones' sounds and all of RAM but the stack; a model without the
+cells about fails 18 of 28, one without bit 8 26 of 28. **In the port**
+every such object is a node of its own (`sNNN` for one that only stands --
+they were one mesh), and `godot/walk.gd` takes each one's meshes out of the
+picture by their render layers while the view does not reach it, against
+the first frame's `+0` and `+3` (`walkNN.json`): what else shows or hides
+it goes on as before; a drawn one marks its bank, and `walk.gd` keeps them
+with the zones'.
 
 **In the port:** `tools/level3d.py` gives every vertex its cell's lighting-class
 near and far as TEXCOORD_1 (tiles by their own cell, objects and creatures by
@@ -7117,8 +7139,8 @@ of RAM but the stack; a model that keeps the clock while outside fails 60 of
 (`godot/ambient.gd`, the scene's `Ambient`): every zone in slot order at
 the game's 15 frames, the sound through `sound_play_2d`, then
 `keep_banks(marks, 0xf1, 0x93, 0x20)`; `audio.gd` counts the blanks. The
-self-test holds `zone` to the model, 300 of 300. The objects' marks are not
-made: the objects do not ask the view yet.
+self-test holds `zone` to the model, 300 of 300. `walk.gd` runs the zones
+with the objects' loop and keeps the banks both mark.
 
 ### The sounds played: `sound_play` and its callers
 

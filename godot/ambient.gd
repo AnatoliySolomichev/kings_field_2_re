@@ -13,21 +13,18 @@ extends Node
 # held to the game's own; FORMATS.md, "The sounds of a place".
 #
 # Sixteen levels have them, 0 to 17 but 12 and 15: sounds 0x1f0..0x1f5, the
-# banks of slots 0x93, 0x94 and 0x96..0x98. The objects that mark the same
-# banks by their type's +2 as render_walk draws them do not here: the port's
-# objects do not ask the view yet.
+# banks of slots 0x93, 0x94 and 0x96..0x98. walk.gd runs them every game
+# frame with the objects' loop and keeps the banks the drawn objects mark
+# with theirs.
 #
 # @exe game
 
 const FIRST_SOUND := 0x1F0
 const FIRST_SLOT := 0x93
 const SLOTS := 0x20
-const FIRST_PAIR := 0xF1
-const TICK_HZ := 15.0
 
 var zones := []                 # ambientNN.json: each zone's fields, in slot order
 var player: Node3D
-var acc := 0.0
 
 
 # @port data -- ambientNN.json, which tools/ambient.py writes off the level's own records
@@ -91,32 +88,20 @@ static func zone(z: Dictionary, p: Vector3i, vblank: int, slot: int) -> Array:
 
 
 # render_walk's object loop, its zones: every zone in slot order, the sounds
-# played as they come, then sound_banks_keep over the marks.
-# @orig game:0x800415b8 render_walk+0xad4  status:partial -- sound_banks_keep(2, 0xf1, 0x93, 0x20) over the zones' marks; not the marks of the objects drawn (their type's +2), which ask the view
-func step() -> void:
+# played as they come and the banks marked into `marks`, which walk.gd hands
+# sound_banks_keep with the drawn objects' after the loop.
+# @orig game:0x800410a8 render_walk+0x5c4  status:verified -- through zone, every zone in slot order; the marks into walk.gd's
+func step(marks: PackedByteArray) -> void:
 	if player == null:
 		return
 	var au := KFAudio.get_audio()
 	var rec := KFSound.records()
 	var p := Vector3i(int(player.get("gx")), int(player.get("gy")), int(player.get("gz")))
-	var marks := PackedByteArray()
-	marks.resize(SLOTS)
 	for z in zones:
 		var s := FIRST_SOUND + int(z["sound"])
 		var slot := int(rec[s][0]) & 0xFFFF if s < rec.size() else 0xFFFF
 		var got := zone(z, p, au.blanks, slot)
-		if int(got[0]) >= 0:
+		if int(got[0]) >= 0 and int(got[0]) < marks.size():
 			marks[int(got[0])] = 1
 		if not (got[1] as Array).is_empty():
 			au.play_2d(int(got[1][0]), int(got[1][1]))
-	au.keep_banks(marks, FIRST_PAIR, FIRST_SLOT, SLOTS)
-
-
-# @port engine -- runs the zones at the game's 15 frames a second
-func _process(dt: float) -> void:
-	if zones.is_empty() or KFGame.modal:
-		return
-	acc = minf(acc + dt, 0.25)
-	while acc >= 1.0 / TICK_HZ:
-		acc -= 1.0 / TICK_HZ
-		step()

@@ -259,13 +259,18 @@ func _view() -> bool:
 		v.build(a[0], a[1], a[2], a[3], a[4], a[5])
 		for t in r.get("seen", []):
 			var q: Array = [t[0]] + _ints(t.slice(1))
-			var got_seen: bool = v.creature_seen(q[1], q[2], q[3], q[4]) if q[0] == "c" \
-				else v.effect_seen(q[1], q[2], q[3], q[4])
+			var got_seen := false
+			if q[0] == "c":
+				got_seen = v.creature_seen(q[1], q[2], q[3], q[4])
+			elif q[0] == "o":
+				got_seen = v.object_seen(q[1], q[2], q[3], q[4], q[5])
+			else:
+				got_seen = v.effect_seen(q[1], q[2], q[3], q[4])
 			tests += 1
-			if int(got_seen) == int(q[5]):
+			if int(got_seen) == int(q[q.size() - 1]):
 				passed += 1
 			elif missed == "":
-				missed = "run %d %s: godot %s, python %d" % [n + 1, str(q), str(got_seen), q[5]]
+				missed = "run %d %s: godot %s, python %d" % [n + 1, str(q), str(got_seen), q[q.size() - 1]]
 		var got := [Array(v.table.slice(0, KFView.COPIED)), [v.ox, v.oz], v.words]
 		var want := [_ints(r["table"]), _ints(r["corner"]), _ints(r["words"])]
 		n += 1
@@ -281,7 +286,7 @@ func _view() -> bool:
 	print("the view: %d of %d tables as tools/view.py builds them (whose build the game's own view_table_build holds)" % [ok, n])
 	if first != "":
 		print("  first difference: " + first)
-	print("the view: %d of %d of render_walk's tests, a creature's or an effect's, as tools/view.py makes them (whose the game's own loops hold)" % [passed, tests])
+	print("the view: %d of %d of render_walk's tests, a creature's, an object's or an effect's, as tools/view.py makes them (whose the game's own loops hold)" % [passed, tests])
 	if missed != "":
 		print("  first difference: " + missed)
 	return ok == n and passed == tests

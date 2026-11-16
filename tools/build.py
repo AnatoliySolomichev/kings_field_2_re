@@ -164,8 +164,8 @@ def main(quick=False, only_check=False):
         "which cells are seen, against the game's own view_table_build",
         ["view_table_build, against"]))
     steps.append((["tools/view.py", "--walk"],
-        "what render_walk asks of the view, against the game's own creature and effects loops",
-        ["render_walk's creature and effects loops", "first difference"]))
+        "what render_walk asks of the view, against the game's own creature, effects and object loops",
+        ["render_walk's creature and effects loops", "render_walk's object loop", "first difference"]))
     steps.append((["tools/ambient.py", "--check"],
         "the sounds of a place, against the game's own stretch of render_walk",
         ["the zones' sounds, against", "first difference"]))

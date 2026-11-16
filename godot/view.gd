@@ -277,3 +277,16 @@ func effect_seen(x: int, z: int, mode: int, mask: int) -> bool:
 		2:
 			return true
 	return (bits_at(x, z) & mask) != 0
+
+
+# An object of no class of its own is drawn while the view's byte at its
+# place (+0x14) -- or, for +3 & 0xa of 2, the OR of the (2n + 1)^2 cells
+# about it, n its type's +0xc -- has a bit of its +0 (2 placed, 0 hidden);
+# +3 bit 8 is drawn regardless.
+# @orig game:0x800412ac render_walk+0x7c8  status:verified -- tools/view.py object_check, the game's own object loop over every level; the self-test this to it
+func object_seen(x: int, z: int, b0: int, flags3: int, n: int) -> bool:
+	if flags3 & 8:
+		return true
+	var bits := bits_around(x, z, n) if flags3 & 0xA == 2 else bits_at(x, z)
+	return (bits & b0) != 0
+

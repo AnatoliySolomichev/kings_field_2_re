@@ -1084,13 +1084,12 @@ each one is also in its function's marker, as `partial` and what differs:
   -- whose refill reads the effective stat and `weapon_may_cast` the working
   skills too -- sees the new values and the port's the old ones, a frame
   early. What is worn (`_worn`) is in the game's place, after the timers.
-* **The objects are drawn without `render_walk`'s view test.** The
-  creatures, the effects and the flames ask the frame's `view_table` now
-  (`player.gd _see`, `KFView.frame`; FORMATS.md, "What render_walk asks of
-  it"); the objects -- `view_bits_at(+0x14) & +0`, or `view_bits_around` by
-  the type's `+0xc` for `+3 & 0xa` of 2, `+3` bit 8 drawn regardless -- are
-  drawn by a dozen scripts each of its own, and none asks it. The port's
-  table is built every rendered frame, the game's every one of its 15.
+* **The objects ask the view by their first frame's `+0` and `+3`**
+  (`walkNN.json`, `godot/walk.gd`): a record whose arm zeroes `+0` is hidden
+  by its own script, but one whose `+0` comes to be 2 later -- a thing a
+  chest gives, a drop -- is drawn wherever it stands, and the drops and
+  things the level's code makes have no row. The port's table is built
+  every rendered frame, the game's every one of its 15.
 * **A crossing that changes only the textures reloads the level** in the
   port: level 12's slots 143 and 144 (§1).
 * **`actor_start_anim` adds 2** to the animation while `0x80199150` is set for
@@ -1119,9 +1118,8 @@ each one is also in its function's marker, as `partial` and what differs:
   taken -- until `res_upload_spu` sends the last piece, and `request_wait`
   holds the frame while the one request is busy. The level models' banks
   (slots 0x93..0xb2, `sound_banks_keep(2, 0xf1, 0x93, 0x20)` after the
-  object loop) are marked by the zones of class 0x1f (`ambient.gd`) but not
-  by the objects drawn (their type's `+2`, 7..9 on 113 types): the objects
-  do not ask the view yet.
+  object loop) are marked by the zones of class 0x1f (`ambient.gd`) and the
+  objects drawn (their type's `+2`, `walk.gd`).
 * **The "Program Loading" card's rectangle** in `opening.gd` was not checked
   against the primitive `open_main+0x3e4` fills.
 * **A hit with no point on a kind with behaviour 0x16.** Bortecth hands
