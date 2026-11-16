@@ -393,10 +393,17 @@ func _light() -> bool:
 			ok += 1
 		elif first == "":
 			first = "case %d: godot %s, python %s" % [ok + 1, str(got), str(want)]
-	print("the light: %d of %d as tools/lighting.py model_light makes them (whose the game's own draw_model_plain holds) -- the light and colour matrices, the background, the fog" % [ok, d["cases"].size()])
+	var rates: Array = _ints(d.get("rates", []))
+	var rok := 0
+	for fl in rates.size():
+		if KFLight.semi_rate(fl) == int(rates[fl]):
+			rok += 1
+		elif first == "":
+			first = "flags 0x%x: godot rate %d, python %d" % [fl, KFLight.semi_rate(fl), int(rates[fl])]
+	print("the light: %d of %d as tools/lighting.py model_light makes them (whose the game's own draw_model_plain holds) -- the light and colour matrices, the background, the fog; %d of %d draw flags to the walker's rate" % [ok, d["cases"].size(), rok, rates.size()])
 	if first != "":
 		print("  first difference: " + first)
-	return ok == d["cases"].size()
+	return ok == d["cases"].size() and rok == rates.size()
 
 
 # @port check -- a kind of aicheck.json as ai.gd takes one

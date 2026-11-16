@@ -158,6 +158,15 @@ void fragment() {
 const CUT := "ALPHA = c.a;\n\tALPHA_SCISSOR_THRESHOLD = 0.5;"
 const MIXED := "if (c.a < 0.01) { discard; }\n\tALPHA = c.a;"
 
+# A model drawn semi-transparent as a whole (model_prims_semi, light.gd
+# semi_rate): each of its materials again with the GPU's rate as Godot's
+# blend -- 0 half and half, 1 added, 2 taken away, 3 a quarter added --
+# the texture's own transparent colour still left out. Nearly every colour
+# of the creatures' palettes carries STP (12355 of 12383 on level 0's
+# thirteen models), so the whole of one blends, as on the console.
+const RATES := [["blend_mix", 0.5], ["blend_add", 1.0], ["blend_sub", 1.0], ["blend_add", 0.25]]
+var semis := {}                 # [material, rate] -> its semi-transparent twin
+var codes := {}                 # a material -> the shader key it was made with
 var mats: Array[ShaderMaterial] = []
 var every: Array[ShaderMaterial] = []   # all of them, for the F2 switch
 var cued := true
@@ -181,41 +190,88 @@ func _ready() -> void:
 # @orig game:0x80035358 fog_range_set  status:transcribed -- near and far per class, which tools/level3d.py puts in UV2
 # @orig game:0x8003abfc draw_tmd_object+0xf8  status:transcribed -- t per vertex, capped at 0x1f0f, none from near 0x7d00; the game takes one t per face
 func _swap(n: Node, shaders: Dictionary) -> void:
+	_shaders = shaders
 	if n is MeshInstance3D and n.mesh:
 		for i in n.mesh.get_surface_count():
 			var m = n.get_active_material(i)
 			if not (m is BaseMaterial3D) or m.albedo_texture == null:
 				continue
-			if m.resource_name.ends_with("_add"):
-				m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			elif m.resource_name.ends_with("_sub"):
-				m.blend_mode = BaseMaterial3D.BLEND_MODE_SUB
-			var scrolls: bool = PAGE in m.albedo_texture.resource_path
-			var cull: String = "cull_disabled" \
-				if m.cull_mode == BaseMaterial3D.CULL_DISABLED else "cull_back"
-			# By the name tools/level3d.py gives it: an imported blended material
-			# need not come in as TRANSPARENCY_ALPHA, and cut at a half the water's
-			# half-covering texels would all come out solid.
-			var semi: bool = "_semi" in m.resource_name
-			var blend: String = ["blend_mix", "blend_add", "blend_sub", "blend_mul"][m.blend_mode]
-			var key := "%s %s %s" % [cull, blend, semi]
-			if not shaders.has(key):
-				var sh := Shader.new()
-				sh.code = CODE % [cull, blend, DARK_BK, LIGHT_BK.x, LIGHT_BK.y, LIGHT_BK.z,
-					DARK_NEAR, DARK_FAR, LIGHT_FAR,
-					CUE_OFF, CUE_CAP, X0, Y0, Y0 + SIZE,
-					Y0, Y0, SIZE, FAR_COLOUR, MIXED if semi else CUT]
-				shaders[key] = sh
-			var s := ShaderMaterial.new()
-			s.shader = shaders[key]
-			s.set_shader_parameter("page", m.albedo_texture)
-			s.set_shader_parameter("scrolls", scrolls)
-			n.set_surface_override_material(i, s)
-			every.append(s)
-			if scrolls:
-				mats.append(s)
+			n.set_surface_override_material(i, world_of(m))
 	for c in n.get_children():
 		_swap(c, shaders)
+
+
+var _shaders := {}
+var _world := {}                # an imported material -> the world's twin of it
+
+
+# The world's material for one the glTF brought: the depth cue and the
+# scroll's sampling, the GPU's rate as the blend; one each. The creatures a
+# skin made movable (anim.gd) come here from actors.gd, their surfaces being
+# empty when _ready walks the tree.
+# @port engine -- an imported material as the world's shader draws it
+func world_of(m: BaseMaterial3D) -> ShaderMaterial:
+	if _world.has(m):
+		return _world[m]
+	if m.resource_name.ends_with("_add"):
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	elif m.resource_name.ends_with("_sub"):
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_SUB
+	var scrolls: bool = PAGE in m.albedo_texture.resource_path
+	var cull: String = "cull_disabled" \
+		if m.cull_mode == BaseMaterial3D.CULL_DISABLED else "cull_back"
+	# By the name tools/level3d.py gives it: an imported blended material
+	# need not come in as TRANSPARENCY_ALPHA, and cut at a half the water's
+	# half-covering texels would all come out solid.
+	var semi: bool = "_semi" in m.resource_name
+	var blend: String = ["blend_mix", "blend_add", "blend_sub", "blend_mul"][m.blend_mode]
+	var key := "%s %s %s" % [cull, blend, semi]
+	if not _shaders.has(key):
+		var sh := Shader.new()
+		sh.code = CODE % [cull, blend, DARK_BK, LIGHT_BK.x, LIGHT_BK.y, LIGHT_BK.z,
+			DARK_NEAR, DARK_FAR, LIGHT_FAR,
+			CUE_OFF, CUE_CAP, X0, Y0, Y0 + SIZE,
+			Y0, Y0, SIZE, FAR_COLOUR, MIXED if semi else CUT]
+		_shaders[key] = sh
+	var s := ShaderMaterial.new()
+	s.shader = _shaders[key]
+	s.set_shader_parameter("page", m.albedo_texture)
+	s.set_shader_parameter("scrolls", scrolls)
+	s.set_shader_parameter("cued", cued)
+	codes[s] = [cull, scrolls]
+	_world[m] = s
+	every.append(s)
+	if scrolls:
+		mats.append(s)
+	return s
+
+
+var _semi_shaders := {}
+
+
+# The semi-transparent twin of one of the world's materials at a rate.
+# @port engine -- model_prims_semi's rate as one of Godot's blend modes, for the creatures light.gd's semi_rate draws so
+func semi_of(m: ShaderMaterial, rate: int) -> ShaderMaterial:
+	var k := [m, rate]
+	if semis.has(k):
+		return semis[k]
+	var code: Array = codes.get(m, ["cull_disabled", false])
+	var sk := "%s %d" % [code[0], rate]
+	if not _semi_shaders.has(sk):
+		var sh := Shader.new()
+		sh.code = CODE % [code[0], RATES[rate][0], DARK_BK, LIGHT_BK.x, LIGHT_BK.y, LIGHT_BK.z,
+			DARK_NEAR, DARK_FAR, LIGHT_FAR,
+			CUE_OFF, CUE_CAP, X0, Y0, Y0 + SIZE,
+			Y0, Y0, SIZE, FAR_COLOUR,
+			"if (c.a < 0.01) { discard; }\n\tALPHA = %.2f;" % RATES[rate][1]]
+		_semi_shaders[sk] = sh
+	var s := ShaderMaterial.new()
+	s.shader = _semi_shaders[sk]
+	s.set_shader_parameter("page", m.get_shader_parameter("page"))
+	s.set_shader_parameter("scrolls", code[1])
+	semis[k] = s
+	every.append(s)
+	return s
 
 
 # @port check -- F2: the darkening off and on, the port's own switch

@@ -173,6 +173,26 @@ def model_light(look, cls, tint, fade, rot):
     return lm, lcm, [(b << 4) & 0xFFFFFFFF for b in bk], (near & 0xFFFF, far & 0xFFFF)
 
 
+WALKERS = {0x800366A8: "near", 0x80037BEC: "semi", 0x80035CA4: "plain"}
+FORK = 0x8003EEC4                # where the flags in $s6 choose the walker
+CURRENT_DRAW_SLOT = 0x80199170
+
+
+def walker(flags, full=False):
+    """Which of its three primitive walkers draw_model_plain hands a model
+    to by the draw flags (+0x13 of a creature, +2 of an object): bit 0x40
+    the near one (model_prims_flag40) -- unless the primitive buffer has
+    come within 0x7800 of its end (`full`, 0x8003e440), which clears it --
+    else bit 4 model_prims_semi, every primitive semi-transparent at the
+    GPU's rate flags & 3, else model_prims. ("near" | "plain", None) or
+    ("semi", rate)."""
+    if flags & 0x40 and not full:
+        return ("near", None)
+    if flags & 4:
+        return ("semi", flags & 3)
+    return ("plain", None)
+
+
 def _gte_matrix(cpu, first):
     """Nine halfwords out of five GTE control registers from `first`."""
     out = []
@@ -222,14 +242,16 @@ def light_check(out=sys.stdout, per=40, seed=0x6C):
                 fogs.append((c.r[4] & 0xFFFF, c.r[5] & 0xFFFF))
                 return 0
             cpu.hooks[FOG_RANGE_SET] = fog
+
             sp = mipsrun.STACK - 0x400
             stack = [S + 0x20, 0, VIEW_MATRIX, 0x80, 0, tint, fade & 0xFFFF,
-                     rng.choice((0, 5, 7, 4)), 0]
+                     rng.choice((0, 5, 7, 4, 6, 0x40, 0x44, 0x85, 3, rng.randrange(256))), 0]
             for i, v in enumerate(stack):
                 cpu.wr(sp + 0x10 + 4 * i, 4, v & 0xFFFFFFFF)
             cpu.r[29] = sp
             cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7] = floor, 0x80, S, S + 0x10
             cpu.r[31] = mipsrun.RETURN
+            flags = stack[7]
             cpu.pc = DRAW_PLAIN
             steps = 0
             while cpu.pc != LIGHT_SET:
@@ -237,25 +259,37 @@ def light_check(out=sys.stdout, per=40, seed=0x6C):
                 steps += 1
                 if steps > 20000:
                     raise RuntimeError("draw_model_plain ran away")
+            regs = (_gte_matrix(cpu, 8), _gte_matrix(cpu, 16),
+                    [cpu.gc[13 + i] & 0xFFFFFFFF for i in range(3)])
+            while cpu.pc != FORK and cpu.pc != mipsrun.RETURN and steps < 2_000_000:
+                cpu.step()
+                steps += 1
+            walked = [walker(cpu.r[22] & 0xFF)] if cpu.pc == FORK else []
+            slot = struct.unpack_from("<I", ram0, CURRENT_DRAW_SLOT & 0x1FFFFF)[0] & 0x1FFFFF
+            end, at = struct.unpack_from("<II", ram0, slot + 4)
+            full = ((end - 0x7800) & 0xFFFFFFFF) < at
             m = mipsrun.CPU(ram0)
             for i, v in enumerate(angles):
                 m.wr(S + 0x10 + 2 * i, 2, v)
             m.call(MATRIX_FROM_ANGLES, S + 0x10, S + 0x40)
             rot = [_s16(m.rd(S + 0x40 + 2 * i, 2)) for i in range(9)]
             want = model_light(look, cell_class(grid, x, z, floor), tint, fade, rot)
-            got = (_gte_matrix(cpu, 8), _gte_matrix(cpu, 16),
-                   [cpu.gc[13 + i] & 0xFFFFFFFF for i in range(3)], fogs[-1] if fogs else None)
-            same = list(got[:3]) == list(want[:3]) and got[3] == want[3]
+            got = regs + (fogs[-1] if fogs else None,)
+            same = (list(got[:3]) == list(want[:3]) and got[3] == want[3]
+                    and walked[:1] == [walker(flags, full)])
+            tally[walker(flags, full)[0]] = tally.get(walker(flags, full)[0], 0) + 1
             n += 1
             ok += same
             tally["tinted" if tint != NONE else "plain"] += 1
             if not same and first is None:
                 first = (f"{os.path.basename(path)} cls {cell_class(grid, x, z, floor)} tint "
-                         f"{tint:#x} fade {fade:#x}: game {got}, model {want}")
+                         f"{tint:#x} fade {fade:#x} flags {flags:#x}: game {got} {walked[:1]}, "
+                         f"model {want} {walker(flags, full)}")
     print(f"  the light a model is drawn with, against the game's own draw_model_plain over "
           f"every snapshot: {ok} of {n} runs -- the light and colour matrices and the "
-          f"background in the GTE and the fog's near and far; {tally['tinted']} with a "
-          f"second class, {tally['plain']} without", file=out)
+          f"background in the GTE, the fog's near and far, and the walker it is drawn by "
+          f"with its rate; {tally['tinted']} with a second class; "
+          f"{tally.get('semi', 0)} semi-transparent, {tally.get('near', 0)} near", file=out)
     if first:
         print(f"  first difference: {first}", file=out)
     return ok == n
@@ -289,8 +323,10 @@ def export(out_dir, n=200, seed=0x6D):
                       "light": lm, "colour": lcm, "bk": bk, "fog": list(nf)})
     path = os.path.join(out_dir, "lightcheck.json")
     with open(path, "w") as f:
+        rates = [walker(f)[1] if walker(f)[0] == "semi" else -1 for f in range(256)]
         json.dump({"_note": "tools/lighting.py model_light, which the game's own "
-                            "draw_model_plain holds (light_check)", "cases": cases},
+                            "draw_model_plain holds (light_check)", "cases": cases,
+                   "rates": rates},
                   f, separators=(",", ":"))
     return path
 

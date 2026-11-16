@@ -9732,7 +9732,24 @@ each shown creature's meshes the frame's light as instance parameters, and
 `scroll.gd`'s shader lights each face by its normal as `tools/level3d.py
 shade` does -- so a creature is lit by the cell it is in, flashes when it is
 hit and fades when the game fades it. `coll00.json` carries `tile_look` and
-each cell's two classes. Not yet: the semi-transparency `+0x13` asks for.
+each cell's two classes.
+
+**The draw flags** (`+0x13` of a creature, `+2` of an object, bit 0x80
+masked off) choose `draw_model_plain`'s primitive walker at `0x8003eec4`:
+bit 0x40 the near one (`model_prims_flag40`) -- cleared at `0x8003e440`
+while the primitive buffer is within 0x7800 of its end -- else bit 4
+`model_prims_semi`, which turns every primitive semi-transparent (codes 0x26
+and 0x2e) and puts `flags & 3` in its page's rate (`tpage & 0xff9f | rate <<
+5`): 0 half and half, 1 added, 2 taken away, 3 a quarter added; else
+`model_prims`. Only a texel whose colour has STP blends -- and nearly every
+colour of the creatures' palettes has it, 12355 of 12383 on level 0's
+thirteen models -- so a creature drawn so blends whole: a death's fading
+(`+0x13` 5 and the class 0x32, added), 0x1f's melting, the 0x85 creature
+coming in. Checked with the light (`--light`): the flags the game's own fork
+reads in `$s6`, 475 of the 840 runs semi-transparent and 115 near. **In the
+port** `light.gd semi_rate` is the fork (the self-test, all 256 flags) and
+`actors.gd` puts each of a creature's materials' semi-transparent twins
+(`scroll.gd semi_of`) in while it asks for one.
 
 ### A creature's animation
 

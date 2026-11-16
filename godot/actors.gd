@@ -1097,8 +1097,10 @@ var lit := {}                   # slot -> its meshes, and the light they were la
 # draw_model_plain (0x80040c94) -- its floor (+3), place, the second class
 # and how far (+0x14, +0x16) and its angles +0x40, +0x42 + 0x800, +0x44, or
 # none for flag 0x20 -- through KFLight.model_light, into its meshes'
-# instance parameters, which scroll.gd's shader lights each face by. One
-# that never woke through actor_wake has its light (0x3e or 0x37, 0x800).
+# instance parameters, which scroll.gd's shader lights each face by; and,
+# while its +0x13 asks for it (light.gd semi_rate), its materials' semi-
+# transparent twins at the GPU's rate. One that never woke through
+# actor_wake has its light (0x3e or 0x37, 0x800).
 # @orig game:0x80040cbc render_walk+0x1d8  status:transcribed -- the floor, the second class, how far and the angles into draw_model_plain; the light is KFLight's, verified
 func _light(k: int) -> void:
 	var a: Dictionary = actors[k]
@@ -1120,8 +1122,49 @@ func _light(k: int) -> void:
 		if nd is MeshInstance3D:
 			meshes.append(nd)
 		meshes.append_array(nd.find_children("*", "MeshInstance3D", true, false))
-		have = [meshes, null]
+		var base := []
+		var scroll0 := get_node_or_null("../Scroll")
+		var sk: Dictionary = skins.get(k, {})
+		if not sk.is_empty():
+			# a skin (anim.gd) makes its surfaces again each frame, which drops
+			# a node's overrides; its own list of materials is what it puts back
+			for part in sk["parts"]:
+				for si in (part["surfaces"] as Array).size():
+					var sf: Dictionary = part["surfaces"][si]
+					var cur = sf["material"]
+					if cur is BaseMaterial3D and scroll0 != null and scroll0.has_method("world_of") \
+							and (cur as BaseMaterial3D).albedo_texture != null:
+						cur = scroll0.call("world_of", cur)
+						sf["material"] = cur
+						var own: ArrayMesh = part["mesh"]
+						if si < own.get_surface_count():
+							own.surface_set_material(si, cur)
+					base.append([part, si, cur])
+		else:
+			for m in meshes:
+				var mi := m as MeshInstance3D
+				for i in (mi.mesh.get_surface_count() if mi.mesh else 0):
+					base.append([mi, i, mi.get_active_material(i)])
+		if base.is_empty():
+			return
+		have = [meshes, null, base, -1]
 		lit[k] = have
+	var rate := KFLight.semi_rate(int(a.get("b13", 0)) & 0x7F)
+	if rate != int(have[3]):
+		have[3] = rate
+		var scroll := get_node_or_null("../Scroll")
+		for b in have[2]:
+			var bm = b[2]
+			if bm is ShaderMaterial and rate >= 0 and scroll != null and scroll.has_method("semi_of"):
+				bm = scroll.call("semi_of", bm, rate)
+			if b[0] is MeshInstance3D:
+				(b[0] as MeshInstance3D).set_surface_override_material(int(b[1]), bm)
+			else:
+				var part: Dictionary = b[0]
+				part["surfaces"][int(b[1])]["material"] = bm
+				var own: ArrayMesh = part["mesh"]
+				if int(b[1]) < own.get_surface_count():
+					own.surface_set_material(int(b[1]), bm)
 	if str(have[1]) == str(key):
 		return
 	have[1] = key

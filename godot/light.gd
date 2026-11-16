@@ -110,3 +110,19 @@ static func model_light(look: PackedByteArray, cls: int, tint: int, fade: int, r
 	var bk16 := [(int(bk[0]) << 4) & 0xFFFFFFFF, (int(bk[1]) << 4) & 0xFFFFFFFF,
 		(int(bk[2]) << 4) & 0xFFFFFFFF]
 	return [lm, lcm, bk16, [near & 0xFFFF, far & 0xFFFF]]
+
+
+# Which walker draw_model_plain draws a model by, by its draw flags (a
+# creature's +0x13): bit 0x40 the near one, else bit 4 every primitive
+# semi-transparent at the GPU's rate flags & 3 -- 0 half and half, 1 added,
+# 2 taken away, 3 a quarter added -- else the plain one. The rate, or -1
+# for an opaque draw; the near walker's clearing by a full primitive buffer
+# is the GPU's, which the port has not.
+# @orig game:0x8003eec4 draw_model_plain+0xb78  status:verified -- tools/lighting.py walker, which the game's own fork holds (light_check, every snapshot)
+static func semi_rate(flags: int) -> int:
+	if flags & 0x40:
+		return -1
+	if flags & 4:
+		return flags & 3
+	return -1
+
