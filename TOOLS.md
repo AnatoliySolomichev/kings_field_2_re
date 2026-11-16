@@ -1576,6 +1576,22 @@ python3 tools/banks.py --check      the model against the game's own, every snap
 python3 tools/banks.py --export [D] bankcheck.json for the self-test
 ```
 
+### The sounds of a place (`tools/ambient.py`)
+
+The class-`0x1f` zones `render_walk` sounds (FORMATS.md, "The sounds of a
+place"): `zone` in Python. `--check` runs the game's own stretch
+(`0x800410a8`) by `tools/mipsrun.py` over every level's 61 zones as
+`load_object_placement` leaves them, the player and the clock at random,
+and holds the model to it: 1464 of 1464. `--export` (and `tools/level3d.py`)
+writes `ambientNN.json` -- the zones the port reads -- and
+`ambientcheck.json` for the self-test (`the zones' sounds:`).
+
+```
+python3 tools/ambient.py              each level's zones
+python3 tools/ambient.py --check      the model against the game's own, every level
+python3 tools/ambient.py --export D N ambientNN.json and ambientcheck.json
+```
+
 ### Watching the two side by side
 
 **`./emu/side.sh`** is the whole of it: the emulator under `bp29.lua`, so the

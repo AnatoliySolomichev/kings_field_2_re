@@ -338,6 +338,36 @@ func _banks() -> bool:
 		print("  first difference: " + first)
 	return ok == n
 
+# The sounds of a place: ambient.gd's zone against tools/ambient.py's (which
+# the game's own stretch of render_walk holds) -- the clock, the bank's mark
+# and the sound with its loudness.
+# @port check -- KFAmbient.zone against ambientcheck.json
+func _ambient() -> bool:
+	var f := FileAccess.open("res://ambientcheck.json", FileAccess.READ)
+	if f == null:
+		print("the zones' sounds: no ambientcheck.json")
+		return true
+	var d = JSON.parse_string(f.get_as_text())
+	var ok := 0
+	var first := ""
+	for c in d["cases"]:
+		var z := {}
+		for key in c["zone"]:
+			z[key] = int(c["zone"][key])
+		var p: Array = _ints(c["player"])
+		var got := KFAmbient.zone(z, Vector3i(p[0], p[1], p[2]), int(c["vblank"]), int(c["slot"]))
+		var want := [int(c["mark"]), _ints(c["sound"])]
+		if str(got) == str(want) and int(z["clock"]) == int(c["clock"]):
+			ok += 1
+		elif first == "":
+			first = "case %d: godot %s clock %d, python %s clock %d" % [ok + 1, str(got),
+				int(z["clock"]), str(want), int(c["clock"])]
+	print("the zones' sounds: %d of %d as tools/ambient.py zone makes them (whose the game's own render_walk holds) -- the clock, the bank's mark, the sound and its loudness" % [ok, d["cases"].size()])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == d["cases"].size()
+
+
 # @port check -- a kind of aicheck.json as ai.gd takes one
 func _ai_kind(kd: Dictionary) -> Dictionary:
 	var recs := []
@@ -685,6 +715,9 @@ func _init() -> void:
 		quit(1)
 		return
 	if not _banks():
+		quit(1)
+		return
+	if not _ambient():
 		quit(1)
 		return
 	if not _levels():

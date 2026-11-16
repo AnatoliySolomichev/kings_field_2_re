@@ -166,6 +166,9 @@ def main(quick=False, only_check=False):
     steps.append((["tools/view.py", "--walk"],
         "what render_walk asks of the view, against the game's own creature and effects loops",
         ["render_walk's creature and effects loops", "first difference"]))
+    steps.append((["tools/ambient.py", "--check"],
+        "the sounds of a place, against the game's own stretch of render_walk",
+        ["the zones' sounds, against", "first difference"]))
     steps.append((["tools/banks.py", "--check"],
         "the creatures' sound banks, against the game's own sound_banks_keep",
         ["sound_banks_keep, against", "first difference"]))

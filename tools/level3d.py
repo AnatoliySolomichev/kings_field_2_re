@@ -1549,6 +1549,7 @@ SCENE = """[gd_scene load_steps={load_steps} format=3]
 [ext_resource type="Script" path="res://crossing.gd" id="31"]
 [ext_resource type="PackedScene" path="res://props{lv:02d}.gltf" id="32"]
 [ext_resource type="Script" path="res://props.gd" id="33"]
+[ext_resource type="Script" path="res://ambient.gd" id="34"]
 {gallery_res}
 
 [sub_resource type="Environment" id="Env"]
@@ -1618,6 +1619,9 @@ script = ExtResource("17")
 
 [node name="Sky" type="Node3D" parent="."]
 script = ExtResource("19")
+
+[node name="Ambient" type="Node" parent="."]
+script = ExtResource("34")
 
 [node name="Ghost" type="Node3D" parent="."]
 script = ExtResource("5")
@@ -1820,7 +1824,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                        f'instance=ExtResource("{100 + i}")]'
                        for i in range(len(pieces)))
     scene = SCENE.format(lv=lv, px=px, py=py, pz=pz, gallery_res=res,
-                         gallery_nodes=nodes, load_steps=26 + len(pieces))
+                         gallery_nodes=nodes, load_steps=27 + len(pieces))
     # world.tscn is the level built last, which the project is named for;
     # worldNN.tscn stays for each level built, for a crossing to load
     open(f"{out}/world.tscn", "w").write(scene)
@@ -1842,7 +1846,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  "teleports.gd", "levers.gd", "traps.gd", "warps.gd", "props.gd", "view.gd",
                  # the sound: until 2026-11-16 these four were left to whatever
                  # copy the project already had, and a new audio.gd never reached it
-                 "audio.gd", "sound.gd", "libsnd.gd", "spu.gd"):
+                 "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening
@@ -2032,6 +2036,11 @@ def project(lv, out="out/godot", start=(57, 4)):
     except Exception as e:                       # no bank cases
         print(f"sound bank cases skipped: {e}")
     try:
+        import ambient
+        ambient.export(out, lv)
+    except Exception as e:                       # no zones
+        print(f"the zones' sounds skipped: {e}")
+    try:
         import modelbank
         modelbank.export(out)
     except Exception as e:                       # no disc, no bank
@@ -2187,7 +2196,7 @@ def verify(out="out/godot"):
                             "fences:",
                             "creature run:",
                             "levels:", "use_item:", "warp_to:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "barrels:", "fountains:", "the ending:", "angles:",
-                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "the view:", "sound banks:", "FAIL", "  first",
+                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "the view:", "sound banks:", "the zones' sounds:", "FAIL", "  first",
                             "  level case", "  angle (", "  script level",
                             "  hit ")):
             print("   " + line.strip())

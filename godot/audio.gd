@@ -57,6 +57,7 @@ var chunk_of := {}                    # slot -> the chunk its bank is in (sound_
 var chunk_status := []                # the chunks' +4: 0 free, 1 wanted, 2 let go, 3 on its way
 var calls := []                       # the reads and closes the pools asked, while dry
 var dry := false                      # the self-test's: no pair read
+var blanks := 0                       # vblank_count (0x801c12e8): the vertical blanks so far
 var rand_next := 1
 var _later: Array = []                # calls held for the vertical blanks a VSync waits
 var _clock := 0.0
@@ -388,8 +389,9 @@ func _process(dt: float) -> void:
 		_blank()
 
 
-# @port engine -- one vertical blank: the chip, libsnd's tick, the waits
+# @port engine -- one vertical blank: vblank_count (0x8001a438's), the chip, libsnd's tick, the waits
 func _blank() -> void:
+	blanks = (blanks + 1) & 0xFFFFFFFF
 	spu.vblank()
 	lib.spu.clear()
 	lib.tick(spu.envx())

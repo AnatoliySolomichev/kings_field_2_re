@@ -7079,6 +7079,47 @@ The read is at once (`load_pair` at the chunk's address) where the game's
 takes frames, its chunk 3 till the last piece; the level models' marks are
 not made (BACKLOG.md).
 
+### The sounds of a place: the class-`0x1f` zones
+
+An object of class `0x1f` is no model: `render_walk`'s object loop
+(`0x800410a8`) asks `player_in_rect` of its cell and `+0x38` by `+0x39`
+cells, and while the player is in it
+
+```
+the bank        the slot of sound record 0x1f0 + +0x3a, if 0x93..0xb2,
+                marked for sound_banks_keep(2, 0xf1, 0x93, 0x20) after the
+                object loop -- the level models' pool, chunks 6 and 7
+the clock       +0x40 against vblank_count as render_walk read it: not yet
+                come, nothing more; come, +0x40 = vblank + 6 * +0x3e, and
+the loudness    d, the lesser of the player's distances in from the
+                rectangle's sides along x and along z (its centre the corner
+                plus +0x38 << 10, +0x39 << 10); within +0x3c << 11 of a
+                side +0x3b * d / (+0x3c << 11) -- nothing for a +0x3c of 0 --
+                else +0x3b; less +0x3b * |the player's y - +0x18| >> 13 for
+                +0x3d bit 0; sound_play_2d(0x1f0 + +0x3a, it) from 0x14 up
+```
+
+and while the player is outside, `+0x40 = vblank + 6 * +0x3e`: a zone sounds
+the moment it is entered and then every `+0x3e` tenths of a second, the
+louder the further in. Sixteen levels have them -- 0 to 17 but 12 and 15,
+one to thirteen each -- with sounds 0x1f0 to 0x1f5, whose banks are in
+slots 0x93, 0x94, 0x96, 0x97 and 0x98 (pairs 241, 242, 244, 245, 246): the
+water and the wind of a place. The marks for the same pool come from the
+objects drawn too, by their type's `+2` (7, 8 or 9 on 113 types; `0xff` the
+rest).
+
+**Checked** (`tools/ambient.py --check`): the game's own stretch run by
+`tools/mipsrun.py` over every level's own zones as `load_object_placement`
+leaves them -- 61 -- the player in and about each, the clock at random:
+**1464 of 1464** runs, the mark, the sound asked with its loudness, the clock and all
+of RAM but the stack; a model that keeps the clock while outside fails 60 of
+122, one that plays at full loudness 16 of 122. **In the port**
+(`godot/ambient.gd`, the scene's `Ambient`): every zone in slot order at
+the game's 15 frames, the sound through `sound_play_2d`, then
+`keep_banks(marks, 0xf1, 0x93, 0x20)`; `audio.gd` counts the blanks. The
+self-test holds `zone` to the model, 300 of 300. The objects' marks are not
+made: the objects do not ask the view yet.
+
 ### The sounds played: `sound_play` and its callers
 
 Every sound the game makes goes through **`sound_play(sound, left, right,

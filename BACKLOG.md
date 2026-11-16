@@ -1119,7 +1119,9 @@ each one is also in its function's marker, as `partial` and what differs:
   taken -- until `res_upload_spu` sends the last piece, and `request_wait`
   holds the frame while the one request is busy. The level models' banks
   (slots 0x93..0xb2, `sound_banks_keep(2, 0xf1, 0x93, 0x20)` after the
-  object loop) are not marked: the objects do not ask the view yet.
+  object loop) are marked by the zones of class 0x1f (`ambient.gd`) but not
+  by the objects drawn (their type's `+2`, 7..9 on 113 types): the objects
+  do not ask the view yet.
 * **The "Program Loading" card's rectangle** in `opening.gd` was not checked
   against the primitive `open_main+0x3e4` fills.
 * **A hit with no point on a kind with behaviour 0x16.** Bortecth hands
