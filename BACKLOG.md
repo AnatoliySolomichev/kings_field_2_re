@@ -1105,10 +1105,10 @@ each one is also in its function's marker, as `partial` and what differs:
   0x63). Opcode 0x85, levels 25's and 27's entry 17, is in. The arms
   no record holds (9, 0xa, 0xb, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17, 0x1b..0x1e,
   0x84) are not ported; `actor_behaviour`'s arms for them are.
-* **A flier's pitch is kept, not drawn**: `render_walk` turns a creature by
-  +0x40, +0x42 + 0x800 and +0x44; `actors.gd _draw_basis` by the yaw alone.
-  `collide_at_cell` at a flier's home goes through `KFCollision.at_cell`,
-  which takes no radius or height.
+* **`collide_at_cell` at a flier's home** goes through `KFCollision.at_cell`,
+  which takes no radius or height. (Its pitch is drawn now: `_draw_basis`
+  by +0x40, +0x42 + 0x800 and +0x44, FORMATS.md "The turn it is drawn
+  with".)
 * **The tint is kept, not drawn.** A flinch, a death, the flash of flag
   0x200000 and 0x1f's fading write the blend +0x14, +0x13's low bits and
   +0x16 (`ai.gd` b14, b13, fade), which `render_walk` hands the drawing;

@@ -17,6 +17,8 @@ extends SceneTree
 # @port-file check -- the self-test; it runs the port's copies, it is not one
 # @exe game
 
+const LOOT_GD := preload("res://loot.gd")   # game_basis, against the game's matrix_from_angles
+
 var coll: KFCollision
 
 
@@ -1644,7 +1646,9 @@ func _lifts() -> bool:
 # (tools/routines.py), against the port's copies one call at a time: the sine
 # and cosine, the bearings, the square roots, the range tests, facing_test,
 # approach, fixed_madd, player_in_rect and the creatures' lob, lob_solve --
-# its answer, and the frames and the pitch it wrote when it threw.
+# its answer, and the frames and the pitch it wrote when it threw -- and
+# matrix_from_angles, the turn every model is drawn by, against loot.gd's
+# game_basis within 0.002.
 func _routines() -> bool:
 	if not FileAccess.file_exists("res://routinecheck.json"):
 		print("routines: no cases to check against")
@@ -1702,6 +1706,14 @@ func _routines() -> bool:
 					got = 1 if KFObjects.player_in_rect(c[0], c[2], c[3], c[4], c[5], c[6],
 						c[1], c[7]) else 0
 					want = 1 if want != 0 else 0
+				"matrix_from_angles":
+					var b: Basis = LOOT_GD.game_basis(c[0], c[1], c[2])
+					var f := [1.0, -1.0, -1.0]
+					var worst := 0.0
+					for i in 3:
+						for j in 3:
+							worst = maxf(worst, absf(b[j][i] - f[i] * f[j] * float(c[3 + 3 * i + j]) / 4096.0))
+					got = 1 if worst < 0.002 else 0
 				_:
 					continue
 			n += 1

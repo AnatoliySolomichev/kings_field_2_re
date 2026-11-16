@@ -59,6 +59,7 @@ var player: Node3D
 var coll: KFCollision          # for the game's square root
 var ai: KFCreatureAI           # what an awake creature does (ai.gd)
 var kinds := {}                # kind -> its fields and behaviours, aiNN.json
+const LOOT := preload("res://loot.gd")   # game_basis, the game's turn in Godot's axes
 var skins := {}                # slot -> its animated mesh (KFAnim), see _skin
 
 
@@ -404,12 +405,14 @@ func vertex_offset(a: Dictionary, vertex: int) -> Array:
 
 
 # How render_walk (0x80040c94) turns a creature to draw it: its angles +0x40,
-# +0x42 + 0x800, +0x44 into draw_model_plain, which builds Ry Rx Rz with the
-# game's own rot_matrix_y (cos, -sin / sin, cos) at 0x800166f4 -- so a model's
-# front is its -z, and the half turn faces it the way it walks. Flip Y and Z
-# into Godot's axes and that is a turn of yaw + 0x800 about up. A kind with
-# flag 0x20 (+0x28) is drawn with no turn at all (0x80040c34).
-# @orig game:0x80040c94 render_walk+0x1b0  status:transcribed -- a label inside render_walk
+# +0x42 + 0x800, +0x44 into draw_model_plain, which builds the matrix with
+# matrix_from_angles (0x800166f4, Ry Rx Rz, the game's own rot_matrix_y) as
+# an object's -- so a model's front is its -z, the half turn faces it the way
+# it walks, and +0x40 tips it up or down: a flier's pitch (ai.gd's "pitch").
+# +0x44 is actor_spawn's 0 (0x8004b880), which nothing in the creature code
+# writes again. A kind with flag 0x20 (+0x28) is drawn with no turn at all
+# (0x80040c34).
+# @orig game:0x80040c94 render_walk+0x1b0  status:transcribed -- the three angles into draw_model_plain; the matrix is loot.gd game_basis, matrix_from_angles in Godot's axes
 func _draw_basis(a: Dictionary) -> Basis:
 	# the kind's +0x32, at the actor's +0x48..+0x4c: draw_model_plain's
 	# ScaleMatrix -- 0x1400 for level 0's commonest monsters, a quarter larger;
@@ -422,7 +425,7 @@ func _draw_basis(a: Dictionary) -> Basis:
 		sc = Vector3(float(t[0]), float(t[1]), float(t[2])) / 4096.0
 	if int(a.get("eflags", 0)) & 0x20:
 		return Basis().scaled_local(sc)
-	return Basis(Vector3.UP, float((int(a["ry"]) + 0x800) & 0xFFF) * TAU / 4096.0) \
+	return LOOT.game_basis(int(a.get("pitch", 0)) & 0xFFF, (int(a["ry"]) + 0x800) & 0xFFF, 0) \
 		.scaled_local(sc)
 
 

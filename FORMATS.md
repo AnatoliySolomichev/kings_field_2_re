@@ -9588,6 +9588,17 @@ so the port draws a creature at yaw + 0x800; it had left the half turn out and
 every creature walked and struck backwards. A kind with flag 0x20 (+0x28) is
 drawn with no turn (`0x80040c34`).
 
+The other two angles: **+0x40 is the pitch** a flier tips by as it climbs
+and dives (`sub_8004ed50`'s approach toward its target's, `godot/ai.gd`
+"pitch"), and **+0x44** is `actor_spawn`'s 0 (`0x8004b880`) -- no store of
+the creature code's writes it again. The port draws a creature by all three
+now, through `loot.gd game_basis`, the same `matrix_from_angles` an object
+is drawn by -- held to the game's own: **300 of 300** calls of
+`0x800166f4` over random angles and the quarter turns, within 0.002 of its
+fixed point (`tools/routines.py`, the self-test's `routines:`); the sine
+table's own error is under 0.001, and a sign or an order wrong is out by a
+whole one.
+
 ### A creature's animation
 
 `tools/anim.py`, and `godot/anim.gd` for the port. The creatures have no

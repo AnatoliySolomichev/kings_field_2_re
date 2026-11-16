@@ -2986,8 +2986,10 @@ func _draw() -> void:
 
 
 # The game's turn (0x800166f4: Ry . Rx . Rz) in Godot's axes, x kept and y
-# and z flipped: F M F with F = diag(1, -1, -1).
-# @port helper -- the matrix tools/level3d.py's _rot3 and quaternion make, at run time
+# and z flipped: F M F with F = diag(1, -1, -1) -- what tools/level3d.py's
+# _rot3 and quaternion make, at run time; the objects, the effects and the
+# creatures are drawn by it.
+# @orig game:0x800166f4 matrix_from_angles  status:verified 300/300 -- tools/routines.py, the game's own over random angles and the quarter turns, within 0.002 of its fixed point (this is float); the self-test
 static func game_basis(rx: int, ry: int, rz: int) -> Basis:
 	var k := TAU / 4096.0
 	var cx := cos(rx * k)

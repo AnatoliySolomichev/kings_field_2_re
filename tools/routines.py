@@ -15,7 +15,9 @@ port's functions one call at a time.
 
 What takes a pointer is given one: the position or the angles are written to
 a scratch area of RAM first. `player_in_rect` reads the player's position from
-`player_pos`, so that is written too.
+`player_pos`, so that is written too. `matrix_from_angles` answers nine
+halfwords, the matrix every model is drawn by, which the port's float
+`game_basis` is held to within 0.002.
 """
 import json
 import os
@@ -37,6 +39,7 @@ IN_RANGE, IN_ORIENTED_RECT, IN_RANGE_3D = 0x80016EC8, 0x80016D3C, 0x80016FB4
 FACING_TEST, APPROACH, FIXED_MADD = 0x80016A2C, 0x80015FDC, 0x80017158
 PLAYER_IN_RECT = 0x80046884
 LOB_SOLVE, GAME_SQRT12 = 0x80017210, 0x8007458C
+MATRIX_FROM_ANGLES = 0x800166F4
 
 
 def s32(v):
@@ -173,6 +176,22 @@ def cases(n=300, snap=SNAP):
         _pos(cpu, PLAYER_POS, p)
         rows.append([*p, cx, cz, w, h, y, call(PLAYER_IN_RECT, cx, cz, w, h, y)])
     out["player_in_rect"] = rows
+
+    # the turn every model is drawn by: (angles, out), the nine halfwords of
+    # the matrix it builds -- the port's game_basis is float, so the self-test
+    # takes it within 0.002 of the game's fixed point (the sine table's own
+    # error is under 0.001; a sign or an order wrong is out by a whole one)
+    rows = []
+    for k in range(n):
+        ang = [rng.randrange(-0x2000, 0x2000) for _ in range(3)]
+        if k < 12:
+            ang = [(0x400 * (k % 4)) if i == k // 4 else 0 for i in range(3)]
+        for i, v in enumerate(ang):
+            cpu.wr(SCRATCH + 2 * i, 2, v & 0xFFFF)
+        cpu.call(MATRIX_FROM_ANGLES, SCRATCH, SCRATCH + 0x10)
+        m = [cpu.rd(SCRATCH + 0x10 + 2 * i, 2) for i in range(9)]
+        rows.append(ang + [v - 0x10000 if v & 0x8000 else v for v in m] + [1])
+    out["matrix_from_angles"] = rows
     return out
 
 
