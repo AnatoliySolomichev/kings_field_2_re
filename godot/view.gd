@@ -9,7 +9,10 @@ extends RefCounted
 # The table is 25 by 25 bytes about the eye's cell: 0x1e near and in the view
 # cone, 0x1a in the cone within zone_view_byte, 8 within 16 cells, 0 else,
 # and the runs beyond the cells with no upper tile (+5 0xfd..0xff) cleared.
-# What reads it ANDs a record's +0 (2 for a placed thing) or a creature's +3.
+# What reads it ANDs a record's +0 (2 for a placed thing) or a creature's +3:
+# creature_seen and effect_seen below are render_walk's tests, which
+# actors.gd, effects.gd and props.gd ask of the frame's table (player.gd's
+# _see builds it once a frame).
 #
 # The port reads the grid by its cells: the game's shades read RAM beyond
 # the grid's rows near the edges -- the neighbouring row through a column
@@ -213,7 +216,7 @@ static func _run(out: PackedByteArray, p: int, ang: int, k: int, forward: bool) 
 
 
 # The byte of the cell (x, z) is in, 0 outside the window.
-# @orig game:0x80040694 view_bits_at  status:transcribed
+# @orig game:0x80040694 view_bits_at  status:verified -- through tools/view.py bits_at, which the game's own render_walk loops hold (walk_check); the self-test this to it
 func bits_at(x: int, z: int) -> int:
 	var c := (x >> 11) - ox
 	var r := (z >> 11) - oz
@@ -223,7 +226,7 @@ func bits_at(x: int, z: int) -> int:
 
 
 # The OR of the (2n + 1)^2 cells about the one (x, z) is in.
-# @orig game:0x80040708 view_bits_around  status:transcribed
+# @orig game:0x80040708 view_bits_around  status:verified -- through tools/view.py bits_around, the same
 func bits_around(x: int, z: int, n: int) -> int:
 	if table.size() != CELLS:
 		return 0
@@ -237,3 +240,40 @@ func bits_around(x: int, z: int, n: int) -> int:
 			if c >= 0 and c < W:
 				v |= table[r * W + c]
 	return v & 0xFF
+
+
+# What render_walk asks of the table before it draws (tools/view.py
+# creature_seen and effect_seen, which the game's own creature and effects
+# loops hold). The frame's table is player.gd's, built once a frame from the
+# view's pose; null where there is none (no collision), and then everything
+# is drawn, as before.
+static var frame: KFView = null
+
+const SEEN_AROUND := 0x80000     # a creature's +0x28: the 7 by 7 cells about it
+const SEEN_ANY := 0x2000         # and 0x10 with its +3: any cell in the cone
+
+
+# A creature whose +9 is 1 is drawn while the view's byte at its place has a
+# bit of its +3 -- the floor it stands on, 2 or 1: the table's 0x1e and 0x1a
+# have the first and none has the second -- or of 0x10 too while its +0x28
+# has 0x2000; with 0x80000 the OR of the 7 by 7 cells about it, against +3
+# alone (the game reads it again there, without the 0x10).
+# @orig game:0x80040bac render_walk+0xc8  status:verified 280/280 -- tools/view.py walk_check, the game's own creature loop over every level; the self-test this to it
+# @orig game:0x80040d80 render_walk+0x29c  status:verified -- the 0x80000 branch, view_bits_around(3) against +3
+func creature_seen(x: int, z: int, floor_bits: int, flags: int) -> bool:
+	if flags & SEEN_AROUND:
+		return (bits_around(x, z, 3) & floor_bits) != 0
+	var want := floor_bits | (0x10 if flags & SEEN_ANY else 0)
+	return (bits_at(x, z) & want) != 0
+
+
+# An effect slot: +8 & 3 of 0 is not drawn, 2 drawn wherever it is, 1 or 3
+# while the view's byte at its +0x18 has a bit of its +0xa.
+# @orig game:0x8004167c render_walk+0xb98  status:verified 280/280 -- tools/view.py walk_check, the game's own effects loop over every level; the self-test this to it
+func effect_seen(x: int, z: int, mode: int, mask: int) -> bool:
+	match mode & 3:
+		0:
+			return false
+		2:
+			return true
+	return (bits_at(x, z) & mask) != 0

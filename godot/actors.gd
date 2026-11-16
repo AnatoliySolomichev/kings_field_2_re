@@ -161,6 +161,7 @@ func _process(dt: float) -> void:
 			_pass(int(player.get("gx")), int(player.get("gz")))
 	if changes != shown:
 		refresh()
+	_cull()
 
 
 # @port check -- F10 kills the nearest awake creature, the level's entry 19 first, as a death in play
@@ -318,7 +319,7 @@ func _place(k: int) -> void:
 	if flat:
 		nd.visible = false
 		return
-	nd.visible = show_all or (a["st"] == ACTIVE and a["cat"] != FREE)   # refresh's rule
+	nd.visible = _shown(a)
 	nd.basis = _draw_basis(a)
 	_animate(k)
 
@@ -1014,12 +1015,39 @@ func _nearest(px: int, pz: int, r: int) -> int:
 	return best
 
 
-# @orig game:0x80040b9c render_walk+0xb8  status:transcribed -- a creature is drawn while its +9 is 1; show_all is the port's
+# render_walk's first loop: a creature is drawn while its +9 is 1 and the
+# frame's view_table agrees -- the byte at its place against its floor (+3),
+# view.gd's creature_seen -- so one beyond the view's reach, behind a wall
+# the shade clears, or standing on a floor the table never names is not.
+# show_all is the port's.
+# @orig game:0x80040b9c render_walk+0xb8  status:transcribed -- +9 is 1, then the view's test (KFView.creature_seen, verified); show_all is the port's
+func _shown(a: Dictionary) -> bool:
+	if show_all:
+		return true
+	if a["st"] != ACTIVE or a["cat"] == FREE:
+		return false
+	var v := KFView.frame
+	return v == null or v.creature_seen(int(a["px"]), int(a["pz"]), int(a.get("floor", 2)),
+		int(a.get("eflags", 0)))
+
+
+# render_walk asks the view every frame the game draws; the port's eye turns
+# every rendered frame, between the creatures' own.
+# @port engine -- each creature's node shown or not by _shown, every rendered frame
+func _cull() -> void:
+	for k in nodes:
+		var a = actors[k]
+		if a == null or (a.has("scale3") and (a["scale3"] as Array).has(0)):
+			continue
+		(nodes[k] as Node3D).visible = _shown(a)
+
+
+# @port engine -- each creature's node shown by _shown and turned by _draw_basis
 func refresh() -> void:
 	for k in nodes:
 		var a: Dictionary = actors[k]
 		var n: Node3D = nodes[k]
-		n.visible = show_all or (a["st"] == ACTIVE and a["cat"] != FREE)
+		n.visible = _shown(a)
 		if a.has("scale3") and (a["scale3"] as Array).has(0):
 			n.visible = false       # a scale of 0 draws nothing (opcode 0x1a in its chest)
 			continue

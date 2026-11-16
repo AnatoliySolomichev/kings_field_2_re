@@ -21,10 +21,10 @@ extends Node3D
 # the depth cue, so a flame shows at full strength however far and however
 # dark. tools/level3d.py bakes the models so (props.gltf).
 #
-# What is not here: the view test (the port has no view_table; the walls hide
-# what they hide by depth, and a flame the game would leave out past its 25 by
-# 25 cells is drawn), and the lit path (id bit 0x8000: an identity matrix,
-# class 0x3c, rate 3) -- none on the disc is lit.
+# The view test is the frame's view_table (view.gd, KFView.frame), so a flame
+# behind a wall the shade clears, or past the view's reach, is not drawn.
+# What is not here: the lit path (id bit 0x8000: an identity matrix, class
+# 0x3c, rate 3) -- none on the disc is lit.
 #
 # @exe game
 
@@ -143,17 +143,25 @@ func _process(dt: float) -> void:
 # turned by hand_matrix -- the view's pitch without its yaw -- so in the world
 # it stands upright and faces the eye's yaw; and each tree the same way, its
 # angles zeroed (render_walk, 0x800413c4).
-# @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object and a tree at their places, turned to the eye's yaw (hand_matrix); not the view test, nor the light worked out at the draw (baked: class 54 for a prop, the cell's class as from yaw 0 for a tree)
+# A prop that is not lit is drawn only while the frame's view_table byte at
+# its place has a bit of its +2 (KFView.frame; everything without one).
+# @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object and a tree at their places, turned to the eye's yaw (hand_matrix); not the light worked out at the draw (baked: class 54 for a prop, the cell's class as from yaw 0 for a tree)
 # @orig game:0x800413c4 render_walk+0x8e0  status:transcribed -- a type with +3 bit 0x40: the angles zeroed and hand_matrix the matrix
+# @orig game:0x80041988 render_walk+0xea4  status:verified -- the view's test, view_bits_at & +2: tools/props.py walk_check, the game's own loop with the view's answer at random; the table is view.gd's
 func _draw_all() -> void:
 	if KFGame.enhanced != see_through:
 		_see_through(KFGame.enhanced)
 	var yaw := Basis.IDENTITY
 	if camera:
 		yaw = Basis(Vector3.UP, camera.global_rotation.y)
+	var v := KFView.frame
 	for i in holders.size():
 		var h: Node3D = holders[i]
 		h.basis = yaw
+		if i < table.size():
+			var r: Dictionary = table[i]
+			h.visible = v == null or (int(r["id"]) & LIT_BIT) != 0 \
+				or (v.bits_at(int(r["x"]), int(r["z"])) & int(r["mask"])) != 0
 		var f := int(drawn[i]) if i < drawn.size() else 0
 		for k in h.get_child_count():
 			(h.get_child(k) as Node3D).visible = k == f

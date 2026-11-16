@@ -4304,13 +4304,17 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 # render_walk's third loop: a slot whose +8 & 3 is not 0 is drawn by
 # draw_model_plain, model_table[+3 + 0x28] at +0x18, turned by +0x28.. with
 # 0x800 on the yaw, through the scale +0x30..+0x34.
-# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model, the place, the turn and the scale of +8 & 0xc 0, the world's; not the view test (+8 & 3, view_bits_at), the other matrices +8 & 0xc chooses -- 4 (the particles) drawn as the world's, 0xc (the marks and sparkles in front of the eye) not at all, nor +0xe and the light
+# A slot whose +8 & 3 is 1 or 3 is drawn only while the frame's view_table
+# byte at its +0x18 has a bit of its +0xa (KFView.effect_seen); 2 anywhere.
+# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model, the place, the turn and the scale of +8 & 0xc 0, the world's, and the view's test (view.gd effect_seen, verified); not the other matrices +8 & 0xc chooses -- 4 (the particles) drawn as the world's, 0xc (the marks and sparkles in front of the eye) not at all, nor +0xe and the light
 func _draw_all() -> void:
 	var live := {}
+	var v := KFView.frame
 	for k in COUNT:
 		var s := k * STRIDE
 		if m[s] == 0xFF or (m[s + 8] & 3) == 0 or (m[s + 8] & 0xC) == 0xC:
 			continue
+		var seen := v == null or v.effect_seen(s32(s + 0x18), s32(s + 0x20), m[s + 8], m[s + 0xA])
 		var model := u8(s + 3) + MODEL_BASE
 		var n = nodes.get(k)
 		if n == null or int(n[1]) != model:
@@ -4327,6 +4331,7 @@ func _draw_all() -> void:
 		var node: Node3D = n[0]
 		if node == null:
 			continue
+		node.visible = seen
 		node.position = Vector3(float(s32(s + 0x18)) / 1000.0, float(-s32(s + 0x1C)) / 1000.0,
 			float(-s32(s + 0x20)) / 1000.0)
 		node.basis = LOOT.game_basis(u16(s + 0x28) & 0xFFF, (u16(s + 0x2A) + 0x800) & 0xFFF,

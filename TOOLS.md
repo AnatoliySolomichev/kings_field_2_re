@@ -1541,9 +1541,16 @@ RAM but the stack, 1120 of 1120. `--export` writes `viewcheck.json` (level 0's
 grid as the port reads it, by the flat cell index and 0 outside) for the
 self-test (`the view:`), which holds `godot/view.gd` to it. The grid's byte
 `+5` reaches the port as `coll00.json`'s `upper` (`tools/gdcoll.py`).
+`--walk` holds what `render_walk` asks of the table -- `creature_seen` and
+`effect_seen` -- to the game's own creature loop and effects loop, run over
+the table the game's own `view_table_build` leaves with the creature and
+effect slots strewn about the eye: the creatures asked for, the marks they
+leave for the banks and the effects drawn, 280 of 280; `viewcheck.json`
+carries sixteen such tests a table for the self-test.
 
 ```
 python3 tools/view.py --check [-v]  the model against the game's own, every level
+python3 tools/view.py --walk        render_walk's tests, against its own loops
 python3 tools/view.py --export [D]  viewcheck.json for the self-test
 ```
 

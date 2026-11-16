@@ -2105,7 +2105,46 @@ random: **1120 of 1120** runs, view_table, the four words and all of RAM but
 the stack -- 463 825 cells 0, 112 444 of 8, 114 431 of 0x1a, 8 180 of 0x1e,
 157 291 cleared by the shade; a model with one run left out fails 77 of 140.
 `godot/view.gd` (`KFView`) is the same, 160 of 160 tables in the self-test
-on level 0's grid. Nothing in the port asks it yet.
+on level 0's grid.
+
+**What render_walk asks of it.** Before it draws, `render_walk` ANDs the
+byte of the thing's cell with a byte of the thing's own:
+
+```
+a creature (+9 is 1)    view_bits_at(+0x2c) & (+3 | 0x10 if +0x28 has 0x2000)
+                        (0x80040bac); for +0x28 0x80000 view_bits_around(+0x2c,
+                        3) & +3 -- read again, without the 0x10 (0x80040d80)
+an object               view_bits_at(+0x14) & +0, or view_bits_around(+0x14,
+                        its type's +0xc) when +3 & 0xa is 2; +3 bit 8 drawn
+                        regardless (0x800412ac)
+an effect               +8 & 3: 0 not drawn, 2 drawn anywhere, 1 or 3
+                        view_bits_at(+0x18) & +0xa (0x8004167c)
+a prop not lit          view_bits_at & +2 (0x80041988)
+```
+
+A creature's `+3` is the floor it stands on, 2 or 1: the table's 0x1e and
+0x1a carry 2, and no value it holds carries 1, so a creature on the floor 1
+names (collision layer 0) is drawn only for `+0x28` 0x2000 -- none of the
+disc's kinds has it, nor 0x80000, and every snapshot's awake creatures stand
+on 2 or 0 (category 3, and level 17's slot 56, whose `+3` its code zeroes).
+What 8 alone marks -- the cells within 16 out of the cone -- draws nothing
+of these. **Checked** (`tools/view.py --walk`): the game's own creature loop
+and effects loop of render_walk run by `tools/mipsrun.py` over the table its
+own view_table_build leaves, the 200 creature slots and the 128 effect slots
+strewn about the eye -- awake or not, the floor, the two flags -- every level:
+280 of 280 runs, the creatures asked for (`model_ptr`), the marks they leave
+for the banks (below) and the effects drawn. A model that drops the 0x2000
+fails 12 of 28, one that adds the 0x10 to the 0x80000 branch 21 of 28. The
+last cell, which block_copy never writes, is RAM's -- 0 in every snapshot,
+and in the port.
+
+**In the port**: `player.gd` builds the frame's table (`_see`, `KFView.frame`)
+from `view_angles` -- the pitch the view is drawn at and the yaw with the
+knock-back's tilt -- the eye's cell, `zone_view_byte` (`sky.gd`, from the
+class-`0xe3` zones' `+0x3a`: 13, 12, 11 or 9) and the player's state;
+`actors.gd`, `effects.gd` and `props.gd` ask it, so a creature, an effect or
+a flame past the view's reach or behind a wall the shade clears is not drawn.
+The objects do not ask it yet.
 
 **In the port:** `tools/level3d.py` gives every vertex its cell's lighting-class
 near and far as TEXCOORD_1 (tiles by their own cell, objects and creatures by

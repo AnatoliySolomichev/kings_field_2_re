@@ -137,6 +137,9 @@ const TURN_MAX_MOVING := 0x20        # 0x8003118c
 
 var coll := KFCollision.new()
 var have_coll := false
+# view_table (0x801aec84), which render_frame builds every frame from the pose
+# view_pose_set keeps and render_walk asks before it draws (KFView.frame)
+var view := KFView.new()
 var flying := true
 # 0x801b2610, the view pitch, 0x1000 to the turn and positive looking down, and
 # 0x801b264e, the rate player_look drives it by.
@@ -534,6 +537,28 @@ func _level() -> int:
 	return KFGame.current_level()
 
 
+# render_frame's fourth call, view_table_build, over the pose view_pose_set
+# leaves: camera_pose's three angles (view_angles: the pitch the view is
+# drawn at, the yaw with the knock-back's tilt), the eye's cell (player_pos
+# >> 11, 0x801aec64/68), zone_view_byte (the class-0xe3 zone the player is
+# in, sky.gd) and player_state. KFView.frame is the table render_walk's tests
+# read (actors.gd, effects.gd, props.gd); none without the grid, and then
+# everything is drawn.
+# @orig game:0x800422f0 render_frame+0x38  status:transcribed -- view_table_build each frame from view_pose_set's pose (0x800357e8: the eye's cell); the port's frame is the rendered one, not the game's 15 a second
+func _see() -> void:
+	if not have_coll:
+		KFView.frame = null
+		return
+	view.coll = coll
+	var ang := view_angles()
+	var sky := get_node_or_null("../Sky")
+	var zone := 13
+	if sky != null and sky.get("view_byte") != null:
+		zone = int(sky.get("view_byte"))
+	view.build(int(ang[0]) & 0xFFFF, int(ang[1]) & 0xFFFF, gx >> 11, gz >> 11, zone, pstate)
+	KFView.frame = view
+
+
 # @port engine -- the game's position into the node's
 func _to_godot() -> void:
 	position = Vector3(float(gx) / UNIT, float(-gy) / UNIT, float(-gz) / UNIT)
@@ -674,6 +699,7 @@ func _process(dt: float) -> void:
 	# read once a rendered frame here, so the edge is kept until a tick takes it.
 	if KFGame.modal:                  # object_give's own frames: nothing moves
 		_to_godot()
+		_see()
 		return
 	if KFPad.hit(KFPad.ATTACK):
 		attack_latch = true
@@ -712,6 +738,7 @@ func _process(dt: float) -> void:
 			acc -= 1.0 / TICK_HZ
 			_tick(dir)
 	_to_godot()
+	_see()
 	_refresh()
 
 

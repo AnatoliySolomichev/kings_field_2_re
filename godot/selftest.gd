@@ -232,7 +232,8 @@ func _ai_holds() -> bool:
 
 # Which cells are seen: view.gd's build against tools/view.py's (which the
 # game's own view_table_build holds) on level 0's grid -- the table, the
-# window's corner and the four words.
+# window's corner and the four words -- and render_walk's tests of a
+# creature and an effect over each table.
 # @port check -- KFView.build against viewcheck.json
 func _view() -> bool:
 	var f := FileAccess.open("res://viewcheck.json", FileAccess.READ)
@@ -248,9 +249,21 @@ func _view() -> bool:
 	var ok := 0
 	var n := 0
 	var first := ""
+	var tests := 0
+	var passed := 0
+	var missed := ""
 	for r in d["runs"]:
 		var a: Array = _ints(r["args"])
 		v.build(a[0], a[1], a[2], a[3], a[4], a[5])
+		for t in r.get("seen", []):
+			var q: Array = [t[0]] + _ints(t.slice(1))
+			var got_seen: bool = v.creature_seen(q[1], q[2], q[3], q[4]) if q[0] == "c" \
+				else v.effect_seen(q[1], q[2], q[3], q[4])
+			tests += 1
+			if int(got_seen) == int(q[5]):
+				passed += 1
+			elif missed == "":
+				missed = "run %d %s: godot %s, python %d" % [n + 1, str(q), str(got_seen), q[5]]
 		var got := [Array(v.table.slice(0, KFView.COPIED)), [v.ox, v.oz], v.words]
 		var want := [_ints(r["table"]), _ints(r["corner"]), _ints(r["words"])]
 		n += 1
@@ -266,7 +279,10 @@ func _view() -> bool:
 	print("the view: %d of %d tables as tools/view.py builds them (whose build the game's own view_table_build holds)" % [ok, n])
 	if first != "":
 		print("  first difference: " + first)
-	return ok == n
+	print("the view: %d of %d of render_walk's tests, a creature's or an effect's, as tools/view.py makes them (whose the game's own loops hold)" % [passed, tests])
+	if missed != "":
+		print("  first difference: " + missed)
+	return ok == n and passed == tests
 
 
 # @port check -- a kind of aicheck.json as ai.gd takes one

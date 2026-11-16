@@ -1084,19 +1084,13 @@ each one is also in its function's marker, as `partial` and what differs:
   -- whose refill reads the effective stat and `weapon_may_cast` the working
   skills too -- sees the new values and the port's the old ones, a frame
   early. What is worn (`_worn`) is in the game's place, after the timers.
-* **The flames are drawn without `render_walk`'s view test.** `props.gd`
-  draws all of a level's props; the game draws one only while
-  `view_bits_at(its place) & +2` (FORMATS.md, "The flames"), so a flame
-  outside the view window -- which `view_table_build` sets from the view
-  cone, not a fixed 12 cells -- shows in the port and not in the game. The
-  same test is missing for the effects and the creatures (`+3`, or
-  `view_bits_around(3)` for flag 0x80000), and the creatures' sound banks
-  are marked from the creatures drawn. **`view_table` is in the port now**
-  (`godot/view.gd`, held to the game's own: FORMATS.md, "Read whole, and the
-  shade after the cone"); nothing asks it yet -- it wants building once a
-  frame from the view's pitch and yaw (`view_pose_set`: `0x801aec5c`, the
-  eye's cell `x >> 11`) and `zone_view_byte`, which the port does not keep
-  (the class-0xe3 zones' `+0x3a`, 13 at the start).
+* **The objects are drawn without `render_walk`'s view test.** The
+  creatures, the effects and the flames ask the frame's `view_table` now
+  (`player.gd _see`, `KFView.frame`; FORMATS.md, "What render_walk asks of
+  it"); the objects -- `view_bits_at(+0x14) & +0`, or `view_bits_around` by
+  the type's `+0xc` for `+3 & 0xa` of 2, `+3` bit 8 drawn regardless -- are
+  drawn by a dozen scripts each of its own, and none asks it. The port's
+  table is built every rendered frame, the game's every one of its 15.
 * **A crossing that changes only the textures reloads the level** in the
   port: level 12's slots 143 and 144 (§1).
 * **`actor_start_anim` adds 2** to the animation while `0x80199150` is set for
@@ -1122,8 +1116,6 @@ each one is also in its function's marker, as `partial` and what differs:
 * **The creatures' sounds are played from the system banks the port has**:
   `actor_step_sound`'s sound is the running record's +4 plus 0xf0, and the
   creatures' own banks (`render_walk`, `sub_800408d0`) are not loaded yet.
-* **The effects are drawn without `render_walk`'s view test** (`+8 & 3`,
-  `view_bits_at`), so a spore in a cell the game would not draw is drawn.
 * **The "Program Loading" card's rectangle** in `opening.gd` was not checked
   against the primitive `open_main+0x3e4` fills.
 * **A hit with no point on a kind with behaviour 0x16.** Bortecth hands

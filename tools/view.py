@@ -3,6 +3,8 @@
 
     python3 tools/view.py --check    the model against the game's own
                                      view_table_build, every level
+    python3 tools/view.py --walk     what render_walk asks of the table, the
+                                     game's own creature and effects loops
     python3 tools/view.py --export D viewcheck.json for the self-test
 
 `view_table_build` (`0x80034bf4`) runs every frame from `render_frame` and
@@ -53,6 +55,15 @@ run by tools/mipsrun.py over every level put into a snapshot
 (`mipsrun.level_cpu`), the pitch, the yaw, the eye's cell, zone_view_byte
 and player_state at random: the model must leave the same view_table and
 the four words, and all of RAM but the stack.
+
+**What render_walk asks of it** (`creature_seen`, `effect_seen`,
+`walk_check`): a creature whose +9 is 1 is drawn while the byte at its place
+has a bit of its +3 -- the floor it stands on, 2 or 1, of which the table's
+values have the first and never the second -- or of 0x10 too for +0x28
+0x2000; for +0x28 0x80000 the OR of the 7 by 7 cells about it against +3
+alone. An effect: +8 & 3 of 2 everywhere, 1 or 3 while the byte at +0x18 has
+a bit of +0xa. The game's own two loops are run over the table its own
+view_table_build leaves, creatures and effects strewn about the eye.
 """
 import os
 import random
@@ -354,6 +365,183 @@ def check(out=sys.stdout, per_level=40, seed=0x5EE, verbose=False):
     return ok == n and n > 0
 
 
+# --- what render_walk asks of the table -------------------------------------
+
+WALK = 0x80040AE4                  # render_walk
+WALK_CREATURES_END = 0x80040DB4    # past its first loop, before the banks are asked
+EFFECTS_LOOP, EFFECTS_END = 0x8004165C, 0x800418E4
+MODEL_PTR, DRAW_PLAIN = 0x800405E8, 0x8003E34C
+ACTOR_TABLE, ACTOR_STRIDE, ACTORS = 0x80185DA8, 0x88, 200
+KIND_TABLE, KIND_STRIDE = 0x8018C7E8, 120
+EFFECT_SLOTS, EFFECT_STRIDE, EFFECTS = 0x801B80EC, 0x4C, 128
+SEEN_AROUND = 0x80000             # a creature's +0x28: the 7 by 7 cells about it
+SEEN_ANY = 0x2000                 # and 0x10 with its +3: any cell in the cone
+SCRATCH = 0x1F800000
+MODEL_MARKS, BANK_MARKS = 0x124, 0x270   # in the scratchpad: 0x20 and 0x18 words
+
+
+def creature_seen(table, ox, oz, x, z, floor, flags):
+    """render_walk's test for a creature whose +9 is 1 (0x80040bac): the
+    view's byte at its place has a bit of its +3 -- the floor it stands on,
+    2 or 1, which the table's 0x1e and 0x1a have the first of and none the
+    second -- or of 0x10 too while +0x28 has 0x2000; with +0x28 0x80000 the
+    OR of the 7 by 7 cells about it (view_bits_around(3), 0x80040d80), and
+    against +3 alone, read again: the 0x10 is not asked there."""
+    if flags & SEEN_AROUND:
+        return (bits_around(table, ox, oz, x, z, 3) & floor) != 0
+    want = floor | (0x10 if flags & SEEN_ANY else 0)
+    return (bits_at(table, ox, oz, x, z) & want) != 0
+
+
+def effect_seen(table, ox, oz, x, z, mode, mask):
+    """render_walk's test for an effect slot (0x8004167c): +8 & 3 of 0 is not
+    drawn, 2 drawn wherever it is, 1 or 3 while the view's byte at +0x18
+    has a bit of +0xa."""
+    m = mode & 3
+    if m == 0:
+        return False
+    if m == 2:
+        return True
+    return (bits_at(table, ox, oz, x, z) & mask) != 0
+
+
+def _game_table(ram, table):
+    """The table as the game holds it: the model's 624 cells and the last
+    one RAM's, which block_copy never writes (0 in every snapshot)."""
+    t = bytearray(table)
+    o = VIEW_TABLE & 0x1FFFFF
+    t[COPIED:CELLS] = ram[o + COPIED:o + CELLS]
+    return t
+
+
+def _scatter(ram, rng):
+    """The 200 creature slots and the 128 effect slots laid about the eye at
+    random: awake or not, the floor, the two flags, the place."""
+    ex = struct.unpack_from("<i", ram, EYE_X & 0x1FFFFF)[0]
+    ez = struct.unpack_from("<i", ram, EYE_Z & 0x1FFFFF)[0]
+
+    def near():
+        return (((ex + rng.randrange(-15, 16)) << 11) + rng.randrange(2048),
+                ((ez + rng.randrange(-15, 16)) << 11) + rng.randrange(2048))
+    for k in range(ACTORS):
+        o = (ACTOR_TABLE & 0x1FFFFF) + ACTOR_STRIDE * k
+        ram[o + 9] = rng.choice((1, 1, 1, 0, 2))
+        ram[o + 3] = rng.choice((2, 2, 2, 1, 0, 3, 0x10, rng.randrange(256)))
+        fl = struct.unpack_from("<I", ram, o + 0x28)[0] & ~(SEEN_AROUND | SEEN_ANY)
+        fl |= rng.choice((0, 0, 0, SEEN_AROUND, SEEN_ANY, SEEN_AROUND | SEEN_ANY))
+        struct.pack_into("<I", ram, o + 0x28, fl)
+        x, z = near()
+        struct.pack_into("<iii", ram, o + 0x2C, x, -rng.randrange(0x1000), z)
+        ram[o + 2] = rng.randrange(32)
+        ram[o + 1] = rng.randrange(0x80)
+    for k in range(EFFECTS):
+        o = (EFFECT_SLOTS & 0x1FFFFF) + EFFECT_STRIDE * k
+        ram[o] = rng.choice((0xFF, rng.randrange(0x40), rng.randrange(0x40)))
+        ram[o + 8] = rng.randrange(16)
+        ram[o + 0xA] = rng.choice((2, 2, 1, 0x10, 8, 0, rng.randrange(256)))
+        x, z = near()
+        struct.pack_into("<iii", ram, o + 0x18, x, -rng.randrange(0x1000), z)
+
+
+def _run_to(cpu, start, end, regs=()):
+    import mipsrun
+    for r, v in regs:
+        cpu.r[r] = v
+    cpu.r[29] = mipsrun.STACK - 0x200
+    cpu.r[31] = mipsrun.RETURN
+    cpu.pc = start
+    steps = 0
+    while cpu.pc != end:
+        cpu.step()
+        steps += 1
+        if steps > 1000000:
+            raise RuntimeError(f"render_walk ran away from {start:#x}")
+
+
+def walk_check(out=sys.stdout, per_level=10, seed=0x3A1):
+    """render_walk's creature loop and its effects loop, the game's own over
+    the table the game's own view_table_build leaves, against the model: the
+    creatures it asks model_ptr for (the draw) and the marks it leaves in the
+    scratchpad -- the models' at 0x124 + mesh, the sound banks' at 0x270 +
+    the kind's +7 and +8 -- and the effects it hands draw_model_plain."""
+    import effects
+    rng = random.Random(seed)
+    ok = n = 0
+    first = None
+    tally = {"drawn": 0, "unseen": 0, "asleep": 0, "effects": 0, "effects unseen": 0}
+    for lv in range(28):
+        for ram in cases(lv, per_level, rng):
+            ram = bytearray(ram)
+            _scatter(ram, rng)
+            table, (ox, oz), _w = model_of(ram)
+            table = _game_table(ram, table)
+            cpu = effects._game(bytes(ram))
+            effects._call(cpu, BUILD, [])
+            before = bytearray(cpu.scratch)
+            asked = []
+
+            def mp(c):
+                asked.append(((c.r[18] - ACTOR_TABLE) // ACTOR_STRIDE, c.r[4] & 0xFFFF))
+                c.wr(c.r[5], 4, 0)          # not resident: no draw, the marks still
+                return 0
+            cpu.hooks[MODEL_PTR] = mp
+            _run_to(cpu, WALK, WALK_CREATURES_END)
+            drawn = []
+            cpu.hooks[DRAW_PLAIN] = lambda c: drawn.append(
+                (c.r[20] - EFFECT_SLOTS) // EFFECT_STRIDE) or 0
+            _run_to(cpu, EFFECTS_LOOP, EFFECTS_END, ((21, SCRATCH), (23, 0x7F)))
+            want, sc = [], before
+            sc[MODEL_MARKS:MODEL_MARKS + 0x80] = bytes(0x80)
+            sc[BANK_MARKS:BANK_MARKS + 0x60] = bytes(0x60)
+            for k in range(ACTORS):
+                o = (ACTOR_TABLE & 0x1FFFFF) + ACTOR_STRIDE * k
+                a = ram[o:o + ACTOR_STRIDE]
+                if a[9] != 1:
+                    tally["asleep"] += 1
+                    continue
+                fl = struct.unpack_from("<I", a, 0x28)[0]
+                x, _y, z = struct.unpack_from("<iii", a, 0x2C)
+                if not creature_seen(table, ox, oz, x, z, a[3], fl):
+                    tally["unseen"] += 1
+                    continue
+                tally["drawn"] += 1
+                want.append((k, a[1] + 0x80))
+                kind = (KIND_TABLE & 0x1FFFFF) + KIND_STRIDE * a[2]
+                sc[BANK_MARKS + ram[kind + 7]] = 1
+                sc[BANK_MARKS + ram[kind + 8]] = 1
+                sc[MODEL_MARKS + a[1]] = 1
+            fx = []
+            for k in range(EFFECTS):
+                o = (EFFECT_SLOTS & 0x1FFFFF) + EFFECT_STRIDE * k
+                x, _y, z = struct.unpack_from("<iii", ram, o + 0x18)
+                if ram[o] == 0xFF or (ram[o + 8] & 3) == 0:
+                    continue
+                if not effect_seen(table, ox, oz, x, z, ram[o + 8], ram[o + 0xA]):
+                    tally["effects unseen"] += 1
+                    continue
+                fx.append(k)
+                tally["effects"] += 1
+            marks = [MODEL_MARKS + i for i in range(0x80)] + [BANK_MARKS + i for i in range(0x100)]
+            bad = [i for i in marks if i < len(sc) and sc[i] != cpu.scratch[i]]
+            same = asked == want and drawn == fx and not bad
+            n += 1
+            ok += same
+            if not same and first is None:
+                first = (f"level {lv}: creatures game-only {[c for c in asked if c not in want][:3]} "
+                         f"model-only {[c for c in want if c not in asked][:3]}; effects "
+                         f"game-only {[k for k in drawn if k not in fx][:3]} model-only "
+                         f"{[k for k in fx if k not in drawn][:3]}; marks "
+                         f"{[hex(SCRATCH + i) for i in bad[:4]]}")
+    print(f"  render_walk's creature and effects loops, the game's own over the table its "
+          f"own view_table_build leaves, on every level: {ok} of {n} runs -- the creatures "
+          f"drawn and the marks they leave, the effects drawn; {tally['drawn']} creatures "
+          f"drawn, {tally['unseen']} out of view, {tally['asleep']} not awake; "
+          f"{tally['effects']} effects drawn, {tally['effects unseen']} out of view", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
 def port_grid(lv):
     """The grid's byte +5 as the port reads it (godot/view.gd _upper): by the
     flat cell index 80 * row + col, which is the game's address arithmetic
@@ -370,7 +558,9 @@ def port_grid(lv):
 
 def export(out_dir, n=160, seed=0x5EF, lv=0):
     """viewcheck.json for godot/selftest.gd: the build on level 0's grid as
-    the port reads it, at random pitch, yaw, eye, zone and state."""
+    the port reads it, at random pitch, yaw, eye, zone and state, and with
+    each table sixteen of render_walk's tests, a creature's or an effect's,
+    about the eye."""
     import json
     rng = random.Random(seed)
     grid = port_grid(lv)
@@ -380,8 +570,22 @@ def export(out_dir, n=160, seed=0x5EF, lv=0):
                 rng.randrange(0x10000), rng.randrange(80), rng.randrange(80),
                 rng.choice((13, 12, 9, rng.randrange(0x20))), rng.choice((0, 0x11))]
         table, (ox, oz), words = build(*args, grid)
+        t = bytearray(table)
+        t[COPIED:] = bytes(CELLS - COPIED)        # never written: the port's 0
+        seen = []
+        for _ in range(16):
+            x = ((args[2] + rng.randrange(-15, 16)) << 11) + rng.randrange(2048)
+            z = ((args[3] + rng.randrange(-15, 16)) << 11) + rng.randrange(2048)
+            if rng.random() < 0.6:
+                fl = rng.choice((2, 2, 1, 0, 0x10, rng.randrange(256)))
+                flags = rng.choice((0, 0, SEEN_AROUND, SEEN_ANY, SEEN_AROUND | SEEN_ANY))
+                seen.append(["c", x, z, fl, flags,
+                             int(creature_seen(t, ox, oz, x, z, fl, flags))])
+            else:
+                mode, mask = rng.randrange(16), rng.choice((2, 1, 0x10, 8, rng.randrange(256)))
+                seen.append(["e", x, z, mode, mask, int(effect_seen(t, ox, oz, x, z, mode, mask))])
         runs.append({"args": args, "table": list(table[:COPIED]), "corner": [ox, oz],
-                     "words": words})
+                     "words": words, "seen": seen})
     path = os.path.join(out_dir, "viewcheck.json")
     with open(path, "w") as f:
         json.dump({"_note": "tools/view.py build, which the game's own view_table_build "
@@ -394,6 +598,8 @@ def main():
     a = sys.argv[1:]
     if a and a[0] == "--check":
         sys.exit(0 if check(verbose="-v" in a) else 1)
+    if a and a[0] == "--walk":
+        sys.exit(0 if walk_check() else 1)
     if a and a[0] == "--export":
         print(export(a[1] if len(a) > 1 else os.path.join(os.path.dirname(
             os.path.abspath(__file__)), "..", "out", "godot")))

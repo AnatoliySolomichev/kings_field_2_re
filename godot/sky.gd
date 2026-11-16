@@ -23,7 +23,9 @@ extends Node3D
 # player_in_rect of each one's cell rectangle -- the record's cell, +0x38 by
 # +0x39 cells -- and one that holds the player writes its +0x3b to sky_on, so
 # the last in slot order wins and the value stays when none does. game_main
-# starts it at 1 (0x80035610). On level 0 every zone says 1.
+# starts it at 1 (0x80035610). On level 0 every zone says 1. The same zone
+# writes its +0x3a to zone_view_byte (0x801aeae9, 13 from game_main), how far
+# the view reaches in cells (view.gd), which this keeps for player.gd.
 #
 # @exe game
 
@@ -50,6 +52,7 @@ void fragment() {
 
 var zones := []
 var on := true                     # sky_on, 0x801aeaea
+var view_byte := 13                # zone_view_byte, 0x801aeae9: game_main's 13 (0x80035604)
 var player: Node3D
 var dome: Node3D
 
@@ -93,19 +96,20 @@ func _swap(n: Node, sh: Shader) -> void:
 		_swap(c, sh)
 
 
-# @orig game:0x8004a954 object_interpreter+0x3944  status:transcribed -- class 0xe3's arm: the zone that holds the player writes sky_on
+# @orig game:0x8004a954 object_interpreter+0x3944  status:transcribed -- class 0xe3's arm: the zone that holds the player writes its +0x3a to zone_view_byte and +0x3b to sky_on, on every level, dome or none
 # @orig game:0x80040fac render_walk+0x4c8  status:transcribed -- class 0xf0: drawn only while sky_on
 # @orig game:0x800400ac draw_model_at_eye  status:transcribed -- the dome on the eye; the shader in CODE is its view-space (0, 0x64, 0) and the far ordering table
 func _process(_dt: float) -> void:
-	if dome == null:
-		return
 	if player:
 		var cx: int = int(player.gx) >> 11
 		var cz: int = int(player.gz) >> 11
 		for z in zones:
 			if cx >= int(z[0]) and cx < int(z[0]) + int(z[2]) \
 					and cz >= int(z[1]) and cz < int(z[1]) + int(z[3]):
+				view_byte = int(z[4])
 				on = int(z[5]) != 0
+	if dome == null:
+		return
 	dome.visible = on
 	var cam := get_viewport().get_camera_3d()
 	if cam:

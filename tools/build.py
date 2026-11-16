@@ -163,6 +163,9 @@ def main(quick=False, only_check=False):
     steps.append((["tools/view.py", "--check"],
         "which cells are seen, against the game's own view_table_build",
         ["view_table_build, against"]))
+    steps.append((["tools/view.py", "--walk"],
+        "what render_walk asks of the view, against the game's own creature and effects loops",
+        ["render_walk's creature and effects loops", "first difference"]))
     steps.append((["tools/props.py", "--check"],
         "the level's own props, against a RAM snapshot and render_walk's own loop",
         ["fields of", "props loop", "first difference"]))
