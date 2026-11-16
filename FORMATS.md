@@ -7019,6 +7019,8 @@ What loads which, off the code:
 | `level_load`, the level block's byte 3 = n (`0x80018b78`) | pair n + 1 | 1, `0x19800` |
 | `equip_weapon` (`0x8002bf44`) | pair t + `0x2f`, t the `+0` of row b + `0x60` of `0x801b0fec` (10 bytes a row), b the weapon's sound byte from the table at `0x80011760` | 2, `0x41800` |
 | `set_spell_a`, `set_spell_b` (`0x8002ba20`, `0x8002bb38`) | pair t + `0x5e`, t the `+0` of row spell + `0x90` | t: from 3 to `0x32` at `0x44800` or `0x47800`, by `0x801b09fc` |
+| `render_walk`, the creatures it draws (`sound_banks_keep`, `0x800408d0`) | pair `0x91` + i for each kind's `+7` and `+8` = i | `0x33` + i, in one of four chunks from `0x52000` by `0x9c00` |
+| `render_walk`, the level models it draws (the same, `(2, 0xf1, 0x93, 0x20)`) | pair `0xf1` + i | `0x93` + i, in one of two chunks from `0x4a800` by `0x3c00` |
 | `level_load`, the block's byte 4 = n (`0x80018be0`) | entry `0x222` + n % 100, a sequence, read whole and started while n is under 100 | -- |
 
 The 33 level blocks the crossings carry (`tools/crossing.py`) ask for 15
@@ -7028,7 +7030,54 @@ sequences, and every one is on the disc. The weapons' sound bytes
 bows sharing 0 and the two moonlight swords 6. In `a1` the rows `0x60..0x67`
 at `0x801b0fec` give them t = 2..9 -- pairs 49..56, entries 98..113, one
 sample each -- and the rows of spells 0..10 t = 3..13, pairs 97..107, entries
-194..215. Nothing of this is played in the port yet (BACKLOG.md §0).
+194..215. The port loads the banks as the game does (`godot/audio.gd`), not the
+sequences.
+
+**The creatures' banks come and go with the view.** `render_walk` marks,
+for every creature it draws ("What render_walk asks of it", above), its
+kind's two sound bytes `+7` and `+8` (`0xff` none: every kind on the disc has
+one bank or none, and one, level 25's kind 0, two -- 51 and 52) in 0x60 bytes of the
+scratchpad at `0x1f800270`, and after the creature loop hands them to
+**`sound_banks_keep`** (`0x800408d0`), which for each slot `0x33 + i` reads
+`sound_banks[slot]` (`0x801b0a2c` + 8 slot: +0 the chunk the bank is in, +4
+its vab id) and the chunk's +4:
+
+```
+marked, no chunk              vab_load(2, 0x91 + i, slot)
+marked, the chunk's +4 2      1: wanted again
+not marked, +4 1              2: let go -- the chunk may be taken
+```
+
+The chunks are the table at **`0x801b248c`**, 8 bytes each (+0 the buffer
+the bank is read into, +4 0 free, 1 wanted, 2 let go, 3 on its way): 0 and 1
+the spells' regions, 2 to 5 the creatures', 6 and 7 the level models', 8, 9
+and 10 slots 2, 1 and 0. `vab_load`'s arm for a slot from `0x33`
+(`0x80015e18`) asks **`sound_pool_take`** (`0x80015b9c`, `(0x33, 0x60, 2,
+4)` or `(0x93, 0x20, 6, 2)`) for a chunk: the pool's first free one, else its
+first let go -- the slot of the pool's that holds it closed (`0x80072808`)
+and emptied, +4 -1 and +0 0, unless its vab id is -1 already -- else none,
+and nothing is read: four creature banks in view at once are all there can
+be. A chunk taken is the chip from `0x52000 + 0x9c00 k` (`0x4a800 + 0x3c00
+k`), k its place in the pool; the slot's vab id 0xfe and +0 the chunk, the
+chunk's +4 3; the one request (`[0x801c1724]`) waited for -- **`request_wait`**
+(`0x80019b1c`, which loops on `res_upload_wait` while the request's +0 is
+set; it was named `file_checksum`, whose sum is the routine after it,
+`0x80019b68`) -- and filled, and the archive read queued (`0x80019df0`, entry
+`pair << 1` into the chunk's buffer, `vab_load_step` to follow).
+`res_upload_spu` makes the chunk's +4 1 as it sends the last piece.
+
+**Checked** (`tools/banks.py --check`): the game's own `sound_banks_keep`
+run by `tools/mipsrun.py` over every snapshot, the marks and the slots' and
+chunks' states at random -- a slot pointing at another pool's chunk among
+them -- the wait and the read stood in for: 1260 of 1260 runs, the closes and reads asked
+in order and all of RAM but the stack.
+
+**In the port**: `audio.gd keep_banks`, `pool_take` and `pool_load`, which
+`actors.gd` hands the marks of the creatures it shows every frame -- so a
+creature is heard once it has been seen, and only four kinds' banks at once.
+The read is at once (`load_pair` at the chunk's address) where the game's
+takes frames, its chunk 3 till the last piece; the level models' marks are
+not made (BACKLOG.md).
 
 ### The sounds played: `sound_play` and its callers
 

@@ -1113,9 +1113,13 @@ each one is also in its function's marker, as `partial` and what differs:
   0x200000 and 0x1f's fading write the blend +0x14, +0x13's low bits and
   +0x16 (`ai.gd` b14, b13, fade), which `render_walk` hands the drawing;
   the port's creatures are drawn without them.
-* **The creatures' sounds are played from the system banks the port has**:
-  `actor_step_sound`'s sound is the running record's +4 plus 0xf0, and the
-  creatures' own banks (`render_walk`, `sub_800408d0`) are not loaded yet.
+* **The creatures' banks are read at once.** `audio.gd pool_load` reads the
+  pair into its chunk the frame it is asked for and makes the chunk wanted
+  (1); the game's read takes frames, the chunk on its way (3) -- not to be
+  taken -- until `res_upload_spu` sends the last piece, and `request_wait`
+  holds the frame while the one request is busy. The level models' banks
+  (slots 0x93..0xb2, `sound_banks_keep(2, 0xf1, 0x93, 0x20)` after the
+  object loop) are not marked: the objects do not ask the view yet.
 * **The "Program Loading" card's rectangle** in `opening.gd` was not checked
   against the primitive `open_main+0x3e4` fills.
 * **A hit with no point on a kind with behaviour 0x16.** Bortecth hands

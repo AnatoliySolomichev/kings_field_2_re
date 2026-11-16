@@ -17,17 +17,27 @@ extends Node
 #               slot + 0x5e (set_spell_a, set_spell_b), into region A
 #               (SPU 0x44800) or B (0x47800) by which; the slot the region
 #               held before closed
+#   0x33..0x92  a creature kind's: pair 0x91 + i for slot 0x33 + i, as
+#               render_walk marks the kinds it draws (keep_banks), in one of
+#               four chunks from SPU 0x52000 by 0x9c00 (pool_take)
+#   0x93..0xb2  a level model's: pair 0xf1 + i, two chunks from 0x4a800 by
+#               0x3c00 -- the pool is here, nothing marks them yet
 #
 # -- vab_load (0x80015ce0) and vab_load_step's header arm (0x80015908): what
 # the slot held closed, the new bank opened at the slot's address under the
 # first free vab id, which the slot keeps (sound_banks, 0x801b0a2c + 8 slot,
-# +4). The creatures' and the models' from 0x33, which render_walk asks for
-# as they come into view, are not loaded yet; nor are the sequences, the
-# music.
+# +4). Not the sequences, the music.
 #
 # @exe game
 
 const BASE := {0: 0x1000, 1: 0x19800, 2: 0x41800}
+# vab_load's two pools (sound_pool_take's arguments, and the chip's address
+# and step of a chunk): the first slot, the slots, the first chunk, the
+# chunks -- of the table at 0x801b248c, whose 0 and 1 are the spells' regions
+# and 8, 9, 10 slots 2, 1, 0
+const CREATURE_POOL := [0x33, 0x60, 2, 4, 0x52000, 0x9C00]
+const MODEL_POOL := [0x93, 0x20, 6, 2, 0x4A800, 0x3C00]
+const CHUNKS := 11
 
 static var _one: KFAudio = null
 
@@ -43,6 +53,10 @@ var loaded := {}                      # slot -> the pair in it
 var pairs := {}                       # pairs.json: pair -> its samples
 var listener := [0, 0, 0]             # audio_listener_set's 0x801b0a10
 var yaw := 0                          # and 0x801b0a24
+var chunk_of := {}                    # slot -> the chunk its bank is in (sound_banks +0)
+var chunk_status := []                # the chunks' +4: 0 free, 1 wanted, 2 let go, 3 on its way
+var calls := []                       # the reads and closes the pools asked, while dry
+var dry := false                      # the self-test's: no pair read
 var rand_next := 1
 var _later: Array = []                # calls held for the vertical blanks a VSync waits
 var _clock := 0.0
@@ -70,6 +84,8 @@ static func release() -> void:
 
 # @port data -- pairs.json and the pitch table, which tools/vab.py and tools/libsnd.py write; the chip; pair 0 into slot 0 -- before the tree has it, so the sound can be asked for at once
 func _init() -> void:
+	chunk_status.resize(CHUNKS)
+	chunk_status.fill(0)
 	spu = KFSpu.new()
 	spu.name = "KFSpu"
 	add_child(spu)
@@ -114,7 +130,7 @@ func load_pair(slot: int, pair: int, base := -1) -> void:
 	if base < 0:
 		return
 	var old := int(slots.get(slot, -1))
-	if old >= 0:
+	if old >= 0 and old != KFSound.LOADING:     # vab_load_step closes neither -1 nor 0xfe
 		lib.open[old] = 0
 		slots[slot] = -1
 	var path := "res://sound/pair%03d.vh" % pair
@@ -178,6 +194,79 @@ func spell_bank(which: int, spell: int) -> void:
 		loaded.erase(held)
 	region[which] = slot
 	load_pair(slot, slot + 0x5E, 0x44800 if which == 0 else 0x47800)
+
+
+# The creatures' banks, as render_walk asks for them every frame after its
+# creature loop: sound_banks_keep(2, 0x91, 0x33, 0x60) over the 0x60 marks
+# (a drawn creature's kind's +7 and +8, actors.gd) -- a marked slot with no
+# chunk loaded (pair 0x91 + i into slot 0x33 + i), a marked one whose chunk
+# was let go wanted again (2 -> 1), an unmarked one's let go (1 -> 2).
+# @orig game:0x800408d0 sound_banks_keep  status:verified 1260/1260 -- tools/banks.py keep, which the game's own holds over every snapshot; the self-test this to it
+func keep_banks(marks: PackedByteArray, first_pair := 0x91, first := 0x33, count := 0x60) -> void:
+	for i in count:
+		var slot := first + i
+		var c := int(chunk_of.get(slot, -1))
+		if i < marks.size() and marks[i] != 0:
+			if c < 0:
+				pool_load(first_pair + i, slot)
+			elif int(chunk_status[c]) == 2:
+				chunk_status[c] = 1
+		elif c >= 0 and int(chunk_status[c]) == 1:
+			chunk_status[c] = 2
+
+
+# sound_pool_take: the pool's first free chunk, else its first one let go --
+# the slot among the pool's that holds it closed and emptied, unless its vab
+# id is -1 -- and its index in the pool; [-1, 0] when every chunk is wanted
+# or on its way.
+# @orig game:0x80015b9c sound_pool_take  status:verified 1260/1260 -- tools/banks.py pool_take, through keep
+func pool_take(first: int, n: int, c0: int, nc: int) -> Array:
+	for i in nc:
+		if int(chunk_status[c0 + i]) == 0:
+			return [c0 + i, i]
+	for i in nc:
+		var c := c0 + i
+		if int(chunk_status[c]) != 2:
+			continue
+		for s in range(first, first + n):
+			if int(slots.get(s, -1)) != -1 and int(chunk_of.get(s, -1)) == c:
+				var id := int(slots[s])
+				if id >= 0 and id < lib.open.size():
+					lib.open[id] = 0
+				if dry:
+					calls.append(["close", id & 0xFFFF])
+				slots[s] = -1
+				chunk_of.erase(s)
+				loaded.erase(s)
+				break
+		chunk_status[c] = 0
+		return [c, i]
+	return [-1, 0]
+
+
+# vab_load's arm for the slots from 0x33: a chunk of the slot's pool -- the
+# creatures' four from 0x52000 by 0x9c00, the level models' two from 0x4a800
+# by 0x3c00 -- the slot on its way in it, and the pair read. The port's read
+# is at once, so the chunk is wanted (1) at once where the game's is on its
+# way (3) until res_upload_spu has sent the last piece.
+# @orig game:0x80015e18 vab_load+0x138  status:partial -- the pools and the chunk taken (verified through keep); the read at once, not the request waited for and queued, nor the 3 while it comes
+func pool_load(pair: int, slot: int) -> void:
+	if slot < 0x33 or slot >= 0xB3:
+		return
+	var pool: Array = CREATURE_POOL if slot < 0x93 else MODEL_POOL
+	var got := pool_take(int(pool[0]), int(pool[1]), int(pool[2]), int(pool[3]))
+	var c := int(got[0])
+	if c < 0:
+		return
+	var chip := int(pool[4]) + int(pool[5]) * int(got[1])
+	slots[slot] = 0xFE
+	chunk_of[slot] = c
+	chunk_status[c] = 3
+	if dry:
+		calls.append(["read", pair, slot, chip, c])
+		return
+	load_pair(slot, pair, chip)
+	chunk_status[c] = 1
 
 
 # The sound a door's arm hands object_sound: its type row's +0xf, on the

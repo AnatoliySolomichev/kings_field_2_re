@@ -1554,6 +1554,21 @@ python3 tools/view.py --walk        render_walk's tests, against its own loops
 python3 tools/view.py --export [D]  viewcheck.json for the self-test
 ```
 
+### The creatures' sound banks (`tools/banks.py`)
+
+`sound_banks_keep`, `sound_pool_take` and `vab_load`'s arm for the slots
+from 0x33 in Python. `--check` runs the game's own `sound_banks_keep` by
+`tools/mipsrun.py` over every snapshot, the 0x60 marks and the slots' and
+chunks' states at random, `request_wait` and the archive read stood in for,
+and holds the model to it: the closes and reads asked, in order, and all of
+RAM but the stack, 1260 of 1260. `--export` writes `bankcheck.json` for the
+self-test (`sound banks:`), which holds `godot/audio.gd keep_banks` to it.
+
+```
+python3 tools/banks.py --check      the model against the game's own, every snapshot
+python3 tools/banks.py --export [D] bankcheck.json for the self-test
+```
+
 ### Watching the two side by side
 
 **`./emu/side.sh`** is the whole of it: the emulator under `bp29.lua`, so the

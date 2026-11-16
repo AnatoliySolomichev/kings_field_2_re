@@ -285,6 +285,57 @@ func _view() -> bool:
 	return ok == n and passed == tests
 
 
+# The creatures' sound banks: audio.gd's keep_banks against tools/banks.py's
+# keep (which the game's own sound_banks_keep holds) -- the slots' vab ids
+# and chunks, the chunks' states, and the reads and closes asked, in order.
+# @port check -- KFAudio.keep_banks against bankcheck.json
+func _banks() -> bool:
+	var f := FileAccess.open("res://bankcheck.json", FileAccess.READ)
+	if f == null:
+		print("sound banks: no bankcheck.json")
+		return true
+	var d = JSON.parse_string(f.get_as_text())
+	var au := KFAudio.new()
+	au.dry = true
+	var ok := 0
+	var n := 0
+	var first := ""
+	for r in d["runs"]:
+		var b: Dictionary = r["before"]
+		au.slots = {}
+		au.chunk_of = {}
+		au.loaded = {}
+		au.calls = []
+		for k in b["vab"]:
+			au.slots[int(k)] = int(b["vab"][k])
+		for k in b["chunk_of"]:
+			au.chunk_of[int(k)] = int(b["chunk_of"][k])
+		au.chunk_status = _ints(b["status"])
+		au.keep_banks(PackedByteArray(_ints(r["marks"])))
+		var a: Dictionary = r["after"]
+		var why := ""
+		for slot in range(0x33, 0xB3):
+			var want_vab := int(a["vab"].get(str(slot), -1))
+			var want_c := int(a["chunk_of"].get(str(slot), -1))
+			if int(au.slots.get(slot, -1)) != want_vab or int(au.chunk_of.get(slot, -1)) != want_c:
+				why = "slot 0x%x: godot %d in %d, python %d in %d" % [slot, int(au.slots.get(slot, -1)),
+					int(au.chunk_of.get(slot, -1)), want_vab, want_c]
+				break
+		if why == "" and str(au.chunk_status) != str(_ints(a["status"])):
+			why = "chunks: godot %s, python %s" % [str(au.chunk_status), str(_ints(a["status"]))]
+		if why == "" and str(au.calls) != str(_ints(r["calls"])):
+			why = "calls: godot %s, python %s" % [str(au.calls), str(_ints(r["calls"]))]
+		n += 1
+		if why == "":
+			ok += 1
+		elif first == "":
+			first = "run %d %s" % [n, why]
+	au.free()
+	print("sound banks: %d of %d runs of keep_banks as tools/banks.py keeps them (whose model the game's own sound_banks_keep holds)" % [ok, n])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == n
+
 # @port check -- a kind of aicheck.json as ai.gd takes one
 func _ai_kind(kd: Dictionary) -> Dictionary:
 	var recs := []
@@ -572,6 +623,9 @@ func _init() -> void:
 		quit(1)
 		return
 	if not _view():
+		quit(1)
+		return
+	if not _banks():
 		quit(1)
 		return
 	if not _levels():

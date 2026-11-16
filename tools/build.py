@@ -166,6 +166,9 @@ def main(quick=False, only_check=False):
     steps.append((["tools/view.py", "--walk"],
         "what render_walk asks of the view, against the game's own creature and effects loops",
         ["render_walk's creature and effects loops", "first difference"]))
+    steps.append((["tools/banks.py", "--check"],
+        "the creatures' sound banks, against the game's own sound_banks_keep",
+        ["sound_banks_keep, against", "first difference"]))
     steps.append((["tools/props.py", "--check"],
         "the level's own props, against a RAM snapshot and render_walk's own loop",
         ["fields of", "props loop", "first difference"]))

@@ -102,10 +102,10 @@
   "evidence": "(dest, src, words)"
  },
  "0x80019b1c": {
-  "name": "file_checksum",
+  "name": "request_wait",
   "kind": "code",
-  "evidence": "seeds 0x12345678 and sums words; matches every checksummed entry on the disc",
-  "size": 160
+  "evidence": "(request): loops on res_upload_wait while the request's byte +0 is set -- the one request record's wait before vab_load, res_queue and queue_vram_stream fill it again. It was named file_checksum, whose sum of words from 0x12345678 is the routine after it, 0x80019b68 (tools/banks.py)",
+  "size": 76
  },
  "0x80019cc4": {
   "name": "read_entry_a",
@@ -3507,5 +3507,31 @@
   "name": "snd_tick",
   "kind": "code",
   "evidence": "libsnd's tick: the word at 0x80083628, beside the tick mode SsSetTickMode (0x80068dd8) keeps at 0x80083620/24, and on our disc handed to VSyncCallback -- the video mode word 0x8009af94 is 0, so the mode-1 arm takes the vertical blank (BACKLOG.md 0). Nothing calls it or builds it in registers, so the walk missed it until it had this name (TOOLS.md, 'Disassembly')"
+ },
+ "0x80019b68": {
+  "name": "file_checksum",
+  "kind": "code",
+  "evidence": "(data, sectors): seeds 0x12345678, sums the words of sectors * 512 less the last and answers whether the last differs; matches every checksummed entry on the disc. vab_load_step's test of a header, read_entry_b's. The name sat on 0x80019b1c, request_wait, before it",
+  "size": 84
+ },
+ "0x800408d0": {
+  "name": "sound_banks_keep",
+  "kind": "code",
+  "evidence": "(archive, first pair, first slot, count): render_walk's after its creature loop (2, 0x91, 0x33, 0x60) and its object loop (2, 0xf1, 0x93, 0x20), over the marks at [0x1f800120] -- a drawn creature's kind's +7 and +8: a marked slot with no chunk vab_load(archive, pair + i, slot + i), a marked one whose chunk's +4 is 2 made 1, an unmarked one's 1 made 2. tools/banks.py: 1260 of 1260 runs of the game's own over every snapshot, the closes and reads asked and all of RAM but the stack"
+ },
+ "0x800409c8": {
+  "name": "models_keep",
+  "kind": "code",
+  "evidence": "(kind, first, first model, count): the same walk as sound_banks_keep for model_table over the marks at [0x1f80011c] -- render_walk's (0, 0, 0x80, 0x80) after its creature loop for their meshes, (0, 0x80, 0x100, 0x118) and (1, level block * 32, level block * 32 + 0x22c, 0x20) after its object loop: a marked model with no entry loaded (0x80040830), a marked one whose state 0x8001947c answers 1 made 2 (0x80019474), an unmarked one's made 1 unless it answers 3 -- the models' numbers the other way round from sound_chunks'"
+ },
+ "0x80015b9c": {
+  "name": "sound_pool_take",
+  "kind": "code",
+  "evidence": "(first slot, slots, first chunk, chunks, &index): vab_load's for the slots from 0x33 -- (0x33, 0x60, 2, 4) the creatures', (0x93, 0x20, 6, 2) the level models' -- the pool's first chunk of sound_chunks whose +4 is 0, else its first whose +4 is 2, the slot among the pool's that holds it closed (0x80072808) and emptied unless its vab id is -1 already, the chunk made 0; 0 when every one is 1 or 3. tools/banks.py, through sound_banks_keep: 1260 of 1260"
+ },
+ "0x801b248c": {
+  "name": "sound_chunks",
+  "kind": "data",
+  "evidence": "11 records of 8 bytes, the chip's regions vab_load hands out: +0 the buffer the bank is read into, +4 0 free, 1 wanted, 2 let go, 3 on its way (vab_load; res_upload_spu makes it 1 with the last piece). 0 and 1 the spells' regions, 2..5 the creatures' (the chip from 0x52000 by 0x9c00), 6 and 7 the level models' (0x4a800 by 0x3c00), 8, 9, 10 slots 2, 1, 0"
  }
 }

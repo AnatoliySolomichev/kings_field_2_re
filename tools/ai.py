@@ -1825,8 +1825,9 @@ def export(out_dir, lv):
     import json
     blob = entity_blob(lv)
     doc = {"_note": "entity_table as entity_table_init leaves it: a kind's "
-                    "accel (+3), turn accel (+4), fall (+5), radius (+0x12), "
-                    "height (+0x14) and behaviour records, raw; tools/ai.py",
+                    "accel (+3), turn accel (+4), fall (+5), its two sound banks "
+                    "(+7, +8, 0xff none), radius (+0x12), height (+0x14) and "
+                    "behaviour records, raw; tools/ai.py",
            "kinds": {}}
     for kd in kinds(lv, blob):
         k = kd["kind"]
@@ -1838,6 +1839,7 @@ def export(out_dir, lv):
             "arc_back": kf["arc_back"], "hp": kf["hp"], "exp": kf["exp"],
             "defence": kf["defence"], "gold": kf["gold"], "scale": kf["scale"],
             "model_byte": kf["model_byte"],
+            "banks": [blob[k * ENTITY + 7], blob[k * ENTITY + 8]],
             "behaviours": [list(b["raw"]) for b in kf["behaviours"]]}
     if lv == 0:
         doc["run"] = run(lv)

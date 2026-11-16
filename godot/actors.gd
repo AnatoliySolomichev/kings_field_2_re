@@ -159,6 +159,7 @@ func _process(dt: float) -> void:
 		acc -= 1.0 / TICK_HZ
 		if not KFGame.follow:         # following the emulator, they are the game's
 			_pass(int(player.get("gx")), int(player.get("gz")))
+		_banks()
 	if changes != shown:
 		refresh()
 	_cull()
@@ -1040,6 +1041,24 @@ func _cull() -> void:
 		if a == null or (a.has("scale3") and (a["scale3"] as Array).has(0)):
 			continue
 		(nodes[k] as Node3D).visible = _shown(a)
+
+
+# render_walk's marks for the banks (0x80040d2c): every creature it draws
+# marks its kind's two sound bytes (+7 and +8, 0xff none) in 0x60 bytes,
+# which sound_banks_keep reads after the loop (audio.gd keep_banks).
+# @orig game:0x80040d2c render_walk+0x248  status:verified -- the marks, through tools/view.py walk_check (the game's own creature loop: 280 of 280 runs, the scratchpad's marks among them); the models' marks (+1 at 0x1f800124) are the port's glTF's, which has every model
+func _banks() -> void:
+	var marks := PackedByteArray()
+	marks.resize(0x60)
+	for k in SLOTS:
+		var a = actors[k]
+		if a == null or not _shown(a):
+			continue
+		var kd: Dictionary = kinds.get(int(a["kind"]), {})
+		for b in kd.get("banks", []):
+			if int(b) < 0x60:
+				marks[int(b)] = 1
+	KFAudio.get_audio().keep_banks(marks)
 
 
 # @port engine -- each creature's node shown by _shown and turned by _draw_basis

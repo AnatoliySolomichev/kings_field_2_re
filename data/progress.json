@@ -1,6 +1,6 @@
 {
  "_note": "tools/portmap.py --doc: the share of each executable's own code (below the Sony library) with a copy in the port, partial routines at half; `history` gains a line whenever it moves",
- "date": "2026-11-15",
+ "date": "2026-11-16",
  "history": [
   {
    "all": 46.0,
@@ -233,6 +233,14 @@
    "end": 32.6,
    "game": 57.3,
    "open": 46.7
+  },
+  {
+   "all": 56.9,
+   "boot": 43.5,
+   "date": "2026-11-16",
+   "end": 32.6,
+   "game": 57.5,
+   "open": 46.7
   }
  ],
  "instructions": {
@@ -241,7 +249,7 @@
    "own": 81346,
    "partial": 21579,
    "transcribed": 9040,
-   "verified": 26314
+   "verified": 26457
   },
   "boot": {
    "library": 0,
@@ -262,7 +270,7 @@
    "own": 77815,
    "partial": 20617,
    "transcribed": 8042,
-   "verified": 26244
+   "verified": 26387
   },
   "open": {
    "library": 17266,
@@ -273,10 +281,10 @@
   }
  },
  "now": {
-  "all": 56.7,
+  "all": 56.9,
   "boot": 43.5,
   "end": 32.6,
-  "game": 57.3,
+  "game": 57.5,
   "open": 46.7
  }
 }
