@@ -492,6 +492,10 @@ the game's own (tools/ai.py --arms); levels 25's and   1120 runs, every level:
                                                        the fliers 2844 of 2844;
                                                        0x85 on 25 and 27 6223 of
                                                        6223
+which cells are seen, against the game's own          1120 of 1120 runs over
+view_table_build (tools/view.py --check)               every level, view_table
+                                                       and all of RAM but the
+                                                       stack
 the creatures' fences, against the bp16 act= log       5006 of 5006 positions
 the creatures' animation, against the actor caches     11 of 11
 the level's record, against the game's own writer     84 of 84 streams, 71 718
@@ -514,7 +518,7 @@ and in the Godot self-test:
 
 ```
 movement 690 of 690 · steps 750 of 750 · creature steps 384 of 384
-creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 2524 of 2524 frames
+creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 2524 of 2524 frames · the view 160 of 160
 levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 2484 of 2484 · weapon 12020 of 12020

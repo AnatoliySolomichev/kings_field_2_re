@@ -1089,7 +1089,14 @@ each one is also in its function's marker, as `partial` and what differs:
   `view_bits_at(its place) & +2` (FORMATS.md, "The flames"), so a flame
   outside the view window -- which `view_table_build` sets from the view
   cone, not a fixed 12 cells -- shows in the port and not in the game. The
-  same test is missing for the effects; both want `view_table` in the port.
+  same test is missing for the effects and the creatures (`+3`, or
+  `view_bits_around(3)` for flag 0x80000), and the creatures' sound banks
+  are marked from the creatures drawn. **`view_table` is in the port now**
+  (`godot/view.gd`, held to the game's own: FORMATS.md, "Read whole, and the
+  shade after the cone"); nothing asks it yet -- it wants building once a
+  frame from the view's pitch and yaw (`view_pose_set`: `0x801aec5c`, the
+  eye's cell `x >> 11`) and `zone_view_byte`, which the port does not keep
+  (the class-0xe3 zones' `+0x3a`, 13 at the start).
 * **A crossing that changes only the textures reloads the level** in the
   port: level 12's slots 143 and 144 (§1).
 * **`actor_start_anim` adds 2** to the animation while `0x80199150` is set for

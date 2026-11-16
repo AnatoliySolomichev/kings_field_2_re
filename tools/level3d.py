@@ -1839,7 +1839,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  "loot.gd", "messages.gd", "document.gd", "talk.gd", "info.gd", "menu.gd",
                  "crossing.gd", "card.gd", "levelstate.gd", "loadscreen.gd", "useitem.gd",
                  "levelin.gd", "triggers.gd", "ticks.gd", "lake.gd", "barrels.gd", "fountains.gd", "ending.gd", "deaths.gd", "scenes.gd",
-                 "teleports.gd", "levers.gd", "traps.gd", "warps.gd", "props.gd"):
+                 "teleports.gd", "levers.gd", "traps.gd", "warps.gd", "props.gd", "view.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening
@@ -2019,6 +2019,11 @@ def project(lv, out="out/godot", start=(57, 4)):
     except Exception as e:                       # no snapshot, no creature cases
         print(f"creature machine cases skipped: {e}")
     try:
+        import view
+        view.export(out)
+    except Exception as e:                       # no disc, no view cases
+        print(f"view table cases skipped: {e}")
+    try:
         import modelbank
         modelbank.export(out)
     except Exception as e:                       # no disc, no bank
@@ -2174,7 +2179,7 @@ def verify(out="out/godot"):
                             "fences:",
                             "creature run:",
                             "levels:", "use_item:", "warp_to:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "barrels:", "fountains:", "the ending:", "angles:",
-                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "FAIL", "  first",
+                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "the view:", "FAIL", "  first",
                             "  level case", "  angle (", "  script level",
                             "  hit ")):
             print("   " + line.strip())

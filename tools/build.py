@@ -160,6 +160,9 @@ def main(quick=False, only_check=False):
         "the sound banks and sequences, against the disc",
         ["the banks:", "the programs:", "the samples:", "the sequences:", "the checksum:",
          "the level blocks:"]))
+    steps.append((["tools/view.py", "--check"],
+        "which cells are seen, against the game's own view_table_build",
+        ["view_table_build, against"]))
     steps.append((["tools/props.py", "--check"],
         "the level's own props, against a RAM snapshot and render_walk's own loop",
         ["fields of", "props loop", "first difference"]))

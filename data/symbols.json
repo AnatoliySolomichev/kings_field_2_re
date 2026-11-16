@@ -10,6 +10,16 @@
   "kind": "code",
   "evidence": "GAME.EXE header"
  },
+ "0x800345f4": {
+  "name": "view_shade_forward",
+  "kind": "code",
+  "evidence": "view_table_build's last pass while the yaw + 0x400 is under 0x800: walks the 25x25 window from its first cell forwards (24 rows of 24 -- the game's slip), and every seen cell whose grid byte +5 is 0xfd, 0xfe or 0xff clears the run beyond it, away from the eye, in one of eight directions by vec_angle of the cell less the eye's (0x801aec64, 0x801aec68). tools/view.py shade, held to view_table_build run whole by tools/mipsrun.py: 1120 of 1120 runs over every level"
+ },
+ "0x800348f4": {
+  "name": "view_shade_back",
+  "kind": "code",
+  "evidence": "view_shade_forward the other way round, for the other half of the yaw: from the window's last cell backwards, rows and columns tested > 0 where the first tests < 0x50, the row runs' two counts swapped. tools/view.py shade"
+ },
  "0x8004352c": {
   "name": "model_vertex",
   "kind": "code",

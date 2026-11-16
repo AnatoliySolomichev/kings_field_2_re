@@ -2076,6 +2076,37 @@ visible-cell builder: the half-angle at `+0x8c`, its "near band of five cells"
 the d² < 5 at `+0x2b0`, its "far ring" the 256 at `+0x2f8`) had it
 (EXTERNAL.md).
 
+**Read whole, and the shade after the cone** (`tools/view.py`). The cone's
+edges are lines through the window stepped in eighths of a cell
+(`((sin << 4) - 11 sin + 0xc7ff) << 4 >> 16` and the like), and the eye is not
+the window's centre: its column is `(0xc7ff - 8 cos) >>> 12` and its row the
+same of the sine, 4 to 20, so the window leans forward along the view. The
+second cross of five, cleared unless `player_state` is 0x11, is about the
+cell `((0xc7ff - 11 sin) >> 12, (0xc7ff - 11 cos) >> 12)` names. The corner
+goes to `0x801aec74`/`78` (`0x801aec6c`/`70` its negation), which
+`view_bits_at` and `view_bits_around` add. Then, by the yaw's half,
+**`view_shade_forward`** (`0x800345f4`) or **`view_shade_back`**
+(`0x800348f4`) walks the window and every seen cell whose grid byte `+5` --
+the upper layer's drawn tile -- is 0xfd, 0xfe or 0xff clears the run beyond
+it, itself first, away from the eye: by `vec_angle` of the cell less the
+eye's, down the column (+25), a diagonal (+24, -26, -24, +26), back up the
+column (-25) or along the row to its end. The game's own slips, kept: each
+walks 24 rows of 24 cells, not 25; the forward one steps a row outside the
+grid by 26 cells where one inside steps 25; and both read the grid outside
+its 80 by 80 near the edges -- a column out of range is the neighbouring
+row's, a row out of range is RAM before or after the grid (the port reads 0
+there). `block_copy` takes 0x9c words, 624 of the 625 bytes: the window's
+last cell is never written.
+
+**Checked against the game's own** (`tools/view.py --check`): view_table_build
+run whole by `tools/mipsrun.py` over every level put into a snapshot, the
+pitch, the yaw, the eye's cell, `zone_view_byte` and `player_state` at
+random: **1120 of 1120** runs, view_table, the four words and all of RAM but
+the stack -- 463 825 cells 0, 112 444 of 8, 114 431 of 0x1a, 8 180 of 0x1e,
+157 291 cleared by the shade; a model with one run left out fails 77 of 140.
+`godot/view.gd` (`KFView`) is the same, 160 of 160 tables in the self-test
+on level 0's grid. Nothing in the port asks it yet.
+
 **In the port:** `tools/level3d.py` gives every vertex its cell's lighting-class
 near and far as TEXCOORD_1 (tiles by their own cell, objects and creatures by
 the cell they stand in), and `godot/scroll.gd` replaces every material of the

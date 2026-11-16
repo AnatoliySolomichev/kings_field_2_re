@@ -230,6 +230,45 @@ func _ai_holds() -> bool:
 	return ok == n
 
 
+# Which cells are seen: view.gd's build against tools/view.py's (which the
+# game's own view_table_build holds) on level 0's grid -- the table, the
+# window's corner and the four words.
+# @port check -- KFView.build against viewcheck.json
+func _view() -> bool:
+	var f := FileAccess.open("res://viewcheck.json", FileAccess.READ)
+	if f == null:
+		print("the view: no viewcheck.json")
+		return true
+	var d = JSON.parse_string(f.get_as_text())
+	if coll.upper.is_empty() or int(d["level"]) != 0:
+		print("the view: coll00.json has no upper tiles, or the cases are not level 0's")
+		return true
+	var v := KFView.new()
+	v.coll = coll
+	var ok := 0
+	var n := 0
+	var first := ""
+	for r in d["runs"]:
+		var a: Array = _ints(r["args"])
+		v.build(a[0], a[1], a[2], a[3], a[4], a[5])
+		var got := [Array(v.table.slice(0, KFView.COPIED)), [v.ox, v.oz], v.words]
+		var want := [_ints(r["table"]), _ints(r["corner"]), _ints(r["words"])]
+		n += 1
+		if str(got) == str(want):
+			ok += 1
+		elif first == "":
+			for i in KFView.COPIED:
+				if int(v.table[i]) != int(want[0][i]):
+					first = "run %d cell %d: godot %d, python %d" % [n, i, v.table[i], want[0][i]]
+					break
+			if first == "":
+				first = "run %d: godot %s %s, python %s %s" % [n, str(got[1]), str(got[2]), str(want[1]), str(want[2])]
+	print("the view: %d of %d tables as tools/view.py builds them (whose build the game's own view_table_build holds)" % [ok, n])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == n
+
+
 # @port check -- a kind of aicheck.json as ai.gd takes one
 func _ai_kind(kd: Dictionary) -> Dictionary:
 	var recs := []
@@ -514,6 +553,9 @@ func _init() -> void:
 		quit(1)
 		return
 	if not _ai_arms():
+		quit(1)
+		return
+	if not _view():
 		quit(1)
 		return
 	if not _levels():

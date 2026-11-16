@@ -1530,6 +1530,23 @@ python3 tools/props.py 0            level 0's, one line each
 python3 tools/props.py --check      the unpack and the loop against the game
 ```
 
+### Which cells are seen (`tools/view.py`)
+
+`view_table_build` and its two shades, `view_bits_at` and `view_bits_around`
+in Python. `--check` runs the game's own `view_table_build` by
+`tools/mipsrun.py` over every level put into `a1` (`mipsrun.level_cpu`), the
+pitch, the yaw, the eye's cell, `zone_view_byte` and `player_state` at random,
+and holds the model to it: view_table, the four words of the corner and all of
+RAM but the stack, 1120 of 1120. `--export` writes `viewcheck.json` (level 0's
+grid as the port reads it, by the flat cell index and 0 outside) for the
+self-test (`the view:`), which holds `godot/view.gd` to it. The grid's byte
+`+5` reaches the port as `coll00.json`'s `upper` (`tools/gdcoll.py`).
+
+```
+python3 tools/view.py --check [-v]  the model against the game's own, every level
+python3 tools/view.py --export [D]  viewcheck.json for the self-test
+```
+
 ### Watching the two side by side
 
 **`./emu/side.sh`** is the whole of it: the emulator under `bp29.lua`, so the

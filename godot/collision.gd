@@ -42,6 +42,7 @@ const NO_CEILING := -100000
 const STEEP := 0x40
 
 var cells := PackedInt32Array()
+var upper := PackedByteArray()          # each cell's byte +5, the upper layer's tile (tools/gdcoll.py)
 # Per cell, the layers whose byte +4 carries 0x40: bit 0 layer 0, bit 1 the
 # other. collide_query's flag 2 (0x80033f94) makes them walls to the creatures,
 # whose flags are 0x93, and not to the player's 0x31.
@@ -70,6 +71,7 @@ func load_from(path: String) -> bool:
 		push_error("collision data is not JSON: " + path)
 		return false
 	cells = PackedInt32Array(d["cells"])
+	upper = PackedByteArray(d.get("upper", []))
 	if d.has("fence"):
 		fence = PackedByteArray(d["fence"])
 	shapes = d["shapes"]
