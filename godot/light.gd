@@ -1,0 +1,112 @@
+class_name KFLight
+extends RefCounted
+# The light a model is drawn with: draw_model_plain's own (0x8003e584 ..
+# 0x8003ec74), tools/lighting.py model_light line for line, which the game's
+# own draw_model_plain holds register for register over every snapshot.
+#
+# The class is the cell's the model stands in -- its byte +4 on floor 1, +9
+# else (coll.light) -- and a second class (a creature's +0x14, 0xff none)
+# taken +0x16 / 4096 of the way: the colour matrix blended (sub_800171b0)
+# unless the second's is -1, the second's light matrix unless its is -1,
+# the fog's near and far and the background blended (fixed_madd) unless the
+# second's are 0xffff and 0xff. The light matrix is turned by the model's
+# own (matrix_from_angles) -- so the light stays where the world has it as
+# the model turns -- and godot/scroll.gd's shader lights each face of it by
+# its normal, as the GTE does (tools/level3d.py shade).
+#
+# @exe game
+
+const REC := 108
+const NONE := 0xFF
+
+
+# @port helper -- a halfword's sign
+static func s16(v: int) -> int:
+	v &= 0xFFFF
+	return v - 0x10000 if v >= 0x8000 else v
+
+
+# @port helper -- nine signed halfwords of a record
+static func _hw(look: PackedByteArray, cls: int, off: int, n: int) -> Array:
+	var out := []
+	for i in n:
+		var o := REC * cls + off + 2 * i
+		out.append(s16(int(look[o]) | (int(look[o + 1]) << 8)))
+	return out
+
+
+# @port helper -- an unsigned halfword of a record
+static func _u16(look: PackedByteArray, cls: int, off: int) -> int:
+	var o := REC * cls + off
+	return int(look[o]) | (int(look[o + 1]) << 8)
+
+
+# The class a model at (x, z) is drawn with: its cell's byte +4 on floor 1,
+# +9 on any other, & 0x3f; 0 off the grid.
+# @orig game:0x8003e584 draw_model_plain+0x238  status:verified -- through tools/lighting.py cell_class, which the game's own holds (light_check)
+static func cell_class(c: KFCollision, x: int, z: int, floor_bits: int) -> int:
+	var cx := x >> 11
+	var cz := z >> 11
+	if cx < 0 or cz < 0 or cx >= 80 or cz >= 80 or c.light.is_empty():
+		return 0
+	return int(c.light[2 * (cz * 80 + cx) + (0 if floor_bits == 1 else 1)])
+
+
+# fixed_madd (0x80017158): a + ((b - a) * t >> 12).
+# @port helper -- KFCreatureAI.lerp_fixed's arithmetic, which tools/routines.py holds to the game's own
+static func madd(a: int, b: int, t: int) -> int:
+	return a + (((b - a) * t) >> 12)
+
+
+# Nine halfwords, each a + ((b - a) * t >> 12), as halfwords.
+# @orig game:0x800171b0 sub_800171b0  status:verified -- through model_light, which the game's own draw_model_plain holds
+static func blend(a: Array, b: Array, t: int) -> Array:
+	var out := []
+	for i in a.size():
+		out.append(s16(int(a[i]) + (((s16(int(b[i])) - s16(int(a[i]))) * t) >> 12)))
+	return out
+
+
+# Ry(ay) . Rx(ax) . Rz(az), each product >> 12, as the game's integers.
+# @orig game:0x800166f4 matrix_from_angles  status:verified -- tools/routines.py, the game's own over random angles and the quarter turns, exactly; the self-test this to it
+static func matrix_from_angles(c: KFCollision, ax: int, ay: int, az: int) -> Array:
+	var sz := c.game_sin(az)
+	var cz := c.game_cos(az)
+	var rz := [cz, -sz, 0, sz, cz, 0, 0, 0, 0x1000]
+	var m := KFWeapon._mul(Array(c.rot_matrix_x(ax)), rz)
+	return KFWeapon._mul(Array(c.rot_matrix_y(ay)), m)
+
+
+# [the light matrix turned by `rot`, the colour matrix, the background *16,
+# [near, far]] -- each matrix nine halfwords.
+# @orig game:0x8003e690 draw_model_plain+0x344  status:verified -- tools/lighting.py model_light, which the game's own holds over every snapshot (light_check); the self-test this to it
+static func model_light(look: PackedByteArray, cls: int, tint: int, fade: int, rot: Array) -> Array:
+	var t := s16(fade)
+	var lcm := _hw(look, cls, 0x50, 9)
+	var llm := _hw(look, cls, 0, 9)
+	var near := _u16(look, cls, 0x68)
+	var far := _u16(look, cls, 0x6A)
+	var bk := [int(look[REC * cls + 0x64]), int(look[REC * cls + 0x65]), int(look[REC * cls + 0x66])]
+	if tint != NONE:
+		if int(_hw(look, tint, 0x50, 1)[0]) != -1:
+			lcm = blend(lcm, _hw(look, tint, 0x50, 9), t)
+		if int(_hw(look, tint, 0, 1)[0]) != -1:
+			llm = _hw(look, tint, 0, 9)
+		var n2 := _u16(look, tint, 0x68)
+		var f2 := _u16(look, tint, 0x6A)
+		if n2 != 0xFFFF and f2 != 0xFFFF:
+			near = madd(near, n2, t)
+			far = madd(far, f2, t)
+		if int(look[REC * tint + 0x64]) != 0xFF:
+			for i in 3:
+				bk[i] = madd(int(bk[i]), int(look[REC * tint + 0x64 + i]), t)
+	var lm := []
+	lm.resize(9)
+	for col in 3:
+		for r in 3:
+			var v := (int(llm[3 * r]) * int(rot[col]) + int(llm[3 * r + 1]) * int(rot[3 + col])
+				+ int(llm[3 * r + 2]) * int(rot[6 + col])) >> 12
+			lm[3 * r + col] = clampi(v, -0x8000, 0x7FFF)
+	var bk16 := [(int(bk[0]) << 4) & 0xFFFFFFFF, (int(bk[1]) << 4) & 0xFFFFFFFF,
+		(int(bk[2]) << 4) & 0xFFFFFFFF]
+	return [lm, lcm, bk16, [near & 0xFFFF, far & 0xFFFF]]

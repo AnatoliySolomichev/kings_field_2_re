@@ -533,6 +533,10 @@ creature, effects and object loops (tools/view.py      level: the creatures
 --walk)                                                drawn and their marks,
                                                        the effects drawn; the
                                                        objects 224 of 224
+the light a model is drawn with, against the game's   840 of 840 runs over
+own draw_model_plain (tools/lighting.py --light)       every snapshot: the GTE's
+                                                       light and colour
+                                                       matrices, background, fog
 the sounds of a place, against the game's own         1464 of 1464 runs over
 stretch of render_walk (tools/ambient.py --check)      every level's 61 zones:
                                                        the mark, the sound,
@@ -563,7 +567,7 @@ and in the Godot self-test:
 
 ```
 movement 690 of 690 · steps 750 of 750 · creature steps 384 of 384
-creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 2524 of 2524 frames · creature parts 160 of 160 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300
+creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 2524 of 2524 frames · creature parts 160 of 160 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300 · the light 200 of 200
 levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 2484 of 2484 · weapon 12020 of 12020

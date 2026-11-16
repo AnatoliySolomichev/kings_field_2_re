@@ -43,6 +43,8 @@ const STEEP := 0x40
 
 var cells := PackedInt32Array()
 var upper := PackedByteArray()          # each cell's byte +5, the upper layer's tile (tools/gdcoll.py)
+var light := PackedByteArray()          # each cell's lighting classes, bytes +4 and +9 & 0x3f (KFLight)
+var look := PackedByteArray()           # tile_look, the 64 lighting records of 108 bytes (tools/lighting.py)
 # Per cell, the layers whose byte +4 carries 0x40: bit 0 layer 0, bit 1 the
 # other. collide_query's flag 2 (0x80033f94) makes them walls to the creatures,
 # whose flags are 0x93, and not to the player's 0x31.
@@ -72,6 +74,8 @@ func load_from(path: String) -> bool:
 		return false
 	cells = PackedInt32Array(d["cells"])
 	upper = PackedByteArray(d.get("upper", []))
+	light = PackedByteArray(d.get("light", []))
+	look = PackedByteArray(d.get("look", []))
 	if d.has("fence"):
 		fence = PackedByteArray(d["fence"])
 	shapes = d["shapes"]

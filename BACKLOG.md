@@ -1108,10 +1108,14 @@ each one is also in its function's marker, as `partial` and what differs:
   which takes no radius or height. (Its pitch is drawn now: `_draw_basis`
   by +0x40, +0x42 + 0x800 and +0x44, FORMATS.md "The turn it is drawn
   with".)
-* **The tint is kept, not drawn.** A flinch, a death, the flash of flag
-  0x200000 and 0x1f's fading write the blend +0x14, +0x13's low bits and
-  +0x16 (`ai.gd` b14, b13, fade), which `render_walk` hands the drawing;
-  the port's creatures are drawn without them.
+* **A creature's semi-transparency is not drawn.** Its light -- the class
+  of the cell it is in and the second class (+0x14) +0x16 of the way, which
+  the flash, a death and the fading move -- is (`light.gd`, FORMATS.md "The
+  light it is drawn with"), but `+0x13`'s low bits, the draw flags
+  `draw_model_plain` takes (semi-transparent and the GPU's rate: the 0x85
+  creature's fading in, 0x1f's melting) are not; nor the objects' own
+  second class (`+5`, `+0x10`: level 15's dissolve, the altars), which are
+  still baked.
 * **The creatures' banks are read at once.** `audio.gd pool_load` reads the
   pair into its chunk the frame it is asked for and makes the chunk wanted
   (1); the game's read takes frames, the chunk on its way (3) -- not to be

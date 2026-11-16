@@ -1521,13 +1521,19 @@ static func volley(raw: Array, a: Dictionary) -> Array:
 	return fired
 
 
-# What actor_wake leaves, with the entrance behaviour switched in.
-# @orig game:0x8004b698 actor_wake  status:partial -- the AI bytes cleared; its random yaw is actors.gd _spawn's, the cells it marks are not here
+# What actor_wake leaves, with the entrance behaviour switched in: the AI
+# bytes cleared, and the light it is drawn with -- the second class (+0x14)
+# 0x3e for a model under 0x32, else 0x37, half of the way (+0x16 0x800),
+# +0x13 0 or, for flag 0x80, with 7 (0x8004b6f0).
+# @orig game:0x8004b698 actor_wake  status:partial -- the AI bytes cleared and the light's three bytes; its random yaw is actors.gd _spawn's, the cells it marks are not here
 # @orig game:0x8004c3f8 actor_activate+0x208  status:transcribed -- the entrance behaviour switched in
 static func wake(a: Dictionary, kind: Dictionary) -> void:
 	for k in ["vx", "vz", "vy", "vst", "turn", "op", "prev", "anim", "clock",
 			"step", "aim", "sub", "n72", "flee", "cut"]:
 		a[k] = 0
+	a["b14"] = 0x3E if int(kind.get("model_byte", 0)) < 0x32 else 0x37
+	a["fade"] = 0x800
+	a["b13"] = (int(a.get("b13", 0)) | 7) if int(a.get("eflags", 0)) & 0x80 else 0
 	a["rec"] = null
 	a["phase"] = 0xFF
 	a["radius"] = kind["radius"]

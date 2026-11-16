@@ -42,17 +42,22 @@ PLAYER_RADIUS, PLAYER_BODY = 0x320, 0x6A4
 
 
 def export(lv, out="out/godot"):
+    import lighting
     lvl = coll.Level(lv)
     used = set()
     cells = []
     fence = []
     upper = []
+    light = []
     for cz in range(W):
         for cx in range(W):
             c = lvl.cell(cx, cz)
             # byte +5, the upper layer's drawn tile: 0xfd..0xff shade the view
             # (tools/view.py, view_shade_forward)
             upper.append(c[5])
+            # bytes +4 and +9 & 0x3f, each layer's lighting class: the one a
+            # model on floor 1 or 2 is drawn with (lighting.py cell_class)
+            light += [c[4] & 0x3F, c[9] & 0x3F]
             for layer in (0, 5):
                 sid = c[layer + 3]
                 used.add(sid)               # 255 too: the void shape
@@ -85,6 +90,10 @@ def export(lv, out="out/godot"):
         "level": lv, "w": W, "cell": 0x800, "unit": 1000,
         "radius": PLAYER_RADIUS, "body": PLAYER_BODY,
         "cells": cells, "shapes": shapes, "fence": fence, "upper": upper,
+        "light": light,
+        # tile_look as light_table_reset and light_table_step leave it
+        # (tools/lighting.py, 6912 of 6912 bytes on every snapshot)
+        "look": list(lighting.table()),
         # The game's own square root table. It is here because the walking step
         # is speed^2 / isqrt(speed^2) and this root is a unit short on a perfect
         # square, so a port using an exact one walks at the wrong speed.

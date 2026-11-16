@@ -1078,13 +1078,67 @@ func _shown(a: Dictionary) -> bool:
 
 # render_walk asks the view every frame the game draws; the port's eye turns
 # every rendered frame, between the creatures' own.
-# @port engine -- each creature's node shown or not by _shown, every rendered frame
+# @port engine -- each creature's node shown or not by _shown, and lit, every rendered frame
 func _cull() -> void:
 	for k in nodes:
 		var a = actors[k]
 		if a == null or (a.has("scale3") and (a["scale3"] as Array).has(0)):
 			continue
-		(nodes[k] as Node3D).visible = _shown(a)
+		var on := _shown(a)
+		(nodes[k] as Node3D).visible = on
+		if on:
+			_light(k)
+
+
+var lit := {}                   # slot -> its meshes, and the light they were last given
+
+
+# The light a shown creature is drawn with: what render_walk hands
+# draw_model_plain (0x80040c94) -- its floor (+3), place, the second class
+# and how far (+0x14, +0x16) and its angles +0x40, +0x42 + 0x800, +0x44, or
+# none for flag 0x20 -- through KFLight.model_light, into its meshes'
+# instance parameters, which scroll.gd's shader lights each face by. One
+# that never woke through actor_wake has its light (0x3e or 0x37, 0x800).
+# @orig game:0x80040cbc render_walk+0x1d8  status:transcribed -- the floor, the second class, how far and the angles into draw_model_plain; the light is KFLight's, verified
+func _light(k: int) -> void:
+	var a: Dictionary = actors[k]
+	if coll == null or coll.look.is_empty():
+		return
+	var kind: Dictionary = kinds.get(int(a["kind"]), {})
+	var tint := int(a.get("b14", 0x3E if int(kind.get("model_byte", 0)) < 0x32 else 0x37))
+	var fade := int(a.get("fade", 0x800))
+	var rot := [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000]
+	if not int(a.get("eflags", 0)) & 0x20:
+		rot = KFLight.matrix_from_angles(coll, int(a.get("pitch", 0)) & 0xFFFF,
+			(int(a["ry"]) + 0x800) & 0xFFFF, int(a.get("roll", 0)) & 0xFFFF)
+	var cls := KFLight.cell_class(coll, int(a["px"]), int(a["pz"]), int(a.get("floor", 2)))
+	var key := [cls, tint & 0xFF, fade & 0xFFFF, rot]
+	var have: Array = lit.get(k, [])
+	if have.is_empty():
+		var meshes := []
+		var nd: Node3D = nodes[k]
+		if nd is MeshInstance3D:
+			meshes.append(nd)
+		meshes.append_array(nd.find_children("*", "MeshInstance3D", true, false))
+		have = [meshes, null]
+		lit[k] = have
+	if str(have[1]) == str(key):
+		return
+	have[1] = key
+	var l: Array = KFLight.model_light(coll.look, cls, tint & 0xFF, fade & 0xFFFF, rot)
+	var lm: Array = l[0]
+	var cm: Array = l[1]
+	for m in have[0]:
+		var mi := m as GeometryInstance3D
+		mi.set_instance_shader_parameter("live", true)
+		mi.set_instance_shader_parameter("lm0", Vector3(lm[0], lm[1], lm[2]))
+		mi.set_instance_shader_parameter("lm1", Vector3(lm[3], lm[4], lm[5]))
+		mi.set_instance_shader_parameter("lm2", Vector3(lm[6], lm[7], lm[8]))
+		mi.set_instance_shader_parameter("cm0", Vector3(cm[0], cm[1], cm[2]))
+		mi.set_instance_shader_parameter("cm1", Vector3(cm[3], cm[4], cm[5]))
+		mi.set_instance_shader_parameter("cm2", Vector3(cm[6], cm[7], cm[8]))
+		mi.set_instance_shader_parameter("bkl", Vector3(l[2][0], l[2][1], l[2][2]))
+		mi.set_instance_shader_parameter("fogl", Vector2(l[3][0], l[3][1]))
 
 
 # render_walk's marks for the banks (0x80040d2c): every creature it draws

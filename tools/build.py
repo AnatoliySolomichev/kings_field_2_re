@@ -404,6 +404,9 @@ def main(quick=False, only_check=False, since=None):
         "the sound banks and sequences, against the disc",
         ["the banks:", "the programs:", "the samples:", "the sequences:", "the checksum:",
          "the level blocks:"]))
+    steps.append((["tools/lighting.py", "--light"],
+        "the light a model is drawn with, against the game's own draw_model_plain",
+        ["the light a model is drawn with, against", "first difference"]))
     steps.append((["tools/view.py", "--check"],
         "which cells are seen, against the game's own view_table_build",
         ["view_table_build, against"]))

@@ -1134,10 +1134,17 @@ found there can be pointed at in the data.
 `light_table_reset` and `light_table_step` build them: each source's light
 matrix, three quarter-turned copies of it, and its colour matrix.
 `level3d.py` bakes vertex colours from it; it used to read a snapshot,
-`out/tile_look.bin`, which it matches byte for byte.
+`out/tile_look.bin`, which it matches byte for byte. `model_light` is the
+light `draw_model_plain` draws a model with -- its cell's class, a second
+class some of the way, its own turn -- and `--light` holds it to the game's
+own over every snapshot, register for register: 840 of 840; `export` writes
+`lightcheck.json` for the self-test (`the light:`), and `tools/gdcoll.py`
+puts the table and each cell's two classes in `collNN.json` for
+`godot/light.gd`.
 
 ```
 python3 tools/lighting.py --check   against out/tile_look.bin and every snapshot
+python3 tools/lighting.py --light   model_light against the game's own draw_model_plain
 ```
 
 **Doors in the port.** The nine swinging doors of level 0 open with USE --

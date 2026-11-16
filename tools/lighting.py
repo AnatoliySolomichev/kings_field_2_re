@@ -2,6 +2,8 @@
 """The 64 lighting records at `tile_look`, built off the disc as the game does.
 
     python3 tools/lighting.py --check    against out/tile_look.bin and every snapshot
+    python3 tools/lighting.py --light    model_light against the game's own
+                                         draw_model_plain, every snapshot
 
 `tile_look` (`0x801aeefc`) is 64 records of 108 bytes, one per lighting class
 -- `cell[+9] & 0x3f` picks one -- and the port bakes its vertex colours from
@@ -106,5 +108,194 @@ def check():
     print(f"over every snapshot: {agree} of {total} bytes")
 
 
+# --- the light a model is drawn with ---------------------------------------
+
+DRAW_PLAIN = 0x8003E34C
+LIGHT_SET = 0x8003EC78           # draw_model_plain past its last light register
+FOG_RANGE_SET = 0x80035358
+MATRIX_FROM_ANGLES = 0x800166F4
+LEVEL_GRID = 0x801D4464
+VIEW_MATRIX = 0x801AEB4C
+NONE = 0xFF
+
+
+def cell_class(grid, x, z, floor):
+    """draw_model_plain's class for a model at (x, z) (0x8003e584): the cell's
+    byte +4 on floor 1 -- the first layer -- else +9, & 0x3f."""
+    o = 800 * (z >> 11) + 10 * (x >> 11)
+    return grid[o + (4 if floor == 1 else 9)] & 0x3F
+
+
+def _hw(look, cls, off, n):
+    return list(struct.unpack_from(f"<{n}h", look, REC * cls + off))
+
+
+def _madd(a, b, t):
+    """fixed_madd (0x80017158): a + ((b - a) * t >> 12)."""
+    return a + (((b - a) * t) >> 12)
+
+
+def blend(a, b, t):
+    """sub_800171b0: nine halfwords, each a + ((b - a) * t >> 12), as halfwords."""
+    return [_s16(x + (((_s16(y) - _s16(x)) * t) >> 12)) for x, y in zip(a, b)]
+
+
+def model_light(look, cls, tint, fade, rot):
+    """The light draw_model_plain draws a model with (0x8003e690..0x8003ec74),
+    its class `cls` (cell_class) and the second class `tint` (0xff none) taken
+    `fade` / 4096 of the way: the colour matrix blended unless the second's
+    +0x50 is -1; the second's light matrix, unless its +0 is -1, else the
+    first's -- turned by the model's own (`rot`, matrix_from_angles); the
+    near and far blended unless either of the second's is 0xffff; the
+    background blended unless its +0x64 is 0xff. (light matrix, colour
+    matrix, background *16, (near, far)), each matrix nine halfwords."""
+    t = _s16(fade)
+    lcm = _hw(look, cls, 0x50, 9)
+    llm = _hw(look, cls, 0, 9)
+    near, far = struct.unpack_from("<2H", look, REC * cls + 0x68)
+    bk = list(look[REC * cls + 0x64:REC * cls + 0x67])
+    if tint != NONE:
+        if _hw(look, tint, 0x50, 1)[0] != -1:
+            lcm = blend(lcm, _hw(look, tint, 0x50, 9), t)
+        if _hw(look, tint, 0, 1)[0] != -1:
+            llm = _hw(look, tint, 0, 9)
+        n2, f2 = struct.unpack_from("<2H", look, REC * tint + 0x68)
+        if n2 != 0xFFFF and f2 != 0xFFFF:
+            near, far = _madd(near, n2, t), _madd(far, f2, t)
+        b2 = look[REC * tint + 0x64:REC * tint + 0x67]
+        if b2[0] != 0xFF:
+            bk = [_madd(a, b, t) for a, b in zip(bk, b2)]
+    lm = [0] * 9
+    for c in range(3):
+        for r in range(3):
+            v = sum(llm[3 * r + k] * rot[3 * k + c] for k in range(3)) >> 12
+            lm[3 * r + c] = max(-0x8000, min(0x7FFF, v))
+    return lm, lcm, [(b << 4) & 0xFFFFFFFF for b in bk], (near & 0xFFFF, far & 0xFFFF)
+
+
+def _gte_matrix(cpu, first):
+    """Nine halfwords out of five GTE control registers from `first`."""
+    out = []
+    for i in range(5):
+        w = cpu.gc[first + i] & 0xFFFFFFFF
+        out += [_s16(w & 0xFFFF), _s16(w >> 16)]
+    return out[:9]
+
+
+def light_check(out=sys.stdout, per=40, seed=0x6C):
+    """model_light against the game's own draw_model_plain, run by
+    tools/mipsrun.py over every snapshot to the instruction after its last
+    light register: a model's floor, place, angles, second class and how far
+    at random, the grid and tile_look the snapshot's -- the light matrix, the
+    colour matrix and the background in the GTE, and the near and far
+    fog_range_set is handed."""
+    import random
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    ok = n = 0
+    first = None
+    tally = {"tinted": 0, "plain": 0}
+    for path in memcard._snapshots():
+        ram0 = open(path, "rb").read()
+        if ram0[0x191A5C + 6] == 0:
+            continue
+        look = ram0[TILE_LOOK & 0x1FFFFF:(TILE_LOOK & 0x1FFFFF) + RECORDS * REC]
+        grid = ram0[LEVEL_GRID & 0x1FFFFF:(LEVEL_GRID & 0x1FFFFF) + 64000]
+        for _ in range(per):
+            cpu = mipsrun.CPU(ram0)
+            S = 0x801FF000
+            x, z = rng.randrange(0, 80 << 11), rng.randrange(0, 80 << 11)
+            floor = rng.choice((2, 2, 1, 0))
+            angles = [rng.choice((0, rng.randrange(0x1000), rng.randrange(0x10000))) for _ in range(3)]
+            tint = rng.choice((NONE, NONE, 0x3B, 0x32, 0x37, 0x36, rng.randrange(64)))
+            fade = rng.choice((0, 0x1000, 0x800, rng.randrange(0x10000)))
+            for i, v in enumerate((x, -rng.randrange(0x1000), z)):
+                cpu.wr(S + 4 * i, 4, v & 0xFFFFFFFF)
+            for i, v in enumerate(angles):
+                cpu.wr(S + 0x10 + 2 * i, 2, v)
+            for i in range(3):
+                cpu.wr(S + 0x20 + 2 * i, 2, 0x1000)       # the scale
+            fogs = []
+
+            def fog(c):
+                fogs.append((c.r[4] & 0xFFFF, c.r[5] & 0xFFFF))
+                return 0
+            cpu.hooks[FOG_RANGE_SET] = fog
+            sp = mipsrun.STACK - 0x400
+            stack = [S + 0x20, 0, VIEW_MATRIX, 0x80, 0, tint, fade & 0xFFFF,
+                     rng.choice((0, 5, 7, 4)), 0]
+            for i, v in enumerate(stack):
+                cpu.wr(sp + 0x10 + 4 * i, 4, v & 0xFFFFFFFF)
+            cpu.r[29] = sp
+            cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7] = floor, 0x80, S, S + 0x10
+            cpu.r[31] = mipsrun.RETURN
+            cpu.pc = DRAW_PLAIN
+            steps = 0
+            while cpu.pc != LIGHT_SET:
+                cpu.step()
+                steps += 1
+                if steps > 20000:
+                    raise RuntimeError("draw_model_plain ran away")
+            m = mipsrun.CPU(ram0)
+            for i, v in enumerate(angles):
+                m.wr(S + 0x10 + 2 * i, 2, v)
+            m.call(MATRIX_FROM_ANGLES, S + 0x10, S + 0x40)
+            rot = [_s16(m.rd(S + 0x40 + 2 * i, 2)) for i in range(9)]
+            want = model_light(look, cell_class(grid, x, z, floor), tint, fade, rot)
+            got = (_gte_matrix(cpu, 8), _gte_matrix(cpu, 16),
+                   [cpu.gc[13 + i] & 0xFFFFFFFF for i in range(3)], fogs[-1] if fogs else None)
+            same = list(got[:3]) == list(want[:3]) and got[3] == want[3]
+            n += 1
+            ok += same
+            tally["tinted" if tint != NONE else "plain"] += 1
+            if not same and first is None:
+                first = (f"{os.path.basename(path)} cls {cell_class(grid, x, z, floor)} tint "
+                         f"{tint:#x} fade {fade:#x}: game {got}, model {want}")
+    print(f"  the light a model is drawn with, against the game's own draw_model_plain over "
+          f"every snapshot: {ok} of {n} runs -- the light and colour matrices and the "
+          f"background in the GTE and the fog's near and far; {tally['tinted']} with a "
+          f"second class, {tally['plain']} without", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
+def matrix_from_angles(ax, ay, az):
+    """matrix_from_angles (0x800166f4): Ry(ay) . Rx(ax) . Rz(az), each
+    product >> 12 (tools/weapon.py's, as vec_rotate builds it)."""
+    import movement
+    import weapon
+    m = weapon.mat_mul(movement.rot_matrix_x(ax), weapon.rot_z(az))
+    return list(weapon.mat_mul(movement.rot_matrix_y(ay), m))
+
+
+def export(out_dir, n=200, seed=0x6D):
+    """lightcheck.json for godot/selftest.gd: model_light over random classes,
+    second classes, fades and angles, on table()."""
+    import json
+    import random
+    rng = random.Random(seed)
+    look = table()
+    cases = []
+    for _ in range(n):
+        cls = rng.randrange(64)
+        tint = rng.choice((NONE, NONE, 0x3B, 0x32, 0x37, 0x36, rng.randrange(64)))
+        fade = rng.choice((0, 0x1000, 0x800, rng.randrange(0x10000)))
+        ang = [rng.randrange(0x1000) for _ in range(3)]
+        rot = matrix_from_angles(*ang)
+        lm, lcm, bk, nf = model_light(look, cls, tint, fade, rot)
+        cases.append({"cls": cls, "tint": tint, "fade": fade, "angles": ang, "rot": rot,
+                      "light": lm, "colour": lcm, "bk": bk, "fog": list(nf)})
+    path = os.path.join(out_dir, "lightcheck.json")
+    with open(path, "w") as f:
+        json.dump({"_note": "tools/lighting.py model_light, which the game's own "
+                            "draw_model_plain holds (light_check)", "cases": cases},
+                  f, separators=(",", ":"))
+    return path
+
+
 if __name__ == "__main__":
+    if "--light" in sys.argv:
+        sys.exit(0 if light_check() else 1)
     check()

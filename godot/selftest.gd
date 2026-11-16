@@ -373,6 +373,32 @@ func _ambient() -> bool:
 	return ok == d["cases"].size()
 
 
+# The light a model is drawn with: light.gd's model_light against
+# tools/lighting.py's (which the game's own draw_model_plain holds) -- the
+# light and colour matrices, the background and the fog's near and far.
+# @port check -- KFLight.model_light against lightcheck.json
+func _light() -> bool:
+	var f := FileAccess.open("res://lightcheck.json", FileAccess.READ)
+	if f == null or coll.look.is_empty():
+		print("the light: no lightcheck.json, or no tile_look in coll00.json")
+		return true
+	var d = JSON.parse_string(f.get_as_text())
+	var ok := 0
+	var first := ""
+	for c in d["cases"]:
+		var got: Array = KFLight.model_light(coll.look, int(c["cls"]), int(c["tint"]), int(c["fade"]),
+			_ints(c["rot"]))
+		var want := [_ints(c["light"]), _ints(c["colour"]), _ints(c["bk"]), _ints(c["fog"])]
+		if str(got) == str(want):
+			ok += 1
+		elif first == "":
+			first = "case %d: godot %s, python %s" % [ok + 1, str(got), str(want)]
+	print("the light: %d of %d as tools/lighting.py model_light makes them (whose the game's own draw_model_plain holds) -- the light and colour matrices, the background, the fog" % [ok, d["cases"].size()])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == d["cases"].size()
+
+
 # @port check -- a kind of aicheck.json as ai.gd takes one
 func _ai_kind(kd: Dictionary) -> Dictionary:
 	var recs := []
@@ -723,6 +749,9 @@ func _init() -> void:
 		quit(1)
 		return
 	if not _ambient():
+		quit(1)
+		return
+	if not _light():
 		quit(1)
 		return
 	if not _levels():
@@ -1802,6 +1831,14 @@ func _routines() -> bool:
 						c[1], c[7]) else 0
 					want = 1 if want != 0 else 0
 				"matrix_from_angles":
+					if str(KFLight.matrix_from_angles(coll, c[0], c[1], c[2])) != str(c.slice(3, 12)):
+						got = 0
+						n += 1
+						bad += 1
+						if first == "":
+							first = "KFLight.matrix_from_angles%s: godot %s, the game %s" % [str(c.slice(0, 3)),
+								str(KFLight.matrix_from_angles(coll, c[0], c[1], c[2])), str(c.slice(3, 12))]
+						continue
 					var b: Basis = LOOT_GD.game_basis(c[0], c[1], c[2])
 					var f := [1.0, -1.0, -1.0]
 					var worst := 0.0

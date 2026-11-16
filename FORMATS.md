@@ -9701,6 +9701,39 @@ fixed point (`tools/routines.py`, the self-test's `routines:`); the sine
 table's own error is under 0.001, and a sign or an order wrong is out by a
 whole one.
 
+**The light it is drawn with.** `draw_model_plain` lights a model by the
+lighting class of the cell it stands in -- byte `+4` of the cell on floor 1,
+`+9` on any other (`0x8003e584`; for no matrix, the player's) -- and a
+second class taken some of the way (`0x8003e690`): render_walk hands it a
+creature's `+0x14` and `+0x16` (and an object's `+5` and `+0x10`). With a
+second class (not 0xff) the colour matrix is blended toward the second's
+(`sub_800171b0`: nine halfwords, `a + (b - a) * t >> 12`) unless the
+second's `+0x50` is -1; the light matrix is the second's unless its `+0` is
+-1; the fog's near and far are blended (`fixed_madd`) unless either of the
+second's is 0xffff; the background (`+0x64..+0x66`, into RBK, GBK, BBK
+shifted by 4) is blended unless the second's red is 0xff. The light matrix
+is turned by the model's own (`matrix_from_angles`, the GTE's MVMVA of each
+column), so the light stays where the world has it as the model turns. And
+**every creature has a second class**: `actor_wake` (`0x8004b6f0`) gives it
+`+0x14` 0x3e (a model under 0x32) or 0x37, `+0x16` 0x800 -- half the way --
+and `+0x13` 0, or 7 for flag 0x80, which a flinch's or a death's end puts
+back (`_untint`); the flash, a death and the fading move it toward 0x3b, 0x32
+and the like. **Checked** (`tools/lighting.py --light`): the game's own
+`draw_model_plain` run by `tools/mipsrun.py` over every snapshot from its
+entry to the instruction after its last light register (`0x8003ec78`), the
+floor, the place, the angles, the second class and how far at random: **840
+of 840** runs, the light and colour matrices and the background in the GTE
+and the near and far `fog_range_set` is handed; a model that leaves out the
+second class fails 35 of 63, one that turns the light the other way 54 of
+63. **In the port** a creature is no longer baked: `godot/light.gd`
+(`KFLight`) is the same (the self-test 200 of 200, and its integer
+`matrix_from_angles` 300 of 300 against the game's own), `actors.gd` hands
+each shown creature's meshes the frame's light as instance parameters, and
+`scroll.gd`'s shader lights each face by its normal as `tools/level3d.py
+shade` does -- so a creature is lit by the cell it is in, flashes when it is
+hit and fades when the game fades it. `coll00.json` carries `tile_look` and
+each cell's two classes. Not yet: the semi-transparency `+0x13` asks for.
+
 ### A creature's animation
 
 `tools/anim.py`, and `godot/anim.gd` for the port. The creatures have no

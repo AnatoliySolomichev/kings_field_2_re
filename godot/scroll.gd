@@ -84,11 +84,33 @@ uniform float pulse_near = 0.0;
 uniform float pulse_far = 0.0;
 uniform float pulse_k = 0.0;
 uniform vec3 pulse_rgb = vec3(0.0);
+instance uniform bool live = false;
+instance uniform vec3 lm0 = vec3(0.0);
+instance uniform vec3 lm1 = vec3(0.0);
+instance uniform vec3 lm2 = vec3(0.0);
+instance uniform vec3 cm0 = vec3(0.0);
+instance uniform vec3 cm1 = vec3(0.0);
+instance uniform vec3 cm2 = vec3(0.0);
+instance uniform vec3 bkl = vec3(0.0);
+instance uniform vec2 fogl = vec2(0.0);
 varying float cue;
 varying vec3 shift;
+varying vec3 base;
 void vertex() {
 	float z = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z * 1000.0;
 	float b0 = floor(COLOR.a * 255.0 + 0.5);
+	base = COLOR.rgb;
+	float nearz = UV2.x;
+	float farz = UV2.y;
+	if (live) {
+		vec3 n = vec3(NORMAL.x, -NORMAL.y, -NORMAL.z) * 4096.0;
+		vec3 ir = clamp(floor(vec3(dot(lm0, n), dot(lm1, n), dot(lm2, n)) / 4096.0), 0.0, 32767.0);
+		base = clamp(floor((bkl * 4096.0 + vec3(dot(cm0, ir), dot(cm1, ir), dot(cm2, ir))) / 4096.0)
+			/ 4096.0, 0.0, 1.0);
+		b0 = min(floor(bkl.x / 16.0), 254.0);
+		nearz = fogl.x;
+		farz = fogl.y;
+	}
 	vec3 bk = vec3(b0);
 	if (b0 < 255.0) {
 		if (dark_k >= 0.0) { bk += floor((vec3(%.1f) - bk) * dark_k / 4096.0); }
@@ -97,8 +119,6 @@ void vertex() {
 		if (pulse_on) { bk += floor((pulse_rgb - bk) * pulse_k / 4096.0); }
 	}
 	shift = (bk - vec3(b0)) * 16.0 / 4096.0;
-	float nearz = UV2.x;
-	float farz = UV2.y;
 	if (dark_k >= 0.0) {
 		nearz += floor((%.1f - nearz) * dark_k / 4096.0);
 		if (farz - 4096.0 < nearz) { farz = nearz + 4096.0; }
@@ -130,7 +150,7 @@ void fragment() {
 		px.y = %.1f + mod(px.y - %.1f - offset, %.1f);
 	}
 	vec4 c = texture(page, px / 256.0);
-	vec3 lit = clamp(COLOR.rgb + shift, 0.0, 1.0);
+	vec3 lit = clamp(base + shift, 0.0, 1.0);
 	ALBEDO = c.rgb * max(lit + cue * (vec3(%.6f) - lit), vec3(0.0));
 	%s
 }
