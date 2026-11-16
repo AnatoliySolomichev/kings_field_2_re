@@ -22,6 +22,7 @@ the disc alone.
 | Want to | Run |
 | --- | --- |
 | Rebuild everything derived, in order | `tools/build.py` |
+| Check what a change can reach, before a commit | `tools/build.py --changed` (the whole: `--check`; AGENT.md, "Checking before a commit") |
 | See what an address is | `tools/syms.py 0x8005d7bc` |
 | Read what a sign in the world says | `tools/readables.py` |
 | Read a level's entity scripts | `tools/escript.py 0` |

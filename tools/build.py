@@ -4,6 +4,22 @@
     python3 tools/build.py            the whole pipeline
     python3 tools/build.py --quick    everything but the level geometry
     python3 tools/build.py --check    only the things that report a number
+    python3 tools/build.py --changed [REF]
+                                      only the checks a change since REF (HEAD:
+                                      what is not committed yet) can reach, and
+                                      the Godot self-test when it reaches that
+
+`--changed` follows the names: a step runs when its script has a top-level
+name the change reaches -- one that differs from REF (docstrings aside), or
+reads one that does, through the tools modules it imports, at the top or
+inside a function, to a fixed point; or whose text names a changed file
+outside godot/ and the documents (a log, the tool that reads it). The
+symbol table counts only when a name changed or went (then all of mips.py,
+which nearly everything imports); portmap's step runs always; anything in
+godot/, or a name of tools/level3d.py reached, brings in `level3d.py 0` and
+its self-test. It is the check before a commit;
+`--check`, the whole, is the check every third commit and before work is
+handed over (AGENT.md, "Checking before a commit").
 
 Nothing here is new work. It is the order the other tools have to run in, in
 one place, because that order is not obvious and getting it wrong produces
@@ -88,13 +104,241 @@ def run_all(steps, out=sys.stdout):
     return good
 
 
+# --- --changed: the steps a change can reach -------------------------------
+#
+# By name, not by module: tools/level3d.py is imported by 39 modules for a
+# helper or two, and an edit to one of its exports reaches none of them. A
+# module's top-level names -- each def, class and assignment, and its other
+# statements as "<module>" -- are compared with what they were at the
+# reference (ast, without docstrings, so a rewritten comment or docstring is
+# no change); a name is reached when it changed, or reads a name reached --
+# `mod.name` of a tools module it imports, a name `from mod import` gave
+# it, or one of its own module's -- and a step runs when its script has a
+# name reached.
+
+ALWAYS = ("tools/portmap.py",)          # a few seconds, and every marker in it
+SYMBOLS = "data/symbols.json"
+MODULE = "<module>"
+MAIN = "<main>"
+
+
+def changed_files(since="HEAD"):
+    """The files that differ from `since` -- HEAD by default: what is not
+    committed yet -- and the untracked ones."""
+    names = set()
+    for args in (["git", "diff", "--name-only", since],
+                 ["git", "ls-files", "--others", "--exclude-standard"]):
+        r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True)
+        names.update(x for x in r.stdout.splitlines() if x.strip())
+    return names
+
+
+def _bare(node):
+    """A node with the docstrings of it and of what it holds taken out."""
+    import ast
+    import copy
+    node = copy.deepcopy(node)
+    for n in ast.walk(node):
+        body = getattr(n, "body", None)
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)) \
+                and body and isinstance(body[0], ast.Expr) \
+                and isinstance(getattr(body[0], "value", None), ast.Constant) \
+                and isinstance(body[0].value.value, str):
+            n.body = body[1:] or [ast.Pass()]
+    return ast.dump(node, include_attributes=False)
+
+
+def _top(tree):
+    """[(name, node)] for a module's top-level statements."""
+    import ast
+    out = []
+    for i, node in enumerate(tree.body):
+        if i == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) \
+                and isinstance(node.value.value, str):
+            continue                    # the module's docstring
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.append((node.name, node))
+            continue
+        targets = []
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                targets += [e.id for e in ast.walk(t) if isinstance(e, ast.Name)]
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign)) and isinstance(node.target, ast.Name):
+            targets = [node.target.id]
+        if targets:
+            for t in targets:
+                out.append((t, node))
+        elif _is_main(node):
+            out.append((MAIN, node))    # runs only as the script, not on import
+        else:
+            out.append((MODULE, node))
+    return out
+
+
+def _is_main(node):
+    """`if __name__ == "__main__":`"""
+    import ast
+    return isinstance(node, ast.If) and isinstance(node.test, ast.Compare) \
+        and isinstance(node.test.left, ast.Name) and node.test.left.id == "__name__"
+
+
+def _parse(src):
+    import ast
+    try:
+        return ast.parse(src)
+    except SyntaxError:
+        return None
+
+
+def module_names(src):
+    """name -> its bare text (several statements of one name joined)."""
+    tree = _parse(src)
+    if tree is None:
+        return None
+    out = {}
+    for name, node in _top(tree):
+        out[name] = out.get(name, "") + _bare(node)
+    return out
+
+
+def _tools():
+    tools = os.path.join(ROOT, "tools")
+    return {f[:-3] for f in os.listdir(tools) if f.endswith(".py")}
+
+
+def _source(mod, since=None):
+    if since is None:
+        path = os.path.join(ROOT, "tools", mod + ".py")
+        return open(path, encoding="utf-8", errors="replace").read() if os.path.exists(path) else None
+    r = subprocess.run(["git", "show", f"{since}:tools/{mod}.py"], cwd=ROOT,
+                       capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def references(mod, src, mods):
+    """name -> {(module, name)} it reads: `m.x` of a tools module m it
+    imports (under any alias), a name `from m import` gave it, one of its
+    own; None where the source does not parse."""
+    import ast
+    tree = _parse(src)
+    if tree is None:
+        return None
+    alias, given = {}, {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                base = a.name.split(".")[0]
+                if base in mods:
+                    alias[a.asname or base] = base
+        elif isinstance(n, ast.ImportFrom) and n.module and n.module.split(".")[0] in mods:
+            for a in n.names:
+                given[a.asname or a.name] = (n.module.split(".")[0], a.name)
+    own = {name for name, _n in _top(tree)}
+    out = {}
+    for name, node in _top(tree):
+        refs = out.setdefault(name, set())
+        for n in ast.walk(node):
+            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) \
+                    and n.value.id in alias:
+                refs.add((alias[n.value.id], n.attr))
+            elif isinstance(n, ast.Name):
+                if n.id in given:
+                    refs.add(given[n.id])
+                elif n.id in own and n.id != name:
+                    refs.add((mod, n.id))
+        if name != MAIN:
+            refs.add((mod, MODULE))     # what the module does as it is imported
+    return out
+
+
+def renamed(since="HEAD"):
+    """Whether the symbol table names an address otherwise than at `since`,
+    or no longer names it: what a tool that finds a routine by its name
+    would feel. Names added and evidence rewritten are not."""
+    import json
+    r = subprocess.run(["git", "show", f"{since}:{SYMBOLS}"], cwd=ROOT,
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        return True
+    old = json.loads(r.stdout)
+    new = json.load(open(os.path.join(ROOT, SYMBOLS), encoding="utf-8"))
+    for k, v in old.items():
+        if isinstance(v, dict) and "name" in v:
+            w = new.get(k)
+            if not isinstance(w, dict) or w.get("name") != v["name"]:
+                return True
+    return False
+
+
+def reached(files, since="HEAD"):
+    """{(module, name)} the change reaches. A changed tools module's names
+    that differ from `since` (all of them when either side does not parse);
+    the symbol table only when a name changed or went, and then all of
+    mips.py; any other file outside godot/ and the documents, the names whose
+    text names it. Then through the references, to a fixed point."""
+    mods = _tools()
+    srcs = {m: _source(m) for m in mods}
+    hit = set()
+    others = []
+    for f in files:
+        if f.startswith("tools/") and f.endswith(".py"):
+            m = os.path.basename(f)[:-3]
+            new, old = srcs.get(m), _source(m, since)
+            a = module_names(new) if new else None
+            b = module_names(old) if old else None
+            if a is None or b is None:
+                hit.update((m, n) for n in (a or b or {MODULE: ""}))
+                continue
+            hit.update((m, n) for n in set(a) | set(b) if a.get(n) != b.get(n))
+        elif f == SYMBOLS:
+            if renamed(since):
+                hit.update(("mips", n) for n in (module_names(srcs["mips"]) or {MODULE: ""}))
+        elif f == "data/progress.json":
+            continue                    # portmap's own record
+        elif not f.startswith("godot/") and not f.endswith(".md"):
+            others.append(os.path.basename(f))
+    refs = {}
+    for m in mods:
+        r = references(m, srcs[m], mods) if srcs[m] else None
+        refs[m] = r or {MODULE: {(m, MODULE)}}
+        if others and srcs[m]:
+            tree = _parse(srcs[m])
+            if tree is not None:
+                import ast
+                for name, node in _top(tree):
+                    text = ast.get_source_segment(srcs[m], node) or ""
+                    if any(o in text for o in others):
+                        hit.add((m, name))
+    grew = True
+    while grew:
+        grew = False
+        for m, names in refs.items():
+            for name, rs in names.items():
+                if (m, name) not in hit and rs & hit:
+                    hit.add((m, name))
+                    grew = True
+    return hit
+
+
+def select(steps, files, since="HEAD"):
+    """The steps whose script has a name the change reaches, portmap's
+    always; and whether the Godot self-test is reached -- godot/, or a name
+    of tools/level3d.py, whose exports the self-test reads."""
+    hit = reached(files, since)
+    touched = {m for m, _n in hit}
+    chosen = [s for s in steps if s[0][0] in ALWAYS
+              or os.path.basename(s[0][0])[:-3] in touched]
+    godot = any(f.startswith("godot/") for f in files) or "level3d" in touched
+    return chosen, godot, touched
+
+
 def effect_parts():
     """tools/effects.py's checks by name (--parts), or the whole as one."""
     rc, lines, _dt = _exec(["tools/effects.py", "--parts"])
     return lines[-1].split() if rc == 0 and lines else None
 
 
-def main(quick=False, only_check=False):
+def main(quick=False, only_check=False, since=None):
     print("Walking the four executables")
     if not only_check:
         for e in EXES:
@@ -345,6 +589,17 @@ def main(quick=False, only_check=False):
         ["every block's statements", "differs"]))
     steps.append((["tools/portmap.py"], "the port, function by function, against the game",
         ["functions in", "markers,", "every function", "problems", "godot/", "progress"]))
+    if since is not None:
+        files = changed_files(since)
+        every = len(steps)
+        steps, godot, mods = select(steps, files, since)
+        print(f"  -- changed since {since}: {len(files)} files, reaching "
+              f"{', '.join(sorted(mods)) or 'no tool'}; {len(steps)} of {every} steps"
+              f"{', and the Godot self-test' if godot else ''}")
+        if godot:                       # side by side with the rest: it writes only out/godot
+            steps.append((["tools/level3d.py", "0"], "the Godot project of level 0 and its self-test",
+                          ["godot loads", "disagree", "problems", "FAIL", "first difference"]))
+        return run_all(steps)
     good = run_all(steps)
     if not quick and not only_check:
         print("\nThe Godot build")
@@ -355,4 +610,9 @@ def main(quick=False, only_check=False):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    sys.exit(0 if main(quick="--quick" in a, only_check="--check" in a) else 1)
+    since = None
+    if "--changed" in a:
+        i = a.index("--changed")
+        since = a[i + 1] if i + 1 < len(a) and not a[i + 1].startswith("--") else "HEAD"
+    sys.exit(0 if main(quick="--quick" in a, only_check="--check" in a or since is not None,
+                       since=since) else 1)

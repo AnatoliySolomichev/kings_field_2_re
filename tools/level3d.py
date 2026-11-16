@@ -2252,5 +2252,5 @@ if __name__ == "__main__":
         build_collision_gltf(lv)
         build_sky_gltf(lv)
     project(lv)
-    if "--no-check" not in sys.argv:
-        verify()
+    if "--no-check" not in sys.argv and not verify():
+        sys.exit(1)

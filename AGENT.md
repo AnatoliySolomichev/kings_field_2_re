@@ -192,9 +192,12 @@ the user the line -- was and now -- in the report** (in Russian), and commit
 A change is finished when all of these hold:
 
 1. The claim is verified against the game, with a number in the output.
-2. `python3 tools/build.py --check` still reports every number below.
+2. The checks pass, as "Checking before a commit" below says: the ones the
+   change reaches before every commit, all of them every third commit and
+   before the work is handed over.
 3. If it touches the Godot build, `python3 tools/level3d.py 0` ends with
-   `godot loads the project cleanly`.
+   `godot loads the project cleanly` (`--changed` runs it when it is
+   reached).
 4. FORMATS.md, BOOT.md, BACKLOG.md, TOOLS.md and the symbol tables are updated
    to match, including anything now withdrawn.
 5. `python3 tools/portmap.py --check` passes: every function in `godot/` is
@@ -203,6 +206,34 @@ A change is finished when all of these hold:
    ("The port and the game, one to one", above).
 
 Do not report a step as complete without 1, 4 and 5.
+
+### Checking before a commit
+
+The whole of `python3 tools/build.py --check` is about 4.4 hours of work --
+two thirds of it the 67 parts of `tools/effects.py` -- and takes some 21
+minutes on 16 cores, never under 16; most commits reach a few of its 130
+steps. So (agreed with the owner, 2026-11-16):
+
+* **Before every commit: `python3 tools/build.py --changed`.** It runs the
+  steps the uncommitted change can reach -- by name, through the imports,
+  docstrings aside -- portmap's always, and `level3d.py 0` with the self-test
+  when anything in `godot/` or a name of `tools/level3d.py` is reached; 2 to
+  5 minutes as a rule. Its first line says what it reached and how many
+  steps it took.
+* **The whole `--check` every third commit, and always before stopping to
+  hand the work over** -- the end of a run the owner asked for, a report, a
+  pause. `--changed REF` checks everything since REF (`--changed HEAD~3`
+  for the last three commits) when that is all that is wanted.
+* **The whole `--check` at once** when the change renames or drops a name
+  in `data/symbols.json` (`--changed` then reaches nearly every step through
+  `mips.py` anyway), or touches the machinery everything stands on -- a
+  check's output format, `tools/build.py`'s step list in a way that could
+  drop a step, or something the selection cannot see (a file read by a
+  path built at run time).
+* **A failure the whole run finds** that `--changed` let through is fixed in
+  a commit of its own, and the report says which commit it was in and why
+  the selection missed it -- then `tools/build.py`'s selection is taught
+  what it missed.
 
 ### What is standing, as of the last run
 
