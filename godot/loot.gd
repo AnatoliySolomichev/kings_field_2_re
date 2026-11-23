@@ -239,7 +239,6 @@ func _ready() -> void:
 		r["angles"] = ang
 		r["node"] = objs.find_child("k%03d" % int(r["slot"]), true, false) if objs else null
 		r["state"] = 0
-		r["vel"] = 0
 		r["counter"] = 0
 		r["skin"] = {}
 		r["pos"] = Vector3i(int(r["x"]), int(r["y"]), int(r["z"]))
@@ -249,12 +248,13 @@ func _ready() -> void:
 		# as the loader leaves every record: +0x40's word 0xffffffff (the
 		# count its low byte), +2 0, +5 0xff, +0x10 0
 		r["n"] = 0xFF
-		r["b2"] = 0
 		r["b5"] = 0xFF
 		r["fade"] = 0
 		# a view of its record in the object table: what it writes of the
 		# record is the table's (objrec.gd) -- +0x40 a word of 0xff as the
-		# loader leaves it, which this had as 0xffffffff (`base`)
+		# loader leaves it, which this had as 0xffffffff (`base`), and +2 and
+		# +0x3e as it leaves them, which this zeroed (a flag-0x20 type's +2
+		# is 0x80; +0x3e is the placement's, a fall's speed only once it falls)
 		rows[int(r["slot"])] = KFObjRec.wrap(int(r["slot"]), r)
 	slots = rows.keys()
 	slots.sort()
@@ -1535,8 +1535,9 @@ static func orladin_step(p, key, target, c: KFCollision) -> bool:
 	return hit
 
 
-# One frame of opcode 6's arm on d (state, angles, vel, lock); `mode` is
-# object_mode on what is inside. tools/chests.py lid_step.
+# One frame of opcode 6's arm on d (state, angles, the angular speed `spring`
+# at +0x40, lock); `mode` is object_mode on what is inside. tools/chests.py
+# lid_step.
 # @orig game:0x80048790 object_interpreter+0x1780  status:verified -- opcode 6's arm: 8 of 8 opened lids in the snapshots on its path, one of them moving (tools/chests.py); not the trap, +0x3c
 static func lid_step(d, mode: Callable) -> void:
 	var st := int(d["state"])
@@ -1551,12 +1552,12 @@ static func lid_step(d, mode: Callable) -> void:
 			d["state"] = 1
 	elif st == 1:
 		if int(d["lock"]) == OPENED:
-			d["vel"] = LID_KICK
+			d["spring"] = LID_KICK
 			d["state"] = 2
 			mode.call(1, 2)
 	elif st == 2:
-		var v := _spring_to(LID_OPEN, int(ang[0]), int(d["vel"]))
-		d["vel"] = v
+		var v := _spring_to(LID_OPEN, int(ang[0]), int(d["spring"]))
+		d["spring"] = v
 		ang[0] = (int(ang[0]) + v) & 0xFFF
 		if int(ang[0]) < LID_FREE:
 			mode.call(2, 0)

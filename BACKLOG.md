@@ -1144,6 +1144,13 @@ each one is also in its function's marker, as `partial` and what differs:
   semi-transparent blends whole, where the console leaves the few colours
   without STP solid (28 of 12383 on level 0); the near walker (`+0x13`
   0x40) is drawn as the plain one.
+* **A trapped chest fires nothing.** Opcode 6's arm, every frame of the lid's
+  spring while the chest's `+0x3c` is not `0xff`, aims a shot at the player
+  (`sub_80046dcc`, 145 instructions, unported: the yaw held within `0x400`
+  of the chest's, speed `0x190`, the eye `0x640` up) and spawns effect
+  0x83/0x23 from a point `0xa0` in front of it, `0x140` up (FORMATS.md, "The
+  lid"). Seven chests have one: level 0's slot 168, four on level 14, two on
+  15. `loot.gd lid_step` has the rest of the arm; its marker says so.
 * **A thing falling into the water makes no splash.** Opcode 0x62's arm
   calls `sub_80056268` every frame it falls (83 of `tools/against.py`'s 200
   cases), which the port has for the effects (`effects.gd _splash_one_at`)

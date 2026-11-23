@@ -2938,7 +2938,7 @@ func _chests() -> bool:
 	var bad := 0
 	var first := ""
 	for which in ["lid", "big"]:
-		var d := {"state": 0, "angles": [0, 0, 0], "vel": 0, "counter": 0, "lock": 0xFF}
+		var d := {"state": 0, "angles": [0, 0, 0], "spring": 0, "counter": 0, "lock": 0xFF}
 		var c := {"present": 0, "free": 0}
 		var mode := func(m: int, v: int) -> void:
 			if m == 0:
@@ -2954,7 +2954,7 @@ func _chests() -> bool:
 		for want in doc[which]:
 			step.call(d, mode)
 			var a: int = int(d["angles"][0]) if which == "lid" else int(d["counter"])
-			var got := [int(d["state"]), a, int(d["vel"]), int(c["present"]), int(c["free"])]
+			var got := [int(d["state"]), a, int(d["spring"]) if which == "lid" else 0, int(c["present"]), int(c["free"])]
 			var w := []
 			for v in want:
 				w.append(int(v))
