@@ -1098,10 +1098,14 @@ each one is also in its function's marker, as `partial` and what differs:
   `objtable`): `_bytes()` copies no object any more, and a record's every
   byte is the levels' code's to read -- `+2`, `+5`, `+0x10`, the angles,
   which it used to read as 0 -- and what it writes of one the modules keep
-  nothing of stays in the table (`worldcheck.gd`). What is left: the table
-  is still kept *from* the modules' own fields once a frame, not by them --
-  the step after is each module keeping its objects in it, and `views()`
-  and `_bytes_back`'s object half going; the fields `views()` does not
+  nothing of stays in the table (`worldcheck.gd`). **The chests, the
+  things, the seals and Orladin's pedestals keep their records in it**:
+  `loot.gd`'s rows are views of them (`godot/objrec.gd`, each field at the
+  offset its arm uses -- a fall's speed at `+0x3e`, its angle of rest at
+  `+0x2a`, the bob's height at `+0x40`). What is left: `doors.gd`, the
+  levers' and traps' `held_locks` and the pedestals still keep their own,
+  which the table is kept from once a frame -- each of them onto the table
+  in turn, and `views()` and `_bytes_back`'s object half going; the fields `views()` does not
   carry stay what the first frame or the levels' code left; the drops and the things the level's code makes
   have no node `walk.gd` finds; and the port's view is built every rendered
   frame, the game's every one of its 15.

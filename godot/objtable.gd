@@ -8,10 +8,13 @@ extends RefCounted
 # It starts as tools/objload.py leaves it after the first frame
 # (`Load(lv).first_frame().table()`, objtableNN.bin), whose loader part the
 # game's own load_object_placement holds byte for byte on every level
-# (objload --table: 753 984 of 753 984). Until each module keeps its objects
-# here, loot.gd writes what its views() has of every object into it once a
-# frame of the game (put_view) -- the place, the type, +0, the opcode, the
-# state, the locks and the rest use_item and the levels' code read -- and
+# (objload --table: 753 984 of 753 984). The chests, the things, the seals
+# and Orladin's pedestals keep their records here already: loot.gd's rows
+# are views of them (objrec.gd). Until the other modules do -- doors.gd, the
+# levers' and traps' held_locks, the pedestals -- loot.gd writes what its
+# views() has of every object into it once a frame of the game (put_view):
+# the place, the type, +0, the opcode, the state, the locks and the rest
+# use_item and the levels' code read -- and
 # what reads an object's record reads it here: walk.gd, which render_walk's
 # object loop is, by the record as it stands, not as the first frame left it;
 # and the levels' own code, whose reads and writes of an object KFLevelIn

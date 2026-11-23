@@ -249,11 +249,13 @@ func _ready() -> void:
 		# as the loader leaves every record: +0x40's word 0xffffffff (the
 		# count its low byte), +2 0, +5 0xff, +0x10 0
 		r["n"] = 0xFF
-		r["base"] = -1
 		r["b2"] = 0
 		r["b5"] = 0xFF
 		r["fade"] = 0
-		rows[int(r["slot"])] = r
+		# a view of its record in the object table: what it writes of the
+		# record is the table's (objrec.gd) -- +0x40 a word of 0xff as the
+		# loader leaves it, which this had as 0xffffffff (`base`)
+		rows[int(r["slot"])] = KFObjRec.wrap(int(r["slot"]), r)
 	slots = rows.keys()
 	slots.sort()
 	classes = (doc.get("classes", []) as Array).map(func(v): return int(v))
@@ -907,7 +909,7 @@ func _ended(m: Dictionary) -> void:
 # @port engine -- the arms' state 0 before the first frame is drawn
 func _first_frame() -> void:
 	for k in slots:
-		var r: Dictionary = rows[k]
+		var r = rows[k]
 		match int(r["op"]):
 			6:
 				lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
@@ -1006,7 +1008,7 @@ func _made(s: int, t: Dictionary) -> void:
 		nd.name = "k%03d" % s
 		(tn as Node3D).get_parent().add_child(nd)
 		r["node"] = nd
-	rows[s] = r
+	rows[s] = KFObjRec.wrap(s, r)
 	slots.append(s)
 	slots.sort()
 	KFInfo.note("save: type %d made again in slot %d" % [typ, s])
@@ -1032,17 +1034,17 @@ func _exit_tree() -> void:
 		if int(finds[k][2]) == 0xFF and not rows.has(k) and k < table.size():
 			table[k] = null                # freed by the level's code: a shrine's
 	for k in rows:
-		var r: Dictionary = rows[k]
+		var r = rows[k]
 		var typ := int(r["type"])
 		if typ == GONE:
 			table[k] = null
 			continue
 		var e = table[k]
 		var old: Array = e if e != null else [GONE, 0x40, 0, 0, 0, 0, 0, FREE, 0, 0]
-		var op := int(r.get("op", old[2]))
+		var op := int(KFObjRec.val(r, "op", old[2]))
 		var p: Vector3i = r["pos"]
 		table[k] = [typ, int(classes[typ]) if typ < classes.size() else int(old[1]), op,
-			p.x, p.y, p.z, int(r["angles"][1]) & 0xFFFF, int(r["lock"]), int(r.get("ring", old[8])),
+			p.x, p.y, p.z, int(r["angles"][1]) & 0xFFFF, int(r["lock"]), int(KFObjRec.val(r, "ring", old[8])),
 			int(r["rest"]) if op == 0x62 else int(old[9])]
 	for pd in pedestals:
 		var e = table[int(pd["slot"])]
@@ -1143,7 +1145,7 @@ func _process(dt: float) -> void:
 		if KFGame.modal:
 			continue
 		for k in slots:
-			var r: Dictionary = rows[k]
+			var r = rows[k]
 			var op := int(r["op"])
 			if op == 6:
 				lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
@@ -1183,12 +1185,12 @@ func _process(dt: float) -> void:
 # @port engine -- heard handed to KFAudio
 func _heard() -> void:
 	for h in heard:
-		var r: Dictionary = rows.get(int(h[0]), {})
+		var r = rows.get(int(h[0]), {})
 		if r.is_empty():
 			continue
-		var p: Vector3i = r["pos"] if r.has("pos") else Vector3i(int(r.get("x", 0)), int(r.get("y", 0)), int(r.get("z", 0)))
+		var p: Vector3i = r["pos"] if r.has("pos") else Vector3i(int(KFObjRec.val(r, "x", 0)), int(KFObjRec.val(r, "y", 0)), int(KFObjRec.val(r, "z", 0)))
 		var au := KFAudio.get_audio()
-		au.object([p.x, p.y, p.z], au.tone_of(int(r.get("type", -1))) if int(h[1]) < 0 else int(h[1]))
+		au.object([p.x, p.y, p.z], au.tone_of(int(KFObjRec.val(r, "type", -1))) if int(h[1]) < 0 else int(h[1]))
 	heard.clear()
 
 
@@ -1229,7 +1231,7 @@ func spawn(d: Dictionary) -> void:
 		r["node"] = nd
 	else:
 		r["node"] = null
-	rows[made] = r
+	rows[made] = KFObjRec.wrap(made, r)
 	slots.append(made)
 	slots.sort()
 	KFInfo.note("drop: type %d%s in slot %d" % [typ,
@@ -1247,7 +1249,7 @@ func free_slot(start: int, count: int) -> int:
 		var k := start + i
 		if not rows.has(k) or int(rows[k]["type"]) == GONE:
 			return k
-		var dv := count - int(rows[k].get("count", 0))
+		var dv := count - int(rows[k].value("count", 0))
 		if dv < 0:
 			dv += 0x10000
 		if age < dv:
@@ -1270,7 +1272,7 @@ func free_slot(start: int, count: int) -> int:
 # @orig game:0x8004b228 object_interpreter+0x4218  status:transcribed -- opcode 0x60
 # @orig game:0x8004b300 object_interpreter+0x42f0  status:transcribed -- opcode 0x61
 # @orig game:0x8004b388 object_interpreter+0x4378  status:transcribed -- opcode 0x62; not the splash where it crosses the water (sub_80056268), nor the layer it writes to +0
-static func fall_step(o: Dictionary, floor_y: int) -> void:
+static func fall_step(o, floor_y: int) -> void:
 	var op := int(o["op"])
 	var st := int(o["state"])
 	var p: Vector3i = o["pos"]
@@ -1313,6 +1315,7 @@ static func fall_step(o: Dictionary, floor_y: int) -> void:
 			ang[0] = approach_angle(int(ang[0]), int(o["rest"]), 0xA0) & 0xFFFF
 			if KFWeapon.s16(int(ang[0])) == KFWeapon.s16(int(o["rest"])):
 				o["state"] = 0x63
+	o["angles"] = ang
 	o["pos"] = p
 
 
@@ -1342,7 +1345,7 @@ static func approach_angle(a: int, b: int, step: int) -> int:
 
 
 # @port helper -- object_mode on the thing a chest's +0x3a names
-func _mode(chest: Dictionary, mode: int, value: int) -> void:
+func _mode(chest, mode: int, value: int) -> void:
 	var r = rows.get(int(chest["inside"]))
 	if r != null:
 		thing_mode(r, mode, value)
@@ -1356,7 +1359,7 @@ func _mode(chest: Dictionary, mode: int, value: int) -> void:
 # +0xe, which only the drawing reads (the model's light), and the port
 # leaves. A row the port made at run time has no tail: its angles stay.
 # @orig game:0x80044900 object_mode  status:partial -- modes 0 to 2 for class 0x40; +0xe (mode 3) not carried; tools/seals.py's, which the seals' 7600 frames of the game's own hold
-static func thing_mode(r: Dictionary, mode: int, value: int) -> void:
+static func thing_mode(r, mode: int, value: int) -> void:
 	match mode:
 		0:
 			r["b0"] = 0
@@ -1366,7 +1369,7 @@ static func thing_mode(r: Dictionary, mode: int, value: int) -> void:
 			var t: Array = r["tail"]
 			for i in 3:
 				if int(t[2 + i]) != 0xFF:
-					r["angles"][i] = (int(t[2 + i]) << 6) & 0xFFFF
+					KFObjRec.set_angle(r, i, (int(t[2 + i]) << 6) & 0xFFFF)
 			if int(t[1]) == 0:
 				r["op"] = BOB_OP
 				r["base"] = (r["pos"] as Vector3i).y
@@ -1379,7 +1382,7 @@ static func thing_mode(r: Dictionary, mode: int, value: int) -> void:
 # A record a seal names, or one to write into when it names nothing the port
 # keeps (a thing with no model).
 # @port helper -- the row in `slot`, or a scratch one
-func _rec(slot: int) -> Dictionary:
+func _rec(slot: int):
 	if rows.has(slot):
 		return rows[slot]
 	return {"slot": slot, "type": GONE, "b0": 0, "lock": 0, "op": 0xFF, "pos": Vector3i.ZERO,
@@ -1389,7 +1392,7 @@ func _rec(slot: int) -> Dictionary:
 # +2's low three bits 5 -- semi-transparent, rate 1 -- and +5 0x32, the
 # lighting class render_walk blends the model's towards by +0x10.
 # @port helper -- the fade's two bytes, as the seal and the pedestal set them
-static func _fade(r: Dictionary) -> void:
+static func _fade(r) -> void:
 	r["b2"] = (int(r["b2"]) & 0xF8) | FADE_BITS
 	r["b5"] = FADE_LIGHT
 
@@ -1406,7 +1409,7 @@ static func _fade(r: Dictionary) -> void:
 # frames, takes opcode 0x10 with its height at +0x40, and is free to take.
 # tools/seals.py seal_step.
 # @orig game:0x8004847c object_interpreter+0x146c  status:verified -- 7600 of 7600 frames of the game's own arm over levels 14, 16 and 17, every seal opened in play and before, every field of the seal, the thing and the key (tools/seals.py); its object_sound at the key's arrival (heard); not the fade drawn (+2, +5, +0x10) or +0xe
-static func seal_step(s: Dictionary, a: Dictionary, b: Dictionary, c: KFCollision) -> void:
+static func seal_step(s, a, b, c: KFCollision) -> void:
 	var st := int(s["state"])
 	if st == 0:
 		if int(s["lock"]) == OPENED:
@@ -1433,9 +1436,9 @@ static func seal_step(s: Dictionary, a: Dictionary, b: Dictionary, c: KFCollisio
 		var p: Vector3i = s["pos"]
 		b["pos"] = Vector3i(lerp_i(int(v[0]), int(w[0]), t) + p.x,
 			lerp_i(int(v[1]), int(w[1]), t) + p.y, lerp_i(int(v[2]), int(w[2]), t) + p.z)
-		b["angles"][1] = (int(b["angles"][1]) + SEAL_SPIN) & 0xFFFF
+		KFObjRec.set_angle(b, 1, (int(b["angles"][1]) + SEAL_SPIN) & 0xFFFF)
 		if int(s["n"]) >= SEAL_FRAMES:
-			heard.append([int(s.get("slot", -1)), -1])  # object_sound(the seal, row +0xf)
+			heard.append([int(KFObjRec.val(s, "slot", -1)), -1])  # object_sound(the seal, row +0xf)
 			s["n"] = 0
 			s["state"] = 3
 	elif st == 3:
@@ -1477,8 +1480,8 @@ static func seal_step(s: Dictionary, a: Dictionary, b: Dictionary, c: KFCollisio
 # yaw + 0x80 a frame and the height +0x40 plus game_sin(yaw) >> 6 -- it turns,
 # and bobs 64 up and down every 32 frames. tools/seals.py bob_step.
 # @orig game:0x8004b1d4 object_interpreter+0x41c4  status:verified -- in the seals' 7600 frames of the game's own, 84 or more a run (tools/seals.py)
-static func bob_step(r: Dictionary, c: KFCollision) -> void:
-	r["angles"][1] = (int(r["angles"][1]) + BOB_TURN) & 0xFFFF
+static func bob_step(r, c: KFCollision) -> void:
+	KFObjRec.set_angle(r, 1, (int(r["angles"][1]) + BOB_TURN) & 0xFFFF)
 	var q: Vector3i = r["pos"]
 	r["pos"] = Vector3i(q.x, int(r["base"]) + (c.game_sin(KFWeapon.s16(int(r["angles"][1]))) >> 6), q.z)
 
@@ -1492,7 +1495,7 @@ static func bob_step(r: Dictionary, c: KFCollision) -> void:
 # go (their types 0xff, state 0x63). True on the frame the lock is set.
 # tools/seals.py pedestal_step.
 # @orig game:0x8004b000 object_interpreter+0x3ff0  status:verified -- 3240 of 3240 frames of the game's own arm and object_use_state over levels 14, 16 and 17, every pedestal three times, the key in the ring at random, every field of the pedestal and the key and the gate's lock (tools/seals.py); not the fade drawn (+2, +5, +0x10)
-static func orladin_step(p: Dictionary, key, target: Dictionary, c: KFCollision) -> bool:
+static func orladin_step(p, key, target, c: KFCollision) -> bool:
 	var hit := false
 	if key != null and use_state(p, key, c, ORLADIN_START, ORLADIN_END):
 		key["lock"] = 0
@@ -1525,7 +1528,7 @@ static func orladin_step(p: Dictionary, key, target: Dictionary, c: KFCollision)
 # One frame of opcode 6's arm on d (state, angles, vel, lock); `mode` is
 # object_mode on what is inside. tools/chests.py lid_step.
 # @orig game:0x80048790 object_interpreter+0x1780  status:verified -- opcode 6's arm: 8 of 8 opened lids in the snapshots on its path, one of them moving (tools/chests.py); not the trap, +0x3c
-static func lid_step(d: Dictionary, mode: Callable) -> void:
+static func lid_step(d, mode: Callable) -> void:
 	var st := int(d["state"])
 	var ang: Array = d["angles"]
 	if st == 0:
@@ -1549,11 +1552,12 @@ static func lid_step(d: Dictionary, mode: Callable) -> void:
 			mode.call(2, 0)
 		if v == 0 and int(ang[0]) == LID_OPEN:
 			d["state"] = 3
+	d["angles"] = ang
 
 
 # One frame of opcode 7's arm on d (state, counter, lock). tools/chests.py big_step.
 # @orig game:0x80048960 object_interpreter+0x1950  status:transcribed -- opcode 7's arm; not recorded, no snapshot holds one opened
-static func big_step(d: Dictionary, mode: Callable) -> void:
+static func big_step(d, mode: Callable) -> void:
 	var st := int(d["state"])
 	if st == 0:
 		mode.call(4, 0xC8)
@@ -1630,7 +1634,7 @@ func _interact(from: int, talked := false) -> void:
 			if _fountain(k):
 				return
 			continue
-		var r: Dictionary = rows[k]
+		var r = rows[k]
 		if int(r["type"]) == GONE:
 			continue
 		var p: Vector3i = r["pos"]
@@ -1949,7 +1953,7 @@ func follow(list: Array) -> void:
 		if not rows.has(k) and not lever_rows.has(k) and not trap_rows.has(k):
 			_follow_row(k, typ)
 		if rows.has(k):
-			var r: Dictionary = rows[k]
+			var r = rows[k]
 			r["op"] = int(e[1])
 			r["state"] = int(e[2])
 			r["counter"] = int(e[3])
@@ -1991,11 +1995,11 @@ func _follow_row(k: int, typ: int) -> void:
 	var nd := (tn as Node3D).duplicate() as Node3D
 	nd.name = "k%03d" % k
 	(tn as Node3D).get_parent().add_child(nd)
-	rows[k] = {"slot": k, "cls": 0x40, "type": typ, "kind": 0, "count": 0, "reach": 0,
+	rows[k] = KFObjRec.wrap(k, {"slot": k, "cls": 0x40, "type": typ, "kind": 0, "count": 0, "reach": 0,
 		"top": 0, "c": 0, "e": 0, "lock": FREE, "b0": 0, "b1": 0x80, "inside": 0, "op": 0xFF,
 		"state": 0, "counter": 0, "vel": 0, "rest": 0, "angles": [0, 0, 0], "skin": {},
 		"model": 0, "link": 0, "pos": Vector3i.ZERO, "node": nd, "size": 1.0,
-		"baked": 2.0 if int(tp["row"].get("flags", 0)) & 0x10 else 1.0}
+		"baked": 2.0 if int(tp["row"].get("flags", 0)) & 0x10 else 1.0})
 	slots.append(k)
 	slots.sort()
 
@@ -2088,7 +2092,7 @@ func _draw_trap(k: int, d: Dictionary) -> void:
 # entry 0x96 + its u16 at +0x38 (load_entry, godot/document.gd). True when the
 # walk is to wait for it.
 # @orig game:0x8005e7c4 object_interact+0x4f4  status:transcribed
-func _read(r: Dictionary, at: int) -> bool:
+func _read(r, at: int) -> bool:
 	if int(r["on"]) == 0:
 		return false
 	if int(r["facing"]) == 0 and not _facing(player.facing,
@@ -2263,11 +2267,11 @@ func _gift(t: int) -> void:
 		nd.name = "k%03d" % made
 		tn.get_parent().add_child(nd)
 		r["node"] = nd
-	rows[made] = r
+	rows[made] = KFObjRec.wrap(made, r)
 	slots.append(made)
 	slots.sort()
 	KFInfo.note("gift: type %d made in slot %d" % [t, made])
-	if not _give(r, -2):
+	if not _give(rows[made], -2):
 		KFInfo.note("gift: type %d not given" % t)
 
 
@@ -2401,11 +2405,11 @@ func views() -> Array:
 			out[k]["state"] = int(f[18])
 			out[k]["h3c"] = int(f[19])
 	for k in rows:
-		var r: Dictionary = rows[k]
+		var r = rows[k]
 		var p: Vector3i = r["pos"]
 		if out[k] == null:
 			out[k] = {"slot": k, "cls": int(r["cls"]), "reach": int(r["reach"]),
-				"top": int(r["top"]), "yaw": 0, "height": 0, "op": int(r.get("op", 0xFF)),
+				"top": int(r["top"]), "yaw": 0, "height": 0, "op": int(KFObjRec.val(r, "op", 0xFF)),
 				"b39": 0xFF, "h3a": 0xFFFF, "b0": 0, "b40": 0xFF, "b3d": 0xFF, "b3f": 0xFF,
 				"clk": 0}
 		out[k]["type"] = int(r["type"])
@@ -2413,9 +2417,9 @@ func views() -> Array:
 		out[k]["x"] = p.x
 		out[k]["y"] = p.y
 		out[k]["z"] = p.z
-		out[k]["lock"] = int(r.get("lock", 0xFF))
-		out[k]["state"] = int(r.get("state", 0))
-		out[k]["h3c"] = int(r.get("count", 0))
+		out[k]["lock"] = int(KFObjRec.val(r, "lock", 0xFF))
+		out[k]["state"] = int(KFObjRec.val(r, "state", 0))
+		out[k]["h3c"] = int(KFObjRec.val(r, "count", 0))
 		if r.has("ring"):
 			out[k]["b39"] = int(r["ring"])
 	var dn := get_node_or_null("../Doors")
@@ -2512,13 +2516,13 @@ func _awake() -> Array:
 # lock 0xff), anything else wrong (3); 0xf, 0x11 and 0xa7 are wrong whatever
 # the key (4); the rest are not for keys (0).
 # @orig game:0x80046608 key_test  status:transcribed
-static func key_test(r: Dictionary, kind: String, key: int) -> int:
+static func key_test(r, kind: String, key: int) -> int:
 	var op := int(r["op"])
 	if op == 0x11 or op == 0xF or op == 0xA7:
 		return 4
 	var asks := op in [6, 7, 8, 0x17, 0x18, 0x1A]
 	if op <= 5 or op == 0x1B:
-		if int(r.get("state", 0)) != 0:
+		if int(KFObjRec.val(r, "state", 0)) != 0:
 			return 0
 		asks = true
 	if not asks:
@@ -2576,7 +2580,7 @@ func _new_key(slot: int, item: int, lock: int, count: int) -> void:
 		nd.name = "k%03d" % slot
 		(tn as Node3D).get_parent().add_child(nd)
 		r["node"] = nd
-	rows[slot] = r
+	rows[slot] = KFObjRec.wrap(slot, r)
 	slots.append(slot)
 	slots.sort()
 
@@ -2589,7 +2593,7 @@ func _new_key(slot: int, item: int, lock: int, count: int) -> void:
 # and on the frame the key comes to rest the gate's lock takes tail[2]. True
 # on that frame. tools/chests.py pedestal_step.
 # @orig game:0x8004aeb8 object_interpreter+0x3ea8  status:verified -- 72 of 72 frames of the game's own arm, run over silv1 by tools/mipsrun.py (three pedestals, to rest and the key taken), as tools/chests.py pedestal_step, whose end silv2 holds; not the type-0x86 key's view on level 23 (gp+0x10e)
-static func pedestal_step(p: Dictionary, key, gate: Dictionary, c: KFCollision) -> bool:
+static func pedestal_step(p, key, gate, c: KFCollision) -> bool:
 	var t: Array = p["tail"]
 	if int(p["state"]) != 0 and key != null and int(key["type"]) == GONE:
 		p["lock"] = FREE
@@ -2613,7 +2617,7 @@ static func pedestal_step(p: Dictionary, key, gate: Dictionary, c: KFCollision) 
 # both turned by the pedestal's angles, count / 20 of the way. At 20 the
 # key's +0x38 is 0xff, free to take, the state 0x63, and the answer true.
 # @orig game:0x80046914 object_use_state  status:verified -- with the pedestals' arguments: 72 frames of the game's own code with Silviera's, and silv2's end; 3240 with Orladin's (tools/seals.py); its sound (0x12) as the key comes to rest (heard); not +0xe
-static func use_state(p: Dictionary, key: Dictionary, c: KFCollision,
+static func use_state(p, key, c: KFCollision,
 		from: Array = KEY_START, to: Array = KEY_END) -> bool:
 	if int(p["state"]) == 0:
 		if int(p["lock"]) == FREE:
@@ -2641,7 +2645,7 @@ static func use_state(p: Dictionary, key: Dictionary, c: KFCollision,
 		lerp_i(int(a[2]), int(b[2]), t) + at.z)
 	if int(p["n"]) < KEY_FRAMES:
 		return false
-	heard.append([int(key.get("slot", -1)), 0x12])     # object_sound(the key, 0x12): no level change here
+	heard.append([int(KFObjRec.val(key, "slot", -1)), 0x12])     # object_sound(the key, 0x12): no level change here
 	key["lock"] = FREE
 	p["state"] = AT_REST
 	return true
@@ -2674,7 +2678,7 @@ func _pedestal(p: Dictionary) -> void:
 # and twenty frames. True on the frame the key comes to rest, when the
 # caller wakes every teleport (+1 0x81, +0x40 0); use_answer 1 is not kept.
 # @port helper -- level 7's entry 9 (overlay 0x801e87d0, reached through object_interpreter+0x44a4, whose marker lake.gd carries) on loot.gd's rows: tools/teleports.py pedestal_step, which 1440 of 1440 frames of the game's own arm, object_use_state and the overlay hold
-static func ichrius_step(p: Dictionary, key, c: KFCollision) -> bool:
+static func ichrius_step(p, key, c: KFCollision) -> bool:
 	if key == null:
 		return false
 	return use_state(p, key, c, KFTeleports.KEY_START, KFTeleports.KEY_END)
@@ -2753,7 +2757,7 @@ func _gate_of(slot: int) -> Dictionary:
 
 # object_interact's .L28: what a chest's lock says to USE.
 # @orig game:0x8005e704 object_interact+0x434  status:transcribed
-func _lock(r: Dictionary) -> void:
+func _lock(r) -> void:
 	var lock := int(r["lock"])
 	if lock == 0xF1:
 		KFMessages.announce(SEALED)
@@ -2775,13 +2779,13 @@ func _lock(r: Dictionary) -> void:
 # not 0xff; gold counted at once; anything else starts the flight. True when
 # the walk is to wait for it.
 # @orig game:0x8005db30 object_give  status:partial -- the gold, the start of the flight, and a key on a pedestal kept while its gate moves (.L3); not type 0x85 on level 7, nor +0xe
-func _give(r: Dictionary, at: int) -> bool:
+func _give(r, at: int) -> bool:
 	if int(r["lock"]) != FREE:
 		return false
 	# a key standing on a pedestal (opcode 0x70) stays while the object the
 	# pedestal serves is a gate on the move
 	if int(r["op"]) == KEY_OP and int(r["type"]) in PEDESTAL_KEYS:
-		var g := _gate_of(_pedestal_target(int(r.get("link", 0))))
+		var g := _gate_of(_pedestal_target(int(KFObjRec.val(r, "link", 0))))
 		if int(g.get("op", 0)) == 2 and int(g.get("state", 0)) != 0:
 			return false
 	if int(r["kind"]) == GOLD_KIND:
@@ -2815,7 +2819,7 @@ static func eye_point(c: KFCollision, player: Vector3i, pitch: int, facing: int,
 
 
 # @port helper -- object_give's set-up: where it flies from and to, and the view's pitch
-static func give_start(r: Dictionary, player: Vector3i, view_pitch: int, facing: int,
+static func give_start(r, player: Vector3i, view_pitch: int, facing: int,
 		c: KFCollision) -> Dictionary:
 	var s7 := view_pitch & 0xFFF
 	var s3 := 0
@@ -2850,7 +2854,7 @@ static func angle_lerp(a: int, b: int, t: int) -> int:
 # frame, `use` that USE did. False when it has drawn its last frame.
 # @orig game:0x8005dda4 object_give+0x274  status:transcribed -- the frames: the flight, the spin, give_item, the turn back and the flight out (tools/chests.py give_frames)
 static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
-	var r: Dictionary = g["row"]
+	var r = g["row"]
 	while true:
 		match int(g["phase"]):
 			0, 1:                       # the flight in, then the spin
@@ -2874,15 +2878,18 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 				else:
 					var ang: Array = r["angles"]
 					ang[1] = (int(ang[1]) + SPIN) & 0xFFFF
+					r["angles"] = ang
 				return true
 			2:                          # turning back to face the player
 				var ang: Array = r["angles"]
 				var want := (int(g["facing"]) + 0x800) & 0xFFF
 				if _facing(int(ang[1]), want, TURN_TOL):
 					ang[1] = want
+					r["angles"] = ang
 					_out(g, g["start"], g["a0"])
 					continue
 				ang[1] = (int(ang[1]) + TURN_BACK) & 0xFFF
+				r["angles"] = ang
 				return true
 			3:                          # the flight out
 				var t := int(g["t"])
@@ -2905,7 +2912,7 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 # 4 to 9 more, light arrows 4 -- else, or for any other button, it goes back.
 # @orig game:0x8005dff0 object_give+0x4c0  status:transcribed -- the decision and give_item; the arrows' extra by the port's random, not rand(); not the level's hook give_item calls
 static func _decide(g: Dictionary, use: bool) -> void:
-	var r: Dictionary = g["row"]
+	var r = g["row"]
 	var take := false
 	if use and g.has("items"):
 		var items: KFItems = g["items"]
@@ -2934,7 +2941,7 @@ static func _decide(g: Dictionary, use: bool) -> void:
 
 # @port helper -- the flight out, from `frm` (t = 0) to where it is (t = 0x1000)
 static func _out(g: Dictionary, frm: Vector3i, a_from: Array) -> void:
-	var r: Dictionary = g["row"]
+	var r = g["row"]
 	g["from"] = frm
 	g["to"] = r["pos"]
 	g["a_from"] = a_from.duplicate()
@@ -2976,7 +2983,7 @@ func _give_done() -> void:
 # @port engine -- the nodes: a lid turned by its angles, a big chest posed by its counter, a thing shown while it is there
 func _draw() -> void:
 	for k in slots:
-		var r: Dictionary = rows[k]
+		var r = rows[k]
 		var nd: Node3D = r["node"]
 		if nd == null:
 			continue
@@ -2985,7 +2992,7 @@ func _draw() -> void:
 			continue
 		var p: Vector3i = r["pos"]
 		var a: Array = r["angles"]
-		var s := float(r.get("size", 1.0))
+		var s := float(KFObjRec.val(r, "size", 1.0))
 		nd.transform = Transform3D(game_basis(int(a[0]), (int(a[1]) + 0x800) & 0xFFF, int(a[2])).scaled(
 			Vector3(s, s, s)), Vector3(p.x, -p.y, -p.z) / 1000.0)
 		if int(r["op"]) == 7:
