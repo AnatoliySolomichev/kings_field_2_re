@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""The port against the game's own code, routine by routine, with nothing of
+this project's in between: the game is the model.
+
+    python3 tools/against.py                  every routine it knows, the game's
+                                              own over its cases: what each reads
+                                              and leaves
+    python3 tools/against.py apply_damage     one, and every address it touches
+    python3 tools/against.py --export DIR     against.json, for godot/selftest.gd
+
+**Why.** Every check before this had two halves: the game's own code against a
+Python reading of it (tools/*.py), then the GDScript copy against the Python
+(the self-test, through a JSON file each check had its own format for). So
+each routine was written three times -- the reading, the port, and the harness
+between -- and the reading had to be whole before the port could be held to
+anything. Here the game itself answers the port.
+
+**How.** `Tracer` runs a routine by tools/mipsrun.py and keeps, of every data
+access it makes outside the stack, the bytes it read before it wrote them --
+its inputs -- the bytes it wrote, with what it left in them -- its outputs --
+and every call to a routine stood in for (`rand`, the sounds), with its
+arguments. An input still equal to GAME.EXE's own byte at that address is
+marked as the executable's (the sine table, a switch table) rather than state.
+A `Spec` says, for one routine, how to make its cases over the RAM snapshots --
+what to strew at random, what its arguments are -- what to stand in for, which
+outputs the port has no field for and why, and which function of which script
+of the port answers for it.
+
+The self-test (godot/selftest.gd `_against`) takes each case, gives a fresh
+copy of that script the inputs through the script's own map of where in the
+game's memory each of its fields lives (`MEM`, and `mem_set` for a field it
+works out rather than keeps), calls the port's function the way the case's
+arguments say, and holds it to the case: every output byte through the same
+map; every field of the map the game did not write, unchanged; every sound it
+plays, in order; every rand it draws. An output with no field in the map is a
+difference too, unless the Spec says why the port need not keep it. So a new
+routine costs its Spec here and a few lines of its call there: no Python
+model, no case format of its own, no comparison of its own.
+
+**What it does not do.** It holds one call of the port's function to one call
+of the game's. What calls it, when in the frame, and how the port's fields
+carry from one call to the next are the recordings' and the other checks'
+business. An input the port works out rather than keeps (the view's yaw, from
+the facing and the tilts) goes through the map's setter, which states the
+working-out; a difference in the working-out itself would not show here.
+"""
+import json
+import os
+import random
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mipsrun                                                       # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+STACK_LO, STACK_HI = mipsrun.STACK - 0x10000, mipsrun.STACK + 0x1000
+ARGS = 0x801FF000                # where a case puts what its arguments point at
+
+RAND = 0x800796C0
+SOUND_PLAY_2D = 0x8001576C
+
+
+class Tracer(mipsrun.CPU):
+    """A machine that keeps what a routine read before writing, what it
+    wrote, and what it asked of the routines stood in for."""
+
+    def __init__(self, ram):
+        super().__init__(ram)
+        self.inputs = {}             # address -> the byte first read, unwritten
+        self.written = set()
+        self.calls = []
+        self.fetching = False
+
+    @staticmethod
+    def key(a):
+        """The byte's address as the case keeps it -- RAM in kseg0, the
+        scratchpad as itself -- or None outside both and on the stack."""
+        p = a & 0x1FFFFFFF
+        if p < 0x800000:
+            k = 0x80000000 | (p & 0x1FFFFF)
+            return None if STACK_LO <= k < STACK_HI else k
+        if 0x1F800000 <= p < 0x1F800400:
+            return p
+        return None
+
+    def rd(self, a, n):
+        v = super().rd(a, n)
+        if not self.fetching:
+            for i in range(n):
+                k = self.key(a + i)
+                if k is not None and k not in self.written and k not in self.inputs:
+                    self.inputs[k] = (v >> (8 * i)) & 0xFF
+        return v
+
+    def wr(self, a, n, v):
+        super().wr(a, n, v)
+        for i in range(n):
+            k = self.key(a + i)
+            if k is not None:
+                self.written.add(k)
+
+    def step(self):
+        """mipsrun.CPU.step, the two fetches not counted as reads."""
+        if self.pc in self.watch:
+            self.watch[self.pc](self)
+        if self._hooked():
+            return
+        self.fetching = True
+        w = self.rd(self.pc, 4)
+        self.fetching = False
+        self.steps += 1
+        nxt = self.exec(w, self.pc)
+        if nxt is None:
+            self.pc = (self.pc + 4) & 0xFFFFFFFF
+            return
+        slot = self.pc + 4
+        self.steps += 1
+        self.fetching = True
+        w = self.rd(slot, 4)
+        self.fetching = False
+        if self.exec(w, slot) is not None:
+            raise mipsrun.Stop(f"a branch in a delay slot at {slot:#x}")
+        self.pc = nxt & 0xFFFFFFFF
+
+    def byte(self, k):
+        m, o = self._where(k)
+        return m[o] if m is not None else 0
+
+
+def put(cpu, addr, size, value):
+    cpu.wr(addr, size, value & ((1 << (8 * size)) - 1))
+
+
+def runs(d):
+    """{address: byte} as [[address, "hex"], ...], one run per stretch."""
+    out = []
+    for a in sorted(d):
+        if out and out[-1][0] + len(out[-1][1]) // 2 == a:
+            out[-1][1] += f"{d[a]:02x}"
+        else:
+            out.append([a, f"{d[a]:02x}"])
+    return out
+
+
+class Spec:
+    """One routine: its address and name, the script of the port and its
+    function that answer for it, how to make a case (`make(rng, cpu)`, which
+    strews the state and returns the arguments), how many rand draws to have
+    ready, the routines to stand in for ({address: (name, arguments)}), the
+    outputs the port need keep no field for ({address: why}), and the
+    stretches of memory around it whose every byte a case carries
+    (`context`, [(address, bytes)]) -- so that a field the port changes and
+    the game does not is seen even where the game never reads it."""
+
+    def __init__(self, name, address, script, function, make, stand_ins=(), draws=0,
+                 allow=None, per=20, context=()):
+        self.name, self.address = name, address
+        self.script, self.function = script, function
+        self.make, self.stand_ins, self.draws = make, dict(stand_ins), draws
+        self.allow = allow or {}
+        self.per = per
+        self.context = list(context)
+
+
+def run(spec, ram, rng, image):
+    """One case of `spec` over `ram`: the game's own run by a Tracer."""
+    cpu = Tracer(ram)
+    draws = [rng.randrange(0x8000) for _ in range(spec.draws)]
+    left = list(draws)
+
+    def stand(name, nargs):
+        def fn(c):
+            if name == "rand":
+                c.calls.append(["rand"])
+                return left.pop(0)
+            c.calls.append([name] + [c.r[4 + i] & 0xFFFFFFFF for i in range(nargs)])
+            return 0
+        return fn
+    for addr, (name, nargs) in spec.stand_ins.items():
+        cpu.hooks[addr] = stand(name, nargs)
+    args = spec.make(rng, cpu)
+    cpu.inputs, cpu.written = {}, set()          # what make() put is the state
+    around = {}
+    for a, n in spec.context:
+        for i in range(n):
+            around[a + i] = cpu.byte(a + i)
+    cpu.call(spec.address, *args)
+    base, data = image
+    state, rom = {}, {}
+    for k, v in cpu.inputs.items():
+        o = k - base
+        (rom if 0 <= o < len(data) and data[o] == v else state)[k] = v
+    out = {k: cpu.byte(k) for k in cpu.written}
+    return {"args": [a & 0xFFFFFFFF for a in args], "in": runs(state), "rom": runs(rom),
+            "out": runs(out), "around": runs(around),
+            "calls": [c for c in cpu.calls if c[0] != "rand"],
+            "rand": sum(1 for c in cpu.calls if c[0] == "rand"), "draws": draws}
+
+
+def cases(spec, seed=0xA6A1):
+    """The cases of `spec` over every snapshot with GAME.EXE in it."""
+    import memcard
+    import mips
+    exe = mips.load("game")
+    image = (exe.base, exe.bytes(exe.base, exe.size))
+    rng = random.Random(seed ^ spec.address)
+    out = []
+    for path in memcard._snapshots():
+        ram = open(path, "rb").read()
+        for _ in range(spec.per):
+            out.append(run(spec, ram, rng, image))
+    return out
+
+
+# --- the player ------------------------------------------------------------
+
+STATE, VSTATE, VVEL = 0x801B25E5, 0x801B25E8, 0x801B2656
+HP, HP_MAX = 0x801B24FC, 0x801B24FA
+POS = 0x801B25F0                 # x; y at +4, z at +8
+VIEW_YAW = 0x801B260A
+VELOCITY, TILT_VEL = 0x801B266C, 0x801B2674
+FLASH_COLOUR, FLASH_FRAMES, DEATH_FRAMES = 0x801B2658, 0x801B265A, 0x801B261E
+STATES = (0, 0, 0, 0x10, 0x12, 7, 8, 9, 0x11, 0x40)
+PLAYER_BLOCK = [(0x801B24F0, 0x190)]   # every player field MEM names, and around them
+# The halfword after each vector the knocks and the throw copy a word at a
+# time: what the caller's frame held there, which nothing the port keeps.
+PADS = {VELOCITY + 6: "player_velocity's fourth halfword: the caller's leftover",
+        VELOCITY + 7: "player_velocity's fourth halfword: the caller's leftover",
+        TILT_VEL + 6: "view_tilt_vel's fourth halfword: the caller's leftover",
+        TILT_VEL + 7: "view_tilt_vel's fourth halfword: the caller's leftover"}
+
+
+def _player(rng, cpu, hp_max=None):
+    """The player's fields the hits read and write, at random: the state (7,
+    8, 9 and 0x11 among them), HP and most, place, the view's yaw, and what
+    they write strewn first, so that a write of what was there is seen."""
+    put(cpu, STATE, 1, rng.choice(STATES + (rng.randrange(256),)))
+    hp_max = hp_max or rng.choice((50, 57, 120, 999, rng.randrange(1, 0x10000)))
+    put(cpu, HP_MAX, 2, hp_max)
+    put(cpu, HP, 2, rng.choice((hp_max, rng.randrange(1, hp_max + 1), 1)))
+    pos = (rng.randrange(80 << 11), -rng.randrange(0x4000), rng.randrange(80 << 11))
+    for i, v in enumerate(pos):
+        put(cpu, POS + 4 * i, 4, v)
+    put(cpu, VIEW_YAW, 2, rng.randrange(0x10000))
+    for a in range(VELOCITY, TILT_VEL + 8, 2):
+        put(cpu, a, 2, rng.randrange(0x10000))
+    for a in (FLASH_COLOUR, FLASH_FRAMES, VVEL, DEATH_FRAMES):
+        put(cpu, a, 2, rng.randrange(0x10000))
+    put(cpu, VSTATE, 1, rng.randrange(256))
+    return pos
+
+
+def _vector(rng, cpu, at, lo=-0x8000, hi=0x8000):
+    for i in range(4):
+        put(cpu, at + 2 * i, 2, rng.randrange(lo, hi))
+
+
+def make_apply_damage(rng, cpu):
+    pos = _player(rng, cpu)
+    hp = cpu.rd(HP, 2)
+    dmg = rng.choice((0, 1, 3, 12, 30, hp, hp - 1, hp + 7, rng.randrange(1, 300)))
+    effect = rng.choice((0, 0, 0x40, 0x80, 0xC0, rng.randrange(256)))
+    if rng.random() < 0.25:
+        return [0, dmg, effect]
+    for i, v in enumerate((pos[0] + rng.randrange(-3000, 3000),
+                           pos[1] + rng.randrange(-2000, 2000),
+                           pos[2] + rng.randrange(-3000, 3000))):
+        put(cpu, ARGS + 4 * i, 4, v)
+    return [ARGS, dmg, effect]
+
+
+def make_hp_add(rng, cpu):
+    _player(rng, cpu)
+    hp = cpu.rd(HP, 2)
+    return [rng.choice((-1, -1, -5, 1, 30, -hp, -hp - 3, -hp + 1, rng.randrange(-300, 300)))]
+
+
+def make_player_throw(rng, cpu):
+    _player(rng, cpu)
+    if rng.random() < 0.3:
+        return [0]
+    _vector(rng, cpu, ARGS)
+    return [ARGS]
+
+
+def make_player_knock(rng, cpu):
+    _player(rng, cpu)
+    _vector(rng, cpu, ARGS, -0x1C3, 0x1C3)
+    _vector(rng, cpu, ARGS + 8, -0x55, 0x55)
+    return [ARGS, ARGS + 8, rng.randrange(0x46, 0x146)]
+
+
+SPECS = {s.name: s for s in (
+    Spec("apply_damage", 0x8002A6F4, "player.gd", "_apply_damage", make_apply_damage,
+         {RAND: ("rand", 0), SOUND_PLAY_2D: ("sound_play_2d", 2)}, draws=2, allow=PADS, context=PLAYER_BLOCK),
+    Spec("hp_add", 0x8002A6A0, "player.gd", "_hp_add", make_hp_add,
+         {SOUND_PLAY_2D: ("sound_play_2d", 2)}, context=PLAYER_BLOCK),
+    Spec("player_throw", 0x80030A6C, "player.gd", "_throw", make_player_throw,
+         {SOUND_PLAY_2D: ("sound_play_2d", 2)}, allow=PADS, context=PLAYER_BLOCK),
+    Spec("player_knock", 0x80030908, "player.gd", "_knock", make_player_knock, allow=PADS,
+         context=PLAYER_BLOCK),
+    Spec("player_knock_hard", 0x800309C8, "player.gd", "_knock_hard", make_player_knock,
+         allow=PADS, context=PLAYER_BLOCK),
+)}
+
+
+def report(spec, cs, out=sys.stdout):
+    """What the game's own read and left over `spec`'s cases, address by
+    address, the executable's own data apart."""
+    seen_in, seen_out, seen_rom = {}, {}, set()
+    for c in cs:
+        for a, h in c["in"]:
+            for i in range(len(h) // 2):
+                seen_in[a + i] = seen_in.get(a + i, 0) + 1
+        for a, h in c["out"]:
+            for i in range(len(h) // 2):
+                seen_out[a + i] = seen_out.get(a + i, 0) + 1
+        for a, h in c["rom"]:
+            seen_rom.update(range(a, a + len(h) // 2))
+    calls = sorted({c[0] for k in cs for c in k["calls"]})
+    rand = sum(c["rand"] for c in cs)
+    print(f"  {spec.name} ({spec.address:#x}, the port's {spec.script} {spec.function}): "
+          f"{len(cs)} cases over the snapshots -- {len(seen_in)} bytes of state read, "
+          f"{len(seen_out)} written, {len(seen_rom)} of the executable's own data; "
+          f"calls {calls or 'none'}, {rand} rand draws", file=out)
+    return seen_in, seen_out
+
+
+def export(out_dir):
+    """against.json: every Spec's cases, for godot/selftest.gd _against."""
+    doc = {"_note": "tools/against.py: the game's own code over its cases -- what each "
+                    "routine read before writing (in: state, rom: the executable's own), "
+                    "what it left (out), the calls it made to what was stood in for "
+                    "(calls) and its rand draws -- for the self-test to hold the port's "
+                    "function to, through its script's MEM",
+           "routines": []}
+    for spec in SPECS.values():
+        doc["routines"].append({
+            "routine": spec.name, "address": spec.address, "script": spec.script,
+            "function": spec.function, "allow": {str(k): v for k, v in spec.allow.items()},
+            "cases": cases(spec)})
+    path = os.path.join(out_dir, "against.json")
+    with open(path, "w") as fh:
+        json.dump(doc, fh, separators=(",", ":"))
+    return path
+
+
+def main():
+    a = sys.argv[1:]
+    if a and a[0] == "--export":
+        print(export(a[1] if len(a) > 1 else os.path.join(ROOT, "out", "godot")))
+        return 0
+    names = [x for x in a if not x.startswith("-")] or list(SPECS)
+    for name in names:
+        spec = SPECS[name]
+        cs = cases(spec)
+        seen_in, seen_out = report(spec, cs)
+        if a and name in a:
+            print("    read:  " + " ".join(f"{k:#x}" for k in sorted(seen_in)))
+            print("    wrote: " + " ".join(f"{k:#x}" for k in sorted(seen_out)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

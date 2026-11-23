@@ -1125,6 +1125,15 @@ each one is also in its function's marker, as `partial` and what differs:
   semi-transparent blends whole, where the console leaves the few colours
   without STP solid (28 of 12383 on level 0); the near walker (`+0x13`
   0x40) is drawn as the plain one.
+* **The view's yaw is worked out, not kept.** The game sums it once a frame
+  at player_controller's end (`0x80032028`: the facing, the tilt's yaw, the
+  scene's `0x801b2622` and the nod's `0x801b262a`) into `0x801b260a`, and what
+  reads it after takes that frame's; `player.gd view_angles` sums it again
+  wherever it is asked, and has no field for the nod's yaw. `apply_damage`'s
+  shake left the scene's yaw out until `tools/against.py` came to map it
+  (`player.gd MEM_WORKED`). A field where the game keeps it is the cure, and
+  the step after the two-figure progress (the port's state in the game's
+  layout) is where it belongs.
 * **The creatures' banks are read at once.** `audio.gd pool_load` reads the
   pair into its chunk the frame it is asked for and makes the chunk wanted
   (1); the game's read takes frames, the chunk on its way (3) -- not to be

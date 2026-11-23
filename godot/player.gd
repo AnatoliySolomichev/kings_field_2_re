@@ -255,6 +255,44 @@ var strong_hits := 0
 # screen_fade (KFGame) takes the screen down with; the inventory (inventory_a
 # and _b, KFItems), whose crystal (item 107) revives, and the gold (player_gold).
 var death_frames := 0
+
+# Where the game keeps each of the fields above that it has, for what holds
+# the port to the game's own code byte for byte (tools/against.py, the
+# self-test's _against): [address, bytes, signed, field, element or -1].
+# One the port works out rather than keeps is mem_set's.
+const MEM := [
+	[0x801B24FA, 2, false, "hp_max", -1], [0x801B24FC, 2, false, "hp", -1],
+	[0x801B25E5, 1, false, "pstate", -1], [0x801B25E8, 1, false, "vstate", -1],
+	[0x801B25F0, 4, true, "gx", -1], [0x801B25F4, 4, true, "gy", -1],
+	[0x801B25F8, 4, true, "gz", -1],
+	[0x801B2618, 2, true, "tilt", 0], [0x801B261A, 2, true, "tilt", 1],
+	[0x801B261C, 2, true, "tilt", 2], [0x801B261E, 2, true, "death_frames", -1],
+	[0x801B2656, 2, true, "vvel", -1], [0x801B2658, 2, false, "flash_colour", -1],
+	[0x801B265A, 2, true, "flash", -1],
+	[0x801B266C, 2, true, "push", 0], [0x801B266E, 2, true, "push", 1],
+	[0x801B2670, 2, true, "push", 2],
+	[0x801B2674, 2, true, "tilt_vel", 0], [0x801B2676, 2, true, "tilt_vel", 1],
+	[0x801B2678, 2, true, "tilt_vel", 2],
+]
+# What the port works out rather than keeps: the view's yaw, 0x801b260a,
+# player_controller's sum (0x80032028) of the facing, the tilt's yaw, the
+# scene's (0x801b2622) and the nod's (0x801b262a), which the port has no
+# field for and takes as 0 (view_angles).
+const MEM_WORKED := [[0x801B260A, 2, true]]
+
+
+# The fields MEM_WORKED names, put as the game's bytes would leave them.
+# @port check -- the view's yaw back into the facing, for tools/against.py's cases
+func mem_set(addr: int, v: int) -> void:
+	if addr == 0x801B260A:
+		facing = (v - int(tilt[1]) - int(scene_tilt[1])) & 0xFFF
+
+
+# @port check -- the fields MEM_WORKED names, as the game's bytes would hold them
+func mem_get(addr: int) -> int:
+	if addr == 0x801B260A:
+		return int(view_angles()[1])
+	return 0
 var fade := 0
 var inventory := KFItems.new()
 var gold := 0
@@ -790,10 +828,21 @@ func _poison() -> void:
 		flash_colour = 0x960
 		flash = 0x3C
 		if not KFGame.test:          # F3's test, the port's: the poison takes nothing
-			hp = maxi(hp - 1, 0)
-		if hp == 0:
+			_hp_add(-1)
+		elif hp == 0:
 			_throw(null)
 	poison -= 1
+
+
+# hp_add(delta): the HP moved by delta; at 0 or below, 0 and the player
+# thrown (player_throw(0)).
+# @orig game:0x8002a6a0 hp_add  status:verified -- tools/against.py, the game's own over every snapshot (420 of 420 cases, byte for byte, and its sound); the self-test
+func _hp_add(delta: int) -> void:
+	var left := hp + delta
+	if left <= 0:
+		left = 0
+		_throw(null)
+	hp = left
 
 
 # --- what is held or worn, every frame -----------------------------------------
@@ -2338,12 +2387,13 @@ static func _u16(rec: Array, o: int) -> int:
 # quarter of (dmg << 12) / hp_max held to 0x3b6, at least 0x50 and at most
 # 0x1c2 (x5 up to 0x258 for effect bit 0x40), its Y held to +-0xc8 -- and a
 # shake of isqrt(share << 2) held to 0x10..0x2a, one of eight by the bearing
-# against the view's yaw, into player_knock; effect bit 0x80 makes it a stun,
+# against the view's yaw (0x801b260a, view_angles: the scene's yaw among it,
+# which this left out), into player_knock; effect bit 0x80 makes it a stun,
 # its roll's sign by a rand drawn before player_knock_hard looks at the state.
 # The flash is the two knocks' to set, so in states 7, 8 and 9 a blow from a
 # point leaves it as it was; a killing blow (after player_throw) and one with
 # no point -- a fall -- set it here. `rnd` stands in for the BIOS's rand.
-# @orig game:0x8002a6f4 apply_damage  status:verified -- tools/knock.py aftermath, which the game's own holds with the three it calls over every snapshot (game_check, 1260 of 1260 runs, all of RAM but the stack); 83 of 83 recorded knock-back frames; the self-test this to it. F3's test leaves the flash alone (the port's)
+# @orig game:0x8002a6f4 apply_damage  status:verified -- the game's own over every snapshot, byte for byte with its sounds and draws (tools/against.py, 420 of 420 cases); tools/knock.py aftermath alike (1260 of 1260); 83 of 83 recorded knock-back frames. F3's test leaves the flash alone (the port's)
 func _apply_damage(dmg: int, has_at: bool, at: Vector3i, effect: int, rnd := Callable()) -> void:
 	if pstate == 0x11 or dmg == 0:
 		return
@@ -2381,7 +2431,7 @@ func _apply_damage(dmg: int, has_at: bool, at: Vector3i, effect: int, rnd := Cal
 		var r := int(rnd.call()) if rnd.is_valid() else _rand()
 		_knock_hard(pv, [0, 0, -sh if r < 0x4001 else sh], frames)
 		return
-	var i := (((yaw - coll._s16(facing + int(tilt[1]))) + 0x100) >> 9) & 7
+	var i := (((yaw - int(view_angles()[1])) + 0x100) >> 9) & 7
 	var way: Array = SHAKES[i]
 	_knock(pv, [int(way[0]) * sh, 0, int(way[1]) * sh], frames)
 
@@ -2389,7 +2439,7 @@ func _apply_damage(dmg: int, has_at: bool, at: Vector3i, effect: int, rnd := Cal
 # player_knock(push, shake, frames): unless in state 7, 8 or 9, state 0x10,
 # the push as the velocity, the shake as the tilt velocity, the flash, and
 # the vertical state 0x40 with the push's Y as its velocity.
-# @orig game:0x80030908 player_knock  status:verified -- tools/knock.py aftermath, which the game's own holds through apply_damage (game_check, 1260 of 1260 runs); the self-test this to it
+# @orig game:0x80030908 player_knock  status:verified -- the game's own over every snapshot, byte for byte (tools/against.py, 420 of 420 cases), and through apply_damage's
 func _knock(pv: Array, shake: Array, frames: int) -> void:
 	if pstate == 7 or pstate == 8 or pstate == 9:
 		return
@@ -2404,7 +2454,7 @@ func _knock(pv: Array, shake: Array, frames: int) -> void:
 
 # player_knock_hard(push, shake, frames): the same, the stun: state 0x12, and
 # the vertical state left as it is.
-# @orig game:0x800309c8 player_knock_hard  status:verified -- tools/knock.py aftermath, which the game's own holds through apply_damage (game_check, 1260 of 1260 runs); the self-test this to it
+# @orig game:0x800309c8 player_knock_hard  status:verified -- the game's own over every snapshot, byte for byte (tools/against.py, 420 of 420 cases), and through apply_damage's
 func _knock_hard(pv: Array, shake: Array, frames: int) -> void:
 	if pstate == 7 or pstate == 8 or pstate == 9:
 		return
@@ -2504,7 +2554,7 @@ static func _spring_to(target: int, cur: int, vel: int, accel: int, friction: in
 # player_throw (0x80030a6c): state 0x11, sound 6 at 0x6e, the push that
 # killed as the velocity, the view's pitch tilt velocity 0 -- the pitch's
 # alone, a halfword (this zeroed the yaw's too) -- the count from 0.
-# @orig game:0x80030a6c player_throw  status:verified -- tools/knock.py aftermath, which the game's own holds through apply_damage (game_check, 1260 of 1260 runs, the sound among them); the self-test this to it
+# @orig game:0x80030a6c player_throw  status:verified -- the game's own over every snapshot, byte for byte with its sound (tools/against.py, 420 of 420 cases), and through apply_damage's and hp_add's
 func _throw(pv) -> void:
 	if pstate == 0x11:
 		return

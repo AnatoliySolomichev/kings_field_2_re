@@ -29,6 +29,11 @@ object's arm of `object_interpreter` -- the registers the loop sets up for it,
 until the loop's continue -- so a door's or a pedestal's frames can be had
 from the game itself, over a snapshot.
 
+The unaligned loads and stores (lwl, lwr, swl, swr) touch only the bytes the
+R3000 does: they read the whole word and wrote it back until tools/against.py
+traced a routine's reads, which counted the word a store went into as read
+-- the same memory either way, 4000 of 4000 random words and offsets.
+
 Not modelled: the load delay slot (the compiler never leans on it), the GTE's
 other commands and its flag register, interrupts, exceptions. A routine that
 needs one stops with the reason.
@@ -277,8 +282,8 @@ class CPU:
                 v = self.rd(a, 2)
                 setr(rt, v - 0x10000 if v & 0x8000 else v)
             elif op == 0x22:                        # lwl: the word's low bytes high
-                word = self.rd(a & ~3, 4)
                 k = a & 3
+                word = self.rd(a & ~3, k + 1)       # the bytes it loads, and no more
                 keep = 0x00FFFFFF >> (8 * k)
                 setr(rt, (r[rt] & keep) | ((word << (24 - 8 * k)) & 0xFFFFFFFF))
             elif op == 0x23:
@@ -288,28 +293,21 @@ class CPU:
             elif op == 0x25:
                 setr(rt, self.rd(a, 2))
             elif op == 0x26:                        # lwr: the word's high bytes low
-                word = self.rd(a & ~3, 4)
                 k = a & 3
+                part = self.rd(a, 4 - k)            # the bytes it loads, and no more
                 keep = 0 if k == 0 else (0xFFFFFFFF ^ (0xFFFFFFFF >> (8 * k)))
-                setr(rt, (r[rt] & keep) | (word >> (8 * k)))
+                setr(rt, (r[rt] & keep) | part)
             elif op == 0x28:
                 self.wr(a, 1, r[rt])
             elif op == 0x29:
                 self.wr(a, 2, r[rt])
-            elif op == 0x2A:                        # swl
-                al = a & ~3
-                k = a & 3
-                word = self.rd(al, 4)
-                keep = 0 if k == 3 else (0xFFFFFFFF << (8 * (k + 1))) & 0xFFFFFFFF
-                self.wr(al, 4, (word & keep) | (r[rt] >> (8 * (3 - k))))
+            elif op == 0x2A:                        # swl: the high bytes into the word's low
+                k = a & 3                           # the bytes it stores, and no others
+                self.wr(a & ~3, k + 1, r[rt] >> (8 * (3 - k)))
             elif op == 0x2B:
                 self.wr(a, 4, r[rt])
-            elif op == 0x2E:                        # swr
-                al = a & ~3
-                k = a & 3
-                word = self.rd(al, 4)
-                keep = 0 if k == 0 else (0xFFFFFFFF >> (8 * (4 - k)))
-                self.wr(al, 4, (word & keep) | ((r[rt] << (8 * k)) & 0xFFFFFFFF))
+            elif op == 0x2E:                        # swr: the low bytes into the word's high
+                self.wr(a, 4 - (a & 3), r[rt])      # the bytes it stores, and no others
             elif op == 0x32:                        # lwc2
                 self.gte_write(rt, self.rd(a, 4))
             elif op == 0x3A:                        # swc2

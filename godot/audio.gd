@@ -57,6 +57,8 @@ var chunk_of := {}                    # slot -> the chunk its bank is in (sound_
 var chunk_status := []                # the chunks' +4: 0 free, 1 wanted, 2 let go, 3 on its way
 var calls := []                       # the reads and closes the pools asked, while dry
 var dry := false                      # the self-test's: no pair read
+var hearing := false                  # the self-test's: what is asked of it, kept in heard
+var heard := []                       # ["sound_play_2d", sound, v], while hearing
 var blanks := 0                       # vblank_count (0x801c12e8): the vertical blanks so far
 var rand_next := 1
 var _later: Array = []                # calls held for the vertical blanks a VSync waits
@@ -347,6 +349,8 @@ func play_at(sound: int, left: int, right: int, note: int, vol: int) -> void:
 # A sound with no place (sound_play_2d).
 # @port engine -- KFSound.sound_play_2d's calls acted out
 func play_2d(sound: int, v: int) -> void:
+	if hearing:
+		heard.append(["sound_play_2d", sound, v])
 	var w := world()
 	KFSound.sound_play_2d(w, sound, v)
 	run(w)

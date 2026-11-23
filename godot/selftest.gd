@@ -776,6 +776,9 @@ func _init() -> void:
 	if not _knock():
 		quit(1)
 		return
+	if not _against():
+		quit(1)
+		return
 	if not _weapon():
 		quit(1)
 		return
@@ -916,6 +919,201 @@ func _init() -> void:
 		return
 	KFAudio.release()
 	quit(0)
+
+
+# The port against the game's own code, with nothing between
+# (tools/against.py): each case is what a routine of the game read before
+# writing, what it left, the sounds it asked for and the rand it drew. A
+# fresh copy of the port's script takes the inputs through its MEM (and
+# mem_set for what it works out), its function is called as the case's
+# arguments say, and then every output byte must come back through MEM, every
+# field the game left alone must be as it was, the sounds the same in order
+# and the draws as many. An output byte MEM has no field for is a difference
+# unless the case says why the port need not keep it.
+func _against() -> bool:
+	var path := "res://against.json"
+	if not FileAccess.file_exists(path):
+		print("against the game: no cases (tools/against.py --export)")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var n := 0
+	var bad := 0
+	var first := ""
+	var per := []
+	var unkept := {}
+	var au := KFAudio.get_audio()
+	for r in d["routines"]:
+		var name := str(r["routine"])
+		var ok := 0
+		var allow: Dictionary = r["allow"]
+		for c in r["cases"]:
+			n += 1
+			var pl = load("res://" + str(r["script"])).new()
+			pl.coll = coll
+			var mem: Array = pl.MEM
+			var worked: Array = pl.MEM_WORKED
+			var inp := _runs(c["in"])
+			var rom := _runs(c["rom"])
+			for k in rom:
+				inp[k] = rom[k]
+			# the memory around it first, every field of it, then what it read
+			var around := _runs(c.get("around", []))
+			for e in mem:
+				if _touches(around, int(e[0]), int(e[1])):
+					_set_field(pl, e, _value(around, int(e[0]), int(e[1]), bool(e[2]), _field(pl, e)))
+			for e in mem:
+				if _touches(inp, int(e[0]), int(e[1])):
+					_set_field(pl, e, _value(inp, int(e[0]), int(e[1]), bool(e[2]), _field(pl, e)))
+			for e in worked:
+				if _touches(inp, int(e[0]), int(e[1])):
+					pl.mem_set(int(e[0]), _value(inp, int(e[0]), int(e[1]), bool(e[2]), 0))
+			for k in _runs(c["in"]):
+				if int(k) < 0x801FF000 or int(k) >= 0x801FF100:
+					if not _kept(mem + worked, int(k)):
+						unkept["%s 0x%x" % [name, int(k)]] = true
+			var ents: Array = mem + worked
+			var before := []
+			for e in ents:
+				before.append(_field(pl, e) if e.size() > 3 else int(pl.mem_get(int(e[0]))))
+			au.hearing = true
+			au.heard = []
+			var draws: Array = (c["draws"] as Array).duplicate()
+			var rnd := func() -> int: return int(draws.pop_front())
+			var why := ""
+			if not _against_call(name, pl, c, inp, rnd):
+				why = "the self-test has no call for it"
+			au.hearing = false
+			var out := _runs(c["out"])
+			var seen := {}
+			for j in ents.size():
+				var e: Array = ents[j]
+				var a := int(e[0])
+				var size := int(e[1])
+				var v := _field(pl, e) if e.size() > 3 else int(pl.mem_get(a))
+				if _touches(out, a, size):
+					for i in size:
+						seen[a + i] = true
+						if out.has(a + i) and int(out[a + i]) != ((v >> (8 * i)) & 0xFF) and why == "":
+							why = "0x%x: the game left 0x%02x, the port 0x%02x" % [a + i, int(out[a + i]), (v >> (8 * i)) & 0xFF]
+				elif v != int(before[j]) and why == "":
+					why = "0x%x: the game left it alone, the port made it %d (was %d)" % [a, v, int(before[j])]
+			for k in out:
+				if not seen.has(k) and not allow.has(str(k)) and why == "":
+					why = "0x%x: the game wrote it, and the port keeps no field for it" % int(k)
+			var calls := []
+			for x in c["calls"]:
+				calls.append((x as Array).map(func(v): return v if v is String else int(v)))
+			if why == "" and str(au.heard) != str(calls):
+				why = "the sounds: the game %s, the port %s" % [str(calls), str(au.heard)]
+			var drawn: int = (c["draws"] as Array).size() - draws.size()
+			if why == "" and drawn != int(c["rand"]):
+				why = "rand: the game drew %d, the port %d" % [int(c["rand"]), drawn]
+			pl.free()
+			if why == "":
+				ok += 1
+			else:
+				bad += 1
+				if first == "":
+					first = "%s(%s): %s" % [name, str(c["args"]), why]
+		per.append("%s %d/%d" % [name, ok, (r["cases"] as Array).size()])
+	print("against the game: %d of %d cases of the game's own code, byte for byte -- %s" % [
+		n - bad, n, ", ".join(per)])
+	if not unkept.is_empty():
+		print("  state it reads that the port keeps no field for: " + ", ".join(unkept.keys().slice(0, 8)))
+	if bad > 0:
+		print("  first difference: " + first)
+	return bad == 0
+
+
+# How the port's function is called for a case of the routine: its arguments
+# out of the registers, and what they point at out of the case's inputs.
+# @port check -- the case's arguments into the port's function
+func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callable) -> bool:
+	var a: Array = c["args"]
+	match name:
+		"apply_damage":
+			var p := int(a[0])
+			var at := Vector3i.ZERO
+			if p != 0:
+				at = Vector3i(_value(inp, p, 4, true, 0), _value(inp, p + 4, 4, true, 0),
+					_value(inp, p + 8, 4, true, 0))
+			pl._apply_damage(_value({0: int(a[1]) & 0xFF, 1: (int(a[1]) >> 8) & 0xFF,
+				2: (int(a[1]) >> 16) & 0xFF, 3: (int(a[1]) >> 24) & 0xFF}, 0, 4, true, 0),
+				p != 0, at, int(a[2]), rnd)
+		"hp_add":
+			pl._hp_add(_value({0: int(a[0]) & 0xFF, 1: (int(a[0]) >> 8) & 0xFF,
+				2: (int(a[0]) >> 16) & 0xFF, 3: (int(a[0]) >> 24) & 0xFF}, 0, 4, true, 0))
+		"player_throw":
+			var p := int(a[0])
+			pl._throw(null if p == 0 else [_value(inp, p, 2, true, 0), _value(inp, p + 2, 2, true, 0),
+				_value(inp, p + 4, 2, true, 0)])
+		"player_knock", "player_knock_hard":
+			var v := []
+			for q in [int(a[0]), int(a[1])]:
+				v.append([_value(inp, q, 2, true, 0), _value(inp, q + 2, 2, true, 0),
+					_value(inp, q + 4, 2, true, 0)])
+			var frames := _value({0: int(a[2]) & 0xFF, 1: (int(a[2]) >> 8) & 0xFF}, 0, 2, true, 0)
+			if name == "player_knock":
+				pl._knock(v[0], v[1], frames)
+			else:
+				pl._knock_hard(v[0], v[1], frames)
+		_:
+			return false
+	return true
+
+
+# @port check -- [[address, "hex"], ...] as {address: byte}
+static func _runs(rs: Array) -> Dictionary:
+	var out := {}
+	for r in rs:
+		var a := int(r[0])
+		var h := str(r[1])
+		for i in h.length() / 2:
+			out[a + i] = h.substr(2 * i, 2).hex_to_int()
+	return out
+
+
+# @port check -- whether any of the bytes at a..a+n is in the case's bytes
+static func _touches(bytes: Dictionary, a: int, n: int) -> bool:
+	for i in n:
+		if bytes.has(a + i):
+			return true
+	return false
+
+
+# @port check -- whether a map's entry covers the byte at k
+static func _kept(entries: Array, k: int) -> bool:
+	for e in entries:
+		if k >= int(e[0]) and k < int(e[0]) + int(e[1]):
+			return true
+	return false
+
+
+# @port check -- n little-endian bytes at a, a byte the case lacks taken from `old`
+static func _value(bytes: Dictionary, a: int, n: int, signed: bool, old: int) -> int:
+	var v := 0
+	for i in n:
+		var b: int = int(bytes[a + i]) if bytes.has(a + i) else (old >> (8 * i)) & 0xFF
+		v |= b << (8 * i)
+	if signed and v & (1 << (8 * n - 1)):
+		v -= 1 << (8 * n)
+	return v
+
+
+# @port check -- a MEM entry's field of the port's script
+static func _field(obj, e: Array) -> int:
+	var v = obj.get(str(e[3]))
+	return int((v as Array)[int(e[4])]) if int(e[4]) >= 0 else int(v)
+
+
+# @port check -- a MEM entry's field of the port's script, set
+static func _set_field(obj, e: Array, v: int) -> void:
+	if int(e[4]) >= 0:
+		var arr: Array = (obj.get(str(e[3])) as Array).duplicate()
+		arr[int(e[4])] = v
+		obj.set(str(e[3]), arr)
+	else:
+		obj.set(str(e[3]), v)
 
 
 # A blow's aftermath, player.gd against tools/knock.py: apply_damage over a

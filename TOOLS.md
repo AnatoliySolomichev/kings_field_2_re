@@ -869,6 +869,33 @@ to end
 `effect_hurt_player`'s other modes; `export_strikes` writes
 `strikecheck.json`, 400 of `strike_creatures`' cases in actors.gd's form.
 
+**`against.py`** — the port against the game's own code, routine by routine,
+with nothing of this project's in between: the game is the model.
+
+```
+python3 tools/against.py                  every routine it knows, the game's own over its
+                                          cases: what each reads and leaves
+python3 tools/against.py hp_add           one, and every address it touches
+python3 tools/against.py --export DIR     against.json, for godot/selftest.gd
+```
+
+`Tracer` runs a routine by `tools/mipsrun.py` and keeps what it read before
+writing (its inputs; a byte still the executable's own is told apart), what it
+wrote and left (its outputs), the stretch around it a `Spec` names (the player
+block), and every call to what is stood in for (`rand`, the sounds). The
+self-test's `_against` gives a fresh copy of the port's script that memory
+through the script's own `MEM` -- its fields at the game's addresses, and
+`mem_set` for what it works out, such as the view's yaw -- calls the port's
+function, and holds every output byte, every field the game left alone, the
+sounds in order and the draws to the game's. **A routine costs a `Spec` here
+and its call in `_against_call`**, a dozen lines between them; no Python model,
+no case format, no comparison of its own (AGENT.md, "Porting a routine").
+Standing: `apply_damage`, `hp_add`, `player_throw`, `player_knock` and
+`player_knock_hard`, **420 of 420** cases each over every snapshot. Put back,
+the port's old flash before the knocks' test fails 119 of 2100 cases, the
+silent throw 694, the throw zeroing the yaw's tilt 694, an `hp_add` that
+never throws 133.
+
 **`knock.py`** — what a blow does to the player after the HP, and the recording.
 
 ```

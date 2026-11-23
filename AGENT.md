@@ -211,6 +211,41 @@ engine, was and now -- in the report** (in Russian), and commit
 
 ---
 
+## Porting a routine
+
+Until 2026-11-23 each routine was written three times: a reading in Python
+(`tools/*.py`) held to the game's own code, the GDScript port, and the
+harness between them -- an export and a comparison of its own in the
+self-test. **Now the game is the model** (`tools/against.py`), and a routine
+goes like this:
+
+1. **Read it until you can say what it does and why** -- `tools/pseudo.py`
+   and `tools/rdis.py`, the callers, the fields it touches. The port is
+   written from that understanding, in the port's own terms, with the
+   marker above it; it is not a transliteration, and FORMATS.md gets the
+   finding when there is one.
+2. **Its fields in the script's `MEM`** -- where in the game's memory each
+   field the routine reads or writes lives -- and, for one the port works out
+   rather than keeps (the view's yaw), `mem_set`/`mem_get` with the
+   working-out said beside it.
+3. **A `Spec` in `tools/against.py`** -- how its cases strew the state over
+   the snapshots, its arguments, what to stand in for (`rand`, the sounds),
+   the memory around it a case carries, and which outputs the port need keep
+   no field for and why -- **and its call in `godot/selftest.gd
+   _against_call`**: the arguments out of the registers, what they point at
+   out of the case.
+4. `python3 tools/level3d.py 0`: the self-test's `against the game:` line
+   holds the function byte for byte -- every output, every field left alone,
+   the sounds in order, the draws. Put a bug back once to see it fail before
+   believing it passes.
+
+A Python reading is still worth writing when something else needs it -- a
+replay, a level-wide check, a tool that builds the port's data -- but it is
+no longer the way to the port. The checks written the old way stay; their
+numbers are no worse for it.
+
+---
+
 ## What counts as done
 
 A change is finished when all of these hold:
@@ -507,6 +542,11 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
+the port against the game's own code, byte for byte   2100 of 2100 cases over
+(tools/against.py, the self-test's against the game:)  every snapshot:
+                                                       apply_damage, hp_add,
+                                                       player_throw, player_knock,
+                                                       player_knock_hard
 what a hit does to the player, against the game's     1260 of 1260 runs over
 own apply_damage, player_knock, player_knock_hard      every snapshot, all of RAM
 and player_throw (tools/knock.py --game)               but the stack, the sounds
