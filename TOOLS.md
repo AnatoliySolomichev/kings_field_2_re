@@ -905,7 +905,11 @@ sounds in order and the draws to the game's. **A routine costs a `Spec` here
 and its call in `_against_call`**, a dozen lines between them; no Python model,
 no case format, no comparison of its own (AGENT.md, "Porting a routine").
 Standing: `apply_damage`, `hp_add`, `player_throw`, `player_knock` and
-`player_knock_hard`, **420 of 420** cases each over every snapshot. Put back,
+`player_knock_hard`, **420 of 420** cases each over every snapshot; the falls'
+arms of `object_interpreter` (0x60, 0x61, 0x62), **200 of 200** each over
+level 0's things, every byte of the record through the port's object table
+-- an arm is a `Spec` with `arm=True`, run as the loop runs it, its record the
+case's context. Put back,
 the port's old flash before the knocks' test fails 119 of 2100 cases, the
 silent throw 694, the throw zeroing the yaw's tilt 694, an `hp_add` that
 never throws 133.

@@ -154,13 +154,16 @@ class Spec:
     the game does not is seen even where the game never reads it."""
 
     def __init__(self, name, address, script, function, make, stand_ins=(), draws=0,
-                 allow=None, per=20, context=()):
+                 allow=None, per=20, context=(), arm=False, ram=None, unmade=None):
         self.name, self.address = name, address
         self.script, self.function = script, function
         self.make, self.stand_ins, self.draws = make, dict(stand_ins), draws
         self.allow = allow or {}
         self.per = per
-        self.context = list(context)
+        self.context = context        # [(address, bytes)], or a function of the arguments
+        self.arm = arm                # one slot's arm of object_interpreter, its slot the argument
+        self.ram = ram                # the RAM the cases start from, when not the snapshots'
+        self.unmade = unmade or {}    # {call: why}: calls the game makes and the port does not yet
 
 
 def run(spec, ram, rng, image):
@@ -180,12 +183,17 @@ def run(spec, ram, rng, image):
     for addr, (name, nargs) in spec.stand_ins.items():
         cpu.hooks[addr] = stand(name, nargs)
     args = spec.make(rng, cpu)
+    if spec.arm:
+        _arm_setup(cpu, args[0])
     cpu.inputs, cpu.written = {}, set()          # what make() put is the state
     around = {}
-    for a, n in spec.context:
+    for a, n in (spec.context(args) if callable(spec.context) else spec.context):
         for i in range(n):
             around[a + i] = cpu.byte(a + i)
-    cpu.call(spec.address, *args)
+    if spec.arm:
+        _arm_run(cpu)
+    else:
+        cpu.call(spec.address, *args)
     base, data = image
     state, rom = {}, {}
     for k, v in cpu.inputs.items():
@@ -198,6 +206,44 @@ def run(spec, ram, rng, image):
             "rand": sum(1 for c in cpu.calls if c[0] == "rand"), "draws": draws}
 
 
+def _arm_setup(cpu, slot):
+    """What object_interpreter's loop hands one slot's arm (mipsrun.object_arm):
+    $s5 the record, $s2 the record + 8, $s3 its type row, $s7 1, the two
+    current_ words, the loop's count in its frame."""
+    rec = mipsrun.OBJECT_TABLE + mipsrun.OBJECT_STRIDE * slot
+    row = mipsrun.OBJECT_TYPES + 24 * cpu.rd(rec + 6, 2)
+    cpu.wr(mipsrun.CURRENT_OBJECT, 4, rec)
+    cpu.wr(mipsrun.CURRENT_TYPE, 4, row)
+    r = cpu.r
+    r[21], r[18], r[19], r[23] = rec, rec + 8, row, 1
+    r[29] = mipsrun.STACK - 0x120
+    cpu.wr(r[29] + 0xC8, 4, 0x18C)
+    cpu.arm_pc = cpu.rd(mipsrun.OBJECT_OP_TABLE + 4 * cpu.rd(rec + 4, 1), 4)
+
+
+def _arm_run(cpu, limit=2_000_000):
+    """The arm, from its opcode's target to the loop's continue."""
+    cpu.pc = cpu.arm_pc
+    n0 = cpu.steps
+    while cpu.pc not in mipsrun.OBJECT_CONTINUE:
+        if cpu.steps - n0 > limit:
+            raise mipsrun.Stop("an arm ran away")
+        cpu.step()
+    cpu.r[29] = mipsrun.STACK
+
+
+_rams = {}
+
+
+def level_ram(lv):
+    """A snapshot's RAM with level `lv` put in and loaded by the game's own
+    load_object_placement (mipsrun.level_cpu): its grid, its type rows,
+    its object table."""
+    if lv not in _rams:
+        _rams[lv] = bytes(mipsrun.level_cpu(lv).ram)
+    return _rams[lv]
+
+
 def cases(spec, seed=0xA6A1):
     """The cases of `spec` over every snapshot with GAME.EXE in it."""
     import memcard
@@ -206,8 +252,8 @@ def cases(spec, seed=0xA6A1):
     image = (exe.base, exe.bytes(exe.base, exe.size))
     rng = random.Random(seed ^ spec.address)
     out = []
-    for path in memcard._snapshots():
-        ram = open(path, "rb").read()
+    rams = [spec.ram()] if spec.ram else [open(p, "rb").read() for p in memcard._snapshots()]
+    for ram in rams:
         for _ in range(spec.per):
             out.append(run(spec, ram, rng, image))
     return out
@@ -291,6 +337,44 @@ def make_player_knock(rng, cpu):
     return [ARGS, ARGS + 8, rng.randrange(0x46, 0x146)]
 
 
+# --- the objects' arms --------------------------------------------------
+
+OBJECT = mipsrun.OBJECT_TABLE
+SPLASH = 0x80056268              # sub_80056268, a splash where the water is
+
+
+def _record(args):
+    """A case's context for one slot's arm (its argument): its whole record."""
+    return [(OBJECT + mipsrun.OBJECT_STRIDE * args[0], mipsrun.OBJECT_STRIDE)]
+
+
+def make_fall(op):
+    """A thing of level 0 falling by opcode `op` (0x60, 0x61 or 0x62): one of
+    the level's own records of class 0x40 put to the opcode, a state it has
+    one for, a place over the level's cells and a height above their floors,
+    the speed (+0x3e), the angles, the angle of rest (+0x2a) and +0 at random."""
+    def make(rng, cpu):
+        import objload
+        L = objload.Load(0)
+        things = [k for k, r in sorted(L.recs.items()) if r["cls"] == 0x40]
+        k = rng.choice(things)
+        at = OBJECT + mipsrun.OBJECT_STRIDE * k
+        put(cpu, at + 4, 1, op)
+        put(cpu, at, 1, rng.choice((1, 2, 2, rng.randrange(256))))
+        states = {0x60: (0, 0, 1), 0x61: (0, 0, 5), 0x62: (0, 1, 2, 2, 7)}[op]
+        put(cpu, at + 8, 2, rng.choice(states))
+        cx, cz = rng.randrange(1, 79), rng.randrange(1, 79)
+        put(cpu, at + 0x14, 4, (cx << 11) + rng.randrange(2048))
+        put(cpu, at + 0x18, 4, -rng.randrange(0x3000) + rng.choice((0, 0, 0x400)))
+        put(cpu, at + 0x1C, 4, (cz << 11) + rng.randrange(2048))
+        put(cpu, at + 0x3E, 2, rng.choice((0, 0x10, 0x60, rng.randrange(-0x200, 0x200))))
+        for i in range(3):
+            put(cpu, at + 0x24 + 2 * i, 2, rng.choice((0, 0x400, rng.randrange(0x1000))))
+        put(cpu, at + 0x2A, 2, rng.choice((0, 0x400)))
+        return [k]
+    return make
+
+
 SPECS = {s.name: s for s in (
     Spec("apply_damage", 0x8002A6F4, "player.gd", "_apply_damage", make_apply_damage,
          {RAND: ("rand", 0), SOUND_PLAY_2D: ("sound_play_2d", 2)}, draws=2, allow=PADS, context=PLAYER_BLOCK),
@@ -302,6 +386,14 @@ SPECS = {s.name: s for s in (
          context=PLAYER_BLOCK),
     Spec("player_knock_hard", 0x800309C8, "player.gd", "_knock_hard", make_player_knock,
          allow=PADS, context=PLAYER_BLOCK),
+    Spec("object_interpreter 0x60", 0x8004B228, "objtable", "loot.gd fall_step", make_fall(0x60),
+         arm=True, ram=lambda: level_ram(0), context=_record, per=200),
+    Spec("object_interpreter 0x61", 0x8004B300, "objtable", "loot.gd fall_step", make_fall(0x61),
+         arm=True, ram=lambda: level_ram(0), context=_record, per=200),
+    Spec("object_interpreter 0x62", 0x8004B388, "objtable", "loot.gd fall_step", make_fall(0x62),
+         {SPLASH: ("splash", 4)}, arm=True, ram=lambda: level_ram(0), context=_record, per=200,
+         unmade={"splash": "the splash where it crosses the water (sub_80056268), which "
+                           "fall_step does not make"}),
 )}
 
 
@@ -339,6 +431,7 @@ def export(out_dir):
         doc["routines"].append({
             "routine": spec.name, "address": spec.address, "script": spec.script,
             "function": spec.function, "allow": {str(k): v for k, v in spec.allow.items()},
+            "unmade": spec.unmade,
             "cases": cases(spec)})
     path = os.path.join(out_dir, "against.json")
     with open(path, "w") as fh:

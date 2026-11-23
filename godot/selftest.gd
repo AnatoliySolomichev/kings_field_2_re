@@ -949,6 +949,14 @@ func _against() -> bool:
 		var name := str(r["routine"])
 		var ok := 0
 		var allow: Dictionary = r["allow"]
+		if str(r["script"]) == "objtable":
+			var t := _against_table(r)
+			n += int(t[1])
+			bad += int(t[1]) - int(t[0])
+			if first == "" and str(t[2]) != "":
+				first = str(t[2])
+			per.append("%s %d/%d" % [name, int(t[0]), int(t[1])] + str(t[3]))
+			continue
 		for c in r["cases"]:
 			n += 1
 			var pl = load("res://" + str(r["script"])).new()
@@ -1082,6 +1090,82 @@ func _objtable() -> bool:
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0
+
+
+# An arm of object_interpreter over the port's object table: the case's bytes
+# of the table -- the slot's whole record and what else it read there --
+# into KFObjTable, the port's arm run on a view of the record (objrec.gd),
+# and every byte of the record held to the game's: what it left, and what it
+# did not touch, as it was. What the arm reads and writes outside the table
+# is the collision's, which the port keeps in its own fields and
+# tools/collision.py holds to the game. [cases alike, cases, the first
+# difference, a note of the calls the port does not make yet].
+func _against_table(r: Dictionary) -> Array:
+	var name := str(r["routine"])
+	var unmade: Dictionary = r.get("unmade", {})
+	var ok := 0
+	var n := 0
+	var first := ""
+	var skipped := 0
+	KFObjTable.load_level(0)               # the table and the type rows, level 0's, as the cases' RAM
+	for c in r["cases"]:
+		n += 1
+		var inp := _runs(c["in"])
+		var rom := _runs(c["rom"])
+		for a in rom:
+			inp[a] = rom[a]
+		var around := _runs(c.get("around", []))
+		for a in around:
+			if KFObjTable.has(int(a)):
+				KFObjTable.wr(int(a), 1, int(around[a]))
+		for a in inp:
+			if KFObjTable.has(int(a)):
+				KFObjTable.wr(int(a), 1, int(inp[a]))
+		var why := ""
+		if not _against_arm(name, c):
+			why = "the self-test has no call for it"
+		var out := _runs(c["out"])
+		for a in out:
+			if KFObjTable.has(int(a)) and why == "" and KFObjTable.rd(int(a), 1) != int(out[a]):
+				why = "game:0x%x (slot %d +0x%x): the game left 0x%02x, the port 0x%02x" % [
+					int(a), (int(a) - KFObjTable.BASE) / KFObjTable.STRIDE,
+					(int(a) - KFObjTable.BASE) % KFObjTable.STRIDE, int(out[a]), KFObjTable.rd(int(a), 1)]
+		for a in around:
+			if not out.has(a) and why == "" and KFObjTable.rd(int(a), 1) != int(around[a]):
+				why = "game:0x%x (+0x%x): the game left it alone, the port made it 0x%02x" % [
+					int(a), (int(a) - KFObjTable.BASE) % KFObjTable.STRIDE, KFObjTable.rd(int(a), 1)]
+		var calls := 0
+		for x in c["calls"]:
+			if unmade.has(str(x[0])):
+				skipped += 1
+			else:
+				calls += 1
+		if why == "" and calls != 0:
+			why = "%d calls the port does not make" % calls
+		if why == "":
+			ok += 1
+		elif first == "":
+			first = "%s(%s): %s" % [name, str(c["args"]), why]
+	KFObjTable.load_level(0)
+	return [ok, n, first, (" (%d calls it does not make yet: %s)" % [skipped, ", ".join(unmade.keys())]) if skipped else ""]
+
+
+# How the port's arm is run for a case of the arm: a view of the slot's
+# record, and what loot.gd hands it besides.
+# @port check -- the case's slot into the port's arm
+func _against_arm(name: String, c: Dictionary) -> bool:
+	var k := int(c["args"][0])
+	var r := KFObjRec.new()
+	r.k = k
+	match name:
+		"object_interpreter 0x60", "object_interpreter 0x61", "object_interpreter 0x62":
+			var p: Vector3i = r["pos"]
+			var t := int(r["type"])
+			var f: Array = coll.surface_of(p.x, p.y, p.z, KFObjTable.type_u16(t, 4), KFObjTable.type_u16(t, 8))
+			LOOT_GD.fall_step(r, int(f[0]), int(f[1]))
+		_:
+			return false
+	return true
 
 
 # How the port's function is called for a case of the routine: its arguments

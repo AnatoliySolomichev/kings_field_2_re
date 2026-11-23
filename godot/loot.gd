@@ -1153,7 +1153,10 @@ func _process(dt: float) -> void:
 				big_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
 			elif op >= 0x60 and op <= 0x62 and int(r["state"]) != 0x63:
 				var p: Vector3i = r["pos"]
-				fall_step(r, player.coll.surface(p.x, p.y, p.z))
+				var t := int(r["type"])
+				var f: Array = player.coll.surface_of(p.x, p.y, p.z, KFObjTable.type_u16(t, 4),
+					KFObjTable.type_u16(t, 8))
+				fall_step(r, int(f[0]), int(f[1]))
 			elif op == SEAL_OP:
 				var t: Array = r["tail"]
 				seal_step(r, _rec(int(t[2]) | int(t[3]) << 8), _rec(int(t[4]) | int(t[5]) << 8),
@@ -1267,16 +1270,23 @@ func free_slot(start: int, count: int) -> int:
 #         0x1e; at the floor under 0x50 it lies, else it bounces with half the
 #         velocity and the turn reversed; lying, its X angle goes to the rest
 #         by 0xa0 a frame (0x80015f18)
-# State 0x63 is at rest. tools/chests.py fall_step; three things lying in the
-# snapshots rest with the velocity it gives.
-# @orig game:0x8004b228 object_interpreter+0x4218  status:transcribed -- opcode 0x60
-# @orig game:0x8004b300 object_interpreter+0x42f0  status:transcribed -- opcode 0x61
-# @orig game:0x8004b388 object_interpreter+0x4378  status:transcribed -- opcode 0x62; not the splash where it crosses the water (sub_80056268), nor the layer it writes to +0
-static func fall_step(o, floor_y: int) -> void:
+# State 0x63 is at rest. Where an arm asks for the floor -- with the type's
+# radius and height, collide_surface -- it puts the layer it is on into +0
+# (`layer`, 2 the upper, 1 the lower; -1 leaves it, as tools/chests.py's
+# cases do). Three things lying in the snapshots rest with the velocity
+# tools/chests.py gives, and the game's own arms hold this, byte for byte.
+# @orig game:0x8004b228 object_interpreter+0x4218  status:verified -- opcode 0x60; the game's own arm over level 0's things, every byte of the record through the object table (tools/against.py, 200 of 200)
+# @orig game:0x8004b300 object_interpreter+0x42f0  status:verified -- opcode 0x61; the same, 200 of 200
+# @orig game:0x8004b388 object_interpreter+0x4378  status:partial -- opcode 0x62; the same, 200 of 200, but not the splash where it crosses the water (sub_80056268)
+static func fall_step(o, floor_y: int, layer := -1) -> void:
 	var op := int(o["op"])
 	var st := int(o["state"])
 	var p: Vector3i = o["pos"]
 	var ang: Array = o["angles"]
+	# where the arm asks for the floor (opcodes 0x60's and 0x61's state 0,
+	# 0x62's under 2) it puts the layer it stands on into +0
+	if layer >= 0 and ((op == 0x60 and st == 0) or (op == 0x61 and st == 0) or (op == 0x62 and st < 2)):
+		o["b0"] = layer
 	if op == 0x60:
 		if st == 0:
 			p.y += int(o["vel"])

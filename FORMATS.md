@@ -3738,7 +3738,18 @@ the ring keeps (`0x8019839a`, `c`, `e`) and writes to `+0x3c`. Its `+0x38` is
 ```
 
 the gold starting at `v = -0x78`, a thing at 0, and the floor `collide_surface`
-under it. On level 0 no dying behaviour names a thing; seven category-1
+under it -- **with the type's own radius and height** (`+4`, `+8` of its row),
+and where an arm asks for the floor (0x60's and 0x61's state 0, 0x62's under
+2) it puts the layer the floor is on into `+0`: 2 for the upper, 1 for the
+lower (`collision_layer_offset`). The speed is the halfword at `+0x3e`. The
+port asked for the floor with the player's radius and wrote no layer, so a
+thing near an edge landed otherwise and drew by the wrong layer. **Checked
+against the game's own** (`tools/against.py`, the three arms run by
+`tools/mipsrun.py` over level 0's things put to them, the state, the place,
+the speed, the angles, the angle of rest and `+0` at random): **200 of 200**
+each, every byte of the record through the port's object table; 0x62 calls
+`sub_80056268` for a splash where it crosses the water (83 of the 200), which
+the port does not make yet. On level 0 no dying behaviour names a thing; seven category-1
 creatures carry one: earth herbs, leather gloves, a blood stone, the dragon
 crystal and creature 27's Silviera's key (141, `0x8d`).
 

@@ -1068,6 +1068,10 @@ def build_objects_gltf(lv, out="out/godot"):
     # holds byte for byte (tools/objload.py --table)
     with open(f"{out}/objtable{lv:02d}.bin", "wb") as f:
         f.write(load.table())
+    # and the 332 type rows of 24 bytes it is read with: object_type_table's
+    # 300 and the level's own 32 (godot/objtable.gd type_u16)
+    with open(f"{out}/objtypes{lv:02d}.bin", "wb") as f:
+        f.write(b"".join(bytes(r) if r and len(r) == 24 else bytes(24) for r in load.rows))
     path, nbytes = g.write_nodes(f"{out}/objects{lv:02d}.gltf", items)
     with open(f"{out}/doors{lv:02d}.json", "w") as f:
         json.dump(door_rows, f, separators=(",", ":"))
@@ -2248,6 +2252,9 @@ def verify(out="out/godot"):
     r = subprocess.run([godot, "--headless", "--path", out,
                         "--script", "res://selftest.gd"],
                        capture_output=True, text=True, timeout=900)
+    # a script error mid-way is a failure even when the counts come out: one
+    # once made a check run over an empty table and say only that it differed
+    errors = [ln.strip() for ln in (r.stdout + r.stderr).splitlines() if "SCRIPT ERROR" in ln]
     for line in (r.stdout + r.stderr).splitlines():
         if line.startswith(("loaded:", "movement:", "steps:", "creature steps:",
                             "fences:",
@@ -2257,6 +2264,9 @@ def verify(out="out/godot"):
                             "  level case", "  angle (", "  script level",
                             "  hit ")):
             print("   " + line.strip())
+    if errors:
+        print(f"the self-test raised {len(errors)} script errors, the first: {errors[0]}")
+        return False
     if r.returncode != 0:
         print("the port and the Python model disagree")
         return False
@@ -2266,10 +2276,12 @@ def verify(out="out/godot"):
         r = subprocess.run([godot, "--headless", "--path", out,
                             "--script", "res://worldcheck.gd"],
                            capture_output=True, text=True, timeout=900)
+        errors = 0
         for line in (r.stdout + r.stderr).splitlines():
             if line.startswith(("the world:", "the levels' code", "  first")) or "SCRIPT ERROR" in line:
                 print("   " + line.strip())
-        if r.returncode != 0:
+            errors += "SCRIPT ERROR" in line
+        if r.returncode != 0 or errors:
             print("the running world disagrees with itself")
             return False
     print("godot loads the project cleanly")

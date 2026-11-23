@@ -32,6 +32,7 @@ const COUNT := 396
 const SIZE := STRIDE * COUNT
 
 static var bytes := PackedByteArray()
+static var types := PackedByteArray()  # the type rows, 24 bytes each: object_type_table's 300, the level's 32
 static var level := -1
 
 
@@ -39,6 +40,8 @@ static var level := -1
 static func load_level(lv: int) -> bool:
 	var path := "res://objtable%02d.bin" % lv
 	level = lv
+	var tp := "res://objtypes%02d.bin" % lv
+	types = FileAccess.get_file_as_bytes(tp) if FileAccess.file_exists(tp) else PackedByteArray()
 	if not FileAccess.file_exists(path):
 		bytes = PackedByteArray()
 		bytes.resize(SIZE)
@@ -57,6 +60,14 @@ static func load_level(lv: int) -> bool:
 static func ensure(lv: int) -> void:
 	if level != lv or bytes.size() != SIZE:
 		load_level(lv)
+
+
+# @port helper -- an unsigned halfword of type t's row at off (0 past the rows the level has)
+static func type_u16(t: int, off: int) -> int:
+	var o := 24 * t + off
+	if t < 0 or o + 1 >= types.size():
+		return 0
+	return int(types[o]) | (int(types[o + 1]) << 8)
 
 
 # @port helper -- whether a game address is inside the table

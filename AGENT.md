@@ -233,7 +233,11 @@ goes like this:
    the memory around it a case carries, and which outputs the port need keep
    no field for and why -- **and its call in `godot/selftest.gd
    _against_call`**: the arguments out of the registers, what they point at
-   out of the case.
+   out of the case. An arm of `object_interpreter` is a Spec with `arm=True`
+   (its slot the argument, its record the context) and a call in
+   `_against_arm`, which runs the port's arm on a view of the record
+   (`godot/objrec.gd`) over the object table; the self-test holds every byte
+   of the record.
 4. `python3 tools/level3d.py 0`: the self-test's `against the game:` line
    holds the function byte for byte -- every output, every field left alone,
    the sounds in order, the draws. Put a bug back once to see it fail before
@@ -551,11 +555,13 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   2100 of 2100 cases over
-(tools/against.py, the self-test's against the game:)  every snapshot:
-                                                       apply_damage, hp_add,
+the port against the game's own code, byte for byte   2700 of 2700 cases:
+(tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
-                                                       player_knock_hard
+                                                       player_knock_hard over
+                                                       every snapshot; the falls'
+                                                       arms 0x60..0x62 through
+                                                       the object table
 what a hit does to the player, against the game's     1260 of 1260 runs over
 own apply_damage, player_knock, player_knock_hard      every snapshot, all of RAM
 and player_throw (tools/knock.py --game)               but the stack, the sounds

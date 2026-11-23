@@ -839,3 +839,18 @@ func at_cell(sel: int, x: int, z: int) -> int:
 # @orig game:0x80033b10 collide_surface  status:transcribed
 func surface(x: int, y: int, z: int) -> int:
 	return int(query(x, y, z, y - 0x500)["floor"])
+
+
+# collide_surface (0x80033b10) as the falling things ask it: with the radius
+# and the height they hand it -- their type's +4 and +8 -- where surface()
+# takes the player's; and the layer it took, as the arms read it after
+# (collision_layer_offset not 0: the upper, 2; else 1). [floor, layer].
+# @orig game:0x80033b10 collide_surface  status:transcribed -- the radius and the height as given; the layer out of the cell it read
+func surface_of(x: int, y: int, z: int, r: int, h: int) -> Array:
+	var was := [radius, body]
+	radius = r
+	body = h
+	var q := query(x, y, z, y - 0x500)
+	radius = int(was[0])
+	body = int(was[1])
+	return [int(q["floor"]), 2 if int(q["at"]) >= 0 and int(q["at"]) % 6 == 3 else 1]

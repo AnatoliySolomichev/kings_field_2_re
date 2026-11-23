@@ -1144,6 +1144,11 @@ each one is also in its function's marker, as `partial` and what differs:
   semi-transparent blends whole, where the console leaves the few colours
   without STP solid (28 of 12383 on level 0); the near walker (`+0x13`
   0x40) is drawn as the plain one.
+* **A thing falling into the water makes no splash.** Opcode 0x62's arm
+  calls `sub_80056268` every frame it falls (83 of `tools/against.py`'s 200
+  cases), which the port has for the effects (`effects.gd _splash_one_at`)
+  but `loot.gd fall_step` does not call; the rest of the three falls is the
+  game's own, byte for byte through the object table.
 * **The view's yaw is worked out, not kept.** The game sums it once a frame
   at player_controller's end (`0x80032028`: the facing, the tilt's yaw, the
   scene's `0x801b2622` and the nod's `0x801b262a`) into `0x801b260a`, and what
