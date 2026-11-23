@@ -4,6 +4,8 @@
     python3 tools/lighting.py --check    against out/tile_look.bin and every snapshot
     python3 tools/lighting.py --light    model_light against the game's own
                                          draw_model_plain, every snapshot
+    python3 tools/lighting.py --objects  object_light against the game's own
+                                         render_walk object loop, every level
 
 `tile_look` (`0x801aeefc`) is 64 records of 108 bytes, one per lighting class
 -- `cell[+9] & 0x3f` picks one -- and the port bakes its vertex colours from
@@ -304,6 +306,157 @@ def matrix_from_angles(ax, ay, az):
     return list(weapon.mat_mul(movement.rot_matrix_y(ay), m))
 
 
+# --- the light an object is drawn with -------------------------------------
+
+DRAW_LIT = 0x8003F304            # draw_model_lit
+LIT_SET = 0x8003FC0C             # draw_model_lit past its last light register
+IDENTITY = [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000]
+
+
+def object_light(look, grid, b0, flags3, tint, fade, angles, x, z):
+    """What render_walk's object loop (0x80041360..0x800414a4) draws an
+    object with, and by which routine: its record's +0 the floor, its place
+    (+0x14, +0x1c), its angles +0x24, +0x26 + 0x800 and +0x28, its second
+    class +5 and how far +0x10 (a signed halfword). A type whose +3 has 0x40
+    -- the trees -- goes to draw_model_plain with its angles zeroed, so with
+    no turn; one with 8 to draw_model_lit, whose first class is always record
+    0 (0x8003f458, 0x8003f600: tile_look itself, never the cell's); any other to
+    draw_model_plain, by its cell's class (cell_class). ("plain" | "lit",
+    model_light's answer)."""
+    if flags3 & 0x40:
+        return "plain", model_light(look, cell_class(grid, x, z, b0), tint, fade, IDENTITY)
+    rot = matrix_from_angles(angles[0] & 0xFFFF, (angles[1] + 0x800) & 0xFFFF, angles[2] & 0xFFFF)
+    if flags3 & 8:
+        return "lit", model_light(look, 0, tint, fade, rot)
+    return "plain", model_light(look, cell_class(grid, x, z, b0), tint, fade, rot)
+
+
+def object_light_of(look, grid, rec):
+    """object_light for an object record as RAM holds it (0x44 bytes)."""
+    x, _y, z = struct.unpack_from("<iii", rec, 0x14)
+    return object_light(look, grid, rec[0], rec[3], rec[5],
+                        struct.unpack_from("<h", rec, 0x10)[0],
+                        list(struct.unpack_from("<3H", rec, 0x24)), x, z)
+
+
+def object_check(out=sys.stdout, per_level=4, seed=0x6E):
+    """object_light against the game's own: render_walk's object loop run
+    by tools/mipsrun.py over every level as load_object_placement leaves it
+    (tools/view.py cases), the table the game's own view_table_build leaves,
+    and a share of the records strewn about the eye with their floor, +2, the
+    tree and draw-regardless bits of +3, their second class, how far and
+    their angles at random; at each draw_model_plain or draw_model_lit the
+    loop calls, that routine run on to past its last light register -- the
+    light and colour matrices and the background in the GTE, and the near
+    and far fog_range_set is handed -- and the machine put back as it was."""
+    import random
+    import effects
+    import mipsrun
+    import view
+    rng = random.Random(seed)
+    ok = n = 0
+    first = None
+    tally = {"plain": 0, "lit": 0, "trees": 0, "tinted": 0, "turned": 0, "behind": 0}
+    stride, table = view.OBJECT_STRIDE, view.OBJECT_TABLE & 0x1FFFFF
+    for lv in range(28):
+        try:
+            runs = view.cases(lv, per_level, rng)
+        except Exception as e:                                     # noqa: BLE001
+            print(f"  level {lv}: no machine ({e})", file=out)
+            continue
+        for ram in runs:
+            ram = bytearray(ram)
+            ex = struct.unpack_from("<i", ram, view.EYE_X & 0x1FFFFF)[0]
+            ez = struct.unpack_from("<i", ram, view.EYE_Z & 0x1FFFFF)[0]
+            for k in range(view.OBJECTS):
+                at = table + stride * k
+                if struct.unpack_from("<H", ram, at + 6)[0] == 0xFF or ram[at + 4] == view.ZONE:
+                    continue
+                if rng.random() < 0.6:
+                    ram[at] = rng.choice((2, 2, 1, 3, rng.randrange(256)))
+                    ram[at + 2] = rng.randrange(256)
+                    ram[at + 3] = (ram[at + 3] & ~0x49 & 0xFF) | rng.choice((0, 0, 0x40, 8, 1, 0x41, 9))
+                    ram[at + 5] = rng.choice((NONE, NONE, 0x32, 0x3B, 0x37, rng.randrange(64)))
+                    struct.pack_into("<H", ram, at + 0x10,
+                                     rng.choice((0, 0x800, 0x1000, rng.randrange(0x10000))))
+                    struct.pack_into("<3H", ram, at + 0x24,
+                                     *(rng.choice((0, rng.randrange(0x1000), rng.randrange(0x10000)))
+                                       for _ in range(3)))
+                    # about the eye, on the grid: nothing stands off it
+                    struct.pack_into("<i", ram, at + 0x14, (min(79, max(0, ex + rng.randrange(
+                        -15, 16))) << 11) + rng.randrange(2048))
+                    struct.pack_into("<i", ram, at + 0x1C, (min(79, max(0, ez + rng.randrange(
+                        -15, 16))) << 11) + rng.randrange(2048))
+            look = bytes(ram[TILE_LOOK & 0x1FFFFF:(TILE_LOOK & 0x1FFFFF) + RECORDS * REC])
+            grid = bytes(ram[LEVEL_GRID & 0x1FFFFF:(LEVEL_GRID & 0x1FFFFF) + 64000])
+            before = bytes(ram)
+            cpu = effects._game(before)
+            effects._call(cpu, view.BUILD, [])
+            got = []
+
+            def capture(c, routine, end, name):
+                saved = (list(c.r), c.hi, c.lo, list(c.gd), list(c.gc), bytes(c.scratch), c.pc)
+                fogs = []
+                hook = c.hooks.pop(routine)
+                c.hooks[FOG_RANGE_SET] = lambda cc: fogs.append(
+                    (cc.r[4] & 0xFFFF, cc.r[5] & 0xFFFF)) or 0
+                steps, back = 0, saved[0][31]
+                while c.pc != end and c.pc != back:
+                    c.step()
+                    steps += 1
+                    if steps > 20000:
+                        raise RuntimeError(f"{name} ran away")
+                # draw_model_lit returns before its light for a model behind
+                # the eye (its bearing against the view's yaw, ratan2)
+                regs = None if c.pc == back else (
+                    _gte_matrix(c, 8), _gte_matrix(c, 16),
+                    [c.gc[13 + i] & 0xFFFFFFFF for i in range(3)], fogs[-1] if fogs else None)
+                c.r[:], c.hi, c.lo = saved[0], saved[1], saved[2]
+                c.gd[:], c.gc[:] = saved[3], saved[4]
+                c.scratch[:] = saved[5]
+                c.pc = saved[6]
+                c.hooks[routine] = hook
+                del c.hooks[FOG_RANGE_SET]
+                got.append(((saved[0][6] - 0x14 - view.OBJECT_TABLE) // stride, name, regs))
+                return 0
+            cpu.hooks[view.MODEL_PTR] = lambda c: c.wr(c.r[5], 4, 0x80100000) or 0
+            cpu.hooks[DRAW_PLAIN] = lambda c: capture(c, DRAW_PLAIN, LIGHT_SET, "plain")
+            cpu.hooks[DRAW_LIT] = lambda c: capture(c, DRAW_LIT, LIT_SET, "lit")
+            cpu.hooks[view.DRAW_AT_EYE] = lambda c: 0
+            cpu.hooks[view.OBJECT_IN_VIEW] = lambda c: 0
+            cpu.hooks[view.SOUND_PLAY_2D] = lambda c: 0
+            cpu.wr(mipsrun.STACK - 0x200 + 0x60, 4, rng.randrange(1 << 20))
+            view._run_to(cpu, view.OBJECT_LOOP, view.OBJECT_END,
+                         ((21, view.SCRATCH), (23, 0x18B)))
+            for k, name, regs in got:
+                if regs is None:
+                    tally["behind"] += 1
+                    continue
+                rec = before[table + stride * k:table + stride * (k + 1)]
+                mine, (lm, lcm, bk, fog) = object_light_of(look, grid, rec)
+                same = (mine == name and regs[0] == lm and regs[1] == lcm
+                        and regs[2] == bk and regs[3] == fog)
+                n += 1
+                ok += same
+                tally[name] += 1
+                tally["trees"] += bool(rec[3] & 0x40)
+                tally["tinted"] += rec[5] != NONE
+                tally["turned"] += any(struct.unpack_from("<3H", rec, 0x24))
+                if not same and first is None:
+                    first = (f"level {lv} object {k} (+0 {rec[0]:#x} +3 {rec[3]:#x} +5 "
+                             f"{rec[5]:#x}): game {name} {regs}, model {mine} {(lm, lcm, bk, fog)}")
+    print(f"  the light an object is drawn with, against the game's own render_walk object "
+          f"loop and the draw it calls, on every level: {ok} of {n} draws -- the routine, "
+          f"the light and colour matrices and the background in the GTE, the fog's near "
+          f"and far; {tally['plain']} by draw_model_plain ({tally['trees']} trees), "
+          f"{tally['lit']} by draw_model_lit (and {tally['behind']} it left unlit, behind "
+          f"the eye), {tally['turned']} turned, "
+          f"{tally['tinted']} with a second class", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
 def export(out_dir, n=200, seed=0x6D):
     """lightcheck.json for godot/selftest.gd: model_light over random classes,
     second classes, fades and angles, on table()."""
@@ -334,4 +487,6 @@ def export(out_dir, n=200, seed=0x6D):
 if __name__ == "__main__":
     if "--light" in sys.argv:
         sys.exit(0 if light_check() else 1)
+    if "--objects" in sys.argv:
+        sys.exit(0 if object_check() else 1)
     check()

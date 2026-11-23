@@ -1140,11 +1140,18 @@ class some of the way, its own turn -- and `--light` holds it to the game's
 own over every snapshot, register for register: 840 of 840; `export` writes
 `lightcheck.json` for the self-test (`the light:`), and `tools/gdcoll.py`
 puts the table and each cell's two classes in `collNN.json` for
-`godot/light.gd`.
+`godot/light.gd`. `object_light` is what render_walk's object loop hands
+it for an object -- the floor, the second class, how far, the angles with
+0x800 on the yaw, none for a tree, and draw_model_lit's class 0 for a type
+with `+3 & 8` -- and `--objects` holds it to the game's own loop over every
+level: 1757 of 1757 draws; `level3d.py object_shade` bakes every object by
+it.
 
 ```
 python3 tools/lighting.py --check   against out/tile_look.bin and every snapshot
 python3 tools/lighting.py --light   model_light against the game's own draw_model_plain
+python3 tools/lighting.py --objects object_light against the game's own render_walk
+                                    object loop, draw_model_plain and draw_model_lit
 ```
 
 **Doors in the port.** The nine swinging doors of level 0 open with USE --

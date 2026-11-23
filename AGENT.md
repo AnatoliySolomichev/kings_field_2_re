@@ -537,6 +537,10 @@ the light a model is drawn with, against the game's   840 of 840 runs over
 own draw_model_plain (tools/lighting.py --light)       every snapshot: the GTE's
                                                        light and colour
                                                        matrices, background, fog
+the light an object is drawn with, against the        1757 of 1757 draws over
+game's own render_walk object loop, draw_model_plain   every level: the routine,
+and draw_model_lit (tools/lighting.py --objects)       the light and colour
+                                                       matrices, background, fog
 the sounds of a place, against the game's own         1464 of 1464 runs over
 stretch of render_walk (tools/ambient.py --check)      every level's 61 zones:
                                                        the mark, the sound,

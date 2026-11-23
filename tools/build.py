@@ -407,6 +407,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/lighting.py", "--light"],
         "the light a model is drawn with, against the game's own draw_model_plain",
         ["the light a model is drawn with, against", "first difference"]))
+    steps.append((["tools/lighting.py", "--objects"],
+        "the light an object is drawn with, against the game's own render_walk object loop",
+        ["the light an object is drawn with, against", "first difference"]))
     steps.append((["tools/view.py", "--check"],
         "which cells are seen, against the game's own view_table_build",
         ["view_table_build, against"]))

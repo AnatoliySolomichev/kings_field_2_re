@@ -151,6 +151,25 @@ def shade(normal, llm, lcm, bk):
     return out
 
 
+def object_shade(look, grid, o):
+    """An object's colour function and its fog's (near, far), as render_walk
+    lights it: `tools/lighting.py object_light` over the record -- its cell's
+    class, its second class `+5` and how far `+0x10`, and the class's light
+    matrix turned by the object's own `matrix_from_angles(+0x24, +0x26 +
+    0x800, +0x28)` (none for a tree), on the model's raw normal. This
+    baked every object by the matrix of its cell's orientation (`+7 & 3`,
+    which only the tiles are drawn by) and never turned it, so nearly every
+    object facing any way but the cell's was lit from the wrong side: 25 of
+    334 draws of the game's own loop agree with that rule
+    (`lighting.py --objects`)."""
+    _routine, (lm, cm, bk, fog) = lighting.object_light(
+        look, grid, o["b0"], o["flags"], o["b5"], o.get("fade", 0), o["angles"],
+        o["x"], o["z"])
+    llm = (lm[0:3], lm[3:6], lm[6:9])
+    lcm = (cm[0:3], cm[3:6], cm[6:9])
+    return (lambda raw: shade(raw, llm, lcm, bk)), tuple(fog)
+
+
 def shade_opaque(normal, llm, lcm, bk):
     """shade() for a model drawn by Godot's own material rather than the
     world's shader (godot/scroll.gd): the effects, the props, the thing in
@@ -895,8 +914,7 @@ def build_objects_gltf(lv, out="out/godot"):
         cx, cz = o["x"] >> 11, o["z"] >> 11
         if not (0 <= cx < W and 0 <= cz < W):
             continue
-        c = grid[(cz * W + cx) * CELLB:(cz * W + cx) * CELLB + CELLB]
-        llm, lcm, bk = light_class(look, c[9] & 0x3F, c[7] & 3)
+        colour, fog = object_shade(look, grid, o)
         # Position, angles and scale are the live record's, as the loader
         # makes them: the angles already negated off the disc, the X and Z
         # ones only for the classes that carry them. And render_walk hands the
@@ -937,8 +955,10 @@ def build_objects_gltf(lv, out="out/godot"):
         # hand_matrix, the view's pitch alone (0x800413c4): upright, facing
         # the eye's yaw whichever way the player stands. So it is a node of
         # its own, its vertices scaled about its place and not turned, and
-        # godot/props.gd turns the node. Lit as if it faced the light from
-        # yaw 0; the game's light turns with it.
+        # godot/props.gd turns the node. Lit with no turn at all, as the
+        # game lights it: matrix_from_angles(0, 0, 0) is the identity, so the
+        # class's own light matrix on the model's raw normal whichever way
+        # the tree faces the eye (object_shade).
         bill = bool(o["flags"] & BILLBOARD) and not door and not freed
         if bill:
             def place(v, sx=sx, sy=sy, sz=sz):
@@ -948,8 +968,7 @@ def build_objects_gltf(lv, out="out/godot"):
         # so godot/walk.gd can leave it out as render_walk does when the view
         # does not reach its cell.
         own = {}
-        emit_object(objs, place, lambda raw: shade(raw, llm, lcm, bk), own,
-                    spin_normal, fog=fog_of(look, c[9] & 0x3F))
+        emit_object(objs, place, colour, own, spin_normal, fog=fog)
         if door:
             doors.append((o, own))
         elif freed:
@@ -1166,15 +1185,13 @@ def build_loot(lv, load, grid, look, prims_of, rows, slots):
         cx, cz = o["x"] >> 11, o["z"] >> 11
         if not (0 <= cx < W and 0 <= cz < W):
             continue
-        c = grid[(cz * W + cx) * CELLB:(cz * W + cx) * CELLB + CELLB]
-        llm, lcm, bk = light_class(look, c[9] & 0x3F, c[7] & 3)
+        colour, fog = object_shade(look, grid, o)
         sx, sy, sz = (v / 4096.0 for v in o["scale"])
         own = {}
         emit_object(objs, lambda v, sx=sx, sy=sy, sz=sz: (v[0] * sx / UNIT,
                                                          -v[1] * sy / UNIT,
                                                          -v[2] * sz / UNIT),
-                    lambda raw: shade(raw, llm, lcm, bk), own,
-                    fog=fog_of(look, c[9] & 0x3F))
+                    colour, own, fog=fog)
         dp, _dn = prims_of(own)
         if not dp:
             continue
@@ -1343,16 +1360,13 @@ def build_lifts(lv, load, grid, look, prims_of, rows):
             _flags, objs = tmd.load(*tmd.model_of(o["type"], lv))
         except Exception:
             continue
-        cx, cz = o["x"] >> 11, o["z"] >> 11
-        c = grid[(cz * W + cx) * CELLB:(cz * W + cx) * CELLB + CELLB]
-        llm, lcm, bk = light_class(look, c[9] & 0x3F, c[7] & 3)
+        colour, fog = object_shade(look, grid, o)
         rx, ry, rz = o["angles"]
         m = _rot3(rx, ry + 0x800, rz)
         # vertices and normals both unturned: the node turns them
         own = {}
         emit_object(objs, lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
-                    lambda raw: shade(raw, llm, lcm, bk), own,
-                    fog=fog_of(look, c[9] & 0x3F))
+                    colour, own, fog=fog)
         dp, _dn = prims_of(own)
         items.append((f"l{k:03d}", dp, (o["x"] / UNIT, -o["y"] / UNIT, -o["z"] / UNIT),
                       quaternion(m)))
@@ -1413,14 +1427,11 @@ def build_levers(lv, load, grid, look, prims_of, rows, trap_rows):
         except Exception:
             objs = None                 # works all the same, unseen
         if objs is not None:
-            cx, cz = o["x"] >> 11, o["z"] >> 11
-            c = grid[(cz * W + cx) * CELLB:(cz * W + cx) * CELLB + CELLB]
-            llm, lcm, bk = light_class(look, c[9] & 0x3F, c[7] & 3)
+            colour, fog = object_shade(look, grid, o)
             rx, ry, rz = o["angles"]
             own = {}
             emit_object(objs, lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
-                        lambda raw: shade(raw, llm, lcm, bk), own,
-                        fog=fog_of(look, c[9] & 0x3F))
+                        colour, own, fog=fog)
             dp, _dn = prims_of(own)
             items.append((f"l{k:03d}", dp, (o["x"] / UNIT, -o["y"] / UNIT, -o["z"] / UNIT),
                           quaternion(_rot3(rx, ry + 0x800, rz))))

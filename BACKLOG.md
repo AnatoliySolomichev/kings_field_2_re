@@ -1108,14 +1108,23 @@ each one is also in its function's marker, as `partial` and what differs:
   which takes no radius or height. (Its pitch is drawn now: `_draw_basis`
   by +0x40, +0x42 + 0x800 and +0x44, FORMATS.md "The turn it is drawn
   with".)
-* **The objects' own light is baked.** A creature's is drawn as the game
-  draws it -- its cell's class, the second class, the semi-transparency
-  (`light.gd`, FORMATS.md "The light it is drawn with") -- but an object's
-  second class and draw flags (`+5`, `+0x10`, `+2`: level 15's dissolve, the
-  altars) are not, and its light is baked by the cell it was placed in. A
-  creature drawn semi-transparent blends whole, where the console leaves
-  the few colours without STP solid (28 of 12383 on level 0); the near
-  walker (`+0x13` 0x40) is drawn as the plain one.
+* **The objects' own light is baked -- now as the game lights it, but
+  still baked.** A creature's is drawn as the game draws it -- its cell's
+  class, the second class, the semi-transparency (`light.gd`, FORMATS.md
+  "The light it is drawn with"). An object's is baked by `tools/level3d.py
+  object_shade` from `lighting.py object_light`, which the game's own
+  render_walk object loop holds (`--objects`, FORMATS.md "An object's
+  light"): its cell's class, its light matrix turned by its own angles, a
+  tree's not turned. Baked, it is the first frame's: the second class and
+  how far (`+5`, `+0x10`: level 15's dissolve, the seals and pedestals
+  loot.gd fades, level 0's flicker on object 158) and the draw flags (`+2`)
+  do not reach the drawing, and a thing that turns -- a door swinging, a
+  lid, a lever -- keeps the light of its first frame, where the game's
+  turns with it. The things made at runtime (the drops, the pedestals'
+  keys) are baked by class 0 at no place. A creature drawn
+  semi-transparent blends whole, where the console leaves the few colours
+  without STP solid (28 of 12383 on level 0); the near walker (`+0x13`
+  0x40) is drawn as the plain one.
 * **The creatures' banks are read at once.** `audio.gd pool_load` reads the
   pair into its chunk the frame it is asked for and makes the chunk wanted
   (1); the game's read takes frames, the chunk on its way (3) -- not to be

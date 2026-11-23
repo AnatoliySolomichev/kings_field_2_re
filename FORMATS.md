@@ -9734,6 +9734,41 @@ shade` does -- so a creature is lit by the cell it is in, flashes when it is
 hit and fades when the game fades it. `coll00.json` carries `tile_look` and
 each cell's two classes.
 
+**An object's light.** render_walk's object loop (`$s0` is the record + 3)
+hands the draw the record's `+0` as the floor, its place `+0x14`, the
+angles `+0x24`, `+0x26` + 0x800 and `+0x28` (`0x80041360..0x80041384`), the
+second class `+5`, how far `+0x10` (a signed halfword), and `+2` as the draw
+flags, its 0x40 set or cleared by the view's bit 4 when `+3 & 1`. Then by
+the type's `+3`: **0x40** -- the trees -- `draw_model_plain` against
+`hand_matrix` with the three angles zeroed (`0x800413c4`), so the light is
+the class's own matrix unturned, whichever way the tree faces the eye; **8**
+`draw_model_lit` (`0x8003f304`), whose first class is always record 0 --
+`tile_look` itself (`0x8003f458`, `0x8003f600`), never the cell's -- and
+which returns before any light for a model whose bearing is behind the eye
+(`ratan2` against the view's yaw); **else** `draw_model_plain`, by its
+cell's class. No type in the table has `+3 & 8`, so every object the game
+draws goes by `draw_model_plain`. And since the view table never carries
+bit 0 (tools/view.py), a floor-1 object is never drawn by it: the `+4` arm
+of the class is the creatures' alone, and `--light` is what holds it.
+**Checked** (`tools/lighting.py --objects`): the game's own object loop run
+over every level as its loader leaves it, the table its own
+view_table_build leaves, a share of the records strewn about the eye with
+their floor, `+2`, the tree and draw-regardless bits, the second class, how
+far and the angles at random; each draw it calls run on to past its last
+light register and the machine put back: **1757 of 1757** draws, the
+routine, the light and colour matrices, the background and the fog's near
+and far -- 1038 by `draw_model_plain` (430 trees), 719 by `draw_model_lit`,
+1128 with a second class. Leave out the turn and 25 of 334 agree; leave out
+the 0x800, 129 of 334.
+
+*Withdrawn:* `tools/level3d.py` baked every object by the light matrix of
+its cell's orientation (`+7 & 3`, which only `draw_tile` picks a matrix by)
+on the model's raw normal, and never turned it -- the first 25-of-334 rule.
+It bakes by `object_light` now (`object_shade`): 2589 of the 3626 objects
+the game draws change colour, 144 285 of 345 546 faces by more than a tenth.
+What is baked is the first frame's: a second class that moves, and a thing
+that turns, keep their first light in the port (BACKLOG.md §12).
+
 **The draw flags** (`+0x13` of a creature, `+2` of an object, bit 0x80
 masked off) choose `draw_model_plain`'s primitive walker at `0x8003eec4`:
 bit 0x40 the near one (`model_prims_flag40`) -- cleared at `0x8003e440`
