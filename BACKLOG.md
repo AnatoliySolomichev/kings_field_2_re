@@ -1084,12 +1084,22 @@ each one is also in its function's marker, as `partial` and what differs:
   -- whose refill reads the effective stat and `weapon_may_cast` the working
   skills too -- sees the new values and the port's the old ones, a frame
   early. What is worn (`_worn`) is in the game's place, after the timers.
-* **The objects ask the view by their first frame's `+0` and `+3`**
-  (`walkNN.json`, `godot/walk.gd`): a record whose arm zeroes `+0` is hidden
-  by its own script, but one whose `+0` comes to be 2 later -- a thing a
-  chest gives, a drop -- is drawn wherever it stands, and the drops and
-  things the level's code makes have no row. The port's table is built
-  every rendered frame, the game's every one of its 15.
+* **The objects ask the view by their record as it stands -- through a
+  bridge.** `godot/walk.gd` reads the port's object table (`objtable.gd`,
+  the game's layout), which starts as the first frame leaves it
+  (`objload --table`, the loader byte for byte) and which `loot.gd
+  table_sync` brings up to date from its `views()` once a frame of the
+  game: a thing a chest gives is left out while it is hidden and drawn
+  where the view reaches once it is out (`worldcheck.gd`), where the first
+  frame's `+0` and `+3` used to decide it -- and 29 objects of level 0 with
+  nodes, the chests' things and the lifts among them, were never asked of
+  the view at all. What is left: the table is kept *from* the modules'
+  own fields, not by them -- the step after is each module keeping its
+  objects in it, and `views()`, `_bytes()` and `_bytes_back` going; the
+  fields `views()` does not carry (`+2`, `+5`, `+0x10`, the X and Z angles)
+  stay the first frame's; the drops and the things the level's code makes
+  have no node `walk.gd` finds; and the port's view is built every rendered
+  frame, the game's every one of its 15.
 * **A crossing that changes only the textures reloads the level** in the
   port: level 12's slots 143 and 144 (§1).
 * **`actor_start_anim` adds 2** to the animation while `0x80199150` is set for

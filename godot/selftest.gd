@@ -779,6 +779,9 @@ func _init() -> void:
 	if not _against():
 		quit(1)
 		return
+	if not _objtable():
+		quit(1)
+		return
 	if not _weapon():
 		quit(1)
 		return
@@ -1020,6 +1023,62 @@ func _against() -> bool:
 		n - bad, n, ", ".join(per)])
 	if not unkept.is_empty():
 		print("  state it reads that the port keeps no field for: " + ", ".join(unkept.keys().slice(0, 8)))
+	if bad > 0:
+		print("  first difference: " + first)
+	return bad == 0
+
+
+# The port's object table (objtable.gd) as level 0's comes in: every record
+# walk00.json has of the first frame -- its +0, +3, place, and its type's +0xc
+# and +2 -- read out of the table as walk.gd now reads it; and put_view's
+# fields written and read back at the game's offsets.
+func _objtable() -> bool:
+	if not KFObjTable.load_level(0):
+		print("the object table: no objtable00.bin")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://walk00.json"))
+	var types: Array = d.get("types", [])
+	var n := 0
+	var bad := 0
+	var first := ""
+	for r in d["objects"]:
+		n += 1
+		var k := int(r[0])
+		var typ := KFObjTable.u16(k, 6)
+		var got := [k, KFObjTable.u8(k, 0), KFObjTable.u8(k, 3), KFObjTable.s32(k, 0x14),
+			KFObjTable.s32(k, 0x1C), int(types[typ][0]) if typ < types.size() else -1,
+			int(types[typ][1]) if typ < types.size() else -1]
+		var want := (r as Array).map(func(v): return int(v))
+		if got != want:
+			bad += 1
+			if first == "":
+				first = "slot %d: the table %s, walk00.json %s" % [k, str(got), str(want)]
+	var fields := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x7AB
+	for i in 200:
+		var k := rng.randi_range(0, KFObjTable.COUNT - 1)
+		var o := {"b0": rng.randi_range(0, 255), "op": rng.randi_range(0, 255),
+			"type": rng.randi_range(0, 0x14B), "state": rng.randi_range(0, 0xFFFF),
+			"x": rng.randi_range(-0x80000, 0x80000), "z": rng.randi_range(-0x80000, 0x80000),
+			"yaw": rng.randi_range(-0x8000, 0x7FFF), "lock": rng.randi_range(0, 255),
+			"b40": rng.randi_range(0, 255), "scale": rng.randi_range(0, 0x2000)}
+		KFObjTable.put_view(k, o)
+		var back := [KFObjTable.u8(k, 0), KFObjTable.u8(k, 4), KFObjTable.u16(k, 6),
+			KFObjTable.u16(k, 8), KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x1C),
+			KFObjTable.s16(k, 0x26), KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x40),
+			KFObjTable.u16(k, 0x2C), KFObjTable.u16(k, 0x30)]
+		var want := [o["b0"], o["op"], o["type"], o["state"], o["x"], o["z"], o["yaw"],
+			o["lock"], o["b40"], o["scale"], o["scale"]]
+		n += 1
+		fields += want.size()
+		if back != want:
+			bad += 1
+			if first == "":
+				first = "put_view of slot %d: %s back as %s" % [k, str(want), str(back)]
+	KFObjTable.load_level(0)
+	print("the object table: %d of %d -- every record of walk00.json's first frame as the table holds it, %d fields put and read back at the game's offsets" % [
+		n - bad, n, fields])
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0

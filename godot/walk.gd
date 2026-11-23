@@ -13,10 +13,15 @@ extends Node
 # render layers 0, so what shows or hides it besides (doors.gd, loot.gd,
 # props.gd) goes on as before -- while the view does not reach it: its +0
 # against the byte of its cell, or of the cells about it for +3 & 0xa of 2
-# (its type's +0xc), +3 bit 8 drawn regardless. walkNN.json carries the
-# first frame's +0 and +3 (tools/level3d.py): a record whose +0 its arm
-# zeroes is hidden by its own script, and one that comes to be drawn later
-# is drawn wherever it is.
+# (its type's +0xc), +3 bit 8 drawn regardless.
+#
+# **Its record as it stands**, out of the port's object table (objtable.gd,
+# the game's own layout, which loot.gd brings up to date once a frame of the
+# game): a thing a chest gives, hidden by its +0 until it comes out, is left
+# out of the view while it is hidden and drawn only where the view reaches
+# once it is out -- where this read the first frame's +0 and +3 off
+# walkNN.json, so that a record hidden at first was never asked of the view
+# at all, and drawn wherever it stood.
 #
 # A drawn object marks its type's +2 (7..9 on 113 types; 0xff none), and a
 # zone the player is in its sound's; sound_banks_keep(2, 0xf1, 0x93, 0x20)
@@ -30,53 +35,72 @@ const FIRST_PAIR := 0xF1
 const FIRST_SLOT := 0x93
 const SLOTS := 0x20
 
-var rows := []                  # [slot, +0, +3, x, z, the type's +0xc, its +2]
+var types := []                 # type -> [its +0xc, its +2], the level's 332 rows
 var meshes := {}                # slot -> its node's meshes
 var shown := {}                 # slot -> whether it was drawn this frame
 var ambient: KFAmbient
 var acc := 0.0
 
+const SKIPPED := [0xE9, 0xE5, 0x1F, 0xF0, 0xF2]   # no view test of render_walk's own
 
-# @port data -- walkNN.json (tools/level3d.py) and each object's node under Objects
+
+# @port data -- walkNN.json's type rows (tools/level3d.py), the object table, and each object's node under Objects
 func _ready() -> void:
 	var player := get_node_or_null("../Player")
 	var lv: int = int(player.call("_level")) if player and player.has_method("_level") else 0
 	ambient = get_node_or_null("../Ambient") as KFAmbient
+	KFObjTable.ensure(lv)
 	var path := "res://walk%02d.json" % lv
-	if not FileAccess.file_exists(path):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(d) != TYPE_DICTIONARY:
-		return
+	if FileAccess.file_exists(path):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(d) == TYPE_DICTIONARY:
+			for t in d.get("types", []):
+				types.append([int(t[0]), int(t[1])])
 	var objs := get_node_or_null("../Objects")
-	for r in d.get("objects", []):
-		var row := []
-		for v in r:
-			row.append(int(v))
-		rows.append(row)
-		if objs == null:
-			continue
-		var found := []
-		for prefix in NAMES:
-			var nd := objs.find_child("%s%03d" % [prefix, int(row[0])], true, false)
-			if nd != null:
-				found.append_array([nd] if nd is MeshInstance3D else [])
-				found.append_array(nd.find_children("*", "MeshInstance3D", true, false))
-		meshes[int(row[0])] = found
+	if objs != null:
+		_find(objs)
+
+
+# Every node named for its slot -- a letter of NAMES and three digits -- and
+# the meshes under it.
+# @port engine -- the objects' nodes, by their names
+func _find(n: Node) -> void:
+	for c in n.get_children():
+		var nm := str(c.name)
+		if nm.length() == 4 and nm[0] in NAMES and nm.substr(1).is_valid_int():
+			var k := nm.substr(1).to_int()
+			var found: Array = meshes.get(k, [])
+			if c is MeshInstance3D:
+				found.append(c)
+			found.append_array(c.find_children("*", "MeshInstance3D", true, false))
+			meshes[k] = found
+		else:
+			_find(c)
+
+
+# Whether render_walk would draw record k by the view, as the table holds it.
+# @port helper -- object_seen over the record's +0, +3, place and its type's +0xc
+func seen(k: int, v) -> bool:
+	var typ := KFObjTable.u16(k, 6)
+	if typ == 0xFF or typ >= types.size() or KFObjTable.u8(k, 4) in SKIPPED:
+		return false
+	if v == null:
+		return true
+	return v.object_seen(KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x1C), KFObjTable.u8(k, 0),
+		KFObjTable.u8(k, 3), int(types[typ][0]))
 
 
 # The test of each object against the frame's view, and its meshes in or out.
-# @orig game:0x800412ac render_walk+0x7c8  status:transcribed -- the loop's test for every object of no class of its own (view.gd object_seen, verified); the first frame's +0 and +3; the draw is the node's own
+# @orig game:0x800412ac render_walk+0x7c8  status:transcribed -- the loop's test for every object of no class of its own (view.gd object_seen, verified), over the record as the port's table holds it; the draw is the node's own
 func cull() -> void:
 	var v := KFView.frame
-	for r in rows:
-		var k := int(r[0])
-		var seen := v == null or v.object_seen(int(r[3]), int(r[4]), int(r[1]), int(r[2]), int(r[5]))
-		if shown.get(k, null) == seen:
+	for k in meshes:
+		var on := seen(int(k), v)
+		if shown.get(k, null) == on:
 			continue
-		shown[k] = seen
-		for m in meshes.get(k, []):
-			(m as VisualInstance3D).layers = 1 if seen else 0
+		shown[k] = on
+		for m in meshes[k]:
+			(m as VisualInstance3D).layers = 1 if on else 0
 
 
 # The marks after the loop: the drawn objects' banks and the zones', then
@@ -85,9 +109,12 @@ func cull() -> void:
 func step() -> void:
 	var marks := PackedByteArray()
 	marks.resize(SLOTS)
-	for r in rows:
-		if shown.get(int(r[0]), true) and int(r[6]) < SLOTS:
-			marks[int(r[6])] = 1
+	for k in meshes:
+		if not shown.get(k, false):
+			continue
+		var typ := KFObjTable.u16(int(k), 6)
+		if typ < types.size() and int(types[typ][1]) < SLOTS:
+			marks[int(types[typ][1])] = 1
 	if ambient != null:
 		ambient.step(marks)
 	KFAudio.get_audio().keep_banks(marks, FIRST_PAIR, FIRST_SLOT, SLOTS)

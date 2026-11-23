@@ -1,0 +1,130 @@
+class_name KFObjTable
+extends RefCounted
+# The level's object table as the game keeps it: 396 records of 0x44 bytes at
+# object_table (0x80191a5c), byte for byte at the game's offsets -- the step
+# from the port's own fields to the game's layout (AGENT.md, "Porting a
+# routine"; BACKLOG.md §12).
+#
+# It starts as tools/objload.py leaves it after the first frame
+# (`Load(lv).first_frame().table()`, objtableNN.bin), whose loader part the
+# game's own load_object_placement holds byte for byte on every level
+# (objload --table: 753 984 of 753 984). Until each module keeps its objects
+# here, loot.gd writes what its views() has of every object into it once a
+# frame of the game (put_view) -- the place, the type, +0, the opcode, the
+# state, the locks and the rest use_item and the levels' code read -- and
+# what reads an object's record reads it here: walk.gd, which render_walk's
+# object loop is, by the record as it stands, not as the first frame left it.
+#
+# The fields views() does not carry -- +2, +5, +0x10, the X and Z angles --
+# stay as the first frame left them.
+#
+# @exe game
+
+const BASE := 0x80191A5C              # object_table
+const STRIDE := 0x44
+const COUNT := 396
+const SIZE := STRIDE * COUNT
+
+static var bytes := PackedByteArray()
+static var level := -1
+
+
+# @port data -- objtableNN.json's table, as tools/level3d.py writes it from tools/objload.py (whose loader the game's own holds byte for byte)
+static func load_level(lv: int) -> bool:
+	var path := "res://objtable%02d.bin" % lv
+	level = lv
+	if not FileAccess.file_exists(path):
+		bytes = PackedByteArray()
+		bytes.resize(SIZE)
+		for k in COUNT:
+			bytes[STRIDE * k + 4] = 0xFF
+			bytes[STRIDE * k + 6] = 0xFF
+		return false
+	bytes = FileAccess.get_file_as_bytes(path)
+	if bytes.size() != SIZE:
+		bytes.resize(SIZE)
+		return false
+	return true
+
+
+# @port helper -- the table loaded for the level in hand, once
+static func ensure(lv: int) -> void:
+	if level != lv or bytes.size() != SIZE:
+		load_level(lv)
+
+
+# @port helper -- whether a game address is inside the table
+static func has(a: int) -> bool:
+	return a >= BASE and a < BASE + SIZE
+
+
+# @port helper -- n little-endian bytes at a game address in the table, unsigned
+static func rd(a: int, n: int) -> int:
+	var o := a - BASE
+	var v := 0
+	for i in n:
+		v |= int(bytes[o + i]) << (8 * i)
+	return v
+
+
+# @port helper -- n little-endian bytes of v at a game address in the table
+static func wr(a: int, n: int, v: int) -> void:
+	var o := a - BASE
+	for i in n:
+		bytes[o + i] = (v >> (8 * i)) & 0xFF
+
+
+# @port helper -- a byte of record k at off
+static func u8(k: int, off: int) -> int:
+	return int(bytes[STRIDE * k + off])
+
+
+# @port helper -- an unsigned halfword of record k at off
+static func u16(k: int, off: int) -> int:
+	var o := STRIDE * k + off
+	return int(bytes[o]) | (int(bytes[o + 1]) << 8)
+
+
+# @port helper -- a signed halfword of record k at off
+static func s16(k: int, off: int) -> int:
+	var v := u16(k, off)
+	return v - 0x10000 if v & 0x8000 else v
+
+
+# @port helper -- a signed word of record k at off
+static func s32(k: int, off: int) -> int:
+	var o := STRIDE * k + off
+	var v := int(bytes[o]) | (int(bytes[o + 1]) << 8) | (int(bytes[o + 2]) << 16) \
+		| (int(bytes[o + 3]) << 24)
+	return v - 0x100000000 if v & 0x80000000 else v
+
+
+# @port helper -- n bytes of v into record k at off
+static func put(k: int, off: int, n: int, v: int) -> void:
+	var o := STRIDE * k + off
+	for i in n:
+		bytes[o + i] = (v >> (8 * i)) & 0xFF
+
+
+# What loot.gd's views() keeps of object k, into its record at the game's
+# offsets: +0, +1, the opcode +4, the type +6 (0xff an empty slot), the state
+# +8, the clock +0xa, +0xc, the place +0x14..+0x1c, the yaw +0x26, the scale
+# +0x2c..+0x30, the lock +0x38, +0x39, +0x3a, +0x3c, +0x3d, +0x3e, +0x3f and
+# +0x40. A view of null is a slot the port has nothing in: its type 0xff.
+# @port engine -- the port's fields into the table, until each module keeps its objects here
+static func put_view(k: int, o) -> void:
+	if o == null:
+		put(k, 6, 2, 0xFF)
+		put(k, 4, 1, 0xFF)
+		return
+	var d: Dictionary = o
+	for f in [["b0", 0, 1], ["b1", 1, 1], ["op", 4, 1], ["type", 6, 2], ["state", 8, 2],
+			["ha", 0xA, 2], ["height", 0xC, 2], ["x", 0x14, 4], ["y", 0x18, 4], ["z", 0x1C, 4],
+			["yaw", 0x26, 2], ["lock", 0x38, 1], ["b39", 0x39, 1], ["h3a", 0x3A, 2],
+			["h3c", 0x3C, 1], ["b3d", 0x3D, 1], ["b3e", 0x3E, 1], ["b3f", 0x3F, 1],
+			["b40", 0x40, 1]]:
+		if d.has(f[0]):
+			put(k, int(f[1]), int(f[2]), int(d[f[0]]))
+	if d.has("scale"):
+		for i in 3:
+			put(k, 0x2C + 2 * i, 2, int(d["scale"]))

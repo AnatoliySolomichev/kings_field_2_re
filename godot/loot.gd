@@ -176,6 +176,7 @@ func _ready() -> void:
 	player = get_node_or_null("../Player")
 	if player == null:
 		return
+	KFObjTable.load_level(player._level())  # fresh, as level_load lays it: a death reloads level 0 too
 	var path := "res://loot%02d.json" % player._level()
 	if not FileAccess.file_exists(path):
 		return
@@ -279,6 +280,20 @@ func _ready() -> void:
 func _come_in() -> void:
 	_level_in()
 	_first_frame()
+	table_sync()
+
+
+# The port's objects into its object table (objtable.gd) as the game would
+# hold them: every one views() has, a trigger's +0x40 as it stands. Once a
+# frame of the game, which is as often as the game's own table changes.
+# @port engine -- views() into KFObjTable, until each module keeps its objects there
+func table_sync() -> void:
+	var objs := views()
+	for k in objs.size():
+		var o = objs[k]
+		if o != null and fired.has(k):
+			o["b40"] = int(fired[k])
+		KFObjTable.put_view(k, o)
 
 
 # The level's own entry 5 (KFLevelIn.entry5) as it comes in, over the
@@ -1106,6 +1121,7 @@ func _process(dt: float) -> void:
 		while acc >= 1.0 / TICK_HZ and not fountain.is_empty():
 			acc -= 1.0 / TICK_HZ
 			_fountain_tick()
+			table_sync()
 		_draw()
 		return
 	if not give.is_empty():
@@ -1120,6 +1136,7 @@ func _process(dt: float) -> void:
 			press = 0
 			if not give_step(give, p & KFPad.binding[KFPad.USE] if not KFPad.binding.is_empty() else 0, p != 0):
 				_give_done()
+			table_sync()
 		_draw()
 		return
 	if not gifts.is_empty() and not KFGame.modal:
@@ -1165,6 +1182,7 @@ func _process(dt: float) -> void:
 		_teleports()
 		_tick()
 		_heard()
+		table_sync()
 	_draw()
 
 
@@ -2366,7 +2384,9 @@ func use_item(id: int) -> void:
 
 # Every object as use_item's find_object and its arms see it, slot by slot:
 # lootNN.json's find rows, over them what this file, doors.gd and the
-# pedestals keep now -- a thing made or taken, a lock turned, a door's yaw.
+# pedestals keep now -- a thing made or taken, a lock turned, a door's yaw,
+# a thing's +0 (which this left at the first frame's until the object table
+# came to be kept from it: a thing out of its chest stayed hidden there).
 # @port helper -- the port's objects as KFUseItem's world rows
 func views() -> Array:
 	var out := []
@@ -2395,6 +2415,7 @@ func views() -> Array:
 				"b39": 0xFF, "h3a": 0xFFFF, "b0": 0, "b40": 0xFF, "b3d": 0xFF, "b3f": 0xFF,
 				"clk": 0}
 		out[k]["type"] = int(r["type"])
+		out[k]["b0"] = int(r["b0"])          # a thing's +0 moves (object_mode); the find row's is the first frame's
 		out[k]["x"] = p.x
 		out[k]["y"] = p.y
 		out[k]["z"] = p.z

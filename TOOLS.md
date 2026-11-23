@@ -869,6 +869,16 @@ to end
 `effect_hurt_player`'s other modes; `export_strikes` writes
 `strikecheck.json`, 400 of `strike_creatures`' cases in actors.gd's form.
 
+**`godot/worldcheck.gd`** — the running world, which the self-test never
+reaches: `level3d.py` ends by putting level 0's scene up headless, ending the
+scene it opens with, playing 240 frames and holding the port's parts to one
+another -- the object table (`godot/objtable.gd`, the game's layout, which
+`objtableNN.bin` starts and `loot.gd table_sync` keeps) as `views()` has every
+object, `walk.gd`'s choice of what is drawn as the table says, the first
+frame's rule and the table's alike, and a chest's thing left out while hidden
+and drawn once it is out. Put back, the `views()` that kept a thing's first
+`+0` fails it.
+
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.
 

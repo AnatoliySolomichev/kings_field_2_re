@@ -1058,8 +1058,16 @@ def build_objects_gltf(lv, out="out/godot"):
         tr = load.rows[o["type"]]
         walk.append([k, o["b0"], o["flags"], o["x"], o["z"], tr[0xC] if tr else 0,
                      tr[2] if tr else 0xFF])
+    # and what render_walk asks of any type a record may come to hold: its
+    # +0xc and +2, for the 332 rows of the level (godot/walk.gd)
+    types = [[r[0xC], r[2]] if r else [0, 0xFF] for r in load.rows]
     with open(f"{out}/walk{lv:02d}.json", "w") as f:
-        json.dump({"objects": walk}, f, separators=(",", ":"))
+        json.dump({"objects": walk, "types": types}, f, separators=(",", ":"))
+    # The whole object table as the first frame leaves it, which the port's own
+    # copy starts from (godot/objtable.gd); its loader part the game's own
+    # holds byte for byte (tools/objload.py --table)
+    with open(f"{out}/objtable{lv:02d}.bin", "wb") as f:
+        f.write(load.table())
     path, nbytes = g.write_nodes(f"{out}/objects{lv:02d}.gltf", items)
     with open(f"{out}/doors{lv:02d}.json", "w") as f:
         json.dump(door_rows, f, separators=(",", ":"))
@@ -1885,7 +1893,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  # the sound: until 2026-11-16 these four were left to whatever
                  # copy the project already had, and a new audio.gd never reached it
                  "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",
-                 "walk.gd", "light.gd"):
+                 "walk.gd", "light.gd", "objtable.gd", "worldcheck.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening
@@ -2245,13 +2253,25 @@ def verify(out="out/godot"):
                             "fences:",
                             "creature run:",
                             "levels:", "use_item:", "warp_to:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "barrels:", "fountains:", "the ending:", "angles:",
-                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "against the game:", "  state it reads", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "the view:", "sound banks:", "the zones' sounds:", "the light:", "FAIL", "  first",
+                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "against the game:", "  state it reads", "the object table:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "the view:", "sound banks:", "the zones' sounds:", "the light:", "FAIL", "  first",
                             "  level case", "  angle (", "  script level",
                             "  hit ")):
             print("   " + line.strip())
     if r.returncode != 0:
         print("the port and the Python model disagree")
         return False
+    # The running world, which neither of those reaches: level 0's scene put
+    # up and played, the port's parts held to one another (worldcheck.gd).
+    if os.path.exists(f"{out}/world00.tscn"):
+        r = subprocess.run([godot, "--headless", "--path", out,
+                            "--script", "res://worldcheck.gd"],
+                           capture_output=True, text=True, timeout=900)
+        for line in (r.stdout + r.stderr).splitlines():
+            if line.startswith(("the world:", "  first")) or "SCRIPT ERROR" in line:
+                print("   " + line.strip())
+        if r.returncode != 0:
+            print("the running world disagrees with itself")
+            return False
     print("godot loads the project cleanly")
     return True
 
