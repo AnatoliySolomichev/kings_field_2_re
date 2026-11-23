@@ -3552,6 +3552,30 @@ state 2   velocity = spring_to(0xa00, angle, velocity, 8, 4); angle += it,
           player every frame of it (0x80046dcc aims it)
 ```
 
+**The trap's shot** (`0x80048820`): from `0xa0` in front of the chest --
+along its yaw less a quarter turn, `-(cos * 160) >> 12` and `-(sin * 160) >>
+12` -- and `0x140` up, `sub_80046dcc` aims at the player and
+`effect_spawn(0xa, 0x83, 0x23, the point, the velocity, the chest's +0x24)`
+throws it. **`sub_80046dcc`** (`0x80046dcc`, 145 instructions) is an aim
+held to the way an object faces: the direction to the target's eye (its
+place, `0x640` up) as `vec_to_angles` gives it; the yaw drawn back toward the
+object's `+0x26` by `angle_lerp` by the turn `<< 12` over the limit, at most
+all the way; the pitch drawn toward its `+0x24` by the turn itself -- not
+over the limit, the one asymmetry -- unless a pitch is given; the direction
+times the speed; and with a count over 1 it aims again at where the target
+will be when the shot arrives, its step (`0x801b2600`) times the distance
+over the speed. The chest's is the speed `0x190`, the limit `0x400`, once.
+Seven chests are trapped: level 0's slot 168 at (16, 14), four on 14, two on
+15. The lid's opening plays the type's sound (`object_sound(the chest, row
++0xf)`, `.L189`), and its first frame's `object_mode(slot, 3, 0)` writes the
+contents' `+0xe`, the depth bias the draw adds. **Checked against the game's
+own** (`tools/against.py`): `sub_80046dcc` over random aims, speeds, limits,
+pitches and counts, **300 of 300** -- the velocity and the yaw it answers;
+the lid's whole arm over level 0's chests, every state, lock, angle, spring
+and trap at random, **300 of 300** -- both records byte for byte, the shot
+and the sound in order. The port had neither the shot nor the sound, and
+kept the spring at `+0x3e`; leave either out and 252 and 278 of 300 agree.
+
 The kick sends the angle the long way round, down through `0xfec`, and the
 spring carries it on to `0xa00` -- `0x600` short of a turn -- in 82 frames,
 the contents free from the 19th. **Checked against the snapshots:** seven

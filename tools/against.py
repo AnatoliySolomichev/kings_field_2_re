@@ -154,7 +154,7 @@ class Spec:
     the game does not is seen even where the game never reads it."""
 
     def __init__(self, name, address, script, function, make, stand_ins=(), draws=0,
-                 allow=None, per=20, context=(), arm=False, ram=None, unmade=None):
+                 allow=None, per=20, context=(), arm=False, ram=None, unmade=None, ret=False):
         self.name, self.address = name, address
         self.script, self.function = script, function
         self.make, self.stand_ins, self.draws = make, dict(stand_ins), draws
@@ -164,6 +164,7 @@ class Spec:
         self.arm = arm                # one slot's arm of object_interpreter, its slot the argument
         self.ram = ram                # the RAM the cases start from, when not the snapshots'
         self.unmade = unmade or {}    # {call: why}: calls the game makes and the port does not yet
+        self.ret = ret                # whether its answer, $v0, is the port's to give too
 
 
 def run(spec, ram, rng, image):
@@ -177,6 +178,9 @@ def run(spec, ram, rng, image):
             if name == "rand":
                 c.calls.append(["rand"])
                 return left.pop(0)
+            if callable(nargs):                   # what it reads of what it is handed
+                c.calls.append([name] + list(nargs(c)))
+                return 0
             c.calls.append([name] + [c.r[4 + i] & 0xFFFFFFFF for i in range(nargs)])
             return 0
         return fn
@@ -187,7 +191,8 @@ def run(spec, ram, rng, image):
         _arm_setup(cpu, args[0])
     cpu.inputs, cpu.written = {}, set()          # what make() put is the state
     around = {}
-    for a, n in (spec.context(args) if callable(spec.context) else spec.context):
+    for a, n in list(spec.context(args) if callable(spec.context) else spec.context) + \
+            list(getattr(cpu, "more_context", [])):
         for i in range(n):
             around[a + i] = cpu.byte(a + i)
     if spec.arm:
@@ -203,7 +208,8 @@ def run(spec, ram, rng, image):
     return {"args": [a & 0xFFFFFFFF for a in args], "in": runs(state), "rom": runs(rom),
             "out": runs(out), "around": runs(around),
             "calls": [c for c in cpu.calls if c[0] != "rand"],
-            "rand": sum(1 for c in cpu.calls if c[0] == "rand"), "draws": draws}
+            "rand": sum(1 for c in cpu.calls if c[0] == "rand"), "draws": draws,
+            **({"ret": cpu.r[2] & 0xFFFFFFFF} if spec.ret else {})}
 
 
 def _arm_setup(cpu, slot):
@@ -348,6 +354,51 @@ def _record(args):
     return [(OBJECT + mipsrun.OBJECT_STRIDE * args[0], mipsrun.OBJECT_STRIDE)]
 
 
+EFFECT_SPAWN = 0x80053C84
+OBJECT_SOUND = 0x8004482C
+
+
+def _s16(v):
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def _spawn_args(c):
+    """What effect_spawn is handed, as the bytes its pointers name: a0, a1, the
+    kind, the point's three words, the velocity's three halfwords (the fifth
+    argument) and the angles' (the sixth)."""
+    sp = c.r[29]
+    vp, ap = c.rd(sp + 0x10, 4), c.rd(sp + 0x14, 4)
+    return ([c.r[4] & 0xFFFFFFFF, c.r[5] & 0xFFFFFFFF, c.r[6] & 0xFFFFFFFF]
+            + [mipsrun.s32(c.rd(c.r[7] + 4 * i, 4)) for i in range(3)]
+            + [_s16(c.rd(vp + 2 * i, 2)) for i in range(3)]
+            + [c.rd(ap + 2 * i, 2) for i in range(3)])
+
+
+def make_lid(rng, cpu):
+    """A chest of level 0 by opcode 6: its state, lock, lid angle, spring,
+    trap and yaw at random, the player about it; the case carries the
+    record of what it holds too."""
+    import objload
+    L = objload.Load(0)
+    chests = [k for k, r in sorted(L.recs.items()) if r["cls"] == 0x06]
+    k = rng.choice(chests)
+    at = OBJECT + mipsrun.OBJECT_STRIDE * k
+    put(cpu, at + 8, 2, rng.choice((0, 1, 2, 2, 2, 3)))
+    put(cpu, at + 0x38, 1, rng.choice((0xFE, 0xFE, 0xFF, rng.randrange(256))))
+    put(cpu, at + 0x24, 2, rng.choice((0, 0xA00, 0xFEC, rng.randrange(0x1000))))
+    put(cpu, at + 0x26, 2, rng.choice((0, 0x400, 0x800, rng.randrange(0x1000))))
+    put(cpu, at + 0x40, 2, rng.choice((0, -0x10, rng.randrange(-0x40, 0x40))))
+    put(cpu, at + 0x3C, 1, rng.choice((0xFF, 0xFF, 0)))
+    x, y, z = (mipsrun.s32(cpu.rd(at + 0x14 + 4 * i, 4)) for i in range(3))
+    for i, v in enumerate((x + rng.randrange(-4000, 4000), y + rng.randrange(-800, 800),
+                           z + rng.randrange(-4000, 4000))):
+        put(cpu, POS + 4 * i, 4, v)
+    inside = cpu.rd(at + 0x3A, 2)
+    cpu.more_context = [(POS, 12)] + ([(OBJECT + mipsrun.OBJECT_STRIDE * inside,
+                                        mipsrun.OBJECT_STRIDE)] if inside < 396 else [])
+    return [k]
+
+
 def make_fall(op):
     """A thing of level 0 falling by opcode `op` (0x60, 0x61 or 0x62): one of
     the level's own records of class 0x40 put to the opcode, a state it has
@@ -375,6 +426,36 @@ def make_fall(op):
     return make
 
 
+STEP = 0x801B2600                # the player's last step, x y z halfwords
+
+
+def make_aim(rng, cpu):
+    """sub_80046dcc over random aims: an object's angles (a slot of level 0's
+    table), the player's place and step, the point, the speed, the pitch (-1
+    or given), the limit and how many times."""
+    _player(rng, cpu)
+    for i in range(3):
+        put(cpu, STEP + 2 * i, 2, rng.randrange(-0x200, 0x200))
+    k = rng.randrange(350)
+    at = OBJECT + mipsrun.OBJECT_STRIDE * k
+    for i in range(3):
+        put(cpu, at + 0x24 + 2 * i, 2, rng.choice((0, 0x400, 0xa00, rng.randrange(0x1000))))
+    px, py, pz = (cpu.rd(POS + 4 * i, 4) for i in range(3))
+    px, py, pz = (mipsrun.s32(v) for v in (px, py, pz))
+    for i, v in enumerate((px + rng.randrange(-6000, 6000), py + rng.randrange(-3000, 1000),
+                           pz + rng.randrange(-6000, 6000))):
+        put(cpu, ARGS + 4 * i, 4, v)
+    speed = rng.choice((0x190, 0x190, rng.randrange(0x40, 0x400)))
+    pitch = rng.choice((-1, -1, rng.randrange(0x1000)))
+    limit = rng.choice((0x400, 0x400, rng.randrange(0x100, 0x800)))
+    n = rng.choice((1, 1, 2, 3))
+    return [at, POS, speed, ARGS, ARGS + 0x20, pitch & 0xFFFFFFFF, limit, n]
+
+
+def _out_aim(args):
+    return [(ARGS + 0x20, 6)]
+
+
 SPECS = {s.name: s for s in (
     Spec("apply_damage", 0x8002A6F4, "player.gd", "_apply_damage", make_apply_damage,
          {RAND: ("rand", 0), SOUND_PLAY_2D: ("sound_play_2d", 2)}, draws=2, allow=PADS, context=PLAYER_BLOCK),
@@ -386,6 +467,11 @@ SPECS = {s.name: s for s in (
          context=PLAYER_BLOCK),
     Spec("player_knock_hard", 0x800309C8, "player.gd", "_knock_hard", make_player_knock,
          allow=PADS, context=PLAYER_BLOCK),
+    Spec("sub_80046dcc", 0x80046DCC, "static", "loot.gd object_aim", make_aim,
+         ram=lambda: level_ram(0), per=300, ret=True),
+    Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,
+         {EFFECT_SPAWN: ("effect_spawn", _spawn_args), OBJECT_SOUND: ("object_sound", 2)},
+         arm=True, ram=lambda: level_ram(0), context=_record, per=300),
     Spec("object_interpreter 0x60", 0x8004B228, "objtable", "loot.gd fall_step", make_fall(0x60),
          arm=True, ram=lambda: level_ram(0), context=_record, per=200),
     Spec("object_interpreter 0x61", 0x8004B300, "objtable", "loot.gd fall_step", make_fall(0x61),

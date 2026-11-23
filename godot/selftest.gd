@@ -949,8 +949,8 @@ func _against() -> bool:
 		var name := str(r["routine"])
 		var ok := 0
 		var allow: Dictionary = r["allow"]
-		if str(r["script"]) == "objtable":
-			var t := _against_table(r)
+		if str(r["script"]) == "objtable" or str(r["script"]) == "static":
+			var t := _against_table(r) if str(r["script"]) == "objtable" else _against_static(r)
 			n += int(t[1])
 			bad += int(t[1]) - int(t[0])
 			if first == "" and str(t[2]) != "":
@@ -1122,7 +1122,8 @@ func _against_table(r: Dictionary) -> Array:
 			if KFObjTable.has(int(a)):
 				KFObjTable.wr(int(a), 1, int(inp[a]))
 		var why := ""
-		if not _against_arm(name, c):
+		var made := []
+		if not _against_arm(name, c, inp, made):
 			why = "the self-test has no call for it"
 		var out := _runs(c["out"])
 		for a in out:
@@ -1131,17 +1132,17 @@ func _against_table(r: Dictionary) -> Array:
 					int(a), (int(a) - KFObjTable.BASE) / KFObjTable.STRIDE,
 					(int(a) - KFObjTable.BASE) % KFObjTable.STRIDE, int(out[a]), KFObjTable.rd(int(a), 1)]
 		for a in around:
-			if not out.has(a) and why == "" and KFObjTable.rd(int(a), 1) != int(around[a]):
+			if KFObjTable.has(int(a)) and not out.has(a) and why == "" and KFObjTable.rd(int(a), 1) != int(around[a]):
 				why = "game:0x%x (+0x%x): the game left it alone, the port made it 0x%02x" % [
 					int(a), (int(a) - KFObjTable.BASE) % KFObjTable.STRIDE, KFObjTable.rd(int(a), 1)]
-		var calls := 0
+		var calls := []
 		for x in c["calls"]:
 			if unmade.has(str(x[0])):
 				skipped += 1
 			else:
-				calls += 1
-		if why == "" and calls != 0:
-			why = "%d calls the port does not make" % calls
+				calls.append((x as Array).map(func(v): return v if v is String else int(v)))
+		if why == "" and str(calls) != str(made):
+			why = "the calls: the game %s, the port %s" % [str(calls), str(made)]
 		if why == "":
 			ok += 1
 		elif first == "":
@@ -1150,14 +1151,110 @@ func _against_table(r: Dictionary) -> Array:
 	return [ok, n, first, (" (%d calls it does not make yet: %s)" % [skipped, ", ".join(unmade.keys())]) if skipped else ""]
 
 
+# A routine of the port's that keeps no state, held to the game's own: its
+# arguments and what they point at out of the case, every byte the game
+# wrote through them as the port's call writes it, and its answer.
+# [cases alike, cases, the first difference, ""].
+func _against_static(r: Dictionary) -> Array:
+	var name := str(r["routine"])
+	var ok := 0
+	var n := 0
+	var first := ""
+	for c in r["cases"]:
+		n += 1
+		var inp := _runs(c["in"])
+		var rom := _runs(c["rom"])
+		for a in rom:
+			inp[a] = rom[a]
+		var outmem := {}
+		var why := ""
+		var ret = _against_static_call(name, c, inp, outmem)
+		if ret == null:
+			why = "the self-test has no call for it"
+		var out := _runs(c["out"])
+		for a in out:
+			if why == "" and (not outmem.has(a) or int(outmem[a]) != int(out[a])):
+				why = "game:0x%x: the game left 0x%02x, the port %s" % [int(a), int(out[a]), str(outmem.get(a))]
+		for a in outmem:
+			if why == "" and not out.has(a):
+				why = "game:0x%x: the port wrote it, the game did not" % int(a)
+		if why == "" and c.has("ret") and (int(ret) & 0xFFFFFFFF) != int(c["ret"]):
+			why = "the answer: the game 0x%x, the port 0x%x" % [int(c["ret"]), int(ret) & 0xFFFFFFFF]
+		if why == "":
+			ok += 1
+		elif first == "":
+			first = "%s(%s): %s" % [name, str(c["args"]), why]
+	return [ok, n, first, ""]
+
+
+# How the port's static routine is called for a case: the registers and the
+# stack words, what they point at out of the case's bytes; what it writes
+# through them into `outmem`, its answer returned.
+# @port check -- the case's arguments into a routine of the port's that keeps no state
+func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: Dictionary):
+	var a: Array = c["args"]
+	match name:
+		"sub_80046dcc":
+			var rec := int(a[0])
+			var tp := int(a[1])
+			var fp := int(a[3])
+			var op := int(a[4])
+			var angles := [_value(inp, rec + 0x24, 2, false, 0), _value(inp, rec + 0x26, 2, false, 0),
+				_value(inp, rec + 0x28, 2, false, 0)]
+			var target := Vector3i(_value(inp, tp, 4, true, 0), _value(inp, tp + 4, 4, true, 0),
+				_value(inp, tp + 8, 4, true, 0))
+			var step := Vector3i(_value(inp, 0x801B2600, 2, true, 0), _value(inp, 0x801B2602, 2, true, 0),
+				_value(inp, 0x801B2604, 2, true, 0))
+			var from := Vector3i(_value(inp, fp, 4, true, 0), _value(inp, fp + 4, 4, true, 0),
+				_value(inp, fp + 8, 4, true, 0))
+			var pitch := int(a[5])
+			if pitch & 0x80000000:
+				pitch -= 0x100000000
+			var res: Array = LOOT_GD.object_aim(coll, angles, target, step, int(a[2]), from, pitch,
+				int(a[6]), int(a[7]))
+			for i in 3:
+				var v := int(res[0][i]) & 0xFFFF
+				outmem[op + 2 * i] = v & 0xFF
+				outmem[op + 2 * i + 1] = (v >> 8) & 0xFF
+			return int(res[1])
+	return null
+
+
 # How the port's arm is run for a case of the arm: a view of the slot's
 # record, and what loot.gd hands it besides.
 # @port check -- the case's slot into the port's arm
-func _against_arm(name: String, c: Dictionary) -> bool:
+func _against_arm(name: String, c: Dictionary, inp: Dictionary, made: Array) -> bool:
 	var k := int(c["args"][0])
 	var r := KFObjRec.new()
 	r.k = k
 	match name:
+		"object_interpreter 0x06":
+			r.extra["slot"] = k
+			var inside := KFObjRec.new()
+			inside.k = int(r["inside"])
+			if inside.k < KFObjTable.COUNT:
+				inside.extra["slot"] = inside.k
+				var tail := []
+				for i in 8:
+					tail.append(KFObjTable.u8(inside.k, 0x38 + i))
+				inside.extra["tail"] = tail
+			var player := Vector3i(_value(inp, 0x801B25F0, 4, true, 0), _value(inp, 0x801B25F4, 4, true, 0),
+				_value(inp, 0x801B25F8, 4, true, 0))
+			LOOT_GD.heard.clear()
+			LOOT_GD.lid_step(r, func(m: int, v: int) -> void:
+				if inside.k < KFObjTable.COUNT:
+					LOOT_GD.thing_mode(inside, m, v),
+				func(chest) -> void:
+					var sh: Array = LOOT_GD.chest_shot(coll, chest, player, Vector3i.ZERO)
+					var pt: Vector3i = sh[0]
+					made.append(["effect_spawn", 0xA, 0x83, 0x23, pt.x, pt.y, pt.z, int(sh[1][0]),
+						int(sh[1][1]), int(sh[1][2]), int(sh[2][0]) & 0xFFFF, int(sh[2][1]) & 0xFFFF,
+						int(sh[2][2]) & 0xFFFF]))
+			for h in LOOT_GD.heard:
+				var t := KFObjTable.u16(int(h[0]), 6)
+				made.append(["object_sound", KFObjTable.BASE + KFObjTable.STRIDE * int(h[0]),
+					int(KFObjTable.types[24 * t + 0xF]) if 24 * t + 0xF < KFObjTable.types.size() else 0])
+			LOOT_GD.heard.clear()
 		"object_interpreter 0x60", "object_interpreter 0x61", "object_interpreter 0x62":
 			var p: Vector3i = r["pos"]
 			var t := int(r["type"])

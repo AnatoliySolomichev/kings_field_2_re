@@ -1148,7 +1148,8 @@ func _process(dt: float) -> void:
 			var r = rows[k]
 			var op := int(r["op"])
 			if op == 6:
-				lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
+				lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v),
+					func(chest) -> void: _chest_shot(chest))
 			elif op == 7:
 				big_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
 			elif op >= 0x60 and op <= 0x62 and int(r["state"]) != 0x63:
@@ -1329,6 +1330,98 @@ static func fall_step(o, floor_y: int, layer := -1) -> void:
 	o["pos"] = p
 
 
+# sub_80046dcc: a shot from `from` at the player -- `target` where they
+# stand, aimed at 0x640 above it -- held to the way the object faces
+# (`o_angles`, its +0x24 and +0x26): the yaw drawn back toward the object's by
+# how far it would turn, over `limit` (angle_lerp by the turn << 12 / limit,
+# at most all the way); the pitch drawn toward the object's X angle by the
+# turn itself, unless `pitch` is given (not -1); the direction times `speed`
+# (vec_scale). With `n` over 1 it aims n - 1 times more, at where the player
+# will be when the shot gets there: their place plus `step` (0x801b2600)
+# times the frames it takes, the distance over the speed. [the velocity's
+# three halfwords, the yaw it returns].
+# @orig game:0x80046dcc sub_80046dcc  status:verified -- 300 of 300: the game's own, its velocity and its answer, over random aims, speeds, limits, pitches and counts (tools/against.py); the self-test
+static func object_aim(c: KFCollision, o_angles: Array, target: Vector3i, step: Vector3i,
+		speed: int, from: Vector3i, pitch: int, limit: int, n: int) -> Array:
+	var t := target
+	var vel := [0, 0, 0]
+	var yaw := 0
+	while true:
+		var dx := t.x - from.x
+		var dy := t.y - (from.y + 0x640)
+		var dz := t.z - from.z
+		var aim_yaw := c.vec_angle(dx, dz)
+		var flat := c.isqrt(((dx >> 3) * (dx >> 3) + (dz >> 3) * (dz >> 3)) & 0xFFFFFFFF) << 3
+		var aim_pitch := (-c.vec_angle(dy, flat)) & 0xFFF
+		var oy := KFWeapon.s16(int(o_angles[1]))
+		var turn := (aim_yaw - oy) & 0xFFF
+		if turn >= 0x800:
+			turn = 0x1000 - turn
+		var k := mini(KFWeapon._trunc(turn << 12, KFWeapon.s16(limit)), 0x1000)
+		yaw = KFWeapon.s16(angle_lerp(aim_yaw, oy, k))
+		var pt := KFWeapon.s16(pitch)
+		if pt == -1:
+			var ox := KFWeapon.s16(int(o_angles[0]))
+			var tp := (aim_pitch - ox) & 0xFFF
+			if tp >= 0x800:
+				tp = 0x1000 - tp
+			pt = KFWeapon.s16(angle_lerp(aim_pitch, ox, tp))
+		var d := c.direction_from_angles(pt, yaw)
+		for i in 3:
+			vel[i] = KFWeapon.s16((int(d[i]) * KFWeapon.s16(speed)) >> 12)
+		n -= 1
+		if n == 0:
+			break
+		var ex := from.x - t.x
+		var ey := from.y - t.y
+		var ez := from.z - t.z
+		var far := c.isqrt(((ex >> 3) * (ex >> 3) + (ey >> 3) * (ey >> 3) + (ez >> 3) * (ez >> 3))
+			& 0xFFFFFFFF) << 3
+		var f := KFWeapon._trunc(far, speed)
+		t = Vector3i(target.x + step.x * f, target.y + step.y * f, target.z + step.z * f)
+	return [vel, yaw]
+
+
+# A trapped chest's shot, opcode 6's arm at 0x80048820: from 0xa0 in front of
+# the chest -- along its yaw less a quarter turn -- and 0x140 up, aimed at the
+# player once (object_aim: the speed 0x190, the chest's angles, the yaw within
+# 0x400 of the chest's), for effect_spawn(0xa, 0x83, 0x23, the point, the
+# velocity, the chest's +0x24). [the point, the velocity, the chest's angles].
+# @orig game:0x80048820 object_interpreter+0x1810  status:verified -- 300 of 300 through the lid's arm, the game's own (tools/against.py); the point's fourth word and the velocity's fourth halfword are the stack's in the game, 0 here
+static func chest_shot(c: KFCollision, d, player: Vector3i, step: Vector3i) -> Array:
+	var p: Vector3i = d["pos"]
+	var a: Array = d["angles"]
+	var yaw := KFWeapon.s16(int(a[1])) - 0x400
+	var pt := Vector3i(p.x + ((-(c.game_cos(yaw) * 160)) >> 12), p.y + 0x140,
+		p.z - ((-(c.game_sin(yaw) * 160)) >> 12))
+	var aim: Array = object_aim(c, a, player, step, 0x190, pt, -1, 0x400, 1)
+	return [pt, aim[0], a]
+
+
+# The shot effect_spawn makes: the point, the velocity and the angles as the
+# bytes its pointers name.
+# @port engine -- chest_shot into the effects
+func _chest_shot(d) -> void:
+	var fx := get_node_or_null("../Effects")
+	if fx == null:
+		return
+	var s: Array = chest_shot(player.coll, d, Vector3i(player.gx, player.gy, player.gz), player.step)
+	var pt := PackedByteArray()
+	pt.resize(16)
+	pt.encode_s32(0, (s[0] as Vector3i).x)
+	pt.encode_s32(4, (s[0] as Vector3i).y)
+	pt.encode_s32(8, (s[0] as Vector3i).z)
+	var vel := PackedByteArray()
+	vel.resize(8)
+	var ang := PackedByteArray()
+	ang.resize(8)
+	for i in 3:
+		vel.encode_s16(2 * i, int(s[1][i]))
+		ang.encode_u16(2 * i, int(s[2][i]) & 0xFFFF)
+	ang.encode_u16(6, int(d["rest"]) & 0xFFFF if (d is KFObjRec) else 0)
+	fx.call("spawn", 0xA, 0x83, 0x23, pt, [vel, ang])
+
+
 # 0x80015f18: a towards b by step the short way round, onto b when the step
 # would pass it. tools/chests.py approach_angle.
 # @orig game:0x80015f18 angle_approach  status:transcribed
@@ -1365,10 +1458,10 @@ func _mode(chest, mode: int, value: int) -> void:
 # and +0x38 zeroed, and -- but for gold -- its angles from +0x3a..+0x3c
 # again (a byte of 0xff leaves one alone, the rest << 6), with opcode 0x10
 # and its height at +0x40 when +0x39 is 0; 1 puts its +0 back; 2 makes its
-# +0x38 0xff, so it can be taken. Mode 3 and the big chest's 0xc8 write
-# +0xe, which only the drawing reads (the model's light), and the port
-# leaves. A row the port made at run time has no tail: its angles stay.
-# @orig game:0x80044900 object_mode  status:partial -- modes 0 to 2 for class 0x40; +0xe (mode 3) not carried; tools/seals.py's, which the seals' 7600 frames of the game's own hold
+# +0x38 0xff, so it can be taken; 3 writes +0xe, the depth draw_model_plain
+# adds to its faces (`bias`), which a port drawing with a depth buffer only
+# keeps. A row the port made at run time has no tail: its angles stay.
+# @orig game:0x80044900 object_mode  status:partial -- modes 0 to 3 for class 0x40; not the other classes' state bytes (+0x3c for 0x09 and 0x15, +0x3e for 0x0d, 0x14 and 0x53); tools/seals.py's, which the seals' 7600 frames of the game's own hold, and the lid's arm through it (tools/against.py)
 static func thing_mode(r, mode: int, value: int) -> void:
 	match mode:
 		0:
@@ -1387,6 +1480,8 @@ static func thing_mode(r, mode: int, value: int) -> void:
 			r["b0"] = value
 		2:
 			r["lock"] = FREE
+		3:
+			r["bias"] = value                 # +0xe, the draw's depth bias (.L22)
 
 
 # A record a seal names, or one to write into when it names nothing the port
@@ -1538,8 +1633,8 @@ static func orladin_step(p, key, target, c: KFCollision) -> bool:
 # One frame of opcode 6's arm on d (state, angles, the angular speed `spring`
 # at +0x40, lock); `mode` is object_mode on what is inside. tools/chests.py
 # lid_step.
-# @orig game:0x80048790 object_interpreter+0x1780  status:verified -- opcode 6's arm: 8 of 8 opened lids in the snapshots on its path, one of them moving (tools/chests.py); not the trap, +0x3c
-static func lid_step(d, mode: Callable) -> void:
+# @orig game:0x80048790 object_interpreter+0x1780  status:verified -- 300 of 300: opcode 6's arm, the game's own over level 0's chests, both records byte for byte, the trap's shot and the sound (tools/against.py); 8 of 8 opened lids in the snapshots on its path (tools/chests.py)
+static func lid_step(d, mode: Callable, fire := Callable()) -> void:
 	var st := int(d["state"])
 	var ang: Array = d["angles"]
 	if st == 0:
@@ -1555,7 +1650,12 @@ static func lid_step(d, mode: Callable) -> void:
 			d["spring"] = LID_KICK
 			d["state"] = 2
 			mode.call(1, 2)
+			heard.append([int(KFObjRec.val(d, "slot", -1)), -1])  # object_sound(the chest, row +0xf): .L189
 	elif st == 2:
+		# a trap byte other than 0xff shoots at the player every frame the lid
+		# springs (0x80048820): chest_shot
+		if int(KFObjRec.val(d, "trap", 0xFF)) != 0xFF and fire.is_valid():
+			fire.call(d)
 		var v := _spring_to(LID_OPEN, int(ang[0]), int(d["spring"]))
 		d["spring"] = v
 		ang[0] = (int(ang[0]) + v) & 0xFFF

@@ -34,6 +34,7 @@ func _process(_dt: float) -> bool:
 		return false
 	var ok := _objects()
 	ok = _levels_code() and ok
+	ok = _trapped_chest() and ok
 	if not ok:
 		quit(1)
 	return ok
@@ -127,4 +128,43 @@ func _levels_code() -> bool:
 	print("the levels' code over the object table: slot %d read off the table %s; +0x10 written and kept %s; the lock written, back in loot.gd and round again %s; %d bytes changed" % [
 		k, "yes" if read_ok else "NO", "yes" if kept else "NO", "yes" if back else "NO", n])
 	return read_ok and kept and back and n >= 3
+
+
+# Level 0's trapped chest (slot 168, its +0x3c 0) as its lid springs open:
+# lid_step through loot.gd's own way of firing, and a shot of kind 0x23 more
+# in the effects than before.
+# @port check -- the chest's trap, opened, into the effects
+func _trapped_chest() -> bool:
+	var loot = world.get_node_or_null("Loot")
+	var fx = world.get_node_or_null("Effects")
+	var k := 168
+	if loot == null or fx == null or not loot.rows.has(k):
+		print("the trapped chest: no slot 168 among the rows")
+		return false
+	var r = loot.rows[k]
+	if int(r["op"]) != 6 or int(r["trap"]) == 0xFF:
+		print("the trapped chest: slot 168 is opcode 0x%x, trap 0x%x" % [int(r["op"]), int(r["trap"])])
+		return false
+	var before := _shots(fx)
+	r["state"] = 2
+	r["lock"] = 0xFE
+	r["spring"] = -0x10
+	var a: Array = r["angles"]
+	a[0] = 0xFEC
+	r["angles"] = a
+	loot.lid_step(r, func(m: int, v: int) -> void: loot._mode(r, m, v),
+		func(chest) -> void: loot._chest_shot(chest))
+	var after := _shots(fx)
+	print("the trapped chest: slot 168 springing open, %d shots of kind 0x23 in the effects, %d before" % [after, before])
+	return after == before + 1
+
+
+# @port check -- the effects' live slots of kind 0x23
+func _shots(fx) -> int:
+	var m: PackedByteArray = fx.m
+	var n := 0
+	for i in m.size() / 0x4C:
+		if m[0x4C * i] != 0xFF and m[0x4C * i + 1] == 0x23:
+			n += 1
+	return n
 

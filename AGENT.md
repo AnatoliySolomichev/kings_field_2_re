@@ -555,12 +555,13 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   2700 of 2700 cases:
+the port against the game's own code, byte for byte   3300 of 3300 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard over
-                                                       every snapshot; the falls'
-                                                       arms 0x60..0x62 through
+                                                       every snapshot; the aim
+                                                       sub_80046dcc; the lid's and
+                                                       the falls' arms through
                                                        the object table
 what a hit does to the player, against the game's     1260 of 1260 runs over
 own apply_damage, player_knock, player_knock_hard      every snapshot, all of RAM

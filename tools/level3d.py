@@ -2278,7 +2278,7 @@ def verify(out="out/godot"):
                            capture_output=True, text=True, timeout=900)
         errors = 0
         for line in (r.stdout + r.stderr).splitlines():
-            if line.startswith(("the world:", "the levels' code", "  first")) or "SCRIPT ERROR" in line:
+            if line.startswith(("the world:", "the levels' code", "the trapped chest", "  first")) or "SCRIPT ERROR" in line:
                 print("   " + line.strip())
             errors += "SCRIPT ERROR" in line
         if r.returncode != 0 or errors:
