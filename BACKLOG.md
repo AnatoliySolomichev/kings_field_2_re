@@ -1209,6 +1209,15 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone); not
   their guide page or the spells' sound banks.
 
+**Found later, and fixed: a blow flashed the player in states 7, 8 and 9,
+and a throw stilled the yaw.** `player_knock` and `player_knock_hard` set
+the flash themselves and do nothing at all in those states (the scene's
+walk and its kin); `player.gd _apply_damage` set it before their test.
+`player_throw` zeroes only the pitch's tilt velocity (a halfword at
+`0x801b2674`) and plays sound 6; `_throw` zeroed the yaw's too and was
+silent. Found by `tools/knock.py --game`, `apply_damage` and the three it
+calls against the game's own (FORMATS.md, "A blow knocks the player back").
+
 **Found later, and fixed: a creature could choose a behaviour the game
 never reaches.** `actor_pick` and `kind_behaviour_with_op` walk a kind's
 sixteen slots to the first empty one; `tools/ai.py kinds` (and so

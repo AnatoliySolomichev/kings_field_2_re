@@ -873,6 +873,8 @@ to end
 
 ```
 python3 tools/knock.py              the check, with the frames that differ
+python3 tools/knock.py --game       apply_damage and the three it calls, against
+                                    the game's own over every snapshot
 python3 tools/knock.py 14 50        the push, shake and length of 14 on 50 HP
 ```
 
@@ -881,6 +883,10 @@ tilt spring that decides how long the player stays in state 0x10, and fall
 damage (`t^3 / 118000`). Against `emu/bp16.lua`: **2 of 2** knock-backs last
 the 28 frames a shake of 0x2a gives, **2 of 2** landings, **83 of 83** frames
 land where the game put the player, the push predicted from the creature.
+`aftermath` is `apply_damage` with `player_knock`, `player_knock_hard` and
+`player_throw` as the fields they leave, and `--game` holds it to the game's
+own: **1260 of 1260** runs, all of RAM but the stack; `export` writes 400 of
+its hits into `knockcheck.json` for the self-test.
 
 **`anim.py`** — a creature's animation: the vertex poses its clock picks.
 

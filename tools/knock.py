@@ -4,6 +4,8 @@ that holds it to account.
 
     python3 tools/knock.py            the check, frame by frame where it differs
     python3 tools/knock.py --check    the check alone
+    python3 tools/knock.py --game     aftermath against the game's own
+                                      apply_damage, every snapshot
     python3 tools/knock.py 14 50      the push, shake and length of a 14 on 50 HP
 
 ## The blow
@@ -479,27 +481,222 @@ def check(out=sys.stdout, verbose=False):
     return good
 
 
+# --- what a hit does, against the game's own ------------------------------
+
+APPLY_DAMAGE = 0x8002A6F4
+RAND = 0x800796C0
+SOUND_PLAY_2D = 0x8001576C
+STATE, VSTATE, VVEL = 0x801B25E5, 0x801B25E8, 0x801B2656
+HP, HP_MAX = 0x801B24FC, 0x801B24FA
+POS = 0x801B25F0                 # x; y at +4, z at +8
+VIEW_YAW = 0x801B260A
+VELOCITY, TILT_VEL = 0x801B266C, 0x801B2674
+FLASH_COLOUR, FLASH_FRAMES, DEATH_FRAMES = 0x801B2658, 0x801B265A, 0x801B261E
+THROW_SOUND = (6, 0x6E)          # player_throw's sound_play_2d
+KNOCK_SKIP = (7, 8, 9)           # player_knock and player_knock_hard do nothing in these
+# the halfword after each vector player_knock copies two words at a time: the
+# stack's leftover in apply_damage's frame, which no routine it calls writes
+PADS = (VELOCITY + 6, TILT_VEL + 6)
+
+
+def aftermath(state, hp, hp_max, pos, point, dmg, effect, view_yaw, rand):
+    """apply_damage (0x8002a6f4) and the three it hands the hit to, as the
+    fields they leave: player_throw (0x80030a6c) on a killing blow -- unless
+    already in state 0x11, state 0x11, its sound, the push into
+    player_velocity, the pitch's tilt velocity alone and death_frames 0 --
+    then the flash; with no point the flash alone; else player_knock
+    (0x80030908) or, for effect 0x80, player_knock_hard (0x800309c8), which
+    in states 7, 8 and 9 do nothing at all -- not the flash either -- and
+    otherwise state 0x10 or 0x12, the push, the shake as the tilt velocity
+    (pitch, 0, roll) and the flash, and player_knock the vertical state 0x40
+    with the push's Y as its velocity. The stun's rand is drawn before that
+    test. ({address: (size, value)}, [sounds])."""
+    h = apply_damage(hp, hp_max, dmg, pos, point, effect, view_yaw, rand, state)
+    w, heard = {}, []
+    if "flash" not in h:
+        return w, heard
+    w[HP] = (2, h["hp"])
+    push = h["push"]
+    flash = {FLASH_COLOUR: (2, FLASH), FLASH_FRAMES: (2, h["flash"][1])}
+    if h.get("thrown"):
+        if state != 0x11:
+            w[STATE] = (1, 0x11)
+            heard.append(THROW_SOUND)
+            for i in range(3):
+                w[VELOCITY + 2 * i] = (2, push[i])
+            w[TILT_VEL] = (2, 0)
+            w[DEATH_FRAMES] = (2, 0)
+        w.update(flash)
+        return w, heard
+    if point is None:
+        w.update(flash)
+        return w, heard
+    if state in KNOCK_SKIP:
+        return w, heard
+    w[STATE] = (1, h["state"])
+    for i in range(3):
+        w[VELOCITY + 2 * i] = (2, push[i])
+    sh = h["shake"]
+    for i, v in enumerate((sh[0], 0, sh[1])):
+        w[TILT_VEL + 2 * i] = (2, v)
+    w.update(flash)
+    if h["state"] == 0x10:
+        w[VSTATE] = (1, 0x40)
+        w[VVEL] = (2, push[1])
+    return w, heard
+
+
+def game_check(out=sys.stdout, per=60, seed=0x4B1):
+    """aftermath against the game's own apply_damage, run by
+    tools/mipsrun.py over every snapshot with the four routines it reaches
+    as GAME.EXE has them: the player's state (7, 8, 9 and 0x11 among them),
+    HP and most, place and the view's yaw, the damage (0 among them), the
+    effect's 0x40 and 0x80 and the attacker's point or none at random, and
+    every field the four write strewn first, rand answering a sequence and
+    sound_play_2d logged -- all of RAM but the stack and the two halfwords
+    PADS name, and the sounds in order."""
+    import random
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    ok = n = 0
+    first = None
+    tally = {"thrown": 0, "knocked": 0, "stunned": 0, "left": 0, "flash": 0, "none": 0}
+    lo, hi = (mipsrun.STACK - 0x2000) & 0x1FFFFF, mipsrun.STACK & 0x1FFFFF
+    skip = {(a + i) & 0x1FFFFF for a in PADS for i in range(2)}
+    for path in memcard._snapshots():
+        ram0 = open(path, "rb").read()
+        for _ in range(per):
+            cpu = mipsrun.CPU(ram0)
+            state = rng.choice((0, 0, 0, 0x10, 0x12, 7, 8, 9, 0x11, 0x40, rng.randrange(256)))
+            hp_max = rng.choice((50, 57, 120, 999, rng.randrange(1, 0x10000)))
+            hp = rng.choice((hp_max, rng.randrange(1, hp_max + 1), 1))
+            dmg = rng.choice((0, 1, 3, 12, 30, hp, hp - 1, hp + 7, rng.randrange(1, 300)))
+            effect = rng.choice((0, 0, 0x40, 0x80, 0xC0, rng.randrange(256)))
+            pos = (rng.randrange(80 << 11), -rng.randrange(0x4000), rng.randrange(80 << 11))
+            view_yaw = mipsrun.s32(rng.randrange(0x10000) << 16) >> 16
+            point = None if rng.random() < 0.25 else (
+                pos[0] + rng.randrange(-3000, 3000), pos[1] + rng.randrange(-2000, 2000),
+                pos[2] + rng.randrange(-3000, 3000))
+            cpu.wr(STATE, 1, state)
+            cpu.wr(HP, 2, hp & 0xFFFF)
+            cpu.wr(HP_MAX, 2, hp_max & 0xFFFF)
+            for i, v in enumerate(pos):
+                cpu.wr(POS + 4 * i, 4, v & 0xFFFFFFFF)
+            cpu.wr(VIEW_YAW, 2, view_yaw & 0xFFFF)
+            # what the four write, strewn first so that a write of what was
+            # there is seen
+            for a in range(VELOCITY, TILT_VEL + 8, 2):
+                cpu.wr(a, 2, rng.randrange(0x10000))
+            for a in (FLASH_COLOUR, FLASH_FRAMES, VVEL, DEATH_FRAMES):
+                cpu.wr(a, 2, rng.randrange(0x10000))
+            cpu.wr(VSTATE, 1, rng.randrange(256))
+            at = 0
+            if point is not None:
+                at = 0x801FF000
+                for i, v in enumerate(point):
+                    cpu.wr(at + 4 * i, 4, v & 0xFFFFFFFF)
+            draws = [rng.randrange(0x8000) for _ in range(4)]
+            seq = list(draws)
+            cpu.hooks[RAND] = lambda c, seq=seq: seq.pop(0)
+            heard = []
+            cpu.hooks[SOUND_PLAY_2D] = lambda c, heard=heard: heard.append(
+                (c.r[4], c.r[5])) or 0
+            before = bytes(cpu.ram)
+            cpu.call(APPLY_DAMAGE, at, dmg & 0xFFFFFFFF, effect)
+            seq2 = list(draws)
+            want_w, want_heard = aftermath(state, hp, hp_max, pos, point, dmg, effect,
+                                           view_yaw, lambda: seq2.pop(0))
+            want = bytearray(before)
+            for a, (size, v) in want_w.items():
+                o = a & 0x1FFFFF
+                want[o:o + size] = (v & ((1 << (8 * size)) - 1)).to_bytes(size, "little")
+            bad = [i for i in range(len(want)) if want[i] != cpu.ram[i]
+                   and not lo <= i < hi and i not in skip] if want != cpu.ram else []
+            same = not bad and heard == want_heard and len(seq) == len(seq2)
+            n += 1
+            ok += same
+            kind = ("none" if not want_w else "thrown" if STATE in want_w and want_w[STATE][1] == 0x11
+                    else "stunned" if STATE in want_w and want_w[STATE][1] == 0x12
+                    else "knocked" if STATE in want_w else "left" if point is not None
+                    else "flash")
+            tally[kind] += 1
+            if not same and first is None:
+                first = (f"{os.path.basename(path)} state {state:#x} hp {hp}/{hp_max} dmg {dmg} "
+                         f"effect {effect:#x} point {point}: bytes "
+                         f"{[(hex(0x80000000 + i), cpu.ram[i], want[i]) for i in bad[:6]]}; "
+                         f"sounds {heard} {want_heard}; rand {len(seq)} {len(seq2)}")
+    print(f"  what a hit does to the player, against the game's own apply_damage, "
+          f"player_knock, player_knock_hard and player_throw over every snapshot: {ok} of "
+          f"{n} runs -- all of RAM but the stack and the two pads, the sounds and the "
+          f"rand draws; {tally['thrown']} thrown, {tally['knocked']} knocked, "
+          f"{tally['stunned']} stunned, {tally['left']} left alone in states 7 to 9, "
+          f"{tally['flash']} with no point, {tally['none']} that did nothing", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
+# the port's fields (godot/player.gd) for what aftermath writes
+PORT_FIELDS = {STATE: ("pstate", None), VELOCITY: ("push", 0), VELOCITY + 2: ("push", 1),
+               VELOCITY + 4: ("push", 2), TILT_VEL: ("tilt_vel", 0),
+               TILT_VEL + 2: ("tilt_vel", 1), TILT_VEL + 4: ("tilt_vel", 2),
+               FLASH_COLOUR: ("flash_colour", None), FLASH_FRAMES: ("flash", None),
+               VSTATE: ("vstate", None), VVEL: ("vvel", None),
+               DEATH_FRAMES: ("death_frames", None), HP: ("hp", None)}
+
+
+def hit_cases(n=400, seed=0x4B2):
+    """aftermath over hits drawn as game_check draws them, in the port's
+    fields: [{state, hp, hp_max, dmg, pos, point, effect, yaw, draws,
+    before, after}] -- before and after the port's pstate, push, tilt_vel,
+    flash, flash_colour, vstate, vvel, death_frames and hp."""
+    import random
+    rng = random.Random(seed)
+    out = []
+    for _ in range(n):
+        state = rng.choice((0, 0, 0, 0x10, 0x12, 7, 8, 9, 0x11, 0x40, rng.randrange(256)))
+        hp_max = rng.choice((50, 57, 120, 999, rng.randrange(1, 0x10000)))
+        hp = rng.choice((hp_max, rng.randrange(1, hp_max + 1), 1))
+        dmg = rng.choice((0, 1, 3, 12, 30, hp, hp - 1, hp + 7, rng.randrange(1, 300)))
+        effect = rng.choice((0, 0, 0x40, 0x80, 0xC0, rng.randrange(256)))
+        pos = (rng.randrange(80 << 11), -rng.randrange(0x4000), rng.randrange(80 << 11))
+        yaw = s16(rng.randrange(0x10000))
+        point = None if rng.random() < 0.25 else (
+            pos[0] + rng.randrange(-3000, 3000), pos[1] + rng.randrange(-2000, 2000),
+            pos[2] + rng.randrange(-3000, 3000))
+        draws = [rng.randrange(0x8000) for _ in range(4)]
+        before = {"pstate": state, "push": [s16(rng.randrange(0x10000)) for _ in range(3)],
+                  "tilt_vel": [s16(rng.randrange(0x10000)) for _ in range(3)],
+                  "flash": rng.randrange(0x8000), "flash_colour": rng.randrange(0x10000),
+                  "vstate": rng.randrange(256), "vvel": s16(rng.randrange(0x10000)),
+                  "death_frames": rng.randrange(0x8000), "hp": hp}
+        seq = list(draws)
+        w, _heard = aftermath(state, hp, hp_max, pos, point, dmg, effect, yaw,
+                              lambda: seq.pop(0))
+        after = {k: (list(v) if isinstance(v, list) else v) for k, v in before.items()}
+        for a, (_size, v) in w.items():
+            name, i = PORT_FIELDS[a]
+            v = v if name in ("pstate", "vstate", "hp") else s16(v)
+            if i is None:
+                after[name] = v
+            else:
+                after[name][i] = v
+        out.append({"state": state, "hp": hp, "hp_max": hp_max, "dmg": dmg,
+                    "pos": list(pos), "point": list(point) if point else None,
+                    "effect": effect, "yaw": yaw, "draws": draws,
+                    "before": before, "after": after})
+    return out
+
+
 def export(out_dir, lv=0):
-    """knockcheck.json: cases for godot/selftest.gd -- apply_damage over a
-    spread of hits, the spring's length for every shake, fall damage, and
-    player_move from every position of the recorded knock-backs."""
+    """knockcheck.json: cases for godot/selftest.gd -- apply_damage and the
+    three it calls over a spread of hits (hit_cases, which the game's own
+    holds through game_check), the spring's length for every shake, fall
+    damage, and player_move from every position of the recorded
+    knock-backs."""
     import json
-    hits = []
-    for dmg in (1, 3, 7, 12, 14, 30, 49, 50, 60):
-        for hp_max in (50, 57, 120):
-            for eff in (0, 0x40):
-                for k, (ax, ay, az) in enumerate(((1500, -600, 0),
-                                                  (-900, 0, 1300),
-                                                  (200, 800, -1700))):
-                    player = (100000, -12800, 60000)
-                    att = (player[0] - ax, player[1] - ay, player[2] - az)
-                    facing = (k * 0x2A7 + dmg * 0x31) & 0xFFF
-                    h = apply_damage(40, hp_max, dmg, player, att, eff, facing)
-                    st = h.get("state", 0)
-                    push = h["push"] if st else (0, 0, 0)
-                    sh = h["shake"] if st else (0, 0)
-                    hits.append([40, hp_max, dmg, *player, *att, eff, facing,
-                                 h["hp"], st, *push, *sh, h["flash"][1]])
+    hits = hit_cases()
     springs = [[sh, settle((sh, 0))] for sh in range(0, 0x60)]
     falls = [[v, fall_damage(v)] for v in range(0x1E0, 0x900, 0x1C)]
     moves = []
@@ -536,5 +733,7 @@ if __name__ == "__main__":
         print(f"  push {min(max(s2 >> 2, PUSH_MIN), PUSH_CAP)}, shake {s}, "
               f"{settle((s, 0))} frames in state 0x10, flash "
               f"{max((FLASH_BASE - (s2 >> 1)) >> 2, FLASH_MIN)}")
+    elif "--game" in a:
+        sys.exit(0 if game_check() else 1)
     else:
         sys.exit(0 if check(verbose="--check" not in a) else 1)

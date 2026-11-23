@@ -931,29 +931,38 @@ func _knock() -> bool:
 	var bad := 0
 	var first := ""
 	var n := 0
+	const FIELDS := ["pstate", "push", "tilt_vel", "flash", "flash_colour", "vstate", "vvel",
+		"death_frames", "hp"]
 	for h in d["hits"]:
 		n += 1
-		pl.hp = int(h[0])
-		pl.hp_max = int(h[1])
-		pl.gx = int(h[3])
-		pl.gy = int(h[4])
-		pl.gz = int(h[5])
-		pl.facing = int(h[10])
-		pl.pstate = 0
-		pl.push = [0, 0, 0]
+		var b: Dictionary = h["before"]
+		for f in FIELDS:
+			var v = b[f]
+			pl.set(f, (v as Array).map(func(x): return int(x)) if v is Array else int(v))
+		pl.hp_max = int(h["hp_max"])
+		pl.gx = int(h["pos"][0])
+		pl.gy = int(h["pos"][1])
+		pl.gz = int(h["pos"][2])
+		pl.facing = int(h["yaw"])
 		pl.tilt = [0, 0, 0]
-		pl.tilt_vel = [0, 0, 0]
-		pl.flash = 0
-		pl._apply_damage(int(h[2]), true, Vector3i(int(h[6]), int(h[7]), int(h[8])), int(h[9]))
-		var got := [pl.hp, pl.pstate, pl.push[0], pl.push[1], pl.push[2],
-			pl.tilt_vel[0], pl.tilt_vel[2], pl.flash]
+		var draws: Array = (h["draws"] as Array).duplicate()
+		var pt = h["point"]
+		var at := Vector3i(int(pt[0]), int(pt[1]), int(pt[2])) if pt != null else Vector3i.ZERO
+		pl._apply_damage(int(h["dmg"]), pt != null, at, int(h["effect"]),
+			func() -> int: return int(draws.pop_front()))
+		var got := []
 		var want := []
-		for i in range(11, 19):
-			want.append(int(h[i]))
+		for f in FIELDS:
+			var g = pl.get(f)
+			got.append((g as Array).map(func(x): return int(x)) if g is Array else int(g))
+			var w = h["after"][f]
+			want.append((w as Array).map(func(x): return int(x)) if w is Array else int(w))
 		if got != want:
 			bad += 1
 			if first == "":
-				first = "hit %s: godot %s" % [str(h), str(got)]
+				first = "hit state %d hp %d/%d dmg %d effect %d point %s: godot %s, python %s" % [
+					int(h["state"]), int(h["hp"]), int(h["hp_max"]), int(h["dmg"]),
+					int(h["effect"]), str(pt), str(got), str(want)]
 	for sp in d["springs"]:
 		n += 1
 		pl.tilt = [0, 0, 0]

@@ -9213,15 +9213,40 @@ push  = direction from the point, its Y + 0x352, to the player  (sub_80016c90:
         * max(share >> 2, 0x50), at most 0x1c2 -- x5 up to 0x258 for effect 0x40
         -- its Y held to +-0xc8
 flash = max((0x514 - share / 2) >> 2, 0x46) frames at 0x801b265a, 0xdac at 0x801b2658
-HP 0: player_throw(push). No attacker (a fall): the flash alone.
+HP 0: player_throw(push), then the flash. No attacker (a fall): the flash alone.
 shake = isqrt(share << 2) held to 0x10..0x2a, doubled for 0x40
-effect 0x80: (0, +-shake) and player_knock_hard -- state 0x12, a stun
+effect 0x80: (0, +-shake) by rand() < 0x4001 and player_knock_hard
+        (0x800309c8) -- state 0x12, a stun
 else one of eight by ((yaw - view yaw) + 0x100) >> 9 as (pitch, roll):
         (-s,0) (-s,s) (0,s) (s,s) (s,0) (s,-s) (0,-s) (-s,-s)
         and player_knock (0x80030908): state 0x10, the push into
         player_velocity, the shake into the tilt velocity 0x801b2674,
         vertical state 0x40 with the push's Y
+both knocks: nothing at all in player states 7, 8 and 9 -- the flash is
+        theirs to set, so a blow from a point leaves it alone there; the
+        stun's rand is drawn before they look
+player_throw (0x80030a6c): unless in 0x11 already, state 0x11, sound 6 at
+        0x6e, the push into player_velocity, the pitch's tilt velocity
+        (0x801b2674, a halfword) and death_frames 0
 ```
+
+Each knock copies its two vectors a word at a time, so the halfword after
+each -- `0x801b2672`, `0x801b267a` -- takes what the stack held in
+`apply_damage`'s frame: no routine it calls writes there.
+
+**Checked against the game's own** (`tools/knock.py --game`): `apply_damage`
+run by `tools/mipsrun.py` over every snapshot with the three it calls as
+GAME.EXE has them -- the player's state (7, 8, 9 and 0x11 among them), HP
+and most, place and the view's yaw, the damage, the effect and the point or
+none at random, every field the four write strewn first, `rand` answering a
+sequence: **1260 of 1260** runs, all of RAM but the stack and the two pads,
+the sounds and the draws -- 513 thrown, 154 knocked, 87 stunned, 108 left
+alone in states 7 to 9. Leave out the states' test and 230 of 252 agree;
+zero the yaw's tilt velocity on a throw too, 163 of 252. *Both were the
+port's*: `player.gd` set the flash before the knocks looked at the state,
+and `_throw` zeroed the yaw's tilt velocity and played no sound. It has
+`_knock`, `_knock_hard` and `_throw` as the game has them now, held to the
+model by the self-test (`knock-back:`, 400 hits).
 
 In state 0x10 the controller (`0x80031b98`) still turns, looks and walks, then
 sets the push's Y to 1 and runs `player_move` (`0x8002f320`): the push whole if

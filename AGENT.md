@@ -249,14 +249,14 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   49.7% of the game's own
-                                                       code (game 50.0%, open
+how much of the game the port has (portmap progress)   57.1% of the game's own
+                                                       code (game 57.7%, open
                                                        46.7%, end 32.6%; partial at
                                                        half, the library left out)
-the port against the game, function by function        1033 of 1033 placed: 545
-                                                       reproduce the game, 488 the
-                                                       port's own; 621 markers and
-                                                       1181 cited addresses, every
+the port against the game, function by function        1224 of 1224 placed: 633
+                                                       reproduce the game, 591 the
+                                                       port's own; 714 markers and
+                                                       1337 cited addresses, every
                                                        one resolving
 the object loader, against 13 snapshots                angles 4344/4352, scale and
                                                        position 4352/4352, opcode
@@ -482,6 +482,9 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
+what a hit does to the player, against the game's     1260 of 1260 runs over
+own apply_damage, player_knock, player_knock_hard      every snapshot, all of RAM
+and player_throw (tools/knock.py --game)               but the stack, the sounds
 the creatures' HP, against 13 snapshots                69 of 69
 the player's weapon, against the bp25 recording        817 of 817 frames,
                                                        11 of 11 blows
@@ -574,7 +577,7 @@ movement 690 of 690 · steps 750 of 750 · creature steps 384 of 384
 creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 2524 of 2524 frames · creature parts 160 of 160 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300 · the light 200 of 200
 levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
-damage 6 of 6 · knock-back 2484 of 2484 · weapon 12020 of 12020
+damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020
 fences 600 of 600 · animation 540 of 540
 equipment 16 of 16 · menus 88 of 88, 256 of 256 storage, shop, inn,
 BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel colours, 28 of 28 control schemes as the game's

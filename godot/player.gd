@@ -2338,10 +2338,13 @@ static func _u16(rec: Array, o: int) -> int:
 # quarter of (dmg << 12) / hp_max held to 0x3b6, at least 0x50 and at most
 # 0x1c2 (x5 up to 0x258 for effect bit 0x40), its Y held to +-0xc8 -- and a
 # shake of isqrt(share << 2) held to 0x10..0x2a, one of eight by the bearing
-# against the view's yaw, into player_knock; effect bit 0x80 makes it a stun.
-# Without an attacker (a fall) the HP and the flash alone.
-# @orig game:0x8002a6f4 apply_damage  status:transcribed -- tools/knock.py: 83 of 83 knock-back frames, the push's Y from the creature; F3's test leaves the flash alone (the port's)
-func _apply_damage(dmg: int, has_at: bool, at: Vector3i, effect: int) -> void:
+# against the view's yaw, into player_knock; effect bit 0x80 makes it a stun,
+# its roll's sign by a rand drawn before player_knock_hard looks at the state.
+# The flash is the two knocks' to set, so in states 7, 8 and 9 a blow from a
+# point leaves it as it was; a killing blow (after player_throw) and one with
+# no point -- a fall -- set it here. `rnd` stands in for the BIOS's rand.
+# @orig game:0x8002a6f4 apply_damage  status:verified -- tools/knock.py aftermath, which the game's own holds with the three it calls over every snapshot (game_check, 1260 of 1260 runs, all of RAM but the stack); 83 of 83 recorded knock-back frames; the self-test this to it. F3's test leaves the flash alone (the port's)
+func _apply_damage(dmg: int, has_at: bool, at: Vector3i, effect: int, rnd := Callable()) -> void:
 	if pstate == 0x11 or dmg == 0:
 		return
 	if KFGame.test:                  # F3's test, the port's: a fall too, the flash alone
@@ -2364,32 +2367,52 @@ func _apply_damage(dmg: int, has_at: bool, at: Vector3i, effect: int) -> void:
 		for i in 3:
 			pv[i] = coll._s16((int(d[i]) * s1) >> 12)
 		pv[1] = clampi(pv[1], -0xC8, 0xC8)
-	flash = maxi((0x514 - (share >> 1)) >> 2, 0x46)
-	flash_colour = 0xDAC
-	if left == 0:
-		_throw(pv)                  # 0x8002a8b0: thrown by the blow that killed
-		return
-	if not has_at:
+	var frames := maxi((0x514 - (share >> 1)) >> 2, 0x46)
+	if left == 0 or not has_at:
+		if left == 0:
+			_throw(pv)              # 0x8002a8b0: thrown by the blow that killed
+		flash = frames
+		flash_colour = 0xDAC
 		return
 	var sh := clampi(coll.isqrt(share << 2), 0x10, 0x2A)
 	if effect & 0x40:
 		sh <<= 1
-	if effect & 0x80:               # player_knock_hard (0x800309c8)
-		if pstate == 7 or pstate == 8 or pstate == 9:
-			return
-		pstate = 0x12
-		push = pv
-		tilt_vel = [0, 0, -sh if randi() % 0x8000 < 0x4001 else sh]
+	if effect & 0x80:
+		var r := int(rnd.call()) if rnd.is_valid() else _rand()
+		_knock_hard(pv, [0, 0, -sh if r < 0x4001 else sh], frames)
 		return
 	var i := (((yaw - coll._s16(facing + int(tilt[1]))) + 0x100) >> 9) & 7
 	var way: Array = SHAKES[i]
+	_knock(pv, [int(way[0]) * sh, 0, int(way[1]) * sh], frames)
+
+
+# player_knock(push, shake, frames): unless in state 7, 8 or 9, state 0x10,
+# the push as the velocity, the shake as the tilt velocity, the flash, and
+# the vertical state 0x40 with the push's Y as its velocity.
+# @orig game:0x80030908 player_knock  status:verified -- tools/knock.py aftermath, which the game's own holds through apply_damage (game_check, 1260 of 1260 runs); the self-test this to it
+func _knock(pv: Array, shake: Array, frames: int) -> void:
 	if pstate == 7 or pstate == 8 or pstate == 9:
 		return
-	pstate = 0x10                   # player_knock (0x80030908)
+	pstate = 0x10
 	push = pv
-	tilt_vel = [int(way[0]) * sh, 0, int(way[1]) * sh]
+	tilt_vel = shake
+	flash_colour = 0xDAC
+	flash = frames
 	vstate = 0x40
 	vvel = int(pv[1])
+
+
+# player_knock_hard(push, shake, frames): the same, the stun: state 0x12, and
+# the vertical state left as it is.
+# @orig game:0x800309c8 player_knock_hard  status:verified -- tools/knock.py aftermath, which the game's own holds through apply_damage (game_check, 1260 of 1260 runs); the self-test this to it
+func _knock_hard(pv: Array, shake: Array, frames: int) -> void:
+	if pstate == 7 or pstate == 8 or pstate == 9:
+		return
+	pstate = 0x12
+	push = pv
+	tilt_vel = shake
+	flash_colour = 0xDAC
+	flash = frames
 
 
 const SHAKES := [[-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0], [1, -1], [0, -1],
@@ -2478,17 +2501,18 @@ static func _spring_to(target: int, cur: int, vel: int, accel: int, friction: in
 	return vel
 
 
-# player_throw (0x80030a6c): state 0x11, the push that killed as the velocity,
-# the view's pitch tilt still, the count from 0.
-# @orig game:0x80030a6c player_throw  status:transcribed -- not the sound
+# player_throw (0x80030a6c): state 0x11, sound 6 at 0x6e, the push that
+# killed as the velocity, the view's pitch tilt velocity 0 -- the pitch's
+# alone, a halfword (this zeroed the yaw's too) -- the count from 0.
+# @orig game:0x80030a6c player_throw  status:verified -- tools/knock.py aftermath, which the game's own holds through apply_damage (game_check, 1260 of 1260 runs, the sound among them); the self-test this to it
 func _throw(pv) -> void:
 	if pstate == 0x11:
 		return
 	pstate = 0x11
+	KFAudio.get_audio().play_2d(6, 0x6E)
 	if pv != null:
 		push = [int(pv[0]), int(pv[1]), int(pv[2])]
 	tilt_vel[0] = 0
-	tilt_vel[1] = 0
 	death_frames = 0
 
 

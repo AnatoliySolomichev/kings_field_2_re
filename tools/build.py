@@ -578,6 +578,9 @@ def main(quick=False, only_check=False, since=None):
         "the knock-back, against what was played",
         ["knock-backs", "landings", "frames of a knock-back",
               "player_velocity what", "pushes predicted"]))
+    steps.append((["tools/knock.py", "--game"],
+        "what a hit does to the player, against the game's own apply_damage and the three it calls",
+        ["what a hit does to the player, against", "first difference"]))
     steps.append((["tools/compass.py", "--check"],
         "the compass's records, against every snapshot's RAM",
         ["switches, pitches"]))
