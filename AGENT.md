@@ -172,17 +172,41 @@ only called; BACKLOG.md, "The port against the game", has the ones still open.
 A marker says the port reproduces that code. It does not say it reproduces it
 correctly; that is what the recordings are for.
 
-**How much of the game the port has is counted, every run.** `portmap.py`
-(the summary, `--check`, `--doc`, `--progress`) prints a `progress:` line:
-the share of each executable's own code -- below the first routine the Sony
-library's own messages name (`tools/psyq.py`), the game's objects being linked
-first -- that sits in routines whose start a marker claims, verified and
-transcribed whole, **partial at half** (a convention: its note says what is
-missing, not how much). The last figure is in `data/progress.json`, with a
-line of history each time it moves; while the port is ahead of the record the
-same commands print `progress changed since the record: ... -> ...`, and
-`--doc` (which `build.py` runs) records it. **When a commit moves it, tell
-the user the line -- was and now -- in the report** (in Russian), and commit
+**How much of the game the port has is counted, every run, in two parts.**
+`portmap.py` (the summary, `--check`, `--doc`, `--progress`) prints a
+`progress:` line over each executable's own code -- below the first routine
+the Sony library's own messages name (`tools/psyq.py`), the game's objects
+being linked first:
+
+* **the game's logic** -- what the game decides: the player, the creatures,
+  the objects, the levels' code, the menus, which light and which sound --
+  is the share in routines whose start a marker claims, verified and
+  transcribed whole, **partial at half** (a convention: its note says what is
+  missing, not how much). This is the figure that says how close the port
+  is, and the one to move.
+* **the engine** -- every routine whose whole job is a mechanism of the
+  console's the port has Godot for: the picture (the GTE's transforms, the
+  primitives, the ordering tables, VRAM), the disc and the resource queue,
+  the sound chip's uploads, the memory card, the movie decoder, the heap, the
+  BIOS -- is listed in `data/engine.json`, each with what in the port does its
+  job, how fully (done, partial at half, none, or unreached when nothing in
+  the game calls it) and what of it shows that the port lacks. Such a routine
+  is not transcribed; a visible rule inside one -- a light, a face culled, the
+  view's choice of cells -- is its `missing` until the port has it, and when
+  the port has it the routine's entry says where.
+
+A routine is the logic's or the engine's, never both: `--check` fails on an
+entry a marker also claims at its start, as on a name not the symbol table's.
+**When in doubt it is the logic's** -- anything that decides what the player
+sees, hears or can do, or that gameplay reads back (`vblank_count`, the
+level's busy flag), stays out of the engine, so the logic's figure can only
+understate. The whole own code by the markers alone, as first counted, is
+the line's last figure, kept for the history. The figures are in
+`data/progress.json`, with a line of history each time one moves; while the
+port is ahead of the record the same commands print `progress changed since
+the record: ... -> ...`, and `--doc` (which `build.py` runs) records it.
+**When a commit moves them, tell the user the line -- the logic and the
+engine, was and now -- in the report** (in Russian), and commit
 `data/progress.json` with the change.
 
 ---
@@ -249,10 +273,11 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   57.1% of the game's own
-                                                       code (game 57.7%, open
-                                                       46.7%, end 32.6%; partial at
-                                                       half, the library left out)
+how much of the game the port has (portmap progress)   the logic 67.1% (game
+                                                       67.6%, open 56.7%, end
+                                                       38.7%); the engine 72.1% of
+                                                       12 041 instructions; all as
+                                                       first counted 57.1%
 the port against the game, function by function        1224 of 1224 placed: 633
                                                        reproduce the game, 591 the
                                                        port's own; 714 markers and

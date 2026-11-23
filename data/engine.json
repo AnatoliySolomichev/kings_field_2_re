@@ -1,0 +1,935 @@
+{
+ "_note": "The engine: every routine whose whole job is a mechanism of the console's the port has Godot for -- the picture (the GTE's transforms, the primitives, the ordering tables, VRAM), the disc and the resource queue, the sound chip's uploads, the memory card, the movie decoder, the heap, the BIOS and the interrupts. Not transcribed, but each says what in the port does its job (`port`), how fully (`status`: done, partial, none, or unreached when nothing in the game calls it) and, short of done, what of it shows that the port lacks (`missing`). Everything not here is the game's logic, which markers in godot/ claim. tools/portmap.py counts the two apart (AGENT.md, 'How much of the game the port has') and --check holds this file to the symbol tables.",
+ "game": {
+  "0x800144f8": {
+   "name": "entry_point",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot starts the port (boot.gd)"
+  },
+  "0x80014508": {
+   "name": "entry_point+0x10",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x800147e4": {
+   "name": "entry_point+0x2ec",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80014a18": {
+   "name": "heap_free",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80015064": {
+   "name": "sub_80015064",
+   "kind": "console",
+   "status": "done",
+   "port": "game_main's way out: the port's quit"
+  },
+  "0x80015a48": {
+   "name": "res_upload_spu",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80015ce0": {
+   "name": "vab_load",
+   "kind": "sound",
+   "status": "partial",
+   "port": "audio.gd pool_load reads the pair into its chunk",
+   "missing": "at once: the game's read takes frames, the chunk on its way not to be taken (BACKLOG 12)"
+  },
+  "0x80018c54": {
+   "name": "vram_stream_ready",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80018c60": {
+   "name": "vram_stream",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80018c94": {
+   "name": "sub_80018c94",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80018cd0": {
+   "name": "res_upload_vram",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80018f5c": {
+   "name": "block_copy",
+   "kind": "console",
+   "status": "done",
+   "port": "the port's own arrays"
+  },
+  "0x80018f8c": {
+   "name": "sub_80018f8c",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80018fbc": {
+   "name": "block_zero",
+   "kind": "console",
+   "status": "done",
+   "port": "the port's own arrays"
+  },
+  "0x80019004": {
+   "name": "sub_80019004",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80019088": {
+   "name": "sub_80019088",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x800190a8": {
+   "name": "sub_800190a8",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x800191f8": {
+   "name": "sub_800191f8",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80019294": {
+   "name": "sub_80019294",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x8001939c": {
+   "name": "sub_8001939c",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80019454": {
+   "name": "sub_80019454",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x800194b0": {
+   "name": "sub_800194b0",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x800194f0": {
+   "name": "sub_800194f0",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80019518": {
+   "name": "free_resource",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80019538": {
+   "name": "res_upload_wait",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x8001967c": {
+   "name": "sub_8001967c",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x800198d8": {
+   "name": "sub_800198d8",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x800198f8": {
+   "name": "sub_800198f8",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019934": {
+   "name": "sub_80019934",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x800199b8": {
+   "name": "sub_800199b8",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019a74": {
+   "name": "sub_80019a74",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019ab4": {
+   "name": "res_wait",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019b1c": {
+   "name": "request_wait",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019b68": {
+   "name": "file_checksum",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019bbc": {
+   "name": "res_queue",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019cc4": {
+   "name": "read_entry_a",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019d48": {
+   "name": "read_archive_entry",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019df0": {
+   "name": "sub_80019df0",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019e48": {
+   "name": "queue_vram_stream",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019f14": {
+   "name": "entry_extent",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019f60": {
+   "name": "sub_80019f60",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x8001a118": {
+   "name": "sub_8001a118",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x8001a154": {
+   "name": "read_entry_b",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x8001a34c": {
+   "name": "archive_open",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x8001a438": {
+   "name": "timers_init",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's clock: the port runs at the game's 15 frames a second (frame_limit's marker)"
+  },
+  "0x8001a5c0": {
+   "name": "sub_8001a5c0",
+   "kind": "console",
+   "status": "done",
+   "port": "part of the way out of game_main: the port's quit"
+  },
+  "0x8001dbc4": {
+   "name": "text_fetch_page",
+   "kind": "disc",
+   "status": "done",
+   "port": "document.gd shows the page tools/readables.py takes off STALK.T (load_entry's marker)"
+  },
+  "0x8001dcd0": {
+   "name": "text_draw_page",
+   "kind": "drawing",
+   "status": "done",
+   "port": "document.gd draws the page's text itself (load_entry's marker)"
+  },
+  "0x80026fe4": {
+   "name": "frame_begin",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's frame: its own buffers, and no ordering table to clear or to send"
+  },
+  "0x800270f8": {
+   "name": "frame_end",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's frame: its own buffers, and no ordering table to clear or to send"
+  },
+  "0x80027198": {
+   "name": "sub_80027198",
+   "kind": "drawing",
+   "status": "done",
+   "port": "the buffers a menu draws into over the world's last frame: the port's menus draw over the world, which Godot keeps drawn"
+  },
+  "0x80027414": {
+   "name": "ui_prim_begin",
+   "kind": "drawing",
+   "status": "done",
+   "port": "menu.gd draws the quad or the sprite on Godot's canvas, held primitive for primitive to the menus' snapshots"
+  },
+  "0x80027530": {
+   "name": "ui_prim_add",
+   "kind": "drawing",
+   "status": "done",
+   "port": "menu.gd draws the quad or the sprite on Godot's canvas, held primitive for primitive to the menus' snapshots"
+  },
+  "0x80027560": {
+   "name": "ui_sprite_begin",
+   "kind": "drawing",
+   "status": "done",
+   "port": "menu.gd draws the quad or the sprite on Godot's canvas, held primitive for primitive to the menus' snapshots"
+  },
+  "0x800275e0": {
+   "name": "sub_800275e0",
+   "kind": "drawing",
+   "status": "done",
+   "port": "menu.gd draws the quad or the sprite on Godot's canvas, held primitive for primitive to the menus' snapshots"
+  },
+  "0x80027ac0": {
+   "name": "menu_model_load",
+   "kind": "disc",
+   "status": "none",
+   "port": "nothing",
+   "missing": "the thing the menus turn (sub_80025be8) is not drawn in the port"
+  },
+  "0x80027b5c": {
+   "name": "sub_80027b5c",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80027bb4": {
+   "name": "sub_80027bb4",
+   "kind": "disc",
+   "status": "none",
+   "port": "nothing",
+   "missing": "the thing the menus turn (sub_80025be8) is not drawn in the port"
+  },
+  "0x80027c8c": {
+   "name": "sub_80027c8c",
+   "kind": "disc",
+   "status": "none",
+   "port": "nothing",
+   "missing": "the thing the menus turn (sub_80025be8) is not drawn in the port"
+  },
+  "0x80027d88": {
+   "name": "read_entry_c",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80028034": {
+   "name": "sub_80028034",
+   "kind": "card",
+   "status": "partial",
+   "port": "card.gd reads the saves off the emulator's card files",
+   "missing": "writing a save back to the card"
+  },
+  "0x80028090": {
+   "name": "sub_80028090",
+   "kind": "card",
+   "status": "partial",
+   "port": "card.gd reads the saves off the emulator's card files",
+   "missing": "writing a save back to the card"
+  },
+  "0x800281c4": {
+   "name": "sub_800281c4",
+   "kind": "card",
+   "status": "partial",
+   "port": "card.gd reads the saves off the emulator's card files",
+   "missing": "writing a save back to the card"
+  },
+  "0x800350c0": {
+   "name": "sub_800350c0",
+   "kind": "drawing",
+   "status": "done",
+   "port": "texture_scroll_add's, the same"
+  },
+  "0x800350fc": {
+   "name": "texture_scroll_add",
+   "kind": "drawing",
+   "status": "done",
+   "port": "scroll.gd's shader samples the water's page as the scroll leaves it -- the square game_main registers (its file's notes)"
+  },
+  "0x80035394": {
+   "name": "sub_80035394",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's display: the screen's size and the GTE's offsets are the port's camera"
+  },
+  "0x80035630": {
+   "name": "frame_begin_3d",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's frame: its own buffers, and no ordering table to clear or to send"
+  },
+  "0x80035700": {
+   "name": "frame_end_3d",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's frame: its own buffers, and no ordering table to clear or to send"
+  },
+  "0x8003591c": {
+   "name": "sub_8003591c",
+   "kind": "disc",
+   "status": "done",
+   "port": "tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd)"
+  },
+  "0x80035954": {
+   "name": "tmd_prim_walk",
+   "kind": "drawing",
+   "status": "done",
+   "port": "tools/tmd.py reads each model as this leaves it -- the texture words times eight (0x80035ab4)"
+  },
+  "0x80035c44": {
+   "name": "sub_80035c44",
+   "kind": "disc",
+   "status": "done",
+   "port": "tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd)"
+  },
+  "0x800366a8": {
+   "name": "model_prims_flag40",
+   "kind": "drawing",
+   "status": "partial",
+   "port": "Godot's renderer draws the faces tools/level3d.py builds, lit in scroll.gd's shader as the GTE's NCDS lights them (light.gd)",
+   "missing": "NCLIP's culling -- the port draws both sides (BACKLOG 4c) -- and this walker's own doubled primitives: a near model is drawn as the plain one (BACKLOG 12)"
+  },
+  "0x80037bec": {
+   "name": "model_prims_semi",
+   "kind": "drawing",
+   "status": "partial",
+   "port": "scroll.gd's semi-transparent twin of a material, at the page's rate (light.gd semi_rate)",
+   "missing": "the few texels without STP stay solid on the console and blend in the port (BACKLOG 12); NCLIP's culling"
+  },
+  "0x80038844": {
+   "name": "model_prims_lit",
+   "kind": "drawing",
+   "status": "unreached",
+   "port": "nothing: draw_model_lit's own walker"
+  },
+  "0x80039428": {
+   "name": "sub_80039428",
+   "kind": "drawing",
+   "status": "partial",
+   "port": "Godot draws the dome sky.gd keeps on the eye (draw_model_at_eye's marker)",
+   "missing": "the colours NCCS gives the dome, not checked against the game"
+  },
+  "0x80039d50": {
+   "name": "tile_prims",
+   "kind": "drawing",
+   "status": "partial",
+   "port": "Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader",
+   "missing": "the depth cue per face; NCLIP's culling, if the tiles have it (BACKLOG 4c)"
+  },
+  "0x8003ab04": {
+   "name": "draw_tmd_object",
+   "kind": "drawing",
+   "status": "partial",
+   "port": "Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader",
+   "missing": "the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd); NCLIP's culling, if the tiles have it (BACKLOG 4c)"
+  },
+  "0x8003bb04": {
+   "name": "draw_tile",
+   "kind": "drawing",
+   "status": "partial",
+   "port": "tools/level3d.py builds each cell's model: the object cell +5 names in the level's RTMD, turned by +7 & 3, lit by the class at +9",
+   "missing": "the near and the far way by the view's byte 4 (draw_tmd_object or tile_prims): the port draws every tile one way"
+  },
+  "0x8003be50": {
+   "name": "draw_cell_walk",
+   "kind": "drawing",
+   "status": "partial",
+   "port": "Godot's renderer draws the faces tools/level3d.py builds for the level",
+   "missing": "the view's choice of cells, as draw_terrain's"
+  },
+  "0x8003bfd0": {
+   "name": "draw_terrain",
+   "kind": "drawing",
+   "status": "partial",
+   "port": "Godot's renderer draws the faces tools/level3d.py builds for the level; a cell drawn while its tile is under 0xf0 is doors.gd's (its stretch at +0x1e8)",
+   "missing": "the view's choice of cells (view_table): the port draws every cell of the terrain"
+  },
+  "0x8003c868": {
+   "name": "sub_8003c868",
+   "kind": "drawing",
+   "status": "done",
+   "port": "cutscene.gd shows the loading screen as a picture (load_data_screen's marker)"
+  },
+  "0x8003ccfc": {
+   "name": "prim_ft4_rect",
+   "kind": "drawing",
+   "status": "done",
+   "port": "game.gd draws the screen fade's quad (screen_fade_draw's marker); the plane overlays that also call it are their own gap, in the logic"
+  },
+  "0x8003daec": {
+   "name": "screen_capture",
+   "kind": "drawing",
+   "status": "none",
+   "port": "nothing",
+   "missing": "the frame kept around level 7's teleports: opcode 0xe8's two calls, which teleports.gd records and nothing acts on"
+  },
+  "0x8003f304": {
+   "name": "draw_model_lit",
+   "kind": "drawing",
+   "status": "unreached",
+   "port": "nothing: no type in the table has +3 & 8, so render_walk never calls it; its light is tools/lighting.py object_light, which --objects holds to it with the bit set"
+  },
+  "0x800405e8": {
+   "name": "model_ptr",
+   "kind": "disc",
+   "status": "done",
+   "port": "every model at hand; its 'not resident' is models_keep's note"
+  },
+  "0x80040830": {
+   "name": "sub_80040830",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x800409c8": {
+   "name": "models_keep",
+   "kind": "disc",
+   "status": "partial",
+   "port": "Godot keeps every model at hand (the glTF)",
+   "missing": "a level model the game has not read yet, or has let go, is not drawn (model_ptr's answer); the port's always are"
+  },
+  "0x8004290c": {
+   "name": "sub_8004290c",
+   "kind": "drawing",
+   "status": "none",
+   "port": "nothing",
+   "missing": "the thing the menus turn (sub_80025be8) is not drawn in the port"
+  },
+  "0x80042b70": {
+   "name": "sub_80042b70",
+   "kind": "disc",
+   "status": "done",
+   "port": "tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd)"
+  },
+  "0x80042ba8": {
+   "name": "sub_80042ba8",
+   "kind": "disc",
+   "status": "done",
+   "port": "tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd)"
+  },
+  "0x80042c64": {
+   "name": "model_install",
+   "kind": "disc",
+   "status": "done",
+   "port": "tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd)"
+  },
+  "0x80043828": {
+   "name": "sub_80043828",
+   "kind": "drawing",
+   "status": "done",
+   "port": "part of sub_80035394's set-up of the display"
+  },
+  "0x80043894": {
+   "name": "free_object_resource",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x800438e0": {
+   "name": "sub_800438e0",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80043940": {
+   "name": "resource_sweep",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80043b38": {
+   "name": "sub_80043b38",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's textures: the pages tools/rtim.py takes off the disc"
+  },
+  "0x80061364": {
+   "name": "sub_80061364",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's"
+  },
+  "0x8006182c": {
+   "name": "sub_8006182c",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80061878": {
+   "name": "sub_80061878",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's"
+  },
+  "0x80061894": {
+   "name": "sub_80061894",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's"
+  },
+  "0x80061c64": {
+   "name": "sub_80061c64",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80061d78": {
+   "name": "sub_80061d78",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80061db8": {
+   "name": "sub_80061db8",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80061dd0": {
+   "name": "sub_80061dd0",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80061de8": {
+   "name": "sub_80061de8",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80061e00": {
+   "name": "sub_80061e00",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80062084": {
+   "name": "sub_80062084",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80062220": {
+   "name": "sub_80062220",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80062264": {
+   "name": "sub_80062264",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80062284": {
+   "name": "sub_80062284",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80062304": {
+   "name": "sub_80062304",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  }
+ },
+ "open": {
+  "0x80012494": {
+   "name": "load_opening_data",
+   "kind": "disc",
+   "status": "done",
+   "port": "opening.gd's pictures and movies, which tools/ take off the disc"
+  },
+  "0x800133c8": {
+   "name": "frame_begin",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's frame"
+  },
+  "0x80013418": {
+   "name": "frame_end",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's frame"
+  },
+  "0x80013464": {
+   "name": "cd_read_file",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once"
+  },
+  "0x800135bc": {
+   "name": "sub_800135bc",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's textures"
+  },
+  "0x800136c8": {
+   "name": "entry_point",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot starts the port (boot.gd)"
+  },
+  "0x80013fc8": {
+   "name": "sub_80013fc8",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once"
+  },
+  "0x80014014": {
+   "name": "card_init",
+   "kind": "card",
+   "status": "done",
+   "port": "card.gd reads the emulator's card files; there is no card to start or stop"
+  },
+  "0x80014124": {
+   "name": "card_start",
+   "kind": "card",
+   "status": "done",
+   "port": "card.gd reads the emulator's card files; there is no card to start or stop"
+  },
+  "0x8001414c": {
+   "name": "card_stop",
+   "kind": "card",
+   "status": "done",
+   "port": "card.gd reads the emulator's card files; there is no card to start or stop"
+  },
+  "0x80014790": {
+   "name": "heap_init",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x800147d0": {
+   "name": "malloc",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80014b00": {
+   "name": "sub_80014b00",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014b10": {
+   "name": "sub_80014b10",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014b20": {
+   "name": "sub_80014b20",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014b30": {
+   "name": "sub_80014b30",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014b40": {
+   "name": "sub_80014b40",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014b50": {
+   "name": "sub_80014b50",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014b60": {
+   "name": "sub_80014b60",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014b80": {
+   "name": "sub_80014b80",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014b90": {
+   "name": "sub_80014b90",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014bc0": {
+   "name": "sub_80014bc0",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014bd0": {
+   "name": "sub_80014bd0",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014be0": {
+   "name": "sub_80014be0",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014bf0": {
+   "name": "sub_80014bf0",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x80014c00": {
+   "name": "sub_80014c00",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd)"
+  }
+ },
+ "end": {
+  "0x80011c60": {
+   "name": "sub_80011c60",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's frame"
+  },
+  "0x80011cb0": {
+   "name": "sub_80011cb0",
+   "kind": "drawing",
+   "status": "done",
+   "port": "Godot's frame"
+  },
+  "0x800123c0": {
+   "name": "sub_800123c0",
+   "kind": "disc",
+   "status": "done",
+   "port": "Godot reads the files the tools took off the disc, at once"
+  },
+  "0x800126a8": {
+   "name": "heap_init",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+  },
+  "0x80012a48": {
+   "name": "sub_80012a48",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd)"
+  },
+  "0x80012aac": {
+   "name": "sub_80012aac",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd)"
+  }
+ },
+ "boot": {
+  "0x80010120": {
+   "name": "entry_point",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot starts the port (boot.gd)"
+  },
+  "0x800101dc": {
+   "name": "EnterCriticalSection",
+   "kind": "console",
+   "status": "done",
+   "port": "the BIOS's critical section: the port has no interrupts"
+  },
+  "0x800101ec": {
+   "name": "SetMem",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x800101fc": {
+   "name": "CdInit",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x8001020c": {
+   "name": "InitHeap",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x8001021c": {
+   "name": "Load",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x8001022c": {
+   "name": "Exec",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  },
+  "0x8001023c": {
+   "name": "CdRemove",
+   "kind": "console",
+   "status": "done",
+   "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
+  }
+ }
+}

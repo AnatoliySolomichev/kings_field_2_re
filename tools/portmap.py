@@ -5,8 +5,10 @@
     python3 tools/portmap.py --check            every rule below; exit 1 if not
     python3 tools/portmap.py --doc              regenerate PORT.md, and record the
                                                 progress (data/progress.json)
-    python3 tools/portmap.py --progress         how much of the game the port has,
-                                                and what changed since the record
+    python3 tools/portmap.py --progress         how much of the game's logic the
+                                                port has, the engine apart (data/
+                                                engine.json), and what changed
+                                                since the record
     python3 tools/portmap.py --next             what to port next, and why that
     python3 tools/portmap.py game:0x8002ed60    the game's side: what the port
                                                 does with that routine, and every
@@ -102,6 +104,12 @@ PROGRESS = os.path.join(ROOT, "data", "progress.json")
 # one at half is a convention -- its note says what is missing, not how much --
 # and a guessed one not at all.
 WEIGHT = {"verified": 1.0, "transcribed": 1.0, "partial": 0.5}
+# The engine (data/engine.json): the routines whose whole job is a mechanism
+# of the console's the port has Godot for, each with what does its job in the
+# port and how fully -- unreached when nothing in the game calls it.
+ENGINE = os.path.join(ROOT, "data", "engine.json")
+ENGINE_KINDS = ("drawing", "disc", "sound", "card", "movie", "console")
+ENGINE_WEIGHT = {"done": 1.0, "unreached": 1.0, "partial": 0.5, "none": 0.0}
 
 MARK = re.compile(
     r"@orig\s+(?P<exe>\w+):(?P<addr>0x[0-9a-fA-F]+)"
@@ -412,7 +420,7 @@ def problems(fs=None):
 
 
 def check(out=sys.stdout):
-    bad = problems()
+    bad = problems() + engine_problems()
     for b in bad:
         print(b, file=out)
     for line in progress_lines():
@@ -749,12 +757,17 @@ def document(path=None):
         p()
         p("## How much of the game the port has")
         p()
-        p("The score: each executable's own code -- everything below the first")
-        p("routine the Sony library's own messages name (`tools/psyq.py`), since")
-        p("the game's objects are linked first -- and of it the routines whose")
+        p("Each executable's own code -- everything below the first routine the")
+        p("Sony library's own messages name (`tools/psyq.py`), since the game's")
+        p("objects are linked first -- in two parts. **The engine** is every")
+        p("routine whose whole job is a mechanism of the console's the port has")
+        p("Godot for (`data/engine.json`, below): its share is of what Godot or the")
+        p("tools do in its place, done whole, partial at half. **The logic** is the")
+        p("rest -- what the game decides -- and its share is of the routines whose")
         p("start a marker claims: verified and transcribed whole, **partial at")
-        p("half** (a convention; the note says what is missing, not how much).")
-        p("In instructions:")
+        p("half** (a convention; the note says what is missing, not how much). The")
+        p("last column is the whole own code by the markers alone, as first")
+        p("counted. In instructions:")
         p()
         prog = progress()
         progress_table(prog, fh)
@@ -762,8 +775,28 @@ def document(path=None):
         hist = (recorded() or {}).get("history", [])
         if hist:
             p("Its history (`data/progress.json`, a line whenever it moves): "
-              + ", ".join(f"{h['date']} {h['all']}%" for h in hist[-12:]) + ".")
+              + ", ".join(f"{h['date']} {h['all']}%"
+                          + (f" (logic {h['logic']}%)" if "logic" in h else "")
+                          for h in hist[-12:]) + ".")
             p()
+        p("## The engine, routine by routine")
+        p()
+        p("`data/engine.json`: what in the port does each one's job, and what of")
+        p("it shows that the port lacks. `--check` holds it to the symbol tables")
+        p("and to the markers -- a routine is the logic's or the engine's.")
+        p()
+        p("| routine | instructions | kind | status | in the port | missing |")
+        p("| --- | --- | --- | --- | --- | --- |")
+        for nick, ent in engine().items():
+            db = database(nick)
+            if db is None:
+                continue
+            size = {f["start"]: f["insns"] for f in db["functions"].values()}
+            for a, v in sorted(ent.items()):
+                p(f"| `{nick}:{a:#010x}` {v.get('name')} | {size.get(a, '?')} | "
+                  f"{v.get('kind')} | {v.get('status')} | {v.get('port', '')} | "
+                  f"{v.get('missing', '')} |")
+        p()
         p("## Every function, file by file")
         p()
         for f in fs:
@@ -827,6 +860,58 @@ def document(path=None):
 
 # --- the progress -----------------------------------------------------------
 
+def engine():
+    """data/engine.json as {nick: {address: entry}}: the routines whose whole
+    job is a mechanism of the console's -- the picture, the disc, the sound
+    chip's uploads, the card, the movie decoder, the heap, the BIOS -- which the
+    port has Godot for. Each says what in the port does its job (`port`), how
+    fully (`status`) and, short of done, what of it shows that the port lacks
+    (`missing`). Everything else of an executable's own code is its logic."""
+    try:
+        with open(ENGINE) as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return {nick: {int(k, 16): v for k, v in d.get(nick, {}).items()} for nick in EXES}
+
+
+def engine_problems(marked=None):
+    """What makes data/engine.json disagree with the symbol tables or the
+    markers, one line each: an address that starts no routine, a name not the
+    table's, a kind or a status not one of the set, no `port`, no `missing`
+    short of done, and a routine a marker claims at its start too -- a routine
+    is the logic's or the engine's."""
+    if marked is None:
+        _rows, marked = coverage()
+    bad = []
+    for nick, ent in engine().items():
+        db = database(nick)
+        if db is None:
+            continue
+        starts = {f["start"] for f in db["functions"].values()}
+        for a, v in sorted(ent.items()):
+            at = f"data/engine.json: {nick}:{a:#010x} {v.get('name')}"
+            if a not in starts:
+                bad.append(f"{at} is not the start of a routine the walk reached")
+                continue
+            want = canonical(nick, a)
+            if v.get("name") != want:
+                bad.append(f"{at}: the routine is {want}")
+            if v.get("kind") not in ENGINE_KINDS:
+                bad.append(f"{at}: kind {v.get('kind')} is not one of " + ", ".join(ENGINE_KINDS))
+            if v.get("status") not in ENGINE_WEIGHT:
+                bad.append(f"{at}: status {v.get('status')} is not one of "
+                           + ", ".join(ENGINE_WEIGHT))
+            if not v.get("port"):
+                bad.append(f"{at} says nothing of what does its job in the port")
+            if v.get("status") in ("partial", "none") and not v.get("missing"):
+                bad.append(f"{at} is {v.get('status')}: say what of its job the port lacks")
+            for m in marked.get(nick, {}).get(a, []):
+                bad.append(f"{at} is claimed by {m['file']}:{m['line']} too -- a routine "
+                           "is the logic's or the engine's: take it out of one")
+    return bad
+
+
 def library_start(nick):
     """Where the Sony library begins in an executable: the lowest routine
     tools/psyq.py names by the library's own messages. The game's objects
@@ -850,8 +935,10 @@ def progress():
     `verified`, `transcribed`, `partial`, `library` (instructions) and
     `percent` (to a tenth)."""
     _rows, marked = coverage()
+    eng = engine()
     rank = ("verified", "transcribed", "partial", "guessed")
-    keys = ("own", "verified", "transcribed", "partial", "library")
+    keys = ("own", "verified", "transcribed", "partial", "library", "logic", "logic_done",
+            "engine", "engine_done")
     out = {}
     tot = dict.fromkeys(keys, 0)
     for nick in EXES:
@@ -861,6 +948,7 @@ def progress():
         lib = library_start(nick)
         r = dict.fromkeys(keys, 0)
         done = marked.get(nick, {})
+        e = eng.get(nick, {})
         for f in db["functions"].values():
             if lib is not None and f["start"] >= lib:
                 r["library"] += f["insns"]
@@ -870,6 +958,12 @@ def progress():
             st = next((k for k in rank if k in sts), None)
             if st in WEIGHT:
                 r[st] += f["insns"]
+            if f["start"] in e:
+                r["engine"] += f["insns"]
+                r["engine_done"] += ENGINE_WEIGHT.get(e[f["start"]].get("status"), 0) * f["insns"]
+            else:
+                r["logic"] += f["insns"]
+                r["logic_done"] += WEIGHT.get(st, 0) * f["insns"]
         out[nick] = r
         for k in keys:
             tot[k] += r[k]
@@ -877,6 +971,8 @@ def progress():
     for r in out.values():
         r["percent"] = round(100 * sum(r[k] * w for k, w in WEIGHT.items())
                              / max(r["own"], 1), 1)
+        r["logic_percent"] = round(100 * r["logic_done"] / max(r["logic"], 1), 1)
+        r["engine_percent"] = round(100 * r["engine_done"] / max(r["engine"], 1), 1)
     return out
 
 
@@ -889,44 +985,66 @@ def recorded():
         return None
 
 
+def figures(p):
+    """The figures the record keeps: each executable's share of its own code as
+    first counted (`all`, `boot`, ...) and, apart, of the game's logic
+    (`logic`, `logic_game`, ...) and of the engine (`engine`)."""
+    out = {k: v["percent"] for k, v in p.items()}
+    out["logic"] = p["all"]["logic_percent"]
+    out["engine"] = p["all"]["engine_percent"]
+    for k, v in p.items():
+        if k != "all":
+            out[f"logic_{k}"] = v["logic_percent"]
+    return out
+
+
 def progress_lines(p=None, rec=None):
-    """The progress in a line, and -- when it differs from the record -- what
-    changed since, executable by executable."""
+    """The progress in a line -- the game's logic first, then the engine,
+    then all of the own code as it was first counted -- and, when it differs
+    from the record, what changed since."""
     p = p or progress()
     rec = recorded() if rec is None else rec
-    per = ", ".join(f"{k} {v['percent']}%" for k, v in p.items() if k != "all")
-    lines = [f"progress: {p['all']['percent']}% of the game's own code has a copy in the "
-             f"port ({per}; partial routines at half, the Sony library left out)"]
+    a = p["all"]
+    per = ", ".join(f"{k} {v['logic_percent']}%" for k, v in p.items() if k != "all")
+    lines = [f"progress: the game's logic {a['logic_percent']}% has a copy in the port "
+             f"({per}); the engine, what Godot does instead, {a['engine_percent']}% "
+             f"of its {a['engine']} instructions; all the own code as first counted "
+             f"{a['percent']}% (partial at half, the Sony library left out)"]
     last = (rec or {}).get("now")
     if last is None:
         lines.append("  no progress recorded yet: python3 tools/portmap.py --doc records it")
         return lines
-    moved = [k for k, v in p.items() if last.get(k) != v["percent"]]
+    now = figures(p)
+    order = ["logic", "engine", "all"] + [k for k in now if k not in ("logic", "engine", "all")]
+    moved = [k for k in order if last.get(k) != now[k]]
     if moved:
         lines.append(f"  progress changed since the record of {rec.get('date', '?')}: "
-                     + ", ".join(f"{'all' if k == 'all' else k} {last.get(k)}% -> "
-                                 f"{p[k]['percent']}%" for k in ["all"] + [k for k in moved
-                                                                          if k != "all"]))
+                     + ", ".join(f"{k} " + (f"{last[k]}% -> " if k in last else "(new) ")
+                                 + f"{now[k]}%" for k in moved))
     return lines
 
 
 def record_progress(p=None):
-    """Write the progress to data/progress.json -- the figure now and, when it
-    moved, one more line of its history (the date and each percentage)."""
+    """Write the progress to data/progress.json -- the figures now and, when
+    they moved, one more line of their history (the date and each figure)."""
     import datetime
     p = p or progress()
     rec = recorded() or {"history": []}
-    now = {k: v["percent"] for k, v in p.items()}
+    now = figures(p)
     changed = rec.get("now") != now
     if changed:
         rec["date"] = datetime.date.today().isoformat()
         rec["history"] = rec.get("history", []) + [dict(date=rec["date"], **now)]
-    rec["_note"] = ("tools/portmap.py --doc: the share of each executable's own code "
-                    "(below the Sony library) with a copy in the port, partial routines "
-                    "at half; `history` gains a line whenever it moves")
+    rec["_note"] = ("tools/portmap.py --doc: of each executable's own code (below the Sony "
+                    "library), the share with a copy in the port -- `logic` the game's own "
+                    "decisions, by the markers in godot/, partial at half; `engine` what "
+                    "Godot does instead, by data/engine.json; `all` and each executable's "
+                    "name the whole own code by the markers alone, as first counted; "
+                    "`history` gains a line whenever a figure moves")
     rec["now"] = now
     rec["instructions"] = {k: {kk: v[kk] for kk in ("own", "verified", "transcribed",
-                                                     "partial", "library")}
+                                                     "partial", "library", "logic",
+                                                     "logic_done", "engine", "engine_done")}
                            for k, v in p.items()}
     with open(PROGRESS, "w") as fh:
         json.dump(rec, fh, indent=1, sort_keys=True)
@@ -936,13 +1054,13 @@ def record_progress(p=None):
 
 def progress_table(p, out):
     """The progress, a row an executable."""
-    print("| executable | own code | verified | transcribed | partial | done | "
-          "the library |", file=out)
-    print("| --- | --- | --- | --- | --- | --- | --- |", file=out)
+    print("| executable | own code | the logic | of it done | the engine | of it done | "
+          "all, as first counted | the library |", file=out)
+    print("| --- | --- | --- | --- | --- | --- | --- | --- |", file=out)
     for k, r in p.items():
-        print(f"| {'**all**' if k == 'all' else k} | {r['own']} | {r['verified']} | "
-              f"{r['transcribed']} | {r['partial']} | **{r['percent']}%** | {r['library']} |",
-              file=out)
+        print(f"| {'**all**' if k == 'all' else k} | {r['own']} | {r['logic']} | "
+              f"**{r['logic_percent']}%** | {r['engine']} | {r['engine_percent']}% | "
+              f"{r['percent']}% | {r['library']} |", file=out)
 
 
 def summary(out=sys.stdout):
@@ -965,7 +1083,7 @@ def summary(out=sys.stdout):
               f"instructions ({pct}%)", file=out)
     for line in progress_lines():
         print(line, file=out)
-    bad = problems(fs)
+    bad = problems(fs) + engine_problems()
     for b in bad:
         print(b, file=out)
     print("every function placed, every marker resolves, every address has its "

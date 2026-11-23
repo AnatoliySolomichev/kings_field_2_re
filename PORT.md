@@ -61,22 +61,187 @@ floor, not a score.
 
 ## How much of the game the port has
 
-The score: each executable's own code -- everything below the first
-routine the Sony library's own messages name (`tools/psyq.py`), since
-the game's objects are linked first -- and of it the routines whose
+Each executable's own code -- everything below the first routine the
+Sony library's own messages name (`tools/psyq.py`), since the game's
+objects are linked first -- in two parts. **The engine** is every
+routine whose whole job is a mechanism of the console's the port has
+Godot for (`data/engine.json`, below): its share is of what Godot or the
+tools do in its place, done whole, partial at half. **The logic** is the
+rest -- what the game decides -- and its share is of the routines whose
 start a marker claims: verified and transcribed whole, **partial at
-half** (a convention; the note says what is missing, not how much).
-In instructions:
+half** (a convention; the note says what is missing, not how much). The
+last column is the whole own code by the markers alone, as first
+counted. In instructions:
 
-| executable | own code | verified | transcribed | partial | done | the library |
-| --- | --- | --- | --- | --- | --- | --- |
-| boot | 115 | 0 | 50 | 0 | **43.5%** | 0 |
-| open | 2736 | 0 | 948 | 659 | **46.7%** | 17266 |
-| game | 77815 | 26778 | 7876 | 20553 | **57.7%** | 19807 |
-| end | 680 | 70 | 0 | 303 | **32.6%** | 9286 |
-| **all** | 81346 | 26848 | 8874 | 21515 | **57.1%** | 46359 |
+| executable | own code | the logic | of it done | the engine | of it done | all, as first counted | the library |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
+| open | 2736 | 2255 | **56.7%** | 481 | 100.0% | 46.7% | 17266 |
+| game | 77815 | 66426 | **67.6%** | 11389 | 70.5% | 57.7% | 19807 |
+| end | 680 | 572 | **38.7%** | 108 | 100.0% | 32.6% | 9286 |
+| **all** | 81346 | 69305 | **67.1%** | 12041 | 72.1% | 57.1% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-11-08 49.8%, 2026-11-15 50.3%, 2026-11-15 50.4%, 2026-11-15 50.7%, 2026-11-15 55.2%, 2026-11-15 55.4%, 2026-11-15 55.5%, 2026-11-15 55.8%, 2026-11-15 56.7%, 2026-11-16 56.9%, 2026-11-16 57.0%, 2026-11-23 57.1%.
+Its history (`data/progress.json`, a line whenever it moves): 2026-11-15 50.3%, 2026-11-15 50.4%, 2026-11-15 50.7%, 2026-11-15 55.2%, 2026-11-15 55.4%, 2026-11-15 55.5%, 2026-11-15 55.8%, 2026-11-15 56.7%, 2026-11-16 56.9%, 2026-11-16 57.0%, 2026-11-23 57.1%, 2026-11-23 57.1% (logic 67.1%).
+
+## The engine, routine by routine
+
+`data/engine.json`: what in the port does each one's job, and what of
+it shows that the port lacks. `--check` holds it to the symbol tables
+and to the markers -- a routine is the logic's or the engine's.
+
+| routine | instructions | kind | status | in the port | missing |
+| --- | --- | --- | --- | --- | --- |
+| `boot:0x80010120` entry_point | 43 | console | done | Godot starts the port (boot.gd) |  |
+| `boot:0x800101dc` EnterCriticalSection | 2 | console | done | the BIOS's critical section: the port has no interrupts |  |
+| `boot:0x800101ec` SetMem | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `boot:0x800101fc` CdInit | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `boot:0x8001020c` InitHeap | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `boot:0x8001021c` Load | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `boot:0x8001022c` Exec | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `boot:0x8001023c` CdRemove | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80012494` load_opening_data | 27 | disc | done | opening.gd's pictures and movies, which tools/ take off the disc |  |
+| `open:0x800133c8` frame_begin | 20 | drawing | done | Godot's frame |  |
+| `open:0x80013418` frame_end | 19 | drawing | done | Godot's frame |  |
+| `open:0x80013464` cd_read_file | 86 | disc | done | Godot reads the files the tools took off the disc, at once |  |
+| `open:0x800135bc` sub_800135bc | 28 | drawing | done | Godot's textures |  |
+| `open:0x800136c8` entry_point | 4 | console | done | Godot starts the port (boot.gd) |  |
+| `open:0x80013fc8` sub_80013fc8 | 19 | disc | done | Godot reads the files the tools took off the disc, at once |  |
+| `open:0x80014014` card_init | 48 | card | done | card.gd reads the emulator's card files; there is no card to start or stop |  |
+| `open:0x80014124` card_start | 10 | card | done | card.gd reads the emulator's card files; there is no card to start or stop |  |
+| `open:0x8001414c` card_stop | 10 | card | done | card.gd reads the emulator's card files; there is no card to start or stop |  |
+| `open:0x80014790` heap_init | 16 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `open:0x800147d0` malloc | 141 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `open:0x80014b00` sub_80014b00 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014b10` sub_80014b10 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014b20` sub_80014b20 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014b30` sub_80014b30 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014b40` sub_80014b40 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014b50` sub_80014b50 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014b60` sub_80014b60 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014b80` sub_80014b80 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014b90` sub_80014b90 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014bc0` sub_80014bc0 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014bd0` sub_80014bd0 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014be0` sub_80014be0 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014bf0` sub_80014bf0 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014c00` sub_80014c00 | 14 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd) |  |
+| `game:0x800144f8` entry_point | 39 | console | done | Godot starts the port (boot.gd) |  |
+| `game:0x80014508` entry_point+0x10 | 61 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x800147e4` entry_point+0x2ec | 141 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80014a18` heap_free | 5 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80015064` sub_80015064 | 14 | console | done | game_main's way out: the port's quit |  |
+| `game:0x80015a48` res_upload_spu | 85 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80015ce0` vab_load | 142 | sound | partial | audio.gd pool_load reads the pair into its chunk | at once: the game's read takes frames, the chunk on its way not to be taken (BACKLOG 12) |
+| `game:0x80018c54` vram_stream_ready | 3 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80018c60` vram_stream | 13 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80018c94` sub_80018c94 | 15 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80018cd0` res_upload_vram | 163 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80018f5c` block_copy | 12 | console | done | the port's own arrays |  |
+| `game:0x80018f8c` sub_80018f8c | 12 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80018fbc` block_zero | 9 | console | done | the port's own arrays |  |
+| `game:0x80019004` sub_80019004 | 33 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80019088` sub_80019088 | 8 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x800190a8` sub_800190a8 | 84 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x800191f8` sub_800191f8 | 39 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80019294` sub_80019294 | 58 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x8001939c` sub_8001939c | 46 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80019454` sub_80019454 | 8 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x800194b0` sub_800194b0 | 16 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x800194f0` sub_800194f0 | 10 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80019518` free_resource | 8 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80019538` res_upload_wait | 14 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x8001967c` sub_8001967c | 27 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x800198d8` sub_800198d8 | 8 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x800198f8` sub_800198f8 | 15 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019934` sub_80019934 | 33 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x800199b8` sub_800199b8 | 47 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019a74` sub_80019a74 | 16 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019ab4` res_wait | 26 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019b1c` request_wait | 19 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019b68` file_checksum | 21 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019bbc` res_queue | 66 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019cc4` read_entry_a | 33 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019d48` read_archive_entry | 20 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019df0` sub_80019df0 | 22 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019e48` queue_vram_stream | 51 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019f14` entry_extent | 17 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019f60` sub_80019f60 | 87 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x8001a118` sub_8001a118 | 15 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x8001a154` read_entry_b | 37 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x8001a34c` archive_open | 59 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x8001a438` timers_init | 98 | console | done | Godot's clock: the port runs at the game's 15 frames a second (frame_limit's marker) |  |
+| `game:0x8001a5c0` sub_8001a5c0 | 27 | console | done | part of the way out of game_main: the port's quit |  |
+| `game:0x8001dbc4` text_fetch_page | 67 | disc | done | document.gd shows the page tools/readables.py takes off STALK.T (load_entry's marker) |  |
+| `game:0x8001dcd0` text_draw_page | 49 | drawing | done | document.gd draws the page's text itself (load_entry's marker) |  |
+| `game:0x80026fe4` frame_begin | 69 | drawing | done | Godot's frame: its own buffers, and no ordering table to clear or to send |  |
+| `game:0x800270f8` frame_end | 40 | drawing | done | Godot's frame: its own buffers, and no ordering table to clear or to send |  |
+| `game:0x80027198` sub_80027198 | 94 | drawing | done | the buffers a menu draws into over the world's last frame: the port's menus draw over the world, which Godot keeps drawn |  |
+| `game:0x80027414` ui_prim_begin | 32 | drawing | done | menu.gd draws the quad or the sprite on Godot's canvas, held primitive for primitive to the menus' snapshots |  |
+| `game:0x80027530` ui_prim_add | 12 | drawing | done | menu.gd draws the quad or the sprite on Godot's canvas, held primitive for primitive to the menus' snapshots |  |
+| `game:0x80027560` ui_sprite_begin | 32 | drawing | done | menu.gd draws the quad or the sprite on Godot's canvas, held primitive for primitive to the menus' snapshots |  |
+| `game:0x800275e0` sub_800275e0 | 12 | drawing | done | menu.gd draws the quad or the sprite on Godot's canvas, held primitive for primitive to the menus' snapshots |  |
+| `game:0x80027ac0` menu_model_load | 39 | disc | none | nothing | the thing the menus turn (sub_80025be8) is not drawn in the port |
+| `game:0x80027b5c` sub_80027b5c | 22 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80027bb4` sub_80027bb4 | 54 | disc | none | nothing | the thing the menus turn (sub_80025be8) is not drawn in the port |
+| `game:0x80027c8c` sub_80027c8c | 63 | disc | none | nothing | the thing the menus turn (sub_80025be8) is not drawn in the port |
+| `game:0x80027d88` read_entry_c | 54 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80028034` sub_80028034 | 23 | card | partial | card.gd reads the saves off the emulator's card files | writing a save back to the card |
+| `game:0x80028090` sub_80028090 | 17 | card | partial | card.gd reads the saves off the emulator's card files | writing a save back to the card |
+| `game:0x800281c4` sub_800281c4 | 117 | card | partial | card.gd reads the saves off the emulator's card files | writing a save back to the card |
+| `game:0x800350c0` sub_800350c0 | 15 | drawing | done | texture_scroll_add's, the same |  |
+| `game:0x800350fc` texture_scroll_add | 64 | drawing | done | scroll.gd's shader samples the water's page as the scroll leaves it -- the square game_main registers (its file's notes) |  |
+| `game:0x80035394` sub_80035394 | 167 | drawing | done | Godot's display: the screen's size and the GTE's offsets are the port's camera |  |
+| `game:0x80035630` frame_begin_3d | 52 | drawing | done | Godot's frame: its own buffers, and no ordering table to clear or to send |  |
+| `game:0x80035700` frame_end_3d | 58 | drawing | done | Godot's frame: its own buffers, and no ordering table to clear or to send |  |
+| `game:0x8003591c` sub_8003591c | 17 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
+| `game:0x80035954` tmd_prim_walk | 192 | drawing | done | tools/tmd.py reads each model as this leaves it -- the texture words times eight (0x80035ab4) |  |
+| `game:0x80035c44` sub_80035c44 | 16 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
+| `game:0x800366a8` model_prims_flag40 | 1361 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit in scroll.gd's shader as the GTE's NCDS lights them (light.gd) | NCLIP's culling -- the port draws both sides (BACKLOG 4c) -- and this walker's own doubled primitives: a near model is drawn as the plain one (BACKLOG 12) |
+| `game:0x80037bec` model_prims_semi | 790 | drawing | partial | scroll.gd's semi-transparent twin of a material, at the page's rate (light.gd semi_rate) | the few texels without STP stay solid on the console and blend in the port (BACKLOG 12); NCLIP's culling |
+| `game:0x80038844` model_prims_lit | 761 | drawing | unreached | nothing: draw_model_lit's own walker |  |
+| `game:0x80039428` sub_80039428 | 586 | drawing | partial | Godot draws the dome sky.gd keeps on the eye (draw_model_at_eye's marker) | the colours NCCS gives the dome, not checked against the game |
+| `game:0x80039d50` tile_prims | 877 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader | the depth cue per face; NCLIP's culling, if the tiles have it (BACKLOG 4c) |
+| `game:0x8003ab04` draw_tmd_object | 1024 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader | the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd); NCLIP's culling, if the tiles have it (BACKLOG 4c) |
+| `game:0x8003bb04` draw_tile | 204 | drawing | partial | tools/level3d.py builds each cell's model: the object cell +5 names in the level's RTMD, turned by +7 & 3, lit by the class at +9 | the near and the far way by the view's byte 4 (draw_tmd_object or tile_prims): the port draws every tile one way |
+| `game:0x8003be50` draw_cell_walk | 96 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds for the level | the view's choice of cells, as draw_terrain's |
+| `game:0x8003bfd0` draw_terrain | 227 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds for the level; a cell drawn while its tile is under 0xf0 is doors.gd's (its stretch at +0x1e8) | the view's choice of cells (view_table): the port draws every cell of the terrain |
+| `game:0x8003c868` sub_8003c868 | 64 | drawing | done | cutscene.gd shows the loading screen as a picture (load_data_screen's marker) |  |
+| `game:0x8003ccfc` prim_ft4_rect | 114 | drawing | done | game.gd draws the screen fade's quad (screen_fade_draw's marker); the plane overlays that also call it are their own gap, in the logic |  |
+| `game:0x8003daec` screen_capture | 281 | drawing | none | nothing | the frame kept around level 7's teleports: opcode 0xe8's two calls, which teleports.gd records and nothing acts on |
+| `game:0x8003f304` draw_model_lit | 874 | drawing | unreached | nothing: no type in the table has +3 & 8, so render_walk never calls it; its light is tools/lighting.py object_light, which --objects holds to it with the bit set |  |
+| `game:0x800405e8` model_ptr | 28 | disc | done | every model at hand; its 'not resident' is models_keep's note |  |
+| `game:0x80040830` sub_80040830 | 40 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x800409c8` models_keep | 71 | disc | partial | Godot keeps every model at hand (the glTF) | a level model the game has not read yet, or has let go, is not drawn (model_ptr's answer); the port's always are |
+| `game:0x8004290c` sub_8004290c | 153 | drawing | none | nothing | the thing the menus turn (sub_80025be8) is not drawn in the port |
+| `game:0x80042b70` sub_80042b70 | 14 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
+| `game:0x80042ba8` sub_80042ba8 | 47 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
+| `game:0x80042c64` model_install | 18 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
+| `game:0x80043828` sub_80043828 | 12 | drawing | done | part of sub_80035394's set-up of the display |  |
+| `game:0x80043894` free_object_resource | 19 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x800438e0` sub_800438e0 | 24 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80043940` resource_sweep | 28 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80043b38` sub_80043b38 | 32 | drawing | done | Godot's textures: the pages tools/rtim.py takes off the disc |  |
+| `game:0x80061364` sub_80061364 | 92 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's |  |
+| `game:0x8006182c` sub_8006182c | 19 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80061878` sub_80061878 | 7 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's |  |
+| `game:0x80061894` sub_80061894 | 33 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's |  |
+| `game:0x80061c64` sub_80061c64 | 27 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80061d78` sub_80061d78 | 8 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80061db8` sub_80061db8 | 6 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80061dd0` sub_80061dd0 | 6 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80061de8` sub_80061de8 | 6 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80061e00` sub_80061e00 | 82 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80062084` sub_80062084 | 85 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80062220` sub_80062220 | 9 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80062264` sub_80062264 | 8 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80062284` sub_80062284 | 32 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80062304` sub_80062304 | 65 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `end:0x80011c60` sub_80011c60 | 20 | drawing | done | Godot's frame |  |
+| `end:0x80011cb0` sub_80011cb0 | 19 | drawing | done | Godot's frame |  |
+| `end:0x800123c0` sub_800123c0 | 19 | disc | done | Godot reads the files the tools took off the disc, at once |  |
+| `end:0x800126a8` heap_init | 16 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `end:0x80012a48` sub_80012a48 | 14 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd) |  |
+| `end:0x80012aac` sub_80012aac | 20 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd) |  |
 
 ## Every function, file by file
 

@@ -2073,14 +2073,21 @@ python3 tools/portmap.py --progress         how much of the game the port has, b
 ```
 
 Every form that reports (the summary, `--check`, `--doc`, `--progress`) ends
-with the `progress:` line: of each executable's own code -- everything below
+with the `progress:` line, of each executable's own code -- everything below
 `library_start`, the lowest routine `tools/psyq.py` names by the Sony
-library's own messages -- the share in routines whose start a marker claims,
-verified and transcribed whole and partial at half. `data/progress.json` keeps
-the last figure and a line of history whenever it moves; a figure that differs
-from it is printed as `progress changed since the record of DATE: was -> now`
-until `--doc` records it. PORT.md, "How much of the game the port has", is the
-table.
+library's own messages -- in two parts: **the game's logic**, the share in
+routines whose start a marker claims, verified and transcribed whole and
+partial at half; and **the engine**, the routines `data/engine.json` lists as a
+mechanism of the console's the port has Godot for (the picture, the disc, the
+sound chip's uploads, the card, the movie decoder, the heap, the BIOS), each
+by what does its job in the port, done whole and partial at half (AGENT.md,
+"How much of the game the port has"). The last figure is the whole own code by
+the markers alone, as first counted. `--check` holds `data/engine.json` to the
+symbol tables and fails on a routine both a marker and the file claim.
+`data/progress.json` keeps the figures and a line of history whenever one
+moves; a figure that differs from it is printed as `progress changed since the
+record of DATE: was -> now` until `--doc` records it. PORT.md, "How much of the
+game the port has" and "The engine, routine by routine", are the tables.
 
 The two sides drifted apart in the obvious way: `godot/player.gd` opened with
 forty lines of prose saying it came from `player_vertical` at `0x8002ed60`,
