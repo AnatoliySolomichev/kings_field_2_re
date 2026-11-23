@@ -327,7 +327,9 @@ the running world: level 0's scene played headless     347 of 347 objects in the
 (godot/worldcheck.gd, at the end of level3d.py 0)      port's table as loot.gd
                                                        has them, walk.gd's 284 as
                                                        the table says, a chest's
-                                                       thing hidden, then drawn
+                                                       thing hidden, then drawn;
+                                                       the levels' code reading
+                                                       and writing the table
 the lighting table, against every snapshot             89 856 of 89 856 bytes
 the panel's sprite table, against every snapshot       520 of 520 fields
 the compass's records, against every snapshot          105 of 105 fields

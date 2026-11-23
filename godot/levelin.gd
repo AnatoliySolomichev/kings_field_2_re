@@ -47,20 +47,30 @@ static func F(k: int) -> int:
 	return FLAGS + k
 
 
-# @port helper -- n bytes at a, little-endian; what the caller did not fill reads 0
+# @port helper -- n bytes at a, little-endian; what the caller did not fill reads 0, and the object table's bytes are KFObjTable's when the memory says so ("objtable")
 static func rd(m: Dictionary, a: int, n := 1) -> int:
 	var mem: Dictionary = m["mem"]
+	var table: bool = m.get("objtable", false)
 	var v := 0
 	for i in n:
-		v |= int(mem.get(a + i, 0)) << (8 * i)
+		var b: int
+		if table and KFObjTable.has(a + i):
+			b = KFObjTable.rd(a + i, 1)        # the object table is the port's own, in the game's layout
+		else:
+			b = int(mem.get(a + i, 0))
+		v |= b << (8 * i)
 	return v
 
 
-# @port helper -- v into n bytes at a
+# @port helper -- v into n bytes at a, the object table's into KFObjTable when the memory says so
 static func wr(m: Dictionary, a: int, v: int, n := 1) -> void:
 	var mem: Dictionary = m["mem"]
+	var table: bool = m.get("objtable", false)
 	for i in n:
-		mem[a + i] = (v >> (8 * i)) & 0xFF
+		if table and KFObjTable.has(a + i):
+			KFObjTable.wr(a + i, 1, (v >> (8 * i)) & 0xFF)
+		else:
+			mem[a + i] = (v >> (8 * i)) & 0xFF
 
 
 # @port helper -- a story flag

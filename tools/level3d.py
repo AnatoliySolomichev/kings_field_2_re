@@ -2267,7 +2267,7 @@ def verify(out="out/godot"):
                             "--script", "res://worldcheck.gd"],
                            capture_output=True, text=True, timeout=900)
         for line in (r.stdout + r.stderr).splitlines():
-            if line.startswith(("the world:", "  first")) or "SCRIPT ERROR" in line:
+            if line.startswith(("the world:", "the levels' code", "  first")) or "SCRIPT ERROR" in line:
                 print("   " + line.strip())
         if r.returncode != 0:
             print("the running world disagrees with itself")

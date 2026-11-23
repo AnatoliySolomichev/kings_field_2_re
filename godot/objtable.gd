@@ -13,10 +13,13 @@ extends RefCounted
 # frame of the game (put_view) -- the place, the type, +0, the opcode, the
 # state, the locks and the rest use_item and the levels' code read -- and
 # what reads an object's record reads it here: walk.gd, which render_walk's
-# object loop is, by the record as it stands, not as the first frame left it.
+# object loop is, by the record as it stands, not as the first frame left it;
+# and the levels' own code, whose reads and writes of an object KFLevelIn
+# routes here (loot.gd _bytes), so that it has every byte of a record and
+# what it writes of one stays.
 #
 # The fields views() does not carry -- +2, +5, +0x10, the X and Z angles --
-# stay as the first frame left them.
+# stay as the first frame or the levels' code left them.
 #
 # @exe game
 

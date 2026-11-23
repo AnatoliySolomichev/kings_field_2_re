@@ -33,6 +33,7 @@ func _process(_dt: float) -> bool:
 	if frames < 240:
 		return false
 	var ok := _objects()
+	ok = _levels_code() and ok
 	if not ok:
 		quit(1)
 	return ok
@@ -95,3 +96,35 @@ func _objects() -> bool:
 	if first != "":
 		print("  first difference: " + first)
 	return bad == 0 and otherwise == 0 and differ == 0 and out_ok
+
+
+# The levels' code over the table: what it writes of a record the modules
+# keep nothing of (+0x10) stays in the table; what they keep (the lock,
+# +0x38) goes back into theirs and comes round again; and a read is the
+# table's byte.
+# @port check -- loot.gd's _bytes and _bytes_back over the object table
+func _levels_code() -> bool:
+	var loot = world.get_node_or_null("Loot")
+	var k := -1
+	for slot in loot.finds:
+		if loot.rows.has(slot) and int(loot.rows[slot]["type"]) != loot.GONE:
+			k = int(slot)
+			break
+	if k < 0:
+		print("the levels' code: no thing on level 0 to try it on")
+		return false
+	var w: Dictionary = loot._bytes()
+	var m: Dictionary = w["m"]
+	var at := KFLevelIn.O(k)
+	var read_ok := KFLevelIn.rd(m, at + 0x14, 4) == (KFObjTable.s32(k, 0x14) & 0xFFFFFFFF)
+	var lock := KFLevelIn.rd(m, at + 0x38)
+	KFLevelIn.wr(m, at + 0x10, 0xABC, 2)
+	KFLevelIn.wr(m, at + 0x38, (lock + 1) & 0xFF)
+	var n: int = loot._bytes_back(w)
+	loot.table_sync()
+	var kept := KFObjTable.u16(k, 0x10) == 0xABC
+	var back := int(loot.views()[k]["lock"]) == ((lock + 1) & 0xFF) and KFObjTable.u8(k, 0x38) == ((lock + 1) & 0xFF)
+	print("the levels' code over the object table: slot %d read off the table %s; +0x10 written and kept %s; the lock written, back in loot.gd and round again %s; %d bytes changed" % [
+		k, "yes" if read_ok else "NO", "yes" if kept else "NO", "yes" if back else "NO", n])
+	return read_ok and kept and back and n >= 3
+

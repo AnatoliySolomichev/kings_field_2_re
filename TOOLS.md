@@ -876,8 +876,12 @@ another -- the object table (`godot/objtable.gd`, the game's layout, which
 `objtableNN.bin` starts and `loot.gd table_sync` keeps) as `views()` has every
 object, `walk.gd`'s choice of what is drawn as the table says, the first
 frame's rule and the table's alike, and a chest's thing left out while hidden
-and drawn once it is out. Put back, the `views()` that kept a thing's first
-`+0` fails it.
+and drawn once it is out; and the levels' code over the table (`loot.gd
+_bytes` and `_bytes_back`): a record read off the table, a field the modules
+keep nothing of written and kept there, the lock written and come back
+round through `loot.gd`. Put back, the `views()` that kept a thing's first
+`+0` fails it, and so does a `_bytes()` that copies the objects into its own
+memory again.
 
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.

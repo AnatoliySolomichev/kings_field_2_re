@@ -287,8 +287,9 @@ func _come_in() -> void:
 # hold them: every one views() has, a trigger's +0x40 as it stands. Once a
 # frame of the game, which is as often as the game's own table changes.
 # @port engine -- views() into KFObjTable, until each module keeps its objects there
-func table_sync() -> void:
-	var objs := views()
+func table_sync(objs := []) -> void:
+	if objs.is_empty():
+		objs = views()
 	for k in objs.size():
 		var o = objs[k]
 		if o != null and fired.has(k):
@@ -319,8 +320,11 @@ func _level_in() -> void:
 # (KFLevelIn's {"mem", "calls"}): the story flags, the pack, the figures,
 # the HP and MP and their most, drop_count_gold, the warp's byte
 # (0x801b25ee), the player's place, view and state, what is worn, the
-# creatures' +0, +3, +9 and place and every object's view.
-# @port engine -- the port's fields as the game's bytes
+# creatures' +0, +3, +9 and place -- and every object's whole record, which
+# is the port's object table itself ("objtable": KFLevelIn reads and writes
+# it there), brought up to date from views() first; only the type rows
+# find_object reads are copied in.
+# @port engine -- the port's fields as the game's bytes, the object table as it is
 func _bytes() -> Dictionary:
 	var ch: Dictionary = player.character
 	var m := {"mem": {}, "calls": []}
@@ -361,48 +365,28 @@ func _bytes() -> Dictionary:
 			KFLevelIn.wr(m, KFLevelIn.A(k, 0x2C), int(c["px"]), 4)
 			KFLevelIn.wr(m, KFLevelIn.A(k, 0x30), int(c["py"]), 4)
 			KFLevelIn.wr(m, KFLevelIn.A(k, 0x34), int(c["pz"]), 4)
+	# the objects are the port's object table itself, brought up to date:
+	# the levels' code reads and writes every byte of a record there
 	var objs := views()
+	table_sync(objs)
+	m["objtable"] = true
 	for k in objs.size():
 		var o = objs[k]
-		if o == null:
-			KFLevelIn.wr(m, KFLevelIn.O(k, 6), 0xFF, 2)
-			continue
-		KFLevelIn.wr(m, KFLevelIn.O(k), int(o["b0"]))
-		KFLevelIn.wr(m, KFLevelIn.O(k, 4), int(o["op"]))
-		KFLevelIn.wr(m, KFLevelIn.O(k, 5), 0xFF)
-		KFLevelIn.wr(m, KFLevelIn.O(k, 6), int(o["type"]), 2)
-		KFLevelIn.wr(m, KFLevelIn.O(k, 8), int(o["state"]), 2)
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x14), int(o["x"]), 4)
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x18), int(o["y"]), 4)
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x1C), int(o["z"]), 4)
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x26), int(o["yaw"]), 2)
-		if o.has("scale"):
-			for i in 3:
-				KFLevelIn.wr(m, KFLevelIn.O(k, KFLevers.SCALE + 2 * i), int(o["scale"]), 2)
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x38), int(o["lock"]))
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x39), int(o["b39"]))
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x3A), int(o["h3a"]), 2)
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x3C), int(o["h3c"]))
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x3D), int(o["b3d"]))
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x3F), int(o["b3f"]))
-		if o.has("b1"):
-			KFLevelIn.wr(m, KFLevelIn.O(k, 1), int(o["b1"]))
-			KFLevelIn.wr(m, KFLevelIn.O(k, 0xA), int(o["ha"]), 2)
-			KFLevelIn.wr(m, KFLevelIn.O(k, 0x3E), int(o["b3e"]))
-		KFLevelIn.wr(m, KFLevelIn.O(k, 0x40), int(fired.get(k, o["b40"])))
-		# what find_object reads of the type's row and of a door's record
-		if int(o["type"]) != GONE:
+		# what find_object reads of the type's row
+		if o != null and int(o["type"]) != GONE:
 			var row: int = KFBarrels.TYPES + 24 * int(o["type"])
 			KFLevelIn.wr(m, row, int(o["cls"]))
 			KFLevelIn.wr(m, row + 6, int(o["reach"]), 2)
 			KFLevelIn.wr(m, row + 8, int(o["top"]), 2)
-			KFLevelIn.wr(m, KFLevelIn.O(k, 0xC), int(o.get("height", 0)), 2)
-	return {"m": m, "before": (m["mem"] as Dictionary).duplicate(), "objs": objs, "list": list}
+	return {"m": m, "before": (m["mem"] as Dictionary).duplicate(), "table": KFObjTable.bytes.duplicate(),
+		"objs": objs, "list": list}
 
 
 # What the levels' own code wrote, back where the port keeps it: the flags,
 # the pack, the warp's byte, the creatures' categories, floors and states
-# (actors.gd), an object's lock, state and +0x39 (_write_view), its type --
+# (actors.gd), and of every record that changed in the object table -- which
+# keeps all of it -- what the modules keep of their own: an object's lock,
+# state and +0x39 (_write_view), its type --
 # 0xff gone -- into the find rows and the things', its view byte into the
 # things', a trigger's +0x40, an object's +0x3f, an object's place (a gate
 # moved), drop_count_gold, the five skills (a shrine's), the HP and the MP
@@ -420,6 +404,11 @@ func _bytes_back(w: Dictionary) -> int:
 		if not before.has(a) or int(before[a]) != int(mem[a]):
 			changed.append(int(a))
 	var touched := {}
+	var was: PackedByteArray = w.get("table", KFObjTable.bytes)
+	for i in mini(was.size(), KFObjTable.bytes.size()):
+		if was[i] != KFObjTable.bytes[i]:
+			changed.append(KFObjTable.BASE + i)
+			touched[i / KFObjTable.STRIDE] = true
 	for a: int in changed:
 		if a >= KFLevelIn.FLAGS and a < KFLevelIn.FLAGS + KFTalk.FLAG_COUNT:
 			KFTalk.flags[a - KFLevelIn.FLAGS] = int(mem[a])
@@ -718,6 +707,7 @@ func _scene_run(pre: Callable, run_step: bool, runs: Array, clear: bool) -> void
 	var m: Dictionary = w["m"]
 	_scene_in(m)
 	w["before"] = (m["mem"] as Dictionary).duplicate()
+	w["table"] = KFObjTable.bytes.duplicate()
 	pre.call(m)
 	if run_step:
 		KFScenes.step(m, func(n: int, k: int) -> void:
@@ -832,6 +822,9 @@ func _tick() -> void:
 	for a in mem:
 		if before.has(a) and int(before[a]) != int(mem[a]):
 			kept += 1
+	var was: PackedByteArray = w["table"]
+	for i in was.size():
+		kept += int(was[i] != KFObjTable.bytes[i])
 	_bytes_back(w)
 	if kept:
 		KFInfo.note("tick: level %d's entry 1, %d bytes" % [lv, kept])
@@ -2402,7 +2395,8 @@ func views() -> Array:
 			"b40": int(f[15]) if f.size() > 15 else 0xFF,
 			"b3d": int(f[16]) if f.size() > 16 else 0xFF,
 			"b3f": int(f[17]) if f.size() > 17 else 0xFF, "clk": 0,
-			"b1": 0x80, "ha": 0, "b3e": int(f[20]) if f.size() > 20 else 0xFF}
+			"b1": KFObjTable.u8(k, 1), "ha": KFObjTable.u16(k, 0xA),
+			"b3e": int(f[20]) if f.size() > 20 else 0xFF}
 		if f.size() > 19:
 			out[k]["state"] = int(f[18])
 			out[k]["h3c"] = int(f[19])

@@ -1093,11 +1093,16 @@ each one is also in its function's marker, as `partial` and what differs:
   where the view reaches once it is out (`worldcheck.gd`), where the first
   frame's `+0` and `+3` used to decide it -- and 29 objects of level 0 with
   nodes, the chests' things and the lifts among them, were never asked of
-  the view at all. What is left: the table is kept *from* the modules'
-  own fields, not by them -- the step after is each module keeping its
-  objects in it, and `views()`, `_bytes()` and `_bytes_back` going; the
-  fields `views()` does not carry (`+2`, `+5`, `+0x10`, the X and Z angles)
-  stay the first frame's; the drops and the things the level's code makes
+  the view at all. **The levels' code reads and writes the table itself**
+  (`KFLevelIn.rd`/`wr` route its addresses there when the memory says
+  `objtable`): `_bytes()` copies no object any more, and a record's every
+  byte is the levels' code's to read -- `+2`, `+5`, `+0x10`, the angles,
+  which it used to read as 0 -- and what it writes of one the modules keep
+  nothing of stays in the table (`worldcheck.gd`). What is left: the table
+  is still kept *from* the modules' own fields once a frame, not by them --
+  the step after is each module keeping its objects in it, and `views()`
+  and `_bytes_back`'s object half going; the fields `views()` does not
+  carry stay what the first frame or the levels' code left; the drops and the things the level's code makes
   have no node `walk.gd` finds; and the port's view is built every rendered
   frame, the game's every one of its 15.
 * **A crossing that changes only the textures reloads the level** in the
