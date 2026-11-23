@@ -8806,6 +8806,40 @@ puts back the cell's tile from its type row's **`+0xc`** -- the byte it
 tests for `0xff` -- not `+0x17`, as the classes `0x51` and `0x52` do. Level
 12's slot 273 is one: tile 125, where the model had 0.
 
+**The port's own loader** is `godot/objplace.gd`: the loader and what it
+calls -- `grid_mark`, `stamp_rect` with every bit of its mask, `stamp_table`
+with its flag, `object_set_present` with both of its branches, the levels'
+entry 8 -- over the port's table (`godot/objtable.gd`) and a grid in the
+game's layout (`godot/grid.gd`, `level_grid`'s 64 000 bytes as level_load
+copies them off the disc), with GAME.EXE's stamp tables out of
+`stamps.bin` (`0x8008288c..0x80082971`: class 0x54's two, the lifts' five).
+Read off the listing, four things the Python model never needed, because
+nothing on the disc reaches them or because they are not in the table:
+
+* **A zone that holds the player as the level comes in** (class `0xe3`,
+  `0x80045718`) writes its `+0x3a` to `zone_view_byte` (`0x801aeae9`) and
+  its `+0x3b` to `sky_on` (`0x801aeaea`), by `player_in_rect` over its cell
+  and `+0x38` by `+0x39` cells, the height not asked (`0x8000`) -- what its
+  arm in `object_interpreter` does every frame, done once before the first.
+* **A thing whose `+0x39` is 0 bobs** (class `0x40`, `0x800459e4`): opcode
+  0x10, and the height it was put at into `+0x40`, the word the bob's arm
+  swings it about. No record on the disc has it; a thing made later can.
+* **Class `0x59`** (`0x80045880`) gives `+0x10` `0x1000` besides what
+  `objload` had; no type row of any level has the class.
+* **A gate's `stamp_table` clears bit `0x80`** of both layers' `+4` in the
+  cells it stamps (the flag argument 0; the lifts pass `0xff`, which leaves
+  them).
+
+Of the 56 arms, eight belong to classes no type row has on any level --
+`0x08`, `0x0b`, `0x11`, `0x13`, `0x21`, `0x30`, `0x31`, `0x59` -- so the game
+never runs them; the port has them as the listing reads. **Checked**
+(`tools/against.py`, `load_object_placement`): every level as on the disc,
+and every level once more with its records strewn -- each class its rows
+have on one record at least, `0x57` and `0xe7` among them, which no level
+places -- the whole table, every byte of the grid, the zone's two bytes:
+**56 of 56**, the case the game's own loader run over the RAM `level_load`
+hands it (`mipsrun.level_setup`).
+
 ### What a watchpoint caught instead: the world shifts
 
 A write watchpoint on the X coordinate of object slot 0, live across a level

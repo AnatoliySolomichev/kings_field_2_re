@@ -24,9 +24,16 @@ extends RefCounted
 # The fields views() does not carry -- +2, +5, +0x10, the X and Z angles --
 # stay as the first frame or the levels' code left them.
 #
+# The port has the game's loader too (objplace.gd, held to the game's own on
+# every level), which makes this table from the level's records and stamps
+# grid.gd's grid; until opcode 9's first pass is in the port, load_level
+# reads the table objload leaves after the first frame instead
+# (BACKLOG.md §12).
+#
 # @exe game
 
 const BASE := 0x80191A5C              # object_table
+const TYPES_BASE := 0x8018FB3C        # object_type_table: its 300 rows, then the level's 32 at 0x8019175c
 const STRIDE := 0x44
 const COUNT := 396
 const SIZE := STRIDE * COUNT

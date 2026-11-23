@@ -1109,6 +1109,21 @@ each one is also in its function's marker, as `partial` and what differs:
   carry stay what the first frame or the levels' code left; the drops and the things the level's code makes
   have no node `walk.gd` finds; and the port's view is built every rendered
   frame, the game's every one of its 15.
+* **The port has the game's loader, and does not play from it yet.**
+  `godot/objplace.gd` is `load_object_placement` with what it calls
+  (`grid_mark`, `stamp_rect` and `stamp_table` whole, `object_set_present`,
+  the levels' entry 8) over the port's table and a grid in the game's
+  layout (`godot/grid.gd`), held to the game's own on every level and over
+  strewn records (`tools/against.py`, 56 of 56). But `KFObjTable.load_level`
+  still reads `objtableNN.bin`, the table `tools/objload.py` leaves after
+  the first frame, and the collision reads `collNN.json`, made from the grid
+  objload stamps. What is between them: the first pass of opcode 9 (it
+  hides the slot its `+0x3a` names and turns itself off) in the port, so
+  that the loader and the first frame make the table at the level's coming
+  in; then the collision's fields read off `KFGrid` (`cells`, `upper`,
+  `light`, `fence`, `occ` are all bytes of it), and `doors.gd`'s stamps --
+  its `_stamp`, `_stamp_table`, `stamp_rect`, which keep only what the
+  port's cells keep -- onto `KFGrid` through objplace.gd's.
 * **A crossing that changes only the textures reloads the level** in the
   port: level 12's slots 143 and 144 (§1).
 * **`actor_start_anim` adds 2** to the animation while `0x80199150` is set for

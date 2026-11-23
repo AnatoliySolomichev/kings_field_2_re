@@ -75,7 +75,10 @@ cell, which changes no byte of the table.
 
 **The whole table** (`table`, `--table`): every byte of the 396 slots, as the
 loader leaves them, against the game's own `load_object_placement` on every
-level -- **753 984 of 753 984**. Reaching it put right what the records had
+level -- **753 984 of 753 984**. The port's own loader, godot/objplace.gd, is
+held to the game's directly (tools/against.py, the grid too), and has what no
+record on the disc reaches and this does not: a bob's +0x40, class 0x59's
++0x10, the zone's two bytes at load (FORMATS.md, "The port's own loader"). Reaching it put right what the records had
 wrong at `+0x40..+0x43` (one word of 0xff, not four bytes) and what four arms
 leave there and at `+8` (FORMATS.md, "Withdrawn" under the loader's table).
 """
@@ -113,6 +116,29 @@ def grid_of(lv):
     """The grid off the disc, as `level_load` copies it: entry 3n, 64000 bytes."""
     raw = TArc(FDAT).raw(lv * 3)
     return bytearray(raw[4:4 + W * W * CELL])
+
+
+def records_of(lv):
+    """The level's 350 placement records of 24 bytes, as level_load hands
+    them to the loader: entry 3n + 1 from placement.BLOCK."""
+    raw = TArc(FDAT).raw(lv * 3 + 1)
+    return bytes(raw[placement.BLOCK:placement.BLOCK + SLOTS * placement.RECORD])
+
+
+STAMPS = DOOR54_TABLE                # the first of the tables stamp_table walks
+
+
+def stamps_of(exe):
+    """GAME.EXE's stamp tables, from DOOR54_TABLE to the end of the last
+    one -- class 0x54's two, then the lifts' (DOOR_TABLES) -- for the port's
+    own loader (godot/objplace.gd)."""
+    end = STAMPS
+    for tb in [DOOR54_TABLE, DOOR54_TABLE + 40] + [t for ts in DOOR_TABLES.values() for t in ts]:
+        e = tb
+        while exe.bytes(e, 1)[0] != 0xFF:
+            e += 10
+        end = max(end, e + 1)
+    return exe.bytes(STAMPS, end - STAMPS)
 
 
 def s8(v):

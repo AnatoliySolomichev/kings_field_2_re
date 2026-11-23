@@ -883,6 +883,13 @@ round through `loot.gd`. Put back, the `views()` that kept a thing's first
 `+0` fails it, and so does a `_bytes()` that copies the objects into its own
 memory again.
 
+Beside the table, `level3d.py` writes what the port's own loader
+(`godot/objplace.gd`) reads: `gridNN.bin`, the grid as `level_load` copies it
+off the disc (`objload.grid_of`), `placeNN.bin`, the level's 350 records
+(`objload.records_of`), and `stamps.bin`, GAME.EXE's stamp tables
+(`objload.stamps_of`) -- all three off the user's own disc into `out/`, as
+the rest of the project.
+
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.
 
@@ -912,7 +919,17 @@ and sound -- every byte of the records through the port's object table; an
 arm is a `Spec` with `arm=True`, run as the loop runs it, its record the
 case's context. A routine that keeps no state (`script` "static") is held by
 what it writes through its pointers and its answer: `sub_80046dcc`, the aim,
-**300 of 300**. Put back,
+**300 of 300**. And the loader, `load_object_placement` (`script` "objplace",
+godot/objplace.gd): **56 of 56** -- each of the 28 levels as on the disc
+(`mipsrun.level_setup`, the RAM just before the call), and once more with its
+records strewn: every class the level's rows have on one record at least, the
+layer, yaw, fine offsets and the eight kept bytes at random, bit 0x80 here
+and there in the grid, the frame count, `objects_forced_present` and the
+player (in one of the level's zones, mostly). The whole table is the case's
+context; the grid's bytes the game read go in, and every byte of it the port
+changes must be one the game wrote. Put back, a mark off by one fails 51 of
+56, the zone's two bytes left out 47, the bob's height at +0x40 14, the
+sliding wall's ends unswapped 6, a gate's flag 3. Put back,
 the port's old flash before the knocks' test fails 119 of 2100 cases, the
 silent throw 694, the throw zeroing the yaw's tilt 694, an `hp_add` that
 never throws 133.

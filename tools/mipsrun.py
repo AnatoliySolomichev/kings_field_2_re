@@ -474,6 +474,17 @@ def level_cpu(lv, snap="a1"):
     it -- and the game's own load_object_placement run over that: the object
     table and the grid as a fresh load of `lv` leaves them, the saved state
     aside. Any level, from a snapshot of any."""
+    cpu = level_setup(lv, snap)
+    import placement
+    cpu.call(LOAD_OBJECT_PLACEMENT, FDAT_BUFFER + placement.BLOCK)
+    return cpu
+
+
+def level_setup(lv, snap="a1"):
+    """level_cpu's machine just before the loader: the level's grid off the
+    disc, its type rows, its overlay and its records where level_load puts
+    them, and the object table blank as level_load leaves it (+4 and +6
+    0xff, the rest 0)."""
     import objload
     import objops
     import placement
@@ -496,7 +507,6 @@ def level_cpu(lv, snap="a1"):
     blank[4], blank[6] = 0xFF, 0xFF
     for k in range(396):
         put(OBJECT_TABLE + OBJECT_STRIDE * k, bytes(blank))
-    cpu.call(LOAD_OBJECT_PLACEMENT, FDAT_BUFFER + placement.BLOCK)
     return cpu
 
 

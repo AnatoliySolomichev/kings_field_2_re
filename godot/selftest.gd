@@ -949,8 +949,9 @@ func _against() -> bool:
 		var name := str(r["routine"])
 		var ok := 0
 		var allow: Dictionary = r["allow"]
-		if str(r["script"]) == "objtable" or str(r["script"]) == "static":
-			var t := _against_table(r) if str(r["script"]) == "objtable" else _against_static(r)
+		if str(r["script"]) in ["objtable", "static", "objplace"]:
+			var t := _against_table(r) if str(r["script"]) == "objtable" else (
+				_against_static(r) if str(r["script"]) == "static" else _against_loader(r))
 			n += int(t[1])
 			bad += int(t[1]) - int(t[0])
 			if first == "" and str(t[2]) != "":
@@ -1149,6 +1150,119 @@ func _against_table(r: Dictionary) -> Array:
 			first = "%s(%s): %s" % [name, str(c["args"]), why]
 	KFObjTable.load_level(0)
 	return [ok, n, first, (" (%d calls it does not make yet: %s)" % [skipped, ", ".join(unmade.keys())]) if skipped else ""]
+
+
+# The loader over a case of the game's own: the whole table as the case's
+# RAM had it into KFObjTable, the type rows it read into KFObjTable.types,
+# the grid's bytes it read into a blank KFGrid, the records out of the case;
+# the port's load_placement run and held to the game's -- every byte of the
+# table the game left, and every one it did not touch as it was; every byte
+# of the grid it wrote, and none the port changed besides; zone_view_byte and
+# sky_on. The port's copy of the executable's stamp tables (stamps.bin) is
+# held to the bytes the game read of them. [cases alike, cases, the first
+# difference, ""].
+func _against_loader(r: Dictionary) -> Array:
+	var name := str(r["routine"])
+	var ok := 0
+	var n := 0
+	var first := ""
+	var keep_t := KFObjTable.bytes
+	var keep_types := KFObjTable.types
+	var keep_level := KFObjTable.level
+	var keep_g := KFGrid.bytes
+	KFObjPlace.load_stamps()
+	for c in r["cases"]:
+		n += 1
+		var inp := _runs(c["in"])
+		var rom := _runs(c["rom"])
+		var around := _runs(c.get("around", []))
+		var lv := int(c["extra"]["level"])
+		var why := ""
+		for a in rom:
+			var o := int(a) - KFObjPlace.STAMPS
+			if o >= 0 and o < 0x200 and why == "" and (o >= KFObjPlace.stamps.size()
+					or int(KFObjPlace.stamps[o]) != int(rom[a])):
+				why = "stamps.bin at game:0x%x: the executable's 0x%02x, the port's copy %s" % [
+					int(a), int(rom[a]), "short" if o >= KFObjPlace.stamps.size() else "0x%02x" % int(KFObjPlace.stamps[o])]
+		var t := PackedByteArray()
+		t.resize(KFObjTable.SIZE)
+		KFObjTable.bytes = t
+		for a in around:
+			if KFObjTable.has(int(a)):
+				KFObjTable.wr(int(a), 1, int(around[a]))
+		var types := PackedByteArray()
+		types.resize(332 * 24)
+		var g := PackedByteArray()
+		g.resize(KFGrid.SIZE)
+		for a in inp:
+			var ia := int(a)
+			if KFObjTable.has(ia):
+				KFObjTable.wr(ia, 1, int(inp[a]))
+			elif ia >= KFObjTable.TYPES_BASE and ia < KFObjTable.TYPES_BASE + types.size():
+				types[ia - KFObjTable.TYPES_BASE] = int(inp[a])
+			elif KFGrid.has(ia):
+				g[ia - KFGrid.BASE] = int(inp[a])
+		var before := KFObjTable.bytes.duplicate()
+		KFObjTable.types = types
+		KFGrid.bytes = g
+		var gbefore := g.duplicate()
+		var base := int(c["args"][0])
+		var p := PackedByteArray()
+		p.resize(KFObjPlace.SLOTS * KFObjPlace.RECORD)
+		for i in p.size():
+			if inp.has(base + i):
+				p[i] = int(inp[base + i])
+		var player := Vector3i(_value(inp, 0x801B25F0, 4, true, 0), _value(inp, 0x801B25F4, 4, true, 0),
+			_value(inp, 0x801B25F8, 4, true, 0))
+		var wrote: Dictionary = KFObjPlace.load_placement(coll, p, lv, _value(inp, 0x801C12E8, 4, false, 0),
+			_value(inp, 0x801B2574, 2, true, 0), player)
+		var out := _runs(c["out"])
+		for a in out:
+			var ia := int(a)
+			var got := -1
+			if KFObjTable.has(ia):
+				got = KFObjTable.rd(ia, 1)
+			elif KFGrid.has(ia):
+				got = KFGrid.rd(ia)
+			elif wrote.has(ia):
+				got = int(wrote[ia])
+			if why == "" and got != int(out[a]):
+				why = "game:0x%x%s: the game left 0x%02x, the port %s" % [ia, _loader_where(ia),
+					int(out[a]), "nothing" if got < 0 else "0x%02x" % got]
+		if why == "":
+			for i in KFObjTable.SIZE:
+				if KFObjTable.bytes[i] != before[i] and not out.has(KFObjTable.BASE + i):
+					why = "game:0x%x%s: the game left it alone, the port made it 0x%02x" % [
+						KFObjTable.BASE + i, _loader_where(KFObjTable.BASE + i), KFObjTable.bytes[i]]
+					break
+		if why == "":
+			for i in KFGrid.SIZE:
+				if KFGrid.bytes[i] != gbefore[i] and not out.has(KFGrid.BASE + i):
+					why = "game:0x%x%s: the game left it alone, the port made it 0x%02x" % [
+						KFGrid.BASE + i, _loader_where(KFGrid.BASE + i), KFGrid.bytes[i]]
+					break
+		for a in wrote:
+			if why == "" and not out.has(int(a)):
+				why = "game:0x%x: the port wrote it, the game did not" % int(a)
+		if why == "":
+			ok += 1
+		elif first == "":
+			first = "%s, level %d's %s: %s" % [name, lv, "records as on the disc" if n % 2 == 1 else "records strewn", why]
+	KFObjTable.bytes = keep_t
+	KFObjTable.types = keep_types
+	KFObjTable.level = keep_level
+	KFGrid.bytes = keep_g
+	return [ok, n, first, ""]
+
+
+# @port check -- where a byte of the loader's case is: a slot's field or a cell's layer
+static func _loader_where(a: int) -> String:
+	if KFObjTable.has(a):
+		return " (slot %d +0x%x)" % [(a - KFObjTable.BASE) / KFObjTable.STRIDE, (a - KFObjTable.BASE) % KFObjTable.STRIDE]
+	if KFGrid.has(a):
+		var o := a - KFGrid.BASE
+		return " (cell %d, %d +%d)" % [(o / KFGrid.CELL) % KFGrid.W, (o / KFGrid.CELL) / KFGrid.W, o % KFGrid.CELL]
+	return ""
 
 
 # A routine of the port's that keeps no state, held to the game's own: its

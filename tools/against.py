@@ -209,7 +209,8 @@ def run(spec, ram, rng, image):
             "out": runs(out), "around": runs(around),
             "calls": [c for c in cpu.calls if c[0] != "rand"],
             "rand": sum(1 for c in cpu.calls if c[0] == "rand"), "draws": draws,
-            **({"ret": cpu.r[2] & 0xFFFFFFFF} if spec.ret else {})}
+            **({"ret": cpu.r[2] & 0xFFFFFFFF} if spec.ret else {}),
+            **({"extra": cpu.extra} if hasattr(cpu, "extra") else {})}
 
 
 def _arm_setup(cpu, slot):
@@ -258,7 +259,11 @@ def cases(spec, seed=0xA6A1):
     image = (exe.base, exe.bytes(exe.base, exe.size))
     rng = random.Random(seed ^ spec.address)
     out = []
-    rams = [spec.ram()] if spec.ram else [open(p, "rb").read() for p in memcard._snapshots()]
+    if spec.ram:
+        r = spec.ram()
+        rams = r if isinstance(r, list) else [r]
+    else:
+        rams = [open(p, "rb").read() for p in memcard._snapshots()]
     for ram in rams:
         for _ in range(spec.per):
             out.append(run(spec, ram, rng, image))
@@ -456,6 +461,115 @@ def _out_aim(args):
     return [(ARGS + 0x20, 6)]
 
 
+# --- the loader ------------------------------------------------------------
+
+LEVEL = 0x8018FAD9               # the level in hand: the case's, the loader reads none of it
+VBLANK = 0x801C12E8              # vblank_count, the loader's clock for classes 0x1f, 0x16, 0x12
+FORCED = 0x801B2574              # objects_forced_present, which object_set_present tests
+PLACE = mipsrun.FDAT_BUFFER + 0x4250   # the 350 records, where level_load hands them over
+# The classes whose arms copy cells by the record's bytes (stamp_rect,
+# stamp_table): strewn, their rectangles would run off the grid into the
+# rest of RAM, which the port's grid does not hold.
+STAMPERS = (0x00, 0x01, 0x02, 0x1B, 0x57, 0x5A, 0x03, 0x04, 0x05, 0x54)
+_levels_made = {}
+
+
+def loader_rams():
+    """Every level as level_load hands it to load_object_placement
+    (mipsrun.level_setup): its grid, type rows, overlay and records in, the
+    table blank, and its number at LEVEL for the case to know it by."""
+    out = []
+    _levels_made.clear()
+    for lv in range(28):
+        cpu = mipsrun.level_setup(lv)
+        cpu.ram[LEVEL & 0x1FFFFF] = lv
+        out.append(bytes(cpu.ram))
+    return out
+
+
+def make_loader(rng, cpu):
+    """A level's records as on the disc (each level's first case), or strewn
+    at random: of the records whose class stamps nothing, the layer, the
+    yaw, the fine offsets and the eight bytes the record keeps at +0x38, and
+    now and then another type of such a class -- with the frame count,
+    objects_forced_present and the player's place (in one of the level's
+    zones, now and then) at random."""
+    import objops
+    lv = cpu.rd(LEVEL, 1)
+    n = _levels_made.get(lv, 0)
+    _levels_made[lv] = n + 1
+    cpu.extra = {"level": lv}
+    put(cpu, VBLANK, 4, rng.randrange(1 << 32))
+    if n == 0:
+        return [PLACE]
+    rows = objops.type_rows(level=lv)
+    # another type by its class first, so that a class with one row comes up
+    # as often as one with forty; 0x57 too, whose rectangle is put in reach
+    by_class = {}
+    for t, r in enumerate(rows):
+        if r and len(r) == 24 and (r[0] not in STAMPERS or r[0] == 0x57):
+            by_class.setdefault(r[0], []).append(t)
+    put(cpu, FORCED, 2, rng.choice((0, 0, 0, 1)))
+    # bit 0x80 of a layer's +4 here and there, which a gate's stamp_table clears
+    for c in range(80 * 80):
+        for o in (4, 9):
+            if rng.random() < 0.3:
+                a = mipsrun.LEVEL_GRID + 10 * c + o
+                put(cpu, a, 1, cpu.rd(a, 1) | 0x80)
+    zones = []
+    ours = [k for k in range(350) if (lambda t: t != 0xFF and t < len(rows) and rows[t]
+                                      and rows[t][0] not in STAMPERS)(cpu.rd(PLACE + 24 * k + 4, 2))]
+    # every class the level's rows have, on one record at least
+    given = dict(zip(rng.sample(ours, min(len(ours), len(by_class))), sorted(by_class)))
+    for k in range(350):
+        at = PLACE + 24 * k
+        t = cpu.rd(at + 4, 2)
+        if k not in ours:
+            continue                    # 0xff is no object: its cell is often (255, 255)
+        if k in given or rng.random() < 0.5:
+            if k in given or rng.random() < 0.2:
+                t = rng.choice(by_class[given[k] if k in given else rng.choice(sorted(by_class))])
+                put(cpu, at + 4, 2, t)
+            cls = rows[t][0]
+            put(cpu, at, 1, rng.choice((0, 1, 2, 2, 3)))
+            put(cpu, at + 6, 2, rng.randrange(0x10000))
+            if 1 <= cpu.rd(at + 1, 1) <= 78 and 1 <= cpu.rd(at + 2, 1) <= 78:
+                for o in (8, 0xA):
+                    put(cpu, at + o, 2, rng.randrange(-0x400, 0x400))
+            put(cpu, at + 0xC, 2, rng.randrange(-0x2000, 0x800))
+            if cls == 0xE0 and rng.random() < 0.3:
+                put(cpu, at + 0xA, 2, 0xFF)
+            for i in range(8):
+                if rng.random() < 0.5:
+                    put(cpu, at + 0x10 + i, 1,
+                        rng.choice((0, 0xFF, rng.randrange(8), rng.randrange(256))))
+            if cls == 0x57:
+                # its rectangle: where to (+0x39, +0x3a), from (+0x3b + w, +0x3c),
+                # w and h (+0x3d, +0x3e), all well inside the grid
+                for i, v in enumerate((rng.randrange(5, 70), rng.randrange(5, 70),
+                                       rng.randrange(5, 65), rng.randrange(5, 70),
+                                       rng.randrange(1, 4), rng.randrange(1, 4))):
+                    put(cpu, at + 0x11 + i, 1, v)
+        t = cpu.rd(at + 4, 2)
+        if t < len(rows) and rows[t] and rows[t][0] == 0xE3:
+            zones.append(at)
+    x, z = rng.randrange(80 << 11), rng.randrange(80 << 11)
+    if zones and rng.random() < 0.7:
+        at = rng.choice(zones)
+        cx = cpu.rd(at + 2, 1) + _s16(cpu.rd(at + 0xA, 2)) // 2048
+        cz = cpu.rd(at + 1, 1) + _s16(cpu.rd(at + 8, 2)) // 2048
+        x = ((cx + rng.randrange(max(cpu.rd(at + 0x10, 1), 1))) << 11) + rng.randrange(2048)
+        z = ((cz + rng.randrange(max(cpu.rd(at + 0x11, 1), 1))) << 11) + rng.randrange(2048)
+    put(cpu, POS, 4, x)
+    put(cpu, POS + 8, 4, z)
+    return [PLACE]
+
+
+def _whole_table(args):
+    """The loader's context: the whole object table, every byte of its 396 slots."""
+    return [(OBJECT, 396 * mipsrun.OBJECT_STRIDE)]
+
+
 SPECS = {s.name: s for s in (
     Spec("apply_damage", 0x8002A6F4, "player.gd", "_apply_damage", make_apply_damage,
          {RAND: ("rand", 0), SOUND_PLAY_2D: ("sound_play_2d", 2)}, draws=2, allow=PADS, context=PLAYER_BLOCK),
@@ -480,6 +594,8 @@ SPECS = {s.name: s for s in (
          {SPLASH: ("splash", 4)}, arm=True, ram=lambda: level_ram(0), context=_record, per=200,
          unmade={"splash": "the splash where it crosses the water (sub_80056268), which "
                            "fall_step does not make"}),
+    Spec("load_object_placement", 0x80044D9C, "objplace", "objplace.gd load_placement",
+         make_loader, ram=loader_rams, context=_whole_table, per=2),
 )}
 
 

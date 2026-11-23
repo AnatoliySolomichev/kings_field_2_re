@@ -1072,6 +1072,15 @@ def build_objects_gltf(lv, out="out/godot"):
     # 300 and the level's own 32 (godot/objtable.gd type_u16)
     with open(f"{out}/objtypes{lv:02d}.bin", "wb") as f:
         f.write(b"".join(bytes(r) if r and len(r) == 24 else bytes(24) for r in load.rows))
+    # and what the port's own load_object_placement reads (godot/objplace.gd):
+    # the grid as level_load copies it off the disc, the level's records, and
+    # GAME.EXE's stamp tables
+    with open(f"{out}/grid{lv:02d}.bin", "wb") as f:
+        f.write(bytes(objload.grid_of(lv)))
+    with open(f"{out}/place{lv:02d}.bin", "wb") as f:
+        f.write(objload.records_of(lv))
+    with open(f"{out}/stamps.bin", "wb") as f:
+        f.write(bytes(objload.stamps_of(load.exe)))
     path, nbytes = g.write_nodes(f"{out}/objects{lv:02d}.gltf", items)
     with open(f"{out}/doors{lv:02d}.json", "w") as f:
         json.dump(door_rows, f, separators=(",", ":"))
@@ -1897,7 +1906,8 @@ def project(lv, out="out/godot", start=(57, 4)):
                  # the sound: until 2026-11-16 these four were left to whatever
                  # copy the project already had, and a new audio.gd never reached it
                  "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",
-                 "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd"):
+                 "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd",
+                 "grid.gd", "objplace.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening

@@ -43,16 +43,16 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1272 functions in 65 files: **637 reproduce
-code of the game** and 635 are the port's own
-(159 check, 38 data, 146 engine, 292 helper). 718 markers, 1347 addresses cited in
+1297 functions in 67 files: **645 reproduce
+code of the game** and 652 are the port's own
+(161 check, 40 data, 146 engine, 305 helper). 726 markers, 1357 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
 | open | 293 | 9 | 3 | 20002 | 1607 (8%) |
-| game | 859 | 331 | 301 | 97622 | 57714 (59%) |
+| game | 859 | 333 | 304 | 97622 | 58604 (60%) |
 | end | 167 | 5 | 0 | 9966 | 373 (3%) |
 
 Those percentages are of *all* the code in the image, which includes
@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **56.7%** | 481 | 100.0% | 46.7% | 17266 |
-| game | 77815 | 66426 | **67.9%** | 11389 | 70.5% | 58.0% | 19807 |
+| game | 77815 | 66426 | **69.3%** | 11389 | 70.5% | 59.1% | 19807 |
 | end | 680 | 572 | **38.7%** | 108 | 100.0% | 32.6% | 9286 |
-| **all** | 81346 | 69305 | **67.3%** | 12041 | 72.1% | 57.3% | 46359 |
+| **all** | 81346 | 69305 | **68.6%** | 12041 | 72.1% | 58.5% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-11-15 50.7%, 2026-11-15 55.2%, 2026-11-15 55.4%, 2026-11-15 55.5%, 2026-11-15 55.8%, 2026-11-15 56.7%, 2026-11-16 56.9%, 2026-11-16 57.0%, 2026-11-23 57.1%, 2026-11-23 57.1% (logic 67.1%), 2026-11-23 57.2% (logic 67.1%), 2026-11-23 57.3% (logic 67.3%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-11-15 55.2%, 2026-11-15 55.4%, 2026-11-15 55.5%, 2026-11-15 55.8%, 2026-11-15 56.7%, 2026-11-16 56.9%, 2026-11-16 57.0%, 2026-11-23 57.1%, 2026-11-23 57.1% (logic 67.1%), 2026-11-23 57.2% (logic 67.1%), 2026-11-23 57.3% (logic 67.3%), 2026-11-23 58.5% (logic 68.6%).
 
 ## The engine, routine by routine
 
@@ -900,6 +900,17 @@ The whole file is the port's own: **check** — the side-by-side comparison with
 | [`_hud_text`](godot/ghost.gd#L609) | — port's own, *check*: the comparison's lines, on the screen's label | |
 | [`_exit_tree`](godot/ghost.gd#L656) | — port's own, *engine*: the scratch label goes with the node | |
 
+### [`godot/grid.gd`](godot/grid.gd)
+
+| function | in the game | status |
+| --- | --- | --- |
+| [`load_raw`](godot/grid.gd#L32) | — port's own, *data*: gridNN.bin, the grid as level_load copies it off the disc (entry 3n), as tools/level3d.py writes it | |
+| [`at`](godot/grid.gd#L47) | — port's own, *helper*: the offset of cell (cx, cz) in the grid | |
+| [`layer_at`](godot/grid.gd#L54) | — port's own, *helper*: the offset of the layer of cell (cx, cz) a record's +0 picks | |
+| [`has`](godot/grid.gd#L59) | — port's own, *helper*: whether a game address is inside the grid | |
+| [`rd`](godot/grid.gd#L64) | — port's own, *helper*: a byte of the grid at a game address | |
+| [`wr`](godot/grid.gd#L69) | — port's own, *helper*: a byte into the grid at a game address | |
+
 ### [`godot/held.gd`](godot/held.gd)
 
 | function | in the game | status |
@@ -1350,6 +1361,28 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`tick`](godot/objects.gd#L114) | `game:0x80047010` object_interpreter | partial |
 | [`summary`](godot/objects.gd#L130) | — port's own, *check*: the readout's line | |
 
+### [`godot/objplace.gd`](godot/objplace.gd)
+
+| function | in the game | status |
+| --- | --- | --- |
+| [`load_stamps`](godot/objplace.gd#L44) | — port's own, *data*: stamps.bin: GAME.EXE's stamp tables from 0x8008288c, as tools/level3d.py copies them out of the executable | |
+| [`stamp_byte`](godot/objplace.gd#L54) | — port's own, *helper*: a byte of GAME.EXE's stamp tables at a game address (0xff past them: a table's end) | |
+| [`_u16`](godot/objplace.gd#L62) | — port's own, *helper*: an unsigned halfword of a placement record | |
+| [`_s16`](godot/objplace.gd#L67) | — port's own, *helper*: a signed halfword of a placement record | |
+| [`_row`](godot/objplace.gd#L73) | — port's own, *helper*: a byte of type row t | |
+| [`block_copy`](godot/objplace.gd#L81) | — port's own, *helper*: the loader's block_copy, from a placement record into the table | |
+| [`block_zero`](godot/objplace.gd#L90) | — port's own, *helper*: the loader's block_zero, into the table | |
+| [`grid_mark`](godot/objplace.gd#L99) | `game:0x80033c4c` grid_mark | verified |
+| [`stamp_rect`](godot/objplace.gd#L121) | `game:0x800445b8` stamp_rect | verified |
+| [`stamp_table`](godot/objplace.gd#L180) | `game:0x800443c8` stamp_table | verified |
+| [`object_set_present`](godot/objplace.gd#L223) | `game:0x80044b40` object_set_present | verified |
+| [`entry8`](godot/objplace.gd#L240) | `game:0x80045a5c` load_object_placement+0xcc0 | verified |
+| [`load_placement`](godot/objplace.gd#L255) | `game:0x80044d9c` load_object_placement | verified |
+| [`_one`](godot/objplace.gd#L269) | `game:0x80044df0` load_object_placement+0x54 | verified |
+| [`_arm`](godot/objplace.gd#L326) | `game:0x8004506c` load_object_placement+0x2d0 | verified |
+| [`_unscaled`](godot/objplace.gd#L535) | — port's own, *helper*: the scale triple zeroed (.L31): a door the grid draws | |
+| [`_angles`](godot/objplace.gd#L541) | — port's own, *helper*: the three angles from +0x3a..+0x3c, each but a byte of 0xff, times 64 | |
+
 ### [`godot/objrec.gd`](godot/objrec.gd)
 
 | function | in the game | status |
@@ -1366,18 +1399,18 @@ The whole file is the port's own: **check** — labels for comparing the two win
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`load_level`](godot/objtable.gd#L40) | — port's own, *data*: objtableNN.json's table, as tools/level3d.py writes it from tools/objload.py (whose loader the game's own holds byte for byte) | |
-| [`ensure`](godot/objtable.gd#L60) | — port's own, *helper*: the table loaded for the level in hand, once | |
-| [`type_u16`](godot/objtable.gd#L66) | — port's own, *helper*: an unsigned halfword of type t's row at off (0 past the rows the level has) | |
-| [`has`](godot/objtable.gd#L74) | — port's own, *helper*: whether a game address is inside the table | |
-| [`rd`](godot/objtable.gd#L79) | — port's own, *helper*: n little-endian bytes at a game address in the table, unsigned | |
-| [`wr`](godot/objtable.gd#L88) | — port's own, *helper*: n little-endian bytes of v at a game address in the table | |
-| [`u8`](godot/objtable.gd#L95) | — port's own, *helper*: a byte of record k at off | |
-| [`u16`](godot/objtable.gd#L100) | — port's own, *helper*: an unsigned halfword of record k at off | |
-| [`s16`](godot/objtable.gd#L106) | — port's own, *helper*: a signed halfword of record k at off | |
-| [`s32`](godot/objtable.gd#L112) | — port's own, *helper*: a signed word of record k at off | |
-| [`put`](godot/objtable.gd#L120) | — port's own, *helper*: n bytes of v into record k at off | |
-| [`put_view`](godot/objtable.gd#L132) | — port's own, *engine*: the port's fields into the table, until each module keeps its objects here | |
+| [`load_level`](godot/objtable.gd#L47) | — port's own, *data*: objtableNN.json's table, as tools/level3d.py writes it from tools/objload.py (whose loader the game's own holds byte for byte) | |
+| [`ensure`](godot/objtable.gd#L67) | — port's own, *helper*: the table loaded for the level in hand, once | |
+| [`type_u16`](godot/objtable.gd#L73) | — port's own, *helper*: an unsigned halfword of type t's row at off (0 past the rows the level has) | |
+| [`has`](godot/objtable.gd#L81) | — port's own, *helper*: whether a game address is inside the table | |
+| [`rd`](godot/objtable.gd#L86) | — port's own, *helper*: n little-endian bytes at a game address in the table, unsigned | |
+| [`wr`](godot/objtable.gd#L95) | — port's own, *helper*: n little-endian bytes of v at a game address in the table | |
+| [`u8`](godot/objtable.gd#L102) | — port's own, *helper*: a byte of record k at off | |
+| [`u16`](godot/objtable.gd#L107) | — port's own, *helper*: an unsigned halfword of record k at off | |
+| [`s16`](godot/objtable.gd#L113) | — port's own, *helper*: a signed halfword of record k at off | |
+| [`s32`](godot/objtable.gd#L119) | — port's own, *helper*: a signed word of record k at off | |
+| [`put`](godot/objtable.gd#L127) | — port's own, *helper*: n bytes of v into record k at off | |
+| [`put_view`](godot/objtable.gd#L139) | — port's own, *engine*: the port's fields into the table, until each module keeps its objects here | |
 
 ### [`godot/opening.gd`](godot/opening.gd)
 
@@ -1622,77 +1655,79 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 | [`_one_run`](godot/selftest.gd#L671) | — port's own, *check* | |
 | [`_init`](godot/selftest.gd#L713) | — port's own, *check* | |
 | [`_against`](godot/selftest.gd#L936) | — port's own, *check* | |
-| [`_objtable`](godot/selftest.gd#L1043) | — port's own, *check* | |
-| [`_against_table`](godot/selftest.gd#L1103) | — port's own, *check* | |
-| [`_against_static`](godot/selftest.gd#L1158) | — port's own, *check* | |
-| [`_against_static_call`](godot/selftest.gd#L1194) | — port's own, *check*: the case's arguments into a routine of the port's that keeps no state | |
-| [`_against_arm`](godot/selftest.gd#L1226) | — port's own, *check*: the case's slot into the port's arm | |
-| [`_against_call`](godot/selftest.gd#L1271) | — port's own, *check*: the case's arguments into the port's function | |
-| [`_runs`](godot/selftest.gd#L1306) | — port's own, *check*: [[address, "hex"], ...] as {address: byte} | |
-| [`_touches`](godot/selftest.gd#L1317) | — port's own, *check*: whether any of the bytes at a..a+n is in the case's bytes | |
-| [`_kept`](godot/selftest.gd#L1325) | — port's own, *check*: whether a map's entry covers the byte at k | |
-| [`_value`](godot/selftest.gd#L1333) | — port's own, *check*: n little-endian bytes at a, a byte the case lacks taken from `old` | |
-| [`_field`](godot/selftest.gd#L1344) | — port's own, *check*: a MEM entry's field of the port's script | |
-| [`_set_field`](godot/selftest.gd#L1350) | — port's own, *check*: a MEM entry's field of the port's script, set | |
-| [`_knock`](godot/selftest.gd#L1362) | — port's own, *check* | |
-| [`_weapon`](godot/selftest.gd#L1453) | — port's own, *check* | |
-| [`_anim`](godot/selftest.gd#L1638) | — port's own, *check* | |
-| [`_fx_heard`](godot/selftest.gd#L1671) | — port's own, *check*: an effect run's sounds against the model's, where the case has them | |
-| [`_effects`](godot/selftest.gd#L1677) | — port's own, *check* | |
-| [`_lifts`](godot/selftest.gd#L2106) | — port's own, *check* | |
-| [`_routines`](godot/selftest.gd#L2230) | — port's own, *check* | |
-| [`_run`](godot/selftest.gd#L2325) | — port's own, *check* | |
-| [`_take_hit`](godot/selftest.gd#L2364) | — port's own, *check* | |
-| [`_status_tick`](godot/selftest.gd#L2414) | — port's own, *check* | |
-| [`_casting`](godot/selftest.gd#L2473) | — port's own, *check* | |
-| [`_worn`](godot/selftest.gd#L2524) | — port's own, *check* | |
-| [`_props`](godot/selftest.gd#L2584) | — port's own, *check* | |
-| [`_attacks`](godot/selftest.gd#L2636) | — port's own, *check* | |
-| [`_creature_hits`](godot/selftest.gd#L2678) | — port's own, *check* | |
-| [`_strike_areas`](godot/selftest.gd#L2745) | — port's own, *check*: strike_area against strikecheck.json | |
-| [`_ints`](godot/selftest.gd#L2858) | — port's own, *check*: JSON's floats back to ints, all the way down | |
-| [`_saves`](godot/selftest.gd#L2875) | — port's own, *check* | |
-| [`_level_states`](godot/selftest.gd#L2932) | — port's own, *check* | |
-| [`_table`](godot/selftest.gd#L3017) | — port's own, *check* | |
-| [`_chests`](godot/selftest.gd#L3028) | — port's own, *check* | |
-| [`_seals`](godot/selftest.gd#L3164) | — port's own, *check* | |
-| [`_fades`](godot/selftest.gd#L3240) | — port's own, *check* | |
-| [`_sounds`](godot/selftest.gd#L3283) | — port's own, *check* | |
-| [`_libsnd`](godot/selftest.gd#L3334) | — port's own, *check* | |
-| [`_libsnd_load`](godot/selftest.gd#L3385) | — port's own, *check*: a case's state into a KFLibSnd | |
-| [`_libsnd_state`](godot/selftest.gd#L3404) | — port's own, *check*: a KFLibSnd's state as the cases keep it | |
-| [`_libsnd_state_of`](godot/selftest.gd#L3412) | — port's own, *check*: a case's state as _libsnd_state gives it | |
-| [`_spu`](godot/selftest.gd#L3423) | — port's own, *check* | |
-| [`_carry`](godot/selftest.gd#L3458) | — port's own, *check* | |
-| [`_conversations`](godot/selftest.gd#L3513) | — port's own, *check* | |
-| [`_menus`](godot/selftest.gd#L3562) | — port's own, *check* | |
-| [`_use_items`](godot/selftest.gd#L3916) | — port's own, *check*: a primitive list with every number an int and every pair an array, for comparing | |
-| [`_hooks`](godot/selftest.gd#L3985) | — port's own, *check* | |
-| [`_level_ins`](godot/selftest.gd#L4052) | — port's own, *check* | |
-| [`_ending`](godot/selftest.gd#L4097) | — port's own, *check* | |
-| [`_lake_runs`](godot/selftest.gd#L4145) | — port's own, *check* | |
-| [`_barrels`](godot/selftest.gd#L4189) | — port's own, *check* | |
-| [`_fountains`](godot/selftest.gd#L4234) | — port's own, *check* | |
-| [`_ticks`](godot/selftest.gd#L4287) | — port's own, *check* | |
-| [`_ticks_whole`](godot/selftest.gd#L4335) | — port's own, *check* | |
-| [`_scenes`](godot/selftest.gd#L4390) | — port's own, *check* | |
-| [`_traps`](godot/selftest.gd#L4444) | — port's own, *check* | |
-| [`_warps`](godot/selftest.gd#L4554) | — port's own, *check* | |
-| [`_levers`](godot/selftest.gd#L4646) | — port's own, *check* | |
-| [`_teleports`](godot/selftest.gd#L4693) | — port's own, *check* | |
-| [`_deaths`](godot/selftest.gd#L4737) | — port's own, *check* | |
-| [`_give_takes`](godot/selftest.gd#L4780) | — port's own, *check* | |
-| [`_trigger_runs`](godot/selftest.gd#L4837) | — port's own, *check* | |
-| [`_use_world`](godot/selftest.gd#L4878) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
-| [`_norm`](godot/selftest.gd#L4904) | — port's own, *check* | |
-| [`_inscriptions`](godot/selftest.gd#L4924) | — port's own, *check* | |
-| [`_damage`](godot/selftest.gd#L4969) | — port's own, *check* | |
-| [`_scripts`](godot/selftest.gd#L5012) | — port's own, *check* | |
-| [`_equip`](godot/selftest.gd#L5081) | — port's own, *check* | |
-| [`_objects`](godot/selftest.gd#L5114) | — port's own, *check* | |
-| [`_directions`](godot/selftest.gd#L5149) | — port's own, *check* | |
-| [`_angles`](godot/selftest.gd#L5180) | — port's own, *check* | |
-| [`_levels`](godot/selftest.gd#L5209) | — port's own, *check* | |
+| [`_objtable`](godot/selftest.gd#L1044) | — port's own, *check* | |
+| [`_against_table`](godot/selftest.gd#L1104) | — port's own, *check* | |
+| [`_against_loader`](godot/selftest.gd#L1164) | — port's own, *check* | |
+| [`_loader_where`](godot/selftest.gd#L1259) | — port's own, *check*: where a byte of the loader's case is: a slot's field or a cell's layer | |
+| [`_against_static`](godot/selftest.gd#L1272) | — port's own, *check* | |
+| [`_against_static_call`](godot/selftest.gd#L1308) | — port's own, *check*: the case's arguments into a routine of the port's that keeps no state | |
+| [`_against_arm`](godot/selftest.gd#L1340) | — port's own, *check*: the case's slot into the port's arm | |
+| [`_against_call`](godot/selftest.gd#L1385) | — port's own, *check*: the case's arguments into the port's function | |
+| [`_runs`](godot/selftest.gd#L1420) | — port's own, *check*: [[address, "hex"], ...] as {address: byte} | |
+| [`_touches`](godot/selftest.gd#L1431) | — port's own, *check*: whether any of the bytes at a..a+n is in the case's bytes | |
+| [`_kept`](godot/selftest.gd#L1439) | — port's own, *check*: whether a map's entry covers the byte at k | |
+| [`_value`](godot/selftest.gd#L1447) | — port's own, *check*: n little-endian bytes at a, a byte the case lacks taken from `old` | |
+| [`_field`](godot/selftest.gd#L1458) | — port's own, *check*: a MEM entry's field of the port's script | |
+| [`_set_field`](godot/selftest.gd#L1464) | — port's own, *check*: a MEM entry's field of the port's script, set | |
+| [`_knock`](godot/selftest.gd#L1476) | — port's own, *check* | |
+| [`_weapon`](godot/selftest.gd#L1567) | — port's own, *check* | |
+| [`_anim`](godot/selftest.gd#L1752) | — port's own, *check* | |
+| [`_fx_heard`](godot/selftest.gd#L1785) | — port's own, *check*: an effect run's sounds against the model's, where the case has them | |
+| [`_effects`](godot/selftest.gd#L1791) | — port's own, *check* | |
+| [`_lifts`](godot/selftest.gd#L2220) | — port's own, *check* | |
+| [`_routines`](godot/selftest.gd#L2344) | — port's own, *check* | |
+| [`_run`](godot/selftest.gd#L2439) | — port's own, *check* | |
+| [`_take_hit`](godot/selftest.gd#L2478) | — port's own, *check* | |
+| [`_status_tick`](godot/selftest.gd#L2528) | — port's own, *check* | |
+| [`_casting`](godot/selftest.gd#L2587) | — port's own, *check* | |
+| [`_worn`](godot/selftest.gd#L2638) | — port's own, *check* | |
+| [`_props`](godot/selftest.gd#L2698) | — port's own, *check* | |
+| [`_attacks`](godot/selftest.gd#L2750) | — port's own, *check* | |
+| [`_creature_hits`](godot/selftest.gd#L2792) | — port's own, *check* | |
+| [`_strike_areas`](godot/selftest.gd#L2859) | — port's own, *check*: strike_area against strikecheck.json | |
+| [`_ints`](godot/selftest.gd#L2972) | — port's own, *check*: JSON's floats back to ints, all the way down | |
+| [`_saves`](godot/selftest.gd#L2989) | — port's own, *check* | |
+| [`_level_states`](godot/selftest.gd#L3046) | — port's own, *check* | |
+| [`_table`](godot/selftest.gd#L3131) | — port's own, *check* | |
+| [`_chests`](godot/selftest.gd#L3142) | — port's own, *check* | |
+| [`_seals`](godot/selftest.gd#L3278) | — port's own, *check* | |
+| [`_fades`](godot/selftest.gd#L3354) | — port's own, *check* | |
+| [`_sounds`](godot/selftest.gd#L3397) | — port's own, *check* | |
+| [`_libsnd`](godot/selftest.gd#L3448) | — port's own, *check* | |
+| [`_libsnd_load`](godot/selftest.gd#L3499) | — port's own, *check*: a case's state into a KFLibSnd | |
+| [`_libsnd_state`](godot/selftest.gd#L3518) | — port's own, *check*: a KFLibSnd's state as the cases keep it | |
+| [`_libsnd_state_of`](godot/selftest.gd#L3526) | — port's own, *check*: a case's state as _libsnd_state gives it | |
+| [`_spu`](godot/selftest.gd#L3537) | — port's own, *check* | |
+| [`_carry`](godot/selftest.gd#L3572) | — port's own, *check* | |
+| [`_conversations`](godot/selftest.gd#L3627) | — port's own, *check* | |
+| [`_menus`](godot/selftest.gd#L3676) | — port's own, *check* | |
+| [`_use_items`](godot/selftest.gd#L4030) | — port's own, *check*: a primitive list with every number an int and every pair an array, for comparing | |
+| [`_hooks`](godot/selftest.gd#L4099) | — port's own, *check* | |
+| [`_level_ins`](godot/selftest.gd#L4166) | — port's own, *check* | |
+| [`_ending`](godot/selftest.gd#L4211) | — port's own, *check* | |
+| [`_lake_runs`](godot/selftest.gd#L4259) | — port's own, *check* | |
+| [`_barrels`](godot/selftest.gd#L4303) | — port's own, *check* | |
+| [`_fountains`](godot/selftest.gd#L4348) | — port's own, *check* | |
+| [`_ticks`](godot/selftest.gd#L4401) | — port's own, *check* | |
+| [`_ticks_whole`](godot/selftest.gd#L4449) | — port's own, *check* | |
+| [`_scenes`](godot/selftest.gd#L4504) | — port's own, *check* | |
+| [`_traps`](godot/selftest.gd#L4558) | — port's own, *check* | |
+| [`_warps`](godot/selftest.gd#L4668) | — port's own, *check* | |
+| [`_levers`](godot/selftest.gd#L4760) | — port's own, *check* | |
+| [`_teleports`](godot/selftest.gd#L4807) | — port's own, *check* | |
+| [`_deaths`](godot/selftest.gd#L4851) | — port's own, *check* | |
+| [`_give_takes`](godot/selftest.gd#L4894) | — port's own, *check* | |
+| [`_trigger_runs`](godot/selftest.gd#L4951) | — port's own, *check* | |
+| [`_use_world`](godot/selftest.gd#L4992) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
+| [`_norm`](godot/selftest.gd#L5018) | — port's own, *check* | |
+| [`_inscriptions`](godot/selftest.gd#L5038) | — port's own, *check* | |
+| [`_damage`](godot/selftest.gd#L5083) | — port's own, *check* | |
+| [`_scripts`](godot/selftest.gd#L5126) | — port's own, *check* | |
+| [`_equip`](godot/selftest.gd#L5195) | — port's own, *check* | |
+| [`_objects`](godot/selftest.gd#L5228) | — port's own, *check* | |
+| [`_directions`](godot/selftest.gd#L5263) | — port's own, *check* | |
+| [`_angles`](godot/selftest.gd#L5294) | — port's own, *check* | |
+| [`_levels`](godot/selftest.gd#L5323) | — port's own, *check* | |
 
 ### [`godot/sky.gd`](godot/sky.gd)
 
@@ -2196,6 +2231,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80033b10` collide_surface | [`godot/collision.gd:848`](godot/collision.gd#L848) | `func surface_of` | transcribed |
 | `game:0x80033b8c` collide_at_cell | [`godot/ai.gd:1059`](godot/ai.gd#L1059) | `func _cell_floor` | partial |
 | `game:0x80033b8c` collide_at_cell | [`godot/collision.gd:827`](godot/collision.gd#L827) | `func at_cell` | transcribed |
+| `game:0x80033c4c` grid_mark | [`godot/objplace.gd:98`](godot/objplace.gd#L98) | `func grid_mark` | verified |
 | `game:0x80033d08` collide_wrapper_actor | [`godot/effects.gd:3269`](godot/effects.gd#L3269) | `func collide_wrapper` | verified |
 | `game:0x80033f38` collide_query | [`godot/ai.gd:389`](godot/ai.gd#L389) | `func _query` | partial |
 | `game:0x80033f38` collide_query | [`godot/ai.gd:417`](godot/ai.gd#L417) | `func _floor_at` | partial |
@@ -2283,12 +2319,19 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800441d4` load_entry | [`godot/document.gd:79`](godot/document.gd#L79) | `func open` | partial |
 | `game:0x800442c8` load_entry+0xf4 | [`godot/document.gd:150`](godot/document.gd#L150) | `func step` | transcribed |
 | `game:0x800443c8` stamp_table | [`godot/doors.gd:711`](godot/doors.gd#L711) | `func _stamp_table` | transcribed |
+| `game:0x800443c8` stamp_table | [`godot/objplace.gd:179`](godot/objplace.gd#L179) | `func stamp_table` | verified |
 | `game:0x800445b8` stamp_rect | [`godot/doors.gd:818`](godot/doors.gd#L818) | `func _stamp` | transcribed |
 | `game:0x800445b8` stamp_rect | [`godot/doors.gd:876`](godot/doors.gd#L876) | `func stamp_rect` | partial |
+| `game:0x800445b8` stamp_rect | [`godot/objplace.gd:120`](godot/objplace.gd#L120) | `func stamp_rect` | verified |
 | `game:0x8004482c` object_sound | [`godot/sound.gd:139`](godot/sound.gd#L139) | `func object_sound` | verified |
 | `game:0x800448b8` init_object_record | [`godot/levelin.gd:146`](godot/levelin.gd#L146) | `func init_record` | verified |
 | `game:0x80044900` object_mode | [`godot/loot.gd:1464`](godot/loot.gd#L1464) | `func thing_mode` | partial |
 | `game:0x80044b40` object_set_present | [`godot/loot.gd:2043`](godot/loot.gd#L2043) | `func _trap_present` | partial |
+| `game:0x80044b40` object_set_present | [`godot/objplace.gd:222`](godot/objplace.gd#L222) | `func object_set_present` | verified |
+| `game:0x80044d9c` load_object_placement | [`godot/objplace.gd:254`](godot/objplace.gd#L254) | `func load_placement` | verified |
+| `game:0x80044df0` load_object_placement+0x54 | [`godot/objplace.gd:268`](godot/objplace.gd#L268) | `func _one` | verified |
+| `game:0x8004506c` load_object_placement+0x2d0 | [`godot/objplace.gd:325`](godot/objplace.gd#L325) | `func _arm` | verified |
+| `game:0x80045a5c` load_object_placement+0xcc0 | [`godot/objplace.gd:239`](godot/objplace.gd#L239) | `func entry8` | verified |
 | `game:0x80045ac8` object_collide | [`godot/collision.gd:754`](godot/collision.gd#L754) | `func object_collide` | transcribed |
 | `game:0x80045b64` object_collide+0x9c | [`godot/objcoll.gd:53`](godot/objcoll.gd#L53) | `func radius_of` | verified |
 | `game:0x80045b9c` object_collide+0xd4 | [`godot/objcoll.gd:61`](godot/objcoll.gd#L61) | `func shape_of` | verified |
@@ -2675,7 +2718,6 @@ load-bearing whatever its size.
 | 8 | 65 | `0x80027310` | sub_80027310 |
 | 8 | 63 | `0x80027c8c` | sub_80027c8c |
 | 8 | 54 | `0x80027bb4` | sub_80027bb4 |
-| 8 | 47 | `0x80033c4c` | grid_mark |
 | 8 | 32 | `0x80043b38` | sub_80043b38 |
 | 7 | 47 | `0x800711a0` | sub_800711a0 |
 | 7 | 20 | `0x800699d8` | sub_800699d8 |
@@ -2692,4 +2734,5 @@ load-bearing whatever its size.
 | 5 | 96 | `0x8006d2bc` | sub_8006d2bc |
 | 5 | 85 | `0x80015a48` | res_upload_spu |
 | 5 | 54 | `0x80027d88` | read_entry_c |
+| 5 | 49 | `0x8004b560` | actor_stand_at_home |
 
