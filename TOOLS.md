@@ -1419,7 +1419,13 @@ the grid as the game leaves them after loading a level.
 ```
 python3 tools/objload.py 0          every record: class, opcode, angles, scale, drawn
 python3 tools/objload.py --check    field by field against every snapshot with a level
+python3 tools/objload.py --table    every byte of the table, against the game's own loader
 ```
+
+`Load.table()` is the whole object table, 396 slots of 0x44 bytes, and
+`--table` holds it to the game's own `load_object_placement` on every level:
+**753 984 of 753 984 bytes** (the frame count the loader reads, `vblank`, the
+snapshot's).
 
 `level3d.py`, `collision.py` and `gallery.py` take the grid, the angles, the
 scale and whether an object is drawn from it, for every level, where they used

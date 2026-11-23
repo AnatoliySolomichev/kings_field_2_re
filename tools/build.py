@@ -587,6 +587,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/compass.py", "--check"],
         "the compass's records, against every snapshot's RAM",
         ["switches, pitches"]))
+    steps.append((["tools/objload.py", "--table"],
+        "the whole object table, against the game's own load_object_placement",
+        ["the whole object table, against", "first difference"]))
     steps.append((["tools/objload.py", "--check"],
         "the object loader, against every snapshot with a level and the game's own",
         ["over every snapshot", "load_object_placement leaves them", "differs:"]))

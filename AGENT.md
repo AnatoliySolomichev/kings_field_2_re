@@ -321,6 +321,8 @@ the port against the game, function by function        1224 of 1224 placed: 633
 the object loader, against 13 snapshots                angles 4344/4352, scale and
                                                        position 4352/4352, opcode
                                                        4226/4226, grid exact on 7
+the whole object table, against the game's own        753 984 of 753 984 bytes,
+load_object_placement (tools/objload.py --table)       every level, 396 slots
 the lighting table, against every snapshot             89 856 of 89 856 bytes
 the panel's sprite table, against every snapshot       520 of 520 fields
 the compass's records, against every snapshot          105 of 105 fields

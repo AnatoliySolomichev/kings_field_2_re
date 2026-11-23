@@ -8658,7 +8658,22 @@ type of `0xffff` (or `0x00ff`), and fills every record the same way first:
 | `+0x24..+0x28` | `0`, `-p[+6] & 0xfff`, `0` |
 | `+0x2c..+0x30` | `0x1000` each, or **`p[+0x10] << 5` on flag `0x10`** |
 | `+0x38..+0x3f` | `p[+0x10..+0x17]`, the parameter block, verbatim |
-| `+0x40..+0x43` | `0xff` |
+| `+0x40..+0x43` | **one word of `0xff`** -- `block_zero(r + 0x40, 0xff, 1)`, so `ff 00 00 00` |
+
+*Withdrawn:* this table and `tools/objload.py` had `0xff` in all four bytes at
+`+0x40`, and its records lacked what four arms put there: the doors that shove
+(classes 1, 0x1b and 0) state 2, the halfword 999 at `+0x40` and their yaw at
+`+0x42` (`.L15`, `0x800451a8`); the lake's stamps (0x5f) state 1 (`.L64`);
+the triggers (0xe0) their size at `+0x40..+0x42` -- cells across and along
+from the near corner and 128ths up from the floor, or `0x7f` each for a fine
+x of `0xff` (`0x800456b0`); and the fountains (0x16, 0x12) and the zones (0x1f)
+the frame count the loader read (`vblank_count`, in `$fp`), plus 30 and plus
+six times `+0x3e`. Nothing the port reads took the wrong value: the traps'
+`+0x42` and `+0x43` are set by their own arm, and the doors, the lake and the
+zones are run from their own rows. **Checked** (`tools/objload.py --table`):
+`Load.table`, every byte of every level's 396 slots, against the game's own
+`load_object_placement` run by `tools/mipsrun.py` with the snapshot's frame
+count -- **753 984 of 753 984**.
 
 and then switches on `type_row[+0]` through 256 arms at `0x80011c54`. Most
 arms only store an opcode, and for most classes the opcode *is* the class. What

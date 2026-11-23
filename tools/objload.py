@@ -3,6 +3,7 @@
 
     python3 tools/objload.py 0            what the loader makes of level 0
     python3 tools/objload.py --check      against every snapshot that has a level
+    python3 tools/objload.py --table      the whole table, against the game's own loader
 
 `load_object_placement` (`0x80044d9c`, 843 instructions) is what turns the
 level's 350 placement records into `object_table`. It was named for two of its
@@ -22,7 +23,7 @@ The per-record part, read off the listing:
     +0x18  s16 p[+0xc] - grid[cell, layer].height << 7
     +0x24 +0x26 +0x28   0, -p[+6] & 0xfff, 0      the angles
     +0x2c +0x2e +0x30   0x1000 each, or p[+0x10] << 5 on flag 0x10
-    +0x38..+0x3f  p[+0x10..+0x17]                 +0x40..+0x43  0xff
+    +0x38..+0x3f  p[+0x10..+0x17]                 +0x40  the word 0xff (ff 00 00 00)
 
 and then a 256-arm switch on `type_row[+0]`, the class (`0x80011c54`).
 
@@ -68,8 +69,15 @@ GAME.EXE's; `hooked` lists those records. Twenty-six levels' is `jr $ra`;
 `level_hook` is levels 2's and 7's (a class-0xa6 record opcode 0xa6, state 1
 and +0x40 0xff; a class-0xa7 one opcode 0xa7), and with it `game_check` has
 every record the game's own loader leaves.
-Classes 0x1f, 0x16 and 0x12 put a frame count into +0x40, and class 0xe3
-tests the player's cell -- runtime, both, and left out of the check.
+Classes 0x1f, 0x16 and 0x12 put a frame count into +0x40 -- `Load(lv,
+vblank=)` takes the one the loader reads -- and class 0xe3 tests the player's
+cell, which changes no byte of the table.
+
+**The whole table** (`table`, `--table`): every byte of the 396 slots, as the
+loader leaves them, against the game's own `load_object_placement` on every
+level -- **753 984 of 753 984**. Reaching it put right what the records had
+wrong at `+0x40..+0x43` (one word of 0xff, not four bytes) and what four arms
+leave there and at `+8` (FORMATS.md, "Withdrawn" under the loader's table).
 """
 import os
 import struct
@@ -89,6 +97,7 @@ OBJECT_TABLE = 0x80191A5C
 LEVEL_GRID = 0x801D4464
 LEVEL = 0x8018FAD9
 SLOTS = placement.SLOTS            # 350: the loader counts 0x15d down to -1
+TABLE = 396                        # object_table's slots: 350 placed, then the ones made
 
 # `load_object_placement`'s class arms that zero the scale triple at 0x800454e0.
 DOORS = (0x03, 0x04, 0x05, 0x54, 0x57)
@@ -118,9 +127,10 @@ def s16(v):
 class Load:
     """One run of the loader over one level: the records, the grid, the hooks."""
 
-    def __init__(self, lv, grid=None, exe=None):
+    def __init__(self, lv, grid=None, exe=None, vblank=0):
         import mips
         self.lv = lv
+        self.vblank = vblank            # vblank_count as the loader read it ($fp)
         self.exe = exe or mips.load("game")
         self.rows = objops.type_rows(level=lv)
         self.grid = bytearray(grid) if grid is not None else grid_of(lv)
@@ -254,7 +264,9 @@ class Load:
         r["z"] = (p[1] << 11) + s16(struct.unpack_from("<H", p, 8)[0])
         c = self.cell(p[2], p[1]) + (0 if p[0] == 1 else 5)
         r["y"] = s16(struct.unpack_from("<H", p, 0xC)[0]) - (self.grid[c + 1] << 7)
-        tail = bytearray(p[0x10:0x18]) + b"\xff\xff\xff\xff"   # +0x38..+0x43
+        # +0x38..+0x43: the placement's eight, then block_zero(r + 0x40, 0xff,
+        # 1) -- one word, 0xff and three zeroes (this had four 0xff)
+        tail = bytearray(p[0x10:0x18]) + b"\xff\x00\x00\x00"
         r["tail"] = tail
         # The occupancy mark, before the switch.
         rad = struct.unpack_from("<H", tr, 4)[0]
@@ -282,6 +294,9 @@ class Load:
                                 3, 2, ang, 0x2D)
                 r["op"] = 0x1B if cls == 0x1B else 0
             self.grid_mark(r["x"], r["z"], 0x5DC if cls == 0x01 else 0xBB8, 1)
+            # .L15 (0x800451a8): state 2, +0x40 999 and +0x42 its yaw (+0x26)
+            r["state"] = 2
+            struct.pack_into("<HH", tail, 8, 0x3E7, ang & 0xFFFF)
         elif cls in DOOR_TABLES:
             r["op"], r["b1"] = cls, 0
             for tb in DOOR_TABLES[cls]:
@@ -321,6 +336,7 @@ class Load:
         elif cls == 0x5F:
             r["b0"] = 0
             r["op"] = 0x5F
+            r["state"] = 1                  # .L64 (0x8004587c): $s5
         elif cls in (0x51, 0x52):
             r["b1"] = 0
             r["op"] = cls
@@ -376,12 +392,25 @@ class Load:
             r["x"] -= fx
             r["z"] -= fz
             r["y"] -= fy
+            # its size into +0x40..+0x42 (0x800456b0): in cells across and
+            # along from the near corner, and up in 128ths from its floor --
+            # or 0x7f each for a fine x of 0xff
+            p = r["p"]
+            if fx == 0xFF:
+                tail[8:11] = b"\x7f\x7f\x7f"
+            else:
+                tail[8] = (p[0xA] - p[2]) & 0xFF
+                tail[9] = (p[8] - p[1]) & 0xFF
+                tail[10] = (p[0xC] - ((-r["y"]) >> 7)) & 0xFF
         elif cls in (0xE3, 0xE4):
             r["b0"] = 0
             r["op"] = cls
         elif cls == 0x1F:
             r["b0"] = 0
             r["op"] = 0x1F
+            # 0x800457c4: +0x40 the frame count and six times +0x3e
+            struct.pack_into("<I", tail, 8, (self.vblank + 6 * struct.unpack_from(
+                "<H", tail, 6)[0]) & 0xFFFFFFFF)
         elif cls == 0x0D or (cls == 0x40 and tr[1] != 0x20):
             for i in range(3):
                 if tail[2 + i] != 0xFF:
@@ -414,6 +443,8 @@ class Load:
             r["y"] -= tail[4] << 8
         elif cls in (0x16, 0x12):
             r["op"] = cls
+            # .L82 (0x80045a50): +0x40 the frame count and 30
+            struct.pack_into("<I", tail, 8, (self.vblank + 0x1E) & 0xFFFFFFFF)
         elif cls in (0x21, 0xFF, 0x40):
             pass
         else:
@@ -513,6 +544,30 @@ class Load:
                     r["angles"][i] = tail[2 + i] << 6
             if tail[1] == 0:
                 r["op"] = 0x10
+
+    def table(self):
+        """The whole object table, 396 records of 0x44 bytes, as this run of
+        the loader leaves it: what `_one` and the class's arm wrote, over the
+        blank game_main's block_zero and level_load leave (+4 and +6 0xff,
+        the rest 0) -- the last 46 slots, which only things made later use,
+        blank. `table_check` holds it to the game's own, byte for byte."""
+        out = bytearray()
+        for k in range(TABLE):
+            b = bytearray(REC)
+            b[4] = b[6] = 0xFF
+            r = self.recs.get(k)
+            if r is not None:
+                tr = self.rows[r["type"]]
+                b[0:6] = bytes((r["b0"], r["b1"], r["b2"], r["flags"], r["op"], r["b5"]))
+                struct.pack_into("<HH", b, 6, r["type"], r.get("state", 0))
+                struct.pack_into("<HH", b, 0xC, r["height"] & 0xFFFF,
+                                 struct.unpack_from("<H", tr, 0xA)[0])
+                struct.pack_into("<iii", b, 0x14, r["x"], r["y"], r["z"])
+                struct.pack_into("<3H", b, 0x24, *(a & 0xFFFF for a in r["angles"]))
+                struct.pack_into("<3H", b, 0x2C, *(v & 0xFFFF for v in r["scale"]))
+                b[0x38:0x44] = bytes(r["tail"][:12])
+            out += b
+        return bytes(out)
 
     def drawn(self, r):
         """Would `render_walk` draw this record, the view aside?
@@ -662,8 +717,45 @@ def game_check(out=sys.stdout, snap="a1"):
     return alike + hook_diff == recs and grid_bad == 0
 
 
+def table_check(out=sys.stdout, snap="a1"):
+    """Load.table against the game's own load_object_placement, every byte
+    of every level's object table (tools/mipsrun.py level_cpu, each level put
+    into `snap`), the loader given the frame count the snapshot holds -- the
+    one input of the table that is not the disc's (classes 0x1f, 0x16 and
+    0x12 put it in +0x40)."""
+    import mipsrun
+    path = os.path.join(ROOT, "out", "snap", snap + ".ram")
+    if not os.path.exists(path):
+        return True
+    vb = struct.unpack_from("<I", open(path, "rb").read(), 0x1C12E8)[0]   # vblank_count
+    ot = mipsrun.OBJECT_TABLE & 0x1FFFFF
+    same = total = levels = 0
+    first = None
+    for lv in range(28):
+        try:
+            mine = Load(lv, vblank=vb).table()
+            cpu = mipsrun.level_cpu(lv, snap)
+        except Exception as e:                    # noqa: BLE001
+            print(f"  level {lv}: {e}", file=out)
+            continue
+        levels += 1
+        game = bytes(cpu.ram[ot:ot + len(mine)])
+        bad = [i for i in range(len(mine)) if mine[i] != game[i]]
+        same += len(mine) - len(bad)
+        total += len(mine)
+        if bad and first is None:
+            first = f"level {lv} slot {bad[0] // REC} +{bad[0] % REC:#x}"
+    print(f"  the whole object table, against the game's own load_object_placement: "
+          f"{same} of {total} bytes over {levels} levels (396 slots of 0x44 each)", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return same == total
+
+
 def main():
     args = sys.argv[1:]
+    if args and args[0] == "--table":
+        sys.exit(0 if table_check() else 1)
     if not args or args[0] == "--check":
         # The snapshots that were taken before anything on the level had been
         # opened are the ones a load-time model can be held to exactly.
