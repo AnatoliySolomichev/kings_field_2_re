@@ -881,6 +881,9 @@ func _init() -> void:
 	if not _menus():
 		quit(1)
 		return
+	if not _map_view():
+		quit(1)
+		return
 	if not _equip():
 		quit(1)
 		return
@@ -5245,6 +5248,69 @@ func _use_world(cw: Dictionary, names: Array) -> Dictionary:
 	w["objects"] = objs
 	w["creatures"] = (cw["creatures"] as Array).map(func(r): return (r as Array).map(func(v): return int(v)))
 	return w
+
+
+# The fairy's map view against the game's own (mapview.json, tools/mapview.py):
+# each case's level, rectangles, seen bits and walked cells into KFMap, the
+# view's map_mark_seen run and its seen bits held to what the game's left,
+# then menu.gd's map_view frame held to the game's first, primitive for
+# primitive.
+func _map_view() -> bool:
+	if not FileAccess.file_exists("res://mapview.json"):
+		print("the map view: no cases (tools/mapview.py --export)")
+		return true
+	if not KFMenu.load_data():
+		print("the map view: ui.json does not read")
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://mapview.json"))
+	var keep := [KFMap.seen, KFMap.walked, KFMap.rects, KFMap.level]
+	var n := 0
+	var bad := 0
+	var marks := 0
+	var first := ""
+	for c in d["cases"]:
+		n += 1
+		KFMap.seen = (c["seen"] as String).hex_decode()
+		KFMap.walked = (c["walked"] as String).hex_decode()
+		KFMap.rects = (c["rects"] as String).hex_decode()
+		KFMap.level = int(c["level"])
+		KFMap.mark_seen()
+		var why := ""
+		if KFMap.seen.hex_encode() != str(c["seen_after"]):
+			why = "the seen bits map_mark_seen leaves"
+		marks += int(str(c["seen"]) != str(c["seen_after"]))
+		var lk := {"box": 0x78, "text": 0x80, "shadow": 0x30, "pulse": int(c["pulse"]),
+			"confirm": 3, "cancel": int(c["cancel"]), "semi": 1, "bright": 0x80, "pulse2": 0}
+		var o := {}
+		KFMenu.map_view(o, lk, {"level": int(c["level"]), "x": int(c["x"]), "z": int(c["z"]),
+			"yaw": int(c["yaw"]), "semi": int(c["semi"])})
+		# the picture's name is the port's: the GPU has its page and CLUT
+		var drawn := []
+		for e in KFMenu.order(o):
+			var q: Dictionary = (e[1] as Dictionary).duplicate()
+			q.erase("image")
+			drawn.append([e[0], q])
+		var got := JSON.stringify(_norm(drawn))
+		var want := JSON.stringify(_norm(c["prims"]))
+		if why == "" and got != want:
+			var i := 0
+			while i < mini(got.length(), want.length()) and got[i] == want[i]:
+				i += 1
+			why = "the frame, from character %d: godot %s ... the game %s ..." % [i,
+				got.substr(maxi(i - 80, 0), 200), want.substr(maxi(i - 80, 0), 200)]
+		if why != "":
+			bad += 1
+			if first == "":
+				first = "level %d at (%d, %d): %s" % [int(c["level"]), int(c["x"]), int(c["z"]), why]
+	KFMap.seen = keep[0]
+	KFMap.walked = keep[1]
+	KFMap.rects = keep[2]
+	KFMap.level = keep[3]
+	print("the map view: %d of %d frames of the fairy's map as the game's own sub_8001babc draws them, primitive for primitive; %d of them opened on more rectangles seen" % [
+		n - bad, n, marks])
+	if first != "":
+		print("  first difference: " + first)
+	return bad == 0
 
 
 func _norm(v):

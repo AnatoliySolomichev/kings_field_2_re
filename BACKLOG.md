@@ -1132,15 +1132,17 @@ each one is also in its function's marker, as `partial` and what differs:
   - **a door's state in the table is doors.gd's**, 0, where the loader
     leaves 2 with 999 at `+0x40`: `views()` writes it over once a frame
     until doors.gd keeps its doors in the table.
-* **The fairy's map (thing 96) keeps its bits and shows nothing.** The
-  port marks what the game marks (`godot/map.gd`: the walked cells, the
-  seen rectangles as a level is left, off a save), but using the thing does
-  nothing: its view (`sub_8001babc`: `ITEM.T` 721 + level into VRAM, the
-  seen rectangles of it through `ui_draw_map`, the player's arrow by the
-  view's eighth, the box and "return"), the papers' (`sub_8001b5c4`, things
-  95, 99 and 100) and Ichrius' key's choice (`sub_8001c030`, thing 133) are
-  menu_use_item's and not in `menu.gd`. The walked cell ignores
-  `level_change_busy`'s phase, which the port has no field for.
+* **The papers and Ichrius' key are still not used.** The fairy's map
+  (thing 96) is: `menu.gd map_view` draws its frame as the game's own
+  `sub_8001babc` does, primitive for primitive (`tools/mapview.py`, 40 of
+  40), over what `godot/map.gd` keeps. Not yet: the papers' view
+  (`sub_8001b5c4`, things 95, 99 and 100 -- the kingdom's map and two
+  letters) and Ichrius' key's choice of where to go (`sub_8001c030`, thing
+  133); `menu_use_item`'s `0x80027e60`, `0x80027b5c` before a view and
+  `0x80027a9c` after it. The walked cell ignores `level_change_busy`'s
+  phase, which the port has no field for. The map's picture is
+  `map/<level>.png`, laid out as the game lays it in VRAM, not read off the
+  disc as the view opens.
 * **The levels' look routines are recorded, not run.** Levels 4, 6 and 26
   call routines of their own (`levelin.gd` entry 5's "look" calls: level
   4's `0x801e83a4` with two records of its overlay, `0x8008255c` -- entry 47

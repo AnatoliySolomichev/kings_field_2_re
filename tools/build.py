@@ -397,6 +397,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/levelmap.py", "--check"],
         "the level maps, against the floor they should cover",
         ["open cells covered"]))
+    steps.append((["tools/mapview.py"],
+        "the fairy's map view, the game's own sub_8001babc over menu1",
+        ["first frames", "no menu1"]))
     steps.append((["tools/modelbank.py", "--check"],
         "the resident model bank, against a RAM snapshot",
         ["model pointers"]))

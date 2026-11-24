@@ -3030,6 +3030,10 @@ def pages_used(e):
         t, c = record(e, RECORDS + 12 * k)[:2]
         if t:
             out.add((t, c))
+    # the fairy's map view's own (tools/mapview.py): its box, solid and
+    # blended, and the player's arrow -- literals in sub_80026e4c and
+    # sub_8001babc rather than descriptors
+    out.update({(0x1C, 0x7B05), (0x3C, 0x7B05), (0x1E, 0x7E45)})
     return sorted(out)
 
 

@@ -1287,6 +1287,19 @@ python3 tools/gpuframe.py inv1           both buffers, by kind
 python3 tools/gpuframe.py inv1 sprites   every sprite in drawing order
 ```
 
+**`mapview.py`** -- the fairy's map view (thing 96), as the game's own
+`sub_8001babc` draws it: each case puts a level, its rectangles, the seen
+bits and walked cells at random, the player's place, the view's yaw, the
+pulse and the boxes' byte into menu1's RAM, runs the routine with the disc,
+its wait, the picture's upload and the pad stood in for, and keeps its first
+frame's primitives and the seen bits it leaves. `--export` writes
+`mapview.json` and `map/<level>.png` (`ITEM.T` 0x2d1 + level as it lies in
+VRAM from (960, 256)); the self-test's `the map view:` holds `menu.gd
+map_view` to them, 40 of 40 -- no model of this project's in between. Put
+back, the arrow's place without its rounding towards 0 fails 12, the box
+always blended 23, the eighth that does not wrap 4, the rectangles in the
+other order 37.
+
 **`ui.py`** -- the menus' drawing in Python, routine for routine: labels and
 numbers in the 7-wide font, the plates and the frames out of the pieces at
 `0x8007e588`, `ui_panel`'s lists, the button legend. It draws the "use item"

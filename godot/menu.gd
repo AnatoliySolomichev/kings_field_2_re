@@ -39,6 +39,7 @@ const MOVE_WORD := [0x0C, 0x0E, 0x15, 0x04, 0xFF]             # "move", its kind
 const QTY_WORD := [0x10, 0x13, 0x18, 0xFF]                    # "qty"
 const STORE_LAST := 0x95                                      # the storage's lists run 0..0x95
 const CANCEL_WORD := [0x02, 0x00, 0x0D, 0x02, 0x04, 0x0B, 0xFF]   # "cancel"
+const MAP_THING := 0x60                                       # the fairy's map (sub_8001babc)
 const FIRST_THING := 0x5F
 const LAST_THING := 0x95
 # ui_panel's modes with no count column
@@ -103,6 +104,7 @@ var stall := {}                     # its list while it is up
 var sell_cursor := 0                # gp+0x89
 var inn := {}                       # the inn a conversation has opened: "n", "sel", "gold"
 var guide := {}                     # the guide while it is up: its list, its page, the state it came from
+var map_st := {}                    # the fairy's map while it is up: the level, the player, the frames drawn
 var guide_tex := {}                 # ITEM.T's pages, by entry
 var prompt_sel := 0
 var equip_sel := 0                  # the equipment screen's line
@@ -1816,6 +1818,8 @@ func pulse_step() -> void:
 	if moved:
 		look["pulse"] = 0x30
 		moved = false
+	if state == "map":
+		map_st["frames"] = int(map_st.get("frames", 0)) + 1
 
 
 # sub_800305d8: the menu button, newly down, with no swing under way and the
@@ -2031,8 +2035,14 @@ func _step(press: int) -> void:
 			elif press & (UP | DOWN):
 				chrome_move(list, press)
 			elif press & confirm and n > 0:
-				prompt_sel = 0
-				state = "prompt"
+				var id := int(list["ids"][int(list["sel"])])
+				if id == MAP_THING:
+					_open_map()
+				elif id >= 0x5F and id <= 0x64:
+					KFInfo.note("menu: thing %d's view is not ported yet" % id)
+				else:
+					prompt_sel = 0
+					state = "prompt"
 			elif press & cancel:
 				state = "main"
 		"prompt":
@@ -2264,6 +2274,12 @@ func _step(press: int) -> void:
 			# sub_80024f88's loop: the page up until the cancel
 			if press & cancel:
 				state = str(guide["back"])
+		"map":
+			# sub_8001babc's loop: two frames at least, then any button
+			# (pad_read_latch); ui_sound(0xe) as menu_use_item goes back to the list
+			if press != 0 and int(map_st["frames"]) >= 2:
+				hear(0xE)
+				state = "use_item"
 		"please_wait":
 			wait_left -= 1
 			if wait_left <= 0:
@@ -2341,6 +2357,19 @@ func _step(press: int) -> void:
 				state = "equip"
 			elif press & (confirm | cancel):
 				state = "equip_list"
+
+
+# menu_use_item for the fairy's map (0x8001ac3c..0x8001aca4): ui_sound(0xd)
+# on the confirm, and the view -- its picture up, map_mark_seen (the walked
+# cells left as they are), then its frames until a button. The player's
+# place and the view's yaw as they stand, the boxes' byte OPTION 2's last.
+# @orig game:0x8001babc sub_8001babc  status:partial -- map_mark_seen, the frames (map_view) and the button that ends them; the picture is map/<level>.png, not read off the disc as the view comes up, and 0x80027a70's undoing after is the menu's own
+func _open_map() -> void:
+	hear(0xD)
+	KFMap.mark_seen()
+	map_st = {"level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
+		"yaw": int(player.view_angles()[1]), "semi": int(KFGame.display[4]), "frames": 0}
+	state = "map"
 
 
 # menu_use_item's end (0x8001adc0): a thing of 0x68..0x78 goes to
@@ -2428,9 +2457,9 @@ func _status() -> Dictionary:
 
 # @port engine -- a quad drawn from an ITEM.T page the guide loaded (guide/<entry>.png), coloured as the GPU colours a texel
 func _draw_page(p: Dictionary, left: float, k: float) -> void:
-	var entry := int(p["image"])
+	var entry = p["image"]
 	if not guide_tex.has(entry):
-		var path := "res://guide/%d.png" % entry
+		var path := ("res://%s.png" % entry) if entry is String else ("res://guide/%d.png" % int(entry))
 		guide_tex[entry] = load(path) if ResourceLoader.exists(path) else null
 	var t: Texture2D = guide_tex[entry]
 	if t == null:
@@ -2443,7 +2472,10 @@ func _draw_page(p: Dictionary, left: float, k: float) -> void:
 	var y0 := float(int(pts[0][1]))
 	var w := float(int(pts[1][0]) - int(pts[0][0]))
 	var h := float(int(pts[2][1]) - int(pts[0][1]))
-	draw_texture_rect_region(t, Rect2(left + x0 * k, y0 * k, w * k, h * k), Rect2(0, 0, w, h), col)
+	var uvs: Array = p["uvs"]
+	var src := Rect2(int(uvs[0][0]), int(uvs[0][1]), int(uvs[1][0]) - int(uvs[0][0]),
+		int(uvs[2][1]) - int(uvs[0][1]))
+	draw_texture_rect_region(t, Rect2(left + x0 * k, y0 * k, w * k, h * k), src, col)
 
 
 # @port engine -- the screen up now, as primitives
@@ -2481,6 +2513,8 @@ func _build() -> void:
 			message_box(ot, look, 7, [PLEASE_WAIT], 0x46, 0x57, 0xB2, 0x42, 0)
 		"guide":
 			guide_frame(ot, look, guide["list"], int(guide["entry"]))
+		"map":
+			map_view(ot, look, map_st)
 		"shop":
 			menu_page(ot, look, 6, 2, shop_sel)
 		"inn":
@@ -2532,6 +2566,78 @@ func _build() -> void:
 # The primitives, in the order the GPU draws them: sprites and quads out of the
 # pages, coloured as the GPU colours a texel (x / 0x80), a semi-transparent
 # quad's STP texels half and half with what is under them.
+# ui_draw_map: each of the level's rectangles seen (KFMap), from the last
+# slot, a quad of the level's picture -- loaded at VRAM (960, 256), page 0x1f
+# (GetTPage(0, 0, 960, 256)), CLUT 0x7806 -- at (x + 0x50, 0xc4 - z - h), UV
+# (x, 0xa0 - z - h), its own size, grey 0x7f, depth 0x1e; the picture is
+# map/<level>.png.
+# @orig game:0x8001bd48 ui_draw_map  status:verified -- primitive for primitive, the game's own over menu1 (tools/mapview.py), the self-test this to it
+static func ui_draw_map(o: Dictionary, lv: int) -> void:
+	var base := 20 * lv
+	for k in range(KFMap.SLOTS - 1, -1, -1):
+		if base + (k >> 3) >= KFMap.seen.size() or not KFMap._bit(KFMap.seen, base, k):
+			continue
+		var r := 4 * k
+		var rx := int(KFMap.rects[r])
+		var rz := int(KFMap.rects[r + 1])
+		var rw := int(KFMap.rects[r + 2])
+		var rh := int(KFMap.rects[r + 3])
+		var q := quad(rx + 0x50, 0xC4 - rz - rh, rw, rh, rx, 0xA0 - rz - rh, rw, rh, 0x1F, 0x7806,
+			grey(0x7F), 0)
+		q["image"] = "map/%d" % lv
+		add(o, 0x1E, q)
+
+
+# sub_80026e4c (x, y, w, h): the map's box -- page 0x1c's (0, 0x30) to
+# (0x80, 0xf8) under CLUT 0x7b05 stretched over it, grey 0x40, semi-
+# transparent as the menus' boxes are set (`semi`, 0x801b25e4), depth 0x32;
+# and the same of page 0x3c (GetTPage(0, 1, 768, 256)), always
+# semi-transparent, depth 0x31.
+# @orig game:0x80026e4c sub_80026e4c  status:verified -- through the map view's frames, the game's own over menu1 (tools/mapview.py)
+static func map_box(o: Dictionary, x: int, y: int, w: int, h: int, semi: int) -> void:
+	add(o, 0x32, quad(x, y, w, h, 0, 0x30, 0x80, 0xC8, 0x1C, 0x7B05, grey(0x40), semi))
+	add(o, 0x31, quad(x, y, w, h, 0, 0x30, 0x80, 0xC8, 0x3C, 0x7B05, grey(0x40), 1))
+
+
+# @port helper -- an arithmetic shift right that rounds towards 0, as an addiu before the sra does for a negative
+static func _sra0(v: int, n: int) -> int:
+	return (v + ((1 << n) - 1) if v < 0 else v) >> n
+
+
+# @port helper -- a halfword's sign, as sll 16 and sra 16 leave it
+static func _h16(v: int) -> int:
+	v &= 0xFFFF
+	return v - 0x10000 if v & 0x8000 else v
+
+
+# The fairy's map view, one frame of it (sub_8001babc's loop): the level's
+# picture uncovered where it has been seen (ui_draw_map), the player's arrow
+# -- page 0x1e, CLUT 0x7e45, 15 by 15 from (0x80 + 16 e, 0x90) for the eighth
+# e of the view's yaw, at ((x >> 10) + 0x48, 0xbc - (z >> 10)), (0x98, 0x70)
+# on levels 25 and 27, its grey the pulse's triangle less 0x80, depth 0x1d --
+# the box (0x32, 0x1a, 0xdc, 0xb4), the cancel button and "return". `st`:
+# the level, the player's x and z, the view's yaw, the boxes' byte.
+# @orig game:0x8001bb7c sub_8001babc+0xc0  status:verified -- the frame, primitive for primitive, the game's own over menu1 (tools/mapview.py); the self-test this to it
+static func map_view(o: Dictionary, lk: Dictionary, st: Dictionary) -> void:
+	var lv := int(st["level"])
+	ui_draw_map(o, lv)
+	var pulse := int(lk["pulse"])
+	var s := pulse if pulse < 0x30 else 0x60 - pulse
+	var e := ((int(st["yaw"]) & 0xFFF) + 0x100) >> 9
+	if e == 8:
+		e = 0
+	var x := 0x98
+	var y := 0x70
+	if lv != 0x19 and lv != 0x1B:
+		x = _h16(_sra0(int(st["x"]), 10) + 0x48)
+		y = _h16(0xBC - _sra0(int(st["z"]), 10))
+	add(o, 0x1D, quad(x, y, 0xF, 0xF, _h16(16 * e + 0x80), 0x90, 0xF, 0xF, 0x1E, 0x7E45,
+		grey((s - 0x80) & 0xFF), 0))
+	map_box(o, 0x32, 0x1A, 0xDC, 0xB4, int(st["semi"]))
+	button(o, lk, 0x80, 0xD6, int(lk["cancel"]))
+	small_text(o, lk, 0x8A, 0xD6, data["words"]["return"])
+
+
 # @port engine -- the GPU's drawing of SPRT and POLY_FT4, on a 320 x 240 screen centred in the window
 func _draw() -> void:
 	if state == "":

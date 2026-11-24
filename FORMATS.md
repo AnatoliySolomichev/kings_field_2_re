@@ -7714,7 +7714,23 @@ zeroes the seen bits, a save carries them (`+0x571e`), and
 keeps the map. In the port: `godot/map.gd` (KFMap), the walked cell in
 `player.gd _tick`, the leaving in `loot.gd _exit_tree`, the bits off a save
 in `card.gd put`; `map_mark_seen` 200 of 200 against the game's own
-(`tools/against.py`). The view itself is not in the port yet.
+(`tools/against.py`).
+
+**The view's frame** (`sub_8001babc`'s loop, after its `map_mark_seen`,
+which leaves the walked cells as they are): `ui_draw_map`'s quads at depth
+0x1e; the player's arrow at 0x1d -- page 0x1e, CLUT 0x7e45, 15 by 15 from
+(0x80 + 16 e, 0x90), `e` the view's yaw's eighth (`((yaw & 0xfff) + 0x100)
+>> 9`, 8 back to 0), at `((x >> 10) + 0x48, 0xbc - (z >> 10))` rounded
+towards 0, a fixed (0x98, 0x70) on levels 25 and 27, its grey the pulse's
+triangle less 0x80; `sub_80026e4c (0x32, 0x1a, 0xdc, 0xb4)`, the box: page
+0x1c's (0, 0x30) to (0x80, 0xf8) under CLUT 0x7b05 stretched over it, grey
+0x40, at 0x32, semi-transparent as OPTION 2's last byte (`0x801b25e4`) sets
+the menus' boxes, and the same on page 0x3c, always blended, at 0x31; the
+cancel button at (0x80, 0xd6) and "return" at (0x8a, 0xd6). It runs until a
+button after two frames at least; `menu_use_item` plays `ui_sound(0xd)` on
+the confirm and `0xe` as it goes back to the list. In the port: `menu.gd
+map_view`, 40 of 40 frames as the game's own draws them over menu1
+(`tools/mapview.py`).
 
 **What it replaced**, both on 2026-11-09 at a player's word: the floor
 shaded by its height byte with a dark edge wherever it stepped --
