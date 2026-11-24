@@ -1302,6 +1302,12 @@ other order 37. And the papers' view (`sub_8001b5c4`, things 95, 97..100)
 the same way, 40 more frames over random brightness, `item/<entry>.png` the
 three pages; put back, the page's brightness halved rather than quartered
 fails 13, Lyn's letter at Leon's size 8, the arrow's division floored 1.
+And Ichrius' key's choice (`sub_8001c030`): 20 first frames, and
+`key_runs`, the routine run whole with `pad_read_latch` handing it scripted
+words -- what it answers, how many words it took and the sounds -- 200 of
+200 against `menu.gd key_press`; put back, a mark whose blue is its red
+fails 20 frames, UP that reaches level 8's place 34 runs, LEFT from 9 to 8
+27.
 
 **`ui.py`** -- the menus' drawing in Python, routine for routine: labels and
 numbers in the 7-wide font, the plates and the frames out of the pieces at

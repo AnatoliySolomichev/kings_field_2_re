@@ -40,6 +40,7 @@ const QTY_WORD := [0x10, 0x13, 0x18, 0xFF]                    # "qty"
 const STORE_LAST := 0x95                                      # the storage's lists run 0..0x95
 const CANCEL_WORD := [0x02, 0x00, 0x0D, 0x02, 0x04, 0x0B, 0xFF]   # "cancel"
 const MAP_THING := 0x60                                       # the fairy's map (sub_8001babc)
+const KEY_THING := 0x85                                       # Ichrius' key, whole (sub_8001c030)
 const FIRST_THING := 0x5F
 const LAST_THING := 0x95
 # ui_panel's modes with no count column
@@ -106,6 +107,7 @@ var inn := {}                       # the inn a conversation has opened: "n", "s
 var guide := {}                     # the guide while it is up: its list, its page, the state it came from
 var map_st := {}                    # the fairy's map while it is up: the level, the player, the frames drawn
 var paper_st := {}                  # a paper while it is up (things 95, 97..100): the thing, the level, the player
+var key_st := {}                    # Ichrius' key's choice while it is up: the place chosen, the frames since a word
 var guide_tex := {}                 # ITEM.T's pages, by entry
 var prompt_sel := 0
 var equip_sel := 0                  # the equipment screen's line
@@ -1823,6 +1825,8 @@ func pulse_step() -> void:
 		map_st["frames"] = int(map_st.get("frames", 0)) + 1
 	if state == "paper":
 		paper_st["frames"] = int(paper_st.get("frames", 0)) + 1
+	if state == "key":
+		key_st["frames"] = int(key_st.get("frames", 0)) + 1
 
 
 # sub_800305d8: the menu button, newly down, with no swing under way and the
@@ -2043,6 +2047,8 @@ func _step(press: int) -> void:
 					_open_map()
 				elif id >= 0x5F and id <= 0x64:
 					_open_paper(id)
+				elif id == KEY_THING and _key_chooses():
+					_open_key()
 				else:
 					prompt_sel = 0
 					state = "prompt"
@@ -2288,6 +2294,16 @@ func _step(press: int) -> void:
 			if press != 0 and int(paper_st["frames"]) >= 2:
 				hear(0xE)
 				state = "use_item"
+		"key":
+			# sub_8001c030's loop: a word every two frames; the place chosen
+			# is used as thing 0x96 + its number (warp_to, godot/useitem.gd)
+			if press != 0 and int(key_st["frames"]) >= 2:
+				var a := key_press(key_st, press, confirm, cancel)
+				key_st["frames"] = 0
+				if a >= 0:
+					_use(0x96 + a)
+				elif a == -1:
+					state = "use_item"
 		"please_wait":
 			wait_left -= 1
 			if wait_left <= 0:
@@ -2389,6 +2405,32 @@ func _open_paper(thing: int) -> void:
 		"yaw": int(player.view_angles()[1]), "semi": int(KFGame.display[4]),
 		"bright": int(KFGame.sound[2]), "frames": 0}
 	state = "paper"
+
+
+# menu_use_item for Ichrius' key (0x8001acb4): its choice, unless the level
+# in hand is 25 or 27, or it is 7 and the player stands in its cells 0x3e
+# to 0x46 across and short of 0xc along -- by the pedestal, where the key is
+# used as any thing is.
+# @orig game:0x8001acb4 menu_use_item+0x230  status:transcribed -- the test before sub_8001c030, the cells rounded towards 0
+func _key_chooses() -> bool:
+	var lv := KFMap.level
+	if lv == 0x19 or lv == 0x1B:
+		return false
+	if lv != 7:
+		return true
+	var cx: int = (player.gx + 0x7FF if player.gx < 0 else player.gx) >> 11
+	var cz: int = (player.gz + 0x7FF if player.gz < 0 else player.gz) >> 11
+	return not (cx >= 0x3E and cx < 0x47 and cz < 0xC)
+
+
+# menu_use_item for Ichrius' key's choice: ui_sound(0xd) on the confirm,
+# then the choice on the kingdom's map.
+# @orig game:0x8001c030 sub_8001c030  status:partial -- the first place, the frames (key_view) and the words (key_press); the page is item/753.png, not read off the disc as the choice comes up, and 0x80027a70's undoing after is the menu's own
+func _open_key() -> void:
+	hear(0xD)
+	key_st = {"sel": key_first(KFMap.level), "semi": int(KFGame.display[4]),
+		"bright": int(KFGame.sound[2]), "frames": 0}
+	state = "key"
 
 
 # menu_use_item's end (0x8001adc0): a thing of 0x68..0x78 goes to
@@ -2536,6 +2578,8 @@ func _build() -> void:
 			map_view(ot, look, map_st)
 		"paper":
 			paper_view(ot, look, paper_st)
+		"key":
+			key_view(ot, look, key_st)
 		"shop":
 			menu_page(ot, look, 6, 2, shop_sel)
 		"inn":
@@ -2722,6 +2766,91 @@ static func paper_view(o: Dictionary, lk: Dictionary, st: Dictionary) -> void:
 			grey((s - 0x80) & 0xFF), 0))
 	button(o, lk, 0x80, 0xD6, int(lk["cancel"]))
 	small_text(o, lk, 0x8A, 0xD6, data["words"]["return"])
+
+
+# Ichrius' key's choice opens on the level in hand when it is one of the
+# kingdom's twelve and not 8, else on the first (0x8001c0c8).
+# @port helper -- sub_8001c030's first place
+static func key_first(lv: int) -> int:
+	return lv if lv < 0xC and lv != 8 else 0
+
+
+# One frame of Ichrius' key's choice (sub_8001c030's loop): the kingdom's
+# map (sub_8001b88c(0x5f)), the mark on the place chosen -- page 0x1e, CLUT
+# 0x7d85, 16 by 16 from (0xa0, 0x80), at the place's x and z off GAME.EXE's
+# two tables (ui.json key_places) times 4 / 5 towards 0, plus 0x28 + 56 (sel
+# & 3) and from 0xbc less 56 (sel >> 2), its red and green the pulse's
+# triangle less 0x60 and its blue half that less 0x60, depth 0x1c -- and the
+# confirm button with "select", the cancel with "return".
+# @orig game:0x8001c180 sub_8001c030+0x150  status:verified -- the frame, primitive for primitive, the game's own over menu1 (tools/mapview.py); the self-test this to it
+static func key_view(o: Dictionary, lk: Dictionary, st: Dictionary) -> void:
+	paper_page(o, 0x5F, int(st["bright"]), int(st["semi"]))
+	var sel := int(st["sel"])
+	var pulse := int(lk["pulse"])
+	var s := pulse if pulse < 0x30 else 0x60 - pulse
+	var rg := (s - 0x60) & 0xFF
+	var b := ((s >> 1) - 0x60) & 0xFF
+	var pl: Array = data["key_places"][sel]
+	var ax := 4 * int(pl[0])
+	var az := 4 * int(pl[1])
+	var x := _h16(56 * (sel & 3) + 0x28 + (_hi(ax, 0x66666667) >> 1) - (-1 if ax < 0 else 0))
+	var y := _h16(0xBC - ((_hi(az, 0x66666667) >> 1) - (-1 if az < 0 else 0)) - 56 * (sel >> 2))
+	add(o, 0x1C, quad(x, y, 0x10, 0x10, 0xA0, 0x80, 0x10, 0x10, 0x1E, 0x7D85,
+		rg | (rg << 8) | (b << 16), 0))
+	button(o, lk, 0x5F, 0xD6, int(lk["confirm"]))
+	small_text(o, lk, 0x69, 0xD6, data["words"]["select"])
+	button(o, lk, 0xA0, 0xD6, int(lk["cancel"]))
+	small_text(o, lk, 0xAA, 0xD6, data["words"]["return"])
+
+
+# One word of the choice, as pad_read_latch hands it whole: UP four places
+# on (8 to the first, past 11 round), DOWN four back (-4 to 4, below 0
+# round), RIGHT one on along its row (3 and 7 to the row's first, 11 to 9),
+# LEFT one back (0 and 4 to the row's last, 9 to 11) -- level 8's place is
+# never reached -- each with ui_sound(0xc); the confirm answers the place,
+# ui_sound(0xd), and the cancel -1, ui_sound(0xe); any other word nothing.
+# -2 while it is not answered.
+# @orig game:0x8001c320 sub_8001c030+0x2f0  status:verified -- the game's own run whole on scripted pads, the answer, the words taken and the sounds (tools/mapview.py key_runs); the self-test this to it
+static func key_press(st: Dictionary, press: int, confirm: int, cancel: int) -> int:
+	var s0 := int(st["sel"])
+	if press == 0x1000:
+		hear(0xC)
+		s0 += 4
+		if s0 == 8:
+			s0 = 0
+		elif s0 >= 0xC:
+			s0 -= 0xC
+	elif press == 0x4000:
+		hear(0xC)
+		s0 -= 4
+		if s0 == -4:
+			s0 = 4
+		elif s0 < 0:
+			s0 += 0xC
+	elif press == 0x2000:
+		hear(0xC)
+		if s0 == 3 or s0 == 7:
+			s0 -= 3
+		elif s0 == 0xB:
+			s0 = 9
+		else:
+			s0 += 1
+	elif press == 0x8000:
+		hear(0xC)
+		if s0 == 0 or s0 == 4:
+			s0 += 3
+		elif s0 == 9:
+			s0 = 0xB
+		else:
+			s0 -= 1
+	elif press == confirm:
+		hear(0xD)
+		return s0
+	elif press == cancel:
+		hear(0xE)
+		return -1
+	st["sel"] = s0
+	return -2
 
 
 # @port engine -- the GPU's drawing of SPRT and POLY_FT4, on a 320 x 240 screen centred in the window

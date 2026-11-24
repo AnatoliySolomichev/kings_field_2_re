@@ -46,6 +46,10 @@ MAP_VIEW = 0x8001BABC
 PAPER_VIEW = 0x8001B5C4          # the papers' view: things 95, 97..100
 BRIGHT = 0x801B25E1              # OPTION 1's brightness, which the papers are lit by
 PAPERS = (0x5F, 0x61, 0x62, 0x63, 0x64)
+KEY_VIEW = 0x8001C030            # Ichrius' key's choice of where to go (thing 0x85)
+PAD_LATCH, PAD_DRAIN, PAD_WAIT = 0x800279A4, 0x800279D8, 0x80027A40
+CONFIRM_MASK, CANCEL_MASK = mipsrun.GP + 0x38, mipsrun.GP + 0x3C
+UP, RIGHT, DOWN, LEFT = 0x1000, 0x2000, 0x4000, 0x8000
 LEVEL_LOADED, SEEN, WALKED, RECTS = 0x8018FADD, 0x801B56CC, 0x801B594C, 0x801BA6FC
 POS_X, POS_Z, VIEW_YAW = 0x801B25F0, 0x801B25F8, 0x801B260A
 BOX_SEMI = 0x801B25E4            # OPTION 2's last byte: the menus' boxes clear (1) or solid (0)
@@ -87,6 +91,7 @@ def run(ram, rng, thing=0x60):
     cpu.wr(0x80000000 | mipsrun.PULSE, 4, (pulse - 1) % 0x60)
     cpu.wr(mipsrun.GP + 0x54, 4, 0xFFFFFFFF)          # not just moved
     cancel = cpu.rd(CANCEL, 4)
+    confirm_glyph = cpu.rd(mipsrun.GP + 0x40, 4)
     got = {}
 
     def vsync(c):
@@ -109,15 +114,17 @@ def run(ram, rng, thing=0x60):
     try:
         if thing == 0x60:
             cpu.call(MAP_VIEW)
+        elif thing == 0x85:
+            cpu.call(KEY_VIEW)
         else:
             cpu.call(PAPER_VIEW, thing)
     except Done:
         pass
     after = bytes(cpu.ram[SEEN & 0x1FFFFF:(SEEN & 0x1FFFFF) + 32 * 20])
-    case = {"screen": "map" if thing == 0x60 else "paper", "thing": thing, "level": lv,
+    case = {"screen": {0x60: "map", 0x85: "key"}.get(thing, "paper"), "thing": thing, "level": lv,
             "rects": rects.hex(), "seen": seen.hex(), "walked": walked.hex(), "x": px,
             "z": pz, "yaw": yaw, "semi": semi, "bright": bright, "pulse": pulse,
-            "cancel": cancel, "seen_after": after.hex(),
+            "cancel": cancel, "confirm_glyph": confirm_glyph, "seen_after": after.hex(),
             "prims": [[d, p] for d, p in got.get("prims", [])]}
     return case
 
@@ -130,7 +137,52 @@ def cases(n=40, seed=0x60):
     ram = open(path, "rb").read()
     rng = random.Random(seed)
     return [run(ram, rng) for _ in range(n)] + \
-        [run(ram, rng, PAPERS[k % len(PAPERS)]) for k in range(n)]
+        [run(ram, rng, PAPERS[k % len(PAPERS)]) for k in range(n)] + \
+        [run(ram, rng, 0x85) for _ in range(n // 2)]
+
+
+def key_run(ram, rng):
+    """Ichrius' key's choice run whole on a scripted pad: the level it opens
+    on, the words pad_read_latch hands it -- the four ways and others, then
+    the confirm or the cancel -- and what it answers, the words it took and
+    the sounds it asked for."""
+    mipsrun.HEARD.clear()
+    cpu = mipsrun.menu_cpu(ram)
+    lv = rng.randrange(28)
+    cpu.wr(LEVEL_LOADED, 1, lv)
+    confirm, cancel = cpu.rd(CONFIRM_MASK, 4), cpu.rd(CANCEL_MASK, 4)
+    words = [rng.choice((UP, DOWN, LEFT, RIGHT, UP, DOWN, LEFT, RIGHT, 0, 0x10, UP | LEFT))
+             for _ in range(rng.randrange(0, 40))]
+    words.append(rng.choice((confirm, confirm, cancel)))
+    left = list(words)
+
+    def latch(c):
+        return left.pop(0) if left else confirm
+    cpu.hooks[mipsrun.VSYNC] = lambda c: (c.wr(mipsrun.GP + 0x1C, 4, 0), 0)[1]
+    cpu.hooks[0x80019CC4] = lambda c: 0x2000
+    cpu.hooks[0x800194F0] = lambda c: 0x801F0000
+    cpu.hooks[0x80027D88] = lambda c: 0
+    cpu.hooks[0x80043B38] = lambda c: 0
+    cpu.hooks[0x80019518] = lambda c: 0
+    cpu.hooks[PAD_WAIT] = lambda c: 0                    # pad_wait_release
+    cpu.hooks[0x80027A70] = lambda c: 0
+    cpu.hooks[PAD_LATCH] = latch
+    cpu.hooks[PAD_DRAIN] = lambda c: 0                   # pad_drain_press
+    cpu.hooks[0x800270F8] = lambda c: 0                  # frame_end: the GPU's, not the choice's
+    answer = cpu.call(KEY_VIEW)
+    answer = answer - (1 << 32) if answer & 0x80000000 else answer
+    return {"screen": "key_run", "level": lv, "words": words, "used": len(words) - len(left),
+            "answer": answer, "confirm": confirm, "cancel": cancel,
+            "heard": list(mipsrun.HEARD)}
+
+
+def key_runs(n=200, seed=0x85):
+    path = os.path.join(ROOT, "out", "snap", "menu1.ram")
+    if not os.path.exists(path):
+        return []
+    ram = open(path, "rb").read()
+    rng = random.Random(seed)
+    return [key_run(ram, rng) for _ in range(n)]
 
 
 def paper_entry(thing):
@@ -165,11 +217,14 @@ def export_pictures(out_dir):
 
 def export(out_dir):
     cs = cases()
+    runs = key_runs()
     with open(os.path.join(out_dir, "mapview.json"), "w") as fh:
-        json.dump({"_note": "tools/mapview.py: the fairy's map view's first frame as the "
-                            "game's own sub_8001babc draws it over menu1, and the seen bits "
-                            "its map_mark_seen leaves", "cases": cs}, fh, separators=(",", ":"))
-    return len(cs), export_pictures(out_dir)
+        json.dump({"_note": "tools/mapview.py: the first frames of the fairy's map's view, the "
+                            "papers' and Ichrius' key's as the game's own draws them over menu1, "
+                            "the seen bits the map's map_mark_seen leaves, and the key's choice "
+                            "run whole on scripted pads", "cases": cs, "runs": runs},
+                  fh, separators=(",", ":"))
+    return len(cs) + len(runs), export_pictures(out_dir)
 
 
 def main():
@@ -190,7 +245,12 @@ def main():
           f"frames, {min(prims)} to {max(prims)} primitives; {marked} of them marked more "
           f"rectangles seen as it opened; the papers' (sub_8001b5c4) {len(papers)} first "
           f"frames, {min(len(c['prims']) for c in papers)} to "
-          f"{max(len(c['prims']) for c in papers)} primitives")
+          f"{max(len(c['prims']) for c in papers)} primitives; Ichrius' key's "
+          f"(sub_8001c030) {sum(c['screen'] == 'key' for c in cs)} first frames")
+    runs = key_runs()
+    print(f"  Ichrius' key's choice run whole on scripted pads: {len(runs)} runs, "
+          f"{sum(r['answer'] >= 0 for r in runs)} answered a place, "
+          f"{sum(r['answer'] < 0 for r in runs)} cancelled")
     return 0
 
 

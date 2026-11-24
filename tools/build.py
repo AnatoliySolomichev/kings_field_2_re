@@ -398,8 +398,8 @@ def main(quick=False, only_check=False, since=None):
         "the level maps, against the floor they should cover",
         ["open cells covered"]))
     steps.append((["tools/mapview.py"],
-        "the fairy's map view and the papers', the game's own over menu1",
-        ["first frames", "no menu1"]))
+        "the fairy's map view, the papers' and Ichrius' key's, the game's own over menu1",
+        ["first frames", "runs", "no menu1"]))
     steps.append((["tools/modelbank.py", "--check"],
         "the resident model bank, against a RAM snapshot",
         ["model pointers"]))

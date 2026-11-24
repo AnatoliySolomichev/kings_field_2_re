@@ -567,9 +567,9 @@ the port against the game's own code, byte for byte   4212 of 4212 cases:
                                                        the table and the grid;
                                                        opcode 9; the light table;
                                                        map_mark_seen
-the fairy's map view and the papers', against the      80 of 80 frames,
-game's own sub_8001babc and sub_8001b5c4 over menu1    primitive for primitive
-(tools/mapview.py)
+the fairy's map view, the papers' and Ichrius' key's   100 of 100 frames,
+choice, against the game's own over menu1              primitive for primitive;
+(tools/mapview.py)                                     the key's 200 of 200 runs
 what a hit does to the player, against the game's     1260 of 1260 runs over
 own apply_damage, player_knock, player_knock_hard      every snapshot, all of RAM
 and player_throw (tools/knock.py --game)               but the stack, the sounds

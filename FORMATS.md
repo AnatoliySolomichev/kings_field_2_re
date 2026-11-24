@@ -7747,6 +7747,25 @@ levels, the player's arrow, the fairy map's, at `(x / 2560 + 0x28 + 56 *
 three grid of 56-pixel squares on it. The button reads the brightness
 byte too. `menu.gd paper_view`, 40 of 40 as the game's own draws them.
 
+**Ichrius' key's choice** (`sub_8001c030`, thing 0x85 whole) is the
+kingdom's map again with a mark on one of its twelve places -- page 0x1e,
+CLUT 0x7d85, 16 by 16 from (0xa0, 0x80), at the place's x and z off two
+tables of twelve words in GAME.EXE (`0x800110b0`, `0x800110e0`) times 4 / 5
+towards 0, put in its square of the four by three grid; red and green the
+pulse's triangle less 0x60, blue half of it less 0x60 -- and "select" with
+the confirm button beside "return". It opens on the level in hand if that
+is one of the twelve and not 8, else on 0, and takes a word every two
+frames: UP four places on, DOWN four back, RIGHT and LEFT one along the row,
+round at the ends, and level 8's place never reached (from 4 UP goes to 0,
+from 11 RIGHT to 9, from 9 LEFT to 11); each `ui_sound(0xc)`. The confirm
+answers the place (`ui_sound(0xd)`), the cancel -1 (`0xe`).
+`menu_use_item` uses the place as thing `0x96 +` it -- `use_item`'s warp
+with that record -- and opens the choice unless the level is 25 or 27, or 7
+with the player in its cells 0x3e..0x46 across and short of 0xc along, by
+the pedestal, where the key is used as any thing is. `menu.gd key_view` and
+`key_press`: 20 of 20 frames and 200 of 200 runs on scripted pads as the
+game's own.
+
 **What it replaced**, both on 2026-11-09 at a player's word: the floor
 shaded by its height byte with a dark edge wherever it stepped --
 terraces and stairs as nests of lines -- and then walls drawn from the

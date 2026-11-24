@@ -1132,14 +1132,14 @@ each one is also in its function's marker, as `partial` and what differs:
   - **a door's state in the table is doors.gd's**, 0, where the loader
     leaves 2 with 999 at `+0x40`: `views()` writes it over once a frame
     until doors.gd keeps its doors in the table.
-* **Ichrius' key is still not used.** The fairy's map (thing 96) and the
-  papers (95, the kingdom's map, and 99 and 100, Lyn's and Leon's letters)
-  are: `menu.gd map_view` and `paper_view` draw their frames as the game's
-  own `sub_8001babc` and `sub_8001b5c4` do, primitive for primitive
-  (`tools/mapview.py`, 80 of 80). Not yet: Ichrius' key's choice of where to
-  go (`sub_8001c030`, thing 133, which draws the kingdom's map through
-  `sub_8001b88c` too); `menu_use_item`'s `0x80027e60`, `0x80027b5c` before
-  a view and `0x80027a9c` after it. The walked cell ignores `level_change_busy`'s
+* **The things with views are in; what goes round them is not.** The
+  fairy's map (96), the papers (95, 99, 100) and Ichrius' key's choice of
+  where to go (133, whose place is used as thing 0x96 + its number, the
+  warp useitem.gd has) draw and answer as the game's own do
+  (`tools/mapview.py`: 100 of 100 frames, 200 of 200 runs of the key's
+  choice). Not yet: `menu_use_item`'s `0x80027e60` and `0x80027b5c` before a
+  view and `0x80027a9c` after it, and `pad_drain_press` before each of the
+  key's words. The walked cell ignores `level_change_busy`'s
   phase, which the port has no field for. The map's picture is
   `map/<level>.png`, laid out as the game lays it in VRAM, not read off the
   disc as the view opens.

@@ -5268,6 +5268,7 @@ func _map_view() -> bool:
 	var bad := 0
 	var marks := 0
 	var papers := 0
+	var keys := 0
 	var first := ""
 	for c in d["cases"]:
 		n += 1
@@ -5276,7 +5277,7 @@ func _map_view() -> bool:
 		KFMap.rects = (c["rects"] as String).hex_decode()
 		KFMap.level = int(c["level"])
 		if str(c["screen"]) == "map":
-			KFMap.mark_seen()                  # the map's view runs it; a paper's does not
+			KFMap.mark_seen()                  # the map's view runs it; a paper's and the key's do not
 		var why := ""
 		if KFMap.seen.hex_encode() != str(c["seen_after"]):
 			why = "the seen bits the view leaves"
@@ -5291,6 +5292,11 @@ func _map_view() -> bool:
 		if str(c["screen"]) == "paper":
 			KFMenu.paper_view(o, lk, st)
 			papers += 1
+		elif str(c["screen"]) == "key":
+			lk["confirm"] = int(c["confirm_glyph"])
+			st["sel"] = KFMenu.key_first(int(c["level"]))
+			KFMenu.key_view(o, lk, st)
+			keys += 1
 		else:
 			KFMenu.map_view(o, lk, st)
 		# the picture's name is the port's: the GPU has its page and CLUT
@@ -5315,11 +5321,35 @@ func _map_view() -> bool:
 	KFMap.walked = keep[1]
 	KFMap.rects = keep[2]
 	KFMap.level = keep[3]
-	print("the map view: %d of %d frames of the fairy's map (sub_8001babc) and the papers (sub_8001b5c4, %d of them) as the game's own draws them, primitive for primitive; %d opened on more rectangles seen" % [
-		n - bad, n, papers, marks])
+	print("the map view: %d of %d frames of the fairy's map (sub_8001babc), the papers (sub_8001b5c4, %d of them) and Ichrius' key's choice (sub_8001c030, %d) as the game's own draws them, primitive for primitive; %d opened on more rectangles seen" % [
+		n - bad, n, papers, keys, marks])
+	# the key's choice run whole on the words the game's own took
+	var runs := 0
+	var runs_bad := 0
+	for r in d.get("runs", []):
+		runs += 1
+		var st := {"sel": KFMenu.key_first(int(r["level"]))}
+		KFMenu.heard.clear()
+		var a := -2
+		var used := 0
+		for w in r["words"]:
+			used += 1
+			a = KFMenu.key_press(st, int(w), int(r["confirm"]), int(r["cancel"]))
+			if a != -2:
+				break
+		var heard := str(KFMenu.heard)
+		KFMenu.heard.clear()
+		if a != int(r["answer"]) or used != int(r["used"]) or heard != str(_ints(r["heard"])):
+			runs_bad += 1
+			if first == "":
+				first = "the key's run on level %d, words %s: godot answered %d after %d, heard %s; the game %d after %d, %s" % [
+					int(r["level"]), str(r["words"]), a, used, heard, int(r["answer"]), int(r["used"]),
+					str(r["heard"])]
+	print("the map view: %d of %d runs of Ichrius' key's choice on scripted pads as the game's own answers them, the sounds among them" % [
+		runs - runs_bad, runs])
 	if first != "":
 		print("  first difference: " + first)
-	return bad == 0
+	return bad == 0 and runs_bad == 0
 
 
 func _norm(v):
