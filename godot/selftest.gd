@@ -1459,6 +1459,25 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				outmem[op + 2 * i] = v & 0xFF
 				outmem[op + 2 * i + 1] = (v >> 8) & 0xFF
 			return int(res[1])
+		"map_mark_seen":
+			var keep := [KFMap.seen, KFMap.walked, KFMap.rects, KFMap.level]
+			KFMap.walked = PackedByteArray()
+			KFMap.walked.resize(800)
+			for i in 800:
+				KFMap.walked[i] = int(inp.get(KFMap.WALKED + i, 0))
+			KFMap.rects = PackedByteArray()
+			KFMap.rects.resize(KFMap.SLOTS * 4)
+			for i in KFMap.SLOTS * 4:
+				KFMap.rects[i] = int(inp.get(KFMap.RECTS + i, 0))
+			KFMap.level = int(inp.get(KFMap.LEVEL_LOADED, 0))
+			outmem.merge(_written(KFMap.SEEN, 32 * 20, inp, c, func(m: PackedByteArray) -> PackedByteArray:
+				KFMap.seen = m
+				return KFMap.mark_seen()))
+			KFMap.seen = keep[0]
+			KFMap.walked = keep[1]
+			KFMap.rects = keep[2]
+			KFMap.level = keep[3]
+			return 0
 		"light_matrix_turn":
 			var base := int(a[0])
 			var q := int(a[2])

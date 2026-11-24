@@ -814,6 +814,7 @@ func _tick(dir: Vector3) -> void:
 	var lt := get_node_or_null("../Loot")
 	if lt and lt.has_method("scene_objects"):
 		lt.scene_objects()
+	KFMap.walk(gx, gz)              # player_controller's first: the cell walked (map.gd)
 	_frame(dir)
 	_poison()
 	_timers()
@@ -2612,6 +2613,10 @@ func _dying() -> void:
 		# (0x80031e2c) clears the flags and every level's record, and
 		# story_flags + 9 is set again (0x80031e3c)
 		respawn = [0x1F000, -0x3C00, 0x4000, 0]
+		# no map_mark_seen on this way out, only the crystal's (0x80031dd0):
+		# the walked cells go with the level, the seen ones stay
+		KFMap.walked = PackedByteArray()
+		KFMap.walked.resize(800)
 		KFLevelState.clear()
 		KFTalk.flags = []
 		KFTalk.states = {}

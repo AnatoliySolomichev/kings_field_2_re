@@ -67,6 +67,16 @@ def rects(lv):
     return out
 
 
+def raw_rects(lv):
+    """The 640 bytes level_load copies to 0x801ba6fc, every slot in its place
+    (the empty ones too: a rectangle's bit in map_seen_bits is its slot)."""
+    raw, bs = entities.blocks(lv)
+    if len(bs) <= BLOCK:
+        return bytes(SLOTS * ROW)
+    o, n = bs[BLOCK]
+    return bytes(raw[o:o + min(n, SLOTS * ROW)]).ljust(SLOTS * ROW, b"\0")
+
+
 def covered(lv):
     """The set of grid cells the rectangles cover."""
     out = set()
@@ -133,6 +143,13 @@ def export(out_dir, levels=range(28)):
     path = os.path.join(out_dir, "levelmap.json")
     with open(path, "w") as fh:
         json.dump(doc, fh, separators=(",", ":"))
+    # and every level's 640 bytes as they lie, for godot/map.gd
+    with open(os.path.join(out_dir, "maprects.bin"), "wb") as fh:
+        for lv in levels:
+            try:
+                fh.write(raw_rects(lv))
+            except Exception:
+                fh.write(bytes(SLOTS * ROW))
     return path
 
 

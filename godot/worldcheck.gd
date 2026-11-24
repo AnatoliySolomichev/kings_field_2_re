@@ -35,9 +35,45 @@ func _process(_dt: float) -> bool:
 	var ok := _objects()
 	ok = _levels_code() and ok
 	ok = _trapped_chest() and ok
+	ok = _map() and ok
 	if not ok:
 		quit(1)
 	return ok
+
+
+# The map: one frame of the player's (player.gd _tick -- the scene comes up
+# with the port's free flight on, which runs none), the cell the player
+# stands in walked by it, and the level left -- map.gd leave, as loot.gd's
+# _exit_tree does it -- every rectangle that holds that cell seen, and the
+# walked cells zeroed.
+# @port check -- the walked cell and the rectangles seen as the level is left
+func _map() -> bool:
+	var pl = world.get_node_or_null("Player")
+	if pl == null or KFMap.rects.size() != KFMap.SLOTS * 4:
+		print("the map: no player or no rectangles")
+		return false
+	var before := KFMap.walked.count(0) == KFMap.walked.size()
+	pl._tick(Vector3.ZERO)
+	var cx := int(pl.gx) >> 11
+	var cz := int(pl.gz) >> 11
+	var walked := KFMap._bit(KFMap.walked, cx * 10, cz)
+	var holding := []
+	for k in KFMap.SLOTS:
+		var r := 4 * k
+		var x0 := int(KFMap.rects[r]) >> 1
+		var z0 := int(KFMap.rects[r + 1]) >> 1
+		if cx >= x0 and cx < x0 + (int(KFMap.rects[r + 2]) >> 1) and cz >= z0 \
+				and cz < z0 + (int(KFMap.rects[r + 3]) >> 1):
+			holding.append(k)
+	KFMap.leave()
+	var seen := 0
+	for k in holding:
+		seen += int(KFMap._bit(KFMap.seen, 20 * KFMap.level, k))
+	var cleared := KFMap.walked.count(0) == KFMap.walked.size()
+	print("the map: none walked before the player's frame %s; the player's cell (%d, %d) walked by it %s; %d rectangles hold it, %d of them seen as the level is left; the walked cells zeroed %s" % [
+		"yes" if before else "no", cx, cz, "yes" if walked else "no", holding.size(), seen,
+		"yes" if cleared else "no"])
+	return before and walked and not holding.is_empty() and seen == holding.size() and cleared
 
 
 # @port check -- the table against views(), walk.gd against the table, a thing brought out

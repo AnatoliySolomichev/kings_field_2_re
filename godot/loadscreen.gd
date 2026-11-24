@@ -71,6 +71,7 @@ func _step() -> void:
 # @orig game:0x80014db4 game_main+0x1e0  status:partial -- the branch on read_overlay_arg2's answer and enter_current_level; the opening cutscene a new game plays is cutscene.gd's
 func _enter(slot: int) -> void:
 	set_process(false)
+	KFMap.clear()                         # game_main's block_zero, before a save comes in
 	if slot >= 0:
 		var f := KFCard.read_slot(slot)
 		if f.is_empty():

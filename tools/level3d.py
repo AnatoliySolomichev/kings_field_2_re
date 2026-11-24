@@ -1911,7 +1911,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  # copy the project already had, and a new audio.gd never reached it
                  "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",
                  "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd",
-                 "grid.gd", "objplace.gd", "lighttable.gd"):
+                 "grid.gd", "objplace.gd", "lighttable.gd", "map.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening
@@ -2292,7 +2292,8 @@ def verify(out="out/godot"):
                            capture_output=True, text=True, timeout=900)
         errors = 0
         for line in (r.stdout + r.stderr).splitlines():
-            if line.startswith(("the world:", "the levels' code", "the trapped chest", "  first")) or "SCRIPT ERROR" in line:
+            if line.startswith(("the world:", "the levels' code", "the trapped chest", "the map:",
+                                "  first")) or "SCRIPT ERROR" in line:
                 print("   " + line.strip())
             errors += "SCRIPT ERROR" in line
         if r.returncode != 0 or errors:

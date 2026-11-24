@@ -521,6 +521,36 @@ def make_light_step(rng, cpu):
     return []
 
 
+# --- the map ---------------------------------------------------------------
+
+MAP_SEEN, MAP_WALKED, MAP_RECTS, LEVEL_LOADED = 0x801B56CC, 0x801B594C, 0x801BA6FC, 0x8018FADD
+
+
+def make_map_seen(rng, cpu):
+    """map_mark_seen over a level's own rectangles, put where level_load
+    puts them, with the walked cells strewn -- none, a few, a path, many --
+    and the seen bits of every level at random, half of them clear."""
+    import levelmap
+    lv = rng.randrange(28)
+    rects = levelmap.raw_rects(lv)
+    for i, b in enumerate(rects):
+        put(cpu, MAP_RECTS + i, 1, b)
+    put(cpu, LEVEL_LOADED, 1, lv)
+    density = rng.choice((0.0, 0.002, 0.01, 0.05, 0.3))
+    for i in range(800):
+        put(cpu, MAP_WALKED + i, 1, sum(1 << b for b in range(8) if rng.random() < density))
+    if rng.random() < 0.5:                    # a path, cell by cell
+        x, z = rng.randrange(80), rng.randrange(80)
+        for _ in range(rng.randrange(1, 200)):
+            a = MAP_WALKED + x * 10 + (z >> 3)
+            put(cpu, a, 1, cpu.rd(a, 1) | (1 << (7 - (z & 7))))
+            x = min(79, max(0, x + rng.choice((-1, 0, 1))))
+            z = min(79, max(0, z + rng.choice((-1, 0, 1))))
+    for i in range(32 * 20):
+        put(cpu, MAP_SEEN + i, 1, rng.randrange(256) if rng.random() < 0.5 else 0)
+    return []
+
+
 # --- the loader ------------------------------------------------------------
 
 LEVEL = 0x8018FAD9               # the level in hand: the case's, the loader reads none of it
@@ -660,6 +690,8 @@ SPECS = {s.name: s for s in (
          per=6),
     Spec("light_table_step", 0x80034300, "static", "lighttable.gd step", make_light_step,
          ram=lambda: level_ram(0), per=30),
+    Spec("map_mark_seen", 0x8001BEA8, "static", "map.gd mark_seen", make_map_seen,
+         ram=lambda: level_ram(0), per=200),
     Spec("object_interpreter 0x09", 0x80048C34, "objtable", "objects.gd hide_named", make_hide,
          arm=True, ram=lambda: level_ram(0), context=_record, per=200),
     Spec("load_object_placement", 0x80044D9C, "objplace", "objplace.gd load_placement",

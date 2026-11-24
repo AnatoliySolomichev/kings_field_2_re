@@ -555,7 +555,7 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   4012 of 4012 cases:
+the port against the game's own code, byte for byte   4212 of 4212 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard over
@@ -565,7 +565,8 @@ the port against the game's own code, byte for byte   4012 of 4012 cases:
                                                        the object table; the
                                                        loader over every level,
                                                        the table and the grid;
-                                                       opcode 9; the light table
+                                                       opcode 9; the light table;
+                                                       map_mark_seen
 what a hit does to the player, against the game's     1260 of 1260 runs over
 own apply_damage, player_knock, player_knock_hard      every snapshot, all of RAM
 and player_throw (tools/knock.py --game)               but the stack, the sounds

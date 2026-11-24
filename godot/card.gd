@@ -233,7 +233,7 @@ static func halves(f: Dictionary, name: String) -> Array:
 # (its first byte, which save_restore copies to current_level and 0x8018fada),
 # the story flags, every level's stream (KFLevelState) and from them each
 # conversation's place (KFTalk); the player's own fields wait in `loaded`.
-# @orig game:0x8005ffd0 save_restore  status:partial -- into the port's own state: the block and the level, the flags, the level states and the conversations; the player's fields are player.gd's (take_save); not seq_state, map_seen, the two 150-byte tables or 0x8009c22c, which nothing in the port reads
+# @orig game:0x8005ffd0 save_restore  status:partial -- into the port's own state: the block and the level, the flags, the level states and the conversations, the map's seen bits (KFMap); the player's fields are player.gd's (take_save); not seq_state or 0x8009c22c, which nothing in the port reads
 static func put(f: Dictionary) -> void:
 	var blk: PackedByteArray = f["block"]
 	KFGame.block = [int(blk[0]), int(blk[0]), int(blk[0]), int(blk[3]), int(blk[4])]
@@ -247,6 +247,8 @@ static func put(f: Dictionary) -> void:
 	for v in flags:
 		KFTalk.flags.append(int(v))
 	KFLevelState.put(f["area"], f["index"])
+	if f.has("map_seen") and (f["map_seen"] as PackedByteArray).size() == 32 * 20:
+		KFMap.seen = (f["map_seen"] as PackedByteArray).duplicate()
 	KFTalk.states = {}
 	for lv in KFLevelState.LEVELS:
 		var d := KFLevelState.decoded(lv)

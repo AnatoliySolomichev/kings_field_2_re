@@ -893,6 +893,11 @@ them itself; the self-test's `_coming_in` holds level 0's so made -- the
 loader, then the first pass in slot order -- to `objtable00.bin` byte for
 byte, and the grid the loader stamped to `coll00.json`'s collision fields.
 Put back, a `cleared` that leaves the 46 last slots' type 0 fails 46 bytes.
+`levelmap.export` writes `maprects.bin` beside it, every level's 640 bytes
+of rectangles with the empty slots in place (a rectangle's seen bit is its
+slot), and the world check's `the map:` line runs one frame of the player
+and leaves the level: the cell walked, the rectangle holding it seen, the
+walked cells zeroed.
 
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.
@@ -942,7 +947,10 @@ comes out the same both times is one it wrote -- so a write the port makes
 and the game does not shows, which a runner listing the bytes it expects
 would hide (a step that ignores its word passed that way, and fails 8 of 30
 now). Put back, a turn that reads its row before writing fails 88 of 300, a
-reset a halfword short 126 of 126. Put back,
+reset a halfword short 126 of 126. `map_mark_seen` the same way (godot/map.gd,
+200 of 200 over every level's own rectangles, walked cells strewn or walked
+as a path, seen bits at random); put back, either table's bits counted from
+the bottom fail 173, the rectangles' widths not halved 135. Put back,
 the port's old flash before the knocks' test fails 119 of 2100 cases, the
 silent throw 694, the throw zeroing the yaw's tilt 694, an `hp_add` that
 never throws 133.

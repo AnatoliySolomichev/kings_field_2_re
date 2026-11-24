@@ -7695,6 +7695,27 @@ rock is the edge and, where there is none, the edge falls between -- over
 the 28 levels **96.2%** of the pixels of floor and rock are as their cell
 is, the rest the edges moved (`--check`).
 
+**What uncovers a rectangle** is the player walking in it, counted when the
+world changes. `player_controller` sets, every frame, the bit of the cell
+the player stands in in an 80 by 80 table at `0x801b594c` -- a row of 10
+bytes for each x cell, a bit for each z cell, the first the top bit
+(`0x800310b0`) -- while `level_change_busy` is 0, or is 1 and `0x8018fad6`
+is none of 0, 1, 2, 3 and `0xf0`. `map_mark_seen` (`0x8001bea8`) walks the
+level's 160 rectangles from the last, and marks one not yet seen whose
+cells -- `+0 / 2` to `(+0 + +2) / 2` across, `+1 / 2` to `(+1 + +3) / 2`
+along -- hold a walked one, its bit at `map_seen_bits + 20 * level_loaded +
+k / 8`, the first the top bit. Its callers are the level left
+(`object_trigger`, `object_interact`, and `player_controller` as the
+crystal revives the player; a death without it is not one) and the map
+view itself, before it draws; the three that leave zero the walked cells
+after it, and `level_load` zeroes them as a level comes in. `game_main`
+zeroes the seen bits, a save carries them (`+0x571e`), and
+`reset_story_flags` does not touch them: a new character after a death
+keeps the map. In the port: `godot/map.gd` (KFMap), the walked cell in
+`player.gd _tick`, the leaving in `loot.gd _exit_tree`, the bits off a save
+in `card.gd put`; `map_mark_seen` 200 of 200 against the game's own
+(`tools/against.py`). The view itself is not in the port yet.
+
 **What it replaced**, both on 2026-11-09 at a player's word: the floor
 shaded by its height byte with a dark edge wherever it stepped --
 terraces and stairs as nests of lines -- and then walls drawn from the

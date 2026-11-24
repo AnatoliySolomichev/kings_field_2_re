@@ -179,6 +179,7 @@ func _ready() -> void:
 	# the table as level_load makes it -- cleared, the game's loader over the
 	# level's records -- or, without them in the project, objload's after
 	# the first frame; a death reloads level 0 too
+	KFMap.level_in(player._level())     # level_map_rects in, the walked cells zeroed
 	var au := KFAudio.get_audio()
 	var came := KFObjPlace.level_in(player.coll, player._level(), au.blanks if au else 0,
 		Vector3i(int(player.gx), int(player.gy), int(player.gz)))
@@ -1044,6 +1045,7 @@ func _made(s: int, t: Dictionary) -> void:
 func _exit_tree() -> void:
 	if player == null or made_epoch != KFLevelState.epoch:
 		return
+	KFMap.leave()                          # map_mark_seen and the walked cells zeroed, before the level's table
 	var lv := level
 	var table: Array = KFLevelState.tables.get(lv, [])
 	if table.is_empty():
