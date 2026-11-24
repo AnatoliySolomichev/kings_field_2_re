@@ -782,6 +782,9 @@ func _init() -> void:
 	if not _objtable():
 		quit(1)
 		return
+	if not _coming_in():
+		quit(1)
+		return
 	if not _weapon():
 		quit(1)
 		return
@@ -1093,6 +1096,96 @@ func _objtable() -> bool:
 	return bad == 0
 
 
+# Level 0's table made the port's own way as it comes in -- cleared over
+# game_main's zeroes, the game's loader over its records (objplace.gd
+# level_in, the frame count 0 and the player in no zone) -- and the first
+# pass after it over the table alone, slot by slot: opcode 9 (objects.gd
+# hide_named) and the lids', big chests' and seals' state 0 (loot.gd's arms
+# on views of the records, what they hold through thing_mode). Against
+# objtable00.bin, objload's loader and first frame: every byte of the 396
+# slots, and every byte of the grid against the one collNN.json was made
+# from (objload's, which grid00.bin stamped by the port's loader must be).
+func _coming_in() -> bool:
+	if not FileAccess.file_exists("res://place00.bin") or not FileAccess.file_exists("res://objtable00.bin"):
+		print("the level coming in: no records in the project")
+		return true
+	var keep_t := KFObjTable.bytes
+	var keep_types := KFObjTable.types
+	var keep_level := KFObjTable.level
+	var keep_g := KFGrid.bytes
+	KFObjTable.bytes = PackedByteArray()
+	var came := KFObjPlace.level_in(coll, 0, 0, Vector3i(-0x100000, 0, -0x100000))
+	if came.is_empty():
+		print("the level coming in: the port's loader could not run (no collision tables or stamps)")
+		return false
+	var passed := 0
+	for k in KFObjTable.COUNT:
+		var op := KFObjTable.u8(k, 4)
+		if op == 9:
+			KFObjects.hide_named(k)
+			passed += 1
+		elif op in [6, 7, 0x17]:
+			var r = _view_of(k)
+			var inside = _view_of(KFObjTable.u16(k, 0x3A))
+			var mode := func(m: int, v: int) -> void:
+				if inside != null:
+					LOOT_GD.thing_mode(inside, m, v)
+			match op:
+				6:
+					LOOT_GD.lid_step(r, mode)
+				7:
+					LOOT_GD.big_step(r, mode)
+				0x17:
+					var t: Array = r["tail"]
+					LOOT_GD.seal_step(r, _view_of(int(t[2]) | int(t[3]) << 8),
+						_view_of(int(t[4]) | int(t[5]) << 8), coll)
+			passed += 1
+	var want := FileAccess.get_file_as_bytes("res://objtable00.bin")
+	var bad := 0
+	var first := ""
+	for i in KFObjTable.SIZE:
+		if i < want.size() and KFObjTable.bytes[i] != want[i]:
+			bad += 1
+			if first == "":
+				first = "slot %d +0x%x: the port 0x%02x, objload 0x%02x" % [i / KFObjTable.STRIDE,
+					i % KFObjTable.STRIDE, KFObjTable.bytes[i], want[i]]
+	# the grid: the collision's fields as collNN.json has them, off KFGrid
+	var gbad := 0
+	for c in KFGrid.W * KFGrid.W:
+		var o := c * KFGrid.CELL
+		for layer in 2:
+			var l := o + 5 * layer
+			var got := [int(KFGrid.bytes[l + 3]), int(KFGrid.bytes[l + 2]) & 3, int(KFGrid.bytes[l + 1])]
+			var at := c * 6 + 3 * layer
+			if got != [coll.cells[at], coll.cells[at + 1], coll.cells[at + 2]]:
+				gbad += 1
+		if int(KFGrid.bytes[o + 5]) != int(coll.upper[c]):
+			gbad += 1
+	print("the level coming in: %d of %d bytes of level 0's table as objload's loader and first frame leave them, the port's own loader and first pass (%d arms) having made it; the grid it stamped, %d of %d cells' collision fields as collNN.json's" % [
+		KFObjTable.SIZE - bad, KFObjTable.SIZE, passed, KFGrid.W * KFGrid.W * 3 - gbad, KFGrid.W * KFGrid.W * 3])
+	if bad or gbad:
+		print("  first difference: " + (first if first != "" else "the grid"))
+	KFObjTable.bytes = keep_t
+	KFObjTable.types = keep_types
+	KFObjTable.level = keep_level
+	KFGrid.bytes = keep_g
+	return bad == 0 and gbad == 0
+
+
+# @port check -- a view of slot k's record with its tail, or null past the table
+static func _view_of(k: int):
+	if k < 0 or k >= KFObjTable.COUNT:
+		return null
+	var r := KFObjRec.new()
+	r.k = k
+	r.extra["slot"] = k
+	var tail := []
+	for i in 8:
+		tail.append(KFObjTable.u8(k, 0x38 + i))
+	r.extra["tail"] = tail
+	return r
+
+
 # An arm of object_interpreter over the port's object table: the case's bytes
 # of the table -- the slot's whole record and what else it read there --
 # into KFObjTable, the port's arm run on a view of the record (objrec.gd),
@@ -1374,6 +1467,8 @@ func _against_arm(name: String, c: Dictionary, inp: Dictionary, made: Array) -> 
 			var t := int(r["type"])
 			var f: Array = coll.surface_of(p.x, p.y, p.z, KFObjTable.type_u16(t, 4), KFObjTable.type_u16(t, 8))
 			LOOT_GD.fall_step(r, int(f[0]), int(f[1]))
+		"object_interpreter 0x09":
+			KFObjects.hide_named(k)
 		_:
 			return false
 	return true

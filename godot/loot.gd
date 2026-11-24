@@ -176,7 +176,19 @@ func _ready() -> void:
 	player = get_node_or_null("../Player")
 	if player == null:
 		return
-	KFObjTable.load_level(player._level())  # fresh, as level_load lays it: a death reloads level 0 too
+	# the table as level_load makes it -- cleared, the game's loader over the
+	# level's records -- or, without them in the project, objload's after
+	# the first frame; a death reloads level 0 too
+	var au := KFAudio.get_audio()
+	var came := KFObjPlace.level_in(player.coll, player._level(), au.blanks if au else 0,
+		Vector3i(int(player.gx), int(player.gy), int(player.gz)))
+	if came.is_empty():
+		KFObjTable.load_level(player._level())
+	else:
+		var sky := get_node_or_null("../Sky")
+		if sky and came.has(KFObjPlace.SKY_ON):
+			sky.set("on", int(came[KFObjPlace.SKY_ON]) != 0)
+			sky.set("view_byte", int(came[KFObjPlace.ZONE_VIEW_BYTE]))
 	var path := "res://loot%02d.json" % player._level()
 	if not FileAccess.file_exists(path):
 		return
@@ -902,13 +914,19 @@ func _ended(m: Dictionary) -> void:
 
 
 # What object_interpreter's first pass does before anything is drawn, after
-# the level's record is applied: a chest's lid and a big chest hide what
-# they hold unless the record says they were opened, and a seal hides what it
-# holds or, opened, turns itself off -- each arm's state 0. The rest wait for
-# the frames _process runs.
-# @port engine -- the arms' state 0 before the first frame is drawn
+# the level's record is applied, slot by slot as its loop goes: opcode 9
+# hides what it names and turns itself off; a chest's lid and a big chest
+# hide what they hold unless the record says they were opened, and a seal
+# hides what it holds or, opened, turns itself off -- each arm's state 0.
+# The rest wait for the frames _process runs.
+# @port engine -- the arms' state 0 before the first frame is drawn, in slot order
 func _first_frame() -> void:
-	for k in slots:
+	for k in KFObjTable.COUNT:
+		if KFObjTable.u8(k, 4) == 9:
+			KFObjects.hide_named(k)
+			continue
+		if not rows.has(k):
+			continue
 		var r = rows[k]
 		match int(r["op"]):
 			6:

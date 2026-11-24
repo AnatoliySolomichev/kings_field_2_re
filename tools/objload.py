@@ -507,7 +507,9 @@ class Load:
         not yet opened: `object_mode(slot, 0)` hides the slot the u16 at +0x3a
         names, `object_mode(slot, 3, 0)` zeroes its +0xe, and the chest's own
         state becomes 1. That is 13 of the 18 objects on level 0 this used to
-        call "taken in play", and the one on level 4.
+        call "taken in play", and the one on level 4. (Mode 3, the +0xe, was
+        left out here until the port's own first pass, which the game's lid
+        arm holds, was held to this: godot/selftest.gd _coming_in.)
 
         **And Orladin's seals** (opcode 0x17, `0x8004847c`, levels 14, 16
         and 17) take the same path for what they hold, or, opened on an
@@ -535,6 +537,7 @@ class Load:
                     held = self.recs[t]
                     self.loaded.setdefault(t, (held["b0"], held["tail"][0]))
                     self.object_mode(held, 0)
+                    held["bias"] = 0            # object_mode(slot, 3, 0): its +0xe
                 r["state"] = 1
         return self
 
@@ -587,7 +590,7 @@ class Load:
                 b[0:6] = bytes((r["b0"], r["b1"], r["b2"], r["flags"], r["op"], r["b5"]))
                 struct.pack_into("<HH", b, 6, r["type"], r.get("state", 0))
                 struct.pack_into("<HH", b, 0xC, r["height"] & 0xFFFF,
-                                 struct.unpack_from("<H", tr, 0xA)[0])
+                                 r.get("bias", struct.unpack_from("<H", tr, 0xA)[0]))
                 struct.pack_into("<iii", b, 0x14, r["x"], r["y"], r["z"])
                 struct.pack_into("<3H", b, 0x24, *(a & 0xFFFF for a in r["angles"]))
                 struct.pack_into("<3H", b, 0x2C, *(v & 0xFFFF for v in r["scale"]))

@@ -8840,6 +8840,21 @@ places -- the whole table, every byte of the grid, the zone's two bytes:
 **56 of 56**, the case the game's own loader run over the RAM `level_load`
 hands it (`mipsrun.level_setup`).
 
+**What `level_load` leaves for it** (`0x80018400`) is only every slot's `+4`
+made `0xff`: the rest of the table is what the last level left, or
+`game_main`'s `block_zero` the first time (all zeroes: its block from
+`0x8018fb3c`, `0x221a` words, covers the type rows and the table). The
+loader writes over most of each record it places and leaves `+0x12`,
+`+0x20..+0x23` and `+0x32..+0x37` as they were; the 46 slots past its 350 it
+does not touch, and every snapshot has their type `0xff` -- something after
+the loader writes it, not read yet. The port's table is made this way as a
+level comes in (`godot/objtable.gd cleared`, `godot/objplace.gd level_in`),
+then the first pass: on level 0 it is objload's loader and first frame byte
+for byte (`godot/selftest.gd _coming_in`). That put one thing right in
+objload's first frame: a chest's state 0 calls `object_mode(slot, 3, 0)`
+after taking what it holds away, which zeroes that thing's `+0xe`; objload
+had left it the type row's `+0xa`.
+
 ### What a watchpoint caught instead: the world shifts
 
 A write watchpoint on the X coordinate of object slot 0, live across a level

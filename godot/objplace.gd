@@ -38,6 +38,7 @@ const ZONE_VIEW_BYTE := 0x801AEAE9
 const SKY_ON := 0x801AEAEA
 
 static var stamps := PackedByteArray()  # GAME.EXE's bytes from STAMPS: the tables stamp_table walks
+static var last_vblank := 0               # the frame count the last level_in handed the loader
 
 
 # @port data -- stamps.bin: GAME.EXE's stamp tables from 0x8008288c, as tools/level3d.py copies them out of the executable
@@ -244,6 +245,25 @@ static func entry8(lv: int, k: int, cls: int) -> void:
 		KFObjTable.put(k, 0x40, 1, 0xFF)
 	elif lv == 7 and cls == 0xA7:
 		KFObjTable.put(k, 4, 1, 0xA7)
+
+
+# The level's table and grid as level_load makes them: the table cleared
+# (KFObjTable.cleared), the grid as it comes off the disc, the records
+# through the loader -- out of the project's placeNN.bin, gridNN.bin and
+# stamps.bin. What the loader wrote besides (a zone's two bytes) comes back,
+# with "made"; nothing comes back when the project has not the files.
+# @port engine -- level_load's part around the loader, its files out of the project
+static func level_in(c: KFCollision, lv: int, vblank: int, player: Vector3i) -> Dictionary:
+	var path := "res://place%02d.bin" % lv
+	if c == null or c.sin_table.is_empty() or not FileAccess.file_exists(path) \
+			or not FileAccess.file_exists("res://grid%02d.bin" % lv) or not load_stamps():
+		return {}
+	KFObjTable.cleared(lv)
+	KFGrid.load_raw(lv)
+	last_vblank = vblank
+	var out := load_placement(c, FileAccess.get_file_as_bytes(path), lv, vblank, 0, player)
+	out["made"] = true
+	return out
 
 
 # The loader over a level's records `p` (350 of 24 bytes), into the table

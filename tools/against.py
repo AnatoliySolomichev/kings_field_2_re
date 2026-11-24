@@ -461,6 +461,30 @@ def _out_aim(args):
     return [(ARGS + 0x20, 6)]
 
 
+def make_hide(rng, cpu):
+    """Opcode 9 over level 0's records of class 9 and 0x15, the slot its
+    +0x3a names at random: its own, any of the 396, one of the 46 a level
+    starts with nothing in, one made to hold nothing (its type 0xff), or
+    0xffff; the case carries that record too. Not one past the table, which
+    no record names: the game would write past it, the port does not."""
+    import objload
+    L = objload.Load(0)
+    nine = [k for k, r in sorted(L.recs.items()) if r["cls"] in (0x09, 0x15)]
+    k = rng.choice(nine)
+    at = OBJECT + mipsrun.OBJECT_STRIDE * k
+    t = rng.choice((cpu.rd(at + 0x3A, 2), rng.randrange(396), rng.randrange(350, 396),
+                    0xFFFF))
+    put(cpu, at + 0x3A, 2, t)
+    if t < 396:
+        tat = OBJECT + mipsrun.OBJECT_STRIDE * t
+        if rng.random() < 0.2:
+            put(cpu, tat + 6, 2, 0xFF)
+        put(cpu, tat, 1, rng.choice((0, 2, rng.randrange(256))))
+        put(cpu, tat + 0x38, 1, rng.choice((0, 0xFF, rng.randrange(256))))
+        cpu.more_context = [(tat, mipsrun.OBJECT_STRIDE)]
+    return [k]
+
+
 # --- the loader ------------------------------------------------------------
 
 LEVEL = 0x8018FAD9               # the level in hand: the case's, the loader reads none of it
@@ -594,6 +618,8 @@ SPECS = {s.name: s for s in (
          {SPLASH: ("splash", 4)}, arm=True, ram=lambda: level_ram(0), context=_record, per=200,
          unmade={"splash": "the splash where it crosses the water (sub_80056268), which "
                            "fall_step does not make"}),
+    Spec("object_interpreter 0x09", 0x80048C34, "objtable", "objects.gd hide_named", make_hide,
+         arm=True, ram=lambda: level_ram(0), context=_record, per=200),
     Spec("load_object_placement", 0x80044D9C, "objplace", "objplace.gd load_placement",
          make_loader, ram=loader_rams, context=_whole_table, per=2),
 )}

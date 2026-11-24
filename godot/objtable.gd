@@ -24,11 +24,13 @@ extends RefCounted
 # The fields views() does not carry -- +2, +5, +0x10, the X and Z angles --
 # stay as the first frame or the levels' code left them.
 #
-# The port has the game's loader too (objplace.gd, held to the game's own on
-# every level), which makes this table from the level's records and stamps
-# grid.gd's grid; until opcode 9's first pass is in the port, load_level
-# reads the table objload leaves after the first frame instead
-# (BACKLOG.md §12).
+# As a level comes in the port makes this table itself, as level_load does:
+# cleared, then the game's loader over the level's records (objplace.gd
+# level_in, held to the game's own on every level), the first pass after
+# (loot.gd _first_frame, opcode 9 among it). load_level -- the table
+# objload leaves after the first frame, objtableNN.bin -- is what it falls
+# back on when the project has not the records, and what the checks start
+# from.
 #
 # @exe game
 
@@ -61,6 +63,26 @@ static func load_level(lv: int) -> bool:
 		bytes.resize(SIZE)
 		return false
 	return true
+
+
+# What level_load leaves in the table before the loader (0x80018400): every
+# slot's opcode 0xff over what was there -- the last level's records, or
+# game_main's block_zero, all 0, the first time. And, as every snapshot has
+# them, the type of the 46 slots past the loader's 350 0xff: what writes it
+# after game_main's zeroes is not read yet (BACKLOG.md §12). The level's
+# type rows with it.
+# @orig game:0x80018400 level_load+0xa8  status:partial -- every slot's +4 0xff over the table as it stands; the 46 last slots' +6 0xff as the snapshots have them, its writer not read
+static func cleared(lv: int) -> void:
+	if bytes.size() != SIZE:
+		bytes = PackedByteArray()
+		bytes.resize(SIZE)
+	for k in COUNT:
+		bytes[STRIDE * k + 4] = 0xFF
+	for k in range(350, COUNT):
+		put(k, 6, 2, 0xFF)
+	level = lv
+	var tp := "res://objtypes%02d.bin" % lv
+	types = FileAccess.get_file_as_bytes(tp) if FileAccess.file_exists(tp) else PackedByteArray()
 
 
 # @port helper -- the table loaded for the level in hand, once

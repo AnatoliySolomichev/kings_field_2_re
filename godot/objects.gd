@@ -126,6 +126,22 @@ func tick(objects: Array) -> Dictionary:
 	return seen
 
 
+# Opcode 9, once: the slot its +0x3a names -- a thing the level puts out of
+# sight till something brings it -- hidden (+0 and +0x38 zeroed, unless that
+# slot holds nothing, its type 0xff; nothing for a slot of 0xffff), and its
+# own opcode 0xff, so that it runs no more. Every class-9 and class-0x15
+# record is 0xff by the time anything can look. Over the port's table; a
+# slot past it, which no record names, is left (the game would write past
+# its table).
+# @orig game:0x80048c34 object_interpreter+0x1c24  status:verified -- opcode 9's arm, the game's own over level 0's records of class 9 and 0x15, both records byte for byte (tools/against.py)
+static func hide_named(k: int) -> void:
+	var t := KFObjTable.u16(k, 0x3A)
+	if t != 0xFFFF and t < KFObjTable.COUNT and KFObjTable.u16(t, 6) != 0xFF:
+		KFObjTable.put(t, 0, 1, 0)
+		KFObjTable.put(t, 0x38, 1, 0)
+	KFObjTable.put(k, 4, 1, 0xFF)
+
+
 # @port check -- the readout's line
 func summary(objects: Array) -> String:
 	if klass.is_empty() and not load_classes():

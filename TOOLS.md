@@ -888,7 +888,11 @@ Beside the table, `level3d.py` writes what the port's own loader
 off the disc (`objload.grid_of`), `placeNN.bin`, the level's 350 records
 (`objload.records_of`), and `stamps.bin`, GAME.EXE's stamp tables
 (`objload.stamps_of`) -- all three off the user's own disc into `out/`, as
-the rest of the project.
+the rest of the project. As a level comes in the port makes its table from
+them itself; the self-test's `_coming_in` holds level 0's so made -- the
+loader, then the first pass in slot order -- to `objtable00.bin` byte for
+byte, and the grid the loader stamped to `coll00.json`'s collision fields.
+Put back, a `cleared` that leaves the 46 last slots' type 0 fails 46 bytes.
 
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.

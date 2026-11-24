@@ -1109,21 +1109,29 @@ each one is also in its function's marker, as `partial` and what differs:
   carry stay what the first frame or the levels' code left; the drops and the things the level's code makes
   have no node `walk.gd` finds; and the port's view is built every rendered
   frame, the game's every one of its 15.
-* **The port has the game's loader, and does not play from it yet.**
-  `godot/objplace.gd` is `load_object_placement` with what it calls
-  (`grid_mark`, `stamp_rect` and `stamp_table` whole, `object_set_present`,
-  the levels' entry 8) over the port's table and a grid in the game's
-  layout (`godot/grid.gd`), held to the game's own on every level and over
-  strewn records (`tools/against.py`, 56 of 56). But `KFObjTable.load_level`
-  still reads `objtableNN.bin`, the table `tools/objload.py` leaves after
-  the first frame, and the collision reads `collNN.json`, made from the grid
-  objload stamps. What is between them: the first pass of opcode 9 (it
-  hides the slot its `+0x3a` names and turns itself off) in the port, so
-  that the loader and the first frame make the table at the level's coming
-  in; then the collision's fields read off `KFGrid` (`cells`, `upper`,
-  `light`, `fence`, `occ` are all bytes of it), and `doors.gd`'s stamps --
-  its `_stamp`, `_stamp_table`, `stamp_rect`, which keep only what the
-  port's cells keep -- onto `KFGrid` through objplace.gd's.
+* **The port makes its table as the game does -- the grid not yet.** As a
+  level comes in, `loot.gd` has `godot/objplace.gd level_in` clear the table
+  as `level_load` does (`KFObjTable.cleared`) and run the game's loader over
+  the level's records (held to the game's own on every level and strewn,
+  `tools/against.py`, 56 of 56), then the first pass in slot order, opcode 9
+  among it (`objects.gd hide_named`, 200 of 200); level 0's table so made is
+  objload's after its first frame byte for byte (`selftest.gd _coming_in`,
+  26 928 of 26 928). `objtableNN.bin` is only what it falls back on. Open:
+  - **what makes the 46 last slots' type 0xff.** `level_load` writes only
+    `+4` (`0x80018400`) over what the last level -- or `game_main`'s
+    `block_zero`, zeroes -- left, and every snapshot has `+6` 0xff there;
+    `KFObjTable.cleared` puts it as they have it. `apply_level_state`'s
+    object section is the likely writer.
+  - **the grid it stamps is not the one the port walks on.** `KFGrid` comes
+    out of the loader the grid `collNN.json` was made from (`_coming_in`:
+    19 200 of 19 200 collision fields), but the collision still reads the
+    json; its `cells`, `upper`, `light`, `fence` and `occ` are all bytes of
+    `KFGrid`, and `doors.gd`'s stamps (`_stamp`, `_stamp_table`,
+    `stamp_rect`, which keep only what the port's cells keep) belong on it
+    through objplace.gd's.
+  - **a door's state in the table is doors.gd's**, 0, where the loader
+    leaves 2 with 999 at `+0x40`: `views()` writes it over once a frame
+    until doors.gd keeps its doors in the table.
 * **A crossing that changes only the textures reloads the level** in the
   port: level 12's slots 143 and 144 (§1).
 * **`actor_start_anim` adds 2** to the animation while `0x80199150` is set for
