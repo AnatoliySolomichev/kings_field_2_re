@@ -25,14 +25,19 @@ extends RefCounted
 #     0xf2 t xx zz yy r   z >> 2, the angle >> 4 and +0x3a >> 2
 #     0xf3 t s      a key on a pedestal (kind 0x70): the type and +0x38
 #
-# The port keeps the same: `streams`, one per level the player has left or a
-# save carried; and for the level in hand a table of what the writer reads of
-# each slot -- type, class, kind (+4), place, +0x26, +0x38, +0x39, +0x3a --
-# made from the placement (lootNN.json's find rows), the stream applied over
-# it, and the port's objects written into it as the level is left. A table
-# left is written into its stream when the level is next asked for, by which
-# time everything in the old scene has left: actors.gd, loot.gd and doors.gd
-# each leave in their own order.
+# The streams live in level_state as blocks of the game's allocator
+# (KFHeap), a block a level, its owner the level's place among the 32
+# pointers level_state_write unpacks the index into (4 * level, once packed
+# again), and the index holds each block's offset. The port keeps the two in
+# that layout, byte for byte (`mem`), because a save carries them whole; and
+# for the level in hand a table of what the writer reads of each slot --
+# type, class, kind (+4), place, +0x26, +0x38, +0x39, +0x3a -- made from the
+# placement (lootNN.json's find rows), the stream applied over it, and the
+# port's objects written into it as the level is left. A table left is
+# written into level_state as the next level asks for its own stream, by
+# which time everything in the old scene has left -- actors.gd, loot.gd and
+# doors.gd each leave in their own order -- and before anything else touches
+# the area, so the writes come in the game's order.
 #
 # tools/levelstate.py is the same, held to the game's own writer and reader
 # (84 of 84 streams, 90 of 90 applied); the self-test holds this to it
@@ -52,8 +57,20 @@ const OPS := {0xF0: 9, 0xF1: 8, 0xF2: 9, 0xF3: 3, 0xF4: 3, 0xF5: 2, 0xFD: 2}
 const KINDS := {0xF0: 0x60, 0xF1: 0x61, 0xF2: 0x62, 0xF3: 0x70}
 const CREATES := {0x60: 0xF0, 0x61: 0xF1, 0x62: 0xF2, 0x70: 0xF3}
 
+const AREA := 0x801BAA88           # level_state, 0x5000 bytes
+const AREA_SIZE := 0x5000
+const INDEX := 0x801BFA88          # level_state_index, 32 halfwords, right after it
+# level_state_write's 32 pointers, which the game keeps on its stack, at
+# $sp + 0x10 of its frame. What is left of an owner where compaction moved a
+# block away carries their address, so the port puts its own where they are
+# in the check's run (tools/mipsrun.py's top of the stack, 0x801fc000, less
+# the frame's 0xca8); where they are when object_trigger, object_interact
+# or player_controller call it is not read yet.
+const PTRS := 0x801FB368
+const SIZE := INDEX + 2 * LEVELS - AREA
+
 static var arms := []              # the writer's arm for each class, levelstate.json
-static var streams := {}           # level -> its stream
+static var mem := PackedByteArray()   # level_state, its index and the pointers, from AREA
 static var tables := {}            # level -> the table of the level in hand, or of one left
 static var left := {}              # level -> true: its table is final, to be written
 static var actor_parts := {}       # level -> [[slot, +9]] of its category-1 actors, as left
@@ -71,23 +88,50 @@ static func load_arms() -> void:
 		arms = d.get("arms", [])
 
 
-# A save's two blocks: save_restore copies the area and the index whole; each
-# level's stream is the bytes its offset points at, as far as the reader goes.
-# @port engine -- the save's area and index made into the streams this keeps, and what came before dropped
+# A save's two blocks: save_restore copies the area and the index whole.
+# @port helper -- the save's area and index into `mem`, and what came before dropped
 static func put(area: PackedByteArray, idx: PackedByteArray) -> void:
 	clear()
+	for i in mini(area.size(), AREA_SIZE):
+		mem[i] = area[i]
+	for i in mini(idx.size(), 2 * LEVELS):
+		mem[INDEX - AREA + i] = idx[i]
+
+
+# @port helper -- level_state, as a save carries it
+static func area() -> PackedByteArray:
+	_ready_mem()
+	return mem.slice(0, AREA_SIZE)
+
+
+# @port helper -- level_state_index, as a save carries it
+static func index() -> PackedByteArray:
+	_ready_mem()
+	return mem.slice(INDEX - AREA, INDEX - AREA + 2 * LEVELS)
+
+
+# @port helper -- `mem` as a new game has it, if nothing has made it yet (the tables and the epoch left alone)
+static func _ready_mem() -> void:
+	if mem.size() != SIZE:
+		_fresh()
+
+
+# @port helper -- level_state as reset_story_flags leaves it
+static func _fresh() -> void:
+	mem = PackedByteArray()
+	mem.resize(SIZE)
+	KFHeap.init(mem, AREA, AREA, AREA_SIZE)
 	for lv in LEVELS:
-		var off := idx.decode_u16(2 * lv) if idx.size() >= 2 * lv + 2 else NONE
-		if off != NONE and off < area.size():
-			var b := area.slice(off)
-			streams[lv] = b.slice(0, int(decode(b)["used"]))
+		mem[INDEX - AREA + 2 * lv] = 0xFF
+		mem[INDEX - AREA + 2 * lv + 1] = 0xFF
 
 
-# reset_story_flags (0x8005ea64), at a new character: the flags and the whole
-# of level_state and its index cleared -- every level forgets.
-# @orig game:0x8005ea64 reset_story_flags  status:partial -- the levels' records forgotten; the flags are KFTalk's, the things in the pack items.gd's
+# reset_story_flags (0x8005ea64), at a new game and a new character: the
+# flags and the whole of level_state cleared, the heap made one free block
+# (sub_8001937c), and every level's offset 0xffff -- every level forgets.
+# @orig game:0x8005ea64 reset_story_flags  status:partial -- level_state zeroed, its heap made, the index 0xffff; the flags are KFTalk's, the things in the pack items.gd's
 static func clear() -> void:
-	streams.clear()
+	_fresh()
 	tables.clear()
 	left.clear()
 	actor_parts.clear()
@@ -95,13 +139,92 @@ static func clear() -> void:
 
 
 # level_state_unpack (0x8005ee58) turns each of the 32 offsets into a pointer,
-# or null for 0xffff, and apply_level_state takes the level's. A level whose
-# table was left is written first.
-# @orig game:0x8005ee58 level_state_unpack  status:partial -- one level's stream, or none; the area's packing is not kept, the streams are
+# or null for 0xffff, and apply_level_state takes the level's: the bytes from
+# its offset, as far as the reader goes. A table left is written first.
+# @orig game:0x8005ee58 level_state_unpack  status:partial -- one level's offset into its bytes; store has all 32 as the game unpacks them
 static func stream(lv: int) -> PackedByteArray:
-	if left.has(lv):
-		write(lv)
-	return streams.get(lv, PackedByteArray())
+	flush()
+	var off := _u16(INDEX - AREA + 2 * lv)
+	if off == NONE or off >= AREA_SIZE:
+		return PackedByteArray()
+	var b := mem.slice(off, AREA_SIZE)
+	return b.slice(0, int(decode(b)["used"]))
+
+
+# @port helper -- a halfword of `mem`
+static func _u16(o: int) -> int:
+	return int(mem[o]) | (int(mem[o + 1]) << 8)
+
+
+# Every table left, written into level_state: one, between one level's
+# scene and the next's.
+# @port engine -- the scene's leaving, done, as the game's level_state_write is done when the level is left
+static func flush() -> void:
+	_ready_mem()
+	var lvs := left.keys()
+	lvs.sort()
+	for lv in lvs:
+		write(int(lv))
+
+
+# level_state_rebase_up and _down: each block of the heap in use (states 1
+# to 3) its owner moved by `by` -- the pointers' place, on as they are
+# unpacked and off once they are packed again.
+# @orig game:0x8005eea8 level_state_rebase_up  status:verified -- through level_state_write (tools/against.py)
+# @orig game:0x8005ef64 level_state_rebase_down  status:verified -- through level_state_write (tools/against.py)
+static func rebase(m: PackedByteArray, at: int, by: int) -> void:
+	var b := AREA
+	for _i in KFHeap.WALK:
+		if KFHeap.r8(m, at, b) == KFHeap.END:
+			return
+		var st := KFHeap.r8(m, at, b)
+		if st != 0 and st < 4:
+			KFHeap.w32(m, at, b + 8, KFHeap.r32(m, at, b + 8) + by)
+		b = KFHeap.after(m, at, b)
+
+
+# level_state_write's end, with the level's stream `s` built: the 32
+# offsets unpacked into pointers at `ptrs` (level_state_unpack) and the
+# owners moved onto them (rebase_up); the level's old block given back
+# (sub_80019454); a block of the stream's length to the word taken
+# (sub_8001939c, compacting if it must) and the stream copied in, a word at
+# a time -- the game's last word carries on into its stack, the port's into
+# zeros; then, if a block was found, the pointers packed into the index
+# (level_state_pack) and the owners moved back (rebase_down). Over a window
+# `m` from `at` that holds level_state and its index; the pointers at `ptrs`
+# are the allocator's side window, as the game's are on its stack.
+# @orig game:0x8005f3a4 level_state_write+0x3d0  status:verified -- the game's own over every snapshot's level_state, strewn heaps and every level, every byte of level_state and its index (tools/against.py); a block not found leaves the owners on the port's pointers, not the game's stack
+# @orig game:0x8005ef18 level_state_pack  status:verified -- through level_state_write (tools/against.py)
+static func store(m: PackedByteArray, at: int, ptrs: int, lv: int, s: PackedByteArray) -> PackedByteArray:
+	KFHeap.side = PackedByteArray()
+	KFHeap.side.resize(4 * LEVELS)
+	KFHeap.side_at = ptrs
+	_store(m, at, ptrs, lv, s)
+	KFHeap.side = PackedByteArray()
+	return m
+
+
+# @port helper -- store's work, the pointers in the allocator's side window
+static func _store(m: PackedByteArray, at: int, ptrs: int, lv: int, s: PackedByteArray) -> void:
+	for k in LEVELS:
+		var off := KFHeap.r8(m, at, INDEX + 2 * k) | (KFHeap.r8(m, at, INDEX + 2 * k + 1) << 8)
+		KFHeap.w32(m, at, ptrs + 4 * k, 0 if off == NONE else AREA + off)
+	rebase(m, at, ptrs)
+	var slot := ptrs + 4 * lv
+	if KFHeap.r32(m, at, slot) != 0:
+		KFHeap.give_back(m, at, KFHeap.r32(m, at, slot))
+	var size := (s.size() + 3) & ~3
+	var p := KFHeap.take(m, at, AREA, size, slot)
+	if p == 0:
+		return
+	for i in size:
+		KFHeap.w8(m, at, p + i, int(s[i]) if i < s.size() else 0)
+	for k in LEVELS:
+		var v := KFHeap.r32(m, at, ptrs + 4 * k)
+		var off := NONE if v == 0 else (v - AREA) & 0xFFFF
+		KFHeap.w8(m, at, INDEX + 2 * k, off)
+		KFHeap.w8(m, at, INDEX + 2 * k + 1, off >> 8)
+	rebase(m, at, -ptrs)
 
 
 # What apply_level_state does with a stream, as data: {"actors": [[slot, +9]],
@@ -307,7 +430,8 @@ static func talks_of(lv: int) -> Array:
 # the table and the actors' part done with.
 # @port helper -- encode over what the scene left
 static func write(lv: int) -> void:
-	streams[lv] = encode(actor_parts.get(lv, []), talks_of(lv), tables.get(lv, []))
+	_ready_mem()
+	store(mem, AREA, PTRS, lv, encode(actor_parts.get(lv, []), talks_of(lv), tables.get(lv, [])))
 	left.erase(lv)
 	tables.erase(lv)
 	actor_parts.erase(lv)

@@ -1918,7 +1918,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  # copy the project already had, and a new audio.gd never reached it
                  "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",
                  "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd",
-                 "grid.gd", "objplace.gd", "lighttable.gd", "map.gd", "seq.gd"):
+                 "grid.gd", "objplace.gd", "lighttable.gd", "map.gd", "seq.gd", "heap.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening

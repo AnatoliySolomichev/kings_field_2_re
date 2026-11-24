@@ -86,48 +86,6 @@
    "status": "done",
    "port": "the port's own arrays"
   },
-  "0x80019004": {
-   "name": "sub_80019004",
-   "kind": "console",
-   "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
-  },
-  "0x80019088": {
-   "name": "sub_80019088",
-   "kind": "console",
-   "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
-  },
-  "0x800190a8": {
-   "name": "sub_800190a8",
-   "kind": "console",
-   "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
-  },
-  "0x800191f8": {
-   "name": "sub_800191f8",
-   "kind": "console",
-   "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
-  },
-  "0x80019294": {
-   "name": "sub_80019294",
-   "kind": "console",
-   "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
-  },
-  "0x8001939c": {
-   "name": "sub_8001939c",
-   "kind": "console",
-   "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
-  },
-  "0x80019454": {
-   "name": "sub_80019454",
-   "kind": "console",
-   "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
-  },
   "0x800194b0": {
    "name": "sub_800194b0",
    "kind": "console",

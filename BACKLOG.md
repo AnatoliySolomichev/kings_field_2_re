@@ -40,8 +40,11 @@ finish, none of them blocking:
   so the things a creature dropped, a key on a pedestal, a gate's lock and a
   door a key opened now last between visits, as in the game. What is left:
   the list is not drawn as the game draws it (`ui_panel` mode 8, `ui_prompt`
-  kind 6); the port cannot write a save yet -- the streams are kept, the
-  area's packing (`0x8001939c`) and `save_serialise`'s file are not made; and
+  kind 6); the port cannot write a save yet -- `save_serialise`'s file is not
+  made, though `level_state` and its index are kept in the game's own heap now
+  (`godot/heap.gd`, FORMATS.md "Where the streams live"; where the game's
+  stack holds level_state_write's pointers when its three callers call it is
+  not read, and the port's are where they are in the check's run); and
   `save_loaded_fixup`'s bonus timers are read and not used. `seq_state` is
   kept in the game's layout now (`godot/seq.gd`: `build_seq_index`,
   `seq_lookup`, the save's block put back), and so are `map_seen_bits`

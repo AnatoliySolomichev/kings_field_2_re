@@ -1432,6 +1432,47 @@ func _against_static(r: Dictionary) -> Array:
 	return [ok, n, first, ""]
 
 
+# Where tools/against.py strews the allocator's heaps (ARGS): the owners' words, then the heap.
+const HEAP_WINDOW := 0x801FF000
+
+
+# What level_state_write reads, out of a case's bytes, in the form
+# KFLevelState.encode takes: [[slot, +9]] of the category-1 actors,
+# [[entity, pc, retry]] of the conversations whose block begins 0x70 (to the
+# first entity of kind 0xff, at most 40), and a row of ten for each of the
+# 396 slots -- type, its class (object_type_table's byte 0), +4, place, +0x26,
+# +0x38, +0x39, +0x3a -- or null for type 0xff; as tools/levelstate.py
+# table_of, actors_of and talks_of read RAM.
+# @port check -- the writer's state out of the bytes the game's own read
+func _level_state_of(inp: Dictionary) -> Array:
+	var pairs := []
+	for k in 200:
+		var at := 0x80185DA8 + 0x88 * k
+		if _value(inp, at, 1, false, 0xFF) == 1:
+			pairs.append([k, _value(inp, at + 9, 1, false, 0)])
+	var talks := []
+	for k in 40:
+		var e := 0x8018C7E8 + 0x78 * k
+		if _value(inp, e, 1, false, 0xFF) == 0xFF:
+			break
+		var p := _value(inp, e + 0x38, 4, false, 0)
+		if p != 0 and _value(inp, p, 1, false, 0) == 0x70:
+			talks.append([k, _value(inp, p + 0x10, 1, false, 0), _value(inp, p + 0x13, 1, false, 0)])
+	var table := []
+	for sl in KFLevelState.SLOTS:
+		var r := 0x80191A5C + 0x44 * sl
+		var typ := _value(inp, r + 6, 2, false, 0xFF)
+		if typ == 0xFF:
+			table.append(null)
+			continue
+		table.append([typ, _value(inp, 0x8018FB3C + 24 * typ, 1, false, 0), _value(inp, r + 4, 1, false, 0),
+			_value(inp, r + 0x14, 4, true, 0), _value(inp, r + 0x18, 4, true, 0),
+			_value(inp, r + 0x1C, 4, true, 0), _value(inp, r + 0x26, 2, false, 0),
+			_value(inp, r + 0x38, 1, false, 0), _value(inp, r + 0x39, 1, false, 0),
+			_value(inp, r + 0x3A, 2, false, 0)])
+	return [pairs, talks, table]
+
+
 # How the port's static routine is called for a case: the registers and the
 # stack words, what they point at out of the case's bytes; what it writes
 # through them into `outmem`, its answer returned.
@@ -1439,6 +1480,27 @@ func _against_static(r: Dictionary) -> Array:
 func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: Dictionary):
 	var a: Array = c["args"]
 	match name:
+		"sub_8001939c":
+			var got := [0]
+			outmem.merge(_written(HEAP_WINDOW, 0x1000, inp, c, func(m: PackedByteArray) -> PackedByteArray:
+				got[0] = KFHeap.take(m, HEAP_WINDOW, int(a[0]), int(a[1]), int(a[2]))
+				return m))
+			return got[0]
+		"sub_80019454":
+			outmem.merge(_written(HEAP_WINDOW, 0x1000, inp, c, func(m: PackedByteArray) -> PackedByteArray:
+				KFHeap.give_back(m, HEAP_WINDOW, int(a[0]))
+				return m))
+			return 0
+		"level_state_write":
+			var lv := int(a[0])
+			var st := _level_state_of(inp)
+			var stream := KFLevelState.encode(st[0], st[1], st[2])
+			# the pointers where the game's are in the run: $sp + 0x10, called
+			# from mipsrun's top of the stack (0x801fc000) with a frame of 0xca8
+			outmem.merge(_written(KFLevelState.AREA, KFLevelState.SIZE, inp, c,
+				func(m: PackedByteArray) -> PackedByteArray:
+					return KFLevelState.store(m, KFLevelState.AREA, 0x801FC000 - 0xCA8 + 0x10, lv, stream)))
+			return 0
 		"build_seq_index":
 			outmem.merge(_written(KFSeq.INDEX, KFSeq.SIZE, inp, c,
 				func(m: PackedByteArray) -> PackedByteArray: return KFSeq.build(m)))

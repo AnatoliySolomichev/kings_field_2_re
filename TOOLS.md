@@ -954,7 +954,15 @@ the bottom fail 173, the rectangles' widths not halved 135.
 `build_seq_index` and `seq_lookup` the same way (godot/seq.gd, 420 of 420 and
 840 of 840 over the disc's index and table and strewn ones, seq_state strewn
 first); put back, a run without its one more byte fails 373 of 420, 0x25 not
-folded onto 7 36 of 840, the lines before one cleared one short 199. Put back,
+folded onto 7 36 of 840, the lines before one cleared one short 199. The
+allocator (godot/heap.gd: `sub_8001939c` 420 of 420, `sub_80019454` 210 of
+210, strewn heaps at ARGS) and `level_state_write` (godot/levelstate.gd store
+over the port's encode, 252 of 252, the stack under the stream zeroed so the
+word copied past its end is the port's zeros) the same way; put back, the
+split at 0x800 fails 38 of 420 (only once cases sized a free block about the
+split: before, none did), a run given back not made one 20, compaction not
+telling the owner 138 and 6, a block given back with its owner kept 87, 104
+and 25, the owners not moved back 252 of 252. Put back,
 the port's old flash before the knocks' test fails 119 of 2100 cases, the
 silent throw 694, the throw zeroing the yaw's tilt 694, an `hp_add` that
 never throws 133.

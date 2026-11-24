@@ -8484,6 +8484,57 @@ was taken, `0xf0`–`0xf3` put things where they were not before, and section 2
 restarts an entity's script wherever it left off — which is an NPC standing
 somewhere else.
 
+### Where the streams live: the game's own allocator
+
+`level_state` is not a packed run of streams but a **heap**, the same block
+allocator the game uses elsewhere (`str_play`, `0x80040830`). A block is a
+0xc-byte header -- `+0` the state (0 free, 1 to be given back, 2 in use, 3
+being loaded into; 0xff the end), `+4` the bytes after the header, `+8` its
+**owner**, the word that holds the block's address -- and its bytes:
+
+* `sub_8001937c(heap, size)` makes one free block of `size - 0x10` and puts
+  0xff in the last word; `reset_story_flags` does it to `level_state`
+  (0x5000), zeroed first, and fills the index with 0xffff.
+* `sub_8001939c(heap, size, owner)` takes a block: the **first free block big
+  enough** (`sub_800190a8`'s first walk); else the first run of blocks to be
+  given back whose span less a header is big enough, each given back
+  (`sub_80019088`: free, the owner's word and the owner zeroed) and the run
+  made one (`sub_80019004`); else after **compaction** (`sub_80019294`:
+  waits for any block being loaded into, gives back those to be given back,
+  moves every block in use down over the free ones in order -- telling its
+  owner where -- and leaves one free block at the end), the same search
+  again. What is left of a block is a free block of its own only when it is
+  **0x80c or more**, else the block takes it all. The block's state 2, its
+  owner, and the owner given `block + 0xc`.
+* `sub_80019454(p)` gives the block at `p - 0xc` back.
+
+`level_state_write`, once the stream is built on its stack: the 32 offsets
+unpacked into pointers on its stack (`level_state_unpack`, 0xffff null), each
+owner in use moved onto them (`level_state_rebase_up`, states 1..3: owner +=
+the pointers' address), the level's old block given back, a block of the
+stream's length rounded up to a word taken with the level's pointer as its
+owner, the stream copied in **a word at a time** -- the last word's spare
+bytes are whatever the stack held past the stream -- and only if a block was
+found the pointers packed back (`level_state_pack`) and the owners moved off
+them (`level_state_rebase_down`). **So a block's owner in a save is 4 × its
+level**, and the index the offset of its bytes. Two leftovers of the
+machinery are kept in a save as they fall: where compaction moved a block
+away, its old header's owner still holds the stack address it had while
+rebased; and a heap with no room at all, compacted, loses its end (the free
+block written over the 0xff), after which the game walks on for ever.
+
+**In the port** `godot/heap.gd` is the allocator over a window of RAM and
+`godot/levelstate.gd` keeps `level_state` and its index in this layout (`mem`),
+written with `store` as each level is left -- in the game's order, as the next
+level asks for its own stream -- so the save's area and index are the game's.
+**Checked against the game's own** (`tools/against.py`): `sub_8001939c` 420 of
+420 over strewn heaps (free, in use, to be given back, a first block sized
+about the split, too full), `sub_80019454` 210 of 210, `level_state_write` 252
+of 252 over every snapshot's actors, conversations and objects into its
+`level_state` as it is, as reset, strewn with streams, and so full that only
+compaction makes room -- every byte of `level_state` and its index, the stream
+too (the port's `encode` over the same RAM).
+
 ---
 
 ## 15. The save format, field by field

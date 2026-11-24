@@ -628,6 +628,140 @@ def make_seq_lookup(rng, cpu):
     return [key, line]
 
 
+# --- the allocator and level_state ------------------------------------------
+
+HEAP_OWNERS = ARGS               # 32 words: the owners a strewn heap's blocks name
+HEAP = ARGS + 0x100              # the strewn heap, up to 0xe00 bytes: RAM ends 0x1000 past ARGS
+LEVEL_STATE, LEVEL_STATE_INDEX = 0x801BAA88, 0x801BFA88
+
+
+def _strew_heap(rng, cpu, at, size, owners, used_only=False, fill=None):
+    """A heap at `at` of `size` bytes, blocks one after another to its end:
+    free, in use and to be given back (or only free and in use), their sizes
+    words, a used block's owner a word of `owners` holding its address (each
+    once), a free block's owner 0 or anything; the bytes of each block
+    `fill(k)`'s or at random. Returns [(header, state, size, k)]."""
+    out = []
+    b, end, k = at, at + size - 4, 0
+    states = (0, 2) if used_only else (0, 0, 1, 2, 2, 2)
+    while True:
+        room = end - b - 0xC - 0xC           # and a header left for the last free block
+        if room < 4 or k >= 32 or rng.random() < 0.06:
+            break
+        n = 4 * rng.randrange(1, max(2, min(room, rng.choice((0x40, 0x100, 0x200, 0x900, 0x1400))) // 4))
+        if n > room:
+            break
+        st = rng.choice(states)
+        put(cpu, b, 1, st)
+        put(cpu, b + 4, 4, n)
+        if st == 0:
+            put(cpu, b + 8, 4, rng.choice((0, 0, rng.randrange(1 << 32))))
+        elif owners is not None:
+            put(cpu, b + 8, 4, owners + 4 * k)
+            put(cpu, owners + 4 * k, 4, b + 0xC if rng.random() < 0.9 else rng.randrange(1 << 32))
+        data = fill(k) if fill else None
+        for i in range(n):
+            put(cpu, b + 0xC + i, 1, data[i] if data and i < len(data) else rng.randrange(256))
+        out.append((b, st, n, k))
+        k += 1
+        b += 0xC + n
+    put(cpu, b, 1, 0)                              # the rest one free block, and the end
+    put(cpu, b + 4, 4, end - b - 0xC)
+    put(cpu, b + 8, 4, 0)
+    put(cpu, end, 1, 0xFF)
+    out.append((b, 0, end - b - 0xC, -1))
+    return out
+
+
+def make_take(rng, cpu):
+    """sub_8001939c over a strewn heap: a size that fits a free block, a run
+    to be given back, only after compaction, or nothing, with an owner or
+    none -- and now and then a first block free and big, the size asked
+    leaving about 0x80c of it, where a block is split or taken whole."""
+    owner = rng.choice((HEAP_OWNERS + 4 * 31, HEAP_OWNERS + 4 * 31, 0))
+    if rng.random() < 0.3:
+        n = 4 * rng.randrange(0x820 // 4, 0xD00 // 4)
+        put(cpu, HEAP, 1, 0)
+        put(cpu, HEAP + 4, 4, n)
+        put(cpu, HEAP + 8, 4, 0)
+        _strew_heap(rng, cpu, HEAP + 0xC + n, 0xE00 - 0xC - n, HEAP_OWNERS)
+        return [HEAP, n - 0xC - 0x80C + rng.choice((-8, -4, 0, 0, 4, 8)), owner]
+    size = rng.choice((0x200, 0x400, 0x800, 0xE00))
+    blocks = _strew_heap(rng, cpu, HEAP, size, HEAP_OWNERS)
+    biggest = max(n for _b, _s, n, _k in blocks)
+    want = rng.choice((4, 0x40, 4 * rng.randrange(1, max(2, biggest // 4 + 1)),
+                       biggest, biggest + 4, 4 * rng.randrange(1, size // 4), size))
+    return [HEAP, want, owner]
+
+
+def make_give_back(rng, cpu):
+    """sub_80019454 over a strewn heap: a block in use, to be given back or
+    free, its owner named or not."""
+    blocks = _strew_heap(rng, cpu, HEAP, rng.choice((0x200, 0x400, 0xE00)), HEAP_OWNERS)
+    b = rng.choice(blocks)[0]
+    if rng.random() < 0.2:
+        put(cpu, b + 8, 4, 0)
+    return [b + 0xC]
+
+
+def _level_streams(ram):
+    """Each level's stream in a snapshot's level_state, by its index."""
+    import levelstate
+    m = ram
+    area = m[LEVEL_STATE & 0x1FFFFF:(LEVEL_STATE & 0x1FFFFF) + 0x5000]
+    idx = m[LEVEL_STATE_INDEX & 0x1FFFFF:(LEVEL_STATE_INDEX & 0x1FFFFF) + 0x40]
+    out = []
+    for lv in range(32):
+        b = levelstate.stream_of(area, idx, lv)
+        if b is not None:
+            out.append(b[:levelstate.decode(b)[3]])
+    return out
+
+
+def make_level_state_write(rng, cpu):
+    """level_state_write over the snapshot's actors, conversations and
+    objects, for any level, into the snapshot's level_state as it is, as
+    reset_story_flags leaves it, or a heap strewn with streams -- the
+    snapshots' and random bytes -- for levels at random, room to spare or so
+    little that only compaction makes it; the stack the stream is built on
+    zeroed, so the word the game copies past the stream's end is 0 as the
+    port's is."""
+    for a in range(mipsrun.STACK - 0x1000, mipsrun.STACK, 4):
+        put(cpu, a, 4, 0)
+    how = rng.choice(("as is", "as is", "reset", "strewn", "strewn", "full"))
+    if how == "reset":
+        for a in range(LEVEL_STATE, LEVEL_STATE + 0x5000, 4):
+            put(cpu, a, 4, 0)
+        put(cpu, LEVEL_STATE, 1, 0)
+        put(cpu, LEVEL_STATE + 4, 4, 0x5000 - 0x10)
+        put(cpu, LEVEL_STATE + 0x5000 - 4, 1, 0xFF)
+        for lv in range(32):
+            put(cpu, LEVEL_STATE_INDEX + 2 * lv, 2, 0xFFFF)
+    elif how in ("strewn", "full"):
+        streams = _level_streams(bytes(cpu.ram)) or [b"\xff\xff"]
+        levels = list(range(32))
+        rng.shuffle(levels)
+        for lv in range(32):
+            put(cpu, LEVEL_STATE_INDEX + 2 * lv, 2, 0xFFFF)
+        blocks = _strew_heap(rng, cpu, LEVEL_STATE, 0x5000, None, used_only=True,
+                             fill=lambda k: rng.choice(streams))
+        free = list(levels)
+
+        def own(b):                         # owned by a level: 4 * level, as packed
+            lv = free.pop()
+            put(cpu, b, 1, 2)
+            put(cpu, b + 8, 4, 4 * lv)
+            put(cpu, LEVEL_STATE_INDEX + 2 * lv, 2, (b + 0xC - LEVEL_STATE) & 0xFFFF)
+        for b, st, n, k in blocks:
+            if st == 2:
+                own(b)
+        if how == "full":                   # the free ones small, so that only compaction finds room
+            for b, st, n, k in blocks:      # -- but some room: a heap with none, compacted, loses
+                if st == 0 and n > 0x300 and len(free) > 1 and k >= 0:   # its end and the game
+                    own(b)                  # walks on for ever
+    return [rng.choice(list(range(28)) + [rng.randrange(32)])]
+
+
 # --- the loader ------------------------------------------------------------
 
 LEVEL = 0x8018FAD9               # the level in hand: the case's, the loader reads none of it
@@ -773,6 +907,10 @@ SPECS = {s.name: s for s in (
          arm=True, ram=lambda: level_ram(0), context=_record, per=200),
     Spec("build_seq_index", 0x80060800, "static", "seq.gd build", make_seq_build, per=20),
     Spec("seq_lookup", 0x800608EC, "static", "seq.gd lookup", make_seq_lookup, per=40),
+    Spec("sub_8001939c", 0x8001939C, "static", "heap.gd take", make_take, per=20, ret=True),
+    Spec("sub_80019454", 0x80019454, "static", "heap.gd give_back", make_give_back, per=10),
+    Spec("level_state_write", 0x8005EFD4, "static", "levelstate.gd store", make_level_state_write,
+         per=12),
     Spec("load_object_placement", 0x80044D9C, "objplace", "objplace.gd load_placement",
          make_loader, ram=loader_rams, context=_whole_table, per=2),
 )}
