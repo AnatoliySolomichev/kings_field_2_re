@@ -1085,6 +1085,13 @@ def build_objects_gltf(lv, out="out/godot"):
     # frame (godot/lighttable.gd): entry 97's block 5 and GAME.EXE's own 16
     with open(f"{out}/lightsrc.bin", "wb") as f:
         f.write(bytes(lighting.source()))
+    # and seq_index, which build_seq_index makes the table of the talkers'
+    # lines of (godot/seq.gd): entry 97's block 8, as the disc has it
+    import equip
+    raw97, blocks97 = equip.blocks()
+    o97, n97 = blocks97[8]
+    with open(f"{out}/seqindex.bin", "wb") as f:
+        f.write(bytes(raw97[o97:o97 + n97]))
     path, nbytes = g.write_nodes(f"{out}/objects{lv:02d}.gltf", items)
     with open(f"{out}/doors{lv:02d}.json", "w") as f:
         json.dump(door_rows, f, separators=(",", ":"))
@@ -1911,7 +1918,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  # copy the project already had, and a new audio.gd never reached it
                  "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",
                  "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd",
-                 "grid.gd", "objplace.gd", "lighttable.gd", "map.gd"):
+                 "grid.gd", "objplace.gd", "lighttable.gd", "map.gd", "seq.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening

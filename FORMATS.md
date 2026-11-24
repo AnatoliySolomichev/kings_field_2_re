@@ -8547,7 +8547,7 @@ and `save_restore` is 57 fields one at a time and ten blocks copied whole:
 | `+0x8` | 0x100 | `story_flags` |
 | `+0x108` | 0x5000 | `level_state` |
 | `+0x5108` | 0x40 | `level_state_index` |
-| `+0x5148` | 0x3c0 | `0x80198588`, the table `build_seq_index` fills at boot |
+| `+0x5148` | 0x3c0 | `seq_state` (`0x80198588`), the talkers' lines heard, which `build_seq_index` fills at boot (below) |
 | `+0x5508` | 0x12c | `inventory_a` and `inventory_b`, 150 counts each |
 | `+0x5634` | 0x60 | **byte 0 of each of `spell_table`'s 96 records**, 24 bytes apart |
 | `+0x5694` | 0x89 | the player: position, pitch and facing, minutes, experience, gold, HP, MP, the stat and the skills, the timers, the level, what is worn and wielded, the spells in hand, the panel's styles -- the fields above |
@@ -8565,6 +8565,38 @@ over the 21 snapshots of `GAME.EXE` builds **494 592 of 494 592** bytes as the
 table builds them from the same RAM. And all three saves on the card carry the
 game's checksum. `tools/memcard.py` holds the table, reads the card and runs
 both checks.
+
+### The talkers' lines heard: `seq_state`
+
+The save's `+0x5148` is a byte for each line of each talker, which status/records'
+CONVERSATION pages through (`text_pager`, `text_fetch_page`). Three tables lie
+one after another:
+
+* **`seq_index`** (`0x801983a8`, 0xc0 bytes) is block 8 of FDAT entry 97 as the
+  disc has it (21 of 21 snapshots): records of four bytes -- the talker, the
+  count of its lines, a halfword -- an id of 0xff the end; 39 on the disc.
+* **`build_seq_index`** (`0x80060800`), in game_main's chain after
+  `reset_story_flags` and again in player_controller's new character, makes
+  of it **the table** at `0x80198468`: up to 0x30 records of six bytes, the
+  talker, -, the halfword, and where its lines begin in `seq_state`; each
+  record's count of lines **and one more** set to 0xff, one run after
+  another from `seq_state`'s first byte (871 of the 960 on the disc; what lies
+  past them is left); 0xff after the last record; then
+  `seq_lookup(0x20, 0..3)`.
+* **`seq_lookup(id, line)`** (`0x800608ec`) folds a few talkers onto
+  another's lines -- 1 and 2 are 1, 7 and 0x25 are 7, 0xf and 0x24 are 0xf,
+  0x20, 0x21 and 0x22 are 0x20 -- and for the first record with that id sets
+  the line to **3** and every line before it still 0xff to **0**.
+  `script_interpreter` calls it at every line of a talker whose kind (the
+  entity's `+0`) is not 0x2b, before `render_frame` and `load_entry`; the
+  shrines' entry 7 for two lines of their talkers.
+
+**In the port** `godot/seq.gd` keeps the three as one run in this layout,
+built at a new game and at a new character, put back from a save, and marked
+by the conversations (`talk.gd`) and the shrines (`loot.gd`). **Checked
+against the game's own** (`tools/against.py`): `build_seq_index` 420 of 420
+cases over the disc's index and strewn ones, `seq_lookup` 840 of 840 over the
+disc's table and strewn ones, every byte of the table and `seq_state`.
 
 ### A correction to the function boundaries
 

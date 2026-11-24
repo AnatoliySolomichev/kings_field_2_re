@@ -555,7 +555,7 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   4212 of 4212 cases:
+the port against the game's own code, byte for byte   5472 of 5472 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard over
@@ -566,7 +566,9 @@ the port against the game's own code, byte for byte   4212 of 4212 cases:
                                                        loader over every level,
                                                        the table and the grid;
                                                        opcode 9; the light table;
-                                                       map_mark_seen
+                                                       map_mark_seen; the talkers'
+                                                       lines (build_seq_index,
+                                                       seq_lookup)
 the fairy's map view, the papers' and Ichrius' key's   100 of 100 frames,
 choice, against the game's own over menu1              primitive for primitive;
 (tools/mapview.py)                                     the key's 200 of 200 runs

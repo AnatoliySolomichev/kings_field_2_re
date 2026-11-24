@@ -91,8 +91,11 @@ static func begin(level: int, entity: int, sc: Dictionary, model: int) -> Dictio
 		"done": false, "why": "", "hooks": []}
 
 
-# Ops until a line -- its TALK.T entry -- or the end of the call (-1).
+# Ops until a line -- its TALK.T entry -- or the end of the call (-1). A
+# line of a talker whose kind (the entity's +0) is not 0x2b is heard, as the
+# line is reached: seq_lookup(kind, line) (KFSeq).
 # @orig game:0x8005c3f8 script_interpreter+0xf0  status:verified -- the ops and the lines: 21 of 21 calls bp21 caught, op for op (tools/talk.py), and the self-test
+# @orig game:0x8005c5c4 script_interpreter+0x2bc  status:transcribed -- seq_lookup(the entity's +0, the line) for a kind other than 0x2b, before render_frame and load_entry
 static func advance(c: Dictionary, hook: Callable = Callable()) -> int:
 	if bool(c["done"]):
 		return -1
@@ -105,6 +108,9 @@ static func advance(c: Dictionary, hook: Callable = Callable()) -> int:
 			return _end(c, "off")
 		var op := int(code[pc])
 		if is_line(op):
+			var kind := int(c["sc"].get("kind", 0x2B))
+			if kind != 0x2B:
+				KFSeq.heard(kind, op)
 			return int(h["talk"]) + op
 		match op:
 			0xF0, 0xF8:

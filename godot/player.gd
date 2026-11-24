@@ -2622,6 +2622,7 @@ func _dying() -> void:
 		KFTalk.states = {}
 		KFTalk.load_level(0)
 		KFTalk.flags[9] = 1
+		KFSeq.reset()                     # build_seq_index (0x80031e40)
 	fade = 0
 	# either way level 0 (level_state_writer(0, ...), 0x80031e70)
 	KFGame.level = 0

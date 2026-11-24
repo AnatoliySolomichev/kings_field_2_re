@@ -1439,6 +1439,15 @@ func _against_static(r: Dictionary) -> Array:
 func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: Dictionary):
 	var a: Array = c["args"]
 	match name:
+		"build_seq_index":
+			outmem.merge(_written(KFSeq.INDEX, KFSeq.SIZE, inp, c,
+				func(m: PackedByteArray) -> PackedByteArray: return KFSeq.build(m)))
+			return 0
+		"seq_lookup":
+			outmem.merge(_written(KFSeq.INDEX, KFSeq.SIZE, inp, c,
+				func(m: PackedByteArray) -> PackedByteArray:
+					return KFSeq.lookup(m, int(a[0]), int(a[1]))))
+			return 0
 		"sub_80046dcc":
 			var rec := int(a[0])
 			var tp := int(a[1])

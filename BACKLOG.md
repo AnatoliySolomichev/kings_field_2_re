@@ -42,8 +42,12 @@ finish, none of them blocking:
   the list is not drawn as the game draws it (`ui_panel` mode 8, `ui_prompt`
   kind 6); the port cannot write a save yet -- the streams are kept, the
   area's packing (`0x8001939c`) and `save_serialise`'s file are not made; and
-  `save_loaded_fixup`'s bonus timers, `seq_state`, `map_seen_bits` and the
-  two 150-byte tables are read and not used.
+  `save_loaded_fixup`'s bonus timers are read and not used. `seq_state` is
+  kept in the game's layout now (`godot/seq.gd`: `build_seq_index`,
+  `seq_lookup`, the save's block put back), and so are `map_seen_bits`
+  (`godot/map.gd`) and the two 150-byte tables (`KFGame.shop0`,
+  `guide_require`); what reads `seq_state`, status/records' CONVERSATION
+  (`text_pager`, `text_fetch_page`), is not in the port.
 * **Sound.** `OP.D`'s trailing VAB is extracted and unparsed, the title music
   is a streamed XA track inside `\OP\M2.S` that nothing decodes, and the two
   menu sounds are ids `0x3a` and `0x5a` into that bank. In GAME.EXE the
@@ -677,8 +681,9 @@ Eating heals. Left, roughly in order:
   123..126 of scenes 12..15 (withdrawn: "nothing writes them, so the four
   replay") -- and the other scenes' marks. Left: the sixteen frames a
   shrine's objects take to go (they go at once; `+2`, `+5` and `+0x10` are
-  not kept), `seq_lookup`'s two lines (`seq_state`, status/records'
-  CONVERSATION, which is not in the port), the volume and the music. The
+  not kept), the volume and the music. `seq_lookup`'s two lines are marked
+  in `seq_state` (`godot/seq.gd`), which status/records' CONVERSATION -- not
+  in the port -- reads. The
   inn's night goes through the machine as the game's does (2026-10-29):
   the walk to the bed and back, the fades, the dream str_play names for a
   record of 0x10 and over (the port's own rand), then entry 7.

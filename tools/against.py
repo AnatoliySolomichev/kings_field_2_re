@@ -551,6 +551,83 @@ def make_map_seen(rng, cpu):
     return []
 
 
+# --- the talkers' lines ----------------------------------------------------
+
+SEQ_INDEX, SEQ_TABLE, SEQ_STATE = 0x801983A8, 0x80198468, 0x80198588
+
+
+def _strew_seq(rng, cpu, table):
+    """seq_state, and the table now and then, strewn: not heard, heard,
+    passed over, anything."""
+    for i in range(0x3C0):
+        put(cpu, SEQ_STATE + i, 1, rng.choice((0xFF, 0xFF, 3, 0, rng.randrange(256))))
+    if table:
+        for i in range(0x120):
+            put(cpu, SEQ_TABLE + i, 1, rng.randrange(256))
+
+
+def make_seq_build(rng, cpu):
+    """build_seq_index over the disc's index (the snapshot's), or a strewn
+    one -- ids at random with an 0xff to end it early or none, counts that
+    keep every run inside seq_state -- over a table and a seq_state strewn,
+    so what it leaves is seen."""
+    _strew_seq(rng, cpu, True)
+    if rng.random() < 0.3:
+        return []
+    n = rng.choice((0, 1, 5, 20, 39, 0x30))
+    left = 0x3C0
+    for k in range(0x30):
+        if k == n:
+            put(cpu, SEQ_INDEX + 4 * k, 1, 0xFF)
+            break
+        count = rng.randrange(0, max(1, min(40, left // max(1, 0x30 - k) - 1)))
+        left -= count + 1
+        put(cpu, SEQ_INDEX + 4 * k, 1, rng.choice((0x20, 0x21, 1, 7, 0xF, rng.randrange(0xFF))))
+        put(cpu, SEQ_INDEX + 4 * k + 1, 1, count)
+        put(cpu, SEQ_INDEX + 4 * k + 2, 2, rng.randrange(0x10000))
+    return []
+
+
+def make_seq_lookup(rng, cpu):
+    """seq_lookup over the table the disc's index makes (the snapshot's), or
+    a strewn one -- ids at random, a repeat or two, an 0xff to end it,
+    offsets that keep every line inside seq_state -- seq_state strewn, and
+    an id the table has, one of those folded onto another, or any, with a
+    line of 0, of the talker's count or about it, or any byte."""
+    strewn = rng.random() < 0.4
+    _strew_seq(rng, cpu, False)
+    ids = []
+    for k in range(0x30):
+        t = SEQ_TABLE + 6 * k
+        if strewn:
+            if rng.random() < 0.04:
+                put(cpu, t, 1, 0xFF)
+                break
+            v = rng.choice((0x20, 1, 7, 0xF, 0x24, 0x25, rng.randrange(0xFF)))
+            put(cpu, t, 1, v)
+            put(cpu, t + 2, 2, rng.randrange(0x10000))
+            put(cpu, t + 4, 2, rng.randrange(0x3C0 - 0x100))
+        v = cpu.rd(t, 1)
+        if v == 0xFF:
+            break
+        ids.append(v)
+    folded = (1, 2, 7, 0x25, 0xF, 0x24, 0x20, 0x21, 0x22)
+    key = rng.choice([rng.choice(ids)] * 3 + [rng.choice(folded), rng.randrange(0x100),
+                     rng.randrange(0x100) | 0x100] if ids else [rng.randrange(0x100)])
+    line = rng.choice((0, 1, 2, 3, rng.randrange(8), rng.randrange(40), rng.randrange(0x100),
+                       rng.randrange(0x100) | 0x300))
+    k = key & 0xFF                     # the record it finds, as seq_lookup folds it,
+    k = 1 if ((k - 1) & 0xFF) < 2 else k   # so that its line stays inside seq_state
+    k = 7 if k in (7, 0x25) else k     # (past it is the next table, which the port
+    k = 0xF if k in (0xF, 0x24) else k     # does not hold)
+    k = 0x20 if ((k - 0x20) & 0xFF) < 2 or k == 0x22 else k
+    if k in ids:
+        off = cpu.rd(SEQ_TABLE + 6 * ids.index(k) + 4, 2)
+        if off + (line & 0xFF) >= 0x3C0:
+            line = rng.randrange(max(1, 0x3C0 - off))
+    return [key, line]
+
+
 # --- the loader ------------------------------------------------------------
 
 LEVEL = 0x8018FAD9               # the level in hand: the case's, the loader reads none of it
@@ -694,6 +771,8 @@ SPECS = {s.name: s for s in (
          ram=lambda: level_ram(0), per=200),
     Spec("object_interpreter 0x09", 0x80048C34, "objtable", "objects.gd hide_named", make_hide,
          arm=True, ram=lambda: level_ram(0), context=_record, per=200),
+    Spec("build_seq_index", 0x80060800, "static", "seq.gd build", make_seq_build, per=20),
+    Spec("seq_lookup", 0x800608EC, "static", "seq.gd lookup", make_seq_lookup, per=40),
     Spec("load_object_placement", 0x80044D9C, "objplace", "objplace.gd load_placement",
          make_loader, ram=loader_rams, context=_whole_table, per=2),
 )}

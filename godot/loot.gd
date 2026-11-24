@@ -566,9 +566,8 @@ func _act(calls: Array) -> void:
 			"unlock":
 				for b in KFLevels.skill_unlock(player.character, int(call[1]), KFTalk.flags):
 					KFMessages.announce(int(b))
-			"seq":
-				KFInfo.note("seq_lookup(%d, %d): a CONVERSATION record, not in the port" % [
-					int(call[1]), int(call[2])])
+			"seq":                      # seq_lookup: a talker's line heard (KFSeq)
+				KFSeq.heard(int(call[1]), int(call[2]))
 			"announce":
 				KFMessages.announce(int(call[1]))
 			"light":
@@ -712,8 +711,8 @@ func scene_main() -> void:
 # banner, a shrine's skill and the spells it unlocks, the stats, the warp
 # after scene 6 (record 0xc), and the movie str_play plays -- the record's
 # +0, \STR\Snn.S -- then `runs`, the fade back the player's state 8 does
-# after it. Not acted: the frames of an object taken away (it goes at once)
-# and seq_lookup (the CONVERSATION records are not in the port).
+# after it, and seq_lookup's lines heard (KFSeq). Not acted: the frames of
+# an object taken away (it goes at once).
 # @port engine -- cutscene_step over the port's bytes, then its calls acted
 func _scene_run(pre: Callable, run_step: bool, runs: Array, clear: bool) -> void:
 	var lv: int = player._level()
