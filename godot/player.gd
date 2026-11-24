@@ -361,6 +361,10 @@ var creatures: Array = []
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	have_coll = coll.load_from("res://coll%02d.json" % _level())
+	# game_main's reset and step before its loop: tile_look made out of
+	# light_table_source as the game makes it, when the project has the source
+	if KFLightTable.load_source():
+		coll.look = KFLightTable.step(KFLightTable.reset(coll.look))
 	KFWeapon.load_from()
 	character = KFLevels.fresh()
 	equip.load_tables()
@@ -803,6 +807,9 @@ func _ramp(speed: int, pos: bool, neg: bool, cap: int, decay := 3) -> int:
 # (loot.gd scene_objects, scene_main).
 # @orig game:0x80030fcc player_controller  status:partial -- one frame: the state's arm (_frame), then at its end the poison (_poison), the timers (_timers) and what is held or worn (_worn); the view and held_item_tick, which the game runs between the timers and _worn, are _frame's
 func _tick(dir: Vector3) -> void:
+	# @orig game:0x80014f24 game_main+0x350  status:verified -- the frame's first call, light_table_reset (lighttable.gd), over the port's tile_look
+	if not KFLightTable.source.is_empty():
+		coll.look = KFLightTable.reset(coll.look)
 	_render_flags()
 	var lt := get_node_or_null("../Loot")
 	if lt and lt.has_method("scene_objects"):
@@ -813,6 +820,9 @@ func _tick(dir: Vector3) -> void:
 	_worn()
 	if lt and lt.has_method("scene_main"):
 		lt.scene_main()             # after a fade this frame began too, as the game's blocking one
+	# @orig game:0x80014f8c game_main+0x3b8  status:verified -- the thirteenth, light_table_step, after the scene's step
+	if not KFLightTable.source.is_empty():
+		coll.look = KFLightTable.step(coll.look)
 
 
 # The end of player_controller (0x80031e78), whatever the state: the poison

@@ -933,7 +933,16 @@ player (in one of the level's zones, mostly). The whole table is the case's
 context; the grid's bytes the game read go in, and every byte of it the port
 changes must be one the game wrote. Put back, a mark off by one fails 51 of
 56, the zone's two bytes left out 47, the bob's height at +0x40 14, the
-sliding wall's ends unswapped 6, a gate's flag 3. Put back,
+sliding wall's ends unswapped 6, a gate's flag 3. The light table's three
+(`light_matrix_turn`, `light_table_reset`, `light_table_step`, static, over
+godot/lighttable.gd) are held by what they write **seen rather than said**:
+the self-test's `_written` runs the port's function twice over the case's
+bytes, those it did not read filled 0x00 and then 0xff, and a byte that
+comes out the same both times is one it wrote -- so a write the port makes
+and the game does not shows, which a runner listing the bytes it expects
+would hide (a step that ignores its word passed that way, and fails 8 of 30
+now). Put back, a turn that reads its row before writing fails 88 of 300, a
+reset a halfword short 126 of 126. Put back,
 the port's old flash before the knocks' test fails 119 of 2100 cases, the
 silent throw 694, the throw zeroing the yaw's tilt 694, an `hp_add` that
 never throws 133.

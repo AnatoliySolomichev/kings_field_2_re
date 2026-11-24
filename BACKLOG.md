@@ -1132,6 +1132,13 @@ each one is also in its function's marker, as `partial` and what differs:
   - **a door's state in the table is doors.gd's**, 0, where the loader
     leaves 2 with 999 at `+0x40`: `views()` writes it over once a frame
     until doors.gd keeps its doors in the table.
+* **The levels' look routines are recorded, not run.** Levels 4, 6 and 26
+  call routines of their own (`levelin.gd` entry 5's "look" calls: level
+  4's `0x801e83a4` with two records of its overlay, `0x8008255c` -- entry 47
+  of `light_table_source` -- and a fraction) that blend lighting records into
+  a source. The port now makes `tile_look` out of the source every frame
+  (`godot/lighttable.gd`), so what they write would reach the light; the
+  routines themselves are the overlays' and are not ported.
 * **A crossing that changes only the textures reloads the level** in the
   port: level 12's slots 143 and 144 (§1).
 * **`actor_start_anim` adds 2** to the animation while `0x80199150` is set for

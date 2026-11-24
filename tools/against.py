@@ -485,6 +485,42 @@ def make_hide(rng, cpu):
     return [k]
 
 
+# --- the light table -------------------------------------------------------
+
+LIGHT_SOURCE, TILE_LOOK, LIGHT_PENDING = 0x80081C8C, 0x801AEEFC, 0x801AEEF8
+
+
+def make_turn(rng, cpu):
+    """light_matrix_turn over nine random halfwords: every count, a few it
+    has no arm for, and a dst apart from its src, on it, or a row or a
+    halfword into it."""
+    for i in range(9):
+        put(cpu, ARGS + 2 * i, 2, rng.choice((0, 0x1000, -0x1000, rng.randrange(-0x8000, 0x8000))))
+    dst = ARGS + rng.choice((0x20, 0x20, 0, 2, 6, 0x12))
+    q = rng.choice((0, 1, 2, 3, 1, 2, 3, 4, -1, 0x101))
+    return [ARGS, dst, q & 0xFFFFFFFF]
+
+
+def make_light_reset(rng, cpu):
+    """light_table_reset over the snapshot's light_table_source, a quarter
+    of its bytes strewn at random."""
+    for i in range(64 * 48):
+        if rng.random() < 0.25:
+            put(cpu, LIGHT_SOURCE + i, 1, rng.randrange(256))
+    return []
+
+
+def make_light_step(rng, cpu):
+    """light_table_step over tile_look with its light matrices strewn and
+    the reset's word set (to 1 or to anything), or clear."""
+    for k in range(64):
+        for i in range(9):
+            if rng.random() < 0.5:
+                put(cpu, TILE_LOOK + 108 * k + 2 * i, 2, rng.randrange(0x10000))
+    put(cpu, LIGHT_PENDING, 4, rng.choice((0, 1, 1, rng.randrange(1, 1 << 32))))
+    return []
+
+
 # --- the loader ------------------------------------------------------------
 
 LEVEL = 0x8018FAD9               # the level in hand: the case's, the loader reads none of it
@@ -618,6 +654,12 @@ SPECS = {s.name: s for s in (
          {SPLASH: ("splash", 4)}, arm=True, ram=lambda: level_ram(0), context=_record, per=200,
          unmade={"splash": "the splash where it crosses the water (sub_80056268), which "
                            "fall_step does not make"}),
+    Spec("light_matrix_turn", 0x80016290, "static", "lighttable.gd matrix_turn", make_turn,
+         ram=lambda: level_ram(0), per=300),
+    Spec("light_table_reset", 0x800341E8, "static", "lighttable.gd reset", make_light_reset,
+         per=6),
+    Spec("light_table_step", 0x80034300, "static", "lighttable.gd step", make_light_step,
+         ram=lambda: level_ram(0), per=30),
     Spec("object_interpreter 0x09", 0x80048C34, "objtable", "objects.gd hide_named", make_hide,
          arm=True, ram=lambda: level_ram(0), context=_record, per=200),
     Spec("load_object_placement", 0x80044D9C, "objplace", "objplace.gd load_placement",

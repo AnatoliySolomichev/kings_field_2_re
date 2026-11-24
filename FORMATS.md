@@ -1168,6 +1168,21 @@ builds the whole table that way, and it is **6912 of 6912 bytes** of what
 every snapshot holds, on level 0 and level 4 alike -- so the port no longer
 reads it out of `out/tile_look.bin`.
 
+**And the port makes it every frame, as the game does** (`godot/lighttable.gd`):
+the reset first thing in `player.gd _tick`, the step after the scene's step,
+over `coll.look` in the game's layout, out of `light_table_source`
+(`lightsrc.bin`, `lighting.source`). The three routines are held to the
+game's own (`tools/against.py`): `light_matrix_turn` 300 of 300 over random
+matrices, every count, a few it has no arm for (it writes nothing for them)
+and a `dst` laid over its `src` -- it reads and writes halfword by halfword,
+so a turn over itself is the game's only if the port's goes in the same
+order; `light_table_reset` 126 of 126 over the snapshots' sources strewn;
+`light_table_step` 30 of 30, its word set, set to anything, or clear. Made
+so, the table is `coll00.json`'s byte for byte, and a second frame leaves it
+as it was. What changes it is the levels' own look routines (levels 4, 6 and
+26 blend two records into a source: level 4's into entry 47,
+`0x8008255c`), which the port records and does not run yet.
+
 **So where the creature animation lives is open again.** `0x8003e34c` really
 does interpolate two records by a fraction — that part of the old reading is
 unaffected — but what it interpolates is lighting, and creatures moving their

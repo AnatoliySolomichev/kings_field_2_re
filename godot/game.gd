@@ -183,7 +183,7 @@ static func scene_of(lv: int) -> String:
 	return path if ResourceLoader.exists(path) else "res://world.tscn"
 
 const FRAME := [
-	[0x800341e8, "light_table_reset", false],
+	[0x800341e8, "light_table_reset", true],
 	[0x80034180, "render_flags_reset", false],
 	[0x80047010, "object_interpreter", true],    # doors.gd, objects.gd: part
 	[0x80030fcc, "player_controller", true],
@@ -195,7 +195,7 @@ const FRAME := [
 	[0x80061940, "cutscene_step", false],
 	[0x8002b330, "camera_pose", true],
 	[0x800156bc, "audio_listener_set", false],
-	[0x80034300, "light_table_step", false],
+	[0x80034300, "light_table_step", true],
 	[0x80018cd0, "res_upload_vram", false],
 	[0x80015a48, "res_upload_spu", false],
 	[0x800422b8, "render_frame", true],

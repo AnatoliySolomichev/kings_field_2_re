@@ -785,6 +785,9 @@ func _init() -> void:
 	if not _coming_in():
 		quit(1)
 		return
+	if not _light_table():
+		quit(1)
+		return
 	if not _weapon():
 		quit(1)
 		return
@@ -1172,6 +1175,38 @@ func _coming_in() -> bool:
 	return bad == 0 and gbad == 0
 
 
+# tile_look as the port makes it every frame -- light_table_reset and _step
+# over lightsrc.bin (lighttable.gd) -- against the one collNN.json carries,
+# tools/lighting.py's, which every snapshot holds byte for byte; and a
+# second frame's reset and step leaving it as the first did.
+func _light_table() -> bool:
+	if not FileAccess.file_exists("res://lightsrc.bin"):
+		print("the light table: no lightsrc.bin")
+		return true
+	var keep := KFLightTable.source
+	KFLightTable.source = PackedByteArray()
+	if not KFLightTable.load_source():
+		print("the light table: lightsrc.bin is not 64 sources of 48 bytes")
+		return false
+	var look := KFLightTable.step(KFLightTable.reset(PackedByteArray()))
+	var again := KFLightTable.step(KFLightTable.reset(look.duplicate()))
+	var same := 0
+	var first := ""
+	for i in look.size():
+		if i < coll.look.size() and look[i] == coll.look[i]:
+			same += 1
+		elif first == "":
+			first = "record %d +0x%x: the port 0x%02x, coll00.json %s" % [i / KFLightTable.REC,
+				i % KFLightTable.REC, look[i], "0x%02x" % coll.look[i] if i < coll.look.size() else "none"]
+	var steady := again == look
+	print("the light table: %d of %d bytes of tile_look as light_table_reset and light_table_step make it, against coll00.json's; a second frame %s" % [
+		same, coll.look.size(), "the same" if steady else "different"])
+	if first != "":
+		print("  first difference: " + first)
+	KFLightTable.source = keep
+	return same == coll.look.size() and look.size() == coll.look.size() and steady
+
+
 # @port check -- a view of slot k's record with its tail, or null past the table
 static func _view_of(k: int):
 	if k < 0 or k >= KFObjTable.COUNT:
@@ -1424,7 +1459,90 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				outmem[op + 2 * i] = v & 0xFF
 				outmem[op + 2 * i + 1] = (v >> 8) & 0xFF
 			return int(res[1])
+		"light_matrix_turn":
+			var base := int(a[0])
+			var q := int(a[2])
+			if q & 0x80000000:
+				q -= 0x100000000
+			var dst := int(a[1]) - base
+			outmem.merge(_written(base, 0x40, inp, c, func(m: PackedByteArray) -> PackedByteArray:
+				return KFLightTable.matrix_turn(m, 0, dst, q)))
+			return 0
+		"light_table_reset":
+			var keep := KFLightTable.source
+			var src := PackedByteArray()
+			src.resize(KFLightTable.RECORDS * KFLightTable.SRC)
+			for i in src.size():
+				src[i] = int(inp.get(KFLightTable.SOURCE + i, 0))
+			KFLightTable.source = src
+			outmem.merge(_written(KFLightTable.LOOK, KFLightTable.RECORDS * KFLightTable.REC, inp, c,
+				func(m: PackedByteArray) -> PackedByteArray: return KFLightTable.reset(m)))
+			outmem.merge(_written_pending(inp, c, func() -> void:
+				KFLightTable.reset(PackedByteArray())))
+			KFLightTable.source = keep
+			return 0
+		"light_table_step":
+			var was := _value(inp, KFLightTable.PENDING, 4, false, 0)
+			outmem.merge(_written(KFLightTable.LOOK, KFLightTable.RECORDS * KFLightTable.REC, inp, c,
+				func(m: PackedByteArray) -> PackedByteArray:
+					KFLightTable.pending = was
+					return KFLightTable.step(m)))
+			outmem.merge(_written_pending(inp, c, func() -> void:
+				var m := PackedByteArray()
+				m.resize(KFLightTable.RECORDS * KFLightTable.REC)
+				KFLightTable.step(m)))
+			return 0
 	return null
+
+
+# What a function of the port's writes of [base, base + size), seen rather
+# than said: run twice over the case's bytes, the ones it did not read
+# filled with 0x00 the first time and 0xff the second. A byte it writes
+# comes out the same both times; one it does not keeps its filling -- or,
+# read, its value, which a write of the same value leaves too, so such a
+# byte counts as written when the game's own wrote it. {address: byte}.
+# @port check -- the bytes a port's function wrote of a stretch of the game's memory, by two fillings
+func _written(base: int, size: int, inp: Dictionary, c: Dictionary, run: Callable) -> Dictionary:
+	var out := _runs(c["out"])
+	var runs := []
+	for fill in [0x00, 0xFF]:
+		var m := PackedByteArray()
+		m.resize(size)
+		for i in size:
+			m[i] = int(inp[base + i]) if inp.has(base + i) else fill
+		runs.append(run.call(m))
+	var got := {}
+	for i in size:
+		var a0 := int(runs[0][i])
+		var a1 := int(runs[1][i])
+		if inp.has(base + i):
+			if a0 != int(inp[base + i]) or out.has(base + i):
+				got[base + i] = a0
+		elif a0 == a1:
+			got[base + i] = a0
+	return got
+
+
+# The reset's word (0x801aeef8) as light_table_reset or _step leaves it,
+# seen the same way: the word set to the case's (or 0 and then ~0 when the
+# case did not read it) before `run`, what it is after.
+# @port check -- the word KFLightTable.pending is, as the run leaves it
+func _written_pending(inp: Dictionary, c: Dictionary, run: Callable) -> Dictionary:
+	var out := _runs(c["out"])
+	var read := inp.has(KFLightTable.PENDING)
+	var ends := []
+	for fill in [0, 0xFFFFFFFF]:
+		KFLightTable.pending = _value(inp, KFLightTable.PENDING, 4, false, 0) if read else fill
+		run.call()
+		ends.append(KFLightTable.pending)
+	var got := {}
+	var w := int(ends[0])
+	var written := (int(ends[0]) == int(ends[1])) if not read else \
+		(w != _value(inp, KFLightTable.PENDING, 4, false, 0) or out.has(KFLightTable.PENDING))
+	if written:
+		for i in 4:
+			got[KFLightTable.PENDING + i] = (w >> (8 * i)) & 0xFF
+	return got
 
 
 # How the port's arm is run for a case of the arm: a view of the slot's

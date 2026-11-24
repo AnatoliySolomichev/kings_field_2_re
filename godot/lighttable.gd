@@ -1,0 +1,114 @@
+class_name KFLightTable
+extends RefCounted
+# The 64 lighting records the cells and the models are lit by -- tile_look
+# (0x801aeefc, 108 bytes each) -- made every frame as the game makes them,
+# out of light_table_source (0x80081c8c, 48 bytes each), over the game's
+# layout byte for byte:
+#
+#   light_table_reset, game_main's first call of a frame, copies each
+#   source's light matrix (+0..+0x13) to +0 and its colour block -- the
+#   colour matrix, the background colour, the fog's two words (+0x14..+0x2f)
+#   -- to +0x50, and sets the word at 0x801aeef8;
+#   light_table_step, the thirteenth, while that word is set writes the light
+#   matrix turned by one, two and three quarter turns about Y into +0x14,
+#   +0x28 and +0x3c -- the four orientations draw_tile picks by a cell's
+#   +7 & 3 -- and clears it.
+#
+# The source is FDAT.T entry 97's block 5 for the first 48 and GAME.EXE's
+# own data for the last 16 (lightsrc.bin, tools/lighting.py source). The
+# levels' own routines that change a level's look (4, 6 and 26: levelin.gd's
+# "look" calls) write into it, which the port records and does not run yet
+# (BACKLOG.md §12); with this, what they write would reach the light.
+#
+# @exe game
+
+const SOURCE := 0x80081C8C            # light_table_source
+const LOOK := 0x801AEEFC              # tile_look
+const PENDING := 0x801AEEF8           # the reset's word, which the step clears
+const RECORDS := 64
+const SRC := 48
+const REC := 108
+
+static var source := PackedByteArray()  # light_table_source, 64 x 48
+static var pending := 0                 # the word at 0x801aeef8
+
+
+# @port data -- lightsrc.bin: light_table_source as game_main leaves it, as tools/level3d.py writes it (tools/lighting.py source)
+static func load_source() -> bool:
+	if source.size() == RECORDS * SRC:
+		return true
+	if not FileAccess.file_exists("res://lightsrc.bin"):
+		return false
+	source = FileAccess.get_file_as_bytes("res://lightsrc.bin")
+	return source.size() == RECORDS * SRC
+
+
+# @port helper -- an unsigned halfword of m at o
+static func _u16(m: PackedByteArray, o: int) -> int:
+	return int(m[o]) | (int(m[o + 1]) << 8)
+
+
+# @port helper -- a halfword of v into m at o
+static func _put16(m: PackedByteArray, o: int, v: int) -> void:
+	m[o] = v & 0xFF
+	m[o + 1] = (v >> 8) & 0xFF
+
+
+# light_matrix_turn(src, dst, quarters): nine halfwords, three rows of (a,
+# b, c), turned about Y -- 0 a copy, 1 each row (-c, b, a), 2 (-a, b, -c), 3
+# (c, b, -a); any other count writes nothing. Each halfword is read and
+# written in the game's order, so that a dst over its own src comes out as
+# the game's does. Over m, src and dst offsets into it.
+# @orig game:0x80016290 light_matrix_turn  status:verified -- the game's own over random matrices, every count and a dst laid over its src (tools/against.py)
+static func matrix_turn(m: PackedByteArray, src: int, dst: int, q: int) -> PackedByteArray:
+	# [the halfword of src a row's place takes, whether negated], in order
+	var order: Array
+	match q:
+		0:
+			order = [[0, false], [1, false], [2, false]]
+		1:
+			order = [[2, true], [1, false], [0, false]]
+		2:
+			order = [[0, true], [1, false], [2, true]]
+		3:
+			order = [[2, false], [1, false], [0, true]]
+		_:
+			return m
+	for row in 3:
+		for i in 3:
+			var e: Array = order[i]
+			var v := _u16(m, src + 6 * row + 2 * int(e[0]))
+			_put16(m, dst + 6 * row + 2 * i, -v if bool(e[1]) else v)
+	return m
+
+
+# light_table_reset: every source's light matrix and colour block into its
+# record of tile_look, and the word that asks for the turns set.
+# @orig game:0x800341e8 light_table_reset  status:verified -- the game's own over the snapshots' sources and strewn ones, all 6912 bytes it writes and its word (tools/against.py)
+static func reset(look: PackedByteArray) -> PackedByteArray:
+	if look.size() != RECORDS * REC:
+		look.resize(RECORDS * REC)
+	for i in RECORDS:
+		var s := SRC * i
+		var d := REC * i
+		for j in 0x14:
+			look[d + j] = source[s + j]
+		for j in 0x1C:
+			look[d + 0x50 + j] = source[s + 0x14 + j]
+	pending = 1
+	return look
+
+
+# light_table_step: while the reset's word is set, each record's light
+# matrix turned by one, two and three quarters beside it; the word cleared.
+# @orig game:0x80034300 light_table_step  status:verified -- the game's own over strewn tables, with the word set and clear (tools/against.py)
+static func step(look: PackedByteArray) -> PackedByteArray:
+	if pending == 0:
+		return look
+	for i in RECORDS:
+		var d := REC * i
+		look = matrix_turn(look, d, d + 0x14, 1)
+		look = matrix_turn(look, d, d + 0x28, 2)
+		look = matrix_turn(look, d, d + 0x3C, 3)
+	pending = 0
+	return look
