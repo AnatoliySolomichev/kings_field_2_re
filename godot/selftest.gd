@@ -5267,6 +5267,7 @@ func _map_view() -> bool:
 	var n := 0
 	var bad := 0
 	var marks := 0
+	var papers := 0
 	var first := ""
 	for c in d["cases"]:
 		n += 1
@@ -5274,16 +5275,24 @@ func _map_view() -> bool:
 		KFMap.walked = (c["walked"] as String).hex_decode()
 		KFMap.rects = (c["rects"] as String).hex_decode()
 		KFMap.level = int(c["level"])
-		KFMap.mark_seen()
+		if str(c["screen"]) == "map":
+			KFMap.mark_seen()                  # the map's view runs it; a paper's does not
 		var why := ""
 		if KFMap.seen.hex_encode() != str(c["seen_after"]):
-			why = "the seen bits map_mark_seen leaves"
+			why = "the seen bits the view leaves"
 		marks += int(str(c["seen"]) != str(c["seen_after"]))
 		var lk := {"box": 0x78, "text": 0x80, "shadow": 0x30, "pulse": int(c["pulse"]),
-			"confirm": 3, "cancel": int(c["cancel"]), "semi": 1, "bright": 0x80, "pulse2": 0}
+			"confirm": 3, "cancel": int(c["cancel"]), "semi": 1,
+			"bright": int(c.get("bright", 0x80)), "pulse2": 0}
 		var o := {}
-		KFMenu.map_view(o, lk, {"level": int(c["level"]), "x": int(c["x"]), "z": int(c["z"]),
-			"yaw": int(c["yaw"]), "semi": int(c["semi"])})
+		var st := {"level": int(c["level"]), "x": int(c["x"]), "z": int(c["z"]),
+			"yaw": int(c["yaw"]), "semi": int(c["semi"]), "thing": int(c.get("thing", 0x60)),
+			"bright": int(c.get("bright", 0x80))}
+		if str(c["screen"]) == "paper":
+			KFMenu.paper_view(o, lk, st)
+			papers += 1
+		else:
+			KFMenu.map_view(o, lk, st)
 		# the picture's name is the port's: the GPU has its page and CLUT
 		var drawn := []
 		for e in KFMenu.order(o):
@@ -5306,8 +5315,8 @@ func _map_view() -> bool:
 	KFMap.walked = keep[1]
 	KFMap.rects = keep[2]
 	KFMap.level = keep[3]
-	print("the map view: %d of %d frames of the fairy's map as the game's own sub_8001babc draws them, primitive for primitive; %d of them opened on more rectangles seen" % [
-		n - bad, n, marks])
+	print("the map view: %d of %d frames of the fairy's map (sub_8001babc) and the papers (sub_8001b5c4, %d of them) as the game's own draws them, primitive for primitive; %d opened on more rectangles seen" % [
+		n - bad, n, papers, marks])
 	if first != "":
 		print("  first difference: " + first)
 	return bad == 0

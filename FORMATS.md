@@ -7732,6 +7732,21 @@ the confirm and `0xe` as it goes back to the list. In the port: `menu.gd
 map_view`, 40 of 40 frames as the game's own draws them over menu1
 (`tools/mapview.py`).
 
+**The papers' view** (`sub_8001b5c4 (thing)`, things 95 and 97..100) is the
+same frame without the box or the seen rectangles: the page -- `ITEM.T`
+0x2f1 for 95, the kingdom's map, 0x2f2 for 99, Lyn's letter, 0x2f3 for the
+rest, Leon's -- laid in VRAM at (960, 256) and drawn by `sub_8001b88c`
+twice over one place, page 0x1f at 0x1e (semi-transparent as the menus'
+boxes are) and page 0x3f at 0x1d (always), grey 0x40 plus a quarter of what
+OPTION 1's brightness (`0x801b25e1`) is over 0x80: 0xea by 0xb2 at (0x2b,
+0x17) for the kingdom's map, 0xa0 by 0xb4 at (0x50, 0x16) for Lyn's, 0xb4
+by 0xb4 at (0x46, 0x16) else. On the kingdom's map, on the first twelve
+levels, the player's arrow, the fairy map's, at `(x / 2560 + 0x28 + 56 *
+(level & 3), 0xbc - z / 2560 - 56 * (level >> 2))`, each divided towards 0
+(`mult` by `0x66666667`, `>> 10`), depth 0x1c: the twelve are a four by
+three grid of 56-pixel squares on it. The button reads the brightness
+byte too. `menu.gd paper_view`, 40 of 40 as the game's own draws them.
+
 **What it replaced**, both on 2026-11-09 at a player's word: the floor
 shaded by its height byte with a dark edge wherever it stepped --
 terraces and stairs as nests of lines -- and then walls drawn from the

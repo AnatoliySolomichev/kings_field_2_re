@@ -105,6 +105,7 @@ var sell_cursor := 0                # gp+0x89
 var inn := {}                       # the inn a conversation has opened: "n", "sel", "gold"
 var guide := {}                     # the guide while it is up: its list, its page, the state it came from
 var map_st := {}                    # the fairy's map while it is up: the level, the player, the frames drawn
+var paper_st := {}                  # a paper while it is up (things 95, 97..100): the thing, the level, the player
 var guide_tex := {}                 # ITEM.T's pages, by entry
 var prompt_sel := 0
 var equip_sel := 0                  # the equipment screen's line
@@ -1820,6 +1821,8 @@ func pulse_step() -> void:
 		moved = false
 	if state == "map":
 		map_st["frames"] = int(map_st.get("frames", 0)) + 1
+	if state == "paper":
+		paper_st["frames"] = int(paper_st.get("frames", 0)) + 1
 
 
 # sub_800305d8: the menu button, newly down, with no swing under way and the
@@ -2039,7 +2042,7 @@ func _step(press: int) -> void:
 				if id == MAP_THING:
 					_open_map()
 				elif id >= 0x5F and id <= 0x64:
-					KFInfo.note("menu: thing %d's view is not ported yet" % id)
+					_open_paper(id)
 				else:
 					prompt_sel = 0
 					state = "prompt"
@@ -2280,6 +2283,11 @@ func _step(press: int) -> void:
 			if press != 0 and int(map_st["frames"]) >= 2:
 				hear(0xE)
 				state = "use_item"
+		"paper":
+			# sub_8001b5c4's loop, as the map's
+			if press != 0 and int(paper_st["frames"]) >= 2:
+				hear(0xE)
+				state = "use_item"
 		"please_wait":
 			wait_left -= 1
 			if wait_left <= 0:
@@ -2370,6 +2378,17 @@ func _open_map() -> void:
 	map_st = {"level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
 		"yaw": int(player.view_angles()[1]), "semi": int(KFGame.display[4]), "frames": 0}
 	state = "map"
+
+
+# menu_use_item for a paper (0x8001ac9c): ui_sound(0xd) on the confirm and
+# the paper's view until a button.
+# @orig game:0x8001b5c4 sub_8001b5c4  status:partial -- the frames (paper_view) and the button that ends them; the page is item/<entry>.png, not read off the disc as the view comes up, and 0x80027a70's undoing after is the menu's own
+func _open_paper(thing: int) -> void:
+	hear(0xD)
+	paper_st = {"thing": thing, "level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
+		"yaw": int(player.view_angles()[1]), "semi": int(KFGame.display[4]),
+		"bright": int(KFGame.sound[2]), "frames": 0}
+	state = "paper"
 
 
 # menu_use_item's end (0x8001adc0): a thing of 0x68..0x78 goes to
@@ -2515,6 +2534,8 @@ func _build() -> void:
 			guide_frame(ot, look, guide["list"], int(guide["entry"]))
 		"map":
 			map_view(ot, look, map_st)
+		"paper":
+			paper_view(ot, look, paper_st)
 		"shop":
 			menu_page(ot, look, 6, 2, shop_sel)
 		"inn":
@@ -2634,6 +2655,71 @@ static func map_view(o: Dictionary, lk: Dictionary, st: Dictionary) -> void:
 	add(o, 0x1D, quad(x, y, 0xF, 0xF, _h16(16 * e + 0x80), 0x90, 0xF, 0xF, 0x1E, 0x7E45,
 		grey((s - 0x80) & 0xFF), 0))
 	map_box(o, 0x32, 0x1A, 0xDC, 0xB4, int(st["semi"]))
+	button(o, lk, 0x80, 0xD6, int(lk["cancel"]))
+	small_text(o, lk, 0x8A, 0xD6, data["words"]["return"])
+
+
+# sub_8001b5c4's page for a paper: 95's (the kingdom's map) ITEM.T 0x2f1,
+# 99's (Lyn's letter) 0x2f2, the rest 0x2f3 (Leon's).
+# @port helper -- the ITEM.T entry sub_8001b5c4 reads for a paper (0x8001b5e8)
+static func paper_entry(thing: int) -> int:
+	return 0x2F1 if thing == 0x5F else (0x2F2 if thing == 0x63 else 0x2F3)
+
+
+# sub_8001b88c (thing): the paper's page as it lies in VRAM from (960, 256),
+# twice over the same place -- page 0x1f, semi-transparent as the menus'
+# boxes are set (0x801b25e4), depth 0x1e, and page 0x3f always blended,
+# 0x1d -- grey 0x40 and a quarter of the brightness over 0x80 (OPTION 1's
+# third byte); 0xea by 0xb2 at (0x2b, 0x17) for the kingdom's map, 0xa0 by
+# 0xb4 at (0x50, 0x16) for Lyn's letter, 0xb4 by 0xb4 at (0x46, 0x16) else.
+# @orig game:0x8001b88c sub_8001b88c  status:verified -- through the papers' frames, the game's own over menu1 (tools/mapview.py)
+static func paper_page(o: Dictionary, thing: int, bright: int, semi: int) -> void:
+	var b := 0
+	if bright > 0x80:
+		b = (bright - 0x80) >> 2
+	var r := [0x46, 0x16, 0xB4, 0xB4]
+	if thing == 0x5F:
+		r = [0x2B, 0x17, 0xEA, 0xB2]
+	elif thing == 0x63:
+		r = [0x50, 0x16, 0xA0, 0xB4]
+	var img := "item/%d" % paper_entry(thing)
+	for i in 2:
+		var q := quad(int(r[0]), int(r[1]), int(r[2]), int(r[3]), 0, 0, int(r[2]), int(r[3]),
+			0x1F if i == 0 else 0x3F, 0x7806, grey((b + 0x40) & 0xFF), semi if i == 0 else 1)
+		q["image"] = img
+		add(o, 0x1E - i, q)
+
+
+# @port helper -- the high word of a signed product, as mult and mfhi leave it
+static func _hi(a: int, b: int) -> int:
+	return (a * b) >> 32
+
+
+# One frame of a paper's view (sub_8001b5c4's loop): its page, and on the
+# kingdom's map, on the first twelve levels, the player's arrow -- as the
+# fairy's map's, but at (x / 2560 + 0x28 + 56 (level & 3), 0xbc - z / 2560 -
+# 56 (level >> 2)), each divided towards 0, depth 0x1c -- the cancel button
+# and "return". `st`: the thing, the level, the player's x and z, the view's
+# yaw, the boxes' byte, the brightness.
+# @orig game:0x8001b6a0 sub_8001b5c4+0xdc  status:verified -- the frame, primitive for primitive, the game's own over menu1 (tools/mapview.py); the self-test this to it
+static func paper_view(o: Dictionary, lk: Dictionary, st: Dictionary) -> void:
+	var thing := int(st["thing"])
+	var lv := int(st["level"])
+	paper_page(o, thing, int(st["bright"]), int(st["semi"]))
+	if lv < 0xC and thing == 0x5F:
+		var pulse := int(lk["pulse"])
+		var s := pulse if pulse < 0x30 else 0x60 - pulse
+		var e := ((int(st["yaw"]) & 0xFFF) + 0x100) >> 9
+		if e == 8:
+			e = 0
+		var px := int(st["x"])
+		var pz := int(st["z"])
+		var dx := (_hi(px, 0x66666667) >> 10) - (-1 if px < 0 else 0)
+		var dz := (_hi(pz, 0x66666667) >> 10) - (-1 if pz < 0 else 0)
+		var x := _h16(56 * (lv & 3) + dx + 0x28)
+		var y := _h16(0xBC - dz - 56 * (lv >> 2))
+		add(o, 0x1C, quad(x, y, 0xF, 0xF, _h16(16 * e + 0x80), 0x90, 0xF, 0xF, 0x1E, 0x7E45,
+			grey((s - 0x80) & 0xFF), 0))
 	button(o, lk, 0x80, 0xD6, int(lk["cancel"]))
 	small_text(o, lk, 0x8A, 0xD6, data["words"]["return"])
 

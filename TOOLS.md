@@ -1298,7 +1298,10 @@ VRAM from (960, 256)); the self-test's `the map view:` holds `menu.gd
 map_view` to them, 40 of 40 -- no model of this project's in between. Put
 back, the arrow's place without its rounding towards 0 fails 12, the box
 always blended 23, the eighth that does not wrap 4, the rectangles in the
-other order 37.
+other order 37. And the papers' view (`sub_8001b5c4`, things 95, 97..100)
+the same way, 40 more frames over random brightness, `item/<entry>.png` the
+three pages; put back, the page's brightness halved rather than quartered
+fails 13, Lyn's letter at Leon's size 8, the arrow's division floored 1.
 
 **`ui.py`** -- the menus' drawing in Python, routine for routine: labels and
 numbers in the 7-wide font, the plates and the frames out of the pieces at

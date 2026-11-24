@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The fairy's map view (thing 96), as the game's own code draws it.
 
-    python3 tools/mapview.py                 its frames over menu1, by the game's own code
+    python3 tools/mapview.py                 its frames over menu1, by the game's own code,
+                                             and the papers' (things 95, 97..100)
     python3 tools/mapview.py --export DIR    mapview.json and map/<level>.png for the port
 
 `sub_8001babc` is what `menu_use_item` runs for thing 0x60, the fairy's map
@@ -42,6 +43,9 @@ import mipsrun                                                       # noqa: E40
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 MAP_VIEW = 0x8001BABC
+PAPER_VIEW = 0x8001B5C4          # the papers' view: things 95, 97..100
+BRIGHT = 0x801B25E1              # OPTION 1's brightness, which the papers are lit by
+PAPERS = (0x5F, 0x61, 0x62, 0x63, 0x64)
 LEVEL_LOADED, SEEN, WALKED, RECTS = 0x8018FADD, 0x801B56CC, 0x801B594C, 0x801BA6FC
 POS_X, POS_Z, VIEW_YAW = 0x801B25F0, 0x801B25F8, 0x801B260A
 BOX_SEMI = 0x801B25E4            # OPTION 2's last byte: the menus' boxes clear (1) or solid (0)
@@ -53,12 +57,14 @@ class Done(Exception):
     pass
 
 
-def run(ram, rng):
-    """One case over a copy of `ram`: [the case, the primitives, the seen bits after]."""
+def run(ram, rng, thing=0x60):
+    """One case over a copy of `ram`: the map's view (thing 0x60) or a
+    paper's (sub_8001b5c4), its first frame and the seen bits after."""
     import gpuframe
     import levelmap
     cpu = mipsrun.menu_cpu(ram)
-    lv = rng.randrange(28)
+    # the kingdom's map draws the player only on the first twelve levels
+    lv = rng.randrange(12) if thing == 0x5F and rng.random() < 0.7 else rng.randrange(28)
     rects = levelmap.raw_rects(lv)
     cpu.ram[RECTS & 0x1FFFFF:(RECTS & 0x1FFFFF) + len(rects)] = rects
     cpu.wr(LEVEL_LOADED, 1, lv)
@@ -75,6 +81,8 @@ def run(ram, rng):
     cpu.wr(VIEW_YAW, 2, yaw)
     semi = rng.choice((0, 1))
     cpu.wr(BOX_SEMI, 1, semi)
+    bright = rng.choice((0x80, 0x80, 0x60, 0x81, 0x84, 0xC0, 0xFF, rng.randrange(256)))
+    cpu.wr(BRIGHT, 1, bright)
     pulse = rng.randrange(0x60)
     cpu.wr(0x80000000 | mipsrun.PULSE, 4, (pulse - 1) % 0x60)
     cpu.wr(mipsrun.GP + 0x54, 4, 0xFFFFFFFF)          # not just moved
@@ -99,24 +107,35 @@ def run(ram, rng):
     cpu.hooks[0x800279A4] = lambda c: 0                  # pad_read_latch
     cpu.hooks[0x800270F8] = frame_end
     try:
-        cpu.call(MAP_VIEW)
+        if thing == 0x60:
+            cpu.call(MAP_VIEW)
+        else:
+            cpu.call(PAPER_VIEW, thing)
     except Done:
         pass
     after = bytes(cpu.ram[SEEN & 0x1FFFFF:(SEEN & 0x1FFFFF) + 32 * 20])
-    case = {"screen": "map", "level": lv, "rects": rects.hex(), "seen": seen.hex(),
-            "walked": walked.hex(), "x": px, "z": pz, "yaw": yaw, "semi": semi,
-            "pulse": pulse, "cancel": cancel, "seen_after": after.hex(),
+    case = {"screen": "map" if thing == 0x60 else "paper", "thing": thing, "level": lv,
+            "rects": rects.hex(), "seen": seen.hex(), "walked": walked.hex(), "x": px,
+            "z": pz, "yaw": yaw, "semi": semi, "bright": bright, "pulse": pulse,
+            "cancel": cancel, "seen_after": after.hex(),
             "prims": [[d, p] for d, p in got.get("prims", [])]}
     return case
 
 
 def cases(n=40, seed=0x60):
+    """n frames of the map's view, then n of the papers', each paper n / 5."""
     path = os.path.join(ROOT, "out", "snap", "menu1.ram")
     if not os.path.exists(path):
         return []
     ram = open(path, "rb").read()
     rng = random.Random(seed)
-    return [run(ram, rng) for _ in range(n)]
+    return [run(ram, rng) for _ in range(n)] + \
+        [run(ram, rng, PAPERS[k % len(PAPERS)]) for k in range(n)]
+
+
+def paper_entry(thing):
+    """sub_8001b5c4's ITEM.T entry for a paper: 95's 0x2f1, 99's 0x2f2, the rest 0x2f3."""
+    return 0x2F1 if thing == 0x5F else (0x2F2 if thing == 0x63 else 0x2F3)
 
 
 def export_pictures(out_dir):
@@ -134,6 +153,13 @@ def export_pictures(out_dir):
         tim.write_png(os.path.join(out_dir, "map", f"{lv}.png"), readables.PAGE_W,
                       readables.PAGE_H, readables.page_entry(arc, entry))
         made += 1
+    # and the papers' three pages, item/<entry>.png
+    os.makedirs(os.path.join(out_dir, "item"), exist_ok=True)
+    for entry in sorted({paper_entry(t) for t in PAPERS}):
+        if entry + 1 < len(arc.off):
+            tim.write_png(os.path.join(out_dir, "item", f"{entry}.png"), readables.PAGE_W,
+                          readables.PAGE_H, readables.page_entry(arc, entry))
+            made += 1
     return made
 
 
@@ -156,11 +182,15 @@ def main():
     if not cs:
         print("  no menu1 snapshot to run the map view over")
         return 0
-    prims = [len(c["prims"]) for c in cs]
-    marked = sum(c["seen"] != c["seen_after"] for c in cs)
-    print(f"  the fairy's map view, the game's own sub_8001babc over menu1: {len(cs)} first "
+    maps = [c for c in cs if c["screen"] == "map"]
+    papers = [c for c in cs if c["screen"] == "paper"]
+    prims = [len(c["prims"]) for c in maps]
+    marked = sum(c["seen"] != c["seen_after"] for c in maps)
+    print(f"  the fairy's map view, the game's own sub_8001babc over menu1: {len(maps)} first "
           f"frames, {min(prims)} to {max(prims)} primitives; {marked} of them marked more "
-          f"rectangles seen as it opened")
+          f"rectangles seen as it opened; the papers' (sub_8001b5c4) {len(papers)} first "
+          f"frames, {min(len(c['prims']) for c in papers)} to "
+          f"{max(len(c['prims']) for c in papers)} primitives")
     return 0
 
 
