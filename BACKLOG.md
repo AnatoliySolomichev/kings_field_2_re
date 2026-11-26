@@ -51,7 +51,7 @@ finish, none of them blocking:
   around the buffer (`0x80028750`'s zeroed 0x6000 bytes, the sum, the 0x280-byte
   header with `0x80028b70`'s title), the port's own card to write it to, and the
   save screen that calls it. What the port keeps of a save without reading it
-  (`KFCard.kept`, seven fields) goes back out as it came. `save_loaded_fixup`'s
+  (`KFCard.kept`, six fields) goes back out as it came. `save_loaded_fixup`'s
   bonus timers are read and not used. `seq_state` is
   kept in the game's layout now (`godot/seq.gd`: `build_seq_index`,
   `seq_lookup`, the save's block put back), and so are `map_seen_bits`

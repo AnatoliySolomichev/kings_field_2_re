@@ -8605,7 +8605,7 @@ and `save_restore` is 57 fields one at a time and ten blocks copied whole:
 | `+0x571e` | 0x280 | `0x801b56cc`, **`map_mark_seen`'s bits**: 20 bytes for each of 32 maps, one bit for each of the 160 rectangles of `level_map_rects` |
 | `+0x599e` | 0x96 | `0x80081780`, 150 bytes, one an item id, initialised in `GAME.EXE` |
 | `+0x5a34` | 0x96 | `0x80080718`, 150 more, the same |
-| `+0x5aca` | 4 | `0x8009c22c` |
+| `+0x5aca` | 4 | `0x8009c22c`, `$gp + 0x18`: **where the four lists' cursors were left** -- use item, use magic, store, take out, a byte each. Each of those menus hands its byte to `list_place` and writes the list's place back into it every frame after `ui_menu_chrome` (`menu_use_item` `0x8001aafc`/`0x8001ac2c`, `menu_use_magic` `0x8001c62c`, `menu_store` `0x8001e084`, `menu_take_out` `0x8001e354`); 0 in `GAME.EXE`. The walk misses them: only `$gp` reaches them |
 
 **Checked** both ways round by running the game's own code over a
 snapshot's RAM (`tools/mipsrun.py`). `save_restore` handed the three saves on
@@ -8625,13 +8625,13 @@ snapshot's RAM, with its fields strewn now and then, every byte of the 0x5c00
   heap;
 * `seq_state`, the map's bits and the two tables;
 * the minutes (`vblank_tick`'s, a minute every 3600 vertical blanks);
-* the panel's styles and volumes, the control scheme;
+* the panel's styles and volumes, the control scheme, the lists' cursors;
 * the player's own fields (`player.gd` `save_fields`, `take_save` the other way
   round).
 
-What the port does not read -- `0x8009c22c`, `0x801b25fc`, `0x801b2616`,
-`0x801b2522`, `0x801b2514`, `0x801b24f1`, `objects_forced_present` -- it keeps as
-the last save read had them.
+What the port does not read -- `0x801b25fc`, `0x801b2616`, `0x801b2522`,
+`0x801b2514`, `0x801b24f1`, `objects_forced_present` -- it keeps as the last save
+read had them.
 
 The self-test reads each save on the emulator's card into the port and writes it
 again; the buffer comes out byte for byte the game's. So do eight copies of each

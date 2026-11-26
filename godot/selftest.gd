@@ -3470,7 +3470,7 @@ func _globals() -> Array:
 		KFTalk.states.duplicate(true), KFLevelState.mem.duplicate(), KFLevelState.tables.duplicate(true),
 		KFLevelState.left.duplicate(), KFLevelState.actor_parts.duplicate(true), KFLevelState.epoch,
 		KFMap.seen.duplicate(), KFSeq.mem.duplicate(), KFCard.kept.duplicate(true), KFCard.loaded,
-		KFPad.move_type, KFPad.action_type]
+		KFPad.move_type, KFPad.action_type, KFGame.cursors.duplicate()]
 
 
 # @port check -- _globals' state put back
@@ -3494,6 +3494,7 @@ func _put_globals(g: Array) -> void:
 	KFCard.kept = g[16]
 	KFCard.loaded = g[17]
 	KFPad.apply(int(g[18]), int(g[19]))
+	KFGame.cursors = g[20]
 
 
 # What a level remembers, levelstate.gd against tools/levelstate.py: every

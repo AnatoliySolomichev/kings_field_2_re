@@ -69,6 +69,13 @@ static var sound := [0x80, 0x50, 0x80]
 # (vblank_tick); game_main's block_zero and new_character zero it, a save
 # carries it
 static var minutes := 0
+# gp+0x18..0x1b (0x8009c22c): where the use-item, use-magic, store and
+# take-out lists' cursors were left -- each list's menu hands its byte to
+# list_place and writes the list's place back into it every frame after
+# ui_menu_chrome (menu_use_item 0x8001aafc and 0x8001ac2c, menu_use_magic
+# 0x8001c62c, menu_store 0x8001e084, menu_take_out 0x8001e354); 0 as
+# GAME.EXE comes off the disc, and a save carries them
+static var cursors := PackedByteArray([0, 0, 0, 0])
 # shop 0's stock (0x80080718, 150 bytes), which buying runs down and selling
 # fills -- the save carries it; empty until the menu's data gives the disc's
 static var shop0 := PackedByteArray()

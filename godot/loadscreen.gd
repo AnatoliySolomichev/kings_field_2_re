@@ -74,6 +74,7 @@ func _enter(slot: int) -> void:
 	KFMap.clear()                         # game_main's block_zero, before a save comes in
 	KFSeq.reset()                         # and its build_seq_index (0x80014d70)
 	KFGame.minutes = 0                    # the player block's block_zero (0x80014c4c)
+	KFGame.cursors = PackedByteArray([0, 0, 0, 0])   # gp+0x18..0x1b as GAME.EXE comes off the disc
 	KFCard.kept = {}
 	if slot >= 0:
 		var f := KFCard.read_slot(slot)

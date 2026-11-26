@@ -976,7 +976,7 @@ fields strewn). Put back, these fail all five saves:
 * the music for the brightness;
 * the control scheme swapped;
 * the kept fields not kept;
-* seq_state not taken.
+* seq_state or the lists' cursors not taken.
 
 These fail only the strewn copies, since the cards' saves hold zeroes there:
 * the light timers swapped;

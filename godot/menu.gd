@@ -88,10 +88,10 @@ var state := ""                     # "", "main", "use_item", "prompt", "use_mag
 var main_sel := 0
 var list := {}                      # the use-item screen's list
 var spells := {}                    # the use-magic screen's list
-var magic_cursor := 0               # gp+0x19: where the use-magic screen's cursor was left
 var storage_sel := 0                # item_menu's line: store, take out
 var stash := {}                     # the storage's list while it is up
-var stash_cursor := [0, 0]          # gp+0x1a, gp+0x1b: where each of its lists was left
+# where the four lists' cursors were left (gp+0x18..0x1b) is KFGame.cursors:
+# a save carries them
 var system_sel := 0                 # menu_system's line
 var config := {}                    # BUTTON CONFIG's schemes and row while it is up
 var display := {}                   # OPTION 2's five values and row while it is up
@@ -2013,10 +2013,10 @@ func _step(press: int) -> void:
 				moved = true
 			elif press & confirm:
 				if main_sel == 0:
-					list = use_item_list(player.inventory.a, int(list.get("sel", 0)))
+					list = use_item_list(player.inventory.a, int(KFGame.cursors[0]))
 					state = "use_item"
 				elif main_sel == 1:
-					spells = use_magic_list(_spell_table(), magic_cursor)
+					spells = use_magic_list(_spell_table(), int(KFGame.cursors[1]))
 					state = "use_magic"
 				elif main_sel == 2:
 					equip_sel = 0                       # ui_menu_label's 0
@@ -2054,6 +2054,7 @@ func _step(press: int) -> void:
 					state = "prompt"
 			elif press & cancel:
 				state = "main"
+			KFGame.cursors[0] = int(list.get("sel", 0)) & 0xFF   # gp+0x18 (0x8001ac2c)
 		"prompt":
 			if press & (UP | DOWN):
 				prompt_sel = 1 - prompt_sel
@@ -2074,12 +2075,12 @@ func _step(press: int) -> void:
 					state = "main"
 			elif press & (UP | DOWN):
 				chrome_move(spells, press)
-				magic_cursor = int(spells["sel"])
 			elif press & confirm:
 				prompt_sel = 0
 				state = "use_magic_prompt"
 			elif press & cancel:
 				state = "main"
+			KFGame.cursors[1] = int(spells.get("sel", 0)) & 0xFF   # gp+0x19 (0x8001c62c)
 		"use_magic_prompt":
 			# ui_prompt(s, 0, 2, 0xff): "USE" hands the spell back to pause_menu,
 			# which closes the menu and casts it; "CANCEL" goes back to the list
@@ -2119,7 +2120,7 @@ func _step(press: int) -> void:
 			elif press & confirm:
 				var inv: KFItems = player.inventory
 				stash = storage_list(storage_sel, inv.b if storage_sel == 1 else inv.a,
-					_equip_state(), int(stash_cursor[storage_sel]))
+					_equip_state(), int(KFGame.cursors[2 + storage_sel]))
 				state = "storage_list"
 			elif press & cancel:
 				state = "main"
@@ -2129,7 +2130,7 @@ func _step(press: int) -> void:
 			var end := storage_press(stash, press, inv.a, inv.b, confirm, cancel)
 			if int(stash["mode"]) == 1 and int(stash["prompt"]) != was:
 				moved = true
-			stash_cursor[storage_sel] = int(stash["sel"])        # gp+0x1a, gp+0x1b
+			KFGame.cursors[2 + storage_sel] = int(stash["sel"]) & 0xFF   # gp+0x1a, gp+0x1b (0x8001e084, 0x8001e354)
 			if end == -1:
 				state = "storage"
 			elif end != -0x63:
