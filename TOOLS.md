@@ -879,7 +879,12 @@ frame's rule and the table's alike, and a chest's thing left out while hidden
 and drawn once it is out; and the levels' code over the table (`loot.gd
 _bytes` and `_bytes_back`): a record read off the table, a field the modules
 keep nothing of written and kept there, the lock written and come back
-round through `loot.gd`. Put back, the `views()` that kept a thing's first
+round through `loot.gd`. And the save point (`_save_point`): the player put
+before level 0's slot 23 and facing it, USE, the save screen (`menu.gd
+open_save`) through its box, its list -- on a blank card the "new" row alone
+-- "yes" and the write, onto a card file of the check's own that it removes
+after; the card's slot 1 believed, the place in it the player's, and the walk
+gone on from slot 24. Put back, the `views()` that kept a thing's first
 `+0` fails it, and so does a `_bytes()` that copies the objects into its own
 memory again.
 

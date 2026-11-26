@@ -3997,6 +3997,37 @@ tenths of a cell -- and the player facing it within `0x200`. The snapshots
 and 1079 from level 0's slot 23, facing it within `0x103` and `0xc9`. The
 level map draws each with that circle (`tools/livemap.py`).
 
+**`menu_save`** puts up a box while it looks at the card (`sub_8002090c`'s
+line). It then lists the saves as `menu_load` does (`load_rows`, under the
+system page's line 5), and adds a last row, "new", for slot `0xff`. The row is
+left out only when `sub_800281c4` finds the card full and there are saves on
+it. A row chosen sounds `ui_sound(0xc)` and asks `ui_prompt(s, 7, 9)`, which
+offers "yes" and "no" as kind 6 does, over panel mode 9. "Yes" runs
+`sub_800203c8(slot)`:
+1. The card is checked. No card, or a broken one, puts up a box. An
+   unformatted card is offered the format, and refused, puts up a box too.
+2. The "saving" box goes up (`sub_80020d6c`'s line) and `save_write_slot`
+   runs.
+3. Its 0 ends it with no more boxes. Its 1 puts up the "failed" box (the same
+   as the broken card's), and its 2 the "full" one, wider. Each stays until a
+   button.
+
+The boxes are `sub_80020fe8`: `sub_8001eb3c`'s box, but always with the system
+page's line 5 for its title. Each line is 0x18 glyphs at x `0x4c`, copied by
+its builder from GAME.EXE's data.
+
+**In the port** (since 2026-11-26):
+* `loot.gd` `_save_point` is the arm. It writes the level into its table as
+  leaving it does (`_into_table`), opens the screen, and goes on with the walk
+  from the next slot once the screen is down.
+* `tools/level3d.py` gives the save points rows, as it gives the readables.
+* `menu.gd` `open_save`, `save_list`, `_save` and `save_message` are the
+  screen. Its words come from `ui.json`, which `tools/ui.py` reads off the
+  user's GAME.EXE at build time (`SAVE_BOXES`).
+* The card's checks and their boxes never happen: the port's card is a file it
+  makes formatted.
+* `worldcheck.gd` runs it end to end on level 0.
+
 ### The menus, as they are drawn
 
 Every menu screen is built out of a few routines that file sprites and

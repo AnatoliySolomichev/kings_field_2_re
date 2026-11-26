@@ -36,9 +36,74 @@ func _process(_dt: float) -> bool:
 	ok = _levels_code() and ok
 	ok = _trapped_chest() and ok
 	ok = _map() and ok
+	ok = _save_point() and ok
 	if not ok:
 		quit(1)
 	return ok
+
+
+# The save point as object_interact's .L44 and menu_save take it: the player
+# put before level 0's (class 0x0e) and facing it, USE (loot.gd _interact),
+# the save screen up; its list -- on a blank card the "new" row alone -- the
+# row chosen, "yes", and the write; then the card holds slot 1, believed,
+# the place in it where the player stands, and the walk has gone on. The card
+# is a file of this check's own, gone after.
+# @port check -- USE on the save point, its screen, and the save on a card
+func _save_point() -> bool:
+	var loot = world.get_node_or_null("Loot")
+	var menu = world.get_node_or_null("UI/Menu")
+	var pl = world.get_node_or_null("Player")
+	if loot == null or menu == null or pl == null:
+		print("the save point: no Loot, menu or player")
+		return false
+	var k := -1
+	for s in loot.slots:
+		if loot.rows.has(s) and int(loot.rows[s]["cls"]) == 0x0E:
+			k = int(s)
+			break
+	if k < 0:
+		print("the save point: none among level 0's rows")
+		return false
+	var keep: String = KFCard.port_card
+	KFCard.port_card = "user://worldcheck_card.mcd"
+	var out := FileAccess.open(KFCard.port_card, FileAccess.WRITE)
+	out.store_buffer(KFCard.blank())
+	out.close()
+	var p: Vector3i = loot.rows[k]["pos"]
+	pl.flying = false
+	pl.gx = p.x
+	pl.gy = p.y
+	pl.gz = p.z - 0x300
+	pl.facing = pl.coll.vec_angle(p.x - pl.gx, p.z - pl.gz) & 0xFFF
+	loot._interact(0)
+	var opened: String = str(menu.state)
+	var walk_on := int(loot.after_save)
+	var confirm := int(KFPad.menu_buttons[0])
+	menu._step(0)                                # the box, then the list
+	var rows := int(menu.saves.get("count", 0))
+	var new_row := rows > 0 and int(menu.saves["ids"][rows - 1]) == 0xFF
+	menu._step(confirm)                          # the row chosen
+	menu._step(confirm)                          # "yes"
+	var asked: String = str(menu.state)
+	menu._step(0)                                # the write, under its box
+	var closed: String = str(menu.state)
+	var card := FileAccess.get_file_as_bytes(KFCard.port_card)
+	var f: PackedByteArray = KFCard.files(card).get(KFCard.NAME + "1", PackedByteArray())
+	var valid := KFCard.valid(f)
+	var at := []
+	if valid:
+		var g := KFCard.restore(f.slice(KFCard.DATA_AT))
+		at = [KFCard.num(g, "x", true), KFCard.num(g, "y", true), KFCard.num(g, "z", true)]
+	loot._process(0.0)                           # the walk goes on, the screen down
+	var went_on := int(loot.after_save) == -1
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(KFCard.port_card))
+	KFCard.port_card = keep
+	var here := [int(pl.gx), int(pl.gy), int(pl.gz)]
+	print("the save point: slot %d's USE opened %s, the walk to go on from %d; %d rows, the last new %s; \"yes\" gave %s, then %s; the card's slot 1 %s, believed %s, the player at %s in it, %s here; the walk gone on %s" % [
+		k, opened, walk_on, rows, new_row, asked, "closed" if closed == "" else closed,
+		KFCard.wrote, valid, str(at), str(here), went_on])
+	return opened == "save_probe" and walk_on == k + 1 and rows == 1 and new_row \
+		and asked == "saving" and closed == "" and KFCard.wrote == 1 and valid and at == here and went_on
 
 
 # The map: one frame of the player's (player.gd _tick -- the scene comes up

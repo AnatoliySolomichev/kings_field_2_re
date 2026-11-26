@@ -607,6 +607,16 @@ def main_page(e, look, ps, sel):
     return f.order()
 
 
+# menu_save's boxes, each line [y, the address of its 0x18 glyphs] at x 0x4c,
+# as their builders copy them: the card looked at (sub_8002090c), the write
+# under way (sub_80020d6c), and sub_800203c8's three answers -- no card in the
+# slot (sub_8002098c), the save failed (sub_80020a84), the card not
+# formatted (sub_80020b7c) and the card full (sub_80020c74)
+SAVE_BOXES = {"probe": [(0x70, 0x8007F470)], "saving": [(0x70, 0x8007F320)],
+              "no_card": [(0x69, 0x8007F590), (0x78, 0x8007F5C0)],
+              "failed": [(0x69, 0x8007F548), (0x78, 0x8007F4B8)],
+              "unformatted": [(0x69, 0x8007F530), (0x78, 0x8007F5D8)],
+              "full": [(0x69, 0x8007F5F0), (0x78, 0x8007F608)]}
 EQUIP_HEADINGS = 0x8007F230    # ten 24-byte rows: WEAPON, MAGIC .. ITEM 2, [] BUTTON
 TAKE_OFF = 0x8007F338          # the chooser's last row, ten bytes
 SPELL_NAMES = 0x80080430       # 24-byte rows, spell by spell
@@ -3116,6 +3126,9 @@ def export(out_dir):
                        "schemes": [c_string(e, SCHEME_NAMES + 8 * k, 8) for k in range(7)],
                        "action": c_string(e, 0x8009C2A8, 8), "move": c_string(e, 0x8009C2B0, 8)},
            "pages": pages,
+           # menu_save's boxes, each line [x, y, glyphs] (SAVE_BOXES)
+           "save_boxes": {k: [[0x4C, y, list(e.bytes(a, 0x18))] for y, a in v]
+                          for k, v in SAVE_BOXES.items()},
            # ui_status_page's words: its four labels and the six conditions
            # ui_ratings_page's two headings, OFFENSE and DEFENSE
            "ratings": {"offense": list(e.bytes(0x8007F380, 10)),

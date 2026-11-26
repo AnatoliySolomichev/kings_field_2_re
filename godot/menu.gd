@@ -98,6 +98,8 @@ var display := {}                   # OPTION 2's five values and row while it is
 var sound := {}                     # OPTION 1's three sliders and row while it is up
 var quit_sel := 1                   # QUIT GAME's answer lit
 var wait_left := 0                  # menu_system's "please wait": the boxes still to show
+var save_slot := 0                  # menu_save's row's slot, handed to sub_800203c8
+var save_box := ""                  # the answer sub_800203c8 shows: "failed" or "full"
 var saves := {}                     # LOAD's list while it is up
 var shop := -1                      # the shop a conversation has opened, or -1
 var shop_sel := 0                   # its page's line: buy, sell
@@ -1259,6 +1261,26 @@ static func load_list(saves: Array) -> Dictionary:
 # ui_prompt's kind 6: "yes" and "no"
 const YES_WORD := [0x18, 0x04, 0x12, 0xFF]
 const NO_WORD := [0x0D, 0x0E, 0xFF]
+# menu_save's last row, "new", immediates in its code (0x800201e0..0x800201fc)
+const NEW_WORD := [0x0D, 0x04, 0x16, 0xFF]
+const NEW_SLOT := 0xFF             # the row's slot: save_write_slot's first free number
+
+
+# menu_save's list: load_rows over the card's saves, page 3's line 5 its
+# title (ui_menu_label(3, 5)), and a last row "new" for slot 0xff -- no EXP
+# (-1), no LV (0xff) -- unless the card is full and has saves on it
+# (sub_800281c4's answer and its count, 0x800201ac..0x800201bc).
+# @orig game:0x800201ac menu_save+0x120  status:transcribed -- the "new" row and when it is there; the rows are load_rows'
+static func save_list(saves: Array, room: bool) -> Dictionary:
+	var s := load_list(saves)
+	s["title"] = data["labels"][3][5][2]
+	if room or saves.is_empty():
+		(s["names"] as Array).append(NEW_WORD.duplicate())
+		(s["counts"] as Array).append(0xFF)
+		(s["costs"] as Array).append(-1)
+		(s["ids"] as Array).append(NEW_SLOT)
+		s["count"] = int(s["count"]) + 1
+	return s
 
 
 # shop_buy's list (0x80021298): item_list over shop n's stock 0..0x95, and
@@ -1871,6 +1893,29 @@ func _load(slot: int) -> void:
 	get_tree().change_scene_to_file(scene)
 
 
+# sub_800203c8 (slot), "yes" in menu_save's prompt: the card checked -- the
+# port's is a file, always there and formatted, so none of the boxes for no
+# card or an unformatted one, nor the format -- the "saving" box up, and
+# save_write_slot over the port's state gathered: 0 ends it, 1 puts up the
+# "failed" box and 2 the "full" one, each until a button.
+# @orig game:0x800203c8 sub_800203c8  status:partial -- the "saving" box, the write, its two answers' boxes and the button that ends them; not the card's checks and their boxes (no card, not formatted) or the format (sub_80020560, sub_800285dc), which the port's card file never needs
+func _save(slot: int) -> void:
+	var r := KFCard.write_slot(slot, KFCard.gathered(player))
+	KFInfo.note("menu: saved into slot %d as %d: %d" % [slot, KFCard.wrote, r])
+	if r == 0:
+		_close()
+		return
+	save_box = "failed" if r == 1 else "full"
+	state = "save_box"
+
+
+# sub_80020fe8 (lines, n, x, y, w, h, legend): sub_8001eb3c's box with the
+# system page's line 5 its title, always -- menu_save's and sub_800203c8's.
+# @orig game:0x80020fe8 sub_80020fe8  status:transcribed -- message_box with page 3's line 5 for its title, which sub_8001eb3c reads by its argument
+func save_message(o: Dictionary, which: String, x: int, y: int, w: int, h: int, legend: int) -> void:
+	message_box(o, look, 5, data["save_boxes"][which], x, y, w, h, legend)
+
+
 # QUIT GAME answered "yes" and the "please wait" shown: overlay_arg 1,
 # menu_system's -2, pause_menu's, sub_800305d8's game state 2, and game_main's
 # arm for it -- next_exe 0, back to the shell, which runs OPEN.EXE; open_main,
@@ -1916,6 +1961,21 @@ func open_inn(n: int) -> void:
 	hear(0xC)                           # menu_inn's own, 0x8002209c, its page drawn
 	_heard()
 	KFInfo.note("menu: inn %d" % (n & 0xF))
+
+
+# menu_save (0x8002008c), which the save point opens: the card looked at
+# under its box (sub_8002090c's), its saves listed with the "new" row
+# (save_list), ui_sound(0xc), then the list's loop -- a row chosen asks
+# ui_prompt(s, 7, 9), and "yes" runs sub_800203c8 for its slot; the cancel
+# ends it. The music's pause around it (cue_sound, 0x80067acc) and the
+# menu's own setting aside (0x80027198, 0x80027310) are not here.
+# @orig game:0x8002008c menu_save  status:partial -- the box, the list, the choice, the prompt and the save; not the music's pause, or the card's own checks (sub_80028034, sub_800280d4), which the port's card file needs none of
+func open_save() -> void:
+	KFGame.modal = true
+	state = "save_probe"
+	visible = true
+	acc = 0.0
+	KFInfo.note("menu: save")
 
 
 # TRIANGLE on a list -- with neither SELECT nor START held, and no prompt up
@@ -2232,6 +2292,40 @@ func _step(press: int) -> void:
 					_load(int(saves["ids"][int(saves["sel"])]))
 				else:
 					state = "load"
+		"save_probe":
+			# menu_save: the card looked at under its box, then its list and
+			# ui_sound(0xc) (0x80020258)
+			saves = save_list(KFCard.saves(), KFCard.room())
+			hear(0xC)
+			state = "save"
+		"save":
+			# menu_save's loop: ui_menu_chrome kind 0 on the list -- a row chosen
+			# ui_sound(0xc) (0x80020308) -- then ui_prompt(s, 7, 9, 0xff): "yes"
+			# saves into the row's slot; the cancel ends it
+			var c := chrome_pad(saves, press, 0, confirm, cancel)
+			if int(c[1]) == -1:
+				_close()
+			elif int(c[0]) == 1:
+				hear(0xC)
+				prompt_sel = 0
+				state = "save_prompt"
+		"save_prompt":
+			var q := prompt_press(prompt_sel, press, confirm, cancel)
+			if int(q[0]) != prompt_sel:
+				moved = true
+			prompt_sel = int(q[0])
+			if q[1] != null:
+				if int(q[1]) == 0:
+					save_slot = int(saves["ids"][int(saves["sel"])])
+					state = "saving"
+				else:
+					state = "save"
+		"saving":
+			_save(save_slot)
+		"save_box":
+			# sub_800203c8's answer up until a button (0x80027a70)
+			if press != 0:
+				_close()
 		"shop":
 			# menu_shop (0x80021114): sub_800221e8 over page 6's two lines; the
 			# cancel ends it, and the conversation with it
@@ -2602,6 +2696,23 @@ func _build() -> void:
 			var two: Array = rec("0x8007e794")
 			answers(ot, look, [int(one[0]), int(one[1]), YES_WORD], [int(two[0]), int(two[1]), NO_WORD],
 				prompt_sel)
+		"save_probe":
+			save_message(ot, "probe", 0x46, 0x57, 0xB2, 0x42, 0)        # menu_save, 0x80020120
+		"save":
+			panel(ot, look, saves, 9)                                    # ui_panel(s, 9), 0x8002031c
+		"save_prompt":
+			panel(ot, look, saves, 9 | 0x8000)
+			var one: Array = rec("0x8007e778")
+			var two: Array = rec("0x8007e794")
+			answers(ot, look, [int(one[0]), int(one[1]), YES_WORD], [int(two[0]), int(two[1]), NO_WORD],
+				prompt_sel)
+		"saving":
+			save_message(ot, "saving", 0x46, 0x57, 0xB2, 0x42, 0)       # sub_800203c8, 0x800204b8
+		"save_box":
+			if save_box == "full":
+				save_message(ot, "full", 0x3C, 0x57, 0xC6, 0x42, 1)    # 0x80020524 after sub_80020c74
+			else:
+				save_message(ot, "failed", 0x46, 0x57, 0xB2, 0x42, 1)
 		"storage_list":
 			if int(stash["mode"]) == 1:
 				panel(ot, look, stash, 7 | 0x8000)

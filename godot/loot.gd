@@ -113,6 +113,7 @@ const EMPTY := 0x1A
 const GOLD := 0x19
 
 var after_service := false         # a service a conversation ended in is up
+var after_save := -1               # the save screen is up: the slot the walk goes on from
 var player: Node3D
 var rows := {}                     # slot -> row, lootNN.json and the state
 # the seals' and the pedestals' object_sound, as their arms name it: [slot,
@@ -1040,11 +1041,19 @@ func _made(s: int, t: Dictionary) -> void:
 # KFLevelState writes it into the level's stream when the level is next asked
 # for (level_state_write, which object_trigger and player_controller call as
 # the level is left).
-# @port engine -- the port's objects into the writer's table
+# @port engine -- the level left: the map's bits, and the port's objects into the writer's table
 func _exit_tree() -> void:
 	if player == null or made_epoch != KFLevelState.epoch:
 		return
 	KFMap.leave()                          # map_mark_seen and the walked cells zeroed, before the level's table
+	_into_table()
+
+
+# The level as it stands into its table, for KFLevelState to write into its
+# stream when it is next asked for -- as the level is left, and at the save
+# point, where level_state_write is called for the level the player stays on.
+# @port engine -- the port's objects into the writer's table
+func _into_table() -> void:
 	var lv := level
 	var table: Array = KFLevelState.tables.get(lv, [])
 	if table.is_empty():
@@ -1101,6 +1110,18 @@ func _process(dt: float) -> void:
 	# a level with nothing to open -- 25 and 27 -- still has its frame: the
 	# triggers, the level's code (_tick), USE on a creature
 	if not loaded and reading == null:
+		return
+	if after_save >= 0:
+		# the save screen the save point opened, until it closes; then the walk
+		# goes on from the next slot
+		var sm = get_node_or_null("../UI/Menu")
+		if sm != null and str(sm.state) != "":
+			return
+		var from := after_save
+		after_save = -1
+		KFGame.modal = false
+		player.clear_movement()
+		_interact(from, true)
 		return
 	if after_service:
 		# the shop or the inn the conversation's end opened, until it closes
@@ -1733,7 +1754,7 @@ static func _spring_to(target: int, cur: int, vel: int) -> int:
 # among them (_fountain). A lid must also face
 # the player within 0x155. After a thing is taken the walk stops. Either way
 # the level's own entry 0 comes last (_entry0): the barrels and the like.
-# @orig game:0x8005e2d0 object_interact  status:partial -- the talker first, then classes 6, 7, 0x40, 0x0d, 0x14, 0x53 and the fountains' 0x12 and 0x16 (.L13, .L14, .L26, .L28, .L38, .L40, .L41), and the level's entry 0 last (_entry0); doors.gd has the doors; not the save point (0xe, .L44), 0x57 (.L15), 0x51 and 0x52 (.L24), 8 (.L27), 0xa5's banners (.L11)
+# @orig game:0x8005e2d0 object_interact  status:partial -- the talker first, then classes 6, 7, 0x40, 0x0d, 0x14, 0x53, the fountains' 0x12 and 0x16 and the save point's 0x0e (.L13, .L14, .L26, .L28, .L38, .L40, .L41, .L44), and the level's entry 0 last (_entry0); doors.gd has the doors; not 0x57 (.L15), 0x51 and 0x52 (.L24), 8 (.L27), 0xa5's banners (.L11)
 # @orig game:0x80045c7c find_object  status:partial -- the plain test, for a class past 2
 func _interact(from: int, talked := false) -> void:
 	var c: KFCollision = player.coll
@@ -1786,7 +1807,29 @@ func _interact(from: int, talked := false) -> void:
 			0x0D, 0x14:
 				if _read(r, k):
 					return
+			0x0E:
+				if _save_point(k):
+					return
 	_entry0(0)
+
+
+# object_interact's .L44, the save point (class 0x0e, type 227): unless a
+# level change is going on -- the port's never is while USE can be pressed --
+# res_wait, map_mark_seen and the walked cells zeroed (KFMap.leave), the
+# level as it stands written into its record (level_state_write of
+# current_level_block: _into_table, which KFLevelState writes when the save
+# gathers it), render_frame_bare and menu_save; after it the walk goes on from
+# the next slot (.L45).
+# @orig game:0x8005e9b4 object_interact+0x6e4  status:transcribed -- the arm; res_wait and render_frame_bare are the engine's (nothing loading; the menu's KFGame.bare)
+func _save_point(k: int) -> bool:
+	var menu = get_node_or_null("../UI/Menu")
+	if menu == null or not menu.has_method("open_save"):
+		return false
+	KFMap.leave()
+	_into_table()
+	menu.open_save()
+	after_save = k + 1
+	return true
 
 
 # object_interact's .L40 and .L41 for fountain `k`, if find_object offers it

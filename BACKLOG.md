@@ -51,9 +51,12 @@ finish, none of them blocking:
   "Writing the file"). `level_state` and its index are in the game's own heap
   (`godot/heap.gd`, FORMATS.md "Where the streams live"). Where the game's stack
   holds level_state_write's pointers when its three callers call it is not read;
-  the port's are where they are in the check's run. Not made yet: the save
-  screen that calls the writer (`menu_save`, `sub_800203c8`), and the save
-  point that opens it (object_interact's class `0x0e`). What the port keeps of a save without reading it
+  the port's are where they are in the check's run. The save point opens the
+  save screen now (object_interact's class `0x0e`, `menu.gd` `open_save`,
+  `sub_800203c8`): its box, the list with "new", "yes", the write and its two
+  answers' boxes. Not made: the music's pause around the screen. The card's
+  checks and their boxes (no card, not formatted) and the format are not made
+  either, since the port's card file never needs them. What the port keeps of a save without reading it
   (`KFCard.kept`, six fields) goes back out as it came. `save_loaded_fixup`'s
   bonus timers are read and not used. `seq_state` is
   kept in the game's layout now (`godot/seq.gd`: `build_seq_index`,

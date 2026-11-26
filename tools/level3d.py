@@ -1263,7 +1263,23 @@ def build_loot(lv, load, grid, look, prims_of, rows, slots):
             "trap": 0xFF, "reach": struct.unpack_from("<H", tr, 6)[0],
             "top": struct.unpack_from("<H", tr, 8)[0], "kind": tr[1],
             "c": 0, "e": 0, "model": 0})
+    # and the save points, class 0x0e (object_interact's .L44, which opens
+    # menu_save): rows only, as the readables'
+    for k, o in sorted(load.recs.items()):
+        if o["cls"] != SAVE_CLASS:
+            continue
+        tr = load.rows[o["type"]]
+        rows.append({
+            "slot": k, "cls": o["cls"], "op": o["op"], "type": o["type"],
+            "x": o["x"], "y": o["y"], "z": o["z"], "angles": list(o["angles"]),
+            "b0": o["b0"], "b1": o.get("b1", 0x80), "lock": o["tail"][0],
+            "inside": 0xFFFF, "trap": 0xFF, "reach": struct.unpack_from("<H", tr, 6)[0],
+            "top": struct.unpack_from("<H", tr, 8)[0], "kind": tr[1],
+            "c": 0, "e": 0, "model": 0})
     return items
+
+
+SAVE_CLASS = 0x0E      # the save point's class: one type, 227, placed 48 times
 
 
 PEDESTAL_OPS = (0x18, 0xA7)
@@ -2301,7 +2317,7 @@ def verify(out="out/godot"):
                            capture_output=True, text=True, timeout=900)
         errors = 0
         for line in (r.stdout + r.stderr).splitlines():
-            if line.startswith(("the world:", "the levels' code", "the trapped chest", "the map:",
+            if line.startswith(("the world:", "the levels' code", "the trapped chest", "the map:", "the save point:",
                                 "  first")) or "SCRIPT ERROR" in line:
                 print("   " + line.strip())
             errors += "SCRIPT ERROR" in line

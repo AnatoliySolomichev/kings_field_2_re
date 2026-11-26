@@ -333,7 +333,12 @@ the running world: level 0's scene played headless     347 of 347 objects in the
                                                        the table says, a chest's
                                                        thing hidden, then drawn;
                                                        the levels' code reading
-                                                       and writing the table
+                                                       and writing the table;
+                                                       USE on slot 23's save
+                                                       point, its screen, "yes",
+                                                       and the save on a blank
+                                                       card, believed, the place
+                                                       in it the player's
 the lighting table, against every snapshot             89 856 of 89 856 bytes
 the panel's sprite table, against every snapshot       520 of 520 fields
 the compass's records, against every snapshot          105 of 105 fields
