@@ -984,7 +984,28 @@ These fail only the strewn copies, since the cards' saves hold zeroes there:
 * the poison dropped.
 
 The level states not flushed fail none: nothing is played between the read and
-the write. Put back,
+the write.
+
+The same line holds the file and the card, 15 of 15:
+* the five files, header and all, but for the writer's stack;
+* the emulator's full card rebuilt from its files on a blank card;
+* `blank` against the emulator's empty card;
+* two new saves and one written over on a blank card, each card sealed and
+  every save on it valid;
+* the full card: a new save refused, and slot 3 written over.
+
+Put back, each of these fails some:
+* the experience's or the level's digits a character left;
+* the next slot's icon;
+* the slot's digit not put;
+* the sum not in the header;
+* no `MC` in the last frame;
+* the last frame `0x52`;
+* the name's digit lost;
+* a frame not sealed;
+* the free frames taken from the last;
+* never full;
+* the free numbers from 2. Put back,
 the port's old flash before the knocks' test fails 119 of 2100 cases, the
 silent throw 694, the throw zeroing the yaw's tilt 694, an `hp_add` that
 never throws 133.

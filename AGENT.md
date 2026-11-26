@@ -676,7 +676,7 @@ BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel c
 own apply_control_scheme
 directions 400 of 400
 routines 15363 of 15363
-saves 92 of 92, the 5 on the cards read into the port and written again byte for byte, and 40 of 40 strewn copies · level states 46 of 46 streams, 958 of 958 things made,
+saves 107 of 107, the 5 on the cards read into the port and written again byte for byte, 40 of 40 strewn copies, and 15 of 15 files and card writes as save_write_slot writes them · level states 46 of 46 streams, 958 of 958 things made,
 42 of 42 states written, 46 of 46 tables read and written again
 effects 1494 of 1494 runs, 27656 of 27656 frames · aims 300 of 300 · volleys 264 of 264
 the run 150129 of 150129 frames

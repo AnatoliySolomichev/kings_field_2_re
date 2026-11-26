@@ -341,11 +341,55 @@ def check(out=sys.stdout):
     return ok
 
 
+# What save_write_slot (0x80028750) lays over the front of a file besides its
+# numbers: the title it copies from 0x80081828 into the header's +4, and the
+# slot's icon -- StoreImage's rects, the palette row (0x50, 0x1ec + slot) and
+# three 16x16 frames at x 0x324, 0x328 and 0x32c, y 0x120 + 16 * slot -- which
+# entry 96 of FDAT.T puts into VRAM at game start (tools/rtim.py): all five
+# saves on the emulator's card carry exactly that.
+TITLE = 0x80081828
+HEAD_TITLE = 0x40                # the header's title, +4..+0x43
+HEAD_SLOTS = 16                  # the slots a digit after BASLUS-00255 can name
+ICON = 0x20 + 3 * 0x80           # a slot's palette and three frames
+
+
+def export_head(out_dir):
+    """savehead.bin -- the title as GAME.EXE has it, to its NUL and then
+    zeroes, 0x40 bytes; then for each slot 0..15 its palette and frames as
+    save_write_slot's StoreImage reads them, 0x1a0 bytes a slot -- for
+    godot/card.gd's header. Out of the disc, as the export finds it."""
+    import mips
+    import rtim
+    t = bytes(mips.load("game").bytes(TITLE, HEAD_TITLE)).split(b"\0")[0][:HEAD_TITLE - 1]
+    out = bytearray(t + bytes(HEAD_TITLE - len(t)))
+    v = rtim.vram(rtim.RESIDENT, rtim.FDAT)
+
+    def rect(x, y, w, h):
+        b = b""
+        for r in range(h):
+            o = (((y + r) % rtim.VH) * rtim.VW + x) * 2
+            b += bytes(v[o:o + w * 2])
+        return b
+    for s in range(HEAD_SLOTS):
+        out += rect(0x50, 0x1EC + s, 0x10, 1)
+        for k in range(3):
+            out += rect(0x324 + 4 * k, 0x120 + 16 * s, 4, 16)
+    path = os.path.join(out_dir, "savehead.bin")
+    with open(path, "wb") as fh:
+        fh.write(out)
+    return path
+
+
 def export(out_dir):
     """cards.json -- the emulator's card files, by absolute path, which the
     port reads at the title (godot/card.gd) -- and savecheck.json, what this
     makes of them and its table, for godot/selftest.gd to hold the port's
-    reading to."""
+    reading to; and savehead.bin (export_head), what the port writes a save
+    with."""
+    try:
+        export_head(out_dir)
+    except Exception as e:                    # no disc extracted: the port writes no save
+        print(f"the save's header skipped: {e}")
     cards = [os.path.abspath(p) for p in CARDS]
     with open(os.path.join(out_dir, "cards.json"), "w") as fh:
         json.dump({"cards": cards}, fh, indent=1)

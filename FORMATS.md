@@ -8587,7 +8587,7 @@ believes them only if `0x80028c74` -- the sum of the 0x5c00 bytes from
 | --- | --- |
 | `+0x000` | `SC`, `0x13` (an icon of three frames), 3 (blocks), the title in Shift-JIS -- `KING'S FIELD 2-3 EXP 11 LV 1`, the slot, experience and level put in by `0x80028b70` -- then the icon's palette and frames, stored out of VRAM |
 | `+0x200` | the sum |
-| `+0x204` | the rest of the writer's stack, up to `+0x280`: nothing |
+| `+0x204` | the rest of the writer's stack, up to `+0x280`: whatever was there, which nothing reads back (below, "Writing the file") |
 | `+0x400` | the buffer `save_serialise` fills, 0x5ace bytes of it used |
 
 and `save_restore` is 57 fields one at a time and ten blocks copied whole:
@@ -8639,6 +8639,76 @@ with half their fields strewn, since the cards' saves hold zeroes where a field
 dropped or swapped would hide (the light timers, the poison, the view's roll).
 Those copies are what showed the view's own roll, `0x801b2614`, going unread:
 `sub_80028e9c` copies it into `view_angles` and leaves it as it came.
+
+### Writing the file: `save_write_slot`
+
+`save_write_slot(slot)` (`0x80028750`) chooses the file, builds it, and
+writes it:
+
+1. **The slot.** `sub_800281c4` lists the card: it sums the sizes of all its
+   files and files the `BASLUS-00255` ones by their digit (`atoi` of the one
+   character). If the slot's own file is there, it is written over. If not, and
+   the files take more than `0x18000` bytes -- three blocks not left -- the
+   answer is **2, the card full**. Otherwise the slot becomes **the first number
+   from 1 that no file has**: `menu_save`'s "new" row passes `0xff`, and this is
+   where a new save gets its number.
+2. **The header**, on the writer's stack, 0x280 bytes:
+   * `SC`, `0x13`, 3;
+   * the title copied from `0x80081828` into `+4`, 62 bytes and its NUL;
+   * `sub_80028b70`'s numbers in the title, each a full-width digit `0x82,
+     0x4f + d`: the slot at character 15; the experience, a signed word, right
+     to left from character 25, as many digits as it has and six at most; the
+     level the same from character 30, two at most;
+   * the slot's icon, read by `StoreImage` out of VRAM: the palette row at
+     `(0x50, 0x1ec + slot)`, and three 16x16 frames at x `0x324`, `0x328` and
+     `0x32c`, y `0x120 + 16 * slot`.
+
+   **The icons are FDAT.T entry 96's**, the resident textures that game start
+   sends into VRAM. Its block at `(0x300, 0x100)`, 56 halfwords wide and 211
+   rows, holds a different icon for each of the slots 0..5, and the palettes
+   go with them. All five saves on the emulator's card carry exactly those, and
+   19 of the 20 snapshots hold them.
+
+   The rest of the header the routine never writes, so it is the stack's: the
+   title's last byte, the 28 after it (`+0x43..+0x5f`, different in every
+   save) and everything after the sum (`+0x204..+0x27f`). Nothing reads them
+   back.
+3. **The file.** The 0x6000-byte buffer is zeroed, `save_serialise` writes
+   into `+0x400`, `save_checksum` of that goes into the header's `+0x200`, and
+   the header is copied over the front.
+4. **The write.** A new file is opened with `O_CREAT` and three blocks
+   (`0x30200`) and closed. Then the file is opened to write its 0x6000 bytes,
+   opened again to read them back, and their sum is held to the one written.
+   Each failure tries again, three times more. The answer is 0, and the slot
+   goes into `gp + 0xac`, which nothing in GAME.EXE reads; 1 if no try took.
+
+On the card the BIOS lays a new file in the **first free directory frames in
+order**: `0x51` with the size and the name, `0x52` down the middle, `0x53`
+with no next block (`0xffff`), each frame's last byte the XOR of the others.
+The emulator's card is five saves laid that way, one after another.
+
+**In the port** (`godot/card.gd`):
+* `header` and `file` build the file as above. The title and the icons come
+  from the user's own disc, which `tools/memcard.py` `export_head` reads into
+  `savehead.bin` at build time; the stack's bytes are zeroes.
+* `write_card` chooses the slot as `save_write_slot` does, and `put_file` is
+  the BIOS's layout.
+* `write_slot` writes the port's **own card**, `user://card1.mcd`. The first
+  time, it starts from a copy of the emulator's first card, or from a blank one
+  (`blank`, as the BIOS formats one). The emulator's card is never written.
+* `card_paths` is that card once it exists, the emulator's first until then:
+  the one card the game sees as `bu00`.
+
+Checked:
+* each save on the emulator's cards, read into the port, comes out as the
+  card's file, header and all, but for the stack's bytes;
+* the emulator's full card, its files put on a blank card in order, comes out
+  as the card, every byte;
+* `blank` comes out as the emulator's empty card;
+* new saves take slots 1 and 2 and the first free frames, and an existing slot
+  is written over in its own frames;
+* on the full card a new save is 2, and slot 3 is written over with the other
+  files left as they were.
 
 ### The talkers' lines heard: `seq_state`
 

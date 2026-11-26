@@ -3329,7 +3329,7 @@ func _saves() -> bool:
 					first = "table entry %d: godot %s, tools/memcard.py %s" % [i, str(g), str(w)]
 	var entries := n
 	var got := {}
-	for sv in KFCard.saves(KFCard.card_paths()):
+	for sv in KFCard.saves(KFCard.emulator_cards()):
 		got["%s/%d" % [sv["path"], int(sv["slot"])]] = sv
 	for w in doc["saves"]:
 		n += 1
@@ -3365,7 +3365,8 @@ func _saves() -> bool:
 	var keep := _globals()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0x5C00
-	for sv in KFCard.saves(KFCard.card_paths()):
+	var fields := []
+	for sv in KFCard.saves(KFCard.emulator_cards()):
 		if not bool(sv["valid"]):
 			continue
 		var data: PackedByteArray = sv["data"]
@@ -3374,7 +3375,12 @@ func _saves() -> bool:
 			var want := save.duplicate()
 			if k > 0:
 				_strew_save(want, rng)
-			var wrote := _written_again(want)
+			var g := _read_in(want)
+			var wrote := PackedByteArray()
+			wrote.resize(KFCard.SUMMED)
+			KFCard.serialise(g, wrote)
+			if k == 0:
+				fields.append({"path": sv["path"], "slot": int(sv["slot"]), "data": data, "f": g})
 			var off := -1
 			for i in KFCard.SUMMED:
 				if wrote[i] != want[i]:
@@ -3389,29 +3395,165 @@ func _saves() -> bool:
 				first = "%s/%d%s written again: +0x%x (%s) is 0x%x, the game's 0x%x" % [sv["path"], int(sv["slot"]),
 					" strewn" if k > 0 else "", off, _save_field_at(off), wrote[off], want[off]]
 	_put_globals(keep)
-	bad += rn - rok + sn - sok
-	n += rn + sn
-	print("saves: %d of %d -- save_restore's %d entries as tools/memcard.py has them (the game's own writes them byte for byte), %d saves on the cards read alike, and %d of %d read into the port and written again byte for byte, %d of %d strewn copies of them" % [
-		n - bad, n, entries, (doc["saves"] as Array).size(), rok, rn, sok, sn])
+	var cw := _card_writes(fields)
+	if first == "":
+		first = str(cw[2])
+	bad += rn - rok + sn - sok + int(cw[0]) - int(cw[1])
+	n += rn + sn + int(cw[0])
+	print("saves: %d of %d -- save_restore's %d entries as tools/memcard.py has them (the game's own writes them byte for byte), %d saves on the cards read alike, and %d of %d read into the port and written again byte for byte, %d of %d strewn copies of them; %d of %d files and card writes as save_write_slot writes them" % [
+		n - bad, n, entries, (doc["saves"] as Array).size(), rok, rn, sok, sn, int(cw[1]), int(cw[0])])
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0
 
 
 # A save buffer read into the port -- save_restore's fields put (KFCard.put)
-# and taken up by a player (take_save) -- and the port's state gathered and
-# serialised into a zeroed buffer, as save_write_slot does.
-# @port check -- the port's read of a save and its write, one after the other
-func _written_again(want: PackedByteArray) -> PackedByteArray:
+# and taken up by a player (take_save) -- and the port's state gathered
+# again, for serialise to write into a zeroed buffer as save_write_slot does.
+# @port check -- the port's read of a save, and what it would write of it
+func _read_in(want: PackedByteArray) -> Dictionary:
 	var f := KFCard.restore(want)
 	KFCard.put(f)
 	var pl = load("res://player.gd").new()
 	pl.take_save(f)
-	var buf := PackedByteArray()
-	buf.resize(KFCard.SUMMED)
-	var wrote := KFCard.serialise(KFCard.gathered(pl), buf)
+	var g := KFCard.gathered(pl)
 	pl.free()
-	return wrote
+	return g
+
+
+# The whole file, and the card. Each save on the emulator's cards read into
+# the port and its file written again (KFCard.file) as the card has it,
+# header and all, but for the writer's stack (STACK_LEFT). And save_write_slot
+# over cards (write_card): a blank one as the BIOS formats it, against an
+# empty card of the emulator's; two new saves on it, taking slots 1 and 2 and
+# the first free blocks; slot 1 written again in its own blocks; the
+# emulator's card that has files rebuilt from them, every byte as the BIOS
+# wrote it; and that card, whose files leave no three blocks -- a new save the
+# card full, 2, and slot 3 written over, the other files as they were. Every
+# directory frame's XOR whole, and every file written read back valid.
+# [cases, good, the first difference].
+# @port check -- KFCard.file, blank, put_file and write_card against the emulator's cards
+func _card_writes(fields: Array) -> Array:
+	var n := 0
+	var ok := 0
+	var first := ""
+	var cards := []
+	for p in KFCard.emulator_cards():
+		var c := FileAccess.get_file_as_bytes(str(p))
+		if c.size() == KFCard.CARD_SIZE:
+			cards.append([str(p), c])
+	for sv in fields:
+		n += 1
+		var data: PackedByteArray = sv["data"]
+		var got := KFCard.file(sv["f"], int(sv["slot"]))
+		var off := _differs(got, data.slice(0, KFCard.FILE_SIZE), KFCard.STACK_LEFT)
+		if off < 0:
+			ok += 1
+		elif first == "":
+			first = "%s/%d's file written again: +0x%x is 0x%x, the card's 0x%x" % [sv["path"], int(sv["slot"]),
+				off, got[off] if off < got.size() else -1, data[off]]
+	var steps := []
+	var none := PackedByteArray()
+	for c in cards:
+		if KFCard.files(c[1]).is_empty():
+			steps.append(["blank, as " + str(c[0]) + " is formatted", _differs(KFCard.blank(), c[1], []) < 0])
+			continue
+		# the card the BIOS wrote, rebuilt: its files put on a blank card in
+		# the order of their first frames come out as the card, every byte
+		var order := []
+		for i in range(1, 16):
+			if (c[1] as PackedByteArray).decode_u32(i * KFCard.FRAME) == KFCard.FIRST:
+				order.append((c[1] as PackedByteArray).slice(i * KFCard.FRAME + 0xA, i * KFCard.FRAME + 0x1F).get_string_from_ascii())
+		var fs0 := KFCard.files(c[1])
+		var re := KFCard.blank()
+		for name in order:
+			KFCard.put_file(re, str(name), fs0.get(name, none))
+		steps.append(["the files of " + str(c[0]) + " put on a blank card come out as the card", _differs(re, c[1], []) < 0])
+	if fields.size() >= 2:
+		var f1: Dictionary = fields[0]["f"]
+		var f2: Dictionary = fields[1]["f"]
+		var r := KFCard.write_card(KFCard.blank(), 0xFF, f1)
+		var c1: PackedByteArray = r[2]
+		steps.append(["a new save on a blank card is slot 1, in frames 1..3",
+			int(r[0]) == 0 and int(r[1]) == 1 and _chain(c1, 1) == [1, 2, 3]
+			and _differs(KFCard.files(c1).get(KFCard.NAME + "1", none), KFCard.file(f1, 1), []) < 0])
+		r = KFCard.write_card(c1.duplicate(), 0xFF, f2)
+		var c2: PackedByteArray = r[2]
+		steps.append(["the next is slot 2, in frames 4..6", int(r[0]) == 0 and int(r[1]) == 2 and _chain(c2, 4) == [4, 5, 6]])
+		r = KFCard.write_card(c2.duplicate(), 1, f2)
+		var c3: PackedByteArray = r[2]
+		steps.append(["slot 1 written again in its own frames, slot 2 as it was",
+			int(r[0]) == 0 and int(r[1]) == 1 and _chain(c3, 1) == [1, 2, 3]
+			and _differs(KFCard.files(c3).get(KFCard.NAME + "1", none), KFCard.file(f2, 1), []) < 0
+			and _differs(KFCard.files(c3).get(KFCard.NAME + "2", none), KFCard.files(c2).get(KFCard.NAME + "2", none), []) < 0])
+		for c in [c1, c2, c3]:
+			steps.append(["every frame sealed, every save valid", _sealed(c) and _all_valid(c)])
+		for c in cards:
+			var fs := KFCard.files(c[1])
+			if fs.size() < 5:
+				continue
+			r = KFCard.write_card((c[1] as PackedByteArray).duplicate(), 0xFF, f1)
+			steps.append(["a new save on " + str(c[0]) + ", full, is 2", int(r[0]) == 2])
+			r = KFCard.write_card((c[1] as PackedByteArray).duplicate(), 3, f1)
+			var fs2 := KFCard.files(r[2])
+			var same := true
+			for name in fs:
+				if name != KFCard.NAME + "3":
+					same = same and _differs(fs2.get(name, none), fs[name], []) < 0
+			steps.append(["slot 3 on " + str(c[0]) + " written over, the others as they were",
+				int(r[0]) == 0 and int(r[1]) == 3 and same and _sealed(r[2])
+				and _differs(fs2.get(KFCard.NAME + "3", none), KFCard.file(f1, 3), []) < 0])
+	for s in steps:
+		n += 1
+		if bool(s[1]):
+			ok += 1
+		elif first == "":
+			first = "the card: " + str(s[0])
+	return [n, ok, first]
+
+
+# @port check -- the first offset where two byte runs differ, outside the ranges given; -1 for none
+func _differs(a: PackedByteArray, b: PackedByteArray, skip: Array) -> int:
+	if a.size() != b.size():
+		return mini(a.size(), b.size())
+	for i in a.size():
+		if a[i] != b[i]:
+			var skipped := false
+			for r in skip:
+				skipped = skipped or (i >= int(r[0]) and i < int(r[1]))
+			if not skipped:
+				return i
+	return -1
+
+
+# @port check -- the frames of the file whose first frame is `f`, down its chain
+func _chain(c: PackedByteArray, f: int) -> Array:
+	var out := []
+	var b := f - 1
+	while b >= 0 and b < 15 and not out.has(b + 1):
+		out.append(b + 1)
+		b = c.decode_u16((b + 1) * KFCard.FRAME + 8)
+	return out
+
+
+# @port check -- every frame of the card's directory whole: its last byte the XOR of the others
+func _sealed(c: PackedByteArray) -> bool:
+	for f in 64:
+		var x := 0
+		for i in KFCard.FRAME - 1:
+			x ^= int(c[f * KFCard.FRAME + i])
+		if x != int(c[f * KFCard.FRAME + KFCard.FRAME - 1]):
+			return false
+	return true
+
+
+# @port check -- every BASLUS-00255 file on the card believed, as save_load_slot believes it
+func _all_valid(c: PackedByteArray) -> bool:
+	var fs := KFCard.files(c)
+	for name in fs:
+		if str(name).begins_with(KFCard.NAME) and not KFCard.valid(fs[name]):
+			return false
+	return not fs.is_empty()
 
 
 const SAVES_STREWN := 8

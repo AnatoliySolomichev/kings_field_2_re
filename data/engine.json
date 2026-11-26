@@ -326,23 +326,20 @@
   "0x80028034": {
    "name": "sub_80028034",
    "kind": "card",
-   "status": "partial",
-   "port": "card.gd reads the saves off the emulator's card files",
-   "missing": "writing a save back to the card"
+   "status": "done",
+   "port": "card.gd's card is a file (PORT_CARD, else the emulator's): nothing to start, and the 0x6000 bytes are the file's own"
   },
   "0x80028090": {
    "name": "sub_80028090",
    "kind": "card",
-   "status": "partial",
-   "port": "card.gd reads the saves off the emulator's card files",
-   "missing": "writing a save back to the card"
+   "status": "done",
+   "port": "card.gd's card is a file: nothing to stop or free"
   },
   "0x800281c4": {
    "name": "sub_800281c4",
    "kind": "card",
-   "status": "partial",
-   "port": "card.gd reads the saves off the emulator's card files",
-   "missing": "writing a save back to the card"
+   "status": "done",
+   "port": "card.gd: files and saves list the directory in slot order; write_card holds the files' bytes to 0x18000, three blocks left, as this does"
   },
   "0x800350c0": {
    "name": "sub_800350c0",

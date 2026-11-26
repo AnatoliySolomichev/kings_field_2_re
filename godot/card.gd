@@ -28,6 +28,9 @@ const FILE_SIZE := 0x6000          # what save_load_slot reads
 const SUM_AT := 0x200
 const DATA_AT := 0x400             # what save_restore is handed
 const SUMMED := 0x5C00             # save_checksum's count
+const PORT_CARD := "user://card1.mcd"   # the port's own card, which it writes
+const FULL := 0x18000              # sub_800281c4: files past this leave no three blocks
+const TRIES := 4                   # save_write_slot: a write, and three more
 
 # save_restore, a field at a time: [buffer offset, bytes, address, name] --
 # tools/memcard.py FIELDS, run of halves and bytes into consecutive addresses
@@ -90,8 +93,18 @@ static var kept := {}
 const KEPT := ["pos_w", "b2614", "b2522", "b2514", "b24f1"]
 
 
-# @port data -- cards.json: the emulator's card files, as tools/level3d.py found them
+# The card the port plays with, as the game's bu00: its own (PORT_CARD) once
+# it has written a save; until then the emulator's first card, which it reads
+# and never writes.
+# @port engine -- the console's first card slot: the port's own card file, else the emulator's
 static func card_paths() -> Array:
+	if FileAccess.file_exists(PORT_CARD):
+		return [PORT_CARD]
+	return emulator_cards().slice(0, 1)
+
+
+# @port data -- cards.json: the emulator's card files, as tools/level3d.py found them
+static func emulator_cards() -> Array:
 	var p := "res://cards.json"
 	if not FileAccess.file_exists(p):
 		return []
@@ -120,6 +133,151 @@ static func files(card: PackedByteArray) -> Dictionary:
 			b = card.decode_u16((b + 1) * FRAME + 8)
 		out[name] = data.slice(0, size)
 	return out
+
+
+# A card as the BIOS formats it: "MC" in the first frame and the last, the
+# fifteen directory frames free (0xa0, no next block), twenty saying no
+# sector is broken, and each frame's last byte the XOR of the others.
+# @port engine -- the console's card format, for the port's card when there is no emulator card to start it from
+static func blank() -> PackedByteArray:
+	var c := PackedByteArray()
+	c.resize(CARD_SIZE)
+	for f in [0, 63]:
+		c[f * FRAME] = 0x4D
+		c[f * FRAME + 1] = 0x43
+		seal(c, f)
+	for f in range(1, 16):
+		c.encode_u32(f * FRAME, 0xA0)
+		c.encode_u16(f * FRAME + 8, 0xFFFF)
+		seal(c, f)
+	for f in range(16, 36):
+		c.encode_u32(f * FRAME, 0xFFFFFFFF)
+		c.encode_u16(f * FRAME + 8, 0xFFFF)
+		seal(c, f)
+	return c
+
+
+# @port engine -- a directory frame's last byte, the XOR of its others
+static func seal(c: PackedByteArray, f: int) -> void:
+	var x := 0
+	for i in FRAME - 1:
+		x ^= int(c[f * FRAME + i])
+	c[f * FRAME + FRAME - 1] = x
+
+
+# The BIOS's open with O_CREAT and the blocks, then write. When the card has
+# no file of that name, the first free frames in order (a state 0xa0..0xaf),
+# chained: 0x51 with the size and the name, 0x52 down the middle, 0x53 with
+# no next block; when it has one, its own blocks are written over. The file's
+# bytes go into the blocks a block each. false when there are not blocks
+# enough.
+# @port engine -- the BIOS's file system (open, write), over a card image
+static func put_file(c: PackedByteArray, name: String, data: PackedByteArray) -> bool:
+	var n := (data.size() + BLOCK - 1) / BLOCK
+	var chain := []
+	for i in range(1, 16):
+		if c.decode_u32(i * FRAME) == FIRST \
+				and c.slice(i * FRAME + 0xA, i * FRAME + 0xA + 21).get_string_from_ascii() == name:
+			var b := i - 1
+			while b >= 0 and b < 15 and not chain.has(b):
+				chain.append(b)
+				b = c.decode_u16((b + 1) * FRAME + 8)
+			if chain.size() < n:
+				return false
+			break
+	if chain.is_empty():
+		for i in range(1, 16):
+			if c.decode_u32(i * FRAME) & 0xF0 == 0xA0 and chain.size() < n:
+				chain.append(i - 1)
+		if chain.size() < n:
+			return false
+		for k in n:
+			var f: int = (int(chain[k]) + 1) * FRAME
+			for j in FRAME:
+				c[f + j] = 0
+			c.encode_u32(f, FIRST if k == 0 else (0x53 if k == n - 1 else 0x52))
+			c.encode_u16(f + 8, int(chain[k + 1]) if k < n - 1 else 0xFFFF)
+			if k == 0:
+				c.encode_u32(f + 4, n * BLOCK)
+				var a := name.to_ascii_buffer()
+				for j in mini(a.size(), 20):
+					c[f + 0xA + j] = a[j]
+			seal(c, int(chain[k]) + 1)
+	for k in n:
+		var at: int = (int(chain[k]) + 1) * BLOCK
+		for j in BLOCK:
+			c[at + j] = data[k * BLOCK + j] if k * BLOCK + j < data.size() else 0
+	return true
+
+
+# save_write_slot's choice of the file and its write, over a card image: the
+# slot's own file written over when the card has one; else, when the files on
+# it take more than 0x18000 bytes -- three blocks not left (sub_800281c4) --
+# 2, the card full; else the first number from 1 that no BASLUS-00255 file
+# has, and its file made three blocks long. [the answer -- 0, or 1 when there
+# is no header to write or the BIOS refused -- the slot written, the card].
+# @orig game:0x80028750 save_write_slot  status:partial -- the slot it settles on, the card full, the file made or written over (put_file), the file; the BIOS's own open, write and read are the port's card file's (write_slot)
+static func write_card(c: PackedByteArray, slot: int, f: Dictionary) -> Array:
+	var used := {}
+	var total := 0
+	for i in range(1, 16):
+		if c.decode_u32(i * FRAME) != FIRST:
+			continue
+		total += c.decode_u32(i * FRAME + 4)
+		var nm := c.slice(i * FRAME + 0xA, i * FRAME + 0xA + 21).get_string_from_ascii()
+		if nm.begins_with(NAME) and nm.length() > NAME.length():
+			var d := nm.unicode_at(NAME.length())          # atoi of the one character
+			used[d - 0x30 if d >= 0x30 and d <= 0x39 else 0] = true
+	var s := slot
+	if not used.has(slot):
+		if total > FULL:
+			return [2, slot, c]
+		for k in range(1, 16):
+			if not used.has(k):
+				s = k
+				break
+	var data := file(f, s)
+	if data.is_empty() or not put_file(c, NAME + char(0x30 + s), data):
+		return [1, s, c]
+	return [0, s, c]
+
+
+static var wrote := -1             # the slot write_slot wrote last
+
+
+# save_write_slot on the port's own card: the card read -- or, the first
+# time, the emulator's first card copied, or a blank one -- the file put on
+# it, the card written to PORT_CARD and the file read back, its sum held to
+# the one written; three more tries if it is not. 0, 1 or 2 as the game's;
+# `wrote` the slot it wrote. gp+0xac, the slot written, which nothing reads,
+# is not kept.
+# @orig game:0x80028aa0 save_write_slot+0x350  status:transcribed -- the write, the read back and its sum, three more tries; the BIOS's open, write and read are the port's card file (PORT_CARD)
+static func write_slot(slot: int, f: Dictionary) -> int:
+	var c: PackedByteArray
+	if FileAccess.file_exists(PORT_CARD):
+		c = FileAccess.get_file_as_bytes(PORT_CARD)
+	else:
+		var e := emulator_cards()
+		c = FileAccess.get_file_as_bytes(str(e[0])) if not e.is_empty() and FileAccess.file_exists(str(e[0])) else PackedByteArray()
+	if c.size() != CARD_SIZE or c[0] != 0x4D or c[1] != 0x43:
+		c = blank()
+	for _try in TRIES:
+		var r := write_card(c.duplicate(), slot, f)
+		if int(r[0]) == 2:
+			return 2
+		if int(r[0]) != 0:
+			continue
+		var out := FileAccess.open(PORT_CARD, FileAccess.WRITE)
+		if out == null:
+			continue
+		out.store_buffer(r[2])
+		out.close()
+		var back: PackedByteArray = files(FileAccess.get_file_as_bytes(PORT_CARD)).get(NAME + char(0x30 + int(r[1])), PackedByteArray())
+		var want: PackedByteArray = files(r[2])[NAME + char(0x30 + int(r[1]))]
+		if back.size() >= FILE_SIZE and checksum(back) == checksum(want):
+			wrote = int(r[1])
+			return 0
+	return 1
 
 
 # card_list_saves (open:0x80014264) counts the files whose first twelve
@@ -290,6 +448,99 @@ static func serialise(f: Dictionary, buf: PackedByteArray) -> PackedByteArray:
 			for i in mini(int(x[1]), b.size()):
 				buf[int(x[0]) + i] = b[i]
 	return buf
+
+
+const HEAD_SIZE := 0x280          # save_write_slot's header, laid over the front
+const HEAD_TITLE := 0x40           # savehead.bin: the title first, to its NUL
+const ICON := 0x20 + 3 * 0x80      # ...then a slot's palette and three frames, for slots 0..15
+# The bytes of the header the game leaves as its stack had them -- the title
+# field's last and the 28 after it, and all after the sum -- which nothing
+# reads back: zeroes here.
+const STACK_LEFT := [[0x43, 0x60], [0x204, 0x280]]
+static var head := PackedByteArray()
+
+
+# @port data -- savehead.bin: the title as 0x80081828 has it and each slot's icon out of entry 96's VRAM (tools/memcard.py export_head)
+static func load_head() -> PackedByteArray:
+	if head.is_empty() and FileAccess.file_exists("res://savehead.bin"):
+		head = FileAccess.get_file_as_bytes("res://savehead.bin")
+	return head
+
+
+# sub_80028b70: the numbers put into the title, each a full-width digit
+# (0x82, 0x4f + the digit) -- the slot's at the title's character 15, the
+# experience's from character 25 leftwards, as many as it has and six at
+# most, the level's from character 30, two at most. The experience is a
+# signed word, divided as the multiply by 0x66666667 divides, towards 0.
+# @orig game:0x80028b70 sub_80028b70  status:verified -- every save on the cards' title, written again from its own experience and level (selftest saves:)
+static func put_numbers(h: PackedByteArray, slot: int, exp: int, level: int) -> void:
+	h[0x22] = 0x82
+	h[0x23] = (slot + 0x4F) & 0xFF
+	var v := exp
+	for i in 6:
+		var at := 4 + (0x19 - i) * 2
+		h[at] = 0x82
+		var q := v / 10
+		h[at + 1] = (v - q * 10 + 0x4F) & 0xFF
+		v = q
+		if v == 0:
+			break
+	var l := level & 0xFF
+	for i in 2:
+		var at := 4 + (0x1E - i) * 2
+		h[at] = 0x82
+		h[at + 1] = (l % 10 + 0x4F) & 0xFF
+		l = l / 10
+		if l == 0:
+			break
+
+
+# save_write_slot's header: "SC", 0x13 -- an icon of three frames -- and 3,
+# the blocks; the title copied from 0x80081828 into +4, sub_80028b70's
+# numbers in it; the slot's palette at +0x60 and its frames at +0x80, +0x100
+# and +0x180, as StoreImage reads them from VRAM (0x50, 0x1ec + slot; 0x324,
+# 0x328, 0x32c at 0x120 + 16 * slot), where entry 96 put them at game start;
+# the sum at +0x200. Empty when savehead.bin is not there.
+# @orig game:0x800288d4 save_write_slot+0x184  status:verified -- every save on the cards' header, written again but for the writer's stack (STACK_LEFT; selftest saves:)
+static func header(slot: int, exp: int, level: int, sum: int) -> PackedByteArray:
+	var src := load_head()
+	var h := PackedByteArray()
+	if src.size() < HEAD_TITLE + 16 * ICON:
+		return h
+	h.resize(HEAD_SIZE)
+	h[0] = 0x53
+	h[1] = 0x43
+	h[2] = 0x13
+	h[3] = 3
+	for i in HEAD_TITLE - 1:
+		h[4 + i] = src[i]
+	put_numbers(h, slot, exp, level)
+	var icon := HEAD_TITLE + (slot & 0xF) * ICON
+	for i in ICON:
+		h[0x60 + i] = src[icon + i]
+	h.encode_u32(SUM_AT, sum & 0xFFFFFFFF)
+	return h
+
+
+# The file save_write_slot writes for slot `slot` out of save_restore's
+# fields `f`: 0x6000 bytes zeroed, save_serialise into +0x400, save_checksum
+# of that into the header's +0x200, the header over the front. Empty when
+# there is no header to write it with.
+# @orig game:0x80028750 save_write_slot  status:partial -- the file: zeroed, serialised, summed, the header over it; the card (write_slot) and the slot it settles on are put_file's
+static func file(f: Dictionary, slot: int) -> PackedByteArray:
+	var buf := PackedByteArray()
+	buf.resize(SUMMED)
+	serialise(f, buf)
+	var out := PackedByteArray()
+	out.resize(FILE_SIZE)
+	for i in SUMMED:
+		out[DATA_AT + i] = buf[i]
+	var h := header(slot, num(f, "exp", true), num(f, "level"), checksum(out))
+	if h.is_empty():
+		return PackedByteArray()
+	for i in HEAD_SIZE:
+		out[i] = h[i]
+	return out
 
 
 # @port helper -- a number as `n` little-endian bytes
