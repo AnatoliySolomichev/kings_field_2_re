@@ -1501,6 +1501,21 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				func(m: PackedByteArray) -> PackedByteArray:
 					return KFLevelState.store(m, KFLevelState.AREA, 0x801FC000 - 0xCA8 + 0x10, lv, stream)))
 			return 0
+		"save_serialise":
+			var f := {}
+			for x in KFCard.FIELDS:
+				var b := PackedByteArray()
+				for i in int(x[1]):
+					b.append(_value(inp, int(x[2]) + i, 1, false, 0))
+				f[x[3]] = b
+			for x in KFCard.BLOCKS:
+				var b := PackedByteArray()
+				for i in int(x[1]):
+					b.append(_value(inp, int(x[2]) + i * int(x[3]), 1, false, 0))
+				f[x[4]] = b
+			outmem.merge(_written(int(a[0]), KFCard.SUMMED, inp, c,
+				func(m: PackedByteArray) -> PackedByteArray: return KFCard.serialise(f, m)))
+			return 0
 		"build_seq_index":
 			outmem.merge(_written(KFSeq.INDEX, KFSeq.SIZE, inp, c,
 				func(m: PackedByteArray) -> PackedByteArray: return KFSeq.build(m)))
@@ -3338,11 +3353,147 @@ func _saves() -> bool:
 			bad += 1
 			if first == "":
 				first = "%s: %s" % [key, why]
-	print("saves: %d of %d -- save_restore's %d entries as tools/memcard.py has them (the game's own writes them byte for byte), and %d saves on the cards read alike" % [
-		n - bad, n, entries, (doc["saves"] as Array).size()])
+	# and each written again: read into the port (put, take_save), its state
+	# gathered and serialised, byte for byte the buffer the game wrote; and
+	# strewn copies of each, since the cards' saves hold zeroes where a field
+	# swapped with another or dropped would hide (their light timers, the
+	# poison, the view's roll)
+	var rn := 0
+	var rok := 0
+	var sn := 0
+	var sok := 0
+	var keep := _globals()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x5C00
+	for sv in KFCard.saves(KFCard.card_paths()):
+		if not bool(sv["valid"]):
+			continue
+		var data: PackedByteArray = sv["data"]
+		var save := data.slice(KFCard.DATA_AT, KFCard.DATA_AT + KFCard.SUMMED)
+		for k in 1 + SAVES_STREWN:
+			var want := save.duplicate()
+			if k > 0:
+				_strew_save(want, rng)
+			var wrote := _written_again(want)
+			var off := -1
+			for i in KFCard.SUMMED:
+				if wrote[i] != want[i]:
+					off = i
+					break
+			rn += int(k == 0)
+			sn += int(k > 0)
+			if off < 0:
+				rok += int(k == 0)
+				sok += int(k > 0)
+			elif first == "":
+				first = "%s/%d%s written again: +0x%x (%s) is 0x%x, the game's 0x%x" % [sv["path"], int(sv["slot"]),
+					" strewn" if k > 0 else "", off, _save_field_at(off), wrote[off], want[off]]
+	_put_globals(keep)
+	bad += rn - rok + sn - sok
+	n += rn + sn
+	print("saves: %d of %d -- save_restore's %d entries as tools/memcard.py has them (the game's own writes them byte for byte), %d saves on the cards read alike, and %d of %d read into the port and written again byte for byte, %d of %d strewn copies of them" % [
+		n - bad, n, entries, (doc["saves"] as Array).size(), rok, rn, sok, sn])
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0
+
+
+# A save buffer read into the port -- save_restore's fields put (KFCard.put)
+# and taken up by a player (take_save) -- and the port's state gathered and
+# serialised into a zeroed buffer, as save_write_slot does.
+# @port check -- the port's read of a save and its write, one after the other
+func _written_again(want: PackedByteArray) -> PackedByteArray:
+	var f := KFCard.restore(want)
+	KFCard.put(f)
+	var pl = load("res://player.gd").new()
+	pl.take_save(f)
+	var buf := PackedByteArray()
+	buf.resize(KFCard.SUMMED)
+	var wrote := KFCard.serialise(KFCard.gathered(pl), buf)
+	pl.free()
+	return wrote
+
+
+const SAVES_STREWN := 8
+# What a strewn copy keeps as the save had it: the level it is in and the
+# level states with their index (the port is put in that level, and the
+# states are a heap that would not walk), what is in hand and the weapon
+# (sound banks chosen by their ids), the control scheme (panel +7, +8: a
+# preset chosen by each) -- each a value the game only ever has from a table
+# -- and the spells' flags equip_weapon raises at load when story flag 39 or
+# 45 is up (0x8002be9c), with those two flags.
+const STREWN_KEPT := ["block", "area", "index", "in_hand", "weapon"]
+const STREWN_SPELLS_KEPT := [0x36, 0x37, 0x38, 0x3A, 0x3C, 0x3E, 0x40, 0x42, 0x43, 0x44, 0x45, 0x46,
+	0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C]
+
+
+# Half the fields and blocks of a save buffer, each, strewn with bytes --
+# the facing (pitch_facing's high half) under 0x1000, as the game wraps it
+# (0x8002f738).
+# @port check -- a save buffer with its fields strewn, for _saves' written-again copies
+func _strew_save(buf: PackedByteArray, rng: RandomNumberGenerator) -> void:
+	for x in KFCard.FIELDS:
+		if x[3] in STREWN_KEPT or rng.randf() < 0.5:
+			continue
+		for i in int(x[1]):
+			if x[3] == "panel" and (i == 7 or i == 8):
+				continue
+			buf[int(x[0]) + i] = rng.randi() & 0xFF
+		if x[3] == "pitch_facing":
+			buf[int(x[0]) + 3] &= 0x0F
+	for x in KFCard.BLOCKS:
+		if x[4] in STREWN_KEPT or rng.randf() < 0.5:
+			continue
+		for i in int(x[1]):
+			if (x[4] == "flags" and (i == 39 or i == 45)) or (x[4] == "spells" and i in STREWN_SPELLS_KEPT):
+				continue
+			buf[int(x[0]) + i] = rng.randi() & 0xFF
+
+
+# @port check -- the name of the field or block a save buffer's offset is in
+func _save_field_at(off: int) -> String:
+	for x in KFCard.FIELDS:
+		if off >= int(x[0]) and off < int(x[0]) + int(x[1]):
+			return "%s +%d" % [x[3], off - int(x[0])]
+	for x in KFCard.BLOCKS:
+		if off >= int(x[0]) and off < int(x[0]) + int(x[1]):
+			return "%s +0x%x" % [x[4], off - int(x[0])]
+	return "between them"
+
+
+# What reading a save into the port changes, kept to be put back: the
+# self-test goes on over the state it had.
+# @port check -- the globals KFCard.put and take_save write
+func _globals() -> Array:
+	return [KFGame.block.duplicate(), KFGame.level, KFGame.shop0.duplicate(), KFGame.guide_require.duplicate(),
+		KFGame.minutes, KFGame.sound.duplicate(), KFGame.display.duplicate(), KFTalk.flags.duplicate(),
+		KFTalk.states.duplicate(true), KFLevelState.mem.duplicate(), KFLevelState.tables.duplicate(true),
+		KFLevelState.left.duplicate(), KFLevelState.actor_parts.duplicate(true), KFLevelState.epoch,
+		KFMap.seen.duplicate(), KFSeq.mem.duplicate(), KFCard.kept.duplicate(true), KFCard.loaded,
+		KFPad.move_type, KFPad.action_type]
+
+
+# @port check -- _globals' state put back
+func _put_globals(g: Array) -> void:
+	KFGame.block = g[0]
+	KFGame.level = g[1]
+	KFGame.shop0 = g[2]
+	KFGame.guide_require = g[3]
+	KFGame.minutes = g[4]
+	KFGame.sound = g[5]
+	KFGame.display = g[6]
+	KFTalk.flags = g[7]
+	KFTalk.states = g[8]
+	KFLevelState.mem = g[9]
+	KFLevelState.tables = g[10]
+	KFLevelState.left = g[11]
+	KFLevelState.actor_parts = g[12]
+	KFLevelState.epoch = g[13]
+	KFMap.seen = g[14]
+	KFSeq.mem = g[15]
+	KFCard.kept = g[16]
+	KFCard.loaded = g[17]
+	KFPad.apply(int(g[18]), int(g[19]))
 
 
 # What a level remembers, levelstate.gd against tools/levelstate.py: every

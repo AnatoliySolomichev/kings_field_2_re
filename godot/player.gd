@@ -442,8 +442,8 @@ func _arrive(d: Dictionary) -> void:
 # equip_weapon takes the weapon up again, its meter at 0, and recalculates the
 # stats; and the magic meter is game_main's block_zero of the player block,
 # which nothing restores.
-# @orig game:0x8005ffd0 save_restore  status:partial -- the player's fields the port keeps; the curse and the timers (0x801b255e..0x801b2578), 0x801b2522, 0x801b250a..0x801b2512, 0x801b2514, 0x801b24f1, the panel's bytes and the minutes are read and not used
-# @orig game:0x80028f90 save_loaded_fixup  status:partial -- the clearing (sub_80028e9c), equip_weapon and the stats; not equip_armour(0xff, 0xff), the three bonus timers' effects respawned (effect_spawn) or the control scheme; set_spell_a/b's banks through KFAudio.spell_bank
+# @orig game:0x8005ffd0 save_restore  status:partial -- the player's fields the port keeps, the curse and the timers among them; what it keeps without reading (0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present) is KFCard.kept, the panel's bytes and the minutes KFCard.put's
+# @orig game:0x80028f90 save_loaded_fixup  status:partial -- the clearing (sub_80028e9c), equip_weapon, the stats and the control scheme (apply_control_scheme, KFPad.apply); not equip_armour(0xff, 0xff) or the three bonus timers' effects respawned (effect_spawn); set_spell_a/b's banks through KFAudio.spell_bank
 func take_save(f: Dictionary) -> void:
 	flying = false
 	gx = KFCard.num(f, "x", true)
@@ -452,6 +452,7 @@ func take_save(f: Dictionary) -> void:
 	var pf := KFCard.num(f, "pitch_facing")
 	pitch = coll._s16(pf & 0xFFFF)
 	facing = (pf >> 16) & 0xFFF
+	roll = KFCard.num(f, "b2614") & 0xFFFF      # 0x801b2614, which sub_80028e9c leaves as it came
 	layer = KFCard.num(f, "b2644")
 	hp = KFCard.num(f, "hp")
 	hp_max = KFCard.num(f, "hp_max")
@@ -501,10 +502,70 @@ func take_save(f: Dictionary) -> void:
 	equip_weapon(KFCard.num(f, "weapon"))       # the meter 0, the pause, the stats
 	KFAudio.get_audio().spell_bank(0, spell_a)  # set_spell_a's and set_spell_b's banks
 	KFAudio.get_audio().spell_bank(1, spell_b)
+	var pan: PackedByteArray = f["panel"]         # apply_control_scheme, 0x801b25e3 and e2
+	KFPad.apply(int(pan[8]), int(pan[7]))
 	rotation.y = float(facing) * TAU / 4096.0
 	_to_godot()
 	KFInfo.note("save: level %d at (%d, %d, %d), facing 0x%x; %d exp, %d gold" % [
 		_level(), gx, gy, gz, facing, int(character["exp"]), gold])
+
+
+# What save_serialise reads of the player, out of the port: take_save the
+# other way round -- the place, the pitch and facing, the view's roll, the
+# character, HP and MP, the strong blows, the practice, the poison, the curse
+# and the timers, what is worn, wielded and in hand, the pack and the spells'
+# flags; and what the port keeps of a save without reading it (KFCard.kept:
+# the place's fourth word, 0x801b2616, 0x801b2522, 0x801b2514, 0x801b24f1,
+# objects_forced_present).
+# @port helper -- the player's fields as save_restore takes them (KFCard.FIELDS), for KFCard.gathered
+func save_fields() -> Dictionary:
+	var le := func(v: int, n: int) -> PackedByteArray: return KFCard.le(v, n)
+	var f := {}
+	f["x"] = le.call(gx, 4)
+	f["y"] = le.call(gy, 4)
+	f["z"] = le.call(gz, 4)
+	f["pos_w"] = KFCard.kept_bytes("pos_w", 4)
+	f["pitch_facing"] = le.call((pitch & 0xFFFF) | ((facing & 0xFFFF) << 16), 4)
+	var hi := KFCard.kept_bytes("b2614", 4)
+	f["b2614"] = le.call((roll & 0xFFFF) | (hi.decode_u16(2) << 16), 4)
+	f["exp"] = le.call(int(character.get("exp", 0)), 4)
+	f["exp_next"] = le.call(int(character.get("exp_next", 0)), 4)
+	f["gold"] = le.call(gold, 4)
+	f["b24ec"] = le.call(int(character.get("excel", -1)), 4)
+	f["b2644"] = le.call(layer, 2)
+	f["hp_max"] = le.call(hp_max, 2)
+	f["hp"] = le.call(hp, 2)
+	f["mp_max"] = le.call(int(character.get("mp_max", 0)), 2)
+	f["mp"] = le.call(mp, 2)
+	f["stat36"] = le.call(int(character.get("stat36", 0)), 2)
+	f["skills"] = KFCard.le_halves(character.get("grow", [0, 0, 0, 0, 0]))
+	f["b2522"] = KFCard.kept_bytes("b2522", 2)
+	f["wis"] = le.call(int(character.get("wis", 0)), 2)
+	f["strong"] = le.call(strong_hits, 2)
+	f["b250a"] = KFCard.le_halves(practice)
+	f["b2514"] = KFCard.kept_bytes("b2514", 2)
+	f["poison"] = le.call(poison, 2)
+	var forced := KFCard.kept_bytes("forced", 2).decode_u16(0)
+	f["timers"] = KFCard.le_halves([curse[0], curse[1], dark[0], dark[1], caps.get("slow", 0),
+		caps.get("paralysis", 0), bonus[0], shielded, bonus[1], light[0], light[1], forced,
+		mp_hold, bonus[2]])
+	f["level"] = le.call(int(character.get("level", 1)), 1)
+	f["b24f1"] = KFCard.kept_bytes("b24f1", 1)
+	var w := PackedByteArray()
+	for v in worn:
+		w.append(int(v) & 0xFF)
+	f["worn"] = w
+	f["in_hand"] = PackedByteArray([spell_a & 0xFF, spell_b & 0xFF, item_b & 0xFF])
+	f["weapon"] = le.call(weapon_id, 1)
+	var inv := PackedByteArray()
+	inv.append_array(inventory.a)
+	inv.append_array(inventory.b)
+	f["inventory"] = inv
+	var sp := PackedByteArray()
+	for v in character.get("spells", []):
+		sp.append(int(v) & 0xFF)
+	f["spells"] = sp
+	return f
 
 
 # player_recalc_stats is the game's after anything that changes what it reads:
@@ -2623,6 +2684,8 @@ func _dying() -> void:
 		KFTalk.load_level(0)
 		KFTalk.flags[9] = 1
 		KFSeq.reset()                     # build_seq_index (0x80031e40)
+		KFGame.minutes = 0                # new_character (0x8002b530), and 0x801b2522
+		KFCard.kept.erase("b2522")
 	fade = 0
 	# either way level 0 (level_state_writer(0, ...), 0x80031e70)
 	KFGame.level = 0

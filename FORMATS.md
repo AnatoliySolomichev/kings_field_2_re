@@ -8617,6 +8617,29 @@ table builds them from the same RAM. And all three saves on the card carry the
 game's checksum. `tools/memcard.py` holds the table, reads the card and runs
 both checks.
 
+**The port writes it the same way.** `godot/card.gd` `serialise` is
+`save_serialise` field by field. It is checked against the game's own over every
+snapshot's RAM, with its fields strewn now and then, every byte of the 0x5c00
+(`tools/against.py`). `gathered` reads the port's state into those fields:
+* the level block, the flags and the level states, flushed into the game's own
+  heap;
+* `seq_state`, the map's bits and the two tables;
+* the minutes (`vblank_tick`'s, a minute every 3600 vertical blanks);
+* the panel's styles and volumes, the control scheme;
+* the player's own fields (`player.gd` `save_fields`, `take_save` the other way
+  round).
+
+What the port does not read -- `0x8009c22c`, `0x801b25fc`, `0x801b2616`,
+`0x801b2522`, `0x801b2514`, `0x801b24f1`, `objects_forced_present` -- it keeps as
+the last save read had them.
+
+The self-test reads each save on the emulator's card into the port and writes it
+again; the buffer comes out byte for byte the game's. So do eight copies of each
+with half their fields strewn, since the cards' saves hold zeroes where a field
+dropped or swapped would hide (the light timers, the poison, the view's roll).
+Those copies are what showed the view's own roll, `0x801b2614`, going unread:
+`sub_80028e9c` copies it into `view_angles` and leaves it as it came.
+
 ### The talkers' lines heard: `seq_state`
 
 The save's `+0x5148` is a byte for each line of each talker, which status/records'

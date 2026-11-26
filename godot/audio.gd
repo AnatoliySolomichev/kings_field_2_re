@@ -396,6 +396,7 @@ func _process(dt: float) -> void:
 # @port engine -- one vertical blank: vblank_count (0x8001a438's), the chip, libsnd's tick, the waits
 func _blank() -> void:
 	blanks = (blanks + 1) & 0xFFFFFFFF
+	KFGame.vblank_tick(blanks)
 	spu.vblank()
 	lib.spu.clear()
 	lib.tick(spu.envx())

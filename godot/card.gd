@@ -83,6 +83,11 @@ const BLOCKS := [
 # A save read and not yet taken: what save_restore put back, for the player
 # to take up in its _ready (player.gd).
 static var loaded = null
+# The fields a save carries that nothing in the port reads, as the last save
+# read had them, for a save written to carry again: {name: bytes}. A new
+# game's are game_main's zeroes (KEPT).
+static var kept := {}
+const KEPT := ["pos_w", "b2614", "b2522", "b2514", "b24f1", "c22c"]
 
 
 # @port data -- cards.json: the emulator's card files, as tools/level3d.py found them
@@ -233,7 +238,7 @@ static func halves(f: Dictionary, name: String) -> Array:
 # (its first byte, which save_restore copies to current_level and 0x8018fada),
 # the story flags, every level's stream (KFLevelState) and from them each
 # conversation's place (KFTalk); the player's own fields wait in `loaded`.
-# @orig game:0x8005ffd0 save_restore  status:partial -- into the port's own state: the block and the level, the flags, the level states and the conversations, the map's seen bits (KFMap), seq_state (KFSeq); the player's fields are player.gd's (take_save); not 0x8009c22c, which nothing in the port reads
+# @orig game:0x8005ffd0 save_restore  status:partial -- into the port's own state: the block and the level, the flags, the level states and the conversations, the map's seen bits (KFMap), seq_state (KFSeq), the minutes, the panel's styles and volumes (KFGame); the player's fields are player.gd's (take_save); what nothing in the port reads -- 0x8009c22c, 0x801b25fc, 0x801b2616, 0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present -- kept as it came, for a save written to carry again
 static func put(f: Dictionary) -> void:
 	var blk: PackedByteArray = f["block"]
 	KFGame.block = [int(blk[0]), int(blk[0]), int(blk[0]), int(blk[3]), int(blk[4])]
@@ -251,9 +256,95 @@ static func put(f: Dictionary) -> void:
 		KFMap.seen = (f["map_seen"] as PackedByteArray).duplicate()
 	if f.has("seq_state"):
 		KFSeq.put_state(f["seq_state"])
+	KFGame.minutes = num(f, "minutes")
+	var pan: PackedByteArray = f["panel"]   # 0x801b25db..e4
+	KFGame.sound = [int(pan[0]), int(pan[1]), int(pan[6])]
+	KFGame.display = [int(pan[2]), int(pan[3]), int(pan[4]), int(pan[5]), int(pan[9])]
+	kept = {}
+	for n in KEPT:
+		kept[n] = (f[n] as PackedByteArray).duplicate()
+	kept["forced"] = (f["timers"] as PackedByteArray).slice(22, 24)   # 0x801b2574
 	KFTalk.states = {}
 	for lv in KFLevelState.LEVELS:
 		var d := KFLevelState.decoded(lv)
 		for t in d.get("talks", []):
 			KFTalk.states["%d/%d" % [lv, int(t[0])]] = {"pc": int(t[1]), "retry": int(t[2])}
 	loaded = f
+
+
+# save_serialise: each field and block into `buf` where save_restore takes it
+# from -- the inverse of restore, field by field; the spells a byte a record.
+# What `f` does not have is left as `buf` has it, and the gaps between them
+# too (save_write_slot zeroes the buffer first).
+# @orig game:0x8005f7bc save_serialise  status:verified -- the game's own over every snapshot's RAM and strewn copies, every byte of the 0x5c00 it writes (tools/against.py)
+static func serialise(f: Dictionary, buf: PackedByteArray) -> PackedByteArray:
+	for x in FIELDS:
+		if f.has(x[3]):
+			var b: PackedByteArray = f[x[3]]
+			for i in mini(int(x[1]), b.size()):
+				buf[int(x[0]) + i] = b[i]
+	for x in BLOCKS:
+		if f.has(x[4]):
+			var b: PackedByteArray = f[x[4]]
+			for i in mini(int(x[1]), b.size()):
+				buf[int(x[0]) + i] = b[i]
+	return buf
+
+
+# @port helper -- a number as `n` little-endian bytes
+static func le(v: int, n: int) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(n)
+	for i in n:
+		b[i] = (v >> (8 * i)) & 0xFF
+	return b
+
+
+# @port helper -- halves as little-endian bytes
+static func le_halves(a: Array) -> PackedByteArray:
+	var b := PackedByteArray()
+	for v in a:
+		b.append_array(le(int(v), 2))
+	return b
+
+
+# What save_serialise reads, out of the port: the level block, the story
+# flags, every level's state (KFLevelState), the talkers' lines (KFSeq), the
+# map's seen bits (KFMap), the two 150-byte tables, the minutes, the panel's
+# styles and volumes and the control scheme, the player's own (player.gd
+# save_fields) and what the port keeps of a save without reading it (kept).
+# @port helper -- the port's state into save_restore's fields, for serialise
+static func gathered(p: Node) -> Dictionary:
+	var f: Dictionary = p.save_fields()
+	var blk := PackedByteArray()
+	for i in 5:
+		blk.append(int(KFGame.block[i]) if i < KFGame.block.size() else 0)
+	f["block"] = blk
+	var fl := PackedByteArray()
+	fl.resize(0x100)
+	for i in mini(KFTalk.flags.size(), 0x100):
+		fl[i] = int(KFTalk.flags[i])
+	f["flags"] = fl
+	KFLevelState.flush()
+	f["area"] = KFLevelState.area()
+	f["index"] = KFLevelState.index()
+	f["seq_state"] = KFSeq.state()
+	if KFMap.seen.size() == 32 * 20:
+		f["map_seen"] = KFMap.seen.duplicate()
+	if KFGame.guide_require.size() == 0x96:
+		f["items_80081780"] = KFGame.guide_require.duplicate()
+	if KFGame.shop0.size() == 0x96:
+		f["items_80080718"] = KFGame.shop0.duplicate()
+	f["minutes"] = le(KFGame.minutes, 4)
+	f["panel"] = PackedByteArray([int(KFGame.sound[0]), int(KFGame.sound[1]), int(KFGame.display[0]),
+		int(KFGame.display[1]), int(KFGame.display[2]), int(KFGame.display[3]), int(KFGame.sound[2]),
+		KFPad.action_type, KFPad.move_type, int(KFGame.display[4])])
+	f["c22c"] = kept_bytes("c22c", 4)
+	return f
+
+
+# @port helper -- a field the port keeps without reading it: the last save's, or a new game's zeroes
+static func kept_bytes(name: String, n: int) -> PackedByteArray:
+	if kept.has(name) and (kept[name] as PackedByteArray).size() == n:
+		return (kept[name] as PackedByteArray).duplicate()
+	return le(0, n)

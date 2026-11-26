@@ -40,12 +40,19 @@ finish, none of them blocking:
   so the things a creature dropped, a key on a pedestal, a gate's lock and a
   door a key opened now last between visits, as in the game. What is left:
   the list is not drawn as the game draws it (`ui_panel` mode 8, `ui_prompt`
-  kind 6); the port cannot write a save yet -- `save_serialise`'s file is not
-  made, though `level_state` and its index are kept in the game's own heap now
-  (`godot/heap.gd`, FORMATS.md "Where the streams live"; where the game's
-  stack holds level_state_write's pointers when its three callers call it is
-  not read, and the port's are where they are in the check's run); and
-  `save_loaded_fixup`'s bonus timers are read and not used. `seq_state` is
+  kind 6). The port builds the save's buffer now, but writes no file yet.
+  `godot/card.gd` `serialise` is `save_serialise`, 84 of 84 against the game's
+  own. `gathered` reads the port's state into its fields, and each save on the
+  cards comes out of the port byte for byte (FORMATS.md §15, "The port writes it
+  the same way"). `level_state` and its index are in the game's own heap
+  (`godot/heap.gd`, FORMATS.md "Where the streams live"). Where the game's stack
+  holds level_state_write's pointers when its three callers call it is not read;
+  the port's are where they are in the check's run. Not made yet: the file
+  around the buffer (`0x80028750`'s zeroed 0x6000 bytes, the sum, the 0x280-byte
+  header with `0x80028b70`'s title), the port's own card to write it to, and the
+  save screen that calls it. What the port keeps of a save without reading it
+  (`KFCard.kept`, seven fields) goes back out as it came. `save_loaded_fixup`'s
+  bonus timers are read and not used. `seq_state` is
   kept in the game's layout now (`godot/seq.gd`: `build_seq_index`,
   `seq_lookup`, the save's block put back), and so are `map_seen_bits`
   (`godot/map.gd`) and the two 150-byte tables (`KFGame.shop0`,

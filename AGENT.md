@@ -555,7 +555,7 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   6354 of 6354 cases:
+the port against the game's own code, byte for byte   6438 of 6438 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard over
@@ -568,8 +568,9 @@ the port against the game's own code, byte for byte   6354 of 6354 cases:
                                                        opcode 9; the light table;
                                                        map_mark_seen; the talkers'
                                                        lines (build_seq_index,
-                                                       seq_lookup); the allocator
-                                                       and level_state_write
+                                                       seq_lookup); the allocator,
+                                                       level_state_write and
+                                                       save_serialise
 the fairy's map view, the papers' and Ichrius' key's   100 of 100 frames,
 choice, against the game's own over menu1              primitive for primitive;
 (tools/mapview.py)                                     the key's 200 of 200 runs
@@ -675,7 +676,7 @@ BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel c
 own apply_control_scheme
 directions 400 of 400
 routines 15363 of 15363
-saves 45 of 45 · level states 46 of 46 streams, 958 of 958 things made,
+saves 92 of 92, the 5 on the cards read into the port and written again byte for byte, and 40 of 40 strewn copies · level states 46 of 46 streams, 958 of 958 things made,
 42 of 42 states written, 46 of 46 tables read and written again
 effects 1494 of 1494 runs, 27656 of 27656 frames · aims 300 of 300 · volleys 264 of 264
 the run 150129 of 150129 frames

@@ -962,7 +962,29 @@ word copied past its end is the port's zeros) the same way; put back, the
 split at 0x800 fails 38 of 420 (only once cases sized a free block about the
 split: before, none did), a run given back not made one 20, compaction not
 telling the owner 138 and 6, a block given back with its owner kept 87, 104
-and 25, the owners not moved back 252 of 252. Put back,
+and 25, the owners not moved back 252 of 252.
+`save_serialise` the same way (godot/card.gd serialise, 84 of 84 over every
+snapshot's RAM, its fields and blocks strewn now and then); put back, the
+blocks never written fail 84 of 84, a field's last byte never written 84.
+Beside it the self-test's `saves:` reads each save on the cards into the port
+and writes it again (5 of 5 byte for byte, and 40 of 40 copies with half their
+fields strewn). Put back, these fail all five saves:
+* the pitch dropped;
+* the practice;
+* what is worn reversed;
+* the minutes;
+* the music for the brightness;
+* the control scheme swapped;
+* the kept fields not kept;
+* seq_state not taken.
+
+These fail only the strewn copies, since the cards' saves hold zeroes there:
+* the light timers swapped;
+* the roll dropped;
+* the poison dropped.
+
+The level states not flushed fail none: nothing is played between the read and
+the write. Put back,
 the port's old flash before the knocks' test fails 119 of 2100 cases, the
 silent throw 694, the throw zeroing the yaw's tilt 694, an `hp_add` that
 never throws 133.

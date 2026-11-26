@@ -65,6 +65,10 @@ static var display := [2, 2, 1, 1, 1]
 # OPTION 1's three bytes (0x801b25db, dc, e1): the sound effects' and the
 # music's volumes and the brightness; a new character's, sub_8002b64c
 static var sound := [0x80, 0x50, 0x80]
+# play_minutes (0x801b2588): a minute of play every 3600 vertical blanks
+# (vblank_tick); game_main's block_zero and new_character zero it, a save
+# carries it
+static var minutes := 0
 # shop 0's stock (0x80080718, 150 bytes), which buying runs down and selling
 # fills -- the save carries it; empty until the menu's data gives the disc's
 static var shop0 := PackedByteArray()
@@ -126,6 +130,15 @@ static func leave(tree: SceneTree, word: int) -> void:
 		int(shell.overlay_arg)])
 	modal = false
 	tree.change_scene_to_file("res://boot.tscn")
+
+
+# vblank_tick (0x80019570), on root counter 3's interrupt every vertical
+# blank: frame_vblanks, vblank_count and 0x801c12f0 one up, and a minute of
+# play whenever vblank_count is a whole number of 3600.
+# @orig game:0x80019570 vblank_tick  status:partial -- vblank_count (audio.gd's blanks) and play_minutes; frame_vblanks is frame_limit's, which the port's 15 frames a second stand for, and 0x801c12f0 is read by nothing the port has
+static func vblank_tick(count: int) -> void:
+	if (count & 0xFFFFFFFF) % 3600 == 0:
+		minutes = (minutes + 1) & 0xFFFFFFFF
 
 
 # @orig game:0x8003d624 screen_fade  status:verified -- through screen_fade_draw, 840 of 840 quads of the game's own over every snapshot (tools/fade.py)

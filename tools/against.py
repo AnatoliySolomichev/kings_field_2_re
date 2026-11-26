@@ -762,6 +762,28 @@ def make_level_state_write(rng, cpu):
     return [rng.choice(list(range(28)) + [rng.randrange(32)])]
 
 
+# --- the save --------------------------------------------------------------
+
+SAVE_BUFFER = 0x80100000          # anywhere the routine does not read: it only writes
+
+
+def make_serialise(rng, cpu):
+    """save_serialise over the snapshot's RAM, or with its fields and blocks
+    strewn -- each now and then -- so that a field at the wrong offset cannot
+    hide behind a zero."""
+    import memcard
+    if rng.random() < 0.7:
+        for _off, n, addr, _name in memcard.FIELDS:
+            if rng.random() < 0.5:
+                for k in range(n):
+                    put(cpu, addr + k, 1, rng.randrange(256))
+        for _off, n, addr, stride, _name in memcard.BLOCKS:
+            if rng.random() < 0.3:
+                for k in range(n):
+                    put(cpu, addr + k * stride, 1, rng.randrange(256))
+    return [SAVE_BUFFER]
+
+
 # --- the loader ------------------------------------------------------------
 
 LEVEL = 0x8018FAD9               # the level in hand: the case's, the loader reads none of it
@@ -911,6 +933,7 @@ SPECS = {s.name: s for s in (
     Spec("sub_80019454", 0x80019454, "static", "heap.gd give_back", make_give_back, per=10),
     Spec("level_state_write", 0x8005EFD4, "static", "levelstate.gd store", make_level_state_write,
          per=12),
+    Spec("save_serialise", 0x8005F7BC, "static", "card.gd serialise", make_serialise, per=4),
     Spec("load_object_placement", 0x80044D9C, "objplace", "objplace.gd load_placement",
          make_loader, ram=loader_rams, context=_whole_table, per=2),
 )}
