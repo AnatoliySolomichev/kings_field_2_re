@@ -2645,7 +2645,7 @@ func _throw(pv) -> void:
 # frame 0x20 the screen fades out over 0x20 frames (0x8003d624), and at 0x41:
 # with item 107 the crystal revives -- a fixed spot on level 0, the item taken,
 # HP and MP full (0x8002b3a8) -- else a new character (0x8002b468) and the
-# story flags cleared, and level 0 loaded either way (level_state_writer).
+# story flags cleared, and level 0 entered anew either way (level_enter_anew).
 # @orig game:0x80031c54 player_controller+0xc88  status:transcribed -- a label inside player_controller; the inventory and the gold kept across the revive's reload are the port's way of keeping them; the level 0 it loads either way (it reloaded the level in hand until this was read)
 func _dying() -> void:
 	hp = 0
@@ -2687,10 +2687,9 @@ func _dying() -> void:
 		KFGame.minutes = 0                # new_character (0x8002b530), and 0x801b2522
 		KFCard.kept.erase("b2522")
 	fade = 0
-	# either way level 0 (level_state_writer(0, ...), 0x80031e70)
-	KFGame.level = 0
-	KFGame.block = [0, 0, 0, 0, 0]
-	get_tree().change_scene_to_file(KFGame.scene_of(0))
+	# either way level 0, entered anew (level_enter_anew(0, 0, 0, 0, 0, 0xff),
+	# 0x80031e70): on the ground, and the fade back
+	KFCrossing.enter_anew(get_tree(), [0, 0, 0, 0, 0])
 
 
 # Where _ready puts the player after a death reloads the level: the crystal's

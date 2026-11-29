@@ -2056,14 +2056,18 @@ func _load(slot: int) -> void:
 		state = "load_box"
 		return
 	var f: Dictionary = r[1]
+	var lv := int((f["block"] as PackedByteArray)[0])
+	if not ResourceLoader.exists("res://world%02d.tscn" % lv):
+		KFInfo.note("level %d is not built (python3 tools/level3d.py %d)" % [lv, lv])
+		state = "system"
+		return
 	_close()
 	KFCard.put(f)
 	KFInfo.note("menu: slot %d loaded, level %d" % [slot, KFGame.level])
-	var scene := "res://world%02d.tscn" % KFGame.level
-	if not ResourceLoader.exists(scene):
-		KFInfo.note("level %d is not built (python3 tools/level3d.py %d)" % [KFGame.level, KFGame.level])
-		return
-	get_tree().change_scene_to_file(scene)
+	# sub_800305d8's -3: save_loaded_fixup (take_save, as the world comes
+	# in) and level_enter_anew over the save's block, its first byte thrice
+	# (KFCard.put lays it so), [0x8018fadb] and [0x8018fadc]
+	KFCrossing.enter_anew(get_tree(), KFGame.block)
 
 
 # save_to_slot (slot), "yes" in menu_save's prompt: the card checked

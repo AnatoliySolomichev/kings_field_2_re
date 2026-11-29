@@ -94,11 +94,16 @@ func _init_game() -> void:
 # it put back nothing -- and either way enter_current_level loads the level
 # in hand; -1 a new game: the same level, then story flag 9 and the opening
 # scene (cutscene.gd, which takes `opening_due`).
-# @orig game:0x80014db4 game_main+0x1e0  status:partial -- the branch on read_overlay_arg2's answer and enter_current_level; the opening cutscene a new game plays is cutscene.gd's; save_loaded_fixup over a state nothing was put back into is not run (the new character it would act on holds nothing it changes but the stats, which player.gd makes as a new game's)
+# @orig game:0x80014db4 game_main+0x1e0  status:partial -- the branch on read_overlay_arg2's answer, enter_current_level, place_player_on_terrain and the fade back (KFCrossing's place_back and fades_back, held while the scene plays); the opening cutscene a new game plays is cutscene.gd's; the music's cue (0x80014e14) is not here; save_loaded_fixup over a state nothing was put back into is not run (the new character it would act on holds nothing it changes but the stats, which player.gd makes as a new game's)
 func _enter(slot: int, f: Dictionary) -> void:
 	set_process(false)
 	opening_due = slot == -1
 	_init_game()
+	# then place_player_on_terrain (0x80014e1c), the new game's scene, and
+	# the fade back (0x80014ef4, 0x80014f10): the world as it comes in
+	KFCrossing.place_back = true
+	KFCrossing.fades_back = KFCrossing.FADE_IN.duplicate(true)
+	KFCrossing.clear_back = false
 	if menu != null:
 		menu.queue_free()
 		menu = null

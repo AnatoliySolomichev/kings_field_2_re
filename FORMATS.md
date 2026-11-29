@@ -7065,7 +7065,7 @@ Tracing the writes to that block gives the transition mechanism:
 | `0x8018fad8`..`0x8018fadc` | **current** level state, 5 bytes |
 | `0x8018fae4`..`0x8018fae8` | **pending** level state, same shape |
 | `0x80018358` | commits pending into current, byte by byte, skipping any byte left at `0xff` |
-| `0x80029188` | fills the block with `0x63`, a reset between areas |
+| `0x80029188` | `level_enter_anew`: fills the block with `0x63` and has `object_trigger` load the block it is handed, whatever was in hand -- after a load from the pause menu and after a death ("A level entered anew") |
 | `0x8005ffd0` | restores the block, and the position blocks at `0x801b25f0` / `0x801b2610`, from a saved structure — the save-load path |
 
 So the game asks for a level by writing the pending block and letting
@@ -11114,11 +11114,46 @@ the screen fades over 0x20 frames (`screen_fade(0x82, ...)`, taking away --
 is cleared and `has_item(107)` decides: the crystal is taken and the player
 put back on level 0 at (0x1c800, -0x3a80, 0xc000) facing 0x2d5 with the HP
 and MP full (`0x8002b3a8`), or a new character is made (`new_character`) and
-the story flags cleared; `level_state_writer(0, 0, 0)` loads level 0 either
+the story flags cleared; `level_enter_anew(0, 0, 0, 0, 0)` loads level 0 either
 way. **bp20's recording shows the order**: the killing hit's `HURT out hp=0`,
 then `has_item(107)`, then the level load's states. The port does all of it
 (`godot/player.gd` `_dying`) but the crystal's branch, since it keeps no
 inventory for the player yet.
+
+### A level entered anew
+
+`level_enter_anew` (`0x80029188`, once `level_state_writer`, named for the
+`0x63`s it stores) is how the game enters a level when nothing walked into
+it: after a load from the pause menu -- `sub_800305d8` on `pause_menu`'s -3
+runs `save_loaded_fixup` and then this with the save's block, its first
+byte as the first three, `0x8018fadb` and `0x8018fadc` -- and after a death,
+with 0 throughout. It waits out a change under way; lets go of the models
+of the level in hand (`sub_800290d8`: the 32 `model_table` slots from
+`0x22c + 32 * level`, each block of the heap marked for giving back unless
+it is already); makes the whole block `0x63`, so that
+`object_trigger(b0, b1, b2, 0xff ...)` loads its level whatever was in
+hand, and waits that out; then puts the player on the ground
+(`place_player_on_terrain`), runs a frame of the light (`light_table_reset`,
+`render_flags_reset`, `light_table_step`) and `sub_80030e14`, shows one
+frame black (`fade_frames(0x82, 0x1000, 0x1000, 0)`: subtractive, full) and
+fades back over 33 (`fade_frames(0x82, 0x1000, 0, -0x80)`), and last asks
+`object_trigger(0xff, 0xff, 0xff, b3, b4)` for the block's last two bytes.
+Its sixth argument, a second level's trigger before the player is placed,
+is `0xff` from both callers. So after a load the player stands where the
+ground is under the save's x and z, not at its y -- as at the title, where
+`game_main` calls `place_player_on_terrain` after `enter_current_level` and,
+after the new game's scene, fades back the same way (`0x80014ef4`,
+`0x80014f10`).
+**In the port** (2026-11-29): `KFCrossing.enter_anew`, which the menu's
+LOAD and `player.gd _dying` go through: the block and the level, and the
+next world comes in with `place_on_terrain`, one `_status`, and the fades
+with the world held (`place_back`, `status_back`, `fades_back`); the title's
+`loadscreen.gd` hands its world the same placing and fades, which wait for
+the new game's scene. What bytes 2 to 4 load is not in, as in the port's
+`object_trigger`. Before, a load put the player at the save's own height and
+the world came in at once, and so did a death's level 0.
+`titlecheck.gd` runs both: CONTINUE into the world, then the pause menu's
+LOAD of the same save -- the player on the ground, the fade back running.
 
 ### What a death does, and what is remembered
 

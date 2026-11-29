@@ -1360,7 +1360,7 @@ record (FORMATS.md, "What Orladin's key opens"). Orladin's seals take the
 same path.
 
 **Found later, and fixed: a death reloaded the level in hand.** The game
-loads level 0 after a death either way -- `level_state_writer(0, ...)` at
+loads level 0 after a death either way -- `level_enter_anew(0, ...)` at
 `0x80031e70`, after the crystal's `level_state_write` for the level left or a
 new character's `reset_story_flags` -- and the port reloaded whatever level
 the player died on, so a revive on level 4 stood the player at level 0's

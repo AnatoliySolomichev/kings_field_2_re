@@ -312,10 +312,10 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 73.4% (game
-                                                       74.2%, open 56.7%, end
-                                                       38.7%); the engine 72.1% of
-                                                       11 765 instructions; all as
+how much of the game the port has (portmap progress)   the logic 73.5% (game
+                                                       74.4%, open 56.7%, end
+                                                       38.7%); the engine 72.2% of
+                                                       11 809 instructions; all as
                                                        first counted 62.8%
 the port against the game, function by function        1224 of 1224 placed: 633
                                                        reproduce the game, 591 the
@@ -586,7 +586,11 @@ card_format_question over menu1 (tools/cardq.py)      100 runs; the title's
 the title's screen played headless (titlecheck.gd)    CONTINUE on a card into
                                                        the world: the list, "yes",
                                                        the player where the save
-                                                       has them, no opening scene
+                                                       has them, on the ground, no
+                                                       opening scene, the fade
+                                                       back; then the pause menu's
+                                                       LOAD of it through
+                                                       level_enter_anew, the same
 the fairy's map view, the papers' and Ichrius' key's   100 of 100 frames,
 choice, against the game's own over menu1              primitive for primitive;
 (tools/mapview.py)                                     the key's 200 of 200 runs

@@ -17,6 +17,9 @@ var frames := 0
 var want := []
 var steps := []
 var slot := -1
+var stage := 0
+var ok := false
+var first: Node
 
 
 # @port check -- a card of the check's own, the shell, its screen, and the title's screen under it
@@ -35,7 +38,7 @@ func _initialize() -> void:
 		quit(0)
 		return
 	f["block"] = PackedByteArray([0, 0, 0, 0, 0])
-	want = [0x1F000, -0x3C00, 0x4000]
+	want = [0x1F000, -0x3000, 0x4000]           # above the ground: the arrival puts them on it
 	f["x"] = KFCard.le(want[0], 4)
 	f["y"] = KFCard.le(want[1], 4)
 	f["z"] = KFCard.le(want[2], 4)
@@ -80,22 +83,63 @@ func _drive() -> void:
 	steps.append("answered %s" % str(menu.state == ""))
 
 
-# @port check -- the world come up, and what stands in it
+# @port check -- the world come up from the title, then from the pause menu's LOAD of the same save
 func _process(_dt: float) -> bool:
 	frames += 1
-	if frames == 2:
+	if frames == 2 and stage == 0:
 		_drive()
 		return false
-	if frames < 5 or (root.get_node_or_null("World") == null and frames < 300):
+	if stage == 0:
+		if frames < 5 or (root.get_node_or_null("World") == null and frames < 300):
+			return false
+		var w := root.get_node_or_null("World")
+		var pl = w.get_node_or_null("Player") if w else null
+		var at := [int(pl.gx), int(pl.gy), int(pl.gz)] if pl else []
+		var scene := w.find_children("Cutscene", "", false, false) if w else []
+		var cr = w.get_node_or_null("Crossing") if w else null
+		var on: int = pl.coll.at_cell(2 if int(pl.layer) != 0 else 1, int(pl.gx), int(pl.gz)) if pl else 0
+		ok = steps == ["load 1", "load_prompt", "loading", "answered true"] \
+			and pl != null and at == [want[0], on, want[2]] and on != want[1] and scene.is_empty() \
+			and not preload("res://loadscreen.gd").opening_due and cr != null and (cr.fades as Array).size() > 0
+		print("the title's screen, run: CONTINUE on a card of its own -- %s; slot %d's world up %s, the player at %s for the save's %s, on the ground at %d; the opening scene %s, the fade back running %s" % [
+			" -> ".join(steps), slot, str(w != null), str(at), str(want), on,
+			"not played" if scene.is_empty() else "up", str(cr != null and (cr.fades as Array).size() > 0)])
+		# then the pause menu's LOAD of it: menu_load's list, "yes", the load
+		var menu = w.get_node_or_null("UI/Menu") if w else null
+		if menu == null:
+			return _end(false)
+		first = w
+		KFGame.modal = true
+		menu.visible = true
+		menu.state = "load_probe"
+		var confirm := int(KFPad.menu_buttons[0])
+		menu.set_process(false)
+		menu._step(0)
+		menu._step(confirm)
+		menu._step(confirm)
+		menu._step(0)
+		stage = 1
+		frames = 0
 		return false
-	var w := root.get_node_or_null("World")
-	var pl = w.get_node_or_null("Player") if w else null
+	var w2 := root.get_node_or_null("World")
+	if frames < 3 or ((w2 == null or w2 == first) and frames < 300):
+		return false
+	var pl2 = w2.get_node_or_null("Player") if w2 else null
+	var cr = w2.get_node_or_null("Crossing") if w2 else null
+	var ground: int = pl2.coll.at_cell(2 if int(pl2.layer) != 0 else 1, int(pl2.gx), int(pl2.gz)) if pl2 else 0
+	var fading: int = (cr.fades as Array).size() if cr else -1
+	var seen: Array = [int(pl2.gx), int(pl2.gy), int(pl2.gz)] if pl2 else []
+	var ok2: bool = pl2 != null and int(pl2.gx) == int(want[0]) and int(pl2.gz) == int(want[2]) \
+		and int(pl2.gy) == ground and fading > 0 and fading <= 34 and KFGame.modal \
+		and not KFCrossing.place_back and not KFCrossing.status_back \
+		and w2.find_children("Cutscene", "", false, false).is_empty()
+	print("the title's screen, run: then the pause menu's LOAD of it, level_enter_anew -- the player at %s, on the ground at %d; %d of the 34 frames of the fade back still to run, the world held %s" % [
+		str(seen), ground, fading, str(KFGame.modal)])
+	return _end(ok and ok2)
+
+
+# @port check -- the check's card gone, and the answer
+func _end(good: bool) -> bool:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(KFCard.port_card))
-	var at := [int(pl.gx), int(pl.gy), int(pl.gz)] if pl else []
-	var scene := w.find_children("Cutscene", "", false, false) if w else []
-	var ok := steps == ["load 1", "load_prompt", "loading", "answered true"] \
-		and pl != null and at == want and scene.is_empty() and not preload("res://loadscreen.gd").opening_due
-	print("the title's screen, run: CONTINUE on a card of its own -- %s; slot %d's world up %s, the player at %s for the save's %s, the opening scene %s" % [
-		" -> ".join(steps), slot, str(w != null), str(at), str(want), "not played" if scene.is_empty() else "up"])
-	quit(0 if ok else 1)
+	quit(0 if good else 1)
 	return true

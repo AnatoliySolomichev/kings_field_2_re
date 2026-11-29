@@ -43,6 +43,14 @@ static var clear_back := false
 # and the scene it plays first, -1 for none: level_overlay_tick's scene 7
 # after its warp on to level 24 (KFTicks.finale), then fade_frames(1, 0, 0, 0)
 static var scene_back := -1
+# The fade back a level comes in with when nothing walked into it --
+# game_main's after enter_current_level, level_enter_anew's after its load:
+# one frame black, then 33 back to clear
+const FADE_IN := [[0x82, 0x1000, 0x1000, 0], [0x82, 0x1000, 0, -0x80]]
+# and what comes first: the player put on the ground (place_player_on_terrain,
+# both of them) and sub_80030e14's frame (level_enter_anew's)
+static var place_back := false
+static var status_back := false
 # a scene's movie while it plays (str_play), the world held, and what follows
 var movie: VideoStreamPlayer
 var movie_layer: CanvasLayer
@@ -63,6 +71,12 @@ func _ready() -> void:
 	if KFGame.block.is_empty() or int(KFGame.block[1]) != lv:
 		KFGame.block = own_block(lv, trig)
 	KFAudio.get_audio().level_bank(KFGame.block)
+	if place_back:
+		place_back = false
+		player.place_on_terrain()               # 0x800292e4, game_main's 0x80014e1c
+	if status_back:
+		status_back = false
+		player._status()                        # sub_80030e14, 0x80029304
 	if scene_back >= 0:
 		var n := scene_back
 		scene_back = -1
@@ -94,7 +108,9 @@ func _process(dt: float) -> void:
 		_movie_tick()
 		return
 	if not fades.is_empty() or fade_then != "":
-		_fading(dt)
+		# game_main's fade back follows the new game's scene: held while it plays
+		if get_node_or_null("../Cutscene") == null:
+			_fading(dt)
 		return
 	if player == null or trig.is_empty() or KFGame.modal or KFGame.follow:
 		return
@@ -153,6 +169,31 @@ func _cross(hit: Dictionary) -> void:
 	KFGame.block = want
 	KFGame.level = lv
 	get_tree().change_scene_to_file(scene)
+
+
+# level_enter_anew (0x80029188) (b0, b1, b2, b3, b4, extra): a level
+# entered afresh -- after a load from the pause menu (sub_800305d8: the
+# save's block, its first byte thrice) and a death (player_controller: all
+# 0). The change under way waited out; the level in hand's models let go
+# (sub_800290d8 -- Godot's, with the scene); the block made 0x63 throughout
+# so that object_trigger(b0, b1, b2) loads its level whatever was in hand;
+# its loading waited out; then place_player_on_terrain, the light's frame
+# (light_table_reset, render_flags_reset, light_table_step), sub_80030e14,
+# one frame black (fade_frames(0x82, 0x1000, 0x1000, 0)) and the fade back
+# over 33 (fade_frames(0x82, 0x1000, 0, -0x80)), the world held; and
+# object_trigger(0xff, 0xff, 0xff, b3, b4) for the block's last two bytes.
+# `extra`, a second trigger's level, is 0xff from both callers. In the port
+# the next world comes in with it (place_back, status_back, fades_back).
+# @orig game:0x80029188 level_enter_anew  status:partial -- the block and its level loaded, the player on the ground, sub_80030e14's frame, the fades with the world held; not what bytes 2..4 load (the textures, the sound bank, the music -- the port's object_trigger loads none of them, fire), nor `extra`'s trigger, which no caller asks; the light's frame is the new world's first
+static func enter_anew(tree: SceneTree, b: Array) -> void:
+	KFGame.block = [int(b[0]), int(b[1]), int(b[2]), int(b[3]), int(b[4])]
+	KFGame.level = int(b[0])
+	place_back = true
+	status_back = true
+	fades_back = FADE_IN.duplicate(true)
+	clear_back = false
+	KFInfo.note("the level entered anew: block %s" % str(KFGame.block))
+	tree.change_scene_to_file(KFGame.scene_of(int(b[0])))
 
 
 # warp_to's level change, the plan KFUseItem.warp_plan made of it: first its

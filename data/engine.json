@@ -341,6 +341,12 @@
    "status": "done",
    "port": "card.gd: files and saves list the directory in slot order; write_card holds the files' bytes to 0x18000, three blocks left, as this does"
   },
+  "0x800290d8": {
+   "name": "sub_800290d8",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot frees the models with the world's scene when level_enter_anew changes it (KFCrossing.enter_anew); with the pause menu up the port lets go of nothing, nothing in it wanting the room: the 32 model_table slots of the level in hand from 0x22c + 32 * level, each block of the heap marked for giving back (sub_80019474) unless it is already"
+  },
   "0x800350c0": {
    "name": "sub_800350c0",
    "kind": "drawing",

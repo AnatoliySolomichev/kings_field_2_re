@@ -153,10 +153,10 @@
   "evidence": "reads FDAT entry id+98 against a 68-byte-per-id table"
  },
  "0x80029188": {
-  "name": "level_state_writer",
+  "name": "level_enter_anew",
   "kind": "code",
-  "evidence": "holds a store into the current level block",
-  "size": 888
+  "evidence": "(b0, b1, b2, b3, b4, extra): a level entered anew. The change under way waited out (res_upload_wait, level_load while level_change_busy); sub_800290d8 lets go of the level in hand's 32 models; the block 0x8018fad8..dc made 0x63; object_trigger(b0, b1, b2, 0xff, 0xff, 0x7f, 0x7f, 0x7f) and its load waited out, VSync(2); extra unless 0xff its own trigger; place_player_on_terrain, light_table_reset, render_flags_reset, light_table_step, sub_80030e14, fade_frames(0x82, 0x1000, 0x1000, 0), res_wait, fade_frames(0x82, 0x1000, 0, -0x80), and object_trigger(0xff, 0xff, 0xff, b3, b4, 0x7f, 0x7f, 0x7f). Its two callers: sub_800305d8 after a load from the pause menu (the save's block, b0 thrice, extra 0xff) and player_controller after a death (all 0, extra 0xff). Read off the listing 2026-11-29; it was level_state_writer, 'holds a store into the current level block', for the 0x63s",
+  "size": 520
  },
  "0x8002b4bc": {
   "name": "set_player_level",
