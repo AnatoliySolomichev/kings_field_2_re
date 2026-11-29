@@ -2101,6 +2101,11 @@ def project(lv, out="out/godot", start=(57, 4)):
     except Exception as e:                       # no disc, no maps
         print(f"level maps skipped: {e}")
     try:
+        import cardq
+        cardq.export(out)
+    except Exception as e:                       # no menu1, no question
+        print(f"the card's question skipped: {e}")
+    try:
         import hud
         hud.export(out)
     except Exception as e:                       # no disc, no panel
@@ -2299,7 +2304,7 @@ def verify(out="out/godot"):
                             "fences:",
                             "creature run:",
                             "levels:", "use_item:", "warp_to:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "barrels:", "fountains:", "the ending:", "angles:",
-                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "against the game:", "  state it reads", "the object table:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "the view:", "sound banks:", "the zones' sounds:", "the light:", "the light table:", "the level coming in:", "the map view:", "FAIL", "  first",
+                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "against the game:", "  state it reads", "the object table:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "the view:", "sound banks:", "the zones' sounds:", "the light:", "the light table:", "the level coming in:", "the map view:", "the card's question:", "FAIL", "  first",
                             "  level case", "  angle (", "  script level",
                             "  hit ")):
             print("   " + line.strip())
@@ -2317,7 +2322,7 @@ def verify(out="out/godot"):
                            capture_output=True, text=True, timeout=900)
         errors = 0
         for line in (r.stdout + r.stderr).splitlines():
-            if line.startswith(("the world:", "the levels' code", "the trapped chest", "the map:", "the save point:",
+            if line.startswith(("the world:", "the levels' code", "the trapped chest", "the map:", "the save point:", "the save point, unformatted:",
                                 "  first")) or "SCRIPT ERROR" in line:
                 print("   " + line.strip())
             errors += "SCRIPT ERROR" in line

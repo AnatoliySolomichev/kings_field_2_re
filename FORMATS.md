@@ -4003,9 +4003,10 @@ system page's line 5), and adds a last row, "new", for slot `0xff`. The row is
 left out only when `sub_800281c4` finds the card full and there are saves on
 it. A row chosen sounds `ui_sound(0xc)` and asks `ui_prompt(s, 7, 9)`, which
 offers "yes" and "no" as kind 6 does, over panel mode 9. "Yes" runs
-`sub_800203c8(slot)`:
-1. The card is checked. No card, or a broken one, puts up a box. An
-   unformatted card is offered the format, and refused, puts up a box too.
+`save_to_slot(slot)` (`0x800203c8`):
+1. The card is checked (`card_state`, below): 1, no card, puts up a box; 2,
+   a card that takes no file, is offered the format, and refused puts up a
+   box too; 3, an error, puts up the "failed" box.
 2. The "saving" box goes up (`sub_80020d6c`'s line) and `save_write_slot`
    runs.
 3. Its 0 ends it with no more boxes. Its 1 puts up the "failed" box (the same
@@ -4015,6 +4016,52 @@ offers "yes" and "no" as kind 6 does, over panel mode 9. "Yes" runs
 The boxes are `sub_80020fe8`: `sub_8001eb3c`'s box, but always with the system
 page's line 5 for its title. Each line is 0x18 glyphs at x `0x4c`, copied by
 its builder from GAME.EXE's data.
+
+**The card's state** is `card_state` (`0x800280d4`), which `save_to_slot`,
+`menu_save` (up to ten times while it answers otherwise than 0) and the
+title's `read_overlay_arg2` ask. `card_events_open` (`0x80027f2c`, once
+from `game_main`) opens four events of the card's, `SwCARD` `0xf4000001`
+with `EvMdNOINTR`, their handles at `gp + 0x194` to `+ 0x1a0`; by their
+specs, read off the calls, the end of the I/O (4), the time out (`0x100`),
+a new device (`0x2000`) and an error (`0x8000`). `card_state` clears them
+(`card_events_clear`, a `TestEvent` on each), asks `_card_info(0)` (A0
+`0xab`), and `card_event_wait` answers 0, 1, 2 or 3 for the first to come in
+that order. On 0 or 2 it makes a file and takes it away again --
+`FileOpen("bu00:BASLUS-00255TEMP", 0x200)`, FCREAT, then `FileClose` and
+`erase` -- and answers 2 when the open gave -1, else 0; 1 and 3 it answers
+as they came. So **0** is a card that takes a file, **1** no card, **2** a
+new card that takes none -- unformatted -- and **3** an error; the boxes its
+callers put up for each say the same ("memory card is not inserted into
+the slot" for 1, the format for 2, "check memory card" for 3).
+(`tools/pseudo.py` showed it answering a BIOS call's value until
+2026-11-29: TOOLS.md, "Disassembly".) **Against the game's own**
+(`tools/against.py card_state`, the BIOS stood in for): 210 of 210 over
+every event and descriptor, `godot/card.gd answer`.
+
+**The format** is `card_format_question` (`0x80020560`), then `card_format`
+(`0x800285dc`, B0 `0x41` on `bu00:`, 0 when done). The question: "memory
+card is not / formatted yet. do you / want to format it?" -- the texts at
+`0x8007f590`, `f500` and `f518`, x `0x4c`, y `0x7a`, `0x89`, `0x98` -- under
+the system page's line 5 on its plate, over "yes" and "no" as `ui_prompt`'s
+kind 6 has them (`sub_80025b24`), in the frame `(0x32, 0x68, 0xdc, 0x51)`,
+with the confirm button and "select" at `0x5f` and the cancel and "return"
+at `0xa0`, all at y `0xd6`. It opens on "no", and `sub_800221e8($s1, 1)`
+reads a pad word a time: UP and DOWN go round the two with `ui_sound(0xc)`
+(and the pulse put back, `gp + 0x54`), the confirm chooses with `0xd`, the
+cancel cancels with `0xe` -- the first of the four the word has. "Yes"
+answers 0, "no" and the cancel -1. `save_to_slot` formats on 0 without
+looking at `card_format`'s answer and goes on to the save; on -1 it puts
+up "cannot save if memory card is not formatted". **Against the game's
+own** (`tools/cardq.py`, over menu1, the pad stood in for): 40 of 40 frames
+primitive for primitive after words that turn between the answers, and 100
+of 100 runs on scripted words -- the answer, the words it took and the
+sounds -- `godot/menu.gd format_page` and `format_press`.
+
+Whether the BIOS makes the file on a formatted card with **no block free**
+is the BIOS's and is not known: if it does not, a full card answers 2 and
+the save asks to format it. The emulator's card 1 is such a card -- five
+saves, fifteen blocks -- so one save over a slot there settles it
+(PLAYTEST.md B18).
 
 **The card's boxes.** Ten builders, each a routine of its own, write their
 lines into the buffer their caller hands them: 0x1c bytes a line -- x
@@ -4052,8 +4099,15 @@ others; `godot/menu.gd card_box` is all ten.
   screen, and `card_box` the builders. Their words come from `ui.json`,
   which `tools/ui.py` reads off the user's GAME.EXE at build time
   (`CARD_TEXTS`).
-* The card's checks that choose among the boxes (`sub_800280d4`) and the
-  format are not made yet: the port's card is a file it makes formatted.
+* `KFCard.check` is `card_state` over the port's card (`card_image`: its own
+  card file, else the emulator's first, else a new one, formatted): the
+  event is always the end of the I/O -- the card never leaves the slot --
+  and the file is made when the card is formatted ("MC" and its size), the
+  full card included until B18 says. A card file that is not a card is the
+  unformatted card: the save asks, "yes" writes a new card over it
+  (`KFCard.format`) and saves, "no" puts up the box. `write_slot` writes on
+  no unformatted card, where it used to make it blank and say nothing.
+* `worldcheck.gd` runs the question both ways on a card file of zeroes.
 * `worldcheck.gd` runs it end to end on level 0.
 
 ### The menus, as they are drawn

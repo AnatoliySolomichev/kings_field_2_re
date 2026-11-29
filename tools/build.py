@@ -400,6 +400,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/mapview.py"],
         "the fairy's map view, the papers' and Ichrius' key's, the game's own over menu1",
         ["first frames", "runs", "no menu1"]))
+    steps.append((["tools/cardq.py"],
+        "the card's question, the game's own card_format_question over menu1",
+        ["frames caught", "no menu1"]))
     steps.append((["tools/modelbank.py", "--check"],
         "the resident model bank, against a RAM snapshot",
         ["model pointers"]))

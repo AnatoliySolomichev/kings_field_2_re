@@ -816,6 +816,40 @@ def make_load_failed(rng, cpu):
     return [BOX_BUFFER, rng.choice((1, 1, 2, 2, 0, 3, 0xFFFFFFFF, rng.randrange(1 << 32)))]
 
 
+# --- the card's state ------------------------------------------------------
+
+CARD_EVENTS = mipsrun.GP + 0x194     # sub_80027f2c's four OpenEvent(SwCARD, ...) handles
+TEST_EVENT, CARD_INFO = 0x800795B0, 0x80061BE4
+FILE_OPEN, FILE_CLOSE, ERASE = 0x800795E0, 0x80079320, 0x80079350
+
+
+def make_card_state(rng, cpu):
+    """card_state with the BIOS stood in: the four handles at random, the
+    event that comes -- the end of the I/O, the time out, a new card, an error
+    -- after the four tests that clear them, and what FileOpen hands back: a
+    descriptor, -1, or another word. The event and the descriptor go to the
+    self-test as the case's `extra`."""
+    ev = rng.choice((0, 0, 1, 2, 2, 3))
+    fd = rng.choice((-1, -1, 0, 1, 3, 15, -2, 0x7FFFFFFF, rng.randrange(1 << 32)))
+    handles = rng.sample(range(0xF1000000, 0xF1001000), 4)
+    for k, h in enumerate(handles):
+        put(cpu, CARD_EVENTS + 4 * k, 4, h)
+    seen = {"tests": 0}
+
+    def test_event(c):
+        seen["tests"] += 1
+        if seen["tests"] <= 4:                       # sub_80028d0c's clearing
+            return 0
+        return 1 if (c.r[4] & 0xFFFFFFFF) == handles[ev] else 0
+    cpu.hooks[TEST_EVENT] = test_event
+    cpu.hooks[CARD_INFO] = lambda c: 1
+    cpu.hooks[FILE_OPEN] = lambda c: fd & 0xFFFFFFFF
+    cpu.hooks[FILE_CLOSE] = lambda c: 1
+    cpu.hooks[ERASE] = lambda c: 1
+    cpu.extra = {"event": ev, "fd": fd & 0xFFFFFFFF}
+    return []
+
+
 # --- the loader ------------------------------------------------------------
 
 LEVEL = 0x8018FAD9               # the level in hand: the case's, the loader reads none of it
@@ -966,6 +1000,8 @@ SPECS = {s.name: s for s in (
     Spec("level_state_write", 0x8005EFD4, "static", "levelstate.gd store", make_level_state_write,
          per=12),
     Spec("save_serialise", 0x8005F7BC, "static", "card.gd serialise", make_serialise, per=4),
+    Spec("card_state", 0x800280D4, "static", "card.gd answer", make_card_state, per=10,
+         ret=True),
     *(Spec(n, a, "static", "menu.gd card_box",
            make_load_failed if n == "sub_80020e6c" else make_card_box,
            context=_box_buffer, per=4 if n == "sub_80020e6c" else 1)

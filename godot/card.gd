@@ -260,28 +260,77 @@ static func used_bytes(c: PackedByteArray) -> int:
 # starts a blank one.
 # @port helper -- the card full or not, for menu_save's "new" row
 static func room() -> bool:
+	return used_bytes(card_image()) <= FULL
+
+
+# The card in the console's first slot, as the port has it: its own card file
+# once it has one, else the emulator's first card, else a new card -- which
+# comes formatted, as blank() lays it.
+# @port engine -- the card in the slot: the port's card file, the emulator's, or a new one
+static func card_image() -> PackedByteArray:
 	var paths := card_paths()
 	if paths.is_empty() or not FileAccess.file_exists(str(paths[0])):
-		return true
-	return used_bytes(FileAccess.get_file_as_bytes(str(paths[0]))) <= FULL
+		return blank()
+	return FileAccess.get_file_as_bytes(str(paths[0]))
+
+
+# @port helper -- "MC" in the first frame of a card of the right size: what the BIOS takes for formatted
+static func formatted(c: PackedByteArray) -> bool:
+	return c.size() == CARD_SIZE and c[0] == 0x4D and c[1] == 0x43
+
+
+# card_state: the card's state, which the save (save_to_slot, and
+# menu_save while it waits) and the title (read_overlay_arg2) ask. The four
+# card events cleared (sub_80028d0c), _card_info(0), and which of them comes
+# first (sub_80028c98) -- in the order sub_80027f2c opened them, by their
+# specs: 4 the end of the I/O, the card there (0); 0x100 the time out, no
+# card (1); 0x2000 a new card (2); 0x8000 an error (3). On 0 and 2 a file is
+# made and taken away again -- bu00:BASLUS-00255TEMP, FileOpen with FCREAT,
+# FileClose, erase -- and the answer is 2 when it could not be made, else 0;
+# 1 and 3 are answered as they came. So 0 is a card that takes a file, 2 a
+# new one that does not -- unformatted -- and the save offers it the format.
+# @orig game:0x800280d4 card_state  status:verified 210/210 -- the answer for every event and descriptor, against the game's own with the BIOS stood in (tools/against.py; the self-test's against the game:)
+static func answer(event: int, fd: int) -> int:
+	if event != 0 and event != 2:
+		return event
+	return 2 if (fd & 0xFFFFFFFF) == 0xFFFFFFFF else 0
+
+
+# card_state over the port's card: _card_info's event is the end of the
+# I/O -- the port's card is never out of the slot, never broken, never newly
+# put in -- and the file is made when the card is formatted. Whether the
+# BIOS makes it on a formatted card with no block free is not known (a
+# session settles it, PLAYTEST B18); the port says it does, which asks no
+# question that would format a full card.
+# @port engine -- the BIOS's _card_info and FileOpen(FCREAT) over the port's card file
+static func check() -> int:
+	return answer(0, 3 if formatted(card_image()) else -1)
+
+
+# card_format: the card formatted -- the BIOS's format of bu00: -- 0 when it
+# was, 1 when not. The port's card made blank and written as its own card
+# file; the emulator's it never writes.
+# @orig game:0x800285dc card_format  status:transcribed -- the answer; the BIOS's format is blank() written to port_card
+static func format() -> int:
+	var out := FileAccess.open(port_card, FileAccess.WRITE)
+	if out == null:
+		return 1
+	out.store_buffer(blank())
+	out.close()
+	return 0
 
 
 # save_write_slot on the port's own card: the card read -- or, the first
-# time, the emulator's first card copied, or a blank one -- the file put on
+# time, the emulator's first card copied, or a new one (card_image) -- the file put on
 # it, the card written to port_card and the file read back, its sum held to
 # the one written; three more tries if it is not. 0, 1 or 2 as the game's;
 # `wrote` the slot it wrote. gp+0xac, the slot written, which nothing reads,
 # is not kept.
 # @orig game:0x80028aa0 save_write_slot+0x350  status:transcribed -- the write, the read back and its sum, three more tries; the BIOS's open, write and read are the port's card file (port_card)
 static func write_slot(slot: int, f: Dictionary) -> int:
-	var c: PackedByteArray
-	if FileAccess.file_exists(port_card):
-		c = FileAccess.get_file_as_bytes(port_card)
-	else:
-		var e := emulator_cards()
-		c = FileAccess.get_file_as_bytes(str(e[0])) if not e.is_empty() and FileAccess.file_exists(str(e[0])) else PackedByteArray()
-	if c.size() != CARD_SIZE or c[0] != 0x4D or c[1] != 0x43:
-		c = blank()
+	var c := card_image()
+	if not formatted(c):
+		return 1                      # the BIOS writes no file on a card unformatted
 	for _try in TRIES:
 		var r := write_card(c.duplicate(), slot, f)
 		if int(r[0]) == 2:

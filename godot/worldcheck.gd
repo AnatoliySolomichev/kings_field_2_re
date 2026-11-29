@@ -37,6 +37,7 @@ func _process(_dt: float) -> bool:
 	ok = _trapped_chest() and ok
 	ok = _map() and ok
 	ok = _save_point() and ok
+	ok = _save_unformatted() and ok
 	if not ok:
 		quit(1)
 	return ok
@@ -104,6 +105,65 @@ func _save_point() -> bool:
 		KFCard.wrote, valid, str(at), str(here), went_on])
 	return opened == "save_probe" and walk_on == k + 1 and rows == 1 and new_row \
 		and asked == "saving" and closed == "" and KFCard.wrote == 1 and valid and at == here and went_on
+
+
+# The save point on a card that takes no file -- a card file that is not a
+# card, which the BIOS takes for unformatted: "yes" on the save has
+# card_state answer 2 and card_format_question ask; its "no" puts up
+# sub_80020b7c's box, which a button takes down with the screen; then again,
+# UP to "yes" and the confirm: the card formatted (card_format), the
+# "saving" box, the write -- and the card a card, slot 1 on it, believed.
+# @port check -- USE on the save point with the card unformatted, both answers to the question
+func _save_unformatted() -> bool:
+	var loot = world.get_node_or_null("Loot")
+	var menu = world.get_node_or_null("UI/Menu")
+	var pl = world.get_node_or_null("Player")
+	if loot == null or menu == null or pl == null:
+		print("the save point, unformatted: no Loot, menu or player")
+		return false
+	var k := -1
+	for s in loot.slots:
+		if loot.rows.has(s) and int(loot.rows[s]["cls"]) == 0x0E:
+			k = int(s)
+			break
+	var keep: String = KFCard.port_card
+	KFCard.port_card = "user://worldcheck_card2.mcd"
+	var junk := PackedByteArray()
+	junk.resize(KFCard.CARD_SIZE)
+	var out := FileAccess.open(KFCard.port_card, FileAccess.WRITE)
+	out.store_buffer(junk)
+	out.close()
+	var p: Vector3i = loot.rows[k]["pos"]
+	var confirm := int(KFPad.menu_buttons[0])
+	var seen := []
+	for answer in ["no", "yes"]:
+		pl.flying = false
+		pl.gx = p.x
+		pl.gy = p.y
+		pl.gz = p.z - 0x300
+		pl.facing = pl.coll.vec_angle(p.x - pl.gx, p.z - pl.gz) & 0xFFF
+		loot._interact(0)
+		menu._step(0)                            # the box, then the list
+		menu._step(confirm)                      # the row chosen
+		menu._step(confirm)                      # "yes"
+		var asked: String = "%s %d" % [str(menu.state), int(menu.format_sel)]
+		if answer == "yes":
+			menu._step(KFPad.UP)                 # round to "yes"
+		menu._step(confirm)
+		var then: String = str(menu.state) + (" " + str(menu.save_box) if menu.state == "save_box" else "")
+		menu._step(0x40 if answer == "no" else 0)   # a button takes the box down; the write
+		seen.append([asked, then, "closed" if str(menu.state) == "" else str(menu.state)])
+		loot._process(0.0)
+	var card := FileAccess.get_file_as_bytes(KFCard.port_card)
+	var f: PackedByteArray = KFCard.files(card).get(KFCard.NAME + "1", PackedByteArray())
+	var valid := KFCard.valid(f)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(KFCard.port_card))
+	KFCard.port_card = keep
+	print("the save point, unformatted: \"no\" -- %s, then %s, %s; \"yes\" -- %s, then %s, %s; the card formatted %s, slot 1 believed %s" % [
+		seen[0][0], seen[0][1], seen[0][2], seen[1][0], seen[1][1], seen[1][2],
+		KFCard.formatted(card), valid])
+	return seen[0] == ["format 1", "save_box unformatted", "closed"] \
+		and seen[1] == ["format 1", "saving", "closed"] and KFCard.formatted(card) and valid
 
 
 # The map: one frame of the player's (player.gd _tick -- the scene comes up

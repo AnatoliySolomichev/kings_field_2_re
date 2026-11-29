@@ -1369,6 +1369,16 @@ words -- what it answers, how many words it took and the sounds -- 200 of
 fails 20 frames, UP that reaches level 8's place 34 runs, LEFT from 9 to 8
 27.
 
+**`cardq.py`** -- the card's question, `card_format_question`
+(`0x80020560`), as the game's own draws and answers it over menu1, the pad
+stood in for: 40 frames, each the first after a few words that turn
+between "yes" and "no", with the pulses it was drawn with and the boxes'
+byte at random; and 100 runs on scripted words, the answer, the words it
+took and the sounds. `--export` writes `cardq.json`; the self-test's `the
+card's question:` holds `menu.gd format_page` and `format_press` to them,
+40 of 40 and 100 of 100. Put back, the confirm button one to the right
+fails every frame, DOWN with no sound 34 runs.
+
 **`ui.py`** -- the menus' drawing in Python, routine for routine: labels and
 numbers in the 7-wide font, the plates and the frames out of the pieces at
 `0x8007e588`, `ui_panel`'s lists, the button legend. It draws the "use item"
@@ -2132,7 +2142,7 @@ What it is careful about, each because the obvious version is wrong:
   return -- `j .L6` with `move $v0, $zero` in its slot, a `move $v0, $v1`
   past a loop -- was folded and lost, and `return $v0;` read as whatever
   `$v0` was last written out: `save_load_slot` seemed to answer
-  `save_restore`'s value where it answers 0, 1 or 2, `sub_800280d4` a BIOS
+  `save_restore`'s value where it answers 0, 1 or 2, `card_state` a BIOS
   call's where it answers the card's state, and `kind_behaviour_with_op`
   lost its 0. An argument set in a branch's delay slot printed as `?` with
   nothing anywhere saying what it was. `--check` compares the live

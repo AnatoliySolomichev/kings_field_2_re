@@ -53,12 +53,20 @@ finish, none of them blocking:
   holds level_state_write's pointers when its three callers call it is not read;
   the port's are where they are in the check's run. The save point opens the
   save screen now (object_interact's class `0x0e`, `menu.gd` `open_save`,
-  `sub_800203c8`): its box, the list with "new", "yes", the write and its two
+  `save_to_slot`): its box, the list with "new", "yes", the write and its two
   answers' boxes. Not made: the music's pause around the screen. The
   card's ten boxes are each builder's own lines (`menu.gd card_box`, held
-  byte for byte to the game's own); the card's checks that choose among
-  them (`sub_800280d4`) and the format (`sub_80020560`, `sub_800285dc`) are
-  not made yet. What the port keeps of a save without reading it
+  byte for byte to the game's own); the card's state that chooses among
+  them (`card_state`, `KFCard.check`) and the format (`card_format_question`,
+  `card_format`) are in, held to the game's own. Open: whether the BIOS
+  makes `card_state`'s file on a formatted card with no block free -- if
+  not, a full card is asked to be formatted (PLAYTEST.md B18); the port says
+  it does. The title's own checks and boxes (`read_overlay_arg2`) and its
+  list as the game draws it (`sub_8001fc5c`, mode 8 under page 3's line 6)
+  are not in: `loadscreen.gd` lists the saves its own way, and a load that
+  fails there goes on as a loaded game in the game (`sub_8001fc5c` answers
+  the slot all the same; `game_main` then runs `save_loaded_fixup` over the
+  state as it came up) where the port stays on the list. What the port keeps of a save without reading it
   (`KFCard.kept`, six fields) goes back out as it came. `save_loaded_fixup`'s
   bonus timers are read and not used. `seq_state` is
   kept in the game's layout now (`godot/seq.gd`: `build_seq_index`,

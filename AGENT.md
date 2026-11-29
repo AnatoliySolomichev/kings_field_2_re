@@ -312,11 +312,11 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 72.6% (game
-                                                       73.5%, open 56.7%, end
+how much of the game the port has (portmap progress)   the logic 73.2% (game
+                                                       74.0%, open 56.7%, end
                                                        38.7%); the engine 72.1% of
                                                        11 765 instructions; all as
-                                                       first counted 62.1%
+                                                       first counted 62.6%
 the port against the game, function by function        1224 of 1224 placed: 633
                                                        reproduce the game, 591 the
                                                        port's own; 714 markers and
@@ -338,7 +338,9 @@ the running world: level 0's scene played headless     347 of 347 objects in the
                                                        point, its screen, "yes",
                                                        and the save on a blank
                                                        card, believed, the place
-                                                       in it the player's
+                                                       in it the player's; on a
+                                                       card unformatted, the
+                                                       question both ways
 the lighting table, against every snapshot             89 856 of 89 856 bytes
 the panel's sprite table, against every snapshot       520 of 520 fields
 the compass's records, against every snapshot          105 of 105 fields
@@ -560,7 +562,7 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   6711 of 6711 cases:
+the port against the game's own code, byte for byte   6921 of 6921 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard over
@@ -576,7 +578,9 @@ the port against the game's own code, byte for byte   6711 of 6711 cases:
                                                        seq_lookup); the allocator,
                                                        level_state_write and
                                                        save_serialise; the card's
-                                                       ten boxes
+                                                       ten boxes and card_state
+the card's question, against the game's own           40 of 40 frames, 100 of
+card_format_question over menu1 (tools/cardq.py)      100 runs
 the fairy's map view, the papers' and Ichrius' key's   100 of 100 frames,
 choice, against the game's own over menu1              primitive for primitive;
 (tools/mapview.py)                                     the key's 200 of 200 runs

@@ -884,6 +884,9 @@ func _init() -> void:
 	if not _map_view():
 		quit(1)
 		return
+	if not _card_question():
+		quit(1)
+		return
 	if not _equip():
 		quit(1)
 		return
@@ -1500,6 +1503,9 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 			return m))
 		return 0
 	match name:
+		"card_state":
+			# the event and the descriptor the BIOS was stood in with
+			return KFCard.answer(int(c["extra"]["event"]), int(c["extra"]["fd"]))
 		"sub_8001939c":
 			var got := [0]
 			outmem.merge(_written(HEAP_WINDOW, 0x1000, inp, c, func(m: PackedByteArray) -> PackedByteArray:
@@ -5732,6 +5738,75 @@ func _map_view() -> bool:
 					str(r["heard"])]
 	print("the map view: %d of %d runs of Ichrius' key's choice on scripted pads as the game's own answers them, the sounds among them" % [
 		runs - runs_bad, runs])
+	if first != "":
+		print("  first difference: " + first)
+	return bad == 0 and runs_bad == 0
+
+
+# The card's question, menu.gd against the game's own card_format_question over menu1
+# (tools/cardq.py): each frame after a few words that turn between the
+# answers -- format_press over them, then format_page -- primitive for
+# primitive, and each run on scripted words: the answer, how many words it
+# took and the sounds.
+func _card_question() -> bool:
+	if not FileAccess.file_exists("res://cardq.json"):
+		print("the card's question: no cases (tools/cardq.py --export)")
+		return true
+	if not KFMenu.load_data():
+		print("the card's question: ui.json does not read")
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://cardq.json"))
+	var n := 0
+	var bad := 0
+	var first := ""
+	for c in d["cases"]:
+		n += 1
+		var sel := 1
+		for w in c["words"]:
+			sel = int(KFMenu.format_press(sel, int(w), 0, 0)[0])
+		KFMenu.heard.clear()
+		var lk := {"box": 0x78, "text": 0x80, "shadow": 0x30, "pulse": int(c["pulse"]),
+			"confirm": int(c["confirm"]), "cancel": int(c["cancel"]), "semi": int(c["semi"]),
+			"bright": 0x80, "pulse2": int(c["pulse2"])}
+		var o := {}
+		KFMenu.format_page(o, lk, sel)
+		var drawn := []
+		for e in KFMenu.order(o):
+			drawn.append([e[0], e[1]])
+		var got := JSON.stringify(_norm(drawn))
+		var want := JSON.stringify(_norm(c["prims"]))
+		if got != want:
+			bad += 1
+			if first == "":
+				var i := 0
+				while i < mini(got.length(), want.length()) and got[i] == want[i]:
+					i += 1
+				first = "words %s: the frame, from character %d: godot %s ... the game %s ..." % [
+					str(c["words"]), i, got.substr(maxi(i - 80, 0), 200), want.substr(maxi(i - 80, 0), 200)]
+	var runs := 0
+	var runs_bad := 0
+	for r in d["runs"]:
+		runs += 1
+		KFMenu.heard.clear()
+		var sel := 1
+		var a = null
+		var used := 0
+		for w in r["words"]:
+			used += 1
+			var f := KFMenu.format_press(sel, int(w), int(r["confirm"]), int(r["cancel"]))
+			sel = int(f[0])
+			a = f[1]
+			if a != null:
+				break
+		var heard := str(KFMenu.heard)
+		KFMenu.heard.clear()
+		if a == null or int(a) != int(r["answer"]) or used != int(r["used"]) or heard != str(_ints(r["heard"])):
+			runs_bad += 1
+			if first == "":
+				first = "run on words %s: godot answered %s after %d, heard %s; the game %d after %d, %s" % [
+					str(r["words"]), str(a), used, heard, int(r["answer"]), int(r["used"]), str(r["heard"])]
+	print("the card's question: %d of %d frames of card_format_question as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it answers them, the words it takes and the sounds" % [
+		n - bad, n, runs - runs_bad, runs])
 	if first != "":
 		print("  first difference: " + first)
 	return bad == 0 and runs_bad == 0

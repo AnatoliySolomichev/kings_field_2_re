@@ -3533,5 +3533,40 @@
   "name": "sound_chunks",
   "kind": "data",
   "evidence": "11 records of 8 bytes, the chip's regions vab_load hands out: +0 the buffer the bank is read into, +4 0 free, 1 wanted, 2 let go, 3 on its way (vab_load; res_upload_spu makes it 1 with the last piece). 0 and 1 the spells' regions, 2..5 the creatures' (the chip from 0x52000 by 0x9c00), 6 and 7 the level models' (0x4a800 by 0x3c00), 8, 9, 10 slots 2, 1, 0"
+ },
+ "0x80027f2c": {
+  "name": "card_events_open",
+  "kind": "code",
+  "evidence": "game_main's, once: OpenEvent(SwCARD 0xf4000001, spec, EvMdNOINTR 0x2000) four times -- specs 4 (the end of the I/O), 0x100 (time out), 0x2000 (new device), 0x8000 (error) -- the handles into gp+0x194, +0x198, +0x19c, +0x1a0, and EnableEvent on each"
+ },
+ "0x80028c98": {
+  "name": "card_event_wait",
+  "kind": "code",
+  "evidence": "TestEvent on gp+0x194, +0x198, +0x19c, +0x1a0 in turn until one fires; answers 0, 1, 2, 3 for the one -- the card done, no card (time out), a new card, an error (card_events_open's order)"
+ },
+ "0x80028d0c": {
+  "name": "card_events_clear",
+  "kind": "code",
+  "evidence": "TestEvent once on each of the four card events, the answers dropped: what fired before is cleared"
+ },
+ "0x800280d4": {
+  "name": "card_state",
+  "kind": "code",
+  "evidence": "card_events_clear, _card_info(0) (A0:0xab), card_event_wait; on 0 or 2 FileOpen('bu00:BASLUS-00255TEMP', FCREAT 0x200), FileClose and erase, and 2 if the open gave -1, else 0; 1 and 3 as they came. Its callers' boxes say what each is: 1 'memory card is not inserted into the slot' (sub_8002098c), 2 the format question (card_format_question), 3 'cannot save / check memory card' (sub_80020a84). tools/against.py holds godot/card.gd answer to it over every event and descriptor"
+ },
+ "0x800285dc": {
+  "name": "card_format",
+  "kind": "code",
+  "evidence": "B0:0x41, the format of 'bu00:' (0x80011758); answers 0 when the BIOS says 1 (done), else 1. Its one caller, save_to_slot, does not look at the answer"
+ },
+ "0x80020560": {
+  "name": "card_format_question",
+  "kind": "code",
+  "evidence": "'memory card is not / formatted yet. do you / want to format it?' (0x8007f590, f500, f518 at y 0x7a, 0x89, 0x98) over the answers yes/no (sub_80025b24) and the system page's line 5, in the frame (0x32, 0x68, 0xdc, 0x51) with select and return; sub_800221e8 over the two, opening on no; answers 0 for yes, -1 for no or the cancel. tools/cardq.py runs it over menu1"
+ },
+ "0x800203c8": {
+  "name": "save_to_slot",
+  "kind": "code",
+  "evidence": "(slot) menu_save's 'yes': card_state -- 0 the save; 1 sub_8002098c's box; 2 card_format_question, whose 0 runs card_format and the save, whose -1 puts up sub_80020b7c's box; else sub_80020a84's -- then the save: sub_80020d6c's 'saving' box, save_write_slot, and its 1 sub_80020a84's box, its 2 sub_80020c74's; each box until a button (sub_80027a70)"
  }
 }

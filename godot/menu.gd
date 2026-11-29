@@ -98,9 +98,10 @@ var display := {}                   # OPTION 2's five values and row while it is
 var sound := {}                     # OPTION 1's three sliders and row while it is up
 var quit_sel := 1                   # QUIT GAME's answer lit
 var wait_left := 0                  # menu_system's "please wait": the boxes still to show
-var save_slot := 0                  # menu_save's row's slot, handed to sub_800203c8
-var save_box := ""                  # the answer sub_800203c8 shows: "failed" or "full"
+var save_slot := 0                  # menu_save's row's slot, handed to save_to_slot
+var save_box := ""                  # the answer save_to_slot shows: CARD_BOXES' "no_card", "failed", "unformatted" or "full"
 var load_slot := 0                  # menu_load's row's slot, handed to save_load_slot
+var format_sel := 1                 # card_format_question's answer lit: 0 "yes", 1 "no"
 var load_answer := 0                # save_load_slot's answer, which sub_80020e6c's box says
 var saves := {}                     # LOAD's list while it is up
 var shop := -1                      # the shop a conversation has opened, or -1
@@ -1497,6 +1498,65 @@ static func quit_press(sel: int, press: int, confirm: int, cancel: int) -> Array
 	return [sel, null]
 
 
+# sub_800221e8 (sel, last, &chosen, &moved, &cancelled), one pad word: UP
+# goes up round to `last`, DOWN down round to 0, each with ui_sound(0xc) and
+# the pulse put back (gp+0x54); the confirm sounds 0xd and chooses `sel`, the
+# cancel sounds 0xe and cancels -- the first of them the word has, in that
+# order. [sel, the row chosen or -1, cancelled].
+# @orig game:0x800221e8 sub_800221e8  status:verified 100/100 -- through format_press, tools/cardq.py's runs as the game's own runs them, the sounds among them
+static func choice_press(sel: int, last: int, press: int, confirm: int, cancel: int) -> Array:
+	if press & UP:
+		hear(0xC)
+		return [last if sel == 0 else sel - 1, -1, false]
+	if press & DOWN:
+		hear(0xC)
+		return [0 if sel == last else sel + 1, -1, false]
+	if press & confirm:
+		hear(0xD)
+		return [sel, sel, false]
+	if press & cancel:
+		hear(0xE)
+		return [sel, -1, true]
+	return [sel, -1, false]
+
+
+# card_format_question's loop, one pad word: sub_800221e8 over its two answers --
+# "yes" 0 answers 0, "no" 1 answers -1, and the cancel -1. [sel, the answer
+# or null]; it opens on "no".
+# @orig game:0x80020560 card_format_question  status:verified 40/40, 100/100 -- its frames (format_page) and its runs on scripted pads, the answer, the words it takes and the sounds, as the game's own (tools/cardq.py; the self-test's the card's question:)
+static func format_press(sel: int, press: int, confirm: int, cancel: int) -> Array:
+	var c := choice_press(sel, 1, press, confirm, cancel)
+	if bool(c[2]) or int(c[1]) == 1:
+		return [int(c[0]), -1]
+	if int(c[1]) == 0:
+		return [int(c[0]), 0]
+	return [int(c[0]), null]
+
+
+# card_format_question's three lines: x 0x4c, its y, the glyphs of the address --
+# "memory card is not / formatted yet. do you / want to format it?"
+const FORMAT_LINES := [[0x7A, 0x8007F590], [0x89, 0x8007F500], [0x98, 0x8007F518]]
+
+
+# One frame of card_format_question: the two answers (sub_80025b24, "yes" and "no" as
+# ui_prompt's kind 6 has them), the system page's line 5 on its plate, the
+# three lines, the frame (0x32, 0x68, 0xdc, 0x51), and the legend -- the
+# confirm button and "select" at 0x5f, the cancel and "return" at 0xa0.
+# @orig game:0x80020810 card_format_question+0x2b0  status:verified 40/40 -- its frames, primitive for primitive, as the game's own draws them (tools/cardq.py)
+static func format_page(o: Dictionary, lk: Dictionary, sel: int) -> void:
+	var one: Array = rec("0x8007e778")
+	var two: Array = rec("0x8007e794")
+	answers(o, lk, [int(one[0]), int(one[1]), YES_WORD], [int(two[0]), int(two[1]), NO_WORD], sel)
+	var lines := []
+	for l in FORMAT_LINES:
+		lines.append([CARD_X, int(l[0]), data["card_texts"]["0x%x" % int(l[1])]])
+	message_box(o, lk, 5, lines, 0x32, 0x68, 0xDC, 0x51, 0)
+	button(o, lk, 0x5F, 0xD6, int(lk["confirm"]))
+	small_text(o, lk, 0x69, 0xD6, data["words"]["select"])
+	button(o, lk, 0xA0, 0xD6, int(lk["cancel"]))
+	small_text(o, lk, 0xAA, 0xD6, data["words"]["return"])
+
+
 # sub_800252f4: a page of the menu's lines on their plates, the chosen one lit,
 # and the two-button legend. Page 0 is the menu itself, with no title.
 # The legend by the fourth argument (0x800253c4): 0 the confirm button at
@@ -1898,12 +1958,31 @@ func _load(slot: int) -> void:
 	get_tree().change_scene_to_file(scene)
 
 
-# sub_800203c8 (slot), "yes" in menu_save's prompt: the card checked -- the
-# port's is a file, always there and formatted, so none of the boxes for no
-# card or an unformatted one, nor the format -- the "saving" box up, and
-# save_write_slot over the port's state gathered: 0 ends it, 1 puts up the
-# "failed" box and 2 the "full" one, each until a button.
-# @orig game:0x800203c8 sub_800203c8  status:partial -- the "saving" box, the write, its two answers' boxes and the button that ends them; not the card's checks and their boxes (no card, not formatted) or the format (sub_80020560, sub_800285dc), which the port's card file never needs
+# save_to_slot (slot), "yes" in menu_save's prompt: the card checked
+# (card_state, KFCard.check) -- 0 goes on to the write; 1, no card, puts
+# up sub_8002098c's box; 2, a card that takes no file, asks card_format_question's
+# question, whose "yes" formats it (card_format, its answer not looked at)
+# and goes on to the write, and whose "no" puts up sub_80020b7c's box; any
+# other answer puts up sub_80020a84's. Each box stays until a button.
+# @orig game:0x800203c8 save_to_slot  status:transcribed -- the card's answer and the way each goes, the question, the format, the "saving" box, the write, its answers' boxes and the button that ends them
+func _save_check(slot: int) -> void:
+	save_slot = slot
+	var card := KFCard.check()
+	KFInfo.note("menu: the card answers %d" % card)
+	if card == 0:
+		state = "saving"
+	elif card == 2:
+		format_sel = 1                  # card_format_question's $s1: the question opens on "no"
+		state = "format"
+	else:
+		save_box = "no_card" if card == 1 else "failed"
+		state = "save_box"
+
+
+# The write under the "saving" box (save_to_slot's .L5): save_write_slot
+# over the port's state gathered -- 0 ends it, 1 puts up the "failed" box
+# and 2 the "full" one, each until a button.
+# @orig game:0x800204c0 save_to_slot+0xf8  status:transcribed -- save_write_slot and its answers' boxes
 func _save(slot: int) -> void:
 	var r := KFCard.write_slot(slot, KFCard.gathered(player))
 	KFInfo.note("menu: saved into slot %d as %d: %d" % [slot, KFCard.wrote, r])
@@ -1960,7 +2039,7 @@ static func card_box(which: String, answer := 0) -> Array:
 
 
 # sub_80020fe8 (lines, n, x, y, w, h, legend): sub_8001eb3c's box with the
-# system page's line 5 its title, always -- menu_save's and sub_800203c8's.
+# system page's line 5 its title, always -- menu_save's and save_to_slot's.
 # @orig game:0x80020fe8 sub_80020fe8  status:transcribed -- message_box with page 3's line 5 for its title, which sub_8001eb3c reads by its argument
 func save_message(o: Dictionary, lines: Array, x: int, y: int, w: int, h: int, legend: int) -> void:
 	message_box(o, look, 5, lines, x, y, w, h, legend)
@@ -2016,10 +2095,10 @@ func open_inn(n: int) -> void:
 # menu_save (0x8002008c), which the save point opens: the card looked at
 # under its box (sub_8002090c's), its saves listed with the "new" row
 # (save_list), ui_sound(0xc), then the list's loop -- a row chosen asks
-# ui_prompt(s, 7, 9), and "yes" runs sub_800203c8 for its slot; the cancel
+# ui_prompt(s, 7, 9), and "yes" runs save_to_slot for its slot; the cancel
 # ends it. The music's pause around it (cue_sound, 0x80067acc) and the
 # menu's own setting aside (0x80027198, 0x80027310) are not here.
-# @orig game:0x8002008c menu_save  status:partial -- the box, the list, the choice, the prompt and the save; not the music's pause, or the card's own checks (sub_80028034, sub_800280d4), which the port's card file needs none of
+# @orig game:0x8002008c menu_save  status:partial -- the box, the card's wait (card_state while it answers otherwise, at once for the port's card), the list, the choice, the prompt and the save; not the music's pause
 func open_save() -> void:
 	KFGame.modal = true
 	state = "save_probe"
@@ -2356,8 +2435,10 @@ func _step(press: int) -> void:
 			if press != 0:
 				state = "system"
 		"save_probe":
-			# menu_save: the card looked at under its box, then its list and
-			# ui_sound(0xc) (0x80020258)
+			# menu_save: the card looked at under its box -- sub_80028034, and
+			# card_state up to ten times while it answers otherwise than 0
+			# (0x80020130..0x80020148), which the port's card file answers
+			# alike each time -- then its list and ui_sound(0xc) (0x80020258)
 			saves = save_list(KFCard.saves(), KFCard.room())
 			hear(0xC)
 			state = "save"
@@ -2379,14 +2460,27 @@ func _step(press: int) -> void:
 			prompt_sel = int(q[0])
 			if q[1] != null:
 				if int(q[1]) == 0:
-					save_slot = int(saves["ids"][int(saves["sel"])])
-					state = "saving"
+					_save_check(int(saves["ids"][int(saves["sel"])]))
 				else:
 					state = "save"
+		"format":
+			# card_format_question's question: its "yes" formats the card and goes on
+			# to the write (0x80020488), its "no" puts up sub_80020b7c's box
+			var f := format_press(format_sel, press, confirm, cancel)
+			if int(f[0]) != format_sel:
+				moved = true
+			format_sel = int(f[0])
+			if f[1] != null:
+				if int(f[1]) == 0:
+					KFInfo.note("menu: the card formatted: %d" % KFCard.format())
+					state = "saving"
+				else:
+					save_box = "unformatted"
+					state = "save_box"
 		"saving":
 			_save(save_slot)
 		"save_box":
-			# sub_800203c8's answer up until a button (0x80027a70)
+			# save_to_slot's answer up until a button (0x80027a70)
 			if press != 0:
 				_close()
 		"shop":
@@ -2776,12 +2870,14 @@ func _build() -> void:
 			answers(ot, look, [int(one[0]), int(one[1]), YES_WORD], [int(two[0]), int(two[1]), NO_WORD],
 				prompt_sel)
 		"saving":
-			save_message(ot, card_box("saving"), 0x46, 0x57, 0xB2, 0x42, 0)       # sub_800203c8, 0x800204b8
+			save_message(ot, card_box("saving"), 0x46, 0x57, 0xB2, 0x42, 0)       # save_to_slot, 0x800204b8
+		"format":
+			format_page(ot, look, format_sel)
 		"save_box":
 			if save_box == "full":
 				save_message(ot, card_box("full"), 0x3C, 0x57, 0xC6, 0x42, 1)    # 0x80020524 after sub_80020c74
 			else:
-				save_message(ot, card_box("failed"), 0x46, 0x57, 0xB2, 0x42, 1)
+				save_message(ot, card_box(save_box), 0x46, 0x57, 0xB2, 0x42, 1)
 		"storage_list":
 			if int(stash["mode"]) == 1:
 				panel(ot, look, stash, 7 | 0x8000)
