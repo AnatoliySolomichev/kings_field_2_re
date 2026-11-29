@@ -106,6 +106,8 @@ var title := false                  # the title's screen (read_overlay_arg2), wi
 var title_arg2 := 0                 # what the title menu chose: 0 NEW, 1 CONTINUE (overlay_arg2)
 var title_box := ""                 # the title's box: "required" or "vacant"
 var on_title := Callable()          # handed read_overlay_arg2's answer and what save_load_slot read
+var sage := {}                       # sage_choose's list
+var sage_answer := -1                # its page, or -1
 var load_answer := 0                # save_load_slot's answer, which sub_80020e6c's box says
 var saves := {}                     # LOAD's list while it is up
 var shop := -1                      # the shop a conversation has opened, or -1
@@ -2041,6 +2043,70 @@ func _title_answer(slot: int, f: Dictionary) -> void:
 		on_title.call(slot, f)
 
 
+# sage_rows (0x8001b150) over inventory_a 0..0x95 -- the things carried whose
+# byte in the guide's table (0x80081780) is 5: each its name, its count and
+# its number -- under ui_menu_label(8, 0): page 8's line 0 its title, x 0x1b,
+# y 0x93, three rows of 24-letter names, the selection 0, the quantity 1.
+# @orig game:0x8001b150 sage_rows  status:verified 40/40, 80/80 -- through sage_choose's frames and runs as the game's own (tools/sage.py; the self-test's the sage:)
+# @orig game:0x80021ad8 sage_choose+0x2c  status:verified 40/40 -- sage_rows over the pack and ui_menu_label(8, 0), the count, the names and the counts into the list
+static func sage_list(inv: PackedByteArray, req: PackedByteArray) -> Dictionary:
+	var names := []
+	var counts := []
+	var ids := []
+	for i in range(0, 0x96):
+		if int(inv[i]) != 0 and int(req[i]) == 5:
+			names.append(data["names"][i])
+			counts.append(int(inv[i]))
+			ids.append(i)
+	return {"tx": 0x1F, "ty": 0x20, "title": data["labels"][8][0][2], "x": 0x1B, "y": 0x93,
+		"rows": 3, "length": 0x18, "count": ids.size(), "names": names, "counts": counts,
+		"ids": ids, "sel": 0, "first": 0, "sel_row": 0, "qty": 1}   # ui_menu_label's gp+0x48 1
+
+
+# One pad word of sage_choose's loop: ui_menu_chrome on the list -- its
+# second argument the list's numbers, neither of the two kinds that move a
+# quantity -- and ui_sound(0xd) on a row chosen; the cancel, or any button
+# on an empty list, answers -1. The thing chosen, -1, or null to go on.
+# @orig game:0x80021ba8 sage_choose+0xfc  status:verified 80/80 -- the loop: the chrome, the sound, the answer, as the game's own runs it on scripted pads (tools/sage.py)
+static func sage_press(s: Dictionary, press: int, confirm: int, cancel: int):
+	var c := chrome_pad(s, press, 3, confirm, cancel)
+	if int(c[1]) == -1:
+		return -1
+	if int(c[0]) == 1:
+		hear(0xD)                       # 0x80021c20
+		return int(s["ids"][int(s["sel"])])
+	return null
+
+
+# sage_choose's end for the thing chosen: its byte in the guide's table made
+# 4 -- the full description, the guide's from then on -- and the page: one
+# of 300..318 for the nineteen things the switch at 0x800114e8 names
+# (ui.json sage_pages), the thing's own number for any other.
+# @orig game:0x80021c78 sage_choose+0x1cc  status:verified 80/80 -- the byte and the page, as the game's own answers and leaves the table
+static func sage_page(ident: int, req: PackedByteArray) -> int:
+	req[ident] = 4
+	return int(data["sage_pages"].get(str(ident), ident))
+
+
+# sage_choose (0x80021aac), the service 0x30 of a conversation's end when
+# the wise fruits' count is 4 (script_interpreter's .L23): the list, two
+# frames, ui_sound(0xc), then the loop; `sage_answer` the page -- ITEM.T
+# 0x1e8 + it is what script_interpreter shows (loot.gd) -- or -1.
+# @orig game:0x80021aac sage_choose  status:partial -- the list, the loop, the byte and the page, verified (tools/sage.py); not the chosen thing's turning model (sub_80025be8), which no list of the port's draws
+func open_sage(inv: PackedByteArray) -> void:
+	KFGame.modal = true
+	if KFGame.guide_require.is_empty():
+		KFGame.guide_require = PackedByteArray(data["guide_require"])
+	sage = sage_list(inv, KFGame.guide_require)
+	sage_answer = -1
+	state = "sage"
+	visible = true
+	acc = 0.0
+	hear(0xC)                           # 0x80021b90, after the first two frames
+	_heard()
+	KFInfo.note("menu: the sage, %d things" % int(sage["count"]))
+
+
 # LOAD answered "yes", under the "loading" box: save_load_slot reads the
 # slot. Its 0 is menu_system's -3, and sub_800305d8 runs save_loaded_fixup
 # and the level's state -- in the port the same way the title's CONTINUE
@@ -2555,6 +2621,12 @@ func _step(press: int) -> void:
 					_title_answer(load_slot, {})
 				else:
 					state = "system"
+		"sage":
+			var r = sage_press(sage, press, confirm, cancel)
+			if r != null:
+				sage_answer = sage_page(int(r), KFGame.guide_require) if int(r) >= 0 else -1
+				KFInfo.note("menu: the sage answers %d" % sage_answer)
+				_close()
 		"title_probe":
 			_title_probe()
 		"title_box":
@@ -2989,6 +3061,8 @@ func _build() -> void:
 		"load_box":
 			message_box(ot, look, 9 if title else 6, card_box("load_failed", load_answer), 0x46, 0x57,
 				0xB2, 0x42, 1)                                           # 0x8001e9a0, 0x8001fe50
+		"sage":
+			panel(ot, look, sage, 0xC)                                   # ui_panel(s, 0xc), 0x80021b74
 		"title_probe", "title_box":
 			var b := title_box_args("probe" if state == "title_probe" else title_box)
 			message_box(ot, look, int(b[0]), b[1], int(b[2]), int(b[3]), int(b[4]), int(b[5]), int(b[6]))

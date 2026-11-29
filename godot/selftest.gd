@@ -887,6 +887,9 @@ func _init() -> void:
 	if not _card_question():
 		quit(1)
 		return
+	if not _sage():
+		quit(1)
+		return
 	if not _equip():
 		quit(1)
 		return
@@ -5844,6 +5847,79 @@ func _card_question() -> bool:
 	print("the title's screen: %d of %d runs of read_overlay_arg2 as the game's own takes them, the card stood in -- every box and its lines, the waits, the sound, the list and the answer" % [
 		titles - titles_bad, titles])
 	bad += titles_bad
+	if first != "":
+		print("  first difference: " + first)
+	return bad == 0 and runs_bad == 0
+
+
+# The sage's choice, menu.gd against the game's own sage_choose over menu1
+# (tools/sage.py): each frame after a few words that move the bar --
+# sage_list over the case's pack and guide's table, sage_press over the
+# words, panel mode 0xc -- primitive for primitive; each run on scripted
+# words: the answer, how many words it took, the sounds and the table left.
+func _sage() -> bool:
+	if not FileAccess.file_exists("res://sage.json"):
+		print("the sage: no cases (tools/sage.py --export)")
+		return true
+	if not KFMenu.load_data():
+		print("the sage: ui.json does not read")
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://sage.json"))
+	var n := 0
+	var bad := 0
+	var first := ""
+	for c in d["cases"]:
+		n += 1
+		var s := KFMenu.sage_list(PackedByteArray(_ints(c["inventory"])), PackedByteArray(_ints(c["require"])))
+		for w in c["words"]:
+			KFMenu.sage_press(s, int(w), 0, 0)
+		KFMenu.heard.clear()
+		var lk := {"box": 0x78, "text": 0x80, "shadow": 0x30, "pulse": int(c["pulse"]),
+			"confirm": int(c["confirm"]), "cancel": int(c["cancel"]), "semi": int(c["semi"]),
+			"bright": 0x80, "pulse2": int(c["pulse2"])}
+		var o := {}
+		KFMenu.panel(o, lk, s, 0xC)
+		var drawn := []
+		for e in KFMenu.order(o):
+			drawn.append([e[0], e[1]])
+		var got := JSON.stringify(_norm(drawn))
+		var want := JSON.stringify(_norm(c["prims"]))
+		if got != want:
+			bad += 1
+			if first == "":
+				var i := 0
+				while i < mini(got.length(), want.length()) and got[i] == want[i]:
+					i += 1
+				first = "words %s over %d things: the frame, from character %d: godot %s ... the game %s ..." % [
+					str(c["words"]), int(s["count"]), i, got.substr(maxi(i - 80, 0), 200),
+					want.substr(maxi(i - 80, 0), 200)]
+	var runs := 0
+	var runs_bad := 0
+	for r in d["runs"]:
+		runs += 1
+		var req := PackedByteArray(_ints(r["require"]))
+		var s := KFMenu.sage_list(PackedByteArray(_ints(r["inventory"])), req)
+		KFMenu.heard.clear()
+		KFMenu.hear(0xC)                    # sage_choose's own, before its loop
+		var a = null
+		var used := 0
+		for w in r["words"]:
+			used += 1
+			a = KFMenu.sage_press(s, int(w), int(r["confirm"]), int(r["cancel"]))
+			if a != null:
+				break
+		var answer := -2 if a == null else (KFMenu.sage_page(int(a), req) if int(a) >= 0 else -1)
+		var heard := str(KFMenu.heard)
+		KFMenu.heard.clear()
+		if answer != int(r["answer"]) or used != int(r["used"]) or heard != str(_ints(r["heard"])) \
+				or str(Array(req)) != str(_ints(r["require_after"])):
+			runs_bad += 1
+			if first == "":
+				first = "run on words %s over %d things: godot answered %d after %d, heard %s; the game %d after %d, %s; the table alike %s" % [
+					str(r["words"]), int(s["count"]), answer, used, heard, int(r["answer"]), int(r["used"]),
+					str(r["heard"]), str(str(Array(req)) == str(_ints(r["require_after"])))]
+	print("the sage: %d of %d frames of sage_choose as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it answers them, the words it takes, the sounds and the guide's table it leaves" % [
+		n - bad, n, runs - runs_bad, runs])
 	if first != "":
 		print("  first difference: " + first)
 	return bad == 0 and runs_bad == 0

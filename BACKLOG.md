@@ -765,8 +765,8 @@ Eating heals. Left, roughly in order:
   for the inn's night the moves of player states 7 and 9 into and out of the
   scene's place, and the rest of `cutscene_step`'s machine (the scenes with
   movies of their own, `\STR\S04..S15`, and the gates on story flags);
-  service `0x30` (`0x80021aac`, which opens when the wise fruit's count is
-  4) is not;
+  service `0x30`, the sage (`sage_choose`, FORMATS.md "The sage"), is in
+  but for the chosen thing's turning model;
 * `pad_read_latch`'s repeat while a direction is held -- the port reads new
   presses only.
 
@@ -814,8 +814,10 @@ conversations -- one call of `script_interpreter` a USE (`godot/talk.gd`,
 FORMATS.md "A conversation, one USE at a time"). Left in them:
 
 * **the services** at the end of a call, by `+0x12`'s high nibble:
-  `sub_80021114` (entity 6 on level 0 has 1), the shop (`0x30`,
-  `sub_80021aac`), a scene (`0x40`, `sub_8002200c`, entity 7);
+  `sub_80021114` (entity 6 on level 0 has 1), the sage (`0x30`,
+  `sage_choose` -- *withdrawn as written:* this said "the shop"; the shop
+  is `0x00`, and `0x30` is level 1's entity 15, FORMATS.md "The sage"), a
+  scene (`0x40`, `sub_8002200c`, entity 7);
 * **the animation**: the first line starts the talker's (`+1`, `+8`), the end
   its end one (`+0x11`, `+0xe`), and `seq_lookup` the voice;
 * **level 0's entry 4 arms 2 and 4**, which read the play clock

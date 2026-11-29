@@ -1386,6 +1386,19 @@ title's screen:` holds `menu.gd title_way` and `title_box_args` to them,
 required box two narrower 21). `godot/titlecheck.gd`, after `worldcheck.gd`
 in `level3d.py`, runs the screen end to end into the world.
 
+**`sage.py`** -- the sage's choice, `sage_choose` (`0x80021aac`), as the
+game's own draws and answers it over menu1, the turning model and the pad
+stood in for: 40 frames over packs and guide's tables at random, each the
+first after a few words that move the bar (an empty list going at the
+first button, such a case is made again), and 80 runs on scripted words --
+the answer, the words it took, the sounds and the guide's table it leaves.
+`pages()` reads the switch's nineteen pages off GAME.EXE (for `ui.json`'s
+`sage_pages`); `--export` writes `sage.json` and the pages it shows into
+`read/`. The self-test's `the sage:` holds `menu.gd sage_list`, `panel`
+mode 0xc and `sage_press` to them, 40 of 40 and 80 of 80; put back, a list
+of the figures 4 and 5 fails 27 frames and 36 runs, the figure 3 for 4 53
+runs.
+
 **`ui.py`** -- the menus' drawing in Python, routine for routine: labels and
 numbers in the 7-wide font, the plates and the frames out of the pieces at
 `0x8007e588`, `ui_panel`'s lists, the button legend. It draws the "use item"

@@ -1124,9 +1124,17 @@ func _process(dt: float) -> void:
 		_interact(from, true)
 		return
 	if after_service:
-		# the shop or the inn the conversation's end opened, until it closes
+		# the shop, the inn or the sage the conversation's end opened, until
+		# it closes -- and the sage's page, until that closes
 		var menu = get_node_or_null("../UI/Menu")
 		if menu != null and str(menu.state) != "":
+			return
+		var doc = get_node_or_null("../UI/Document")
+		if menu != null and int(menu.sage_answer) >= 0 and doc != null:
+			_sage_page(doc, int(menu.sage_answer))
+			menu.sage_answer = -1
+			return
+		if doc != null and doc.is_open():
 			return
 		after_service = false
 		KFGame.modal = false
@@ -2316,11 +2324,15 @@ func _talk_next() -> void:
 	# .L19, the end of the call: the service of the header's +0x12
 	var svc := int(talking["sc"]["header"]["service"])
 	talking = {}
-	if svc != KFTalk.NO_SERVICE and (svc & 0xF0 == 0x00 or svc & 0xF0 == 0x40):
+	var sage := svc != KFTalk.NO_SERVICE and svc & 0xF0 == 0x30 \
+		and int(player.character.get("wis", 0)) == 4
+	if svc != KFTalk.NO_SERVICE and (svc & 0xF0 == 0x00 or svc & 0xF0 == 0x40 or sage):
 		var menu = get_node_or_null("../UI/Menu")
 		if menu != null:
 			if svc & 0xF0 == 0x00:
 				menu.open_shop(svc & 0xF)
+			elif sage:
+				menu.open_sage(player.inventory.a)
 			else:
 				menu.open_inn(svc & 0xF)
 			after_service = true
@@ -2329,6 +2341,16 @@ func _talk_next() -> void:
 	player.clear_movement()
 	if talk_walks:
 		_interact(0, true)
+
+
+# script_interpreter's .L23 after sage_choose: render_frame, then
+# load_entry(6, 0x1e8 + the page) -- ITEM.T, the thing's full description.
+# @orig game:0x8005c6f8 script_interpreter+0x3f0  status:transcribed -- the answer's -1 test and load_entry(6, 0x1e8 + it); render_frame is the world's own next frame
+func _sage_page(doc: Node, page: int) -> void:
+	var path: String = doc.page_path(6, 0x1E8 + page)
+	KFInfo.note("talk: the sage's page, ITEM.T %d" % (0x1E8 + page))
+	if not doc.open_path(path):
+		KFInfo.note("no page %s (python3 tools/sage.py --export)" % path)
 
 
 # What 0xf4 calls, the level's own entry 4 (KFTalk.hook), for the call in

@@ -3568,5 +3568,15 @@
   "name": "save_to_slot",
   "kind": "code",
   "evidence": "(slot) menu_save's 'yes': card_state -- 0 the save; 1 sub_8002098c's box; 2 card_format_question, whose 0 runs card_format and the save, whose -1 puts up sub_80020b7c's box; else sub_80020a84's -- then the save: sub_80020d6c's 'saving' box, save_write_slot, and its 1 sub_80020a84's box, its 2 sub_80020c74's; each box until a button (sub_80027a70)"
+ },
+ "0x8001b150": {
+  "name": "sage_rows",
+  "kind": "code",
+  "evidence": "(inv, names, counts, ids, first, last): the things first..last whose count in inv is not 0 and whose byte in guide_require is 5 -- each its 24-byte name from 0x8007f620, its count, its number; answers how many. sage_choose's, over inventory_a 0..0x95"
+ },
+ "0x80021aac": {
+  "name": "sage_choose",
+  "kind": "code",
+  "evidence": "the service 0x30 of a conversation's end (script_interpreter's .L23, when 0x801b2530, the wise fruits' count, is 4): sage_rows' list under ui_menu_label(8, 0), ui_panel mode 0xc with the thing's turning model, ui_sound(0xc), ui_menu_chrome a word at a time and ui_sound(0xd) on a row; chosen, guide_require[thing] = 4 and the answer the thing's page -- 300..318 for the nineteen things the switch at 0x800114e8 names, which are the nineteen whose byte is 5 on the disc, else the thing's own number; -1 for the cancel. script_interpreter then shows ITEM.T 0x1e8 + it. tools/sage.py runs it over menu1"
  }
 }

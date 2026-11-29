@@ -403,6 +403,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/cardq.py"],
         "the card's question, the game's own card_format_question over menu1",
         ["frames caught", "no menu1"]))
+    steps.append((["tools/sage.py"],
+        "the sage's choice, the game's own sage_choose over menu1",
+        ["frames caught", "no menu1"]))
     steps.append((["tools/modelbank.py", "--check"],
         "the resident model bank, against a RAM snapshot",
         ["model pointers"]))

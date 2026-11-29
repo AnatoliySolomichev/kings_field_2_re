@@ -3077,6 +3077,7 @@ def export(out_dir):
     the ones with STP that a semi-transparent primitive blends."""
     import json
     import rtim
+    import sage
     import tim
     e = exe()
     vram = rtim.level_vram(0)
@@ -3128,6 +3129,8 @@ def export(out_dir):
                        "schemes": [c_string(e, SCHEME_NAMES + 8 * k, 8) for k in range(7)],
                        "action": c_string(e, 0x8009C2A8, 8), "move": c_string(e, 0x8009C2B0, 8)},
            "pages": pages,
+           # sage_choose's switch: the things with a page of their own (tools/sage.py)
+           "sage_pages": {str(k): v for k, v in sage.pages(e).items()},
            # the card's boxes' words, by address (CARD_TEXTS)
            "card_texts": {hex(a): list(e.bytes(a, 0x18)) for a in CARD_TEXTS},
            # ui_status_page's words: its four labels and the six conditions

@@ -1346,8 +1346,12 @@ op by op:
   0xf7 i v      story_flags[i] = v          -- these three then the step test
   0xf3          a step spent, or the end    0xff     the end
 the step test   pc + 1; a step left: spend it and go on, else the end
-the end         +0x12's service by its high nibble (0 sub_80021114, 0x30 the
-                shop, 0x40 a scene); the speaker this actor; the end animation
+the end         +0x12's service by its high nibble (0 the shop, menu_shop;
+                0x30 the sage, sage_choose, with four wise fruits; 0x40 the
+                inn, menu_inn, and its night's scene; 0x10 and 0x20 a bare
+                frame) -- read as "0 sub_80021114, 0x30 the shop, 0x40 a
+                scene" until 2026-11-29 (.L21..L24, 0x8005c6a8..0x8005c764);
+                the speaker this actor; the end animation
 ```
 
 So where `+0x12` is `0xff` -- level 0's men by the house, and entity 8 --
@@ -5640,6 +5644,33 @@ the upload stood in for): the page asked for and the frame, 12 of 12, the
 count under, at and over the figure; always taking the long page fails
 two. `ui.py export_guide` writes the 331 pages the guide can load into
 `out/godot/guide/`.
+
+### The sage
+
+A conversation's end with the service `0x30` -- one talker in the game,
+level 1's entity 15 -- runs `sage_choose` (`0x80021aac`, `script_interpreter`'s
+`.L23`) when, and only when, the wise fruits' count (`0x801b2530`) is
+**4**; else nothing. Over what is on the screen it lists, through
+`sage_rows` (`0x8001b150`), the things carried whose figure in the guide's
+table is **5** -- on the disc nineteen things have 5 -- under page 8's line
+0, as `ui_menu_label` places a list (x `0x1b`, y `0x93`, three rows, the
+quantity 1), in `ui_panel` mode `0xc` -- the counts beside the names, no
+price, two buttons -- with the chosen thing's turning model; then
+`ui_sound(0xc)`, and `ui_menu_chrome` a word at a time -- its second
+argument the list's numbers, neither kind that moves a quantity --
+`ui_sound(0xd)` on a row. The cancel, or any button on an empty list,
+answers -1. Chosen, the thing's figure becomes **4** -- with four fruits
+eaten its guide shows the full description from then on -- and the answer
+is its page: a switch over the things 2..`0x8f` (`0x800114e8`, the page in
+each arm's delay slot) gives the nineteen 300..318, and the thing's own
+number to any other, which the disc's table never offers. `script_interpreter`
+draws a frame and shows `ITEM.T` `0x1e8` + the answer (`load_entry(6, ...)`),
+788..806. **Against the game's own** (`tools/sage.py`, over menu1, the
+turning model and the pad stood in for): 40 of 40 frames primitive for
+primitive, 80 of 80 runs on scripted words -- the answer, the words taken,
+the sounds and the guide's table it leaves; `menu.gd sage_list`,
+`sage_press`, `sage_page`, and `loot.gd _sage_page` for the page
+(`tools/sage.py --export` writes `read/638..656.png`).
 
 *Corrected in the port:* `_bob` set the bob to 0 whenever the player was
 off the ground. In `player_vertical` every path reaches `.L29`, which goes
