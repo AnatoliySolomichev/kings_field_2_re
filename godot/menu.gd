@@ -36,6 +36,7 @@ const RIGHT := 0x2000
 const USE_WORD := [0x14, 0x12, 0x04, 0xFF]                    # "use"
 const STORE_WORD := [0x12, 0x13, 0x0E, 0x11, 0x04, 0xFF]      # "store", ui_prompt's kind 1
 const MOVE_WORD := [0x0C, 0x0E, 0x15, 0x04, 0xFF]             # "move", its kind 0xa
+const MAKEIT_WORD := [0x0C, 0x00, 0x0A, 0x04, 0x08, 0x13, 0xFF]   # "makeit", its kind 9 (0x80024d64..)
 const QTY_WORD := [0x10, 0x13, 0x18, 0xFF]                    # "qty"
 const STORE_LAST := 0x95                                      # the storage's lists run 0..0x95
 const CANCEL_WORD := [0x02, 0x00, 0x0D, 0x02, 0x04, 0x0B, 0xFF]   # "cancel"
@@ -107,6 +108,8 @@ var title_arg2 := 0                 # what the title menu chose: 0 NEW, 1 CONTIN
 var title_box := ""                 # the title's box: "required" or "vacant"
 var on_title := Callable()          # handed read_overlay_arg2's answer and what save_load_slot read
 var talk_st := {}                    # text_pager's talkers, lines and pages
+var smith := {}                      # smith_choose's list, and its prompt while it asks
+var smith_answer := -1               # the thing it answered, or -1
 var sage := {}                       # sage_choose's list
 var sage_answer := -1                # its page, or -1
 var load_answer := 0                # save_load_slot's answer, which sub_80020e6c's box says
@@ -2044,6 +2047,76 @@ func _title_answer(slot: int, f: Dictionary) -> void:
 		on_title.call(slot, f)
 
 
+# smith_choose's list: item_list over the smith's table (0x80080a06, ui.json
+# smith_stock -- five things on the disc), the first five rows' counts made
+# what is carried and stored of each (inventory_a + inventory_b, a byte),
+# under ui_menu_label(8, 1): page 8's line 1, x 0x1b, y 0x93, three rows,
+# the quantity 1.
+# @orig game:0x80021dc0 smith_choose+0x2c  status:verified 40/40 -- the list, its counts and its label, through the frames as the game's own draws them (tools/smith.py; the self-test's the smith:)
+static func smith_list(inv_a: PackedByteArray, inv_b: PackedByteArray) -> Dictionary:
+	var l := item_list(PackedByteArray(data["smith_stock"]), 0, 0x95)
+	var ids: Array = l["ids"]
+	var counts: Array = l["counts"]
+	for i in mini(5, ids.size()):
+		counts[i] = (int(inv_a[int(ids[i])]) + int(inv_b[int(ids[i])])) & 0xFF
+	return {"tx": 0x1F, "ty": 0x20, "title": data["labels"][8][1][2], "x": 0x1B, "y": 0x93,
+		"rows": 3, "length": 0x18, "count": ids.size(), "names": l["names"], "counts": counts,
+		"ids": ids, "sel": 0, "first": 0, "sel_row": 0, "qty": 1, "asking": false, "prompt": 0}
+
+
+# One pad word of smith_choose: on the list, ui_menu_chrome kind 0 -- the
+# cancel answers -1, a row chosen sounds ui_sound(0xd) and asks
+# ui_prompt(s, 9, 0xc), "makeit" and "cancel"; in the prompt, its first
+# answer answers the row's thing and anything else is the list again. The
+# thing, -1, or null to go on.
+# @orig game:0x80021ea8 smith_choose+0x114  status:verified 100/100 -- the loop, the prompt and the answer, as the game's own on scripted pads, the sounds among them (tools/smith.py)
+static func smith_press(s: Dictionary, press: int, confirm: int, cancel: int):
+	if bool(s["asking"]):
+		var q := prompt_press(int(s["prompt"]), press, confirm, cancel)
+		s["prompt"] = int(q[0])
+		if q[1] == null:
+			return null
+		s["asking"] = false
+		if int(q[1]) != -1:
+			return int(s["ids"][int(s["sel"])])
+		return null
+	var c := chrome_pad(s, press, 0, confirm, cancel)
+	if int(c[1]) == -1:
+		return -1
+	if int(c[0]) == 1:
+		hear(0xD)                       # 0x80021ee0
+		s["asking"] = true
+		s["prompt"] = 0
+	return null
+
+
+# smith_choose's end for a thing chosen: one of thing 124 gone -- out of the
+# pack, else out of the storage, if either has one.
+# @orig game:0x80021f7c smith_choose+0x1e8  status:verified 100/100 -- thing 124's two counts after, as the game's own leaves them
+static func smith_take(inv_a: PackedByteArray, inv_b: PackedByteArray) -> void:
+	if int(inv_a[0x7C]) != 0:
+		inv_a[0x7C] = int(inv_a[0x7C]) - 1
+	elif int(inv_b[0x7C]) != 0:
+		inv_b[0x7C] = int(inv_b[0x7C]) - 1
+
+
+# smith_choose (0x80021d94), which level 3's entry 4, arm 1, asks for: the
+# list over what stands on the screen, with the turning model off while it
+# runs (0x801b25df 0, put back), ui_sound(0xc), then the loop; `smith_answer`
+# the thing or -1 (loot.gd hands it back to the arm).
+# @orig game:0x80021d94 smith_choose  status:partial -- the list, the loop, the prompt, the answer and thing 124 taken, verified (tools/smith.py); the turning model is off in it anyway, and the port draws none
+func open_smith(inv_a: PackedByteArray, inv_b: PackedByteArray) -> void:
+	KFGame.modal = true
+	smith = smith_list(inv_a, inv_b)
+	smith_answer = -1
+	state = "smith"
+	visible = true
+	acc = 0.0
+	hear(0xC)                           # 0x80021e98, after the first two frames
+	_heard()
+	KFInfo.note("menu: the smith, %d things" % int(smith["count"]))
+
+
 # text_pager (0x8001d944), status/records' CONVERSATION, as it opens: how
 # many talkers the records have (records_talkers), each listed
 # (records_talker); with any, the first's page fetched (_records_fetch).
@@ -2743,6 +2816,16 @@ func _step(press: int) -> void:
 		"talk_records":
 			if records_press(talk_st, KFSeq.state_run(), press, cancel):
 				state = "records"
+		"smith":
+			var r = smith_press(smith, press, confirm, cancel)
+			if r != null:
+				if int(r) >= 0:
+					smith_take(player.inventory.a, player.inventory.b)
+				smith_answer = int(r)
+				KFInfo.note("menu: the smith answers %d" % smith_answer)
+				# back into the conversation, which holds the world still
+				state = ""
+				visible = false
 		"sage":
 			var r = sage_press(sage, press, confirm, cancel)
 			if r != null:
@@ -3185,6 +3268,12 @@ func _build() -> void:
 				0xB2, 0x42, 1)                                           # 0x8001e9a0, 0x8001fe50
 		"talk_records":
 			records_frame(ot, look, talk_st)
+		"smith":
+			if bool(smith["asking"]):
+				panel(ot, look, smith, 0xC | 0x8000)                     # ui_prompt(s, 9, 0xc)
+				options(ot, look, int(smith["prompt"]), MAKEIT_WORD)
+			else:
+				panel(ot, look, smith, 0xC)                              # 0x80021e7c
 		"sage":
 			panel(ot, look, sage, 0xC)                                   # ui_panel(s, 0xc), 0x80021b74
 		"title_probe", "title_box":

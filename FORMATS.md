@@ -4602,9 +4602,32 @@ levels have one, 45 arms between them, read off the overlays whole
   (`play_minutes % 60`) in `flags[4]` and `(player_exp % 10000) / 100` in
   `flags[5]`; arm 4 sets `flags[6]` once either has moved out of the ten
   above it.
-* **level 3's chooser** -- arm 1 is a frame without the panel and the pack's
-  chooser (`0x80021d94`, `ui_panel` mode `0xc`): nothing chosen,
+* **level 3's chooser** -- arm 1 is a frame without the panel and the
+  smith's chooser (`smith_choose`, `0x80021d94`, below): nothing chosen,
   `flags[0x72]` `0x68`; else the thing chosen, which arm 2 then gives.
+
+  **The smith.** `smith_choose` lists, with the turning model off while it
+  runs (`0x801b25df` 0, put back), `item_list` over the smith's table at
+  `0x80080a06` -- on the disc five things, 40, 47, 59, 69 and 78, one each
+  -- the first five rows' counts made what is carried and stored of each
+  (`inventory_a` + `inventory_b`, a byte), under page 8's line 1 as
+  `ui_menu_label` places a list, in `ui_panel` mode `0xc`; then
+  `ui_sound(0xc)` and `ui_menu_chrome` (kind 0) a word at a time. A row
+  chosen sounds `ui_sound(0xd)` and asks `ui_prompt(s, 9, 0xc)` -- "makeit"
+  and "cancel", kind 9's words -- whose first answer answers the row's
+  thing; anything else is the list again, and the list's cancel answers -1.
+  For a thing, one of thing 124 goes: out of the pack, else out of the
+  storage, if either has one. **Against the game's own** (`tools/smith.py`,
+  over menu1, the pad and the turning model stood in for): 40 of 40 frames
+  primitive for primitive, 100 of 100 runs on scripted words -- the answer,
+  the words taken, the sounds, thing 124's two counts after. **In the port**
+  (`menu.gd smith_list`, `smith_press`, `smith_take`, `open_smith`) the
+  call is held at the hook until it answers -- `KFTalk.advance` answers -2
+  and keeps the step test for after -- and the arm is run again with the
+  answer (`loot.gd _choose_back`): nothing in it before the choice changes
+  anything, and what it set for no answer the answer's run sets over. The
+  self-test holds that to a call that had the answer at once: level 3's
+  talker 8, the choice reached, 3 of 3 alike in lines and flags.
 
 **Checked against the game's own.** `tools/hooks.py --check` runs every
 level's entry 4 out of its overlay with `tools/mipsrun.py` over the level as
@@ -4625,8 +4648,8 @@ stamp_rect`, which keeps the height, the rotation, the shape and the fence,
 not the tile), the equipment, the stats, the banners, the categories, and
 each thing given made in the gold ring (`_gift`) and flown to the eye once
 the conversation's call is over -- the game runs object_give's frames inside
-the call, between its lines. Not in the port: the light's frames, the
-chooser (the port answers nothing chosen), level 0's clock (the port keeps
+the call, between its lines; and the smith's chooser, the call held until it
+answers. Not in the port: the light's frames, level 0's clock (the port keeps
 none: 0), and an object switched off or on by its `+0` or scale (level 5's
 seventeen and level 17's 63 are in the level's one mesh).
 

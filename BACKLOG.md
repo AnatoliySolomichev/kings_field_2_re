@@ -720,8 +720,8 @@ Eating heals. Left, roughly in order:
   own), but for what the port does not act out: the light's frames
   (`0x8005d948`) of levels 6, 8 and 17 are played since 2026-11-08
   (`loot.gd` `_light`), after the arm's other work rather than around it,
-  and not `0x8003da10`'s one frame after level 6's; level 3's pack chooser
-  (`0x80021d94`, `ui_panel` mode `0xc`; the port answers nothing chosen),
+  and not `0x8003da10`'s one frame after level 6's (level 3's chooser,
+  `smith_choose`, is in since 2026-11-29: FORMATS.md "The smith"),
   level 0's play clock (not kept by the port), objects switched by `+0` or
   their scale (level 17's 63, drawn in the
   level's one mesh), the tile a `stamp_rect` copies, and object_give's frames

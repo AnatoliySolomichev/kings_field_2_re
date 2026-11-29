@@ -893,6 +893,9 @@ func _init() -> void:
 	if not _records():
 		quit(1)
 		return
+	if not _smith():
+		quit(1)
+		return
 	if not _equip():
 		quit(1)
 		return
@@ -5944,6 +5947,141 @@ func _sage() -> bool:
 					str(r["heard"]), str(str(Array(req)) == str(_ints(r["require_after"])))]
 	print("the sage: %d of %d frames of sage_choose as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it answers them, the words it takes, the sounds and the guide's table it leaves" % [
 		n - bad, n, runs - runs_bad, runs])
+	if first != "":
+		print("  first difference: " + first)
+	return bad == 0 and runs_bad == 0
+
+
+# Level 3's smith's choice, menu.gd against the game's own smith_choose over
+# menu1 (tools/smith.py): each frame after a few words that move the bar --
+# smith_list over the case's pack and storage, smith_press over the words,
+# panel mode 0xc -- primitive for primitive; each run on scripted words, the
+# prompt among them: the answer, the words it took, the sounds and thing
+# 124's two counts after.
+func _smith() -> bool:
+	if not FileAccess.file_exists("res://smith.json"):
+		print("the smith: no cases (tools/smith.py --export)")
+		return true
+	if not KFMenu.load_data():
+		print("the smith: ui.json does not read")
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://smith.json"))
+	var n := 0
+	var bad := 0
+	var first := ""
+	for c in d["cases"]:
+		n += 1
+		var s := KFMenu.smith_list(PackedByteArray(_ints(c["inventory_a"])), PackedByteArray(_ints(c["inventory_b"])))
+		for w in c["words"]:
+			KFMenu.smith_press(s, int(w), 0, 0)
+		KFMenu.heard.clear()
+		var lk := {"box": 0x78, "text": 0x80, "shadow": 0x30, "pulse": int(c["pulse"]),
+			"confirm": int(c["confirm"]), "cancel": int(c["cancel"]), "semi": int(c["semi"]),
+			"bright": 0x80, "pulse2": int(c["pulse2"])}
+		var o := {}
+		KFMenu.panel(o, lk, s, 0xC)
+		var drawn := []
+		for e in KFMenu.order(o):
+			drawn.append([e[0], e[1]])
+		var got := JSON.stringify(_norm(drawn))
+		var want := JSON.stringify(_norm(c["prims"]))
+		if got != want:
+			bad += 1
+			if first == "":
+				var i := 0
+				while i < mini(got.length(), want.length()) and got[i] == want[i]:
+					i += 1
+				first = "words %s: the frame, from character %d: godot %s ... the game %s ..." % [
+					str(c["words"]), i, got.substr(maxi(i - 80, 0), 200), want.substr(maxi(i - 80, 0), 200)]
+	var runs := 0
+	var runs_bad := 0
+	for r in d["runs"]:
+		runs += 1
+		var inv_a := PackedByteArray(_ints(r["inventory_a"]))
+		var inv_b := PackedByteArray(_ints(r["inventory_b"]))
+		var s := KFMenu.smith_list(inv_a, inv_b)
+		KFMenu.heard.clear()
+		KFMenu.hear(0xC)                    # smith_choose's own, before its loop
+		var a = null
+		var used := 0
+		for w in r["words"]:
+			used += 1
+			a = KFMenu.smith_press(s, int(w), int(r["confirm"]), int(r["cancel"]))
+			if a != null:
+				break
+		var answer := -2 if a == null else int(a)
+		if answer >= 0:
+			KFMenu.smith_take(inv_a, inv_b)
+		var heard := str(KFMenu.heard)
+		KFMenu.heard.clear()
+		var after := [int(inv_a[0x7C]), int(inv_b[0x7C])]
+		if answer != int(r["answer"]) or used != int(r["used"]) or heard != str(_ints(r["heard"])) \
+				or str(after) != str(_ints(r["after"])):
+			runs_bad += 1
+			if first == "":
+				first = "run on words %s: godot answered %d after %d, heard %s, 124 %s; the game %d after %d, %s, %s" % [
+					str(r["words"]), answer, used, heard, str(after), int(r["answer"]), int(r["used"]),
+					str(r["heard"]), str(r["after"])]
+	print("the smith: %d of %d frames of smith_choose as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it answers them, the prompt among them, the words it takes, the sounds and thing 124 taken" % [
+		n - bad, n, runs - runs_bad, runs])
+	# level 3's talker 8, whose hook asks for the choice: the call held at the
+	# hook (-2) and the arm run again with the answer must show the lines and
+	# leave the flags a call that knew the answer at once does
+	var held := 0
+	var held_bad := 0
+	var holds := 0
+	var sc := KFTalk.script_for(3, 8)
+	var smith_inv := KFItems.new()             # thing 124 carried: arm 0 sets flag 0x77, the way to the choice
+	var pack: PackedByteArray = smith_inv.a
+	pack[0x7C] = 1
+	smith_inv.a = pack
+	for answer in ([-1, 40, 78] if not sc.is_empty() else []):
+		var runs2 := []
+		for pause in [false, true]:
+			KFTalk.states.erase("3/8")
+			KFTalk.load_level(3)
+			KFTalk.flags.fill(0)
+			var shown := []
+			var asked := [-1]
+			for _call in 4:
+				var c := KFTalk.begin(3, 8, sc, int(sc["kind"]))
+				var hook := func(x: int) -> void:
+					var w := {"flags": KFTalk.flags, "inv": smith_inv, "cats": [], "floors": [],
+						"objects": [], "skills": [0, 0, 0, 0, 0], "spells": [], "answer": 0, "weapon": 0,
+						"minutes": 0, "exp": 0, "chosen": answer if not pause else -1, "buttons": 0, "bind_use": 0}
+					var calls := KFTalk.hook(3, x, w)
+					if pause and calls.has(["choose"]):
+						c["wait"] = true
+						asked[0] = x
+				var lines := 0
+				while lines < 12:
+					var e := KFTalk.advance(c, hook)
+					if e == -2:
+						var w2 := {"flags": KFTalk.flags, "inv": smith_inv, "cats": [], "floors": [],
+							"objects": [], "skills": [0, 0, 0, 0, 0], "spells": [], "answer": 0, "weapon": 0,
+							"minutes": 0, "exp": 0, "chosen": answer, "buttons": 0, "bind_use": 0}
+						KFTalk.hook(3, int(asked[0]), w2)
+						shown.append("chose")
+						continue
+					if e < 0:
+						break
+					shown.append(e)
+					lines += 1
+					KFTalk.closed(c, lines % 3 != 0)
+			if pause and shown.has("chose"):
+				holds += 1
+			runs2.append([shown.filter(func(v): return str(v) != "chose"), KFTalk.flags.slice(0x70, 0x78)])
+		held += 1
+		if str(runs2[0]) != str(runs2[1]):
+			held_bad += 1
+			if first == "":
+				first = "level 3's talker 8 with %d chosen: at once %s, held %s" % [answer, str(runs2[0]), str(runs2[1])]
+	print("the smith: %d of %d calls of level 3's talker 8 held at the choice (%d held) and gone on with its answer show the lines and leave the flags a call that had it at once does" % [held - held_bad, held, holds])
+	bad += held_bad
+	if held > 0 and holds < held:
+		bad += 1
+		if first == "":
+			first = "level 3's talker 8 never came to the choice in %d of %d" % [held - holds, held]
 	if first != "":
 		print("  first difference: " + first)
 	return bad == 0 and runs_bad == 0

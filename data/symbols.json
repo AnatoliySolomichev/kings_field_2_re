@@ -3603,5 +3603,10 @@
   "name": "records_frame",
   "kind": "code",
   "evidence": "(talker, -1 none): a frame of status/records' CONVERSATION -- ui_frame(0x1f, 0x20, 0x102, 0xb0), buttons 8 and 9 with 'talk' (0x8009c2a0) and 'character' (0x80011350), the cancel with 'return'; for a talker its line's page (VRAM 960, 256: 0xf8 x 0xc8 at (0x2c, 0x24), page 0x1f, CLUT 0x7806), with the boxes clear its shadow, the portrait (UV (0, 0xd0) of page 0xbf, CLUT 0x7f80) and the name from 0x80011110, twelve bytes a talker. tools/records.py runs it through text_pager over menu1"
+ },
+ "0x80021d94": {
+  "name": "smith_choose",
+  "kind": "code",
+  "evidence": "level 3's entry 4, arm 1's choice (the hooks' 'choose'): over what is on the screen, the turning model off (0x801b25df 0, put back), item_list over the smith's table at 0x80080a06 (40, 47, 59, 69, 78 on the disc), the first five rows' counts inventory_a + inventory_b, under ui_menu_label(8, 1), ui_panel mode 0xc; ui_sound(0xc), ui_menu_chrome a word at a time, ui_sound(0xd) and ui_prompt(s, 9, 0xc) ('makeit'/'cancel') on a row -- its first answer answers the thing, anything else is the list again; the cancel -1. Chosen, one of thing 124 out of the pack, else the storage. tools/smith.py runs it over menu1"
  }
 }

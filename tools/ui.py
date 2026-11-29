@@ -3130,6 +3130,8 @@ def export(out_dir):
                        "schemes": [c_string(e, SCHEME_NAMES + 8 * k, 8) for k in range(7)],
                        "action": c_string(e, 0x8009C2A8, 8), "move": c_string(e, 0x8009C2B0, 8)},
            "pages": pages,
+           # the smith's table, smith_choose's item_list (tools/smith.py)
+           "smith_stock": list(e.bytes(0x80080A06, 150)),
            # CONVERSATION's names and the words beside its buttons (tools/records.py)
            "talk_records": records.names(e),
            # sage_choose's switch: the things with a page of their own (tools/sage.py)

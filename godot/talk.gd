@@ -99,6 +99,11 @@ static func begin(level: int, entity: int, sc: Dictionary, model: int) -> Dictio
 static func advance(c: Dictionary, hook: Callable = Callable()) -> int:
 	if bool(c["done"]):
 		return -1
+	if bool(c.get("step_due", false)):
+		# the step test a choice the hook asked for held back (below)
+		c["step_due"] = false
+		if not _step(c):
+			return -1
 	var code: PackedByteArray = c["code"]
 	var st: Dictionary = c["st"]
 	var h: Dictionary = c["sc"]["header"]
@@ -134,6 +139,13 @@ static func advance(c: Dictionary, hook: Callable = Callable()) -> int:
 				if hook.is_valid():
 					hook.call(int(code[pc + 1]))
 				c["pc"] = pc + 1
+				if bool(c.get("wait", false)):
+					# the hook asked a choice of the player (smith_choose): the
+					# call held, -2, until the caller has the answer; the step
+					# test after it then
+					c["wait"] = false
+					c["step_due"] = true
+					return -2
 				if not _step(c):
 					return -1
 			0xF5:

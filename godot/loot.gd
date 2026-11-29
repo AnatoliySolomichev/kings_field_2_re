@@ -113,6 +113,7 @@ const EMPTY := 0x1A
 const GOLD := 0x19
 
 var after_service := false         # a service a conversation ended in is up
+var choosing := []                  # [level, arm] whose hook waits on smith_choose
 var after_save := -1               # the save screen is up: the slot the walk goes on from
 var player: Node3D
 var rows := {}                     # slot -> row, lootNN.json and the state
@@ -1122,6 +1123,14 @@ func _process(dt: float) -> void:
 		KFGame.modal = false
 		player.clear_movement()
 		_interact(from, true)
+		return
+	if not choosing.is_empty():
+		# smith_choose, which a hook asked for mid-call, until it answers
+		var sm = get_node_or_null("../UI/Menu")
+		if sm != null and str(sm.state) != "":
+			return
+		_choose_back(int(sm.smith_answer) if sm != null else -1)
+		_talk_next()
 		return
 	if after_service:
 		# the shop, the inn or the sage the conversation's end opened, until
@@ -2315,6 +2324,13 @@ func _talk_next() -> void:
 	var doc = get_node_or_null("../UI/Document")
 	while true:
 		var entry := KFTalk.advance(talking, func(x: int) -> void: _hook(lv, x))
+		if entry == -2:
+			var menu = get_node_or_null("../UI/Menu")
+			if menu != null:
+				menu.open_smith(player.inventory.a, player.inventory.b)
+				return
+			_choose_back(-1)                 # no menu: nothing chosen
+			continue
 		if entry < 0:
 			break
 		if doc != null and doc.open_path("res://talk/%d.png" % entry):
@@ -2343,6 +2359,18 @@ func _talk_next() -> void:
 		_interact(0, true)
 
 
+# smith_choose's answer back into the arm that asked for it: the arm run
+# again with it -- nothing before the call in it changes anything, and what
+# it set for no answer the answer's run sets over.
+# @port engine -- the hook's arm finished with the answer the port's menu gave
+func _choose_back(answer: int) -> void:
+	var c: Array = choosing
+	choosing = []
+	if c.is_empty():
+		return
+	_hook(int(c[0]), int(c[1]), answer, true)
+
+
 # script_interpreter's .L23 after sage_choose: render_frame, then
 # load_entry(6, 0x1e8 + the page) -- ITEM.T, the thing's full description.
 # @orig game:0x8005c6f8 script_interpreter+0x3f0  status:transcribed -- the answer's -1 test and load_entry(6, 0x1e8 + it); render_frame is the world's own next frame
@@ -2360,13 +2388,14 @@ func _sage_page(doc: Node, page: int) -> void:
 # skills and the spells into the character -- and its calls acted out:
 # stamp_rect into the cells (doors.gd), the equipment, the stats, a banner,
 # and a thing given (object_give) once the call is over, where the game runs
-# its frames inside the call. Not acted: the light's frames (0x8005d948,
-# 0x8003da10), the pack's chooser (the port answers nothing chosen),
+# its frames inside the call; smith_choose, which level 3's arm 1 asks for,
+# holds the call until it answers (talking's "wait", _choose_back). Not
+# acted: the light's frames (0x8005d948, 0x8003da10),
 # an object switched off or on by +0 (the port draws the
 # static objects as one mesh); the play clock, which the port does not keep,
 # is 0.
 # @port engine -- the world handed to KFTalk.hook and its calls acted out
-func _hook(lv: int, a: int) -> void:
+func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 	KFTalk.load_level(lv)                  # the story flags, sized
 	var ch: Dictionary = player.character
 	var objs := views()
@@ -2384,8 +2413,13 @@ func _hook(lv: int, a: int) -> void:
 	var w := {"flags": KFTalk.flags, "inv": player.inventory, "cats": cats.duplicate(),
 		"floors": floors.duplicate(), "objects": objs, "skills": ch.get("grow", [0, 0, 0, 0, 0]),
 		"spells": ch.get("spells", []), "answer": 0, "weapon": int(player.weapon_id),
-		"minutes": 0, "exp": int(ch.get("exp", 0)), "chosen": -1, "buttons": 0, "bind_use": 0}
+		"minutes": 0, "exp": int(ch.get("exp", 0)), "chosen": chosen, "buttons": 0, "bind_use": 0}
 	var calls := KFTalk.hook(lv, a, w)
+	if not again and calls.has(["choose"]) and not talking.is_empty():
+		# smith_choose, asked in the middle of the arm: the call held (-2)
+		# until it answers, then the arm again with the answer (_choose_back)
+		talking["wait"] = true
+		choosing = [lv, a]
 	for k in list.size():
 		if list[k] == null:
 			continue

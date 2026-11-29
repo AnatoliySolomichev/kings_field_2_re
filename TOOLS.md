@@ -1412,6 +1412,18 @@ v 0xd0 of a 64 by 256 picture). The self-test's `the records:` holds
 40 and 100 of 100; put back, the shadow a pixel off and DOWN past the last
 line fail 24 frames and 10 runs.
 
+**`smith.py`** -- level 3's smith's choice, `smith_choose` (`0x80021d94`),
+as the game's own draws and answers it over menu1, the pad and the turning
+model stood in for: 40 frames over packs and storages at random, the first
+after a few words that move the bar, and 100 runs on scripted words, the
+prompt ("makeit", "cancel") among them -- the answer, the words it took,
+the sounds and thing 124's counts after. `--export` writes `smith.json`;
+the self-test's `the smith:` holds `menu.gd smith_list`, `panel` mode 0xc,
+`smith_press` and `smith_take` to them, 40 of 40 and 100 of 100 (put back,
+the counts without the storage and thing 124 taken from the storage first
+fail 34 frames and 26 runs), and level 3's talker 8 held at the choice to
+one that had it at once, 3 of 3.
+
 **`ui.py`** -- the menus' drawing in Python, routine for routine: labels and
 numbers in the 7-wide font, the plates and the frames out of the pieces at
 `0x8007e588`, `ui_panel`'s lists, the button legend. It draws the "use item"
