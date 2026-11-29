@@ -3598,5 +3598,10 @@
   "name": "records_line",
   "kind": "code",
   "evidence": "(k, j): the k-th talker's line j -- the STALK.T entry, the record's +2 plus the line's place in its run, when its byte in seq_state has bits 1 and 2; 0xfffd when not; 0xffff past the run's end (its 0xff) or with no run; 0xfffe with no record. text_fetch_page lists the j that give an entry, text_draw_page loads it"
+ },
+ "0x80023ce8": {
+  "name": "records_frame",
+  "kind": "code",
+  "evidence": "(talker, -1 none): a frame of status/records' CONVERSATION -- ui_frame(0x1f, 0x20, 0x102, 0xb0), buttons 8 and 9 with 'talk' (0x8009c2a0) and 'character' (0x80011350), the cancel with 'return'; for a talker its line's page (VRAM 960, 256: 0xf8 x 0xc8 at (0x2c, 0x24), page 0x1f, CLUT 0x7806), with the boxes clear its shadow, the portrait (UV (0, 0xd0) of page 0xbf, CLUT 0x7f80) and the name from 0x80011110, twelve bytes a talker. tools/records.py runs it through text_pager over menu1"
  }
 }

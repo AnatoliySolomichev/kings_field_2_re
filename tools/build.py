@@ -406,6 +406,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/sage.py"],
         "the sage's choice, the game's own sage_choose over menu1",
         ["frames caught", "no menu1"]))
+    steps.append((["tools/records.py"],
+        "status/records' CONVERSATION, the game's own text_pager over menu1",
+        ["frames caught", "no menu1"]))
     steps.append((["tools/modelbank.py", "--check"],
         "the resident model bank, against a RAM snapshot",
         ["model pointers"]))

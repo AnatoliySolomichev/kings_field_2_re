@@ -8971,6 +8971,42 @@ as `build_seq_index` lays them): 420 of 420 each, `records_line` 840 of
 `talkers`, `talker`, `record_of`, `line_entry`, `heard_lines` (which, past
 the game, stop at the end of the port's run rather than read on).
 
+### CONVERSATION
+
+`menu_records`' second line runs **`text_pager`** (`0x8001d944`). With no
+talker in the records it draws `records_frame(-1)` -- the frame and the
+legend alone -- three frames and waits for any button, `ui_sound(0xe)`.
+Else it lists the talkers (`records_talker` over `records_talkers`),
+fetches the first's page and draws its first line, then reads a pad word
+at a time: the cancel ends it (`ui_sound(0xe)`); UP and DOWN go through the
+talker's lines, LEFT and RIGHT through the talkers, each sounding
+`ui_sound(0xc)` -- at the ends too, where nothing moves -- and a new talker
+fetched afresh from its first line. **`text_fetch_page`** reads `STALK.T`
+`0x348` + the talker, its **portrait** (an 8-bit picture 64 by 48 at VRAM
+(960, 464), its 256 colours at (0, 510)), and lists the lines;
+**`text_draw_page`** (k, the line) clears (960, 256) 0x40 words by 0xc8 and
+loads `STALK.T` `records_line(k, line)` there -- **the line itself, a
+small-face paragraph** -- unless that is over 0xf000. Two frames a word of
+**`records_frame`** (`0x80023ce8`): `ui_frame(0x1f, 0x20, 0x102, 0xb0)`;
+buttons 8 and 9 with "talk" (`0x8009c2a0`) and "character" (`0x80011350`),
+shadowed, and the cancel with "return"; then, for a talker, the line's page
+-- 0xf8 by 0xc8 at (0x2c, 0x24) from UV (0, 0), page 0x1f, CLUT 0x7806, in
+the text's colour (`ui_prim_begin`'s), depth 0x1e -- its shadow a pixel down
+and right in grey 0x10 at 0x1f when the boxes are clear (`0x801b25e4` 1),
+the portrait 0x40 by 0x2f at (0x28, 0x98) from UV (0, 0xd0) of page 0xbf
+(`GetTPage(1, 1, 0x3c0, 0x100)`), CLUT 0x7f80, grey 0x60, and the talker's
+name (twelve bytes a talker from `0x80011110`: "christy", "lyn", ...) at
+(0x6b, 0x9a). **Against the game's own** (`tools/records.py`, over menu1,
+tables strewn as `seq_lookup` leaves them, the disc's reads stood in for):
+40 of 40 frames primitive for primitive with the `STALK.T` entries read on
+the way, 100 of 100 runs on scripted words -- the words taken, the sounds,
+the entries read in order. **In the port** `menu.gd records_open`,
+`records_press`, `records_frame`; the pages are `stalk/<entry>.png` and the
+portraits `stalk/face<id>.png` (`records.py --export`, off the reader's
+disc). `text_fetch_page` and `text_draw_page` were in `data/engine.json` as
+the disc's and the picture's; what they choose -- the list, the entry -- is
+the logic's, and they are out of it.
+
 ### A correction to the function boundaries
 
 `load_level_payload` was the name given to a function that turns out to end at

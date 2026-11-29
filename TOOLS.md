@@ -1399,6 +1399,19 @@ mode 0xc and `sage_press` to them, 40 of 40 and 80 of 80; put back, a list
 of the figures 4 and 5 fails 27 frames and 36 runs, the figure 3 for 4 53
 runs.
 
+**`records.py`** -- status/records' CONVERSATION, `text_pager`
+(`0x8001d944`), as the game's own draws and runs it over menu1: tables and
+seq_state strewn as `seq_lookup` leaves them, the disc's reads stood in for
+(`read_entry_a` keeps the entries asked); 40 frames, each the last drawn
+after a few words that move, and 100 runs on scripted words to the cancel
+-- the words taken, the sounds, the `STALK.T` entries read. `--export`
+writes `records.json`, `stalk/<entry>.png` (the lines, as `text_draw_page`
+lays one at (960, 256)) and `stalk/face<id>.png` (the portraits, 8-bit, at
+v 0xd0 of a 64 by 256 picture). The self-test's `the records:` holds
+`menu.gd records_open`, `records_press` and `records_frame` to them, 40 of
+40 and 100 of 100; put back, the shadow a pixel off and DOWN past the last
+line fail 24 frames and 10 runs.
+
 **`ui.py`** -- the menus' drawing in Python, routine for routine: labels and
 numbers in the 7-wide font, the plates and the frames out of the pieces at
 `0x8007e588`, `ui_panel`'s lists, the button legend. It draws the "use item"

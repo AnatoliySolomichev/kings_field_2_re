@@ -3076,6 +3076,7 @@ def export(out_dir):
     under each CLUT, split as hud.py splits them: the texels drawn solid, and
     the ones with STP that a semi-transparent primitive blends."""
     import json
+    import records
     import rtim
     import sage
     import tim
@@ -3129,6 +3130,8 @@ def export(out_dir):
                        "schemes": [c_string(e, SCHEME_NAMES + 8 * k, 8) for k in range(7)],
                        "action": c_string(e, 0x8009C2A8, 8), "move": c_string(e, 0x8009C2B0, 8)},
            "pages": pages,
+           # CONVERSATION's names and the words beside its buttons (tools/records.py)
+           "talk_records": records.names(e),
            # sage_choose's switch: the things with a page of their own (tools/sage.py)
            "sage_pages": {str(k): v for k, v in sage.pages(e).items()},
            # the card's boxes' words, by address (CARD_TEXTS)

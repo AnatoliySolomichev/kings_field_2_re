@@ -146,6 +146,13 @@ static func state() -> PackedByteArray:
 	return mem.slice(STATE - INDEX, SIZE)
 
 
+# @port helper -- the port's run itself, made if it is not yet: what the records' walkers read
+static func state_run() -> PackedByteArray:
+	if mem.size() != SIZE:
+		reset()
+	return mem
+
+
 # save_restore's block of seq_state (0x8005ffd0's copy into 0x80198588).
 # @port helper -- the 0x3c0 bytes of a save put back into the run
 static func put_state(b: PackedByteArray) -> void:

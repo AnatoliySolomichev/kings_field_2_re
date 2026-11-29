@@ -106,6 +106,7 @@ var title := false                  # the title's screen (read_overlay_arg2), wi
 var title_arg2 := 0                 # what the title menu chose: 0 NEW, 1 CONTINUE (overlay_arg2)
 var title_box := ""                 # the title's box: "required" or "vacant"
 var on_title := Callable()          # handed read_overlay_arg2's answer and what save_load_slot read
+var talk_st := {}                    # text_pager's talkers, lines and pages
 var sage := {}                       # sage_choose's list
 var sage_answer := -1                # its page, or -1
 var load_answer := 0                # save_load_slot's answer, which sub_80020e6c's box says
@@ -2043,6 +2044,123 @@ func _title_answer(slot: int, f: Dictionary) -> void:
 		on_title.call(slot, f)
 
 
+# text_pager (0x8001d944), status/records' CONVERSATION, as it opens: how
+# many talkers the records have (records_talkers), each listed
+# (records_talker); with any, the first's page fetched (_records_fetch).
+# `reads` are the STALK.T entries read, in order -- the port's pages are
+# stalk/<entry>.png and stalk/face<id>.png (tools/records.py).
+# @orig game:0x8001d944 text_pager  status:verified 40/40, 100/100 -- the talkers, the lines, the pad's arms and their sounds, as the game's own runs them over menu1 (tools/records.py; the self-test's the records:)
+static func records_open(m: PackedByteArray) -> Dictionary:
+	var n := KFSeq.talkers(m)
+	var ids := []
+	for k in n:
+		ids.append(KFSeq.talker(m, k))
+	var st := {"ids": ids, "k": 0, "j": 0, "lines": [], "page": -1, "reads": []}
+	if n > 0:
+		_records_fetch(st, m)
+	return st
+
+
+# text_fetch_page for the k-th talker: STALK.T 0x348 + its id, its
+# portrait; the list of its lines heard; then the first drawn.
+# @orig game:0x8001dbc4 text_fetch_page  status:verified 100/100 -- the portrait's entry and the list (KFSeq.heard_lines); the disc's read and the upload into VRAM are the port's pictures
+static func _records_fetch(st: Dictionary, m: PackedByteArray) -> void:
+	var k := int(st["k"])
+	(st["reads"] as Array).append(0x348 + int(st["ids"][k]))
+	st["lines"] = KFSeq.heard_lines(m, k)
+	st["j"] = 0
+	_records_draw(st, m)
+
+
+# text_draw_page (k, the line): the page cleared and, when records_line gives
+# an entry -- none over 0xf000 -- that STALK.T entry on it.
+# @orig game:0x8001dcd0 text_draw_page  status:verified 100/100 -- the entry and whether it is read; the clearing and the read are the port's picture or none
+static func _records_draw(st: Dictionary, m: PackedByteArray) -> void:
+	var lines: Array = st["lines"]
+	var jv: int = int(lines[int(st["j"])]) if int(st["j"]) < lines.size() else 0
+	var e := KFSeq.line_entry(m, int(st["k"]), jv)
+	if e > 0xF000:
+		st["page"] = -1
+		return
+	st["page"] = e
+	(st["reads"] as Array).append(e)
+
+
+# One pad word of text_pager: with no talker any button ends it, ui_sound(0xe);
+# else the cancel ends it so; UP and DOWN go through the talker's lines,
+# LEFT and RIGHT through the talkers, each with ui_sound(0xc), at the ends
+# as well -- in that order. True when it ends.
+# @orig game:0x8001da4c text_pager+0x108  status:verified 100/100 -- the loop's arms, as the game's own on scripted pads
+static func records_press(st: Dictionary, m: PackedByteArray, press: int, cancel: int) -> bool:
+	var n: int = (st["ids"] as Array).size()
+	if n == 0:
+		if press != 0:
+			hear(0xE)
+			return true
+		return false
+	if press & cancel:
+		hear(0xE)
+		return true
+	var count: int = (st["lines"] as Array).size()
+	if press & UP:
+		hear(0xC)
+		if int(st["j"]) > 0:
+			st["j"] = int(st["j"]) - 1
+			_records_draw(st, m)
+	elif press & DOWN:
+		hear(0xC)
+		if int(st["j"]) < count - 1:
+			st["j"] = int(st["j"]) + 1
+			_records_draw(st, m)
+	elif press & LEFT:
+		hear(0xC)
+		if int(st["k"]) > 0:
+			st["k"] = int(st["k"]) - 1
+			_records_fetch(st, m)
+	elif press & RIGHT:
+		hear(0xC)
+		if int(st["k"]) < n - 1:
+			st["k"] = int(st["k"]) + 1
+			_records_fetch(st, m)
+	return false
+
+
+# sub_80023ce8 (talker), a frame of CONVERSATION: the frame (0x1f, 0x20,
+# 0x102, 0xb0); buttons 8 and 9 with "talk" and "character", shadowed, and
+# the cancel with "return"; and for a talker, -1 none: its line's page (0xf8
+# by 0xc8 at (0x2c, 0x24), page 0x1f, CLUT 0x7806, the text's colour, depth
+# 0x1e) and, with the boxes clear, its shadow a pixel down and right (grey
+# 0x10, 0x1f); the portrait (0x40 by 0x2f at (0x28, 0x98), UV (0, 0xd0) of
+# page 0xbf -- GetTPage(1, 1, 0x3c0, 0x100) -- CLUT 0x7f80, grey 0x60); the
+# name, shadowed, at (0x6b, 0x9a).
+# @orig game:0x80023ce8 records_frame  status:verified 40/40 -- its frames, primitive for primitive, as the game's own draws them over menu1 (tools/records.py)
+static func records_frame(o: Dictionary, lk: Dictionary, st: Dictionary) -> void:
+	var words: Dictionary = data["talk_records"]
+	frame(o, lk, 0x1F, 0x20, 0x102, 0xB0)
+	button(o, lk, 0x7D, 0xBE, 8)
+	small_text(o, lk, 0x8C, 0xBF, words["talk"], 1)
+	button(o, lk, 0xB2, 0xBE, 9)
+	small_text(o, lk, 0xC1, 0xBF, words["character"], 1)
+	button(o, lk, 0x80, 0xD6, int(lk["cancel"]))
+	small_text(o, lk, 0x8A, 0xD6, data["words"]["return"])
+	var ids: Array = st["ids"]
+	if ids.is_empty():
+		return
+	var id := int(ids[int(st["k"])])
+	var img := "stalk/%d" % int(st["page"]) if int(st["page"]) >= 0 else "stalk/none"
+	var q := quad(0x2C, 0x24, 0xF8, 0xC8, 0, 0, 0xF8, 0xC8, 0x1F, 0x7806, grey(int(lk["text"])), 0)
+	q["image"] = img
+	add(o, 0x1E, q)
+	if int(lk["semi"]) == 1:
+		var sh := quad(0x2D, 0x25, 0xF8, 0xC8, 0, 0, 0xF8, 0xC8, 0x1F, 0x7806, grey(0x10), 0)
+		sh["image"] = img
+		add(o, 0x1F, sh)
+	var f := quad(0x28, 0x98, 0x40, 0x2F, 0, 0xD0, 0x40, 0x2F, 0xBF, 0x7F80, grey(0x60), 0)
+	f["image"] = "stalk/face%d" % id
+	add(o, 0x1E, f)
+	small_text(o, lk, 0x6B, 0x9A, words["names"][id] if id < (words["names"] as Array).size() else [], 1)
+
+
 # sage_rows (0x8001b150) over inventory_a 0..0x95 -- the things carried whose
 # byte in the guide's table (0x80081780) is 5: each its name, its count and
 # its number -- under ui_menu_label(8, 0): page 8's line 0 its title, x 0x1b,
@@ -2357,7 +2475,7 @@ func _close() -> void:
 # @orig game:0x800221e8 sub_800221e8  status:transcribed -- the main page's choice: up and down round the six, the confirm and the cancel
 # @orig game:0x800222fc ui_menu_chrome  status:partial -- the list's up and down, the confirm and the cancel, for the lists _step runs itself (the storage's go through chrome_pad, which has the quantity); not the model's turning
 # @orig game:0x80024c70 ui_prompt  status:partial -- kind 0, "use" and "cancel"
-# @orig game:0x8001d784 menu_records  status:partial -- status/records' two lines; CONVERSATION (text_pager) not here
+# @orig game:0x8001d784 menu_records  status:transcribed -- status/records' two lines: OFFENSE/DEFENSE (menu_ratings) and CONVERSATION (text_pager, records_open)
 # @orig game:0x8001d8a4 menu_ratings  status:transcribed -- the ratings page until a button is pressed
 # @orig game:0x8001c540 menu_use_magic+0xb4  status:transcribed -- its loop: the chrome, the cursor into gp+0x19, ui_prompt(s, 0, 2, 0xff) and the spell handed back; not the guide (TRIANGLE, 0x80024f88) or the sounds
 # @orig game:0x8001dd94 item_menu  status:transcribed -- the storage's page: sub_800221e8 over page 2's two lines, a list for each, the cancel back to the main page
@@ -2473,7 +2591,8 @@ func _step(press: int) -> void:
 				if records_sel == 0:
 					state = "ratings"
 				else:
-					KFInfo.note("menu: the conversations' record is not ported yet")
+					talk_st = records_open(KFSeq.state_run())
+					state = "talk_records"
 			elif press & cancel:
 				state = "main"
 		"storage":
@@ -2621,6 +2740,9 @@ func _step(press: int) -> void:
 					_title_answer(load_slot, {})
 				else:
 					state = "system"
+		"talk_records":
+			if records_press(talk_st, KFSeq.state_run(), press, cancel):
+				state = "records"
 		"sage":
 			var r = sage_press(sage, press, confirm, cancel)
 			if r != null:
@@ -3061,6 +3183,8 @@ func _build() -> void:
 		"load_box":
 			message_box(ot, look, 9 if title else 6, card_box("load_failed", load_answer), 0x46, 0x57,
 				0xB2, 0x42, 1)                                           # 0x8001e9a0, 0x8001fe50
+		"talk_records":
+			records_frame(ot, look, talk_st)
 		"sage":
 			panel(ot, look, sage, 0xC)                                   # ui_panel(s, 0xc), 0x80021b74
 		"title_probe", "title_box":

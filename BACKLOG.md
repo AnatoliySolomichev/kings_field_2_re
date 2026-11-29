@@ -73,9 +73,9 @@ finish, none of them blocking:
   `seq_lookup`, the save's block put back), and so are `map_seen_bits`
   (`godot/map.gd`) and the two 150-byte tables (`KFGame.shop0`,
   `guide_require`); what reads `seq_state` for status/records'
-  CONVERSATION is in (`seq.gd` `talkers`, `talker`, `record_of`,
-  `line_entry`, `heard_lines`, held to the game's own), its screen
-  (`text_pager`, `text_draw_page`, `sub_80023ce8`) is not.
+  CONVERSATION is in, the walkers (`seq.gd`) and the screen (`menu.gd`
+  `records_open`, `records_press`, `records_frame`), held to the game's
+  own.
 * **Sound.** `OP.D`'s trailing VAB is extracted and unparsed, the title music
   is a streamed XA track inside `\OP\M2.S` that nothing decodes, and the two
   menu sounds are ids `0x3a` and `0x5a` into that bank. In GAME.EXE the
@@ -747,8 +747,8 @@ Eating heals. Left, roughly in order:
   and BUTTON lines (`0x8001d0c4`, `0x8001d3a0`), the thing's turning model
   and the guide; a bow in hand (weapons `0x1b`, `0x1c`) draws and looses
   its arrows (FORMATS.md, "The bows"). The screens hold against `equip1`..`equip4`, 8 of 8 frames;
-* "status/records" is in but for its CONVERSATION line (`text_pager`,
-  `0x8001d944`); "use magic" is in but for its guide (FORMATS.md, "USE
+* "status/records" is in, its CONVERSATION line among it (`text_pager`,
+  FORMATS.md "CONVERSATION"); "use magic" is in but for its guide (FORMATS.md, "USE
   MAGIC"), and "storage" but for the guide and the turning model
   (FORMATS.md, "STORAGE"); of "system" (`menu_system`) the page and BUTTON
   CONFIG are in (FORMATS.md, "SYSTEM"), and LOAD with its boxes

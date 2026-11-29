@@ -236,18 +236,6 @@
    "status": "done",
    "port": "part of the way out of game_main: the port's quit"
   },
-  "0x8001dbc4": {
-   "name": "text_fetch_page",
-   "kind": "disc",
-   "status": "done",
-   "port": "document.gd shows the page tools/readables.py takes off STALK.T (load_entry's marker)"
-  },
-  "0x8001dcd0": {
-   "name": "text_draw_page",
-   "kind": "drawing",
-   "status": "done",
-   "port": "document.gd draws the page's text itself (load_entry's marker)"
-  },
   "0x80026fe4": {
    "name": "frame_begin",
    "kind": "drawing",

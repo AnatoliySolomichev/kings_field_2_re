@@ -890,6 +890,9 @@ func _init() -> void:
 	if not _sage():
 		quit(1)
 		return
+	if not _records():
+		quit(1)
+		return
 	if not _equip():
 		quit(1)
 		return
@@ -5940,6 +5943,96 @@ func _sage() -> bool:
 					str(r["words"]), int(s["count"]), answer, used, heard, int(r["answer"]), int(r["used"]),
 					str(r["heard"]), str(str(Array(req)) == str(_ints(r["require_after"])))]
 	print("the sage: %d of %d frames of sage_choose as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it answers them, the words it takes, the sounds and the guide's table it leaves" % [
+		n - bad, n, runs - runs_bad, runs])
+	if first != "":
+		print("  first difference: " + first)
+	return bad == 0 and runs_bad == 0
+
+
+# The run the records' walkers read, out of a case's table and seq_state.
+# @port check -- a case's table and seq_state laid out as KFSeq keeps them
+func _records_run(c: Dictionary) -> PackedByteArray:
+	var m := PackedByteArray()
+	m.resize(KFSeq.SIZE)
+	var t := (c["table"] as String).hex_decode()
+	var st := (c["state"] as String).hex_decode()
+	for i in t.size():
+		m[KFSeq.TABLE - KFSeq.INDEX + i] = t[i]
+	for i in st.size():
+		m[KFSeq.STATE - KFSeq.INDEX + i] = st[i]
+	return m
+
+
+# status/records' CONVERSATION, menu.gd against the game's own text_pager over
+# menu1 (tools/records.py): each frame after a few words that move --
+# records_open, records_press over the words, records_frame -- primitive for
+# primitive, with the STALK.T entries read on the way; each run on scripted
+# words to the cancel: the words it took, the sounds and the entries read.
+func _records() -> bool:
+	if not FileAccess.file_exists("res://records.json"):
+		print("the records: no cases (tools/records.py --export)")
+		return true
+	if not KFMenu.load_data():
+		print("the records: ui.json does not read")
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://records.json"))
+	var n := 0
+	var bad := 0
+	var first := ""
+	for c in d["cases"]:
+		n += 1
+		var m := _records_run(c)
+		var st := KFMenu.records_open(m)
+		for w in c["words"]:
+			if KFMenu.records_press(st, m, int(w), 0):
+				break
+		KFMenu.heard.clear()
+		var lk := {"box": 0x78, "text": 0x80, "shadow": 0x30, "pulse": int(c["pulse"]),
+			"confirm": 3, "cancel": int(c["cancel"]), "semi": int(c["semi"]),
+			"bright": 0x80, "pulse2": int(c["pulse2"])}
+		var o := {}
+		KFMenu.records_frame(o, lk, st)
+		var drawn := []
+		for e in KFMenu.order(o):
+			var q: Dictionary = (e[1] as Dictionary).duplicate()
+			q.erase("image")
+			drawn.append([e[0], q])
+		var got := JSON.stringify(_norm(drawn))
+		var want := JSON.stringify(_norm(c["prims"]))
+		var why := ""
+		if str(st["reads"]) != str(_ints(c["reads"])):
+			why = "the entries read: godot %s, the game %s" % [str(st["reads"]), str(c["reads"])]
+		elif got != want:
+			var i := 0
+			while i < mini(got.length(), want.length()) and got[i] == want[i]:
+				i += 1
+			why = "the frame, from character %d: godot %s ... the game %s ..." % [i,
+				got.substr(maxi(i - 80, 0), 200), want.substr(maxi(i - 80, 0), 200)]
+		if why != "":
+			bad += 1
+			if first == "":
+				first = "words %s over %d talkers: %s" % [str(c["words"]), (st["ids"] as Array).size(), why]
+	var runs := 0
+	var runs_bad := 0
+	for r in d["runs"]:
+		runs += 1
+		var m := _records_run(r)
+		KFMenu.heard.clear()
+		var st := KFMenu.records_open(m)
+		var used := 0
+		for w in r["words"]:
+			used += 1
+			if KFMenu.records_press(st, m, int(w), int(r["cancel"])):
+				break
+		var heard := str(KFMenu.heard)
+		KFMenu.heard.clear()
+		if used != int(r["used"]) or heard != str(_ints(r["heard"])) or str(st["reads"]) != str(_ints(r["reads"])):
+			runs_bad += 1
+			if first == "":
+				first = "run on words %s: godot took %d, heard %s, read %s; the game %d, %s, %s" % [
+					str(r["words"]), used, heard, str(st["reads"]), int(r["used"]), str(r["heard"]),
+					str(r["reads"])]
+	print("the records: %d of %d frames of text_pager as the game's own draws them, primitive for primitive, the STALK.T entries read alike; %d of %d runs on scripted pads, the words it takes, the sounds and the entries read" % [
 		n - bad, n, runs - runs_bad, runs])
 	if first != "":
 		print("  first difference: " + first)

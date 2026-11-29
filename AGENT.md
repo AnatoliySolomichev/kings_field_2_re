@@ -312,11 +312,11 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 74.0% (game
-                                                       74.8%, open 56.7%, end
-                                                       38.7%); the engine 72.2% of
-                                                       11 809 instructions; all as
-                                                       first counted 63.2%
+how much of the game the port has (portmap progress)   the logic 74.6% (game
+                                                       75.5%, open 56.7%, end
+                                                       38.7%); the engine 72.0% of
+                                                       11 693 instructions; all as
+                                                       first counted 63.8%
 the port against the game, function by function        1224 of 1224 placed: 633
                                                        reproduce the game, 591 the
                                                        port's own; 714 markers and
@@ -585,6 +585,8 @@ the card's question, against the game's own           40 of 40 frames, 100 of
 card_format_question over menu1 (tools/cardq.py)      100 runs; the title's
                                                        screen, read_overlay_arg2
                                                        whole, 120 of 120 runs
+status/records' CONVERSATION, against the game's own  40 of 40 frames, 100 of
+text_pager over menu1 (tools/records.py)              100 runs, the entries read
 the sage's choice, against the game's own             40 of 40 frames, 80 of 80
 sage_choose over menu1 (tools/sage.py)                runs, the guide's table
 the title's screen played headless (titlecheck.gd)    CONTINUE on a card into
