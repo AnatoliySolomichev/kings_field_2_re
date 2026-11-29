@@ -4016,16 +4016,44 @@ The boxes are `sub_80020fe8`: `sub_8001eb3c`'s box, but always with the system
 page's line 5 for its title. Each line is 0x18 glyphs at x `0x4c`, copied by
 its builder from GAME.EXE's data.
 
+**The card's boxes.** Ten builders, each a routine of its own, write their
+lines into the buffer their caller hands them: 0x1c bytes a line -- x
+`0x4c`, y, and the 24 glyphs copied a word at a time from one address. A box
+under way has one line at y `0x70`, an answer two, at `0x69` and `0x78`:
+
+```
+sub_8002090c  0x70 f470 "checking memory card"     menu_load, menu_save, the title
+sub_80020d6c  0x70 f320 "saving"                   sub_800203c8
+sub_80020dec  0x70 f5a8 "loading"                  menu_load
+sub_8002098c  f590 f5c0 "memory card is not / inserted into the slot"
+sub_80020a84  f548 f4b8 "cannot save / check memory card"
+sub_80020b7c  f530 f5d8 "cannot save if memory / card is not formatted"
+sub_80020c74  f5f0 f608 "memory card is full / insert a different card"
+sub_80020e6c  f560 f4b8 "cannot load / check memory card"   (its answer 1)
+              f578 f4b8 "data error / check memory card"    (anything else)
+sub_8001fe9c  f488 f4a0 "memory card is required / for playing this game"
+sub_8001ff94  f4d0 f4e8 "vacant block is less / then required"
+```
+
+(addresses `0x8007f...`). The last two are the title's (`read_overlay_arg2`):
+a card that will not answer, and one with no saves and too few blocks left.
+`sub_80020560`'s question takes `f590`, `f500` and `f518`: "memory card is
+not formatted yet. do you want to format it?". **Against the game's own**
+(`tools/against.py`): every byte each writes, over every snapshot -- 21 of
+21 each, and `sub_80020e6c` 84 of 84 over save_load_slot's two answers and
+others; `godot/menu.gd card_box` is all ten.
+
 **In the port** (since 2026-11-26):
 * `loot.gd` `_save_point` is the arm. It writes the level into its table as
   leaving it does (`_into_table`), opens the screen, and goes on with the walk
   from the next slot once the screen is down.
 * `tools/level3d.py` gives the save points rows, as it gives the readables.
 * `menu.gd` `open_save`, `save_list`, `_save` and `save_message` are the
-  screen. Its words come from `ui.json`, which `tools/ui.py` reads off the
-  user's GAME.EXE at build time (`SAVE_BOXES`).
-* The card's checks and their boxes never happen: the port's card is a file it
-  makes formatted.
+  screen, and `card_box` the builders. Their words come from `ui.json`,
+  which `tools/ui.py` reads off the user's GAME.EXE at build time
+  (`CARD_TEXTS`).
+* The card's checks that choose among the boxes (`sub_800280d4`) and the
+  format are not made yet: the port's card is a file it makes formatted.
 * `worldcheck.gd` runs it end to end on level 0.
 
 ### The menus, as they are drawn
@@ -5393,12 +5421,21 @@ seven digits behind its prefix at x + 0x73 and the u8 one in three at 0x5b
 further. The confirm asks `ui_prompt(s, 6, 8)`, "yes"/"no"; "yes" shows
 "loading", reads the slot (`save_load_slot`) and answers 0, which
 `menu_system` makes -3 -- `sub_800305d8` then runs `save_loaded_fixup` and
-the level's state. **Against the game's own code** over menu1 (`tools/ui.py
+the level's state. A row chosen sounds `ui_sound(0xc)` first (`0x8001e8e8`),
+as menu_save's does. `save_load_slot` answers **0** when the file was read
+and its sum holds (after `save_restore`), **1** when the file would not open
+or gave fewer than 0x6000 bytes, **2** when the sum is wrong -- three tries,
+the last answer kept. Anything but 0 puts up `sub_80020e6c`'s box for it
+until a button, and `menu_load`'s -1 has `menu_system` back on its page,
+not in the list. (`tools/pseudo.py` showed this routine answering
+`save_restore`'s value: it dropped the `move $v0, $zero` in a `j`'s delay
+slot and the `move $v0, $v1` past the loop -- TOOLS.md, "Disassembly".) **Against the game's own code** over menu1 (`tools/ui.py
 load_check`): `save_title_numbers` on the emulator's card's three saves and
 30 titles made up, 33 of 33, the BIOS's calls stood in for (and another
 game's file refused); mode 8, 40 of 40 frames. In the port LOAD lists the
 card the port reads (by slot -- the directory's order is the BIOS's) and
-loads as the title's CONTINUE does; the boxes are not there.
+loads as the title's CONTINUE does, with its boxes (`menu.gd _load`,
+`KFCard.load_slot`); the music's pause is not there.
 
 ### The shops
 

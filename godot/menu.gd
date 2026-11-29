@@ -100,6 +100,8 @@ var quit_sel := 1                   # QUIT GAME's answer lit
 var wait_left := 0                  # menu_system's "please wait": the boxes still to show
 var save_slot := 0                  # menu_save's row's slot, handed to sub_800203c8
 var save_box := ""                  # the answer sub_800203c8 shows: "failed" or "full"
+var load_slot := 0                  # menu_load's row's slot, handed to save_load_slot
+var load_answer := 0                # save_load_slot's answer, which sub_80020e6c's box says
 var saves := {}                     # LOAD's list while it is up
 var shop := -1                      # the shop a conversation has opened, or -1
 var shop_sel := 0                   # its page's line: buy, sell
@@ -1871,18 +1873,21 @@ func _open() -> void:
 	KFInfo.note("menu: open")
 
 
-# LOAD answered "yes": save_load_slot reads the slot, and menu_system's -3
-# has sub_800305d8 run save_loaded_fixup and the level's state -- in the port
-# the same way the title's CONTINUE goes (loadscreen.gd): the save put back,
-# its level loaded. The "loading" and "failed" boxes (sub_80020dec,
-# sub_80020e6c) are not here.
-# @orig game:0x8001e710 menu_load  status:partial -- the list, the choice, the prompt and the load; not the card's checks and their boxes, or the music's pause
+# LOAD answered "yes", under the "loading" box: save_load_slot reads the
+# slot. Its 0 is menu_system's -3, and sub_800305d8 runs save_loaded_fixup
+# and the level's state -- in the port the same way the title's CONTINUE
+# goes (loadscreen.gd): the save put back, its level loaded. Anything else
+# puts up sub_80020e6c's box for the answer until a button, and menu_load's
+# -1 has menu_system back on its page (0x8001e978..0x8001e9c4).
+# @orig game:0x8001e710 menu_load  status:partial -- the "checking" box, the list, the choice, the prompt, the "loading" box, the load and the failure's box until a button; not the music's pause (cue_sound, 0x80067acc), or the card's probe (sub_80028034, sub_800281c4 up to five times while it lists nothing), which the port's card file answers at once
 func _load(slot: int) -> void:
-	var f := KFCard.read_slot(slot)
-	if f.is_empty():
-		KFInfo.note("menu: slot %d could not be read" % slot)
-		state = "load"
+	var r := KFCard.load_slot(slot)
+	if int(r[0]) != 0:
+		KFInfo.note("menu: slot %d could not be read: %d" % [slot, int(r[0])])
+		load_answer = int(r[0])
+		state = "load_box"
 		return
+	var f: Dictionary = r[1]
 	_close()
 	KFCard.put(f)
 	KFInfo.note("menu: slot %d loaded, level %d" % [slot, KFGame.level])
@@ -1909,11 +1914,56 @@ func _save(slot: int) -> void:
 	state = "save_box"
 
 
+# The card's boxes: what each of the game's builders writes into its
+# caller's buffer before sub_8001eb3c draws it -- a line of 0x1c bytes each,
+# x 0x4c, its y, and the 24 glyphs it copies from the address (ui.json
+# card_texts, tools/ui.py CARD_TEXTS). One line of 0x70 for a box under way,
+# two of 0x69 and 0x78 for an answer.
+const CARD_BOXES := {
+	"required": [[0x69, 0x8007F488], [0x78, 0x8007F4A0]],      # sub_8001fe9c: "memory card is required / for playing this game"
+	"vacant": [[0x69, 0x8007F4D0], [0x78, 0x8007F4E8]],        # sub_8001ff94: "vacant block is less / then required"
+	"probe": [[0x70, 0x8007F470]],                             # sub_8002090c: "checking memory card"
+	"no_card": [[0x69, 0x8007F590], [0x78, 0x8007F5C0]],       # sub_8002098c: "memory card is not / inserted into the slot"
+	"failed": [[0x69, 0x8007F548], [0x78, 0x8007F4B8]],        # sub_80020a84: "cannot save / check memory card"
+	"unformatted": [[0x69, 0x8007F530], [0x78, 0x8007F5D8]],   # sub_80020b7c: "cannot save if memory / card is not formatted"
+	"full": [[0x69, 0x8007F5F0], [0x78, 0x8007F608]],          # sub_80020c74: "memory card is full / insert a different card"
+	"saving": [[0x70, 0x8007F320]],                            # sub_80020d6c: "saving"
+	"loading": [[0x70, 0x8007F5A8]],                           # sub_80020dec: "loading"
+}
+const CARD_X := 0x4C
+
+
+# The lines of one of the card's boxes, [x, y, glyphs] each; "load_failed" is
+# sub_80020e6c's, whose first line is save_load_slot's answer -- 1, the file
+# not read, "cannot load", anything else "data error" -- over "check memory
+# card".
+# @orig game:0x8001fe9c sub_8001fe9c  status:verified 21/21 -- the bytes it writes into its buffer, against the game's own over every snapshot (tools/against.py; the self-test's against the game:)
+# @orig game:0x8001ff94 sub_8001ff94  status:verified 21/21 -- the same
+# @orig game:0x8002090c sub_8002090c  status:verified 21/21 -- the same
+# @orig game:0x8002098c sub_8002098c  status:verified 21/21 -- the same
+# @orig game:0x80020a84 sub_80020a84  status:verified 21/21 -- the same
+# @orig game:0x80020b7c sub_80020b7c  status:verified 21/21 -- the same
+# @orig game:0x80020c74 sub_80020c74  status:verified 21/21 -- the same
+# @orig game:0x80020d6c sub_80020d6c  status:verified 21/21 -- the same
+# @orig game:0x80020dec sub_80020dec  status:verified 21/21 -- the same
+# @orig game:0x80020e6c sub_80020e6c  status:verified 84/84 -- the same, with save_load_slot's two answers and others
+static func card_box(which: String, answer := 0) -> Array:
+	var spec: Array
+	if which == "load_failed":
+		spec = [[0x69, 0x8007F560 if answer == 1 else 0x8007F578], [0x78, 0x8007F4B8]]
+	else:
+		spec = CARD_BOXES[which]
+	var out := []
+	for l in spec:
+		out.append([CARD_X, int(l[0]), data["card_texts"]["0x%x" % int(l[1])]])
+	return out
+
+
 # sub_80020fe8 (lines, n, x, y, w, h, legend): sub_8001eb3c's box with the
 # system page's line 5 its title, always -- menu_save's and sub_800203c8's.
 # @orig game:0x80020fe8 sub_80020fe8  status:transcribed -- message_box with page 3's line 5 for its title, which sub_8001eb3c reads by its argument
-func save_message(o: Dictionary, which: String, x: int, y: int, w: int, h: int, legend: int) -> void:
-	message_box(o, look, 5, data["save_boxes"][which], x, y, w, h, legend)
+func save_message(o: Dictionary, lines: Array, x: int, y: int, w: int, h: int, legend: int) -> void:
+	message_box(o, look, 5, lines, x, y, w, h, legend)
 
 
 # QUIT GAME answered "yes" and the "please wait" shown: overlay_arg 1,
@@ -2216,8 +2266,7 @@ func _step(press: int) -> void:
 					quit_sel = 1
 					state = "quit"
 				elif system_sel == 0:
-					saves = load_list(KFCard.saves())
-					state = "load"
+					state = "load_probe"
 				elif system_sel == 1:
 					# menu_sound's start: the music's byte one on unless 0, the
 					# brightness's 0xc0 on
@@ -2275,11 +2324,13 @@ func _step(press: int) -> void:
 					state = "system"
 		"load":
 			# LOAD's loop: ui_menu_chrome kind 0 on the list -- an empty one goes
-			# at any button -- then ui_prompt(s, 6, 8): "yes" loads the save
+			# at any button -- a row chosen ui_sound(0xc) (0x8001e8e8) -- then
+			# ui_prompt(s, 6, 8): "yes" loads the save
 			var c := chrome_pad(saves, press, 0, confirm, cancel)
 			if int(c[1]) == -1:
 				state = "system"
 			elif int(c[0]) == 1:
+				hear(0xC)
 				prompt_sel = 0
 				state = "load_prompt"
 		"load_prompt":
@@ -2289,9 +2340,21 @@ func _step(press: int) -> void:
 			prompt_sel = int(q[0])
 			if q[1] != null:
 				if int(q[1]) == 0:
-					_load(int(saves["ids"][int(saves["sel"])]))
+					load_slot = int(saves["ids"][int(saves["sel"])])
+					state = "loading"
 				else:
 					state = "load"
+		"load_probe":
+			# menu_load: the card looked at under its box, then its list
+			saves = load_list(KFCard.saves())
+			state = "load"
+		"loading":
+			_load(load_slot)
+		"load_box":
+			# sub_80020e6c's answer up until a button (0x80027a70), and back to
+			# the system page
+			if press != 0:
+				state = "system"
 		"save_probe":
 			# menu_save: the card looked at under its box, then its list and
 			# ui_sound(0xc) (0x80020258)
@@ -2696,8 +2759,14 @@ func _build() -> void:
 			var two: Array = rec("0x8007e794")
 			answers(ot, look, [int(one[0]), int(one[1]), YES_WORD], [int(two[0]), int(two[1]), NO_WORD],
 				prompt_sel)
+		"load_probe":
+			message_box(ot, look, 6, card_box("probe"), 0x46, 0x57, 0xB2, 0x42, 0)   # menu_load, 0x8001e7a4
+		"loading":
+			message_box(ot, look, 6, card_box("loading"), 0x46, 0x57, 0xB2, 0x42, 0) # menu_load, 0x8001e95c
+		"load_box":
+			message_box(ot, look, 6, card_box("load_failed", load_answer), 0x46, 0x57, 0xB2, 0x42, 1)   # 0x8001e9a0
 		"save_probe":
-			save_message(ot, "probe", 0x46, 0x57, 0xB2, 0x42, 0)        # menu_save, 0x80020120
+			save_message(ot, card_box("probe"), 0x46, 0x57, 0xB2, 0x42, 0)        # menu_save, 0x80020120
 		"save":
 			panel(ot, look, saves, 9)                                    # ui_panel(s, 9), 0x8002031c
 		"save_prompt":
@@ -2707,12 +2776,12 @@ func _build() -> void:
 			answers(ot, look, [int(one[0]), int(one[1]), YES_WORD], [int(two[0]), int(two[1]), NO_WORD],
 				prompt_sel)
 		"saving":
-			save_message(ot, "saving", 0x46, 0x57, 0xB2, 0x42, 0)       # sub_800203c8, 0x800204b8
+			save_message(ot, card_box("saving"), 0x46, 0x57, 0xB2, 0x42, 0)       # sub_800203c8, 0x800204b8
 		"save_box":
 			if save_box == "full":
-				save_message(ot, "full", 0x3C, 0x57, 0xC6, 0x42, 1)    # 0x80020524 after sub_80020c74
+				save_message(ot, card_box("full"), 0x3C, 0x57, 0xC6, 0x42, 1)    # 0x80020524 after sub_80020c74
 			else:
-				save_message(ot, "failed", 0x46, 0x57, 0xB2, 0x42, 1)
+				save_message(ot, card_box("failed"), 0x46, 0x57, 0xB2, 0x42, 1)
 		"storage_list":
 			if int(stash["mode"]) == 1:
 				panel(ot, look, stash, 7 | 0x8000)

@@ -1473,12 +1473,32 @@ func _level_state_of(inp: Dictionary) -> Array:
 	return [pairs, talks, table]
 
 
+# The card's boxes' builders, each the box of KFMenu.card_box it answers for.
+const CARD_BUILDERS := {"sub_8001fe9c": "required", "sub_8001ff94": "vacant",
+	"sub_8002090c": "probe", "sub_8002098c": "no_card", "sub_80020a84": "failed",
+	"sub_80020b7c": "unformatted", "sub_80020c74": "full", "sub_80020d6c": "saving",
+	"sub_80020dec": "loading", "sub_80020e6c": "load_failed"}
+
+
 # How the port's static routine is called for a case: the registers and the
 # stack words, what they point at out of the case's bytes; what it writes
 # through them into `outmem`, its answer returned.
 # @port check -- the case's arguments into a routine of the port's that keeps no state
 func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: Dictionary):
 	var a: Array = c["args"]
+	if CARD_BUILDERS.has(name):
+		if KFMenu.data.is_empty() and not KFMenu.load_data():
+			return null
+		var lines: Array = KFMenu.card_box(str(CARD_BUILDERS[name]), int(a[1]) if a.size() > 1 else 0)
+		outmem.merge(_written(int(a[0]), 0x54, inp, c, func(m: PackedByteArray) -> PackedByteArray:
+			for k in lines.size():
+				var l: Array = lines[k]
+				m.encode_u16(0x1C * k, int(l[0]))
+				m.encode_u16(0x1C * k + 2, int(l[1]))
+				for i in 24:
+					m[0x1C * k + 4 + i] = int(l[2][i])
+			return m))
+		return 0
 	match name:
 		"sub_8001939c":
 			var got := [0]

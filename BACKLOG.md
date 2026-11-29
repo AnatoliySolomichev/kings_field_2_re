@@ -54,9 +54,11 @@ finish, none of them blocking:
   the port's are where they are in the check's run. The save point opens the
   save screen now (object_interact's class `0x0e`, `menu.gd` `open_save`,
   `sub_800203c8`): its box, the list with "new", "yes", the write and its two
-  answers' boxes. Not made: the music's pause around the screen. The card's
-  checks and their boxes (no card, not formatted) and the format are not made
-  either, since the port's card file never needs them. What the port keeps of a save without reading it
+  answers' boxes. Not made: the music's pause around the screen. The
+  card's ten boxes are each builder's own lines (`menu.gd card_box`, held
+  byte for byte to the game's own); the card's checks that choose among
+  them (`sub_800280d4`) and the format (`sub_80020560`, `sub_800285dc`) are
+  not made yet. What the port keeps of a save without reading it
   (`KFCard.kept`, six fields) goes back out as it came. `save_loaded_fixup`'s
   bonus timers are read and not used. `seq_state` is
   kept in the game's layout now (`godot/seq.gd`: `build_seq_index`,
@@ -739,8 +741,9 @@ Eating heals. Left, roughly in order:
   `0x8001d944`); "use magic" is in but for its guide (FORMATS.md, "USE
   MAGIC"), and "storage" but for the guide and the turning model
   (FORMATS.md, "STORAGE"); of "system" (`menu_system`) the page and BUTTON
-  CONFIG are in (FORMATS.md, "SYSTEM"), and LOAD but for its boxes
-  ("checking", "loading", the failures) and the directory's order (FORMATS.md,
+  CONFIG are in (FORMATS.md, "SYSTEM"), and LOAD with its boxes
+  ("checking", "loading", the failure's, `sub_80020e6c` by save_load_slot's
+  answer) but for the music's pause and the directory's order (FORMATS.md,
   "LOAD"); not the music's fade in QUIT
   GAME's "please wait"; QUIT GAME itself is in (FORMATS.md, "QUIT GAME"). OPTION 2 is in
   (FORMATS.md, "OPTION 2"), and OPTION 1 but for the sound it plays and

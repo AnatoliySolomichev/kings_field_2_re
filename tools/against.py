@@ -784,6 +784,38 @@ def make_serialise(rng, cpu):
     return [SAVE_BUFFER]
 
 
+# --- the card's boxes -------------------------------------------------------
+
+# Each builder writes its lines -- x, y and the 24 glyphs it copies, 0x1c
+# bytes a line -- into the buffer it is handed, which its caller draws with
+# sub_8001eb3c: menu.gd card_box answers for every one of them.
+CARD_BOXES = {"sub_8001fe9c": 0x8001FE9C, "sub_8001ff94": 0x8001FF94,
+              "sub_8002090c": 0x8002090C, "sub_8002098c": 0x8002098C,
+              "sub_80020a84": 0x80020A84, "sub_80020b7c": 0x80020B7C,
+              "sub_80020c74": 0x80020C74, "sub_80020d6c": 0x80020D6C,
+              "sub_80020dec": 0x80020DEC, "sub_80020e6c": 0x80020E6C}
+BOX_BUFFER = ARGS
+
+
+def _box_buffer(args):
+    """The buffer and past it: two lines' worth, and one more."""
+    return [(BOX_BUFFER, 0x54)]
+
+
+def make_card_box(rng, cpu):
+    """The buffer strewn, so that a byte left as it was is seen."""
+    for i in range(0x54):
+        put(cpu, BOX_BUFFER + i, 1, rng.randrange(256))
+    return [BOX_BUFFER]
+
+
+def make_load_failed(rng, cpu):
+    """sub_80020e6c with save_load_slot's answers -- 1, the file not read; 2,
+    the sum -- and others it is never handed."""
+    make_card_box(rng, cpu)
+    return [BOX_BUFFER, rng.choice((1, 1, 2, 2, 0, 3, 0xFFFFFFFF, rng.randrange(1 << 32)))]
+
+
 # --- the loader ------------------------------------------------------------
 
 LEVEL = 0x8018FAD9               # the level in hand: the case's, the loader reads none of it
@@ -934,6 +966,10 @@ SPECS = {s.name: s for s in (
     Spec("level_state_write", 0x8005EFD4, "static", "levelstate.gd store", make_level_state_write,
          per=12),
     Spec("save_serialise", 0x8005F7BC, "static", "card.gd serialise", make_serialise, per=4),
+    *(Spec(n, a, "static", "menu.gd card_box",
+           make_load_failed if n == "sub_80020e6c" else make_card_box,
+           context=_box_buffer, per=4 if n == "sub_80020e6c" else 1)
+      for n, a in CARD_BOXES.items()),
     Spec("load_object_placement", 0x80044D9C, "objplace", "objplace.gd load_placement",
          make_loader, ram=loader_rams, context=_whole_table, per=2),
 )}

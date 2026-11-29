@@ -330,7 +330,7 @@ static func checksum(f: PackedByteArray) -> int:
 
 
 # The file is believed when the sum is the word at +0x200.
-# @orig game:0x8002860c save_load_slot  status:transcribed -- the 0x6000 bytes and the sum; the name and the BIOS's open and read are files' and saves'
+# @orig game:0x800286ec save_load_slot+0xe0  status:transcribed -- the 0x6000 bytes read and the sum held to the word at +0x200
 static func valid(f: PackedByteArray) -> bool:
 	return f.size() >= FILE_SIZE and checksum(f) == f.decode_u32(SUM_AT)
 
@@ -382,15 +382,33 @@ static func restore(buf: PackedByteArray) -> Dictionary:
 	return out
 
 
-# A slot read off the card: save_load_slot's checks and save_restore's
-# fields, or {} when it is not there or the sum is wrong -- the game tries
-# twice and then says so.
-# @port helper -- saves, valid and restore in the order save_load_slot runs them
-static func read_slot(slot: int, paths := []) -> Dictionary:
+# save_load_slot (slot): the slot's file -- bu00: and BASLUS-00255 and its
+# digit -- opened, its 0x6000 bytes read, the sum of the 0x5c00 from +0x400
+# held to the word at +0x200, and save_restore over +0x400; three tries.
+# [0, save_restore's fields], or [1] when the file is not there or shorter,
+# [2] when the sum is wrong -- what menu_load's box says (sub_80020e6c). The
+# port's card is a file, which answers alike every time, so one try is the
+# three; gp+0xac, the slot read, which nothing reads, is not kept.
+# @orig game:0x8002860c save_load_slot  status:transcribed -- the name, the read, the sum and the answer; the BIOS's open and read are the port's card file's (saves)
+static func load_slot(slot: int, paths := []) -> Array:
 	for s in saves(paths):
-		if int(s["slot"]) == slot and bool(s["valid"]):
-			return restore((s["data"] as PackedByteArray).slice(DATA_AT))
-	return {}
+		if int(s["slot"]) != slot:
+			continue
+		var d: PackedByteArray = s["data"]
+		if d.size() < FILE_SIZE:
+			return [1]
+		if not valid(d):
+			return [2]
+		return [0, restore(d.slice(DATA_AT))]
+	return [1]
+
+
+# A slot read off the card: save_restore's fields, or {} when load_slot
+# answers otherwise.
+# @port helper -- load_slot's fields alone, for the title's CONTINUE
+static func read_slot(slot: int, paths := []) -> Dictionary:
+	var r := load_slot(slot, paths)
+	return r[1] if int(r[0]) == 0 else {}
 
 
 # @port helper -- a little-endian number out of one of restore's fields
