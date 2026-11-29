@@ -628,6 +628,78 @@ def make_seq_lookup(rng, cpu):
     return [key, line]
 
 
+# --- the records of what was heard -------------------------------------------
+
+def _strew_records(rng, cpu):
+    """The table as build_seq_index lays it out -- a talker, a byte, the first
+    STALK.T entry, where its run begins in seq_state, now and then no run
+    (0xffff); fewer than 0x30 records and then 0xff -- and each run strewn:
+    heard (3), passed over (0), not heard (0xff, which ends it), the other
+    bits; its last byte 0xff. The talkers' ids now and then alike. Returns
+    the number of records."""
+    _strew_seq(rng, cpu, True)
+    n = rng.choice((0, 1, 3, 8, 20, 39, rng.randrange(0x2F)))
+    ids = [rng.choice((0x20, 0x21, 1, 2, 7, 0xF, 0x24, 0x25, rng.randrange(0xFF))) for _ in range(n)]
+    off = 0
+    for k in range(n):
+        t = SEQ_TABLE + 6 * k
+        put(cpu, t, 1, ids[k])
+        put(cpu, t + 2, 2, rng.choice((0, 0x100, 0x2F0, rng.randrange(0xF000))))
+        count = rng.randrange(0, 14)
+        if rng.random() < 0.1 or off + count + 1 >= 0x3C0:
+            put(cpu, t + 4, 2, 0xFFFF)
+            continue
+        put(cpu, t + 4, 2, off)
+        heardness = rng.choice((0.3, 0.7, 0.95))
+        for i in range(count):
+            v = rng.choice((3, 3, 0, 1, 2, 7, 0xFB)) if rng.random() < heardness else 0xFF
+            put(cpu, SEQ_STATE + off + i, 1, v)
+        put(cpu, SEQ_STATE + off + count, 1, 0xFF)
+        off += count + 1
+    put(cpu, SEQ_TABLE + 6 * n, 1, 0xFF)
+    return n
+
+
+def make_talkers(rng, cpu):
+    _strew_records(rng, cpu)
+    return []
+
+
+def make_talker(rng, cpu):
+    n = _strew_records(rng, cpu)
+    return [rng.randrange(n + 3)]
+
+
+def make_record_of(rng, cpu):
+    n = _strew_records(rng, cpu)
+    ids = [cpu.rd(SEQ_TABLE + 6 * k, 1) for k in range(n)]
+    return [rng.choice(ids + [rng.randrange(0x100)]) if ids else rng.randrange(0x100)]
+
+
+def make_line_entry(rng, cpu):
+    n = _strew_records(rng, cpu)
+    return [rng.randrange(n + 2), rng.choice((0, 1, 2, rng.randrange(14), rng.randrange(0x100)))]
+
+
+LINES_BUFFER = ARGS + 0x100
+STALK_STANDS = {0x80019CC4: ("read_entry_a", 3), 0x800194F0: ("sub_800194f0", 1),
+                0x8001A154: ("read_entry_b", 3), 0x80043B38: ("sub_80043b38", 1),
+                0x80079BA0: ("DrawSync", 1), 0x80019518: ("free_resource", 1)}
+
+
+def make_fetch(rng, cpu):
+    """text_fetch_page (the talker, k, the list's buffer): the talker's page
+    read off the disc and into VRAM, which is stood in for, then the list."""
+    n = _strew_records(rng, cpu)
+    for i in range(0x100):
+        put(cpu, LINES_BUFFER + i, 1, rng.randrange(256))
+    return [rng.randrange(0x100), rng.randrange(n + 2), LINES_BUFFER]
+
+
+def _lines_buffer(args):
+    return [(LINES_BUFFER, 0x100)]
+
+
 # --- the allocator and level_state ------------------------------------------
 
 HEAP_OWNERS = ARGS               # 32 words: the owners a strewn heap's blocks name
@@ -1000,6 +1072,14 @@ SPECS = {s.name: s for s in (
     Spec("level_state_write", 0x8005EFD4, "static", "levelstate.gd store", make_level_state_write,
          per=12),
     Spec("save_serialise", 0x8005F7BC, "static", "card.gd serialise", make_serialise, per=4),
+    Spec("records_talkers", 0x80060B0C, "static", "seq.gd talkers", make_talkers, per=20, ret=True),
+    Spec("records_talker", 0x80060C54, "static", "seq.gd talker", make_talker, per=20, ret=True),
+    Spec("seq_record_of", 0x80060CD0, "static", "seq.gd record_of", make_record_of, per=20,
+         ret=True),
+    Spec("records_line", 0x80060A10, "static", "seq.gd line_entry", make_line_entry, per=40,
+         ret=True),
+    Spec("text_fetch_page", 0x8001DBC4, "static", "seq.gd heard_lines", make_fetch,
+         STALK_STANDS, context=_lines_buffer, per=20, ret=True),
     Spec("card_state", 0x800280D4, "static", "card.gd answer", make_card_state, per=10,
          ret=True),
     *(Spec(n, a, "static", "menu.gd card_box",

@@ -3578,5 +3578,25 @@
   "name": "sage_choose",
   "kind": "code",
   "evidence": "the service 0x30 of a conversation's end (script_interpreter's .L23, when 0x801b2530, the wise fruits' count, is 4): sage_rows' list under ui_menu_label(8, 0), ui_panel mode 0xc with the thing's turning model, ui_sound(0xc), ui_menu_chrome a word at a time and ui_sound(0xd) on a row; chosen, guide_require[thing] = 4 and the answer the thing's page -- 300..318 for the nineteen things the switch at 0x800114e8 names, which are the nineteen whose byte is 5 on the disc, else the thing's own number; -1 for the cancel. script_interpreter then shows ITEM.T 0x1e8 + it. tools/sage.py runs it over menu1"
+ },
+ "0x80060b0c": {
+  "name": "records_talkers",
+  "kind": "code",
+  "evidence": "how many talkers status/records' CONVERSATION has: the records of the table at 0x80198468 up to the id 0xff whose run (+4) begins in seq_state and whose first byte is not 0xff; the scan after it for a byte with bits 1 and 2 always ends on the run's 0xff, which has both. text_pager's count. tools/against.py holds godot/seq.gd talkers to it"
+ },
+ "0x80060c54": {
+  "name": "records_talker",
+  "kind": "code",
+  "evidence": "(k): the talker (+0) of the k-th record whose run begins in seq_state and whose first byte is not 0xff, or 0xff. tools/against.py holds godot/seq.gd talker to it"
+ },
+ "0x80060cd0": {
+  "name": "seq_record_of",
+  "kind": "code",
+  "evidence": "(id): the first record of the table at 0x80198468 with that talker, or 0xff"
+ },
+ "0x80060a10": {
+  "name": "records_line",
+  "kind": "code",
+  "evidence": "(k, j): the k-th talker's line j -- the STALK.T entry, the record's +2 plus the line's place in its run, when its byte in seq_state has bits 1 and 2; 0xfffd when not; 0xffff past the run's end (its 0xff) or with no run; 0xfffe with no record. text_fetch_page lists the j that give an entry, text_draw_page loads it"
  }
 }

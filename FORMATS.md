@@ -8945,6 +8945,32 @@ against the game's own** (`tools/against.py`): `build_seq_index` 420 of 420
 cases over the disc's index and strewn ones, `seq_lookup` 840 of 840 over the
 disc's table and strewn ones, every byte of the table and `seq_state`.
 
+**What CONVERSATION reads of them.** A talker's run ends at its first 0xff:
+lines are heard in order, so the run is the lines heard so far. Four walkers
+over the table:
+
+* **`records_talkers`** (`0x80060b0c`), how many talkers the pages have: the
+  records up to the id 0xff whose run begins in `seq_state` (`+4` not
+  0xffff) and whose first byte is not 0xff. It then looks, from the second
+  byte, for one with bits 1 and 2 -- and always finds one, since the run's
+  0xff has both: a talker with a first line heard counts.
+* **`records_talker(k)`** (`0x80060c54`), the k-th such talker's id, or
+  0xff.
+* **`seq_record_of(id)`** (`0x80060cd0`), the first record with that id.
+* **`records_line(k, j)`** (`0x80060a10`): for the k-th talker's line j, its
+  `STALK.T` entry -- the record's `+2` plus the line's place in the run --
+  when the line's byte has bits 1 and 2; 0xfffd when it has not (passed
+  over, 0); 0xffff past the run; 0xfffe with no record.
+
+`text_fetch_page` (talker, k, list) reads `STALK.T` `0x348` + the talker --
+the talker's own page -- into VRAM, then lists every j up to 0xff that
+gives an entry, stopping at the first 0xffff, and answers how many.
+**Checked against the game's own** (`tools/against.py`, over tables strewn
+as `build_seq_index` lays them): 420 of 420 each, `records_line` 840 of
+840, and the list `text_fetch_page` writes 420 of 420 -- `godot/seq.gd`
+`talkers`, `talker`, `record_of`, `line_entry`, `heard_lines` (which, past
+the game, stop at the end of the port's run rather than read on).
+
 ### A correction to the function boundaries
 
 `load_level_payload` was the name given to a function that turns out to end at

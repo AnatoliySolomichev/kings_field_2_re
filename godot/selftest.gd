@@ -1505,6 +1505,27 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 					m[0x1C * k + 4 + i] = int(l[2][i])
 			return m))
 		return 0
+	if name in ["records_talkers", "records_talker", "seq_record_of", "records_line", "text_fetch_page"]:
+		# the records' walkers over the table and seq_state, as the case has them
+		var got := [0, []]
+		outmem.merge(_written(KFSeq.INDEX, KFSeq.SIZE, inp, c, func(m: PackedByteArray) -> PackedByteArray:
+			match name:
+				"records_talkers":
+					got[0] = KFSeq.talkers(m)
+				"records_talker":
+					got[0] = KFSeq.talker(m, int(a[0]))
+				"seq_record_of":
+					got[0] = KFSeq.record_of(m, int(a[0]))
+				"records_line":
+					got[0] = KFSeq.line_entry(m, int(a[0]), int(a[1]))
+				"text_fetch_page":
+					got[1] = KFSeq.heard_lines(m, int(a[1]))
+					got[0] = (got[1] as Array).size()
+			return m))
+		if name == "text_fetch_page":
+			for i in (got[1] as Array).size():
+				outmem[int(a[2]) + i] = int(got[1][i]) & 0xFF
+		return got[0]
 	match name:
 		"card_state":
 			# the event and the descriptor the BIOS was stood in with

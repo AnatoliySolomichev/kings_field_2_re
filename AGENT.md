@@ -312,11 +312,11 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 73.7% (game
-                                                       74.6%, open 56.7%, end
+how much of the game the port has (portmap progress)   the logic 74.0% (game
+                                                       74.8%, open 56.7%, end
                                                        38.7%); the engine 72.2% of
                                                        11 809 instructions; all as
-                                                       first counted 63.0%
+                                                       first counted 63.2%
 the port against the game, function by function        1224 of 1224 placed: 633
                                                        reproduce the game, 591 the
                                                        port's own; 714 markers and
@@ -562,7 +562,7 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   6921 of 6921 cases:
+the port against the game's own code, byte for byte   9441 of 9441 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard over
@@ -578,7 +578,9 @@ the port against the game's own code, byte for byte   6921 of 6921 cases:
                                                        seq_lookup); the allocator,
                                                        level_state_write and
                                                        save_serialise; the card's
-                                                       ten boxes and card_state
+                                                       ten boxes and card_state;
+                                                       the records' four walkers
+                                                       and text_fetch_page's list
 the card's question, against the game's own           40 of 40 frames, 100 of
 card_format_question over menu1 (tools/cardq.py)      100 runs; the title's
                                                        screen, read_overlay_arg2

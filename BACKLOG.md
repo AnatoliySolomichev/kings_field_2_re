@@ -72,8 +72,10 @@ finish, none of them blocking:
   kept in the game's layout now (`godot/seq.gd`: `build_seq_index`,
   `seq_lookup`, the save's block put back), and so are `map_seen_bits`
   (`godot/map.gd`) and the two 150-byte tables (`KFGame.shop0`,
-  `guide_require`); what reads `seq_state`, status/records' CONVERSATION
-  (`text_pager`, `text_fetch_page`), is not in the port.
+  `guide_require`); what reads `seq_state` for status/records'
+  CONVERSATION is in (`seq.gd` `talkers`, `talker`, `record_of`,
+  `line_entry`, `heard_lines`, held to the game's own), its screen
+  (`text_pager`, `text_draw_page`, `sub_80023ce8`) is not.
 * **Sound.** `OP.D`'s trailing VAB is extracted and unparsed, the title music
   is a streamed XA track inside `\OP\M2.S` that nothing decodes, and the two
   menu sounds are ids `0x3a` and `0x5a` into that bank. In GAME.EXE the
