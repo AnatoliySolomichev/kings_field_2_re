@@ -2125,7 +2125,24 @@ What it is careful about, each because the obvious version is wrong:
   it, so a `mult` in a delay slot, read by `mflo` in the next block,
   vanished — `angle_lerp` lost its multiply that way. They are now, and the
   high half prints as `hi($a1 * $a2)` (`hiu` for `multu`) rather than as
-  `<high half>`, which could not be written out.
+  `<high half>`, which could not be written out. *Withdrawn again
+  (2026-11-29):* the pass took each instruction's own reads, and a `jr $ra`
+  reads only `$ra`, a `jal` nothing -- so neither a return's `$v0` nor a
+  call's arguments were in it. An answer set in the block before the
+  return -- `j .L6` with `move $v0, $zero` in its slot, a `move $v0, $v1`
+  past a loop -- was folded and lost, and `return $v0;` read as whatever
+  `$v0` was last written out: `save_load_slot` seemed to answer
+  `save_restore`'s value where it answers 0, 1 or 2, `sub_800280d4` a BIOS
+  call's where it answers the card's state, and `kind_behaviour_with_op`
+  lost its 0. An argument set in a branch's delay slot printed as `?` with
+  nothing anywhere saying what it was. `--check` compares the live
+  registers, so it shared the blind spot. Now a return reads `$v0` and
+  `$v1` and a call `$a0..$a3`, after its delay slot, as `_reads` already
+  said; and a block ending in a call no longer writes out what the call
+  clobbers. 482 of GAME.EXE's 859 routines print otherwise, 270 of them
+  with an answer they did not show; `--check` still holds 129 762 of
+  129 762, and with `$v0` kept from being written out it fails 2050 of
+  30 618 of GAME.EXE's runs, where before nothing looked.
 * **A folded value is only printed while it is still true.** `$a0` inside a
   folded text means the `$a0` last written out, and a load inside one means
   memory as it was. So a folded value that is still to be read is written out
@@ -2141,11 +2158,13 @@ What it is careful about, each because the obvious version is wrong:
 * **A callee-saved register is never folded**, because it survives calls and
   blocks, which is exactly where a reader loses track of where a value came
   from.
-* **Found 2026-11-04, not fixed: a block can print empty.** In `player_turn`
-  the block at `0x80030208` is a lone `sll $a1, $a1, 1` -- the magic meter's
-  rate doubled with armour `0x30` on -- and it prints as nothing, and the
-  `meter_gain()` after it with no arguments; `--check` passes it. Where a
-  block between two labels is empty, read the listing.
+* **Found 2026-11-04, fixed 2026-11-29: a block printed empty.** In
+  `player_turn` the block at `0x80030208` is a lone `sll $a1, $a1, 1` -- the
+  magic meter's rate doubled with armour `0x30` on -- and it printed as
+  nothing, and the `meter_gain()` after it with no arguments; `--check`
+  passed it. It was the liveness above: `$a1` is `meter_gain`'s argument,
+  and a call's arguments were not in it. It prints `$a1 = $a1 << 1;` now;
+  the call still shows `?` for what its own block did not set.
 * **Only the prologue's own saves are hidden.** Hiding every store of a saved
   register into the frame also hid `sw $s3, 0x10($sp)` — the fifth argument
   going into `collide_surface`, and the one thing that call needed saying

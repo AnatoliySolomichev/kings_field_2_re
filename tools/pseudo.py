@@ -474,21 +474,51 @@ class Body:
         gen, kill, succ = {}, {}, {}
         for b, ins in fn.blocks.items():
             g, k = set(), set()
-            for a in ins:
-                i = w.insns[a]
-                for r in getattr(i, "reads", ()):
+
+            def read(rs):
+                for r in rs:
                     if r and r not in k:
                         g.add(r)
+
+            def effects(i):
                 if i.mn in ("mflo", "mfhi") and i.mn[2:] not in k:
                     g.add(i.mn[2:])           # lo and hi are read across
-                if i.kind in ("call", "jalr"):    # blocks too
-                    k |= set(CLOBBERED) | {"lo", "hi"}
-                if i.kind in ("mult", "div"):
-                    k |= {"lo", "hi"}
+                if i.kind in ("mult", "div"):     # blocks too
+                    k.update(("lo", "hi"))
                 if i.mn in ("mtlo", "mthi"):
                     k.add(i.mn[2:])
                 if i.writes:
                     k.add(i.writes)
+            n = 0
+            while n < len(ins):
+                i = w.insns[ins[n]]
+                read(getattr(i, "reads", ()))
+                if i.kind not in BRANCHY:
+                    effects(i)
+                    n += 1
+                    continue
+                # A branch's delay slot runs before what the branch leads to,
+                # and what that reads is _reads' more than the instruction's
+                # own: a return reads $v0 and a call its arguments. With the
+                # instruction's alone, an answer set in the block before the
+                # return -- a `j`'s delay slot, a `move $v0, $v1` past a loop
+                # -- was folded and never written out, so `return $v0;`
+                # showed the wrong value (save_load_slot's 0, 1 and 2 read as
+                # save_restore's), and a call's argument set in a branch's
+                # slot showed as `?` with nothing anywhere saying what it was;
+                # and --check, which compares the live registers, could not
+                # see either.
+                if n + 1 < len(ins):
+                    slot = w.insns[ins[n + 1]]
+                    read(getattr(slot, "reads", ()))
+                    effects(slot)
+                read(self._reads(i) - set(getattr(i, "reads", ())))
+                if i.kind in ("call", "jalr"):
+                    k.update(CLOBBERED)
+                    k.update(("lo", "hi"))
+                if i.writes:
+                    k.add(i.writes)
+                n += 2
             gen[b], kill[b] = g, k
             succ[b] = [t for t in rdis._successors(w, fn, ins)
                        if t in fn.blocks]
@@ -509,17 +539,21 @@ class Body:
         self.succ = succ
         return live
 
-    def flush(self, b, regs, also=()):
+    def flush(self, b, regs, also=(), clobbers=False):
         """Write out every folded value the next block will read.
 
         Called before the block's branch, because after it the assignment
         reads as something the branch skipped -- which is how a correct list of
         statements gives a wrong account of the routine. `also` is what the
         branch itself still reads, which nothing written out here may change.
+        A block that ends in a call (`clobbers`) passes on none of what the
+        call clobbers: the next block cannot read it, whatever it reads.
         """
         out = set()
         for t in self.succ.get(b, []):
             out |= self.live.get(t, set())
+        if clobbers:
+            out -= set(CLOBBERED) | {"lo", "hi"}
         self.block, self.pending = b, set(also)
         for r in self._order(regs):
             if r in out:
@@ -885,7 +919,8 @@ class Body:
         if b is not None:
             # What the branch reads, and a slot that prints after it.
             self.flush(b, regs, self._reads(i)
-                       | (set(si.reads) if clash and si is not None else set()))
+                       | (set(si.reads) if clash and si is not None else set()),
+                       clobbers=i.kind in ("call", "jalr"))
         self.at = a
         if i.kind == "branch":
             self.emit(f"if ({self.cond(a, regs)}) goto "
