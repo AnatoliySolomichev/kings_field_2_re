@@ -119,21 +119,82 @@ def run_case(ram, rng):
             "heard": list(mipsrun.HEARD)}
 
 
-def cases(n=40, runs=100, seed=0x560):
+# --- the title's screen -------------------------------------------------------
+
+READ_OVERLAY_ARG2 = 0x8001FA60
+OVERLAY_ARG2 = 0x800102FA        # the shell's byte: what the title menu chose
+MESSAGE_BOX = 0x8001EB3C         # sub_8001eb3c (title, lines, n, x, y, w, h, legend)
+TITLE_LIST = 0x8001FC5C          # sub_8001fc5c, the list of saves
+CARD_STATE, CARD_LIST = 0x800280D4, 0x800281C4
+WAIT_BUTTON = 0x80027A70
+
+
+def title_run(ram, rng):
+    """read_overlay_arg2 run whole over menu1 with the card stood in: the
+    title menu's choice, card_state's answer (the same every time, as a file
+    answers), sub_800281c4's -- 1 the card full -- and its count of saves,
+    and what the list would answer. Kept: every box sub_8001eb3c is handed,
+    with its lines' bytes; the button waits; the sounds; whether the list
+    ran; the answer."""
+    mipsrun.HEARD.clear()
+    cpu, _left = _cpu(ram, [])
+    arg2 = rng.choice((0, 1, 1, 1, 2))
+    card = rng.choice((0, 0, 0, 2, 2, 1, 3))
+    listed = rng.choice((0, 1))
+    count = rng.choice((0, 0, 1, 3, 5))
+    slot = rng.choice((-1, 0, 1, 4, 7))
+    cpu.wr(OVERLAY_ARG2, 1, arg2)
+    got = {"boxes": [], "waits": 0, "list": 0}
+
+    def box(c):
+        sp = c.r[29]
+        n = c.r[6]
+        got["boxes"].append([c.r[4], n, c.r[7]] + [c.rd(sp + o, 4) for o in (0x10, 0x14, 0x18, 0x1C)]
+                            + [bytes(c.rd(c.r[5] + i, 1) for i in range(0x1C * n)).hex()])
+        return 0
+
+    def lister(c):
+        c.wr(c.r[5], 4, count)
+        return listed
+
+    def the_list(c):
+        got["list"] += 1
+        return slot & 0xFFFFFFFF
+
+    def wait(c):
+        got["waits"] += 1
+        return 1
+    for a in (0x80027198, 0x80019AB4, 0x80028034, 0x80028090, 0x80027310):
+        cpu.hooks[a] = lambda c: 0
+    cpu.hooks[MESSAGE_BOX] = box
+    cpu.hooks[CARD_STATE] = lambda c: card
+    cpu.hooks[CARD_LIST] = lister
+    cpu.hooks[TITLE_LIST] = the_list
+    cpu.hooks[WAIT_BUTTON] = wait
+    answer = cpu.call(READ_OVERLAY_ARG2)
+    answer = answer - (1 << 32) if answer & 0x80000000 else answer
+    return {"screen": "title", "arg2": arg2, "card": card, "listed": listed, "count": count,
+            "slot": slot, "boxes": got["boxes"], "waits": got["waits"], "list": got["list"],
+            "answer": answer, "heard": list(mipsrun.HEARD)}
+
+
+def cases(n=40, runs=100, titles=120, seed=0x560):
     ram = _menu1()
     if ram is None:
-        return [], []
+        return [], [], []
     rng = random.Random(seed)
-    return [frame_case(ram, rng) for _ in range(n)], [run_case(ram, rng) for _ in range(runs)]
+    return ([frame_case(ram, rng) for _ in range(n)], [run_case(ram, rng) for _ in range(runs)],
+            [title_run(ram, rng) for _ in range(titles)])
 
 
 def export(out_dir):
-    cs, rs = cases()
+    cs, rs, ts = cases()
     with open(os.path.join(out_dir, "cardq.json"), "w") as fh:
         json.dump({"_note": "tools/cardq.py: card_format_question's frames as the game's own draws them "
-                            "over menu1, and its runs on scripted pads", "cases": cs, "runs": rs},
+                            "over menu1, and its runs on scripted pads; read_overlay_arg2 run whole "
+                            "with the card stood in", "cases": cs, "runs": rs, "titles": ts},
                   fh, separators=(",", ":"))
-    return len(cs), len(rs)
+    return len(cs), len(rs) + len(ts)
 
 
 def main():
@@ -142,7 +203,7 @@ def main():
         n, r = export(a[1] if len(a) > 1 else os.path.join(ROOT, "out", "godot"))
         print(f"cardq.json: {n} frames, {r} runs")
         return 0
-    cs, rs = cases()
+    cs, rs, ts = cases()
     if not cs:
         print("  no menu1 snapshot to run the card's question over")
         return 0
@@ -154,6 +215,12 @@ def main():
           f"{drawn} of {len(cs)} frames caught, "
           f"{sum(len(c['prims']) for c in cs)} primitives; {len(rs)} runs on scripted pads, "
           f"answers {dict(sorted(answers.items()))}")
+    ways = {}
+    for t in ts:
+        k = (len(t["boxes"]), t["list"], t["answer"] >= 0)
+        ways[k] = ways.get(k, 0) + 1
+    print(f"  the title's screen (read_overlay_arg2) run whole over menu1, the card stood in: "
+          f"{len(ts)} runs -- by (boxes, the list, a slot) {dict(sorted(ways.items()))}")
     return 0 if drawn == len(cs) else 1
 
 

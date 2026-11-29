@@ -61,12 +61,12 @@ finish, none of them blocking:
   `card_format`) are in, held to the game's own. Open: whether the BIOS
   makes `card_state`'s file on a formatted card with no block free -- if
   not, a full card is asked to be formatted (PLAYTEST.md B18); the port says
-  it does. The title's own checks and boxes (`read_overlay_arg2`) and its
-  list as the game draws it (`sub_8001fc5c`, mode 8 under page 3's line 6)
-  are not in: `loadscreen.gd` lists the saves its own way, and a load that
-  fails there goes on as a loaded game in the game (`sub_8001fc5c` answers
-  the slot all the same; `game_main` then runs `save_loaded_fixup` over the
-  state as it came up) where the port stays on the list. What the port keeps of a save without reading it
+  it does. The title's screen is in as the game draws and runs it
+  (`menu.gd open_title`, FORMATS.md "The title's screen"), a load that fails
+  there going on as the game's does; `save_loaded_fixup` over the state the
+  block left is not run there (the new character it would act on). The
+  music's pause around LOAD, SAVE and the title (`cue_sound`,
+  `sub_80067acc`, `sub_80027310`) is not in. What the port keeps of a save without reading it
   (`KFCard.kept`, six fields) goes back out as it came. `save_loaded_fixup`'s
   bonus timers are read and not used. `seq_state` is
   kept in the game's layout now (`godot/seq.gd`: `build_seq_index`,

@@ -1377,7 +1377,14 @@ byte at random; and 100 runs on scripted words, the answer, the words it
 took and the sounds. `--export` writes `cardq.json`; the self-test's `the
 card's question:` holds `menu.gd format_page` and `format_press` to them,
 40 of 40 and 100 of 100. Put back, the confirm button one to the right
-fails every frame, DOWN with no sound 34 runs.
+fails every frame, DOWN with no sound 34 runs. And the title's screen,
+`read_overlay_arg2` run whole with the card, the listing, the list and the
+pad stood in for: 120 runs, the boxes it hands `sub_8001eb3c` with their
+lines, the waits, the sound, the list and the answer; the self-test's `the
+title's screen:` holds `menu.gd title_way` and `title_box_args` to them,
+120 of 120 (put back, CONTINUE taken for any choice but NEW fails 12, the
+required box two narrower 21). `godot/titlecheck.gd`, after `worldcheck.gd`
+in `level3d.py`, runs the screen end to end into the world.
 
 **`ui.py`** -- the menus' drawing in Python, routine for routine: labels and
 numbers in the 7-wide font, the plates and the frames out of the pieces at

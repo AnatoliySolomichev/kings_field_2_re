@@ -5462,6 +5462,56 @@ steps down; LOAD's "checking the memory card" and the rest are others.
 **Against the game's own code** over menu1 (`tools/ui.py box_check`): 4 of 4
 boxes, with and without the legend and the title.
 
+**The title's screen** is `read_overlay_arg2` (`0x8001fa60`), which
+`game_main` runs once, straight after its block of initialisation. That block
+has by then zeroed the level block, the flags and the levels' records, the
+walked and seen cells and the player block; `init_level_state` has set the
+level in hand to 0 and run `sub_8002b64c` -- `new_character` and a new
+game's options: `0x801b25db` 0x80, `dc` 0x50, the panel's and the compass's
+styles 2, `df` and `e0` 1, the brightness `e1` 0x80, the schemes `e2` 3 and
+`e3` 0 into the pad (`apply_control_scheme`), `e4` 1, `spawn_anywhere` 0;
+and `load_data_screen` has put up the "Data Loading" card, which the screen
+stands over (`sub_80027198`). Then:
+
+1. "checking memory card" with no title (`sub_8002090c`, `sub_8001eb3c(9,
+   ...)`), the card started, `card_state` up to ten times while it answers
+   otherwise than 0.
+2. Anything but 0 and 2: "memory card is required / for playing this game"
+   (`sub_8001fe9c`, from x `0x3c`, `0xc6` wide) until a button, and -1 --
+   on NEW as on CONTINUE.
+3. Else `sub_800281c4` lists the card (twice when it says full and lists
+   nothing). Saves on it: CONTINUE (`overlay_arg2` 1) sounds `ui_sound(0xc)`
+   and runs the list; anything else answers -1. None: a full card puts up
+   "vacant block is less / then required" (`sub_8001ff94`) until a button;
+   -1 either way.
+
+The list is **`sub_8001fc5c`**: `load_rows` under page 3's line 6, five
+rows from y `0x73`, `ui_panel` mode 8, and the very loop of `menu_load` --
+the chrome, `ui_sound(0xc)` on a row, `ui_prompt(s, 6, 8)`, the cancel
+answering -1 -- then "loading" with no title and `save_load_slot`. **Its
+failure is not -1**: on 1 or 2 it puts up `sub_80020e6c`'s box until a
+button and answers the slot all the same (`0x8001fe70` reads it back;
+nothing put -1 there). `game_main` then takes the slot for a save that came
+in: `save_loaded_fixup` over the state the block left, `enter_current_level`
+-- level 0, the new character -- and neither story flag 9 nor the opening
+scene, which wait on -1 (`$s1`). So a save that will not read at the title
+starts a game that is neither new nor loaded. **Against the game's own**
+(`tools/cardq.py`, `read_overlay_arg2` run whole over menu1 with the card,
+the listing, the list and the pad stood in for): 120 of 120 runs, every box
+it hands `sub_8001eb3c` with its lines, the waits, the sound, whether the
+list ran and the answer -- `menu.gd title_way` and `title_box_args`.
+
+**In the port** (2026-11-29): `loadscreen.gd` is `game_main`'s block as the
+port keeps it (`_init_game`, `KFGame.new_options` for `sub_8002b64c`) and
+its branch (`_enter`); it puts the menu's node up over the card and
+`menu.gd open_title` runs the screen with no world under it; `titlecheck.gd`
+runs CONTINUE end to end on a card of its own into the world, the player
+where the save has them. Until then the port drew its own list of titles,
+carried the last game's level, records, shop and options into a NEW after
+QUIT GAME, and played the opening scene in every world that came up:
+`cutscene.gd` asked `/root/Shell`, which is gone once the world's scene
+comes in (it takes its answer from `loadscreen.gd`'s `opening_due` now).
+
 **LOAD** (`menu_load`, `0x8001e710`) pauses the music, says "checking" in a
 box, probes the card, and lists the saves `load_rows` (`0x8001ea34`) finds
 down the card's directory: "data" and the slot's digit, then the save's EXP

@@ -1933,7 +1933,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  # the sound: until 2026-11-16 these four were left to whatever
                  # copy the project already had, and a new audio.gd never reached it
                  "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",
-                 "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd",
+                 "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd", "titlecheck.gd",
                  "grid.gd", "objplace.gd", "lighttable.gd", "map.gd", "seq.gd", "heap.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
@@ -2304,7 +2304,7 @@ def verify(out="out/godot"):
                             "fences:",
                             "creature run:",
                             "levels:", "use_item:", "warp_to:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "barrels:", "fountains:", "the ending:", "angles:",
-                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "against the game:", "  state it reads", "the object table:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "the view:", "sound banks:", "the zones' sounds:", "the light:", "the light table:", "the level coming in:", "the map view:", "the card's question:", "FAIL", "  first",
+                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "against the game:", "  state it reads", "the object table:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "the view:", "sound banks:", "the zones' sounds:", "the light:", "the light table:", "the level coming in:", "the map view:", "the card's question:", "the title's screen:", "FAIL", "  first",
                             "  level case", "  angle (", "  script level",
                             "  hit ")):
             print("   " + line.strip())
@@ -2328,6 +2328,18 @@ def verify(out="out/godot"):
             errors += "SCRIPT ERROR" in line
         if r.returncode != 0 or errors:
             print("the running world disagrees with itself")
+            return False
+        # GAME.EXE's first screen, CONTINUE end to end into the world (titlecheck.gd)
+        r = subprocess.run([godot, "--headless", "--path", out,
+                            "--script", "res://titlecheck.gd"],
+                           capture_output=True, text=True, timeout=900)
+        errors = 0
+        for line in (r.stdout + r.stderr).splitlines():
+            if line.startswith("the title's screen, run:") or "SCRIPT ERROR" in line:
+                print("   " + line.strip())
+            errors += "SCRIPT ERROR" in line
+        if r.returncode != 0 or errors:
+            print("the title's screen does not come through")
             return False
     print("godot loads the project cleanly")
     return True

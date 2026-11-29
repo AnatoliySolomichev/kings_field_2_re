@@ -102,6 +102,10 @@ var save_slot := 0                  # menu_save's row's slot, handed to save_to_
 var save_box := ""                  # the answer save_to_slot shows: CARD_BOXES' "no_card", "failed", "unformatted" or "full"
 var load_slot := 0                  # menu_load's row's slot, handed to save_load_slot
 var format_sel := 1                 # card_format_question's answer lit: 0 "yes", 1 "no"
+var title := false                  # the title's screen (read_overlay_arg2), with no world under it
+var title_arg2 := 0                 # what the title menu chose: 0 NEW, 1 CONTINUE (overlay_arg2)
+var title_box := ""                 # the title's box: "required" or "vacant"
+var on_title := Callable()          # handed read_overlay_arg2's answer and what save_load_slot read
 var load_answer := 0                # save_load_slot's answer, which sub_80020e6c's box says
 var saves := {}                     # LOAD's list while it is up
 var shop := -1                      # the shop a conversation has opened, or -1
@@ -1746,7 +1750,7 @@ static func order(o: Dictionary) -> Array:
 # @port engine -- the menu button opens it; its own frames at 15 a second while it is up
 func _process(dt: float) -> void:
 	_bare()
-	if data.is_empty() or player == null:
+	if data.is_empty() or (player == null and not title):
 		return
 	if state == "follow" or (state == "" and KFGame.follow):
 		return                          # the game's menu (follow), or the game's world
@@ -1931,6 +1935,110 @@ func _open() -> void:
 	hear(0xC)                           # 0x8001a7ec, ui_sound(0xc) after the first frames
 	_heard()
 	KFInfo.note("menu: open")
+
+
+# read_overlay_arg2 (0x8001fa60), GAME.EXE's first screen, which game_main
+# runs once its block of initialisation is done: over what is on the screen
+# (sub_80027198 -- the "Data Loading" card), "checking memory card" with no
+# title (sub_8002090c, sub_8001eb3c(9, ...)), the card started (sub_80028034),
+# then _title_probe. With no world under it: the title's own node puts it
+# up (loadscreen.gd) and `on_title` takes the answer.
+# @orig game:0x8001fa60 read_overlay_arg2  status:transcribed -- the box, the card's state, the two boxes and the list for CONTINUE, and the answer; not sub_80027310(0) at its end, which puts the music and the draw buffers back
+func open_title(arg2: int, answer: Callable) -> void:
+	title = true
+	title_arg2 = arg2
+	on_title = answer
+	state = "title_probe"
+	visible = true
+	acc = 0.0
+	KFInfo.note("menu: the title's screen, overlay_arg2 %d" % arg2)
+
+
+# read_overlay_arg2 under its box: card_state up to ten times while it
+# answers otherwise than 0 -- the port's card file answers alike each time.
+# Anything but 0 and 2 puts up "memory card is required for playing this
+# game" (sub_8001fe9c), wider; else sub_800281c4 lists the card (twice when
+# it says full and lists nothing). Saves on it: on CONTINUE (overlay_arg2 1)
+# ui_sound(0xc) and sub_8001fc5c's list, on NEW -1. None: a full card puts
+# up "vacant block is less then required" (sub_8001ff94), and -1 either way.
+# @port engine -- the card asked (KFCard), and title_way's way taken
+func _title_probe() -> void:
+	var found := KFCard.saves()
+	var way := title_way(KFCard.check(), found.size(), KFCard.room(), title_arg2)
+	match way:
+		"required", "vacant":
+			title_box = way
+			state = "title_box"
+		"list":
+			hear(0xC)                      # 0x8001fc08
+			saves = title_list(found)
+			state = "load"
+		_:
+			_title_answer(-1, {})
+
+
+# read_overlay_arg2's way, from the card's state (card_state's last
+# answer), how many saves sub_800281c4 listed, whether it said the card had
+# room, and overlay_arg2: "required", "vacant", "list" (CONTINUE with saves)
+# or "new" (-1 with no box).
+# @orig game:0x8001fad8 read_overlay_arg2+0x78  status:verified 120/120 -- card_state's loop, the boxes, the listing and the way to the list, as the game's own takes them over every answer (tools/cardq.py; the self-test's the title's screen:)
+static func title_way(card: int, count: int, room: bool, arg2: int) -> String:
+	if card != 0 and card != 2:
+		return "required"
+	if count != 0:
+		return "list" if arg2 == 1 else "new"
+	return "new" if room else "vacant"
+
+
+# The title's boxes as sub_8001eb3c is handed them: [title, the lines, x, y,
+# w, h, legend] -- the title 9, none; "required" wider, from 0x3c.
+# @orig game:0x8001fac0 read_overlay_arg2+0x60  status:verified 120/120 -- the three boxes' arguments and lines, as the game's own hands them over (tools/cardq.py)
+static func title_box_args(which: String) -> Array:
+	match which:
+		"probe":
+			return [9, card_box("probe"), 0x46, 0x57, 0xB2, 0x42, 0]
+		"required":
+			return [9, card_box("required"), 0x3C, 0x57, 0xC6, 0x42, 1]
+	return [9, card_box("vacant"), 0x46, 0x57, 0xB2, 0x42, 1]
+
+
+# sub_8001fc5c's list: load_rows over the card's saves, page 3's line 6 its
+# title (ui_menu_label(3, 6)), five rows from y 0x73 in ui_panel mode 8 --
+# then the loop menu_load runs (_step's "load", "load_prompt"): the chrome,
+# ui_sound(0xc) on a row, ui_prompt(s, 6, 8), the cancel answering -1.
+# @orig game:0x8001fc5c sub_8001fc5c  status:transcribed -- the list and its loop, shared with menu_load's; the loading and its box are _title_load's
+static func title_list(found: Array) -> Dictionary:
+	var s := load_list(found)
+	s["title"] = data["labels"][3][6][2]
+	return s
+
+
+# sub_8001fc5c's "yes": "loading" with no title (sub_80020dec,
+# sub_8001eb3c(9, ...)), save_load_slot -- its 0 answers the slot; anything
+# else puts up sub_80020e6c's box for it until a button, and answers the
+# slot all the same (0x8001fe70: nothing puts -1 back), so game_main goes on
+# as though the save had come in.
+# @orig game:0x8001fdcc sub_8001fc5c+0x170  status:transcribed -- the box, save_load_slot, the failure's box and the slot answered either way
+func _title_load(slot: int) -> void:
+	var r := KFCard.load_slot(slot)
+	if int(r[0]) == 0:
+		_title_answer(slot, r[1])
+		return
+	KFInfo.note("menu: the title's slot %d could not be read: %d" % [slot, int(r[0])])
+	load_answer = int(r[0])
+	state = "load_box"
+
+
+# The title's screen down and its answer handed on: the slot, or -1, and
+# what save_load_slot read of it ({} when it read nothing).
+# @port engine -- read_overlay_arg2's answer handed to loadscreen.gd, which game_main's branch is
+func _title_answer(slot: int, f: Dictionary) -> void:
+	state = ""
+	visible = false
+	title = false
+	queue_redraw()
+	if on_title.is_valid():
+		on_title.call(slot, f)
 
 
 # LOAD answered "yes", under the "loading" box: save_load_slot reads the
@@ -2407,7 +2515,10 @@ func _step(press: int) -> void:
 			# ui_prompt(s, 6, 8): "yes" loads the save
 			var c := chrome_pad(saves, press, 0, confirm, cancel)
 			if int(c[1]) == -1:
-				state = "system"
+				if title:
+					_title_answer(-1, {})          # sub_8001fc5c's -1: a new game after all
+				else:
+					state = "system"
 			elif int(c[0]) == 1:
 				hear(0xC)
 				prompt_sel = 0
@@ -2428,12 +2539,25 @@ func _step(press: int) -> void:
 			saves = load_list(KFCard.saves())
 			state = "load"
 		"loading":
-			_load(load_slot)
+			if title:
+				_title_load(load_slot)
+			else:
+				_load(load_slot)
 		"load_box":
 			# sub_80020e6c's answer up until a button (0x80027a70), and back to
-			# the system page
+			# the system page -- on the title, the slot answered all the same
 			if press != 0:
-				state = "system"
+				if title:
+					_title_answer(load_slot, {})
+				else:
+					state = "system"
+		"title_probe":
+			_title_probe()
+		"title_box":
+			# sub_8001fe9c's or sub_8001ff94's box until a button (0x8001fbd0),
+			# and read_overlay_arg2's -1
+			if press != 0:
+				_title_answer(-1, {})
 		"save_probe":
 			# menu_save: the card looked at under its box -- sub_80028034, and
 			# card_state up to ten times while it answers otherwise than 0
@@ -2856,9 +2980,14 @@ func _build() -> void:
 		"load_probe":
 			message_box(ot, look, 6, card_box("probe"), 0x46, 0x57, 0xB2, 0x42, 0)   # menu_load, 0x8001e7a4
 		"loading":
-			message_box(ot, look, 6, card_box("loading"), 0x46, 0x57, 0xB2, 0x42, 0) # menu_load, 0x8001e95c
+			# menu_load's under its title 6 (0x8001e95c), sub_8001fc5c's with none (9, 0x8001fe0c)
+			message_box(ot, look, 9 if title else 6, card_box("loading"), 0x46, 0x57, 0xB2, 0x42, 0)
 		"load_box":
-			message_box(ot, look, 6, card_box("load_failed", load_answer), 0x46, 0x57, 0xB2, 0x42, 1)   # 0x8001e9a0
+			message_box(ot, look, 9 if title else 6, card_box("load_failed", load_answer), 0x46, 0x57,
+				0xB2, 0x42, 1)                                           # 0x8001e9a0, 0x8001fe50
+		"title_probe", "title_box":
+			var b := title_box_args("probe" if state == "title_probe" else title_box)
+			message_box(ot, look, int(b[0]), b[1], int(b[2]), int(b[3]), int(b[4]), int(b[5]), int(b[6]))
 		"save_probe":
 			save_message(ot, card_box("probe"), 0x46, 0x57, 0xB2, 0x42, 0)        # menu_save, 0x80020120
 		"save":

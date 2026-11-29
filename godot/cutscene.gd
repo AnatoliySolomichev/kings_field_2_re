@@ -31,6 +31,7 @@ extends CanvasLayer
 # @exe game
 
 const SCENE := 3                  # \STR\S03.S
+const LOADSCREEN := preload("res://loadscreen.gd")
 
 var video: VideoStreamPlayer
 var started := false
@@ -47,17 +48,20 @@ const CARD_FRAMES := 90
 # @orig game:0x8003c9dc load_data_screen  status:partial -- LOAD.MSG as a picture; the port has no CD to wait on
 # @orig game:0x80060d20 str_play  status:partial -- which movie (build_str_name is a label inside it); the decoder is Godot's, and the skip the port's own: none of the 124 routines str_play reaches reads a button
 func _ready() -> void:
-	# The shell's own byte: 0 is NEW, which is what open_main leaves in
-	# overlay_arg2 when the title menu's first entry was chosen. Without a
-	# shell above us -- world.tscn opened on its own -- the default is 0, and a
-	# new game is the right assumption.
-	var shell := get_node_or_null("/root/Shell")
-	var newgame := true
-	if shell != null:
-		newgame = shell.overlay_arg2 == 0
+	# game_main's $s1: read_overlay_arg2 answered -1 -- NEW, or CONTINUE
+	# backed out of -- so the scene plays once, in the first world after it
+	# (loadscreen.gd's opening_due, which this takes), and in no world that
+	# comes up later. Withdrawn (2026-11-29): this read /root/Shell's
+	# overlay_arg2, and the shell's scene is gone by the time a world comes up
+	# -- change_scene_to_file takes it out first -- so every world that came
+	# up, a load's, a crossing's, a death's, put up the card and the scene;
+	# and CONTINUE backed out of would have had none. A world opened on its
+	# own, with no shell, is a new game's.
+	var due: bool = LOADSCREEN.opening_due
+	LOADSCREEN.opening_due = false
 	var path := "res://opening/cutscene%02d.ogv" % SCENE
 	var has_card := ResourceLoader.exists("res://opening/loading.png")
-	if KFGame.side_by_side() or ((not newgame or not ResourceLoader.exists(path)) and not has_card):
+	if KFGame.side_by_side() or not due or (not ResourceLoader.exists(path) and not has_card):
 		queue_free()
 		return
 	layer = 10

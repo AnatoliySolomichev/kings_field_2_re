@@ -83,9 +83,11 @@ const ACTION_PRESETS := [
 	{ATTACK: SQUARE, MENU_SLOT: CIRCLE, ACTION: TRIANGLE, USE: CROSS},
 ]
 
-# The schemes the port starts with. The game's own default is A and 0, when a
-# save has not chosen; the port is played beside a save that chose A and 3, so
-# it starts with those, and the same keys do the same things in both windows.
+# The schemes a new game starts with: sub_8002b64c puts 3 into 0x801b25e2,
+# the action scheme, and 0 into 0x801b25e3, the movement one, before
+# apply_control_scheme (KFGame.new_options). This note said once that the
+# game's own were others and the port took these to match a save beside it;
+# read off sub_8002b64c (2026-11-29), they are the game's.
 const START_MOVE := 0
 const START_ACTION := 3
 

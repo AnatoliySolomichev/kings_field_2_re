@@ -188,6 +188,20 @@ static func fade_quad(scr: Array) -> Dictionary:
 	return {"blend": m & 3, "five": five, "over": (m & 0x80) != 0}
 
 
+# sub_8002b64c, init_level_state's last call, every time GAME.EXE starts: a
+# new character (new_character -- player.gd's, when no save comes in) and its
+# options: the sound effects 0x80, the music 0x50 and the brightness 0x80
+# (0x801b25db, dc, e1), the panel's and the compass's styles 2, the bob and
+# the turning model 1, the boxes clear (e4 1), the schemes 3 and 0 (e2, e3)
+# into the pad by apply_control_scheme, and spawn_anywhere 0. A save, if one
+# comes in, puts its own over them.
+# @orig game:0x8002b64c sub_8002b64c  status:partial -- the options and the schemes; new_character is player.gd's new game, spawn_anywhere actors.gd's, and 0x801b2598 (0x8009f5c4) nothing in the port reads
+static func new_options() -> void:
+	display = [2, 2, 1, 1, 1]
+	sound = [0x80, 0x50, 0x80]
+	KFPad.apply(0, 3)
+
+
 # @port engine -- the level in hand: the one loaded, or the project's own
 static func current_level() -> int:
 	if level >= 0:

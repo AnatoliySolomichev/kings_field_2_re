@@ -5807,6 +5807,43 @@ func _card_question() -> bool:
 					str(r["words"]), str(a), used, heard, int(r["answer"]), int(r["used"]), str(r["heard"])]
 	print("the card's question: %d of %d frames of card_format_question as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it answers them, the words it takes and the sounds" % [
 		n - bad, n, runs - runs_bad, runs])
+	# read_overlay_arg2 run whole with the card stood in: the boxes it hands
+	# sub_8001eb3c, the button waits, the sound, the list and the answer
+	var titles := 0
+	var titles_bad := 0
+	for t in d.get("titles", []):
+		titles += 1
+		var way := KFMenu.title_way(int(t["card"]), int(t["count"]), int(t["listed"]) != 1, int(t["arg2"]))
+		var want_boxes := [KFMenu.title_box_args("probe")]
+		if way == "required" or way == "vacant":
+			want_boxes.append(KFMenu.title_box_args(way))
+		var boxes := []
+		for b in want_boxes:
+			var lines: Array = b[1]
+			var raw := PackedByteArray()
+			for l in lines:
+				raw.append_array(PackedByteArray([int(l[0]) & 0xFF, int(l[0]) >> 8, int(l[1]) & 0xFF, int(l[1]) >> 8]))
+				for i in 24:
+					raw.append(int(l[2][i]))
+			boxes.append([int(b[0]), lines.size(), int(b[2]), int(b[3]), int(b[4]), int(b[5]), int(b[6]), raw.hex_encode()])
+		var got_boxes := []
+		for b in t["boxes"]:
+			got_boxes.append([int(b[0]), int(b[1]), int(b[2]), int(b[3]), int(b[4]), int(b[5]), int(b[6]), str(b[7])])
+		var listed := 1 if way == "list" else 0
+		var waits := 1 if way == "required" or way == "vacant" else 0
+		var ans := int(t["slot"]) if way == "list" else -1
+		var heard := [0xC] if way == "list" else []
+		if str(boxes) != str(got_boxes) or listed != int(t["list"]) or waits != int(t["waits"]) \
+				or ans != int(t["answer"]) or str(heard) != str(_ints(t["heard"])):
+			titles_bad += 1
+			if first == "":
+				first = "the title with overlay_arg2 %d, card %d, listed %d of %d: godot %s %s, %d, the list %d, %d, %s; the game %s, %d, the list %d, %d, %s" % [
+					int(t["arg2"]), int(t["card"]), int(t["listed"]), int(t["count"]), way, str(boxes),
+					waits, listed, ans, str(heard), str(got_boxes), int(t["waits"]), int(t["list"]),
+					int(t["answer"]), str(t["heard"])]
+	print("the title's screen: %d of %d runs of read_overlay_arg2 as the game's own takes them, the card stood in -- every box and its lines, the waits, the sound, the list and the answer" % [
+		titles - titles_bad, titles])
+	bad += titles_bad
 	if first != "":
 		print("  first difference: " + first)
 	return bad == 0 and runs_bad == 0
