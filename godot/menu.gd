@@ -1761,9 +1761,7 @@ func _process(dt: float) -> void:
 	if state == "follow" or (state == "" and KFGame.follow):
 		return                          # the game's menu (follow), or the game's world
 	if state == "":
-		if KFPad.hit(KFPad.MENU_SLOT) and not KFGame.modal and _may_open():
-			_open()
-		return
+		return                          # the menu's button is player.gd's (use_and_menu, pause)
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / FRAME_HZ and state != "":
 		acc -= 1.0 / FRAME_HZ
@@ -1923,11 +1921,55 @@ func pulse_step() -> void:
 		key_st["frames"] = int(key_st.get("frames", 0)) + 1
 
 
-# sub_800305d8: the menu button, newly down, with no swing under way and the
-# player not dying.
-# @orig game:0x80030640 sub_800305d8+0x68  status:transcribed
-func _may_open() -> bool:
-	return int(player.wstate["clock"]) == -1 and int(player.pstate) != 0x11
+# sub_800305d8's way into the menu, player.gd's pause_calls acted out:
+# render_frame_bare (KFGame.bare, which _bare sets while a screen is up),
+# the level's load waited out (nothing to wait for: the port's level is whole
+# before its world runs), map_mark_seen, sub_800290d8 (Godot's -- the port
+# lets go of nothing), pause_menu (_open). Not while the port follows the
+# emulator, whose menu is the game's, or another screen is up.
+# @port engine -- pause_calls on the port's nodes
+func pause() -> void:
+	if data.is_empty() or player == null or state != "" or KFGame.follow or KFGame.modal:
+		return
+	var b0 := int(KFGame.block[0]) if KFGame.block.size() > 0 else KFGame.level
+	for c in player.pause_calls(b0):
+		match str(c[0]):
+			"map_mark_seen":
+				if KFMap.rects.size() == KFMap.SLOTS * 4:
+					KFMap.mark_seen()
+			"pause_menu":
+				_open()
+
+
+# pause_menu's answer, player.gd's menu_answered acted out: the screen put
+# away, then a thing to use_item (godot/useitem.gd, through loot.gd) --
+# render_frame's frame is the port's next; game_exit 2 to _quit, game_main's
+# arm for it; save_loaded_fixup as the save laid where the coming world
+# takes it (KFCard.put, player.gd take_save), level_enter_anew to
+# KFCrossing.enter_anew; clear_movement_state to clear_movement. `b` is the
+# block the answer goes with: the loaded save's for -3, the one in hand else.
+# @port engine -- menu_answered's calls on the port's nodes
+func _answer(a: int, loaded := {}) -> void:
+	_close()
+	var b = loaded["block"] if loaded.has("block") else KFGame.block   # PackedByteArray or Array
+	var bb := []
+	for i in 5:
+		bb.append(int(b[i]) if i < b.size() else 0)
+	for c in player.menu_answered(a, int(bb[0]), int(bb[3]), int(bb[4])):
+		match str(c[0]):
+			"use_item":
+				var lt := get_node_or_null("../../Loot")
+				if lt:
+					lt.use_item(int(c[1]))
+			"game_exit":
+				_quit()
+			"save_loaded_fixup":
+				KFCard.put(loaded)
+				KFInfo.note("menu: a save loaded, level %d" % KFGame.level)
+			"level_enter_anew":
+				KFCrossing.enter_anew(get_tree(), [int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5])])
+			"clear_movement_state":
+				player.clear_movement()
 
 
 # pause_menu's start (0x80027198 and its first frames): the world held, the
@@ -2318,13 +2360,10 @@ func _load(slot: int) -> void:
 		KFInfo.note("level %d is not built (python3 tools/level3d.py %d)" % [lv, lv])
 		state = "system"
 		return
-	_close()
-	KFCard.put(f)
-	KFInfo.note("menu: slot %d loaded, level %d" % [slot, KFGame.level])
-	# sub_800305d8's -3: save_loaded_fixup (take_save, as the world comes
-	# in) and level_enter_anew over the save's block, its first byte thrice
-	# (KFCard.put lays it so), [0x8018fadb] and [0x8018fadc]
-	KFCrossing.enter_anew(get_tree(), KFGame.block)
+	KFInfo.note("menu: slot %d read" % slot)
+	# menu_system's and pause_menu's -3: sub_800305d8's save_loaded_fixup and
+	# level_enter_anew over the save's block (_answer, menu_answered)
+	_answer(-3, f)
 
 
 # save_to_slot (slot), "yes" in menu_save's prompt: the card checked
@@ -2591,7 +2630,7 @@ func _step(press: int) -> void:
 				else:
 					KFInfo.note("menu: line %d is not ported yet" % main_sel)
 			elif press & cancel:
-				_close()
+				_answer(-1)                     # pause_menu's -1, nothing chosen
 		"use_item":
 			var n := int(list["count"])
 			if n == 0:
@@ -2649,7 +2688,7 @@ func _step(press: int) -> void:
 				var spell := int(spells["ids"][int(spells["sel"])])
 				KFInfo.note("menu: use magic %d" % spell)
 				player.cast_from_menu(spell)
-				_close()
+				_answer(-1)                     # pause_menu's -1 after cast_spell
 			elif press & (confirm | cancel):
 				state = "use_magic"
 		"records":
@@ -2964,7 +3003,7 @@ func _step(press: int) -> void:
 		"please_wait":
 			wait_left -= 1
 			if wait_left <= 0:
-				_quit()
+				_answer(-2)                     # menu_system's and pause_menu's -2
 		"button_config":
 			if button_config_press(config, press, cancel):
 				KFPad.apply(int(config["move"]), int(config["action"]))
@@ -3102,10 +3141,7 @@ func _use(id: int) -> void:
 	if id >= 0x68 and id <= 0x78 and not _kept(id):
 		eaten = player.item_consume(id)
 	KFInfo.note("use: item %d%s" % [id, " eaten" if eaten else ""])
-	_close()
-	var lt := get_node_or_null("../../Loot")
-	if lt:
-		lt.use_item(id)
+	_answer(id)                         # pause_menu's answer: the thing, to use_item
 
 
 # @port helper -- menu_use_item's level-2 test: the player's cell, rounded towards 0 as the sra after addiu 0x7ff does

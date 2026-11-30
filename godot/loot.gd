@@ -1088,7 +1088,24 @@ func _into_table() -> void:
 	KFLevelState.left[lv] = true
 
 
-# @port engine -- USE into _interact, the arms at 15 a second, and object_give's own frames while it runs
+# USE, as player.gd's sub_800305d8 (use_and_menu) hands it on: object_interact
+# from the first slot -- unless one of the port's frames of a call the game
+# makes whole is still running (a light the levels' code asked for, the save
+# screen, a choice, a service, a conversation, a page, a fountain, a gift),
+# inside which the game reads no USE of its own; nor while the port follows
+# the emulator or the world is held.
+# @port engine -- object_interact's call, to _interact
+func use() -> void:
+	if KFGame.follow or KFGame.modal or not light.is_empty():
+		return
+	if (not loaded and reading == null) or after_save >= 0 or not choosing.is_empty() \
+			or after_service or not talking.is_empty() or reading != null \
+			or not fountain.is_empty() or not give.is_empty() or not gifts.is_empty():
+		return
+	_interact(0)
+
+
+# @port engine -- the arms at 15 a second, and object_give's own frames while it runs
 func _process(dt: float) -> void:
 	if KFGame.follow:                  # the game's own objects: nothing runs here
 		for k in traps:
@@ -1194,8 +1211,6 @@ func _process(dt: float) -> void:
 	if not gifts.is_empty() and not KFGame.modal:
 		_gift(int(gifts.pop_front()))
 		return
-	if KFPad.hit(KFPad.USE) and not KFGame.modal:
-		_interact(0)
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / TICK_HZ:
 		acc -= 1.0 / TICK_HZ

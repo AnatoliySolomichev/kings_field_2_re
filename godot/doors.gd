@@ -243,7 +243,19 @@ func _exit_tree() -> void:
 			e[7] = int(d["lock"]) if d.has("lock") else int(d["tail"][0])
 
 
-# @port engine -- USE into _interact, the arms at 15 a second, the nodes turned to the yaw
+# USE, as player.gd's sub_800305d8 (use_and_menu) hands it on: object_interact
+# for the doors -- not while the port follows the emulator, whose doors are
+# the game's, nor while the world is held.
+# @port engine -- object_interact's call, to _interact
+func use() -> void:
+	if KFGame.follow or KFGame.modal:
+		return
+	if doors.is_empty() and lifts.is_empty() and gates.is_empty() and walls.is_empty():
+		return
+	_interact()
+
+
+# @port engine -- the arms at 15 a second, the nodes turned to the yaw
 func _process(dt: float) -> void:
 	if doors.is_empty() and lifts.is_empty() and gates.is_empty() and walls.is_empty():
 		return
@@ -251,8 +263,6 @@ func _process(dt: float) -> void:
 		return
 	# following the emulator, the doors are the game's (follow), drawn here
 	if not KFGame.follow:
-		if KFPad.hit(KFPad.USE):
-			_interact()
 		acc = minf(acc + dt, 0.25)
 		while acc >= 1.0 / TICK_HZ:
 			acc -= 1.0 / TICK_HZ

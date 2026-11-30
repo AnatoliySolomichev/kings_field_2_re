@@ -968,6 +968,18 @@ split at 0x800 fails 38 of 420 (only once cases sized a free block about the
 split: before, none did), a run given back not made one 20, compaction not
 telling the owner 138 and 6, a block given back with its owner kept 87, 104
 and 25, the owners not moved back 252 of 252.
+A static routine whose work is what it calls is held by the calls:
+`sub_800305d8`, USE and the menu's button (godot/player.gd `use_and_menu`,
+`pause_calls`, `menu_answered`), **420 of 420** over every snapshot -- the
+player's state, the two words with the USE and menu slots of a scheme now
+set and now not, the swing's clock, the block and `game_exit` strewn, its
+eleven callees stood in for (`USE_STANDS`), `level_load` ending the load
+after one to three rounds and `pause_menu` answering a thing, -1, -2, -3 or
+another word (the case's `extra`); the self-test (`_against_use_menu`)
+holds the port's calls to the game's in order, the rounds of the wait as
+one, and `game_exit`'s word. Put back, the swing's clock untested and
+`level_enter_anew`'s two last bytes swapped fail 90 of 420, the swap alone
+14.
 `save_serialise` the same way (godot/card.gd serialise, 84 of 84 over every
 snapshot's RAM, its fields and blocks strewn now and then); put back, the
 blocks never written fail 84 of 84, a field's last byte never written 84.

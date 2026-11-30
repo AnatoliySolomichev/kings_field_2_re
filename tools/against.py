@@ -922,6 +922,84 @@ def make_card_state(rng, cpu):
     return []
 
 
+# --- USE and the menu's button ---------------------------------------------
+
+STATE_P, BUTTONS, BUTTONS_PREV = 0x801B25E5, 0x801B265C, 0x801B265E
+BIND_USE, BIND_MENU, SWING_CLOCK = 0x80081876, 0x80081872, 0x801B25A4
+LEVEL_BUSY, LEVEL_BLOCK, GAME_EXIT = 0x8018FAD4, 0x8018FAD8, 0x8009C3F8
+RES_UPLOAD_WAIT, LEVEL_LOAD, PAUSE_MENU = 0x80019538, 0x80018358, 0x8001A774
+# pad.py's four action schemes' USE and menu slots (CIRCLE/CROSS either way)
+USE_MENU_BINDS = ((0x20, 0x40), (0x20, 0x40), (0x40, 0x20), (0x40, 0x20))
+USE_STANDS = {
+    0x8005E2D0: ("object_interact", 0),
+    0x80030568: ("render_frame_bare", 0),
+    0x8001BEA8: ("map_mark_seen", 0),
+    0x800290D8: ("sub_800290d8", 1),
+    0x800422B8: ("render_frame", 2),
+    0x8005CBE0: ("use_item", lambda c: [c.r[6] & 0xFFFFFFFF]),
+    0x80028F90: ("save_loaded_fixup", 0),
+    0x80029188: ("level_enter_anew", lambda c: [c.r[4], c.r[5], c.r[6], c.r[7],
+                                                c.rd(c.r[29] + 0x10, 4), c.rd(c.r[29] + 0x14, 4)]),
+    0x8002B6F0: ("clear_movement_state", 0),
+}
+
+
+def make_use_menu(rng, cpu):
+    """sub_800305d8 over a snapshot, its callees stood in for: the player's
+    state (0x11 among them), this frame's and last frame's words with the USE
+    and menu slots of a scheme now set, now not, the swing's clock, the block
+    in hand and game_exit at random. level_load ends the level's load after
+    one to three rounds of the wait (level_change_busy put to 0 behind the
+    trace's back: the load's own progress, which the port has no part of);
+    pause_menu answers a thing, -1, -2, -3 or another word, which goes to the
+    self-test as the case's `extra`."""
+    use, menu = rng.choice(USE_MENU_BINDS) if rng.random() < 0.8 else \
+        (1 << rng.randrange(16), 1 << rng.randrange(16))
+    put(cpu, STATE_P, 1, rng.choice((0, 0, 0, 0x10, 0x12, 0x11, 3, 4, 5, rng.randrange(256))))
+    put(cpu, BIND_USE, 2, use)
+    put(cpu, BIND_MENU, 2, menu)
+
+    def word():
+        w = rng.randrange(0x10000) if rng.random() < 0.3 else 0
+        if rng.random() < 0.5:
+            w |= use
+        if rng.random() < 0.5:
+            w |= menu
+        return w
+    put(cpu, BUTTONS, 2, word())
+    put(cpu, BUTTONS_PREV, 2, word() if rng.random() < 0.5 else 0)
+    put(cpu, SWING_CLOCK, 2, rng.choice((-1, -1, -1, 0, 5, rng.randrange(0x10000))))
+    put(cpu, LEVEL_BUSY, 2, rng.choice((1, 1, 0, 2)))
+    put(cpu, LEVEL_BUSY + 0x17, 1, rng.choice((0, 0, 1)))
+    for i in range(5):
+        put(cpu, LEVEL_BLOCK + i, 1, rng.choice((rng.randrange(28), 0xFF, rng.randrange(256))))
+    put(cpu, GAME_EXIT, 4, rng.choice((0, 0, 3, rng.randrange(1 << 32))))
+    rounds = rng.randrange(1, 4)
+    answer = rng.choice((-1, -1, -2, -3, -3, rng.randrange(150), rng.randrange(150), 0,
+                         -4, -0x63, rng.randrange(1 << 31)))
+    seen = {"loads": 0}
+
+    def wait(c):
+        c.calls.append(["res_upload_wait"])
+        return 0
+
+    def load(c):
+        c.calls.append(["level_load"])
+        seen["loads"] += 1
+        if seen["loads"] >= rounds:
+            mipsrun.CPU.wr(c, LEVEL_BUSY, 2, 0)
+        return 0
+
+    def pause(c):
+        c.calls.append(["pause_menu"])
+        return answer & 0xFFFFFFFF
+    cpu.hooks[RES_UPLOAD_WAIT] = wait
+    cpu.hooks[LEVEL_LOAD] = load
+    cpu.hooks[PAUSE_MENU] = pause
+    cpu.extra = {"answer": answer}
+    return []
+
+
 # --- the loader ------------------------------------------------------------
 
 LEVEL = 0x8018FAD9               # the level in hand: the case's, the loader reads none of it
@@ -1088,6 +1166,8 @@ SPECS = {s.name: s for s in (
       for n, a in CARD_BOXES.items()),
     Spec("load_object_placement", 0x80044D9C, "objplace", "objplace.gd load_placement",
          make_loader, ram=loader_rams, context=_whole_table, per=2),
+    Spec("sub_800305d8", 0x800305D8, "static", "player.gd use_and_menu", make_use_menu,
+         USE_STANDS, per=20),
 )}
 
 

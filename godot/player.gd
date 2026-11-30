@@ -249,6 +249,10 @@ var attack_latch := false
 # ATTACK or ACTION, kept until a tick takes it.
 var combo := {"time": 0, "next": 0}
 var combo_latch := 0
+# sub_800305d8's word: every bit a rendered frame newly pressed, kept until a
+# tick takes it -- USE's slot and the menu's are tested on it, as the game
+# tests this frame's word against last frame's.
+var edge_latch := 0
 var character := {}
 var strong_hits := 0
 # Dying (player state 0x11): the frames counted at 0x801b261e, and the fade
@@ -810,6 +814,7 @@ func _process(dt: float) -> void:
 	if (KFPad.now & (three[0] | three[1] | three[2])) != 0 \
 			and (KFPad.prev & (three[0] | three[1] | three[2])) == 0:
 		combo_latch = KFPad.now
+	edge_latch |= KFPad.now & ~KFPad.prev
 	var dir := Vector3.ZERO
 	if KFPad.held(KFPad.FORWARD): dir -= transform.basis.z
 	if KFPad.held(KFPad.BACK): dir += transform.basis.z
@@ -2002,6 +2007,7 @@ func _frame(dir: Vector3) -> void:
 		_tilt()
 		if tilt == [0, 0, 0]:
 			_knock_end()
+		_use_and_menu()                 # .L45, which the stun's arm goes on to
 		_view()
 		attack_latch = false
 		combo_latch = 0
@@ -2071,6 +2077,7 @@ func _frame(dir: Vector3) -> void:
 			_knock_end()
 	_move(0, 0)
 	_bob(coll.isqrt(fd * fd + sd * sd))
+	_use_and_menu()                     # .L45, after player_vertical (0x80031c04)
 	_view()
 	_weapon()
 
@@ -3282,6 +3289,86 @@ func clear_movement() -> void:
 	stf_speed = 0
 	turn_rate = 0
 	pitch_rate = 0
+
+
+# sub_800305d8, which player_controller runs at the end of the arms for the
+# states 0, 3, 4, 5, 0x10 and 0x12 (0x80031c04), after the move: unless the
+# player is dying -- state 0x11, whose arm never calls it, tested anyway --
+# USE newly down (this frame's word and not last frame's, the slot at
+# 0x80081876) runs object_interact over the player's place and pitch; then
+# the menu's slot (0x80081872) newly down, with no swing under way
+# (swing_clock -1), brings the menu up (pause_calls). Both on one frame, in
+# that order. What it calls, in order.
+# @orig game:0x800305d8 sub_800305d8  status:verified 420/420 -- the tests and the calls, with pause_calls and menu_answered: tools/against.py, the game's own over every snapshot with its callees stood in for, the self-test this to it
+static func use_and_menu(st: int, buttons: int, prev: int, use_bind: int, menu_bind: int,
+		clock: int) -> Array:
+	var out := []
+	if st == 0x11:
+		return out
+	if buttons & use_bind and not (prev & use_bind):
+		out.append(["object_interact"])
+	if buttons & menu_bind and not (prev & menu_bind) and clock == -1:
+		out.append(["pause"])
+	return out
+
+
+# sub_800305d8's way into the menu (0x8003068c): render_frame_bare -- a frame
+# with neither the panel nor the compass -- then res_upload_wait and
+# level_load over and over while level_change_busy is 1 and 0x8018faeb is 0,
+# the level's load under way waited out ("wait": the port's level is whole
+# before its world runs); map_mark_seen; sub_800290d8 over the level in hand,
+# its models let go of; pause_menu.
+# @orig game:0x8003068c sub_800305d8+0xb4  status:verified 420/420 -- with use_and_menu, the loop as one wait
+static func pause_calls(block: int) -> Array:
+	return [["render_frame_bare"], ["wait"], ["map_mark_seen"], ["sub_800290d8", block],
+		["pause_menu"]]
+
+
+# pause_menu's answer as sub_800305d8 takes it (0x800306e8): a thing (0 up)
+# is a frame drawn, render_frame(0, 0), and use_item over it; -2 (QUIT GAME)
+# game_exit 2, which game_main ends the executable on; -3 (a save loaded)
+# save_loaded_fixup and level_enter_anew over the block the save put back --
+# its first byte thrice, 0x8018fadb and 0x8018fadc, 0xff -- and any other
+# (-1: nothing, or a spell pause_menu cast) nothing; clear_movement_state
+# after each of them.
+# @orig game:0x800306e8 sub_800305d8+0x110  status:verified 420/420 -- with use_and_menu, every answer
+static func menu_answered(answer: int, b0: int, b3: int, b4: int) -> Array:
+	var out := []
+	if answer >= 0:
+		out.append(["render_frame", 0, 0])
+		out.append(["use_item", answer])
+	elif answer == -2:
+		out.append(["game_exit", 2])
+	elif answer == -3:
+		out.append(["save_loaded_fixup"])
+		out.append(["level_enter_anew", b0, b0, b0, b3, b4, 0xFF])
+	out.append(["clear_movement_state"])
+	return out
+
+
+# sub_800305d8 in the port's frame: the bits newly pressed since the last
+# tick as this frame's word (none as last frame's), use_and_menu's calls made
+# on the port's nodes -- object_interact is doors.gd's and loot.gd's, in the
+# tree's order, and the menu menu.gd's (pause, which runs pause_calls and,
+# once the menu answers, menu_answered).
+# @port engine -- use_and_menu's calls acted out on the port's nodes
+func _use_and_menu() -> void:
+	var w := edge_latch
+	edge_latch = 0
+	if KFPad.binding.is_empty():
+		KFPad.apply()
+	for c in use_and_menu(pstate, w & 0xFFFF, 0, int(KFPad.binding[KFPad.USE]),
+			int(KFPad.binding[KFPad.MENU_SLOT]), int(wstate["clock"])):
+		match str(c[0]):
+			"object_interact":
+				for path in ["../Doors", "../Loot"]:
+					var n := get_node_or_null(path)
+					if n != null and n.has_method("use"):
+						n.use()
+			"pause":
+				var m := get_node_or_null("../UI/Menu")
+				if m != null and m.has_method("pause"):
+					m.pause()
 
 
 # @port helper -- an angle, 0x1000 to the turn, as -0x800..0x7ff

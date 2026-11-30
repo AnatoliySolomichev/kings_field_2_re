@@ -1425,9 +1425,12 @@ func _against_static(r: Dictionary) -> Array:
 			inp[a] = rom[a]
 		var outmem := {}
 		var why := ""
+		static_why = ""
 		var ret = _against_static_call(name, c, inp, outmem)
 		if ret == null:
 			why = "the self-test has no call for it"
+		elif static_why != "":
+			why = static_why
 		var out := _runs(c["out"])
 		for a in out:
 			if why == "" and (not outmem.has(a) or int(outmem[a]) != int(out[a])):
@@ -1446,6 +1449,9 @@ func _against_static(r: Dictionary) -> Array:
 
 # Where tools/against.py strews the allocator's heaps (ARGS): the owners' words, then the heap.
 const HEAP_WINDOW := 0x801FF000
+# What a static routine's call found wrong that is not a byte of memory --
+# the calls it made, against the game's own -- or "".
+var static_why := ""
 
 
 # What level_state_write reads, out of a case's bytes, in the form
@@ -1533,6 +1539,8 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				outmem[int(a[2]) + i] = int(got[1][i]) & 0xFF
 		return got[0]
 	match name:
+		"sub_800305d8":
+			return _against_use_menu(c, inp, outmem)
 		"card_state":
 			# the event and the descriptor the BIOS was stood in with
 			return KFCard.answer(int(c["extra"]["event"]), int(c["extra"]["fd"]))
@@ -1657,6 +1665,43 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				KFLightTable.step(m)))
 			return 0
 	return null
+
+
+# sub_800305d8 as player.gd says it: use_and_menu over the case's state,
+# its "pause" as pause_calls and then menu_answered over what pause_menu was
+# stood in to answer -- every call against the game's own, in order, with
+# the rounds of res_upload_wait and level_load the load took folded into
+# pause_calls' one "wait", and game_exit's word where menu_answered sets it.
+# @port check -- player.gd's three over a case, the calls compared
+func _against_use_menu(c: Dictionary, inp: Dictionary, outmem: Dictionary):
+	var pl = load("res://player.gd")
+	var port := []
+	var want := []
+	for x in c["calls"]:
+		var e: Array = (x as Array).map(func(v): return v if v is String else int(v))
+		if str(e[0]) in ["res_upload_wait", "level_load"]:
+			if want.is_empty() or str(want[-1][0]) != "wait":
+				want.append(["wait"])
+			continue
+		want.append(e)
+	var block := _value(inp, 0x8018FAD8, 1, false, 0)
+	for e in pl.use_and_menu(_value(inp, 0x801B25E5, 1, false, 0), _value(inp, 0x801B265C, 2, false, 0),
+			_value(inp, 0x801B265E, 2, false, 0), _value(inp, 0x80081876, 2, false, 0),
+			_value(inp, 0x80081872, 2, false, 0), _value(inp, 0x801B25A4, 2, true, 0)):
+		if str(e[0]) != "pause":
+			port.append(e)
+			continue
+		port.append_array(pl.pause_calls(block))
+		for f in pl.menu_answered(int(c["extra"]["answer"]), block, _value(inp, 0x8018FADB, 1, false, 0),
+				_value(inp, 0x8018FADC, 1, false, 0)):
+			if str(f[0]) == "game_exit":
+				for i in 4:
+					outmem[0x8009C3F8 + i] = (int(f[1]) >> (8 * i)) & 0xFF
+			else:
+				port.append(f)
+	if str(port) != str(want):
+		static_why = "the calls: the game %s, the port %s" % [str(want), str(port)]
+	return 0
 
 
 # What a function of the port's writes of [base, base + size), seen rather

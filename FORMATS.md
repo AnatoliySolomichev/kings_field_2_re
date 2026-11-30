@@ -4206,6 +4206,34 @@ frames. "Equipment" is there too (below); "use magic", "status/records",
 (`0x80025be8`) are not yet. What a thing does once chosen is `use_item`,
 whole but for block 6's two statues (`godot/useitem.gd`, the next section).
 
+**USE and the menu's button: `sub_800305d8`.** Both are one routine, which
+`player_controller` calls at `0x80031c04` -- the end of the arms for the
+states 0 and 4 (after `player_vertical`), 3 (after `player_move`), 5, 0x10
+and 0x12 (the stun's, once the tilt spring has run), and never for 7, 8, 9
+(a scene) or 0x11 (dying), whose test at its head is never true from there.
+USE newly down -- `buttons & bind_use` and not `buttons_prev & bind_use`,
+the slot at `0x80081876` -- runs `object_interact(&player_pos,
+&player_pitch)`; then, on the same frame, the menu's slot (`0x80081872`)
+newly down with no swing under way (`swing_clock` -1) brings the menu up:
+`render_frame_bare`, then `res_upload_wait` and `level_load` round and round
+while `level_change_busy` is 1 and `0x8018faeb` is 0 (a crossing's load
+still streaming), `map_mark_seen`, `sub_800290d8(current_level_block)`, and
+`pause_menu`. Its answer: a thing (0 up) is `render_frame(0, 0)` and
+`use_item(&player_pos, &player_pitch, thing)`; -2 is `game_exit` 2 (QUIT
+GAME); -3 is `save_loaded_fixup` and `level_enter_anew(b0, b0, b0,
+0x8018fadb, 0x8018fadc, 0xff)` over the block the load put back; anything
+else -- -1, and a spell, which `pause_menu` casts itself and turns into -1 --
+nothing; and `clear_movement_state` after every one. **In the port**
+(`godot/player.gd`): `use_and_menu`, `pause_calls` and `menu_answered` say
+the calls, and `_use_and_menu` makes them on the port's nodes from the
+player's frame, where the game makes them -- USE had been read by `loot.gd`
+and `doors.gd` on every rendered frame, in any state, the dying and a
+scene's walk among them, and the menu by `menu.gd` without `map_mark_seen`.
+Against the game's own run over every snapshot with its callees stood in
+for (`tools/against.py sub_800305d8`), 420 of 420 cases, the calls in
+order and `game_exit`; the wait for the load, which the port's whole level
+never has, is one call there.
+
 ### A thing used: use_item whole
 
 **`use_item(pos, angles, item)`** (`0x8005cbe0`) is what a thing does once the

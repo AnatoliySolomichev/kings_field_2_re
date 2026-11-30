@@ -770,7 +770,18 @@ Eating heals. Left, roughly in order:
   service `0x30`, the sage (`sage_choose`, FORMATS.md "The sage"), is in
   but for the chosen thing's turning model;
 * `pad_read_latch`'s repeat while a direction is held -- the port reads new
-  presses only.
+  presses only;
+* the way in and out, `sub_800305d8`, is in since 2026-11-30 (FORMATS.md,
+  "USE and the menu's button": 420 of 420 against the game's own, the
+  calls in order) -- USE and the menu read in the player's frame for the
+  states whose arm calls it, `map_mark_seen` before the menu, and
+  `pause_menu`'s answer taken as one; left of it: `clear_movement_state`'s
+  button mask (`buttons` cut down to the attack, action, use and map slots,
+  which the port's per-rendered-frame edges do not need), and the order of
+  the frame around the menu -- the game runs the rest of
+  `player_controller`'s frame (the view, `held_item_tick`, the poison, the
+  timers, what is worn) after the menu closes, the port on the frame it
+  opens.
 
 ## 5b'. Chests, and what is in them -- in the port
 
