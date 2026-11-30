@@ -17,6 +17,12 @@ a word holds the pause's slot; then `ui_sound(0xc)`, every button let go, the
 music cued back (`0x80067acc([0x801b0a08])`) on the same test, and
 `sub_80027310(0)`, which puts the draw buffers back.
 
+And pause_menu's hidden readout, `sub_8001a9dc`, which its main page draws
+before the status page while R1 and L1 were both held at its last word: the
+level loaded (`0x8018fadd`) times 10000 plus the player's cell across times
+100 plus along, six figures with leading zeroes (`number_digits(v, 6, 1,
+0)`), at (0xf7, 0xd2) -- 40 frames over levels and places strewn.
+
 Each frame case strews the boxes' byte over menu1's RAM and keeps the
 primitives of the frame after a few words that do not end it; each run,
 scripted words, how many it took, the sounds, and the music's two calls over
@@ -129,6 +135,26 @@ def run_case(ram, rng):
             "cue": cue, "music": music}
 
 
+READOUT = 0x8001A9DC
+LEVEL_LOADED, PLAYER_X, PLAYER_Z = 0x8018FADD, 0x801B25F0, 0x801B25F8
+
+
+def readout_case(ram, rng):
+    """The menu's cell readout, sub_8001a9dc, after frame_begin over menu1:
+    the level loaded and the player's place strewn, the frame's primitives."""
+    lv = rng.choice((rng.randrange(28), rng.randrange(28), rng.randrange(256)))
+    x = rng.choice((rng.randrange(80 << 11), rng.randrange(1 << 11), rng.randrange(80 << 11)))
+    z = rng.choice((rng.randrange(80 << 11), rng.randrange(1 << 11), rng.randrange(80 << 11)))
+    semi = rng.choice((0, 1))
+    m = bytearray(ram)
+    for a, n, v in ((LEVEL_LOADED, 1, lv), (PLAYER_X, 4, x), (PLAYER_Z, 4, z), (BOX_SEMI, 1, semi)):
+        o = a & 0x1FFFFF
+        m[o:o + n] = v.to_bytes(n, "little")
+    prims, _cpu = mipsrun.frame(bytes(m), [(READOUT,)])
+    return {"screen": "readout", "level": lv, "x": x, "z": z, "semi": semi,
+            "prims": [[d, p] for d, p in mipsrun.two_d(prims)]}
+
+
 def cases(n=40, runs=100, seed=0x1A634):
     ram = _menu1()
     if ram is None:
@@ -142,12 +168,22 @@ def cases(n=40, runs=100, seed=0x1A634):
     return frames, [run_case(ram, rng) for _ in range(runs)]
 
 
+def readout_cases(n=40, seed=0x1A9DC):
+    ram = _menu1()
+    if ram is None:
+        return []
+    rng = random.Random(seed)
+    return [readout_case(ram, rng) for _ in range(n)]
+
+
 def export(out_dir):
     cs, rs = cases()
     with open(os.path.join(out_dir, "pausescreen.json"), "w") as fh:
         json.dump({"_note": "tools/pausescreen.py: sub_8001a634's frames as the game's own "
-                            "draws them over menu1, and its runs on scripted pads",
-                   "cases": cs, "runs": rs}, fh, separators=(",", ":"))
+                            "draws them over menu1, and its runs on scripted pads; "
+                            "sub_8001a9dc's readout over places strewn",
+                   "cases": cs, "runs": rs, "readout": readout_cases()},
+                  fh, separators=(",", ":"))
     return len(cs), len(rs)
 
 
@@ -163,10 +199,13 @@ def main():
         return 0
     drawn = sum(1 for c in cs if c["prims"])
     cued = sum(1 for r in rs if r["music"])
+    ro = readout_cases()
+    shown = sum(1 for c in ro if len(c["prims"]) == 12)
     print(f"  the PAUSE screen (sub_8001a634) as the game's own draws it over menu1: {drawn} of "
           f"{len(cs)} frames caught, {sum(len(c['prims']) for c in cs)} primitives; {len(rs)} "
-          f"runs on scripted pads, {cued} with the music cued off and back")
-    return 0 if drawn == len(cs) else 1
+          f"runs on scripted pads, {cued} with the music cued off and back; the menu's cell "
+          f"readout (sub_8001a9dc) {shown} of {len(ro)} frames of six figures")
+    return 0 if drawn == len(cs) and shown == len(ro) else 1
 
 
 if __name__ == "__main__":

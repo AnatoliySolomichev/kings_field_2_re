@@ -4255,6 +4255,18 @@ against `godot/menu.gd` (`pause_screen`, `pause_frame`, `pause_press`,
 `pause_music`; the port plays no music, so nothing there is cued), and
 `godot/pad.gd wait_release` reads nothing until every button is up.
 
+**The menu's hidden readout: `sub_8001a9dc`.** `pause_menu`'s main page,
+after each word `sub_800221e8` takes, reads the pad again (`PadRead(1)`,
+`0x8001a8e8`) and keeps R1 (8) and L1 (4); while both were held, each of
+the two frames that follow draws, before the status page, one number in
+the menus' figures at (0xf7, 0xd2): the level loaded (`0x8018fadd`) times
+10000, plus the player's cell across (`player_pos >> 11`) times 100, plus
+the cell along -- six figures with leading zeroes, `number_digits(v, 6, 1,
+0)`, so a level past 99 loses its first figure. It is nowhere in the
+manual: a place readout left in. Against the game's own over menu1, 40 of
+40 frames over levels and places strewn (`tools/pausescreen.py`,
+`godot/menu.gd cell_readout` and `readout_test`).
+
 ### A thing used: use_item whole
 
 **`use_item(pos, angles, item)`** (`0x8005cbe0`) is what a thing does once the

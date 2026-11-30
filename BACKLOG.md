@@ -784,7 +784,9 @@ Eating heals. Left, roughly in order:
   opens -- and so for the PAUSE screen (`sub_8001a634`, START held), in
   since 2026-11-30 (FORMATS.md, "The PAUSE screen": 40 of 40 frames, 100 of
   100 runs), whose frame goes on after it; its music's two cues are said,
-  the port playing no music.
+  the port playing no music; and the main page's hidden cell readout
+  (`sub_8001a9dc`, R1 and L1 held: FORMATS.md, "The menu's hidden
+  readout", 40 of 40 frames);
 
 ## 5b'. Chests, and what is in them -- in the port
 

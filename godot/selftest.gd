@@ -6004,7 +6004,8 @@ func _sage() -> bool:
 # (tools/pausescreen.py): each frame, pause_frame's primitives against the
 # frame the game drew; each run, the words pause_press takes before one ends
 # it, the two sounds, and pause_music's calls as the screen comes up and goes
-# over the three bytes the run strewed.
+# over the three bytes the run strewed; and pause_menu's cell readout,
+# cell_readout's primitives against sub_8001a9dc's over places strewn.
 # @port check -- the PAUSE screen against the game's own
 func _pause_screen() -> bool:
 	if not FileAccess.file_exists("res://pausescreen.json"):
@@ -6054,11 +6055,28 @@ func _pause_screen() -> bool:
 				first = "run on words %s: godot took %d, heard %s, the music %s; the game %d, %s, %s" % [
 					str(r["words"]), used, str(heard), str(music), int(r["used"]), str(r["heard"]),
 					str(r["music"])]
-	print("the PAUSE screen: %d of %d frames of sub_8001a634 as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it ends them, the words it takes, the sounds and the music's cues" % [
-		n - bad, n, runs - runs_bad, runs])
+	var ro := 0
+	var ro_bad := 0
+	for c in d.get("readout", []):
+		ro += 1
+		var lk := {"box": 0x78, "text": 0x80, "shadow": 0x30, "semi": int(c["semi"]), "bright": 0x80}
+		var o := {}
+		KFMenu.cell_readout(o, lk, int(c["level"]), int(c["x"]), int(c["z"]))
+		var drawn := []
+		for e in KFMenu.order(o):
+			drawn.append([e[0], e[1]])
+		var got := JSON.stringify(_norm(drawn))
+		var want := JSON.stringify(_norm(c["prims"]))
+		if got != want:
+			ro_bad += 1
+			if first == "":
+				first = "the readout of level %d at (%d, %d): godot %s ... the game %s ..." % [int(c["level"]),
+					int(c["x"]), int(c["z"]), got.substr(0, 200), want.substr(0, 200)]
+	print("the PAUSE screen: %d of %d frames of sub_8001a634 as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it ends them, the words it takes, the sounds and the music's cues; the menu's cell readout (sub_8001a9dc) %d of %d" % [
+		n - bad, n, runs - runs_bad, runs, ro - ro_bad, ro])
 	if first != "":
 		print("  first difference: " + first)
-	return bad == 0 and runs_bad == 0
+	return bad == 0 and runs_bad == 0 and ro_bad == 0
 
 
 # Level 3's smith's choice, menu.gd against the game's own smith_choose over

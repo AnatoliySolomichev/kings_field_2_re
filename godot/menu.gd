@@ -85,6 +85,7 @@ var tex := {}                       # "tpage_clut" -> [solid, semi]
 var ot := {}                        # the screen being drawn: depth -> [prim]
 var look := {"box": 0x78, "text": 0x80, "shadow": 0x30, "pulse": 0,
 	"confirm": 3, "cancel": 1, "semi": 1, "bright": 0x80, "pulse2": 0}
+var readout := false               # pause_menu's $s2 && $s1: R1 and L1 held at the main page's last word
 var state := ""                     # "", "main", "use_item", "prompt", "use_magic", "use_magic_prompt", "equip", ...
 var main_sel := 0
 var list := {}                      # the use-item screen's list
@@ -1770,6 +1771,8 @@ func _process(dt: float) -> void:
 		if frames & 1 == 0:
 			_step(latch)
 			latch = 0
+			if state == "main":
+				readout_test(KFPad.now)
 			_heard()
 	latch |= KFPad.now & ~KFPad.prev
 	_build()
@@ -2027,11 +2030,30 @@ func _pause_music(back: bool) -> void:
 		KFInfo.note("menu: the music: %s" % str(c))
 
 
+# pause_menu's main page after its word (sub_800221e8): PadRead(1), the
+# buttons held, and R1 (8) and L1 (4) both held put the cell readout
+# (cell_readout) into the next two frames, before the status page.
+# @orig game:0x8001a8e8 pause_menu+0x174  status:transcribed -- the held word's two bits, kept for the frames
+func readout_test(held: int) -> void:
+	readout = (held & 8) != 0 and (held & 4) != 0
+
+
+# sub_8001a9dc, pause_menu's hidden readout: the level loaded (0x8018fadd)
+# times 10000, the player's cell across (x >> 11) times 100 and along
+# (z >> 11), in six digits with leading zeroes (number_digits(v, 6, 1, 0):
+# the last six of a bigger one), in the menus' figures at (0xf7, 0xd2).
+# @orig game:0x8001a9dc sub_8001a9dc  status:verified 40/40 -- frames primitive for primitive against the game's own over menu1, the level and the place strewn (tools/pausescreen.py)
+static func cell_readout(o: Dictionary, lk: Dictionary, lv: int, x: int, z: int) -> void:
+	draw_number(o, lk, rec(NUMBER_STYLE), 0xF7, 0xD2,
+		number_digits(lv * 10000 + (x >> 11) * 100 + (z >> 11), 6, 1, 0))
+
+
 # pause_menu's start (0x80027198 and its first frames): the world held, the
 # main page up.
 # @orig game:0x8001a774 pause_menu  status:partial -- the six lines, the status page behind them, "use item", "use magic", "equipment", "status/records", "storage" and "system" (all five); its noise as the page is up (0x8001a7ec), not the other screens' own
 func _open() -> void:
 	KFGame.modal = true
+	readout = false                     # its first frames test nothing
 	state = "main"
 	visible = true
 	acc = 0.0
@@ -3304,6 +3326,8 @@ func _build() -> void:
 	ot = {}
 	match state:
 		"main":
+			if readout:                     # 0x8001a904: R1 and L1 held at the last word
+				cell_readout(ot, look, KFMap.level, int(player.gx), int(player.gz))
 			status_page(ot, look, _status())
 			menu_page(ot, look, 0, 6, main_sel)
 		"pause":

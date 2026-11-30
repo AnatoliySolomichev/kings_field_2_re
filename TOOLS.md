@@ -1447,6 +1447,10 @@ sounds, and its `cue_sound` and `0x80067acc` with their argument.
 holds `menu.gd pause_frame`, `pause_press` and `pause_music` to them, 40 of
 40 and 100 of 100 (put back, the word drawn without its shadow fails 40 of
 40 frames, the music cued for any word but 0 in `0x801b0a04` 30 of 100 runs).
+It also draws `pause_menu`'s hidden cell readout, `sub_8001a9dc`, after
+`frame_begin` over 40 levels and places strewn, into the same file
+(`readout`); `menu.gd cell_readout` 40 of 40 (put back, the figures
+without their leading zeroes fail 13).
 
 **`ui.py`** -- the menus' drawing in Python, routine for routine: labels and
 numbers in the 7-wide font, the plates and the frames out of the pieces at
