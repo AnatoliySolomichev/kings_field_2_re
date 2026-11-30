@@ -590,6 +590,8 @@ card_format_question over menu1 (tools/cardq.py)      100 runs; the title's
 level 3's smith's choice, against the game's own      40 of 40 frames, 100 of
 smith_choose over menu1 (tools/smith.py)              100 runs; the call held
                                                        at it, 3 of 3
+the PAUSE screen, against the game's own              40 of 40 frames, 100 of
+sub_8001a634 over menu1 (tools/pausescreen.py)        100 runs, the music's cues
 status/records' CONVERSATION, against the game's own  40 of 40 frames, 100 of
 text_pager over menu1 (tools/records.py)              100 runs, the entries read
 the sage's choice, against the game's own             40 of 40 frames, 80 of 80

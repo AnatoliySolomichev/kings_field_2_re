@@ -896,6 +896,9 @@ func _init() -> void:
 	if not _smith():
 		quit(1)
 		return
+	if not _pause_screen():
+		quit(1)
+		return
 	if not _equip():
 		quit(1)
 		return
@@ -5991,6 +5994,67 @@ func _sage() -> bool:
 					str(r["words"]), int(s["count"]), answer, used, heard, int(r["answer"]), int(r["used"]),
 					str(r["heard"]), str(str(Array(req)) == str(_ints(r["require_after"])))]
 	print("the sage: %d of %d frames of sage_choose as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it answers them, the words it takes, the sounds and the guide's table it leaves" % [
+		n - bad, n, runs - runs_bad, runs])
+	if first != "":
+		print("  first difference: " + first)
+	return bad == 0 and runs_bad == 0
+
+
+# The PAUSE screen, menu.gd against the game's own sub_8001a634 over menu1
+# (tools/pausescreen.py): each frame, pause_frame's primitives against the
+# frame the game drew; each run, the words pause_press takes before one ends
+# it, the two sounds, and pause_music's calls as the screen comes up and goes
+# over the three bytes the run strewed.
+# @port check -- the PAUSE screen against the game's own
+func _pause_screen() -> bool:
+	if not FileAccess.file_exists("res://pausescreen.json"):
+		print("the PAUSE screen: no cases (tools/pausescreen.py --export)")
+		return true
+	if not KFMenu.load_data():
+		print("the PAUSE screen: ui.json does not read")
+		return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://pausescreen.json"))
+	var n := 0
+	var bad := 0
+	var first := ""
+	for c in d["cases"]:
+		n += 1
+		var lk := {"box": 0x78, "text": 0x80, "shadow": 0x30, "semi": int(c["semi"]), "bright": 0x80}
+		var o := {}
+		KFMenu.pause_frame(o, lk)
+		var drawn := []
+		for e in KFMenu.order(o):
+			drawn.append([e[0], e[1]])
+		var got := JSON.stringify(_norm(drawn))
+		var want := JSON.stringify(_norm(c["prims"]))
+		if got != want:
+			bad += 1
+			if first == "":
+				first = "the frame: godot %s ... the game %s ..." % [got.substr(0, 200), want.substr(0, 200)]
+	var runs := 0
+	var runs_bad := 0
+	for r in d["runs"]:
+		runs += 1
+		var pause := int(r["pause"])
+		var music := KFMenu.pause_music(int(r["on"]), int(r["playing"]), int(r["cue"]), false)
+		var heard := [0xC]                  # as it comes up
+		var used := 0
+		for w in r["words"]:
+			used += 1
+			if KFMenu.pause_press(int(w), pause):
+				heard.append(0xC)
+				break
+		music += KFMenu.pause_music(int(r["on"]), int(r["playing"]), int(r["cue"]), true)
+		var want_music := []
+		for x in r["music"]:
+			want_music.append([str(x[0]), int(x[1])])
+		if used != int(r["used"]) or str(heard) != str(_ints(r["heard"])) or str(music) != str(want_music):
+			runs_bad += 1
+			if first == "":
+				first = "run on words %s: godot took %d, heard %s, the music %s; the game %d, %s, %s" % [
+					str(r["words"]), used, str(heard), str(music), int(r["used"]), str(r["heard"]),
+					str(r["music"])]
+	print("the PAUSE screen: %d of %d frames of sub_8001a634 as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it ends them, the words it takes, the sounds and the music's cues" % [
 		n - bad, n, runs - runs_bad, runs])
 	if first != "":
 		print("  first difference: " + first)

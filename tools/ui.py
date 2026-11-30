@@ -3110,7 +3110,9 @@ def export(out_dir):
                struct.unpack("<hh", e.bytes(0x8007E660, 4))),
            "names": [list(e.bytes(NAMES + 24 * i, 24)) for i in range(150)],
            "words": {"select": gp_string(e, 0x7C), "guide": gp_string(e, 0xA4),
-                     "return": gp_string(e, 0x74)},
+                     "return": gp_string(e, 0x74),
+                     # the PAUSE screen's (sub_8001a634, tools/pausescreen.py)
+                     "pause": gp_string(e, 0x6C)},
            # Ichrius' key's twelve places on the kingdom's map (sub_8001c030):
            # the two tables of words it copies, x then z
            "key_places": [list(struct.unpack("<ii", e.bytes(0x800110B0 + 4 * k, 4)

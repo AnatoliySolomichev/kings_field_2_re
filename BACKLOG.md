@@ -781,7 +781,10 @@ Eating heals. Left, roughly in order:
   the frame around the menu -- the game runs the rest of
   `player_controller`'s frame (the view, `held_item_tick`, the poison, the
   timers, what is worn) after the menu closes, the port on the frame it
-  opens.
+  opens -- and so for the PAUSE screen (`sub_8001a634`, START held), in
+  since 2026-11-30 (FORMATS.md, "The PAUSE screen": 40 of 40 frames, 100 of
+  100 runs), whose frame goes on after it; its music's two cues are said,
+  the port playing no music.
 
 ## 5b'. Chests, and what is in them -- in the port
 

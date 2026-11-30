@@ -1797,7 +1797,7 @@ func _heard() -> void:
 # compass -- the item menu's snapshot has none.
 # @orig game:0x80030568 render_frame_bare  status:partial -- the styles' zeroing, as KFGame.bare, which hud.gd and compass.gd read; the frame behind is the port's world, held
 func _bare() -> void:
-	KFGame.bare = state != ""
+	KFGame.bare = state != "" and state != "pause"   # sub_8001a634 draws over the frame as it stood
 
 
 # The game's menu frame while the port follows the emulator (ghost.gd), one
@@ -1970,6 +1970,61 @@ func _answer(a: int, loaded := {}) -> void:
 				KFCrossing.enter_anew(get_tree(), [int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5])])
 			"clear_movement_state":
 				player.clear_movement()
+
+
+# sub_8001a634, the PAUSE screen, which player_controller calls while the
+# pause's slot is held (0x80031168), whatever the player's state: over the
+# frame on the screen (sub_80027198 -- the port's world, held), the music cued
+# off (pause_music), ui_sound(0xc), every button let go; then its frames
+# (pause_frame) and a pad word every two of them until one holds the slot
+# again (_step). The movement is left as it was: nothing here clears it.
+# @orig game:0x8001a634 sub_8001a634  status:verified 100/100 -- the music's two cues, the sounds and the words it takes, with pause_press and pause_music; tools/pausescreen.py, the game's own run whole over menu1 (the self-test's the PAUSE screen:); the cues are said, the port having no music to cue
+func pause_screen() -> void:
+	if data.is_empty() or player == null or state != "" or KFGame.follow or KFGame.modal:
+		return
+	KFGame.modal = true
+	state = "pause"
+	visible = true
+	acc = 0.0
+	_pause_music(false)
+	hear(0xC)
+	_heard()
+	KFPad.wait_release()
+	KFInfo.note("menu: the pause")
+
+
+# sub_8001a634's frame, two of them a pad word: ui_label_plate of the record
+# at 0x8007e5a0 at (0x6a, 0x71), and "pause" (gp + 0x6c) in the small
+# letters, shadowed, row 0, at (0x8c, 0x74).
+# @orig game:0x8001a6a8 sub_8001a634+0x74  status:verified 40/40 -- frames primitive for primitive against the game's own over menu1 (tools/pausescreen.py)
+static func pause_frame(o: Dictionary, lk: Dictionary) -> void:
+	label_plate(o, lk, rec("0x8007e5a0"), 0x6A, 0x71)
+	small_text(o, lk, 0x8C, 0x74, data["words"]["pause"], 1, 0)
+
+
+# The word that ends the PAUSE screen: one holding the pause's slot
+# (bind_pause, 0x80081882).
+# @orig game:0x8001a6f0 sub_8001a634+0xbc  status:verified 100/100 -- the words it takes, against the game's own (tools/pausescreen.py)
+static func pause_press(word: int, pause: int) -> bool:
+	return (word & pause) != 0
+
+
+# The music around the PAUSE screen: with the music on (0x801b25dc) and
+# playing (0x801b0a04 1), cue_sound of what plays (0x801b0a08) as it comes up
+# and sub_80067acc of it as it goes; else nothing.
+# @orig game:0x8001a644 sub_8001a634+0x10  status:verified 100/100 -- the calls over the three bytes strewn, both ends (tools/pausescreen.py)
+static func pause_music(on: int, playing: int, cue: int, back: bool) -> Array:
+	if on == 0 or playing != 1:
+		return []
+	return [["sub_80067acc" if back else "cue_sound", cue]]
+
+
+# pause_music over the port's state: it plays no music, so 0x801b0a04 is
+# never 1 and nothing is cued; a call it said would only be noted.
+# @port engine -- pause_music's calls, which the port, having no music, has nothing to act on
+func _pause_music(back: bool) -> void:
+	for c in pause_music(0, 0, 0, back):
+		KFInfo.note("menu: the music: %s" % str(c))
 
 
 # pause_menu's start (0x80027198 and its first frames): the world held, the
@@ -2601,6 +2656,18 @@ func _step(press: int) -> void:
 	if press & 0x10 and not (press & 0x900) and _open_guide():
 		return
 	match state:
+		"pause":
+			# sub_8001a634's loop: one pad word every two frames until one holds
+			# the pause's slot; ui_sound(0xc), every button let go, the music
+			# cued back and sub_80027310(0) -- the frame as it stood
+			if pause_press(press, int(KFPad.binding[KFPad.PAUSE])):
+				hear(0xC)
+				_pause_music(true)
+				KFPad.wait_release()
+				state = ""
+				visible = false
+				KFGame.modal = false
+				KFInfo.note("menu: the pause over")
 		"main":
 			if press & UP:
 				main_sel = 5 if main_sel == 0 else main_sel - 1
@@ -3239,6 +3306,8 @@ func _build() -> void:
 		"main":
 			status_page(ot, look, _status())
 			menu_page(ot, look, 0, 6, main_sel)
+		"pause":
+			pause_frame(ot, look)
 		"use_item":
 			panel(ot, look, list, 1)
 		"prompt":

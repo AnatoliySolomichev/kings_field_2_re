@@ -4234,6 +4234,27 @@ for (`tools/against.py sub_800305d8`), 420 of 420 cases, the calls in
 order and `game_exit`; the wait for the load, which the port's whole level
 never has, is one call there.
 
+**The PAUSE screen: `sub_8001a634`.** Earlier in the same frame, whatever
+the state, `player_controller` reads the pad (`0x80031120`) and tests two
+slots *held*, not newly down: the map's calls `sub_80019f58(3)`, which
+returns at once, and the pause's (`bind_pause`, `0x80081882`, START, which
+the options screen never writes) calls `sub_8001a634`. That one stands over
+the frame on the screen (`sub_80027198`); with the music on (`0x801b25dc`)
+and playing (`0x801b0a04` 1) it cues the music off, `cue_sound` of what
+plays (`0x801b0a08`); `ui_sound(0xc)`; waits for every button to be let go
+(`pad_wait_release`); then draws two frames at a time -- the plate of
+`0x8007e5a0` at (0x6a, 0x71), and "pause" (gp + 0x6c, `0x8009c280`) in the
+small letters, shadowed, at (0x8c, 0x74) -- and reads a word
+(`pad_read_latch`) after each two, until one holds the pause's slot; then
+`ui_sound(0xc)`, every button let go again -- so the START that ended it is
+not read as a new pause -- the music cued back on the same test
+(`0x80067acc`), and `sub_80027310(0)`. Nothing clears the movement: the
+speeds go on as they were. `tools/pausescreen.py` runs it over menu1: 40 of
+40 frames and 100 of 100 runs (the words, the sounds, the music's two cues)
+against `godot/menu.gd` (`pause_screen`, `pause_frame`, `pause_press`,
+`pause_music`; the port plays no music, so nothing there is cued), and
+`godot/pad.gd wait_release` reads nothing until every button is up.
+
 ### A thing used: use_item whole
 
 **`use_item(pos, angles, item)`** (`0x8005cbe0`) is what a thing does once the

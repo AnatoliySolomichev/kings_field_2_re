@@ -99,6 +99,7 @@ static var action_type := START_ACTION  # 0x801b25e2, its action scheme
 static var menu_buttons := [0x40, 0x20, 3, 1]
 static var now := 0
 static var prev := 0
+static var releasing := false            # wait_release's: words of nothing until all is let go
 
 # The emulator can drive this instead of the keyboard. `emu/bp16.lua` writes the
 # game's own decoded button word -- 0x801b265c, the same word player_controller
@@ -188,6 +189,20 @@ static func read() -> int:
 static func poll() -> void:
 	prev = now
 	now = read()
+	if releasing:                   # wait_release's: nothing read until all is let go
+		if now & 0xFFFF == 0:
+			releasing = false
+		now = 0
+
+
+# pad_wait_release (0x80027a40): PadRead(1) over and over until its low half
+# is 0 -- every button let go, not one pressed -- after a menu's choice. The
+# game waits there; the port's frames go on, and poll reads nothing until
+# then, so the press that ended a screen is not read again by what comes
+# after it.
+# @orig game:0x80027a40 pad_wait_release  status:transcribed -- the wait as words of nothing while the frames go on
+static func wait_release() -> void:
+	releasing = true
 
 
 # @port helper -- the test every reader of a slot makes inline: this frame's word & the slot

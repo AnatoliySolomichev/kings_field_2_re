@@ -412,6 +412,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/smith.py"],
         "level 3's smith's choice, the game's own smith_choose over menu1",
         ["frames caught", "no menu1"]))
+    steps.append((["tools/pausescreen.py"],
+        "the PAUSE screen, the game's own sub_8001a634 over menu1",
+        ["frames caught", "no menu1"]))
     steps.append((["tools/modelbank.py", "--check"],
         "the resident model bank, against a RAM snapshot",
         ["model pointers"]))

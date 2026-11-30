@@ -881,6 +881,7 @@ func _tick(dir: Vector3) -> void:
 	if lt and lt.has_method("scene_objects"):
 		lt.scene_objects()
 	KFMap.walk(gx, gz)              # player_controller's first: the cell walked (map.gd)
+	_pause_test()
 	_frame(dir)
 	_poison()
 	_timers()
@@ -3289,6 +3290,21 @@ func clear_movement() -> void:
 	stf_speed = 0
 	turn_rate = 0
 	pitch_rate = 0
+
+
+# player_controller after its PadRead, whatever the state (0x80031128): the
+# map's slot held calls sub_80019f58(3), which returns at once; the pause's
+# slot (bind_pause, START) held -- not newly pressed: the screen lets every
+# button go before it ends -- calls sub_8001a634, the PAUSE screen (menu.gd
+# pause_screen), after which the frame goes on.
+# @orig game:0x80031128 player_controller+0x15c  status:transcribed -- the two tests and their calls
+func _pause_test() -> void:
+	if KFPad.binding.is_empty():
+		KFPad.apply()
+	if KFPad.now & int(KFPad.binding[KFPad.PAUSE]):
+		var m := get_node_or_null("../UI/Menu")
+		if m != null and m.has_method("pause_screen"):
+			m.pause_screen()
 
 
 # sub_800305d8, which player_controller runs at the end of the arms for the

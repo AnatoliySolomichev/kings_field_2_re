@@ -1436,6 +1436,18 @@ the counts without the storage and thing 124 taken from the storage first
 fail 34 frames and 26 runs), and level 3's talker 8 held at the choice to
 one that had it at once, 3 of 3.
 
+**`pausescreen.py`** -- the PAUSE screen, `sub_8001a634` (START held in the
+world), as the game's own draws and ends it over menu1, the pad and the
+music stood in for: 40 frames, the boxes' byte at random, after a few words
+that do not end it, and 100 runs on scripted words -- the pause's slot now
+the scheme's START, now another bit -- with the music's three bytes
+(`0x801b25dc`, `0x801b0a04`, `0x801b0a08`) strewn: the words it took, the
+sounds, and its `cue_sound` and `0x80067acc` with their argument.
+`--export` writes `pausescreen.json`; the self-test's `the PAUSE screen:`
+holds `menu.gd pause_frame`, `pause_press` and `pause_music` to them, 40 of
+40 and 100 of 100 (put back, the word drawn without its shadow fails 40 of
+40 frames, the music cued for any word but 0 in `0x801b0a04` 30 of 100 runs).
+
 **`ui.py`** -- the menus' drawing in Python, routine for routine: labels and
 numbers in the 7-wide font, the plates and the frames out of the pieces at
 `0x8007e588`, `ui_panel`'s lists, the button legend. It draws the "use item"
