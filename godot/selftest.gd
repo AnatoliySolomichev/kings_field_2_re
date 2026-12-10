@@ -1933,6 +1933,8 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 				_value(inp, p + 4, 2, true, 0)])
 		"plane_depth_check":
 			pl._plane_depth()
+		"player_restore":
+			pl._restore()
 		"player_knock", "player_knock_hard":
 			var v := []
 			for q in [int(a[0]), int(a[1])]:
@@ -2005,12 +2007,18 @@ static func _value(bytes: Dictionary, a: int, n: int, signed: bool, old: int) ->
 # @port check -- a MEM entry's field of the port's script
 static func _field(obj, e: Array) -> int:
 	var v = obj.get(str(e[3]))
+	if e[4] is String:
+		return int((v as Dictionary).get(str(e[4]), 0))
 	return int((v as Array)[int(e[4])]) if int(e[4]) >= 0 else int(v)
 
 
 # @port check -- a MEM entry's field of the port's script, set
 static func _set_field(obj, e: Array, v: int) -> void:
-	if int(e[4]) >= 0:
+	if e[4] is String:
+		var d: Dictionary = (obj.get(str(e[3])) as Dictionary).duplicate()
+		d[str(e[4])] = v
+		obj.set(str(e[3]), d)
+	elif int(e[4]) >= 0:
 		var arr: Array = (obj.get(str(e[3])) as Array).duplicate()
 		arr[int(e[4])] = v
 		obj.set(str(e[3]), arr)

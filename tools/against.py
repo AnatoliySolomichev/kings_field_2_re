@@ -370,6 +370,50 @@ def make_plane_depth(rng, cpu):
     return []
 
 
+# What player_restore and sub_80028e9c write that the port keeps no field
+# of the player's for.
+RESTORE_ALLOW = {
+    **{a: "objects_forced_present: KFCard.kept's, the save's, which player.gd _restore zeroes"
+       for a in (0x801B2574, 0x801B2575)},
+    **{a: "view_angles' pitch and roll: the port works view_angles out every frame from "
+          "the pitch, the facing, the roll and the tilts (player.gd view_angles)"
+       for a in (0x801B2608, 0x801B2609, 0x801B260C, 0x801B260D, 0x801B260E, 0x801B260F)},
+    **{a: "the nod's pair at 0x801b262a, which the port has no field for (view_angles)"
+       for a in range(0x801B262A, 0x801B262E)},
+}
+
+
+def make_restore(rng, cpu):
+    """The player strewn as for the hits, and every field player_restore and
+    sub_80028e9c clear, at random: the timers at 0x801b255c..0x801b2578,
+    the fall's byte, MP and its most, the bob and its phase, the crouch,
+    the nod, the tilts, a scene's offsets, damage_scale, the pending action
+    and the run's two bytes, the planes' depths; and the view as it stands."""
+    _player(rng, cpu)
+    for a in range(0x801B255C, 0x801B257A, 2):
+        put(cpu, a, 2, rng.choice((0, 1, rng.randrange(0x400), rng.randrange(0x10000))))
+    put(cpu, 0x801B25ED, 1, rng.choice((0, 1, rng.randrange(256))))
+    mp_max = rng.choice((30, 120, 999, rng.randrange(1, 0x10000)))
+    put(cpu, 0x801B24FE, 2, mp_max)
+    put(cpu, 0x801B2500, 2, rng.randrange(mp_max + 1))
+    for a in (BOB, 0x801B2652, CROUCH, 0x801B2628, 0x801B262A, 0x801B262C,
+              0x801B2620, 0x801B2622, 0x801B2624, 0x801B2618, 0x801B261A, 0x801B261C):
+        put(cpu, a, 2, rng.randrange(0x10000))
+    for a in (0x801B2610, 0x801B2614, 0x801B2616, 0x801B2608, 0x801B260C):
+        put(cpu, a, 2, rng.randrange(0x10000))
+    # the facing under 0x800: sub_80028e9c copies it into the view's yaw as
+    # it stands, and the port's view yaw (view_angles) is the same angle in
+    # -0x800..0x7ff -- one angle, not one halfword, from 0x800 up
+    put(cpu, 0x801B2612, 2, rng.randrange(0x800))
+    put(cpu, 0x801B24F8, 2, rng.choice((0x1000, 0x400, rng.randrange(0x10000))))
+    put(cpu, 0x801B25E9, 1, rng.choice((0xFF, rng.randrange(256))))
+    put(cpu, 0x801B24F5, 1, rng.randrange(256))
+    put(cpu, 0x801B24F6, 2, rng.randrange(0x10000))
+    for a in (0x801B2638, 0x801B263C, 0x801B2640):
+        put(cpu, a, 4, rng.randrange(1 << 32))
+    return []
+
+
 # --- the objects' arms --------------------------------------------------
 
 OBJECT = mipsrun.OBJECT_TABLE
@@ -1347,6 +1391,8 @@ SPECS = {s.name: s for s in (
          allow=PADS, context=PLAYER_BLOCK),
     Spec("plane_depth_check", 0x80028D54, "player.gd", "_plane_depth", make_plane_depth,
          {SOUND_PLAY_2D: ("sound_play_2d", 2)}, allow=PADS, context=PLAYER_BLOCK),
+    Spec("player_restore", 0x8002B3A8, "player.gd", "_restore", make_restore,
+         allow={**PADS, **RESTORE_ALLOW}, context=PLAYER_BLOCK),
     Spec("sub_80046dcc", 0x80046DCC, "static", "loot.gd object_aim", make_aim,
          ram=lambda: level_ram(0), per=300, ret=True),
     Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,

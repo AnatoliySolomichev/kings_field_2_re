@@ -273,7 +273,8 @@ var death_frames := 0
 
 # Where the game keeps each of the fields above that it has, for what holds
 # the port to the game's own code byte for byte (tools/against.py, the
-# self-test's _against): [address, bytes, signed, field, element or -1].
+# self-test's _against): [address, bytes, signed, field, element or -1] --
+# the element an array's index, or a dictionary's key.
 # One the port works out rather than keeps is mem_set's.
 const MEM := [
 	[0x801B24FA, 2, false, "hp_max", -1], [0x801B24FC, 2, false, "hp", -1],
@@ -293,6 +294,21 @@ const MEM := [
 	[0x801B2640, 4, true, "eye_room", -1], [0x801B25ED, 1, false, "fell", -1],
 	[0x801E6484, 4, true, "planes", 0], [0x801E647C, 4, true, "planes", 1],
 	[0x801E6480, 4, true, "planes", 2],
+	[0x801B24FE, 2, false, "character", "mp_max"], [0x801B2500, 2, false, "mp", -1],
+	[0x801B255C, 2, false, "poison", -1], [0x801B255E, 2, false, "curse", 0],
+	[0x801B2560, 2, false, "curse", 1], [0x801B2562, 2, false, "dark", 0],
+	[0x801B2564, 2, false, "dark", 1], [0x801B2566, 2, false, "caps", "slow"],
+	[0x801B2568, 2, false, "caps", "paralysis"], [0x801B256A, 2, false, "bonus", 0],
+	[0x801B256C, 2, false, "shielded", -1], [0x801B256E, 2, false, "bonus", 1],
+	[0x801B2570, 2, false, "light", 0], [0x801B2572, 2, false, "light", 1],
+	[0x801B2576, 2, false, "mp_hold", -1], [0x801B2578, 2, false, "bonus", 2],
+	[0x801B2652, 2, false, "bob_phase", -1], [0x801B2628, 2, true, "dip", -1],
+	[0x801B2620, 2, true, "scene_tilt", 0], [0x801B2622, 2, true, "scene_tilt", 1],
+	[0x801B2624, 2, true, "scene_tilt", 2], [0x801B24F8, 2, false, "damage_k", -1],
+	[0x801B25E9, 1, false, "pending", -1], [0x801B24F5, 1, false, "caps", "run"],
+	[0x801B24F6, 2, true, "caps", "mod"],
+	[0x801B2610, 2, true, "pitch", -1], [0x801B2612, 2, false, "facing", -1],
+	[0x801B2614, 2, false, "roll", -1],
 ]
 # What the port works out rather than keeps: the view's yaw, 0x801b260a,
 # player_controller's sum (0x80032028) of the facing, the tilt's yaw, the
@@ -392,18 +408,7 @@ func _ready() -> void:
 	gy = int(-position.y * UNIT)
 	gz = int(-position.z * UNIT)
 	facing = int(rotation.y / TAU * 4096.0) & 0xFFF
-	if not (carried is Array):      # a new game, or a death with no crystal
-		inventory.start()
-	if carried is Array:            # the crystal kept what the player had
-		inventory = carried[0]
-		gold = int(carried[1])
-		character = carried[2]
-		weapon_id = int(carried[3])
-		worn = carried[4]
-		spell_a = int(carried[5][0])
-		spell_b = int(carried[5][1])
-		item_b = int(carried[5][2])
-	carried = null
+	inventory.start()               # a new game's; a crossing's or the crystal's own come with `arrive`
 	recalc_stats()
 	var au := KFAudio.get_audio()       # the hand's banks, as equip_weapon and set_spell_a/b left them
 	au.weapon_bank(weapon_id)
@@ -419,9 +424,12 @@ func _ready() -> void:
 			rotation.y = float(facing) * TAU / 4096.0
 			_to_godot()
 	respawn = null
-	if arrive is Dictionary:        # walked in from another level (crossing.gd)
+	if arrive is Dictionary:        # walked in from another level (crossing.gd), or the crystal's
 		flying = false
 		_arrive(arrive)
+		if bool(arrive.get("restore", false)):
+			_restore()                  # player_restore, then player_recalc_stats (0x80031dfc)
+			recalc_stats()
 		rotation.y = float(facing) * TAU / 4096.0
 		_to_godot()
 	arrive = null
@@ -2646,6 +2654,54 @@ func _plane_depth() -> void:
 		_throw(null)
 
 
+# player_restore (0x8002b3a8), the crystal's revival: every timer and effect
+# of the block at 0x801b255c..0x801b2578 -- the poison, the curse and the
+# dark, the slow and the paralysis, the three bonuses, the shield, the
+# light, objects_forced_present, the MP's hold -- and the fall to death
+# (0x801b25ed) to 0, the HP and the MP to their most, then sub_80028e9c.
+# @orig game:0x8002b3a8 player_restore  status:verified -- the game's own over every snapshot, the block strewn (tools/against.py), byte for byte; objects_forced_present is KFCard.kept's, the save's, which nothing else in the port keeps
+func _restore() -> void:
+	bonus = [0, 0, 0]
+	mp_hold = 0
+	KFCard.kept["forced"] = PackedByteArray([0, 0])
+	light = [0, 0]
+	shielded = 0
+	caps["paralysis"] = 0
+	caps["slow"] = 0
+	dark = [0, 0]
+	curse = [0, 0]
+	poison = 0
+	fell = 0
+	hp = hp_max
+	mp = int(character.get("mp_max", mp))
+	_clear_motion()
+
+
+# sub_80028e9c: the bob, the crouch, the fall and the player's state 0; the
+# nod and the tilts, the view's and a scene's, 0; view_angles the pitch,
+# facing and roll as they stand; damage_scale 0x1000; no action pending;
+# the run's two bytes 0; the three planes' depths 0x2710. player_restore's
+# last call, and save_loaded_fixup's first.
+# @orig game:0x80028e9c sub_80028e9c  status:verified -- through player_restore's cases (tools/against.py); view_angles the port works out every frame (view_angles), the nod's pair at 0x801b262a it has no field for
+func _clear_motion() -> void:
+	bob = 0
+	bob_phase = 0
+	crouch = 0
+	vstate = 0
+	vvel = 0
+	pstate = 0
+	dip = 0
+	scene_tilt = [0, 0, 0]
+	tilt = [0, 0, 0]
+	damage_k = 0x1000
+	pending = 0xFF
+	caps["run"] = 0
+	caps["mod"] = 0
+	depth18 = 0x2710
+	depth19 = 0x2710
+	eye_room = 0x2710
+
+
 # collide_query with the player's 0x31: tiles, objects and the creatures.
 # @orig game:0x80033f38 collide_query  status:partial -- the player's 0x31: the tiles, the objects and the creatures
 func _query31(x: int, y: int, z: int) -> Dictionary:
@@ -2735,8 +2791,18 @@ func _dying() -> void:
 		if an and an.has_method("retire_marked"):
 			an.retire_marked()
 		inventory.take_item(REVIVE_ITEM)
+		# the crystal's spot (0x80031d80): the facing, the height, the place,
+		# the pitch and the view's roll 0, the floor 5 -- and the rest of the
+		# player's block as it stands, carried into the reloaded world as a
+		# crossing carries it, where player_restore and player_recalc_stats
+		# (0x80031dfc, 0x80031e04) are _ready's
+		facing = REVIVE_FACING
+		pitch = 0
+		roll = 0
+		layer = REVIVE_LAYER
+		carry_over(REVIVE_POS)
+		arrive["restore"] = true
 		respawn = [REVIVE_POS.x, REVIVE_POS.y, REVIVE_POS.z, REVIVE_FACING]
-		carried = [inventory, gold, character, weapon_id, worn, [spell_a, spell_b, item_b]]
 	else:
 		# a new character (0x8002b468), where it puts a new game: bp25's session
 		# began at (0x1f000, -0x3c00, 0x4000) too; reset_story_flags
@@ -2782,10 +2848,6 @@ const CARRIED := ["facing", "pitch", "pitch_rate", "vstate", "vvel", "step", "la
 	"death_frames", "inventory", "gold", "damage_k", "poison", "resist", "curse", "dark",
 	"light", "guard", "shielded", "bonus", "pending", "shots", "shot_gap", "shot_delay",
 	"cast_off", "casting", "practice", "mp_hold", "magic_pause", "caps", "warped"]
-# What the player carries across that reload when the crystal revives them:
-# [the inventory, the gold, the character, the weapon, what is worn, the
-# magic and the button's].
-static var carried = null
 
 
 # sub_80030e14, called by player_controller each frame before the pad

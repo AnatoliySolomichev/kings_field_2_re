@@ -2731,7 +2731,7 @@
  "0x8002b3a8": {
   "name": "player_restore",
   "kind": "code",
-  "evidence": "every effect and flag halfword at 0x801b255c..0x801b2578 to 0, the HP and MP to their maxima, 0x80028e9c; the crystal's revival (0x80031d60)"
+  "evidence": "every effect and flag halfword at 0x801b255c..0x801b2578 to 0, the HP and MP to their maxima, 0x80028e9c; the crystal's revival (0x80031d60). godot/player.gd _restore, 420 of 420 against the game's own (tools/against.py)"
  },
  "0x801b261e": {
   "name": "death_frames",

@@ -17,7 +17,7 @@ extends Node
 # The game reads the disc for nine frames between the trigger and the shift,
 # and another hundred before the level is current; the port loads the other
 # level's world at once, on the trigger's frame, and puts the player down
-# shifted, carrying what they had (player.gd, carried and arrive).
+# shifted, carrying what they had (player.gd, arrive).
 #
 # @exe game
 

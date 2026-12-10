@@ -312,11 +312,11 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 75.5% (game
-                                                       76.4%, open 56.7%, end
+how much of the game the port has (portmap progress)   the logic 75.9% (game
+                                                       76.9%, open 56.7%, end
                                                        38.7%); the engine 72.0% of
                                                        11 693 instructions; all as
-                                                       first counted 64.6%
+                                                       first counted 65.0%
 the port against the game, function by function        1224 of 1224 placed: 633
                                                        reproduce the game, 591 the
                                                        port's own; 714 markers and
@@ -564,11 +564,12 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   10701 of 10701 cases:
+the port against the game's own code, byte for byte   11121 of 11121 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard,
-                                                       plane_depth_check over
+                                                       plane_depth_check,
+                                                       player_restore over
                                                        every snapshot; the aim
                                                        sub_80046dcc; the lid's and
                                                        the falls' arms through

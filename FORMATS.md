@@ -6154,6 +6154,7 @@ if has_item(107):                     the total-recovery crystal
     player_pitch  = 0
     layer         = 5
     level_state_write(current_level_block)
+    player_restore()                  0x8002b3a8, then player_recalc_stats
 else:
     new_character()                   level 1, and the block seeded afresh
     reset_story_flags()
@@ -6163,6 +6164,24 @@ else:
 level 0** — so the revival spot is a real place with the floor under it, and
 the branch is level 0's. Item 107 is *"this crystal gives total recovery to the
 injured body and mind"*, which is exactly what it does: one death, consumed.
+
+**What the revival keeps and what it clears** (`player_restore`, held to the
+game's own: `tools/against.py`, 420 of 420). It clears every timer and
+effect at `0x801b255c..0x801b2578` -- the poison, the curse's and the
+dark's levels and timers, the slow and the paralysis, the three bonuses,
+the shield, the light, `objects_forced_present`, the MP's hold -- and
+`0x801b25ed`, the fall to death; puts the HP and the MP to their most; and
+ends in `sub_80028e9c` (`0x80028e9c`): the bob and its phase, the crouch,
+the vertical state and speed, the player's state, the nod (`0x801b2628`,
+`0x801b262a`, `0x801b262c`), the tilt and a scene's offsets 0;
+`view_angles` the pitch, facing and roll as they stand; `damage_scale`
+`0x1000`; no action pending (`0x801b25e9` `0xff`); the run's `0x801b24f5`
+and `0x801b24f6` 0; the three planes' depths `0x2710`. Everything else of
+the player's block -- the strong blows, the practice, the meters, the
+pack, the gold -- is kept. The port reloaded the world with only the pack,
+the gold, the character and what is held, and the HP at a fresh node's 50,
+until 2026-12-10; it carries the whole block now as a crossing does
+(`player.gd carry_over`, `_arrive`) and runs `_restore` and the stats.
 
 Without it the game makes a new character and clears the story flags, and the
 log shows the seven-state level load running straight afterwards. `has_item(0x6b)`

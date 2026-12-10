@@ -4177,7 +4177,7 @@ func lob_solve(flag: int, d: int, h: int, g: int, v: int) -> Array:
 # creature's own angles, flash at the eye -- and 0x27 sets the creature's
 # +0x28 bit 0x100 while the player is paralysed (actors.gd does). `angles`
 # the creature's +0x40..+0x44. True when the arm is here.
-# @orig game:0x8004f5b8 actor_animation_effects+0x1a4  status:verified -- the arms after the point; tools/effects.py volley_check, 483 of 483 volleys of the game's own, every slot and creature; the self-test this to it; 0x50 and 0x53 (lobbed), 0x55 and 0x76 (a creature made) not here
+# @orig game:0x8004f5b8 actor_animation_effects+0x1a4  status:verified -- the arms after the point; tools/effects.py volley_check, 2772 of 2772 volleys of the game's own, every slot and creature, the lobbed 0x50 and 0x53 and the held 0x55 among them; the self-test this to it; 0x76 (a creature made in one of the last ten slots, sub_8004b524) not here, which no creature on the disc fires
 func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, who := -1,
 		vertex := -1, word := 0) -> bool:
 	var ap := int(angles[0])
