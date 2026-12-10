@@ -1376,7 +1376,7 @@
  "0x8004b794": {
   "name": "actors_retire_marked",
   "kind": "code",
-  "evidence": "every category-1 actor that is up, whose +0x0c reads 0xf003xxxx and whose +0x70 is set or +0x18 exceeds 0x800, goes through the hook at (*0x8018fae0)+0x4c and then actor_retire; called by player_controller, 0x80047010 and 0x8005c864"
+  "evidence": "every category-1 actor that is up, whose +0x0c reads 0xf003xxxx and whose +0x70 is set or +0x18 exceeds 0x800, goes through the hook at (*0x8018fae0)+0x4c and then actor_retire; called by player_controller, 0x80047010 and 0x8005c864. The word at +0xc's top half is +0xe, the running opcode, and +0xf its phase: 0xf003 is opcode 3, the death, running; +0x70 the behaviour's own state (0x63 a part whose leader died), +0x18 the clock. godot/actors.gd retire_marked, 210 of 210 against the game's own (tools/against.py)"
  },
  "0x80016ec8": {
   "name": "in_range",

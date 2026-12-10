@@ -21,7 +21,7 @@ const TURNS := {0x144: 0x80, 0x145: 0x100}
 
 # The warp as KFCrossing.warp takes it: warp_to's plan, from this record, with
 # no answer, no screen_fade and the tilt at 0x801b2618 left alone.
-# @orig game:0x8004a36c object_interpreter+0x335c  status:verified -- the arm's warp: the place, the facing, the block and the fades' arguments, tools/warps.py over 960 runs of the game's own, the self-test this to it; not actors_retire_marked, which warp_to's copy has not either
+# @orig game:0x8004a36c object_interpreter+0x335c  status:verified -- the arm's warp: the place, the facing, the block and the fades' arguments, tools/warps.py over 960 runs of the game's own, the self-test this to it; actors_retire_marked after the fade out is crossing.gd's (_fading), as for warp_to
 static func plan(d: Dictionary, block: Array, pitch: int) -> Dictionary:
 	var lv := int(d["lock"])
 	var same := lv == int(block[0])

@@ -164,7 +164,7 @@ def table(lv, grid=None):
         cat = r[0]
         # home first, with the record's fine x as it is: actor_stand_at_home
         # runs before the follower's fill (0x80053218). This filled first and
-        # put level 3's three followers 135 units east of the game's, until
+        # put level 3's three followers 135 units along x from the game's, until
         # tools/against.py ran the game's own actor_table_build on every level.
         x, z = (r[4] << CELL) + fx, (r[3] << CELL) + fz
         y, base = floor_y(lvl, r[7], x, z, e["radius"], e["height"])

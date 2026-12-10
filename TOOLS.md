@@ -996,7 +996,15 @@ the cells the object loader stamps (`_stamped_cells`), since the port's
 collision is the grid after the loader and the builder runs before it
 (BACKLOG.md §12). Put back, the yaw not negated fails 79 of 84, the
 collision at the player's radius 22. `actor_table_clear` 42 of 42 over the
-snapshots' tables. **`mipsrun.level_setup` puts the level's tile shapes
+snapshots' tables. `actors_retire_marked` (godot/actors.gd retire_marked,
+**210 of 210**) over the snapshots' creatures, a dozen slots a case strewn --
+category, state, opcode and phase (3 and 0xf0, dying, mostly), `+0x70`, the
+clock and the place -- the level's entry 19 (the word at level_hooks + 0x4c)
+stood in by the case itself and logged with its slot; the self-test makes
+actors.gd's rows of the case's table, each one's home through
+`KFActorTable.stand_at_home` and the case's level's collision, stands in
+`death_hook` and writes back what the rows are left with. Put back, the
+clock's bound at 0x800 fails 14, the `+0x70` test dropped 110. **`mipsrun.level_setup` puts the level's tile shapes
 now** (`tile_shapes`, entry 3n's second link): it left the snapshot's --
 level 0's -- under every level's grid, which only these cases met; the
 checks of the creatures stand collision in.

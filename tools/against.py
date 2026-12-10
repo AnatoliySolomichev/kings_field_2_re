@@ -1235,6 +1235,43 @@ def make_actor_clear(rng, cpu):
     return []
 
 
+LEVEL_HOOKS = 0x8018FAE0          # the word that points at the level's overlay's entries
+
+
+def make_retire(rng, cpu):
+    """A snapshot's creatures, a dozen of the slots in use strewn: the
+    category (1 mostly), the state (+9, 1 mostly), the opcode and phase
+    (+0xe 3 and +0xf 0xf0 mostly: dying), +0x70 and the clock (+0x18) about
+    0x800, and the place (+0x2c..+0x34) anywhere, so that a creature sent
+    home is seen to move. The level's entry 19 -- the word at level_hooks +
+    0x4c -- stood in and logged with its slot. The home is each slot's own
+    as the snapshot has it, off the cells the object loader stamps."""
+    lv = cpu.rd(LEVEL, 1)
+    cpu.extra = {"level": lv}
+    hook = cpu.rd(cpu.rd(LEVEL_HOOKS, 4) + 0x4C, 4)
+
+    def entry19(c):
+        c.calls.append(["entry19", ((c.r[4] & 0xFFFFFFFF) - ACTOR_TABLE) // ACTOR_STRIDE])
+        return 0
+    cpu.hooks[hook] = entry19
+    stamped = _stamped_cells(lv) if lv < 28 else set()
+    used = [k for k in range(ACTOR_SLOTS)
+            if cpu.rd(ACTOR_TABLE + ACTOR_STRIDE * k, 1) != 0xFF
+            and (cpu.rd(ACTOR_TABLE + ACTOR_STRIDE * k + 8, 1),
+                 cpu.rd(ACTOR_TABLE + ACTOR_STRIDE * k + 7, 1)) not in stamped]
+    for k in rng.sample(used, min(12, len(used))):
+        at = ACTOR_TABLE + ACTOR_STRIDE * k
+        put(cpu, at, 1, rng.choice((1, 1, 1, 0, 2, 8)))
+        put(cpu, at + 9, 1, rng.choice((1, 1, 1, 0, 2, 3)))
+        put(cpu, at + 0xE, 1, rng.choice((3, 3, 3, 2, rng.randrange(256))))
+        put(cpu, at + 0xF, 1, rng.choice((0xF0, 0xF0, 0xF0, 0, 0xFF)))
+        put(cpu, at + 0x70, 2, rng.choice((0, 0, 0, 1, 0x63, 0x8000, rng.randrange(0x10000))))
+        put(cpu, at + 0x18, 2, rng.choice((0x800, 0x801, 0, 0x400, 0xFFFF, rng.randrange(0x10000))))
+        for i in range(3):
+            put(cpu, at + 0x2C + 4 * i, 4, rng.randrange(-0x40000, 0x40000))
+    return []
+
+
 def _whole_actor_table(args):
     """actor_table_build's context: every byte of the 200 slots."""
     return [(ACTOR_TABLE, ACTOR_SLOTS * ACTOR_STRIDE)]
@@ -1301,6 +1338,8 @@ SPECS = {s.name: s for s in (
          USE_STANDS, per=20),
     Spec("actor_table_clear", 0x8004B8FC, "static", "actortable.gd clear", make_actor_clear,
          context=_whole_actor_table, per=2),
+    Spec("actors_retire_marked", 0x8004B794, "static", "actors.gd retire_marked", make_retire,
+         context=_whole_actor_table, allow=COLLISION_WORK, per=10),
     Spec("actor_table_build", 0x800530F8, "static", "actortable.gd build", make_actor_table,
          ram=actor_rams, context=_whole_actor_table, allow=COLLISION_WORK, per=3),
 )}

@@ -612,7 +612,7 @@ ported too (`godot/actors.gd`), in FORMATS.md section 17. Still open:
   none; level 3 has three. *Built right since 2026-12-10*: the port's table
   is the game's own `actor_table_build`'s on every level (§12), and
   `tools/actors.py` had stood a follower at home after its fill, 135 units
-  east of the game's;
+  along x from the game's;
 * `0x801b25e5`, set by `player_turn`, makes the activator look at every slot on
   every frame while it is 1. What it means is not read;
 * model 110 (kind 15, ten of them on level 0) has its `+3` cleared on every
@@ -1217,6 +1217,13 @@ each one is also in its function's marker, as `partial` and what differs:
     `actor_skip_mask`** come back from `KFActorTable.clear` for whoever keeps
     them; `actors.gd frame` starts at 0 with each scene, where the game's
     count runs on from `game_main`.
+  - **`actor_retire` sends a creature to the home the table was built
+    with** (`actors.gd _home`); the game's `actor_stand_at_home` works it
+    out again over the grid as it stands, which differs only where a door
+    or a gate has changed the home cell's collision since. Its caller,
+    `actors_retire_marked`, is in (`actors.gd retire_marked`, after the
+    warps' fade out and at the crystal's revive), 210 of 210 against the
+    game's own.
 * **The things with views are in; what goes round them is not.** The
   fairy's map (96), the papers (95, 99, 100) and Ichrius' key's choice of
   where to go (133, whose place is used as thing 0x96 + its number, the

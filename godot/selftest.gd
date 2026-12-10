@@ -1580,6 +1580,54 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 					return [cl.at_cell(sel, x, z, rr, h), cl.scratch])
 				return m))
 			return 0
+		"actors_retire_marked":
+			# the case's table as actors.gd's rows -- each one's home where
+			# actor_stand_at_home puts it, through the port's collision of the
+			# case's level -- the level's entry 19 stood in; what the rows are
+			# left with written back at the game's offsets
+			var cl2 := _coll_of(int(c["extra"]["level"]))
+			if cl2 == null:
+				return null
+			var heard_runs := []
+			var floor_of := func(sel: int, x: int, z: int, rr: int, h: int) -> Array:
+				return [cl2.at_cell(sel, x, z, rr, h), cl2.scratch]
+			outmem.merge(_written(KFActorTable.BASE, KFActorTable.SIZE, inp, c, func(m: PackedByteArray) -> PackedByteArray:
+				var an = load("res://actors.gd").new()
+				an.actors.resize(KFActorTable.COUNT)
+				for k in KFActorTable.COUNT:
+					var o := KFActorTable.STRIDE * k
+					if m[o] == KFActorTable.FREE:
+						continue
+					var home := m.slice(o, o + KFActorTable.STRIDE)
+					KFActorTable.stand_at_home(home, 0, floor_of)
+					an.actors[k] = {"slot": k, "cat": int(m[o]), "st": int(m[o + 9]), "model": int(m[o + 1]),
+						"op": int(m[o + 0xE]), "phase": int(m[o + 0xF]),
+						"sub": KFActorTable._u16(m, o + 0x70), "clock": KFActorTable._u16(m, o + 0x18),
+						"px": KFActorTable._s32(m, o + 0x2C), "py": KFActorTable._s32(m, o + 0x30),
+						"pz": KFActorTable._s32(m, o + 0x34), "x": KFActorTable._s32(home, 0x2C),
+						"y": KFActorTable._s32(home, 0x30), "z": KFActorTable._s32(home, 0x34)}
+				var heard := []
+				an.death_hook = func(k: int) -> void:
+					heard.append(["entry19", k])
+				an.retire_marked()
+				for k in KFActorTable.COUNT:
+					var row = an.actors[k]
+					if row == null:
+						continue
+					var o := KFActorTable.STRIDE * k
+					m[o + 9] = int(row["st"])
+					KFActorTable._put(m, o + 0x2C, 4, int(row["px"]))
+					KFActorTable._put(m, o + 0x30, 4, int(row["py"]))
+					KFActorTable._put(m, o + 0x34, 4, int(row["pz"]))
+				heard_runs.append(heard)
+				an.free()
+				return m))
+			var want := []
+			for x in c["calls"]:
+				want.append([str(x[0]), int(x[1])])
+			if str(heard_runs[0]) != str(want):
+				static_why = "the calls: the game %s, the port %s" % [str(want), str(heard_runs[0])]
+			return 0
 		"actor_table_clear":
 			var rest := {}
 			outmem.merge(_written(KFActorTable.BASE, KFActorTable.SIZE, inp, c, func(m: PackedByteArray) -> PackedByteArray:

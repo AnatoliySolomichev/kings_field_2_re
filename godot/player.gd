@@ -2671,8 +2671,13 @@ func _dying() -> void:
 		return
 	var revive: bool = inventory.has_item(REVIVE_ITEM)
 	if revive:
-		# level_state_write for the level left (0x80031df4): the scene's
-		# objects write its table as they leave, and KFLevelState its stream
+		# the creatures caught dying finished off first (actors_retire_marked,
+		# 0x80031d70), then level_state_write for the level left
+		# (0x80031df4): the scene's objects write its table as they leave,
+		# and KFLevelState its stream
+		var an := get_node_or_null("../Actors")
+		if an and an.has_method("retire_marked"):
+			an.retire_marked()
 		inventory.take_item(REVIVE_ITEM)
 		respawn = [REVIVE_POS.x, REVIVE_POS.y, REVIVE_POS.z, REVIVE_FACING]
 		carried = [inventory, gold, character, weapon_id, worn, [spell_a, spell_b, item_b]]

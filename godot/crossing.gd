@@ -357,6 +357,11 @@ func _fading(dt: float) -> void:
 		KFGame.modal = false
 		match then:
 			"jump":
+				# actors_retire_marked, as warp_to and the pads' warp call it
+				# once their fade out is done (0x8005c958, 0x8004a384)
+				var an := get_node_or_null("../Actors")
+				if an and an.has_method("retire_marked"):
+					an.retire_marked()
 				_jump(fade_plan)
 			"leave":
 				if int(fade_plan.get("scene", -1)) >= 0:

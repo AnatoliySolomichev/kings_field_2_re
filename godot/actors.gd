@@ -923,11 +923,48 @@ func _taken(k: int) -> int:
 
 # The level's own entry 19 for a creature whose body is gone, which
 # actor_tick calls before the death branch: loot.gd's, over the port's bytes.
-# @port engine -- hands the slot to loot.gd death (KFDeaths.entry19)
+# The level's own hook for a creature's death -- entry 19, which loot.gd
+# death runs (KFDeaths.entry19) -- or what the self-test stands in for it.
+var death_hook: Callable
+
+
+# @port engine -- hands the slot to loot.gd death (KFDeaths.entry19), or to the self-test's stand-in
 func _dying(k: int) -> void:
+	if death_hook.is_valid():
+		death_hook.call(k)
+		return
 	var lt := get_node_or_null("../Loot")
 	if lt and lt.has_method("death"):
 		lt.death(k)
+
+
+# Every creature of category 1 that is up and dying -- opcode 3 running, the
+# word at +0xc's top half 0xf003 (+0xe the opcode, +0xf the phase) -- whose
+# +0x70 is set or whose clock (+0x18) is past 0x800: the level's entry 19
+# for it, then actor_retire, gone for good and at home. warp_to and the
+# pads' warp do it once their fade out is done, and player_controller as
+# the crystal revives (crossing.gd _fading, player.gd _dying): a creature
+# caught dying as the player goes is dead for good, its death's flags and
+# drops done, where it would have come back from a fall cut short.
+# @orig game:0x8004b794 actors_retire_marked  status:verified -- the game's own over every snapshot's creatures strewn, the level's entry 19 stood in, every byte of the table and the calls in order (tools/against.py); the home as the table was built, which actor_stand_at_home works out again -- the same unless the cell's collision changed since
+func retire_marked() -> void:
+	for k in SLOTS:
+		var a = actors[k] if k < actors.size() else null
+		if a == null or int(a["cat"]) != 1 or int(a["st"]) != ACTIVE:
+			continue
+		if int(a.get("op", 0xFF)) != 3 or int(a.get("phase", 0xFF)) != 0xF0:
+			continue
+		if int(a.get("sub", 0)) & 0xFFFF == 0 and int(a.get("clock", 0)) & 0xFFFF < 0x801:
+			continue
+		_dying(k)
+		_retire(k)
+
+
+# +9 3 and back home: a category-1 death, which nothing changes again.
+# @orig game:0x8004b770 actor_retire  status:verified -- through actors_retire_marked's cases (tools/against.py); actor_stand_at_home's answer is the home the table was built with (_home)
+func _retire(k: int) -> void:
+	_state(k, GONE, "retired: dying as the player went")
+	_home(actors[k])
 
 
 # the death branch of actor_tick, 0x80052b7c

@@ -3455,8 +3455,10 @@ would see the player gone and clear the `+0x40` that keeps it from carrying them
 straight back. Run headless: level 7's pad into level 16 and back again, not
 while the player stood on it and at once when they stepped off and on; level 20's
 pad 1 to pad 5, held there; level 19's pad 85 unseen and dead till the death of
-slot 0x14 through entry 19; level 24's two turning, and 45 onto level 25. Not in
-the port: `actors_retire_marked`, which warp_to's copy has not either.
+slot 0x14 through entry 19; level 24's two turning, and 45 onto level 25.
+`actors_retire_marked` after the fade out is `crossing.gd`'s, for the pads'
+warp and warp_to's alike (below, "A creature caught dying as the player
+goes").
 
 ### The plain with no end: opcode 0xea
 
@@ -4389,6 +4391,26 @@ others, the fields it writes drawn at random, `level_load` standing in to end
 a change at once and object_trigger, the fades, `actors_retire_marked`,
 `res_wait`, `screen_fade` and the stats logged: **280 of 280** runs give the
 model's calls, arguments and all, and its 21 fields.
+
+### A creature caught dying as the player goes: `actors_retire_marked`
+
+`warp_to` (`0x8005c958`) and the pads' warp (`0x8004a384`) call it once their
+fade out is done, and `player_controller` (`0x80031d70`) as the crystal
+revives. It walks the 200 slots and takes every one whose category (`+0`) is
+1 and which is up (`+9` 1), whose word at `+0xc` has `0xf003` in its top
+half -- the running opcode (`+0xe`) 3, the death, in its phase `0xf0`,
+running -- and whose `+0x70` is not 0 (0x63, a part whose leader died, among
+others) or whose clock (`+0x18`) is past `0x800`: for each, the level's own
+entry 19 (`level_hooks + 0x4c`, "What a level does when a creature dies"),
+then `actor_retire` (`0x8004b770`): `+9` 3, gone for good, and
+`actor_stand_at_home`. So a category-1 creature the player left dying is
+dead on the next visit and in the save, its death's drop and flags done,
+where without it the leaving would have written it as up and it would come
+back. The port's (`actors.gd retire_marked`, `crossing.gd _fading`,
+`player.gd _dying`) is held to the game's own over every snapshot's
+creatures strewn, the hook stood in (`tools/against.py`, 210 of 210, every
+byte of the table and the calls in order); put back, the clock's bound at
+`0x800` fails 14, the `+0x70` test dropped 110.
 
 **In the port**: `godot/useitem.gd warp_plan` is what it leaves in the port's
 terms -- the block after the two triggers (a `ff` keeps the byte in hand, as
@@ -9574,8 +9596,8 @@ follower stands at home before it is filled**: its x is the cell's corner
 plus the record's fine x, `-1` as it is, and only then does category 3 take
 `entity+0x1a` (the vertex it hangs from, 134 for level 3's) and `+0x1c`
 into a `-1` fine x and height. `tools/actors.py` filled first and put level
-3's three followers 135 units east of the game's until the game's own was
-run on every level.
+3's three followers 135 units along x from the game's (134, and the -1 the
+game keeps) until the game's own was run on every level.
 
 `actor_table_clear` (`0x8004b8fc`), which `game_main` calls once, puts `0xff`
 at every slot's `+0`, 0 at `+9` and in the word at `+0x5c`, and zeroes
