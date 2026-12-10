@@ -1580,6 +1580,17 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 					return [cl.at_cell(sel, x, z, rr, h), cl.scratch])
 				return m))
 			return 0
+		"entity_table_init":
+			# the forty records the case carries, under what the game read:
+			# a word past the kind that ends the walk is then one the port
+			# must leave as it was, not a fill
+			var known := _runs(c.get("around", []))
+			known.merge(inp, true)
+			outmem.merge(_written(KFActorTable.ENTITIES, KFActorTable.KINDS * KFActorTable.ENTITY, known, c,
+				func(m: PackedByteArray) -> PackedByteArray:
+					KFActorTable.entity_init(m)
+					return m))
+			return 0
 		"actors_retire_marked":
 			# the case's table as actors.gd's rows -- each one's home where
 			# actor_stand_at_home puts it, through the port's collision of the

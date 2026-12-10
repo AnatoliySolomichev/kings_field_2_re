@@ -9599,6 +9599,15 @@ into a `-1` fine x and height. `tools/actors.py` filled first and put level
 3's three followers 135 units along x from the game's (134, and the -1 the
 game keeps) until the game's own was run on every level.
 
+Between the copy of link 0 and the builder `level_load` runs
+`entity_table_init` (`0x80053084`): for each of the forty kinds up to the
+first whose `+0` is `0xff`, the sixteen words at `+0x38` -- offsets, on the
+disc, into what follows the forty records -- are made addresses there
+(`entity_scripts`, `0x8018daa8`, plus the offset), and a `-1`, none, is made
+0. The port's (`godot/actortable.gd entity_init`, run by `level_in` before
+the build) is held to the game's own over every level's kinds and strewn
+(`tools/against.py`, 84 of 84, the forty records the case carries held too); put back, a `-1` left as it is fails 81, the walk not stopped at a kind whose `+0` is 0xff all 84.
+
 `actor_table_clear` (`0x8004b8fc`), which `game_main` calls once, puts `0xff`
 at every slot's `+0`, 0 at `+9` and in the word at `+0x5c`, and zeroes
 `0x8018facc` (the frame `actor_tick_driver`'s choosing counts) and

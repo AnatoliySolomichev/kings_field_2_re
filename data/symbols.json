@@ -626,7 +626,7 @@
  "0x80053084": {
   "name": "entity_table_init",
   "kind": "code",
-  "evidence": "29 instructions over entity_table, one caller: level_load"
+  "evidence": "29 instructions over entity_table, one caller: level_load: for each of the forty kinds up to the first whose +0 is 0xff, the sixteen words at +0x38 made entity_scripts + the word, a -1 made 0. godot/actortable.gd entity_init, 84 of 84 against the game's own (tools/against.py)"
  },
  "0x80017aa4": {
   "name": "world_shift",

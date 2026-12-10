@@ -996,7 +996,15 @@ the cells the object loader stamps (`_stamped_cells`), since the port's
 collision is the grid after the loader and the builder runs before it
 (BACKLOG.md §12). Put back, the yaw not negated fails 79 of 84, the
 collision at the player's radius 22. `actor_table_clear` 42 of 42 over the
-snapshots' tables. `actors_retire_marked` (godot/actors.gd retire_marked,
+snapshots' tables. `entity_table_init` (godot/actortable.gd entity_init, **84 of 84**) over
+the same levels' kinds as `level_load` copies them, and twice with the
+sixteen words at `+0x38` strewn and now and then a kind's `+0` 0xff; the
+self-test hands the port the forty records the case carries under what the
+game read, so that a word past the kind ending the walk is one the port must
+leave alone rather than a fill `_written` cannot see written. Put back, a
+`-1` left as it is fails 81, the walk not stopped at 0xff all 84 (and none
+before the records were handed over).
+`actors_retire_marked` (godot/actors.gd retire_marked,
 **210 of 210**) over the snapshots' creatures, a dozen slots a case strewn --
 category, state, opcode and phase (3 and 0xf0, dying, mostly), `+0x70`, the
 clock and the place -- the level's entry 19 (the word at level_hooks + 0x4c)

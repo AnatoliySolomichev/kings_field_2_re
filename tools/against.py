@@ -1235,6 +1235,41 @@ def make_actor_clear(rng, cpu):
     return []
 
 
+_entity_levels = {}
+
+
+def entity_rams():
+    """actor_rams, the count of each level's cases begun again."""
+    _entity_levels.clear()
+    return actor_rams()
+
+
+def make_entity_init(rng, cpu):
+    """A level's forty kinds as level_load copies them (each level's first
+    case), or their sixteen words at +0x38 strewn -- -1 now and then, an
+    offset into what follows the records, anything -- and now and then a
+    kind's +0 0xff, where the walk stops."""
+    lv = cpu.rd(LEVEL, 1)
+    n = _entity_levels.get(lv, 0)
+    _entity_levels[lv] = n + 1
+    if n == 0:
+        return []
+    for k in range(40):
+        e = ENTITY_TABLE + ENTITY_STRIDE * k
+        if rng.random() < 0.04:
+            put(cpu, e, 1, 0xFF)
+        for i in range(16):
+            if rng.random() < 0.3:
+                put(cpu, e + 0x38 + 4 * i, 4, rng.choice((0xFFFFFFFF, rng.randrange(0x2000),
+                                                          rng.randrange(1 << 32))))
+    return []
+
+
+def _kinds(args):
+    """entity_table_init's context: the forty records."""
+    return [(ENTITY_TABLE, 40 * ENTITY_STRIDE)]
+
+
 LEVEL_HOOKS = 0x8018FAE0          # the word that points at the level's overlay's entries
 
 
@@ -1338,6 +1373,8 @@ SPECS = {s.name: s for s in (
          USE_STANDS, per=20),
     Spec("actor_table_clear", 0x8004B8FC, "static", "actortable.gd clear", make_actor_clear,
          context=_whole_actor_table, per=2),
+    Spec("entity_table_init", 0x80053084, "static", "actortable.gd entity_init", make_entity_init,
+         ram=entity_rams, context=_kinds, per=3),
     Spec("actors_retire_marked", 0x8004B794, "static", "actors.gd retire_marked", make_retire,
          context=_whole_actor_table, allow=COLLISION_WORK, per=10),
     Spec("actor_table_build", 0x800530F8, "static", "actortable.gd build", make_actor_table,

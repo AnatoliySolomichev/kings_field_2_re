@@ -47,6 +47,8 @@ const RECORD := 16                    # a record of link 1
 const ENTITIES := 0x8018C7E8          # entity_table
 const ENTITY := 120
 const ENTITY_BYTES := 0x32C0          # level_load's block_copy: 0xcb0 words
+const KINDS := 40                     # the entity records; entity_table_init walks 0x28
+const SCRIPTS := 0x8018DAA8           # entity_scripts: what follows the forty records
 const TICK_COUNT := 0x8018FACC        # the frame actor_tick_driver's choosing counts
 const SKIP_MASK := 0x8018FAA8         # actor_skip_mask
 const FREE := 0xFF
@@ -104,6 +106,21 @@ static func clear(m: PackedByteArray) -> Dictionary:
 	for i in 4:
 		out[TICK_COUNT + i] = 0
 	return out
+
+
+# The kinds' sixteen words at +0x38 each, offsets into what follows the
+# forty records as the disc has them, made addresses there -- -1, none,
+# made 0 -- up to the first kind whose +0 is 0xff. `m` is entity_table from
+# its start.
+# @orig game:0x80053084 entity_table_init  status:verified -- the game's own over all 28 levels' kinds and over them strewn, every byte of the forty records (tools/against.py)
+static func entity_init(m: PackedByteArray) -> void:
+	for e in KINDS:
+		var o := ENTITY * e
+		if _u8(m, o) == FREE:
+			return
+		for i in 16:
+			var w := _s32(m, o + 0x38 + 4 * i)
+			_put(m, o + 0x38 + 4 * i, 4, 0 if w == -1 else (w + SCRIPTS) & 0xFFFFFFFF)
 
 
 # The level's 200 records `recs` into the table `m`, the kinds out of `ents`
@@ -194,8 +211,9 @@ static func stand_at_home(m: PackedByteArray, o: int, at_cell: Callable) -> void
 
 
 # The level's table as level_load makes it, out of the project's
-# actorrecsNN.bin and entitiesNN.bin, the floors from `c`: cleared, then
-# built. False, and the table empty, when the project has not the files.
+# actorrecsNN.bin and entitiesNN.bin, the floors from `c`: cleared, the
+# kinds' words relocated (entity_table_init), then built. False, and the
+# table empty, when the project has not the files.
 # @port engine -- level_load's part around the builder (0x80018744..0x80018774), its files out of the project
 static func level_in(c: KFCollision, lv: int) -> bool:
 	level = lv
@@ -208,6 +226,7 @@ static func level_in(c: KFCollision, lv: int) -> bool:
 		entities = PackedByteArray()
 		return false
 	entities = FileAccess.get_file_as_bytes(ep)
+	entity_init(entities)
 	build(bytes, FileAccess.get_file_as_bytes(rp), entities,
 		func(sel: int, x: int, z: int, r: int, h: int) -> Array:
 			return [c.at_cell(sel, x, z, r, h), c.scratch])
