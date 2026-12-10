@@ -1131,6 +1131,18 @@ each one is also in its function's marker, as `partial` and what differs:
   `play_movie` (`open:0x80013960`) tests START and the face buttons *held*,
   where `opening.gd` and `cutscene.gd` wait for a new press. A look in the
   emulator settles it (PLAYTEST.md).
+* **The three planes, and the falls, are in; their tints are not.**
+  `plane_depth_check` runs where the game runs it (`player.gd _plane_depth`,
+  420 of 420 against the game's own) on the planes the port's last query
+  left -- which are the game's only while the port asks the collision the
+  game's sequence of questions: `_move` asks `collide_surface` again for the
+  grounded tail (`0x8002f120` reads the one from the start), so on a cell
+  whose layer the height picks the planes could differ. `player_move`'s
+  fall to death (`0x8002f3a4`, the push falling at `0x12c` onto a floor
+  `0x5000` below) is transcribed, no recording falls. Not in the port: the
+  full-screen tint each depth has (`overlay_plane_17`, `_18`, `_19`,
+  render_frame's), so the water does not darken the view as the eye goes
+  under.
 * **`player_controller`'s end runs in another order.** The game's is the
   poison, the timers, the view, `held_item_tick`, then what is worn
   (`0x80031e78..0x800324cc`); `player.gd _tick` runs the view and

@@ -776,7 +776,7 @@
  "0x80028d54": {
   "name": "plane_depth_check",
   "kind": "code",
-  "evidence": "every frame, from player_vertical, player_move and place_player_on_terrain: the eye -- player_y + bob + crouch, with the 0x640 added back -- against the three surface planes collision opcodes 0x17, 0x18 and 0x19 leave, as surface + 0x640 less the eye, into camera_height (plane 17), depth_under_plane_18 and depth_under_plane_19, and player_throw when the eye is past one. It reads those six words and writes those three, nothing else. It was sync_player_pos, 'the three copies of the position move in step', which it does not do; kf3-enhanced's kf_DeathPlaneCheck had it (EXTERNAL.md)"
+  "evidence": "every frame, from player_vertical, player_move and place_player_on_terrain: the eye -- player_y + bob + crouch, with the 0x640 added back -- against the three surface planes collision opcodes 0x17, 0x18 and 0x19 leave, as surface + 0x640 less the eye, into camera_height (plane 17), depth_under_plane_18 and depth_under_plane_19, and player_throw when the eye is past one. It reads those six words and writes those three, nothing else. It was sync_player_pos, 'the three copies of the position move in step', which it does not do; kf3-enhanced's kf_DeathPlaneCheck had it (EXTERNAL.md). The bounds: the water's depth below -0x3e8, the other two at or below 0; the planes are the last tile_collision's (seeded 100000 at its entry). godot/player.gd _plane_depth, 420 of 420 against the game's own (tools/against.py)"
  },
  "0x80033f38": {
   "name": "collide_query",

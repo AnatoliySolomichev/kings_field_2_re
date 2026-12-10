@@ -192,6 +192,17 @@ var push := [0, 0, 0]
 var tilt := [0, 0, 0]
 var tilt_vel := [0, 0, 0]
 var crouch := 0
+# The three planes the last tile_collision left -- collision opcodes 0x17,
+# 0x18 (the water) and 0x19; 100000 where its shape had none --
+# surface_plane_17, _18 and _19 (0x801e6484, 0x801e647c, 0x801e6480), and
+# what plane_depth_check makes of them against the eye: depth_under_plane_18
+# and _19 (0x801b2638, 0x801b263c) and camera_height (0x801b2640), 0x2710
+# as sub_80028e9c leaves them.
+var planes := [KFCollision.NO_SURFACE, KFCollision.NO_SURFACE, KFCollision.NO_SURFACE]
+var depth18 := 0x2710
+var depth19 := 0x2710
+var eye_room := 0x2710
+var fell := 0                       # 0x801b25ed: player_move's fall to death, which player_restore clears
 # A scene's walk (states 7, 8, 9; KFScenes): the view's third set of offsets
 # (0x801b2620, pitch yaw roll), which player_controller adds into
 # view_angles with the tilt and the nod; the view's own roll (0x801b2614);
@@ -277,6 +288,11 @@ const MEM := [
 	[0x801B2670, 2, true, "push", 2],
 	[0x801B2674, 2, true, "tilt_vel", 0], [0x801B2676, 2, true, "tilt_vel", 1],
 	[0x801B2678, 2, true, "tilt_vel", 2],
+	[0x801B2650, 2, true, "bob", -1], [0x801B2654, 2, true, "crouch", -1],
+	[0x801B2638, 4, true, "depth18", -1], [0x801B263C, 4, true, "depth19", -1],
+	[0x801B2640, 4, true, "eye_room", -1], [0x801B25ED, 1, false, "fell", -1],
+	[0x801E6484, 4, true, "planes", 0], [0x801E647C, 4, true, "planes", 1],
+	[0x801E6480, 4, true, "planes", 2],
 ]
 # What the port works out rather than keeps: the view's yaw, 0x801b260a,
 # player_controller's sum (0x80032028) of the facing, the tilt's yaw, the
@@ -2078,6 +2094,8 @@ func _frame(dir: Vector3) -> void:
 			_knock_end()
 	_move(0, 0)
 	_bob(coll.isqrt(fd * fd + sd * sd))
+	_planes_now()                       # player_vertical's last: plane_depth_check (0x8002f2f4)
+	_plane_depth()
 	_use_and_menu()                     # .L45, after player_vertical (0x80031c04)
 	_view()
 	_weapon()
@@ -2559,12 +2577,18 @@ func _len2d(a: int, b: int) -> int:
 # way is clear; else at the same height, the push 0x20 shorter after; else up a
 # step of at most 0x100 if nothing but floor and wall (0x205) is in the way,
 # 0x38 shorter; else not at all. A push shorter than what it loses stops.
-# @orig game:0x8002f320 player_move  status:transcribed -- tools/knock.py: 83 of 83 frames of the recorded knock-backs
+# The push whole, falling at 0x12c or more with the floor the query found
+# more than 0x5000 below: player_throw and 0x801b25ed 1, a fall to death
+# (0x8002f3a4). Where the player moved, plane_depth_check (0x8002f59c).
+# @orig game:0x8002f320 player_move  status:transcribed -- tools/knock.py: 83 of 83 frames of the recorded knock-backs; the fall to death (0x8002f3a4) read, no recording falls so far
 func _push() -> void:
 	var nx: int = gx + int(push[0])
 	var ny: int = gy + int(push[1])
 	var nz: int = gz + int(push[2])
 	var q := _query31(nx, ny, nz)
+	if int(q["mask"]) == 0 and int(push[1]) >= 0x12C and int(q["floor"]) - gy > 0x5000:
+		_throw(null)
+		fell = 1
 	if int(q["mask"]) != 0:
 		ny = gy
 		q = _query31(nx, ny, nz)
@@ -2588,6 +2612,37 @@ func _push() -> void:
 	gy = ny
 	gz = nz
 	push[1] = coll._s16(int(push[1]) + 0x20)
+	_planes_now()
+	_plane_depth()
+
+
+# The planes the collision's last query left, where plane_depth_check reads them.
+# @port helper -- KFCollision.surfaces as the game's three words
+func _planes_now() -> void:
+	var s: Dictionary = coll.surfaces
+	planes = [int(s.get(0x17, KFCollision.NO_SURFACE)), int(s.get(0x18, KFCollision.NO_SURFACE)),
+		int(s.get(0x19, KFCollision.NO_SURFACE))]
+
+
+# plane_depth_check (0x80028d54), from player_vertical, player_move and
+# place_player_on_terrain once the player has moved: the eye -- the height,
+# the bob and the landing's crouch -- against the three planes the last
+# tile_collision left, each plane + 0x640 less the eye. The water's (0x18)
+# more than 0x3e8 above the eye, or either of the others at or above it,
+# throws the player (player_throw(0)): drowned, or past the floor of the
+# world. What it leaves is depth_under_plane_18, _19 and camera_height.
+# @orig game:0x80028d54 plane_depth_check  status:verified -- the game's own over every snapshot, the planes and the eye strewn about each bound (tools/against.py), byte for byte with player_throw's sound
+func _plane_depth() -> void:
+	var eye: int = bob + gy + crouch
+	depth18 = _s32(int(planes[1]) + KFGame.EYE_HEIGHT - eye)
+	if depth18 < -0x3E8:
+		_throw(null)
+	depth19 = _s32(int(planes[2]) + KFGame.EYE_HEIGHT - eye)
+	if depth19 <= 0:
+		_throw(null)
+	eye_room = _s32(int(planes[0]) + KFGame.EYE_HEIGHT - eye)
+	if eye_room <= 0:
+		_throw(null)
 
 
 # collide_query with the player's 0x31: tiles, objects and the creatures.
@@ -3276,6 +3331,8 @@ func view_pitch_now() -> int:
 func place_on_terrain() -> void:
 	clock = 0                       # 0x8002b774
 	gy = coll.at_cell(2 if layer != 0 else 1, gx, gz)
+	_planes_now()                   # plane_depth_check (0x8002b7ac), before the state is put to 0
+	_plane_depth()
 	var an := get_node_or_null("../Actors")
 	if an:
 		an.spawn_anywhere = true

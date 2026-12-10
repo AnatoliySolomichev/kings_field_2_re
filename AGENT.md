@@ -562,10 +562,11 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   10281 of 10281 cases:
+the port against the game's own code, byte for byte   10701 of 10701 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
-                                                       player_knock_hard over
+                                                       player_knock_hard,
+                                                       plane_depth_check over
                                                        every snapshot; the aim
                                                        sub_80046dcc; the lid's and
                                                        the falls' arms through

@@ -382,6 +382,26 @@ So these are planes that do something to you when you are under them, and that
 is why no recording in this repository has ever hit one: nobody drowned while a
 breakpoint was armed.
 
+The bounds, read off the code: the water's depth (`0x18`) below `-0x3e8` --
+the eye more than 1000 under it -- and either other depth at or below 0 throw
+the player; each is formed and stored before its test, the water's first,
+then `0x19`'s, then `0x17`'s. The planes are the *last* `tile_collision`'s:
+it seeds all three to 100000 at its entry, so a cell with none of them clears
+them. `player_vertical` calls the check at its very end, after the bob, on
+every path; `player_move` only where the player moved (`0x8002f59c`); and
+`place_player_on_terrain` right after it puts the height (`0x8002b7ac`),
+before it puts the state back to 0 -- so a throw there does not stick.
+`player_move` has a fall of its own as well (`0x8002f3a4`): the push taken
+whole while it falls at `0x12c` or more onto a floor more than `0x5000`
+below calls `player_throw` and sets `0x801b25ed` to 1, which
+`player_restore` clears. The port has all of it since 2026-12-10
+(`godot/player.gd _plane_depth`, `_planes_now`, `_push`; the collision's
+planes cleared at the query's entry where they were cleared only past a cell
+it could read): `plane_depth_check` is held to the game's own over every
+snapshot (`tools/against.py`, 420 of 420), the fall only transcribed. On
+level 0, 156 cells carry the water (the sea from (0, 11)); level 1, 212 the
+`0x19`; level 2, 1743 the water.
+
 **Where those two flag bits come from.** `actor_move_vertical` builds its
 fifth argument as
 

@@ -1931,6 +1931,8 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 			var p := int(a[0])
 			pl._throw(null if p == 0 else [_value(inp, p, 2, true, 0), _value(inp, p + 2, 2, true, 0),
 				_value(inp, p + 4, 2, true, 0)])
+		"plane_depth_check":
+			pl._plane_depth()
 		"player_knock", "player_knock_hard":
 			var v := []
 			for q in [int(a[0]), int(a[1])]:

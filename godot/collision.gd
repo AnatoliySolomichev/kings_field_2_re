@@ -465,6 +465,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 		ymid = y - (body >> 1)
 	var out := {"mask": 0, "floor": NO_SURFACE, "ceil": CEIL_START, "push": 0,
 		"push_angle": 0, "at": -1}
+	surfaces.clear()                 # the three planes seeded to 100000 at tile_collision's entry
 	var cx := x >> 11
 	var cz := z >> 11
 	if cx < 0 or cx >= W or cz < 0 or cz >= W:
@@ -490,7 +491,6 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 	var push := 0
 	var push_angle := 0
 	var locked := false              # [sp+0x10]: 0x18 sets it, 0x10 obeys it
-	surfaces.clear()
 
 	for ins in sh["ins"]:
 		var op := int(ins[0])

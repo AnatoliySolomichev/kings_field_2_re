@@ -348,6 +348,28 @@ def make_player_knock(rng, cpu):
     return [ARGS, ARGS + 8, rng.randrange(0x46, 0x146)]
 
 
+PLANES = (0x801E6484, 0x801E647C, 0x801E6480)   # surface_plane_17, _18, _19
+BOB, CROUCH = 0x801B2650, 0x801B2654
+
+
+def make_plane_depth(rng, cpu):
+    """The player strewn as for the hits, the bob and the crouch, and each of
+    the three planes none (100000), anywhere, or about its bound against the
+    eye -- the water's at 0x3e8 above it, the others at it -- a unit either
+    side; plane_depth_check's player_throw the game's own."""
+    _player(rng, cpu)
+    put(cpu, BOB, 2, rng.choice((0, rng.randrange(0x60), rng.randrange(0x5DC))))
+    put(cpu, CROUCH, 2, rng.choice((0, 0, 1, rng.randrange(-0x40, 0x100))))
+    y = mipsrun.s32(cpu.rd(POS + 4, 4))
+    eye = y + _s16(cpu.rd(BOB, 2)) + _s16(cpu.rd(CROUCH, 2))
+    for i, a in enumerate(PLANES):
+        edge = -0x3E8 if i == 1 else 0
+        put(cpu, a, 4, rng.choice((100000, 100000, eye - 0x640 + edge + rng.choice((-1, 0, 1)),
+                                   eye - 0x640 + rng.randrange(-0x2000, 0x2000),
+                                   rng.randrange(-0x20000, 0x20000))))
+    return []
+
+
 # --- the objects' arms --------------------------------------------------
 
 OBJECT = mipsrun.OBJECT_TABLE
@@ -1323,6 +1345,8 @@ SPECS = {s.name: s for s in (
          context=PLAYER_BLOCK),
     Spec("player_knock_hard", 0x800309C8, "player.gd", "_knock_hard", make_player_knock,
          allow=PADS, context=PLAYER_BLOCK),
+    Spec("plane_depth_check", 0x80028D54, "player.gd", "_plane_depth", make_plane_depth,
+         {SOUND_PLAY_2D: ("sound_play_2d", 2)}, allow=PADS, context=PLAYER_BLOCK),
     Spec("sub_80046dcc", 0x80046DCC, "static", "loot.gd object_aim", make_aim,
          ram=lambda: level_ram(0), per=300, ret=True),
     Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,

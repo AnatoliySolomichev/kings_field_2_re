@@ -925,8 +925,10 @@ function, and holds every output byte, every field the game left alone, the
 sounds in order and the draws to the game's. **A routine costs a `Spec` here
 and its call in `_against_call`**, a dozen lines between them; no Python model,
 no case format, no comparison of its own (AGENT.md, "Porting a routine").
-Standing: `apply_damage`, `hp_add`, `player_throw`, `player_knock` and
-`player_knock_hard`, **420 of 420** cases each over every snapshot; the falls'
+Standing: `apply_damage`, `hp_add`, `player_throw`, `player_knock`,
+`player_knock_hard` and `plane_depth_check` (the planes and the eye strewn
+about each bound; put back, the water's bound taken at `<=` fails 21, the
+crouch left out of the eye 217), **420 of 420** cases each over every snapshot; the falls'
 arms of `object_interpreter` (0x60, 0x61, 0x62), **200 of 200** each over
 level 0's things, and the lid's (0x06) **300 of 300** with the chest's trap
 and sound -- every byte of the records through the port's object table; an
