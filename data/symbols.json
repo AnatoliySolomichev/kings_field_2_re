@@ -1716,17 +1716,17 @@
  "0x8003d280": {
   "name": "overlay_plane_18",
   "kind": "code",
-  "evidence": "reads depth_under_plane_18 -- how far the eye is under the surface collision opcode 0x18 places -- and fills the screen with it. One of three, one per plane"
+  "evidence": "reads depth_under_plane_18 -- how far the eye is under the surface collision opcode 0x18 places -- and fills the screen with it. One of three, one per plane. Under 0xf0: an opaque quad at 0x1fff over the whole screen, white texel under (0x3c,0x3c,0x80), and from row depth+0x78 down an added one, the blue texel (CLUT 0x7a8d[2] 0xc000) under the same colour. tools/fade.py plane_check, 420 of 420; KFGame.plane_quads"
  },
  "0x8003d38c": {
   "name": "overlay_plane_19",
   "kind": "code",
-  "evidence": "the same for depth_under_plane_19, opcode 0x19's plane"
+  "evidence": "the same for depth_under_plane_19, opcode 0x19's plane: the red texel (CLUT 0x7a8d[1] 0x8010) under 0x3c grey, added, from row depth+0x78. tools/fade.py plane_check"
  },
  "0x8003d41c": {
   "name": "overlay_plane_17",
   "kind": "code",
-  "evidence": "the same for the third depth at 0x801b2640, opcode 0x17's plane -- which is why that address was named camera_height, from where it is formed rather than from what it means"
+  "evidence": "the same for the third depth at 0x801b2640, opcode 0x17's plane -- which is why that address was named camera_height, from where it is formed rather than from what it means: the green texel (CLUT 0x7a8d[3] 0x8200) under 0x3c grey, added, from row depth+0x78. tools/fade.py plane_check"
  },
  "0x80035700": {
   "name": "frame_end_3d",

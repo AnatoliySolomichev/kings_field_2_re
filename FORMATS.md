@@ -1887,6 +1887,25 @@ far the eye is under each, `player_throw` fires when it goes under, and **each
 depth has its own full-screen tint**. `0x801b2640` was named `camera_height`
 from where it is formed; it is the third of those depths.
 
+**The tints, read and held to the game** (`tools/fade.py plane_check`, 420 of
+420 over every snapshot, the depths strewn about each bound). render_frame
+calls the three overlays after `render_walk`, every frame. Each depth under
+`0xf0` -- the eye less than 240 above its plane, or anywhere under it --
+files a `prim_ft4_rect` quad from row `depth + 0x78` (held to 0; an eye at
+the plane puts the line across the middle of the screen, row 120) to the
+foot of the screen, at depth `0x40`, semi-transparent and added (page
+`0x2c`): a 16 by 16 block of the page at x 768 under a colour, through CLUT
+`0x7a8d`, whose first four entries are white (`0xffff`), red 16 (`0x8010`),
+blue 16 (`0xc000`) and green 16 (`0x8200`), each block one index all through
+(19 of 19 VRAMs). The water (`0x18`): blue under `(0x3c, 0x3c, 0x80)`, so
+`(0, 0, 16)` added; and before it a second quad, opaque, over the whole
+screen at `0x1fff`, the back of the ordering table -- white under the same
+colour, `(14, 14, 31)` -- which the sky at `0x1ffe` covers, so it shows only
+where nothing was drawn. `0x19`: red under `0x3c`, `(7, 0, 0)` added.
+`0x17`: green under `0x3c`, `(0, 7, 0)` added. The three added quads are
+filed one after another at one depth, so the GPU draws them `0x17`'s first.
+In the port: `KFGame.plane_quads` and `player.gd _plane_tints`.
+
 **`tile_look`'s stride is 108 bytes**, read off `draw_held_item` forming
 `tile_look + 108 * (cell[+9] & 0x3f)` — 64 entries, refilled every frame.
 

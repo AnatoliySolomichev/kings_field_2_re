@@ -817,6 +817,7 @@ func _process(dt: float) -> void:
 	# and last frame's. Here that happens once a *rendered* frame rather than
 	# once a game tick, which only matters to the edge detection.
 	KFPad.poll()
+	_plane_tints()
 	_screen()
 	# player_turn reads the attack button's edge once a game frame; the pad is
 	# read once a rendered frame here, so the edge is kept until a tick takes it.
@@ -2991,6 +2992,66 @@ func _screen() -> void:
 			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 			c.a = 0.25
 	rect.color = c
+
+
+# The planes' tints (KFGame.plane_quads, off depth18, depth19 and eye_room)
+# as Godot draws them, every rendered frame: each added one a rectangle from
+# its row -- of the game's 240 -- to the foot of the view, under the panel as
+# their depth 0x40 is; the water's opaque one, filed at the very back of the
+# ordering table, as what shows where nothing nearer was drawn: the world
+# environment's background colour, put back when it goes.
+# @port engine -- the planes' tints, as a layer over the view and the background
+func _plane_tints() -> void:
+	var quads := KFGame.plane_quads(depth18, depth19, eye_room)
+	var layer := get_node_or_null("PlaneTints") as CanvasLayer
+	if layer == null and quads.is_empty() and bg_keep == null:
+		return
+	if layer == null:
+		layer = CanvasLayer.new()
+		layer.name = "PlaneTints"
+		layer.layer = 0
+		for i in 3:
+			var r := ColorRect.new()
+			r.name = "T%d" % i
+			r.anchor_left = 0.0
+			r.anchor_right = 1.0
+			r.anchor_bottom = 1.0
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var mat := CanvasItemMaterial.new()
+			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			r.material = mat
+			layer.add_child(r)
+		add_child(layer)
+	var env_node := get_node_or_null("../WorldEnvironment") as WorldEnvironment
+	var env: Environment = env_node.environment if env_node else null
+	var shown := 0
+	var back = null
+	for q in quads:
+		var five: Array = q["five"]
+		var c := Color(int(five[0]) / 31.0, int(five[1]) / 31.0, int(five[2]) / 31.0, 1.0)
+		if bool(q["back"]):
+			back = c
+			continue
+		var r := layer.get_node("T%d" % shown) as ColorRect
+		r.anchor_top = clampf(int(q["y0"]) / 240.0, 0.0, 1.0)
+		r.offset_top = 0
+		r.offset_bottom = 0
+		r.offset_left = 0
+		r.offset_right = 0
+		r.color = c
+		r.visible = true
+		shown += 1
+	for i in range(shown, 3):
+		(layer.get_node("T%d" % i) as ColorRect).visible = false
+	if env:
+		if back != null:
+			if bg_keep == null:
+				bg_keep = env.background_color
+			env.background_color = back
+		elif bg_keep != null:
+			env.background_color = bg_keep
+			bg_keep = null
+var bg_keep = null                  # the world's background colour while the water's back quad stands for it
 
 
 # render_flags_reset (0x80034180), second in game_main's frame and so before

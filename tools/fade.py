@@ -36,6 +36,12 @@ world stands while the screen changes. warp_to's (1, 0, 0x1000, 0x100) is
 17 frames to white -- v 0, 1, 4, 9 .. 225, 0xff -- then (1, 0x1000, 0x1000,
 0) one more on the new place, and (1, 0x1000, 0, -0x100) 17 back.
 
+**The planes' tints** go the same way: render_frame's `overlay_plane_18`,
+`_19` and `_17` each file a quad through `prim_ft4_rect` off the depth
+plane_depth_check left -- the water blue, `0x19` red, `0x17` green, added
+from the water line down, and the water's opaque back quad
+(`plane_prims`; FORMATS.md, "The tints").
+
 **How it is held to the game.** `check()` runs GAME.EXE's own
 `screen_fade` and `screen_fade_draw` with `tools/mipsrun.py` after the
 menus' `frame_begin` over every snapshot, every mode's four kinds of blend
@@ -196,11 +202,149 @@ def texture_check(out=sys.stdout):
     return ok == n
 
 
+# The three planes' tints (render_frame's calls after render_walk:
+# overlay_plane_18, _19 and _17, 0x8003d280, 0x8003d38c, 0x8003d41c), each
+# off the depth plane_depth_check left: depth_under_plane_18, _19 and
+# camera_height.
+DEPTHS = (0x801B2638, 0x801B263C, 0x801B2640)
+OVERLAYS = (0x8003D280, 0x8003D38C, 0x8003D41C)
+SKY_Y = 0x78                   # the screen's middle row, where an eye at the plane puts it
+# The four 16 by 16 blocks of the page at x 768 the tints read, each one
+# index of CLUT 0x7a8d all through, and the colour it is, 5 bits a channel:
+# white (0xffff), red 16 (0x8010), blue 16 (0xc000), green 16 (0x8200).
+TEXELS = {(0, 0xA0): (31, 31, 31), (0x10, 0xA0): (16, 0, 0),
+          (0, 0xB0): (0, 0, 16), (0x10, 0xB0): (0, 16, 0)}
+TEXEL_INDEX = {(0, 0xA0): (0, 0xFFFF), (0x10, 0xA0): (1, 0x8010),
+               (0, 0xB0): (2, 0xC000), (0x10, 0xB0): (3, 0x8200)}
+
+
+def plane_prims(d18, d19, d17):
+    """overlay_plane_18, _19 and _17's quads for the three depths, as
+    tools/gpuframe.py reads them and in the order the GPU draws them. Each
+    depth under 0xf0 -- the eye less than 240 above its plane, or under it
+    -- puts a quad from row depth + 0x78 (held to 0) to the screen's foot:
+    the water's a semi-transparent one at depth 0x40 of the texels at u 0,
+    v 0xb0 (CLUT[2], blue 16) under (0x3c, 0x3c, 0x80), added, and first an
+    opaque one over the whole screen at 0x1fff, the very back, of the
+    white texel at u 0, v 0xa0 under the same colour; 0x19's the red texel
+    at u 0x10, v 0xa0 under 0x3c grey, added; 0x17's the green texel at u
+    0x10, v 0xb0 under 0x3c, added. The
+    three front quads are filed at the same depth one after another, so
+    the GPU draws the last filed first."""
+    def q(y0, u, v, semi, tpage, rgb, depth):
+        return {"depth": depth, "kind": "quad",
+                "pts": [(0, y0), (0x140, y0), (0, 0xF0), (0x140, 0xF0)],
+                "uvs": [(u, v), (u + 0xF, v), (u, v + 0xF), (u + 0xF, v + 0xF)],
+                "clut": CLUT, "tpage": tpage, "rgb": rgb, "semi": semi}
+    back, front = [], []
+    if d18 < 0xF0:
+        back.append(q(0, 0, 0xA0, False, 0x6C, 0x3C | 0x3C << 8 | 0x80 << 16, 0x1FFF))
+        front.append(q(max(d18 + SKY_Y, 0), 0, 0xB0, True, 0x2C, 0x3C | 0x3C << 8 | 0x80 << 16, 0x40))
+    if d19 < 0xF0:
+        front.append(q(max(d19 + SKY_Y, 0), 0x10, 0xA0, True, 0x2C, 0x3C3C3C, 0x40))
+    if d17 < 0xF0:
+        front.append(q(max(d17 + SKY_Y, 0), 0x10, 0xB0, True, 0x2C, 0x3C3C3C, 0x40))
+    return back + front[::-1]
+
+
+def plane_quads(d18, d19, d17):
+    """What the GPU makes of them, for the port: [{y0, blend -- -1 opaque,
+    1 adding -- five (the texel under the colour, 5 bits a channel), back}]
+    in drawing order."""
+    out = []
+    for p in plane_prims(d18, d19, d17):
+        texel = TEXELS[(p["uvs"][0][0], p["uvs"][0][1])]             # plane_texture_check
+        c = (p["rgb"] & 0xFF, (p["rgb"] >> 8) & 0xFF, (p["rgb"] >> 16) & 0xFF)
+        out.append({"y0": p["pts"][0][1], "blend": 1 if p["semi"] else -1,
+                    "five": [min(31, (t * k) >> 7) for t, k in zip(texel, c)],
+                    "back": p["depth"] == 0x1FFF})
+    return out
+
+
+def _depth_cases(rng, n):
+    """Triples of depths: each at none (0x2710, as sub_80028e9c leaves them),
+    about the bound 0xf0, about -0x78 where the row is held to 0, under
+    the plane, or anywhere."""
+    def one():
+        return rng.choice((0x2710, 0xEF, 0xF0, 0xF1, -0x77, -0x78, -0x79, 0, -0x3E8,
+                           rng.randrange(-0x400, 0x200), rng.randrange(-0x10000, 0x10000)))
+    return [(one(), one(), one()) for _ in range(n)]
+
+
+def plane_check(out=sys.stdout, per=20, seed=0x9A7E):
+    """The game's own overlay_plane_18, _19 and _17 after the menus'
+    frame_begin over every snapshot, the three depths strewn: every quad of
+    CLUT 0x7a8d it files -- corners, UVs, page, colour, code and depth, in
+    drawing order -- must be the model's."""
+    import gpuframe
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    ok = n = 0
+    first = None
+    for path in memcard._snapshots():
+        ram = open(path, "rb").read()
+        for d in _depth_cases(rng, per):
+            r = bytearray(ram)
+            for a, v in zip(DEPTHS, d):
+                r[a & 0x1FFFFF:(a & 0x1FFFFF) + 4] = (v & 0xFFFFFFFF).to_bytes(4, "little")
+            _prims, cpu = mipsrun.frame(bytes(r), [(a,) for a in OVERLAYS])
+            buf = cpu.ram[0x1AEAE8]
+            got = []
+            for dep, p in gpuframe.frame(cpu.ram, buf):
+                if p["kind"] == "quad" and p.get("clut") == CLUT:
+                    q = dict(p)
+                    q["depth"] = dep
+                    q["pts"] = [tuple(t) for t in q["pts"]]
+                    q["uvs"] = [tuple(t) for t in q["uvs"]]
+                    got.append(q)
+            want = plane_prims(*d)
+            n += 1
+            if got == want:
+                ok += 1
+            elif first is None:
+                first = f"{os.path.basename(path)} depths {d}: game {got} model {want}"
+    print(f"  the planes' tints, as the game's own overlay_plane_18, _19 and _17 "
+          f"file them over every snapshot: {ok} of {n} -- corners, UVs, CLUT, page, "
+          f"colour, code, depth and order", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
+def plane_texture_check(out=sys.stdout):
+    """The tints' texels in every snapshot's VRAM, in the page at x 768:
+    each of TEXELS' four 16 by 16 blocks one index all through, and that
+    index's colour in CLUT 0x7a8d (x 208, y 490) the one TEXELS says --
+    each with the STP bit, which lets it blend."""
+    import struct
+    import memcard
+    ok = n = 0
+    for path in memcard._snapshots():
+        vp = path[:-4] + ".vram"
+        if not os.path.exists(vp):
+            continue
+        v = open(vp, "rb").read()
+        px = lambda x, y: struct.unpack_from("<H", v, 2 * (y * 1024 + x))[0]   # noqa: E731
+        good = True
+        for (u0, v0), (k, colour) in TEXEL_INDEX.items():
+            idx = {(px(768 + u // 4, y) >> (4 * (u % 4))) & 0xF
+                   for u in range(u0, u0 + 16) for y in range(v0, v0 + 16)}
+            good = good and idx == {k} and px(208 + k, 490) == colour
+        n += 1
+        ok += good
+    print(f"  the tints' texels, in every snapshot's VRAM: the four blocks white, red, "
+          f"blue and green, each one index, in {ok} of {n}", file=out)
+    return ok == n
+
+
 def check(out=sys.stdout):
     a = prim_check(out)
     b = frames_check(out)
     c = texture_check(out)
-    return a and b and c
+    d = plane_check(out)
+    e = plane_texture_check(out)
+    return a and b and c and d and e
 
 
 def export(out_dir):
@@ -217,9 +361,12 @@ def export(out_dir):
             p = prim(mode, c, c, c)
             quads.append({"mode": mode, "c": c, "depth": p["depth"] if p else -1,
                           "blend": (mode & 3) if p else -1, "five": modulated(c)})
+    planes = []
+    for d in _depth_cases(random.Random(0x7175), 60):
+        planes.append({"depths": list(d), "quads": plane_quads(*d)})
     path = os.path.join(out_dir, "fadecheck.json")
     with open(path, "w") as fh:
-        json.dump({"frames": rows, "quads": quads}, fh, separators=(",", ":"))
+        json.dump({"frames": rows, "quads": quads, "planes": planes}, fh, separators=(",", ":"))
     return path
 
 

@@ -738,8 +738,16 @@ It runs GAME.EXE's own `screen_fade` and `screen_fade_draw` after the menus'
 `frame_begin` over every snapshot (`mipsrun.frame`) and reads the quad back
 out of the ordering table (`tools/gpuframe.py`): **840 of 840**; the game's
 own `fade_frames`, its callees logged with the screen bytes, **40 of 40**
-runs; and the quad's texture in every snapshot's VRAM, 19 of 19.
-`export()` writes `fadecheck.json` for the self-test (`game.gd`, 117 of 117).
+runs; and the quad's texture in every snapshot's VRAM, 19 of 19. The
+planes' tints the same way (`plane_check`): the game's own
+`overlay_plane_18`, `_19` and `_17` over every snapshot, the three depths
+strewn about each bound, **420 of 420** -- every quad of CLUT 0x7a8d, its
+corners, UVs, page, colour, code, depth and the order the GPU draws them;
+their four texel blocks in every VRAM, 19 of 19 (`plane_texture_check`).
+Put back, the three added quads in filing order fail 313, a depth off by
+one 160. `export()` writes `fadecheck.json` for the self-test (`game.gd`
+fade_frames, fade_quad and plane_quads, 177 of 177; the tints' order put
+back fails 41).
 
 **`savemap.py`** — what the game persists, field by field: 57 globals and the
 offset each occupies in a save, taken from the serialiser and its inverse and

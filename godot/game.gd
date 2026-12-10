@@ -188,6 +188,46 @@ static func fade_quad(scr: Array) -> Dictionary:
 	return {"blend": m & 3, "five": five, "over": (m & 0x80) != 0}
 
 
+# The planes' tints, render_frame's three calls after render_walk
+# (overlay_plane_18, _19 and _17) off the depths plane_depth_check left
+# (depth_under_plane_18, _19 and camera_height, player.gd's depth18,
+# depth19 and eye_room). Each under 0xf0 -- the eye less than 240 above
+# its plane, or under it -- is a quad from row depth + 0x78, held to 0, to
+# the screen's foot, a texel of CLUT 0x7a8d under a colour, added: the
+# water's blue 16 under (0x3c, 0x3c, 0x80), and before it an opaque quad
+# over the whole screen at the back of the ordering table, white under the
+# same colour; 0x19's red 16 under 0x3c, 0x17's green 16 under 0x3c. The
+# three added ones are filed at one depth, so the last is drawn first.
+# [{y0, blend (-1 opaque, 1 adding), five (5 bits a channel), back}] in the
+# order the GPU draws them.
+# @orig game:0x8003d280 overlay_plane_18  status:verified -- the game's own over every snapshot, the depths strewn about each bound: 420 of 420 runs, every quad's corners, UVs, CLUT, page, colour, code, depth and order (tools/fade.py plane_check), the texels in 19 of 19 VRAMs; the self-test this to it
+# @orig game:0x8003d38c overlay_plane_19  status:verified -- with overlay_plane_18's, 420 of 420 (tools/fade.py plane_check)
+# @orig game:0x8003d41c overlay_plane_17  status:verified -- with overlay_plane_18's, 420 of 420 (tools/fade.py plane_check)
+static func plane_quads(d18: int, d19: int, d17: int) -> Array:
+	var back := []
+	var front := []
+	if d18 < 0xF0:
+		back.append({"y0": 0, "blend": -1, "five": _tint([31, 31, 31], [0x3C, 0x3C, 0x80]), "back": true})
+		front.append({"y0": maxi(d18 + 0x78, 0), "blend": 1,
+			"five": _tint([0, 0, 16], [0x3C, 0x3C, 0x80]), "back": false})
+	if d19 < 0xF0:
+		front.append({"y0": maxi(d19 + 0x78, 0), "blend": 1,
+			"five": _tint([16, 0, 0], [0x3C, 0x3C, 0x3C]), "back": false})
+	if d17 < 0xF0:
+		front.append({"y0": maxi(d17 + 0x78, 0), "blend": 1,
+			"five": _tint([0, 16, 0], [0x3C, 0x3C, 0x3C]), "back": false})
+	front.reverse()
+	return back + front
+
+
+# @port helper -- the GPU's texel under a colour: (texel * c) >> 7, held to 31, each channel
+static func _tint(texel: Array, c: Array) -> Array:
+	var out := []
+	for i in 3:
+		out.append(mini(31, (int(texel[i]) * int(c[i])) >> 7))
+	return out
+
+
 # sub_8002b64c, init_level_state's last call, every time GAME.EXE starts: a
 # new character (new_character -- player.gd's, when no save comes in) and its
 # options: the sound effects 0x80, the music 0x50 and the brightness 0x80

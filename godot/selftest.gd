@@ -1948,6 +1948,22 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 	return true
 
 
+# @port check -- a tree of arrays and dictionaries with every number an int, keys sorted, to compare
+static func _ints_deep(v):
+	if v is Array:
+		return (v as Array).map(func(x): return _ints_deep(x))
+	if v is Dictionary:
+		var keys: Array = (v as Dictionary).keys()
+		keys.sort()
+		var out := []
+		for k in keys:
+			out.append([str(k), _ints_deep(v[k])])
+		return out
+	if v is float:
+		return int(v)
+	return v
+
+
 # @port check -- [[address, "hex"], ...] as {address: byte}
 static func _runs(rs: Array) -> Dictionary:
 	var out := {}
@@ -4195,7 +4211,15 @@ func _fades() -> bool:
 			if first == "":
 				first = "quad mode 0x%x colour %d: godot %s python %s" % [int(q["mode"]), c,
 					str(have), str(want)]
-	print("fades: %d of %d frames and quads match tools/fade.py (whose model the game's own holds)" % [
+	for pq in d.get("planes", []):
+		var dd: Array = _ints(pq["depths"])
+		var got: Array = KFGame.plane_quads(int(dd[0]), int(dd[1]), int(dd[2]))
+		n += 1
+		if JSON.stringify(_ints_deep(got)) != JSON.stringify(_ints_deep(pq["quads"])):
+			bad += 1
+			if first == "":
+				first = "the planes' tints at %s: godot %s python %s" % [str(dd), str(got), str(pq["quads"])]
+	print("fades: %d of %d frames, quads and the planes' tints match tools/fade.py (whose model the game's own holds)" % [
 		n - bad, n])
 	if bad > 0:
 		print("  first difference: " + first)
