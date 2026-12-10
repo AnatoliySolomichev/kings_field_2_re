@@ -1413,7 +1413,9 @@ static func _loader_where(a: int) -> String:
 
 # A routine of the port's that keeps no state, held to the game's own: its
 # arguments and what they point at out of the case, every byte the game
-# wrote through them as the port's call writes it, and its answer.
+# wrote through them as the port's call writes it, and its answer. A byte
+# the case allows (tools/against.py says why the port keeps no field for it)
+# is not asked of the port unless it wrote it.
 # [cases alike, cases, the first difference, ""].
 func _against_static(r: Dictionary) -> Array:
 	var name := str(r["routine"])
@@ -1435,7 +1437,10 @@ func _against_static(r: Dictionary) -> Array:
 		elif static_why != "":
 			why = static_why
 		var out := _runs(c["out"])
+		var allowed: Dictionary = r.get("allow", {})
 		for a in out:
+			if allowed.has(str(a)) and not outmem.has(a):
+				continue
 			if why == "" and (not outmem.has(a) or int(outmem[a]) != int(out[a])):
 				why = "game:0x%x: the game left 0x%02x, the port %s" % [int(a), int(out[a]), str(outmem.get(a))]
 		for a in outmem:
@@ -1448,6 +1453,20 @@ func _against_static(r: Dictionary) -> Array:
 		elif first == "":
 			first = "%s(%s): %s" % [name, str(c["args"]), why]
 	return [ok, n, first, ""]
+
+
+# Each level's collision, as the port loads it (collNN.json), for the cases
+# of a level other than the self-test's own.
+var _colls := {}
+
+
+# @port check -- level lv's KFCollision, loaded once; null when the project has not its file
+func _coll_of(lv: int) -> KFCollision:
+	if not _colls.has(lv):
+		var cl := KFCollision.new()
+		_colls[lv] = cl if FileAccess.file_exists("res://coll%02d.json" % lv) \
+			and cl.load_from("res://coll%02d.json" % lv) else null
+	return _colls[lv]
 
 
 # Where tools/against.py strews the allocator's heaps (ARGS): the owners' words, then the heap.
@@ -1542,6 +1561,33 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				outmem[int(a[2]) + i] = int(got[1][i]) & 0xFF
 		return got[0]
 	match name:
+		"actor_table_build":
+			# the level's records and kinds out of the case, the floors from
+			# the port's collision of the case's level
+			var cl := _coll_of(int(c["extra"]["level"]))
+			if cl == null:
+				return null
+			var recs := PackedByteArray()
+			recs.resize(KFActorTable.COUNT * KFActorTable.RECORD)
+			for i in recs.size():
+				recs[i] = _value(inp, int(a[0]) + i, 1, false, 0)
+			var ents := PackedByteArray()
+			ents.resize(KFActorTable.ENTITY_BYTES)
+			for i in ents.size():
+				ents[i] = _value(inp, KFActorTable.ENTITIES + i, 1, false, 0)
+			outmem.merge(_written(KFActorTable.BASE, KFActorTable.SIZE, inp, c, func(m: PackedByteArray) -> PackedByteArray:
+				KFActorTable.build(m, recs, ents, func(sel: int, x: int, z: int, rr: int, h: int) -> Array:
+					return [cl.at_cell(sel, x, z, rr, h), cl.scratch])
+				return m))
+			return 0
+		"actor_table_clear":
+			var rest := {}
+			outmem.merge(_written(KFActorTable.BASE, KFActorTable.SIZE, inp, c, func(m: PackedByteArray) -> PackedByteArray:
+				rest.merge(KFActorTable.clear(m), true)
+				return m))
+			for k in rest:
+				outmem[k] = rest[k]
+			return 0
 		"sub_800305d8":
 			return _against_use_menu(c, inp, outmem)
 		"card_state":

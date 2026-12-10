@@ -463,6 +463,7 @@ def object_cpu(ram):
 
 FDAT_BUFFER = 0x801C17A4         # level_load reads entry 3n + 1 here
 LEVEL_GRID = 0x801D4464
+TILE_SHAPES = 0x801E4464         # the level's collision shapes, entry 3n's second link
 LEVEL_TYPES = 0x8019175C         # the level's own 32 type rows, 300..331
 OVERLAY = 0x801E8308             # the level's code, entry 3n + 2
 LOAD_OBJECT_PLACEMENT = 0x80044D9C
@@ -497,6 +498,15 @@ def level_setup(lv, snap="a1"):
         o = at & 0x1FFFFF
         cpu.ram[o:o + len(data)] = data
     put(LEVEL_GRID, bytes(objload.grid_of(lv)))
+    # and its tile shapes: level_load's copy_tile_shapes block_copies 0x800
+    # words from entry 3n's second link into tile_shapes. Until 2026-12-10
+    # this was left as the snapshot had it -- level 0's shapes under every
+    # level's grid -- which nothing run here met until actor_table_build's
+    # collide_at_cell asked the game's own tile_collision on every level
+    # (tools/against.py); the creatures' checks stand collision in.
+    raw3 = arc.raw(lv * 3)
+    at = 4 + struct.unpack_from("<I", raw3, 0)[0] + 4
+    put(TILE_SHAPES, bytes(raw3[at:at + 0x2000]))
     rows = objops.type_rows(level=lv)
     put(LEVEL_TYPES, b"".join(bytes(r) for r in rows[300:332]))
     ov = arc.raw(lv * 3 + 2)

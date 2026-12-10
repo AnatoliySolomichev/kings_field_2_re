@@ -162,18 +162,22 @@ def table(lv, grid=None):
         e = ents[r[1]]
         fz, fx, h = struct.unpack_from("<3h", r, 10)
         cat = r[0]
-        if e["flags"] & FOLLOWER:          # 0x80053218
-            if cat == 3:
-                fx = e["e1a"] if fx == -1 else fx
-                h = e["e1c"] if h == -1 else h
-            else:
-                cat, h = 4, 0
+        # home first, with the record's fine x as it is: actor_stand_at_home
+        # runs before the follower's fill (0x80053218). This filled first and
+        # put level 3's three followers 135 units east of the game's, until
+        # tools/against.py ran the game's own actor_table_build on every level.
         x, z = (r[4] << CELL) + fx, (r[3] << CELL) + fz
         y, base = floor_y(lvl, r[7], x, z, e["radius"], e["height"])
         if e["flags"] & ON_BASE:
             y = base
         if not e["flags"] & FOLLOWER:
             y += h
+        if e["flags"] & FOLLOWER:          # 0x80053218
+            if cat == 3:
+                fx = e["e1a"] if fx == -1 else fx
+                h = e["e1c"] if h == -1 else h
+            else:
+                cat, h = 4, 0
         out[k] = {"slot": k, "cat": cat, "disc_cat": r[0], "kind": r[1],
                   "model": e["model"], "flags": r[2], "layer": r[7],
                   "cx": r[4], "cz": r[3], "fx": fx, "fz": fz, "h": h,

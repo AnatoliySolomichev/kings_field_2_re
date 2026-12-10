@@ -1109,6 +1109,137 @@ def _whole_table(args):
     return [(OBJECT, 396 * mipsrun.OBJECT_STRIDE)]
 
 
+# --- the creatures' table ----------------------------------------------------
+
+ACTOR_TABLE, ACTOR_STRIDE, ACTOR_SLOTS = 0x80185DA8, 0x88, 200
+ENTITY_TABLE, ENTITY_STRIDE = 0x8018C7E8, 120
+# What collide_at_cell and tile_collision leave of their working: the cell
+# and the layer they read, the base height, the surface, the ceiling, the
+# mask, the push -- the port's KFCollision.query keeps all of it in locals
+# and answers the surface, which is what actor_stand_at_home keeps.
+COLLISION_WORK = {a: "tile_collision's working state (collision_cell_ptr .. the push), "
+                     "which the port's query keeps in locals and answers"
+                  for a in range(0x801E6460, 0x801E64C0)}
+_actor_levels = {}
+
+
+def actor_rams():
+    """Every level as level_load hands it to actor_table_build: what
+    loader_rams has (the entry's chain at fdat_load_buffer) with link 0
+    block_copy'd into entity_table, as level_load+0x3f8 copies it."""
+    out = []
+    _actor_levels.clear()
+    for ram in loader_rams():
+        cpu = mipsrun.CPU(bytearray(ram))
+        n = cpu.rd(mipsrun.FDAT_BUFFER, 4)
+        for i in range(n):
+            cpu.ram[(ENTITY_TABLE + i) & 0x1FFFFF] = cpu.ram[(mipsrun.FDAT_BUFFER + 4 + i) & 0x1FFFFF]
+        out.append(bytes(cpu.ram))
+    return out
+
+
+def make_actor_table(rng, cpu):
+    """A level's 200 records as on the disc (each level's first case), or
+    strewn at random: the category (the follower's 3 and 4 among them, 0xff
+    an empty slot), the kind among the level's forty, the flags, the home
+    cell well inside the grid, the chance, the floor, the yaw, the fine
+    offsets and the height (-1 now and then, which a follower's category 3
+    fills from its kind); and of the forty kinds the bytes it copies -- the
+    model, +9, the radius, the height, +0x1a, +0x1c, +0x32 and the flags,
+    0x10 (a follower) and 0x400 (on the floor's base) turned now and then."""
+    lv = cpu.rd(LEVEL, 1)
+    n = _actor_levels.get(lv, 0)
+    _actor_levels[lv] = n + 1
+    cpu.extra = {"level": lv}
+    recs = mipsrun.FDAT_BUFFER + cpu.rd(mipsrun.FDAT_BUFFER, 4) + 8
+    if n == 0:
+        return [recs]
+    stamped = _stamped_cells(lv)
+    for k in range(40):
+        if rng.random() < 0.5:
+            continue
+        e = ENTITY_TABLE + ENTITY_STRIDE * k
+        put(cpu, e, 1, rng.randrange(256))
+        put(cpu, e + 9, 1, rng.randrange(256))
+        put(cpu, e + 0x12, 2, rng.choice((0x100, 0x200, 0x320, 0x400, rng.randrange(0x40, 0x1000))))
+        put(cpu, e + 0x14, 2, rng.choice((0x400, 0x6A4, 0x800, rng.randrange(0x40, 0x2000))))
+        put(cpu, e + 0x1A, 2, rng.choice((0xFFFF, rng.randrange(0x200), rng.randrange(0x10000))))
+        put(cpu, e + 0x1C, 2, rng.choice((0xFFFF, rng.randrange(0x400), rng.randrange(0x10000))))
+        put(cpu, e + 0x32, 2, rng.choice((0x1000, rng.randrange(0x10000))))
+        put(cpu, e + 0x34, 4, cpu.rd(e + 0x34, 4) ^ rng.choice((0, 0x10, 0x400, 0x410,
+                                                                rng.randrange(1 << 32))))
+    for k in range(ACTOR_SLOTS):
+        at = recs + 16 * k
+        if rng.random() < 0.4:
+            # as on the disc, but off a stamped cell: a kind strewn may no
+            # longer stand on the floor's base there, as level 19's slot 26
+            # does on (3, 16)
+            if (cpu.rd(at + 4, 1), cpu.rd(at + 3, 1)) in stamped:
+                cz, cx = rng.randrange(1, 79), rng.randrange(1, 79)
+                while (cx, cz) in stamped:
+                    cz, cx = rng.randrange(1, 79), rng.randrange(1, 79)
+                put(cpu, at + 3, 1, cz)
+                put(cpu, at + 4, 1, cx)
+            continue
+        put(cpu, at, 1, rng.choice((0, 1, 2, 3, 3, 4, 5, 8, 0xFF, rng.randrange(256))))
+        put(cpu, at + 1, 1, rng.randrange(40))
+        put(cpu, at + 2, 1, rng.randrange(256))
+        cz, cx = rng.randrange(1, 79), rng.randrange(1, 79)
+        while (cx, cz) in stamped:
+            cz, cx = rng.randrange(1, 79), rng.randrange(1, 79)
+        put(cpu, at + 3, 1, cz)
+        put(cpu, at + 4, 1, cx)
+        put(cpu, at + 5, 1, rng.randrange(256))
+        put(cpu, at + 6, 1, rng.randrange(256))
+        put(cpu, at + 7, 1, rng.choice((0, 1, 2, 2, rng.randrange(256))))
+        put(cpu, at + 8, 2, rng.randrange(0x10000))
+        for o in (10, 12):
+            put(cpu, at + o, 2, rng.choice((0xFFFF, rng.randrange(0x800), rng.randrange(0x800))))
+        put(cpu, at + 14, 2, rng.choice((0xFFFF, 0, rng.randrange(-0x800, 0x800))))
+    return [recs]
+
+
+_stamped = {}
+
+
+def _stamped_cells(lv):
+    """The cells load_object_placement stamps on level `lv` -- whose
+    collision fields (each layer's height and shape, the rotation in its +2's
+    low bits) differ between the grid off the
+    disc and the grid the loader leaves -- and every cell next to one, which
+    a creature's radius reaches. actor_table_build runs before the loader;
+    the port's collision (collNN.json) is the grid after it. No level places
+    a creature on one (each level's first case, its records as on the disc),
+    and the strewn cases keep off them (BACKLOG.md §12, the collision off
+    KFGrid)."""
+    if lv not in _stamped:
+        import collision
+        import objload
+        pre, post = objload.grid_of(lv), collision.Level(lv).grid
+        near = set()
+        for c in range(80 * 80):
+            if any(pre[10 * c + o] != post[10 * c + o] for o in (1, 3, 6, 8)) or \
+                    any((pre[10 * c + o] ^ post[10 * c + o]) & 3 for o in (2, 7)):
+                for dx in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        near.add((c % 80 + dx, c // 80 + dz))
+        _stamped[lv] = near
+    return _stamped[lv]
+
+
+def make_actor_clear(rng, cpu):
+    """The snapshot's table as it stands, the frame the creatures' choosing
+    counts and actor_skip_mask strewn, so that their zeroes are seen."""
+    put(cpu, 0x8018FACC, 4, rng.randrange(1 << 32))
+    put(cpu, 0x8018FAA8, 1, rng.randrange(1, 256))
+    return []
+
+
+def _whole_actor_table(args):
+    """actor_table_build's context: every byte of the 200 slots."""
+    return [(ACTOR_TABLE, ACTOR_SLOTS * ACTOR_STRIDE)]
+
+
 SPECS = {s.name: s for s in (
     Spec("apply_damage", 0x8002A6F4, "player.gd", "_apply_damage", make_apply_damage,
          {RAND: ("rand", 0), SOUND_PLAY_2D: ("sound_play_2d", 2)}, draws=2, allow=PADS, context=PLAYER_BLOCK),
@@ -1168,6 +1299,10 @@ SPECS = {s.name: s for s in (
          make_loader, ram=loader_rams, context=_whole_table, per=2),
     Spec("sub_800305d8", 0x800305D8, "static", "player.gd use_and_menu", make_use_menu,
          USE_STANDS, per=20),
+    Spec("actor_table_clear", 0x8004B8FC, "static", "actortable.gd clear", make_actor_clear,
+         context=_whole_actor_table, per=2),
+    Spec("actor_table_build", 0x800530F8, "static", "actortable.gd build", make_actor_table,
+         ram=actor_rams, context=_whole_actor_table, allow=COLLISION_WORK, per=3),
 )}
 
 

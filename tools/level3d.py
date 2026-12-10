@@ -672,6 +672,15 @@ def build_actors_gltf(lv, out="out/godot"):
     os.makedirs(out, exist_ok=True)
     with open(f"{out}/actors{lv:02d}.json", "w") as f:
         json.dump(rows, f, separators=(",", ":"))
+    # and what the port's own actor_table_build reads (godot/actortable.gd):
+    # link 0 of entry 3n+1, the kinds level_load block_copies into
+    # entity_table (0xcb0 words), and link 1, the 200 records of 16 bytes
+    raw, ch = act.links(lv)
+    (o0, n0), (o1, n1) = ch[0], ch[1]
+    with open(f"{out}/entities{lv:02d}.bin", "wb") as f:
+        f.write(bytes(raw[o0:o0 + min(n0, 4 * 0xCB0)]))
+    with open(f"{out}/actorrecs{lv:02d}.bin", "wb") as f:
+        f.write(bytes(raw[o1:o1 + min(n1, act.SLOTS * act.REC)]))
     if not items:
         return None
     path, _n = g.write_nodes(f"{out}/actors{lv:02d}.gltf", items)
@@ -1934,7 +1943,8 @@ def project(lv, out="out/godot", start=(57, 4)):
                  # copy the project already had, and a new audio.gd never reached it
                  "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",
                  "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd", "titlecheck.gd",
-                 "grid.gd", "objplace.gd", "lighttable.gd", "map.gd", "seq.gd", "heap.gd"):
+                 "grid.gd", "objplace.gd", "lighttable.gd", "map.gd", "seq.gd", "heap.gd",
+                 "actortable.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening

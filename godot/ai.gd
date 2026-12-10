@@ -1056,11 +1056,11 @@ func _head(a: Dictionary, kind: Dictionary, raw: Array) -> void:
 var cell_floor: Callable
 
 
-# @orig game:0x80033b8c collide_at_cell  status:partial -- through KFCollision.at_cell, which takes no radius or height
+# @orig game:0x80033b8c collide_at_cell  status:transcribed -- through KFCollision.at_cell, at the radius and height the flier hands it (it took the player's until actor_table_build was held to the game's)
 func _cell_floor(layer: int, x: int, z: int, r: int, h: int) -> int:
 	if cell_floor.is_valid():
 		return int(cell_floor.call(layer, x, z, r, h))
-	return coll.at_cell(layer, x, z)
+	return coll.at_cell(layer, x, z, r, h)
 
 
 # collide_query as sub_8004ec08 asks it of a flier's next height: the tiles at

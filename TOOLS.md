@@ -980,6 +980,26 @@ holds the port's calls to the game's in order, the rounds of the wait as
 one, and `game_exit`'s word. Put back, the swing's clock untested and
 `level_enter_anew`'s two last bytes swapped fail 90 of 420, the swap alone
 14.
+The creatures' table the same way: `actor_table_build` (godot/actortable.gd
+build, with `actor_copy_kind` and `actor_stand_at_home`), **84 of 84** --
+each of the 28 levels as `level_load` hands it over (`actor_rams`: the
+loader's RAM with link 0 copied into `entity_table`) and twice strewn: the
+records' category (3 and 4, the followers', among it), kind, flags, home
+cell, floor, yaw, fine offsets and height, `-1` now and then, and of the
+forty kinds the bytes the builder copies, flags 0x10 and 0x400 turned. The
+floors are the game's own `collide_at_cell` over the level's grid and its
+tile shapes, and in the port `KFCollision.at_cell` over the level's
+`collNN.json` at the slot's radius and height; what the collision leaves of
+its working (`COLLISION_WORK`) the Spec allows -- `_against_static` asks an
+allowed byte of the port only when it wrote it. The strewn records keep off
+the cells the object loader stamps (`_stamped_cells`), since the port's
+collision is the grid after the loader and the builder runs before it
+(BACKLOG.md §12). Put back, the yaw not negated fails 79 of 84, the
+collision at the player's radius 22. `actor_table_clear` 42 of 42 over the
+snapshots' tables. **`mipsrun.level_setup` puts the level's tile shapes
+now** (`tile_shapes`, entry 3n's second link): it left the snapshot's --
+level 0's -- under every level's grid, which only these cases met; the
+checks of the creatures stand collision in.
 `save_serialise` the same way (godot/card.gd serialise, 84 of 84 over every
 snapshot's RAM, its fields and blocks strewn now and then); put back, the
 blocks never written fail 84 of 84, a field's last byte never written 84.

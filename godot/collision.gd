@@ -455,6 +455,7 @@ func _layer(i: int, ymid: int) -> int:
 # plane_depth_check reads them.
 var surfaces := {}
 var flags := 0                       # the fifth argument's top nibble, which only 0x18 reads
+var scratch := 0                     # collision_scratch (0x801e6470): the base collide_at_cell last read
 
 
 # `lay`, 0 or 3, puts the layer outright, as collide_at_cell does.
@@ -822,17 +823,31 @@ func blocked(x: int, y: int, z: int) -> bool:
 
 
 # collide_at_cell (0x80033b8c): the cell's upper layer for 2 (the offset 5,
-# here 3), else its lower, the height -128 times that layer's byte, and
-# tile_collision there: the surface it leaves.
-# @orig game:0x80033b8c collide_at_cell  status:transcribed
-func at_cell(sel: int, x: int, z: int) -> int:
+# here 3), else its lower, the height -128 times that layer's byte -- which
+# it leaves in collision_scratch, `scratch` here, for actor_stand_at_home to
+# read back -- and tile_collision there at the radius `r` and the height `h`
+# it is handed (the query's own, the player's, when not): the surface it
+# leaves.
+# @orig game:0x80033b8c collide_at_cell  status:verified -- through actor_table_build's cases on all 28 levels and strewn (tools/against.py), the radius and the height each creature's kind gives
+func at_cell(sel: int, x: int, z: int, r := -1, h := -1) -> int:
 	var cx := x >> 11
 	var cz := z >> 11
 	if cx < 0 or cx >= W or cz < 0 or cz >= W:
 		return NO_SURFACE
 	var lay := 3 if sel & 0xFF == 2 else 0
 	var base := -128 * cells[(cz * W + cx) * 6 + lay + 2]
-	return int(query(x, base, z, 0x7FFFFFFF, lay)["floor"])
+	scratch = base
+	var was := [radius, body, flags]
+	if r >= 0:
+		radius = r
+	if h >= 0:
+		body = h
+		flags = 0
+	var got := int(query(x, base, z, 0x7FFFFFFF, lay)["floor"])
+	radius = int(was[0])
+	body = int(was[1])
+	flags = int(was[2])
+	return got
 
 
 # 0x80033b10: the nearest surface alone, the way player_vertical asks for it.

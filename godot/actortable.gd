@@ -1,0 +1,257 @@
+class_name KFActorTable
+extends RefCounted
+# The creatures' table as the game keeps it: 200 slots of 0x88 bytes at
+# actor_table (0x80185da8), byte for byte at the game's offsets -- the step
+# from the port's own fields to the game's layout that objtable.gd is for the
+# objects (AGENT.md, "Porting a routine"; BACKLOG.md §12).
+#
+# What a slot holds, as actor_table_build and its two helpers leave it:
+#
+#   +0     category -- which rule wakes it (actors.gd); 0xff an empty slot,
+#          and 4 a follower whose record said anything but 3
+#   +1     the model: the low byte of its kind's +0 (0x400 | model)
+#   +2     the kind: which 120-byte record of entity_table it is
+#   +5     flags; +6 the floor it stands on (2 the upper); +7, +8 its home
+#          cell's z and x; +0x0a the chance of appearing; +0x0b
+#   +9     the state, 0; +4 and +0x0e 0, +0x0f 0xff, +0x60 0
+#   +0x15  its kind's +9
+#   +0x1a  its kind's +0x1a; +0x1c the radius (kind +0x12); +0x1e the height
+#          (kind +0x14); +0x28 the kind's flags (+0x34); +0x48, +0x4a, +0x4c
+#          the scale (kind +0x32), three times
+#   +0x20  the yaw, the record's negated; +0x22, +0x24 the fine z and x in
+#          the cell (a follower's leader slot and the vertex it hangs from);
+#          +0x26 the height above the floor
+#   +0x2c, +0x30, +0x34  where it stands: x, y, z
+#
+# As a level comes in the port makes it as level_load does: the level's 200
+# records of 16 bytes (link 1 of FDAT entry 3n+1, actorrecsNN.bin) and its
+# kinds (link 0, block_copy'd into entity_table, entitiesNN.bin) through the
+# game's actor_table_build, the floors from the port's collision. The game
+# clears the table once, in game_main (actor_table_clear), and builds each
+# level over what the last one left; the port's table is made anew with each
+# level's scene, cleared first, so a slot the level leaves empty holds the
+# clear's bytes and not the last level's -- which nothing reads in a slot
+# whose +0 is 0xff.
+#
+# tools/against.py holds the builder to the game's own over every level's
+# records and over them strewn at random ('actor_table_build'), and the
+# clear to the game's ('actor_table_clear').
+#
+# @exe game
+
+const BASE := 0x80185DA8              # actor_table
+const STRIDE := 0x88
+const COUNT := 200
+const SIZE := STRIDE * COUNT
+const RECORD := 16                    # a record of link 1
+const ENTITIES := 0x8018C7E8          # entity_table
+const ENTITY := 120
+const ENTITY_BYTES := 0x32C0          # level_load's block_copy: 0xcb0 words
+const TICK_COUNT := 0x8018FACC        # the frame actor_tick_driver's choosing counts
+const SKIP_MASK := 0x8018FAA8         # actor_skip_mask
+const FREE := 0xFF
+const FOLLOWER := 0x10                # kind +0x34: stands on another actor
+const ON_BASE := 0x400                # kind +0x34: stands at the floor's base height
+
+static var bytes := PackedByteArray()
+static var entities := PackedByteArray()   # entity_table as level_load copies it
+static var level := -1
+
+
+# @port helper -- an unsigned halfword at o
+static func _u16(m: PackedByteArray, o: int) -> int:
+	if o < 0 or o + 1 >= m.size():
+		return 0
+	return int(m[o]) | (int(m[o + 1]) << 8)
+
+
+# @port helper -- a signed halfword at o
+static func _s16(m: PackedByteArray, o: int) -> int:
+	var v := _u16(m, o)
+	return v - 0x10000 if v & 0x8000 else v
+
+
+# @port helper -- a signed word at o
+static func _s32(m: PackedByteArray, o: int) -> int:
+	if o < 0 or o + 3 >= m.size():
+		return 0
+	var v := int(m[o]) | (int(m[o + 1]) << 8) | (int(m[o + 2]) << 16) | (int(m[o + 3]) << 24)
+	return v - 0x100000000 if v & 0x80000000 else v
+
+
+# @port helper -- a byte at o, 0 past the end (a kind past entity_table's 108)
+static func _u8(m: PackedByteArray, o: int) -> int:
+	return int(m[o]) if o >= 0 and o < m.size() else 0
+
+
+# @port helper -- n little-endian bytes of v at o
+static func _put(m: PackedByteArray, o: int, n: int, v: int) -> void:
+	for i in n:
+		m[o + i] = (v >> (8 * i)) & 0xFF
+
+
+# Every slot free, its state and its +0x5c word 0; and the frame the
+# creatures' choosing counts by and actor_skip_mask 0, which come back as
+# {address: byte} for whoever keeps them.
+# @orig game:0x8004b8fc actor_table_clear  status:verified -- against the game's own over the snapshots' tables, every byte (tools/against.py)
+static func clear(m: PackedByteArray) -> Dictionary:
+	for k in COUNT:
+		var o := STRIDE * k
+		m[o] = FREE
+		m[o + 9] = 0
+		_put(m, o + 0x5C, 4, 0)
+	var out := {SKIP_MASK: 0}
+	for i in 4:
+		out[TICK_COUNT + i] = 0
+	return out
+
+
+# The level's 200 records `recs` into the table `m`, the kinds out of `ents`
+# (entity_table); `at_cell(floor, x, z, radius, height)` is collide_at_cell
+# and answers [the surface, the base it left in collision_scratch]. A slot
+# whose record is 0xff is given only that and its state 0; any other is
+# given the record's fields, its kind's (actor_copy_kind), its home
+# (actor_stand_at_home), its kind's +9; and a follower -- a kind whose flags
+# carry 0x10 -- either keeps category 3, its fine x and height filled from
+# its kind's +0x1a and +0x1c where the record has -1, or becomes 4 with no
+# height. A follower stands at home with the record's fine x as it is, -1
+# or not: the fill comes after.
+# @orig game:0x800530f8 actor_table_build  status:verified -- the game's own over all 28 levels' records and over them strewn at random, every byte of the 200 slots (tools/against.py)
+static func build(m: PackedByteArray, recs: PackedByteArray, ents: PackedByteArray,
+		at_cell: Callable) -> void:
+	for k in COUNT:
+		var o := STRIDE * k
+		var r := RECORD * k
+		m[o] = _u8(recs, r)
+		if m[o] == FREE:
+			m[o + 9] = 0
+			continue
+		m[o + 4] = 0
+		m[o + 2] = _u8(recs, r + 1)
+		m[o + 5] = _u8(recs, r + 2)
+		m[o + 6] = _u8(recs, r + 7)
+		m[o + 7] = _u8(recs, r + 3)
+		m[o + 8] = _u8(recs, r + 4)
+		m[o + 0xA] = _u8(recs, r + 5)
+		m[o + 0xB] = _u8(recs, r + 6)
+		_put(m, o + 0x20, 2, (-_u16(recs, r + 8)) & 0xFFF)
+		_put(m, o + 0x22, 2, _u16(recs, r + 10))
+		_put(m, o + 0x24, 2, _u16(recs, r + 12))
+		m[o + 9] = 0
+		m[o + 0xE] = 0
+		m[o + 0xF] = 0xFF
+		_put(m, o + 0x60, 4, 0)
+		_put(m, o + 0x26, 2, _u16(recs, r + 14))
+		var e := ENTITY * int(m[o + 2])
+		copy_kind(m, o, ents)
+		stand_at_home(m, o, at_cell)
+		m[o + 0x15] = _u8(ents, e + 9)
+		if _s32(m, o + 0x28) & FOLLOWER:
+			if m[o] == 3:
+				if _s16(m, o + 0x24) == -1:
+					_put(m, o + 0x24, 2, _u16(ents, e + 0x1A))
+				if _s16(m, o + 0x26) == -1:
+					_put(m, o + 0x26, 2, _u16(ents, e + 0x1C))
+			else:
+				m[o] = 4
+				_put(m, o + 0x26, 2, 0)
+
+
+# What the slot at `o` takes from the kind its +2 names: the model's byte,
+# +0x1a, the radius, the height, the flags and the scale three times.
+# @orig game:0x8004b624 actor_copy_kind  status:verified -- through actor_table_build's cases (tools/against.py)
+static func copy_kind(m: PackedByteArray, o: int, ents: PackedByteArray) -> void:
+	var e := ENTITY * int(m[o + 2])
+	m[o + 1] = _u8(ents, e)
+	_put(m, o + 0x1A, 2, _u16(ents, e + 0x1A))
+	_put(m, o + 0x1C, 2, _u16(ents, e + 0x12))
+	_put(m, o + 0x1E, 2, _u16(ents, e + 0x14))
+	_put(m, o + 0x28, 4, _s32(ents, e + 0x34))
+	var sc := _u16(ents, e + 0x32)
+	_put(m, o + 0x4C, 2, sc)
+	_put(m, o + 0x4A, 2, sc)
+	_put(m, o + 0x48, 2, sc)
+
+
+# The slot at `o` at its home: x and z its cell's corner and the fine
+# offsets, y the surface collide_at_cell finds on its floor at its radius
+# and height when that is above 0 (up is negative), else 0; the floor's
+# base instead under 0x400; and the height above it added unless it is a
+# follower.
+# @orig game:0x8004b560 actor_stand_at_home  status:verified -- through actor_table_build's cases (tools/against.py), every creature of every level and strewn
+static func stand_at_home(m: PackedByteArray, o: int, at_cell: Callable) -> void:
+	var x := (int(m[o + 8]) << 11) + _s16(m, o + 0x24)
+	_put(m, o + 0x2C, 4, x)
+	var z := (int(m[o + 7]) << 11) + _s16(m, o + 0x22)
+	_put(m, o + 0x34, 4, z)
+	var got: Array = at_cell.call(int(m[o + 6]), x, z, _u16(m, o + 0x1C), _u16(m, o + 0x1E))
+	var y := int(got[0])
+	_put(m, o + 0x30, 4, y if y < 0 else 0)
+	if _s32(m, o + 0x28) & ON_BASE:
+		_put(m, o + 0x30, 4, int(got[1]))
+	if not (_s32(m, o + 0x28) & FOLLOWER):
+		_put(m, o + 0x30, 4, _s16(m, o + 0x26) + _s32(m, o + 0x30))
+
+
+# The level's table as level_load makes it, out of the project's
+# actorrecsNN.bin and entitiesNN.bin, the floors from `c`: cleared, then
+# built. False, and the table empty, when the project has not the files.
+# @port engine -- level_load's part around the builder (0x80018744..0x80018774), its files out of the project
+static func level_in(c: KFCollision, lv: int) -> bool:
+	level = lv
+	bytes = PackedByteArray()
+	bytes.resize(SIZE)
+	clear(bytes)
+	var rp := "res://actorrecs%02d.bin" % lv
+	var ep := "res://entities%02d.bin" % lv
+	if c == null or not FileAccess.file_exists(rp) or not FileAccess.file_exists(ep):
+		entities = PackedByteArray()
+		return false
+	entities = FileAccess.get_file_as_bytes(ep)
+	build(bytes, FileAccess.get_file_as_bytes(rp), entities,
+		func(sel: int, x: int, z: int, r: int, h: int) -> Array:
+			return [c.at_cell(sel, x, z, r, h), c.scratch])
+	return true
+
+
+# @port helper -- an unsigned halfword of slot k at off
+static func u16(k: int, off: int) -> int:
+	return _u16(bytes, STRIDE * k + off)
+
+
+# @port helper -- a signed halfword of slot k at off
+static func s16(k: int, off: int) -> int:
+	return _s16(bytes, STRIDE * k + off)
+
+
+# @port helper -- a signed word of slot k at off
+static func s32(k: int, off: int) -> int:
+	return _s32(bytes, STRIDE * k + off)
+
+
+# @port helper -- a byte of slot k at off
+static func u8(k: int, off: int) -> int:
+	return int(bytes[STRIDE * k + off])
+
+
+# @port helper -- a byte of kind e at off, 0 past entity_table
+static func kind_u8(e: int, off: int) -> int:
+	return _u8(entities, ENTITY * e + off)
+
+
+# What actors.gd keeps of slot k, read off the table and its kind as the
+# game reads them -- the fields tools/actors.py table() gives each slot, so
+# that actors.gd takes either: null for an empty slot.
+# @port data -- the table's fields under the names actors.gd's rows have
+static func row(k: int):
+	if u8(k, 0) == FREE:
+		return null
+	var e := u8(k, 2)
+	var ef := s32(k, 0x28)
+	return {"slot": k, "cat": u8(k, 0), "kind": e, "model": u8(k, 1), "flags": u8(k, 5),
+		"layer": u8(k, 6), "cz": u8(k, 7), "cx": u8(k, 8), "chance": u8(k, 0xA),
+		"b6": u8(k, 0xB), "yaw": u16(k, 0x20), "fz": s16(k, 0x22), "fx": s16(k, 0x24),
+		"h": s16(k, 0x26), "x": s32(k, 0x2C), "y": s32(k, 0x30), "z": s32(k, 0x34),
+		"act": kind_u8(e, 0xA), "deact": kind_u8(e, 0xB), "radius": u16(k, 0x1C),
+		"height": u16(k, 0x1E), "eflags": ef & 0xFFFFFFFF,
+		"leader": s16(k, 0x22) if ef & FOLLOWER else -1}

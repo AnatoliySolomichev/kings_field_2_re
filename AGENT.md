@@ -312,11 +312,11 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 74.7% (game
-                                                       75.6%, open 56.7%, end
+how much of the game the port has (portmap progress)   the logic 75.3% (game
+                                                       76.3%, open 56.7%, end
                                                        38.7%); the engine 72.0% of
                                                        11 693 instructions; all as
-                                                       first counted 63.9%
+                                                       first counted 64.5%
 the port against the game, function by function        1224 of 1224 placed: 633
                                                        reproduce the game, 591 the
                                                        port's own; 714 markers and
@@ -562,7 +562,7 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   9861 of 9861 cases:
+the port against the game's own code, byte for byte   9987 of 9987 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard over
@@ -582,7 +582,13 @@ the port against the game's own code, byte for byte   9861 of 9861 cases:
                                                        the records' four walkers
                                                        and text_fetch_page's list;
                                                        USE and the menu's button
-                                                       (sub_800305d8), its calls
+                                                       (sub_800305d8), its calls;
+                                                       the creatures' table,
+                                                       actor_table_build on all
+                                                       28 levels and strewn, its
+                                                       collide_at_cell the port's
+                                                       collision, and
+                                                       actor_table_clear
 the card's question, against the game's own           40 of 40 frames, 100 of
 card_format_question over menu1 (tools/cardq.py)      100 runs; the title's
                                                        screen, read_overlay_arg2

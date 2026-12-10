@@ -9559,6 +9559,30 @@ except that entity flag `0x400` stands it at the floor's base height instead and
 flag `0x10` (a follower) adds no height. A follower that is not category 3
 becomes category 4.
 
+The whole of it, as the game's own holds the port's copy
+(`godot/actortable.gd`; `tools/against.py`, every byte of the 200 slots on
+all 28 levels and strewn): a slot whose record is `0xff` gets `+0` and its
+state `+9` = 0 and nothing else; any other gets `+4` = 0, `+9` = 0, `+0x0e` =
+0, `+0x0f` = `0xff` and the word at `+0x60` = 0 besides the fields above;
+`actor_copy_kind` puts the model's byte -- the low byte of `entity+0`, so
+level 3's invisible body, kind 11, whose `+0` is `0x40fe`, is model `0xfe`
+in the slot -- at `+1`, `entity+0x1a` at `+0x1a`, and `entity+0x32` at
+`+0x48`, `+0x4a` and `+0x4c` (the scale, three times); then `entity+9` goes
+to `+0x15`. `collide_at_cell` is handed the slot's radius and height, and
+they matter: with the player's instead, 22 of the 84 cases differ. **A
+follower stands at home before it is filled**: its x is the cell's corner
+plus the record's fine x, `-1` as it is, and only then does category 3 take
+`entity+0x1a` (the vertex it hangs from, 134 for level 3's) and `+0x1c`
+into a `-1` fine x and height. `tools/actors.py` filled first and put level
+3's three followers 135 units east of the game's until the game's own was
+run on every level.
+
+`actor_table_clear` (`0x8004b8fc`), which `game_main` calls once, puts `0xff`
+at every slot's `+0`, 0 at `+9` and in the word at `+0x5c`, and zeroes
+`0x8018facc` (the frame `actor_tick_driver`'s choosing counts) and
+`actor_skip_mask`. `level_load` does not clear the table: a level is built
+over what the last one left, which nothing reads in an empty slot.
+
 **Checked:** against the RAM snapshot of level 0, all 58 slots agree in every
 field, and the 54 that were not awake stand exactly at the home this computes,
 to the unit — heights on sloping cells included, through the ported floor query

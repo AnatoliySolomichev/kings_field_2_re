@@ -609,7 +609,10 @@ ported too (`godot/actors.gd`), in FORMATS.md section 17. Still open:
   port's creatures stand where they woke;
 * followers (categories 3 and 4, entity flag `0x10`) and actors riding an
   object (entity flag `0x10000`) are built but not placed right. Level 0 has
-  none; level 3 has three;
+  none; level 3 has three. *Built right since 2026-12-10*: the port's table
+  is the game's own `actor_table_build`'s on every level (§12), and
+  `tools/actors.py` had stood a follower at home after its fill, 135 units
+  east of the game's;
 * `0x801b25e5`, set by `player_turn`, makes the activator look at every slot on
   every frame while it is 1. What it means is not read;
 * model 110 (kind 15, ten of them on level 0) has its `+3` cleared on every
@@ -1184,6 +1187,36 @@ each one is also in its function's marker, as `partial` and what differs:
   - **a door's state in the table is doors.gd's**, 0, where the loader
     leaves 2 with 999 at `+0x40`: `views()` writes it over once a frame
     until doors.gd keeps its doors in the table.
+* **The creatures' table is made as the game makes it -- and kept as rows.**
+  As a level comes in `godot/actortable.gd level_in` clears a table in the
+  game's layout (`actor_table_clear`) and runs the game's `actor_table_build`
+  over the level's records (`actorrecsNN.bin`) and kinds (`entitiesNN.bin`),
+  with `actor_copy_kind` and `actor_stand_at_home` -- held to the game's own
+  on all 28 levels and strewn, every byte of the 200 slots (`tools/against.py`,
+  84 of 84; the clear 42 of 42). `actors.gd` takes its rows off that table
+  (`KFActorTable.row`; level 0's 58 are `actors00.json`'s field for field)
+  and from then keeps them as Dictionaries, as before. Open:
+  - **the rows are not views of the table.** `actors.gd` and `ai.gd` keep
+    each creature in a Dictionary of the port's names; what the levels' code
+    reads and writes of an actor goes through `loot.gd`'s bridge. Making the
+    rows views of `KFActorTable` (as `objrec.gd` is of the objects) is the
+    step that lets `actor_select`, `collide_target` and the levels' code
+    read the creatures where the game does.
+  - **the floors come from the grid after the loader.** `actor_table_build`
+    runs before `load_object_placement`, so its `collide_at_cell` sees the
+    disc's grid; the port's collision is `collNN.json`, the grid the loader
+    leaves. On the 21 cells (or their neighbours) where a level places a
+    creature and the loader stamps, the answers agree as the disc has the
+    kinds (each level's first case) -- six of those creatures stand on the
+    floor's base -- and the strewn cases keep off them. The collision read
+    off `KFGrid`, above, settles it.
+  - **the game builds over the last level's table**; the port's starts
+    cleared with each level's scene. Nothing reads a slot whose `+0` is
+    0xff, so nothing should differ.
+  - **the frame `actor_table_clear` zeroes (`0x8018facc`) and
+    `actor_skip_mask`** come back from `KFActorTable.clear` for whoever keeps
+    them; `actors.gd frame` starts at 0 with each scene, where the game's
+    count runs on from `game_main`.
 * **The things with views are in; what goes round them is not.** The
   fairy's map (96), the papers (95, 99, 100) and Ichrius' key's choice of
   where to go (133, whose place is used as thing 0x96 + its number, the

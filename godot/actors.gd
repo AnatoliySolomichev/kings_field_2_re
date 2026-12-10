@@ -63,22 +63,26 @@ const LOOT := preload("res://loot.gd")   # game_basis, the game's turn in Godot'
 var skins := {}                # slot -> its animated mesh (KFAnim), see _skin
 
 
-# @orig game:0x8005f444 apply_level_state  status:partial -- the first section: the category-1 states put back from the level's stream (KFLevelState); reading actorsNN.json, aiNN.json and animNN.json and finding the nodes is the port's
+# The level's creatures come in as level_load makes them: the port's own
+# actor_table_build over the level's records (actortable.gd level_in), each
+# slot's row read off that table; actorsNN.json -- tools/actors.py's reading
+# of the same records -- only when the project has not the records.
+# @orig game:0x8005f444 apply_level_state  status:partial -- the first section: the category-1 states put back from the level's stream (KFLevelState); the table is KFActorTable's, reading aiNN.json and animNN.json and finding the nodes is the port's
 func _ready() -> void:
 	player = get_node_or_null("../Player")
 	# the level in hand: the scene sets nothing here, and a level other than 0
 	# took level 0's creatures until this was read off KFGame
 	level = KFGame.current_level()
 	actors.resize(SLOTS)
-	var f := FileAccess.open("res://actors%02d.json" % level, FileAccess.READ)
-	if f == null:
-		push_warning("actors: res://actors%02d.json is missing" % level)
+	if player and player.get("coll") is KFCollision:
+		coll = player.get("coll")
+	else:
+		coll = KFCollision.new()
+		coll.load_from("res://coll%02d.json" % level)
+	var rows := table_rows(coll, level)
+	if rows.is_empty():
 		return
-	var d = JSON.parse_string(f.get_as_text())
-	if typeof(d) != TYPE_ARRAY:
-		push_warning("actors: res://actors%02d.json is not a list" % level)
-		return
-	for row in d:
+	for row in rows:
 		var a := {}
 		for key in row:
 			var v = row[key]
@@ -95,11 +99,6 @@ func _ready() -> void:
 				var n := root.find_child("a%03d" % k, true, false)
 				if n is Node3D:
 					nodes[k] = n
-	if player and player.get("coll") is KFCollision:
-		coll = player.get("coll")
-	else:
-		coll = KFCollision.new()
-		coll.load_from("res://coll%02d.json" % level)
 	ai = KFCreatureAI.new()
 	ai.coll = coll
 	ai.rand = Callable(self, "_rand")
@@ -133,6 +132,29 @@ func _ready() -> void:
 		if int(pair[0]) < SLOTS and actors[int(pair[0])] != null:
 			actors[int(pair[0])]["st"] = int(pair[1])
 	refresh()
+
+
+# The level's rows, one per slot that is not empty: off the table the port's
+# actor_table_build makes (KFActorTable.level_in), or, when the project has
+# not the level's records, as actorsNN.json has them. [] when neither is.
+# @port data -- the rows out of KFActorTable, else out of actorsNN.json (tools/actors.py)
+static func table_rows(c: KFCollision, lv: int) -> Array:
+	var out := []
+	if KFActorTable.level_in(c, lv):
+		for k in SLOTS:
+			var r = KFActorTable.row(k)
+			if r != null:
+				out.append(r)
+		return out
+	var f := FileAccess.open("res://actors%02d.json" % lv, FileAccess.READ)
+	if f == null:
+		push_warning("actors: res://actors%02d.json is missing" % lv)
+		return out
+	var d = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_ARRAY:
+		push_warning("actors: res://actors%02d.json is not a list" % lv)
+		return out
+	return d
 
 
 # level_state_write's first section: the slot and +9 of each category-1
