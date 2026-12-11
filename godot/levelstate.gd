@@ -126,10 +126,25 @@ static func _fresh() -> void:
 		mem[INDEX - AREA + 2 * lv + 1] = 0xFF
 
 
-# reset_story_flags (0x8005ea64), at a new game and a new character: the
-# flags and the whole of level_state cleared, the heap made one free block
-# (sub_8001937c), and every level's offset 0xffff -- every level forgets.
-# @orig game:0x8005ea64 reset_story_flags  status:partial -- level_state zeroed, its heap made, the index 0xffff; the flags are KFTalk's, the things in the pack items.gd's
+# reset_story_flags (0x8005ea64), at a new game and at a death without the
+# crystal: the 256 bytes of story_flags zeroed (block_zero of 0x40 words),
+# the whole of level_state zeroed and its heap made one free block
+# (sub_8001937c), every level's offset 0xffff -- every level forgets -- and
+# both arrays of the pack cleared and a new character's four things put in
+# (KFItems.start).
+# @orig game:0x8005ea64 reset_story_flags  status:verified -- tools/against.py, 21 of 21 runs of the game's own, one a snapshot, each 21 100 bytes: the flags, level_state and its index, the pack; put back, the pack not filled fails 21
+static func reset_story_flags(pack: KFItems) -> void:
+	KFTalk.flags = []
+	KFTalk.flags.resize(KFTalk.FLAG_COUNT)
+	KFTalk.flags.fill(0)
+	clear()
+	pack.start()
+
+
+# level_state made anew, as reset_story_flags and game_main's block_zero
+# leave it: zeroed, its heap one free block, every level's offset 0xffff;
+# and the port's own tables of it forgotten.
+# @port helper -- reset_story_flags' level_state, and the port's tables of it
 static func clear() -> void:
 	_fresh()
 	tables.clear()

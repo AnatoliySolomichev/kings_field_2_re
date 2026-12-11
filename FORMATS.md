@@ -1106,7 +1106,11 @@ arrays and then writes four bytes into `inventory_a`:
 | 105 | 1 | the antidote herb |
 
 Read off the code at `reset_story_flags+0x88` to `+0xa0`, and caught by the
-watchpoint in the same order. `reset_story_flags` runs from `game_main` at the
+watchpoint in the same order. The whole routine writes exactly 21 100 bytes
+and reads none: the 256 of `story_flags`, `level_state`'s 0x5000 with the
+heap's one free block (`sub_8001937c`) and the 32 offsets `0xffff` after it,
+and the pack's 300 -- `KFLevelState.reset_story_flags` the same, held to the
+game's own over every snapshot on 2026-12-11 (`tools/against.py`). `reset_story_flags` runs from `game_main` at the
 start of a **new game**, so all four are in the inventory before the first
 frame is drawn. The scene in the house is staging: the man appears to hand over
 a sword the game gave you at the title screen. That is why bp17 found no

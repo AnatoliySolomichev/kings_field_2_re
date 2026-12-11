@@ -507,6 +507,18 @@ def make_new_character(rng, cpu):
     return []
 
 
+def make_reset_story(rng, cpu):
+    """What reset_story_flags writes, strewn first so that a write of what
+    was there is seen: the flags, level_state and its index, the pack."""
+    for a in range(0x801BA988, 0x801BAA88, 4):
+        put(cpu, a, 4, rng.randrange(1 << 32))
+    for a in range(0x801BAA88, 0x801BFAC8, 4):
+        put(cpu, a, 4, rng.choice((0, rng.randrange(1 << 32))))
+    for a in range(0x800C85E8, 0x800C8714, 4):
+        put(cpu, a, 4, rng.randrange(1 << 32))
+    return []
+
+
 # --- the objects' arms --------------------------------------------------
 
 OBJECT = mipsrun.OBJECT_TABLE
@@ -1495,6 +1507,8 @@ SPECS = {s.name: s for s in (
              0x801B09FC: "set_spell_a/b's region byte, which vab_load reads for the bank "
                          "it loads; KFAudio.spell_bank takes the region as its argument"}},
          context=lambda args: PLAYER_BLOCK + [(0x801B77EC, 24 * 0x60)]),
+    Spec("reset_story_flags", 0x8005EA64, "static", "levelstate.gd reset_story_flags",
+         make_reset_story, per=1),
     Spec("sub_80046dcc", 0x80046DCC, "static", "loot.gd object_aim", make_aim,
          ram=lambda: level_ram(0), per=300, ret=True),
     Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,

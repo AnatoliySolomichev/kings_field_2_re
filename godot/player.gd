@@ -3019,8 +3019,7 @@ func _dying() -> void:
 		# the walked cells go with the level, the seen ones stay
 		KFMap.walked = PackedByteArray()
 		KFMap.walked.resize(800)
-		KFLevelState.clear()
-		KFTalk.flags = []
+		KFLevelState.reset_story_flags(inventory)
 		KFTalk.states = {}
 		KFTalk.load_level(0)
 		KFTalk.flags[9] = 1

@@ -1580,6 +1580,31 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				outmem[int(a[2]) + i] = int(got[1][i]) & 0xFF
 		return got[0]
 	match name:
+		"reset_story_flags":
+			# the port's level_state and flags are statics: as they were, after
+			var keep := [KFLevelState.mem.duplicate(), KFLevelState.tables.duplicate(true),
+				KFLevelState.left.duplicate(), KFLevelState.actor_parts.duplicate(true),
+				KFLevelState.epoch, KFTalk.flags.duplicate()]
+			var pack := KFItems.new()
+			KFLevelState.reset_story_flags(pack)
+			var mem := KFLevelState.mem.duplicate()
+			var flags := PackedByteArray()
+			for v in KFTalk.flags:
+				flags.append(int(v) & 0xFF)
+			var both := pack.a + pack.b
+			outmem.merge(_written(KFLevelState.AREA, KFLevelState.SIZE, inp, c,
+				func(_m: PackedByteArray) -> PackedByteArray: return mem))
+			outmem.merge(_written(0x801BA988, flags.size(), inp, c,
+				func(_m: PackedByteArray) -> PackedByteArray: return flags))
+			outmem.merge(_written(0x800C85E8, both.size(), inp, c,
+				func(_m: PackedByteArray) -> PackedByteArray: return both))
+			KFLevelState.mem = keep[0]
+			KFLevelState.tables = keep[1]
+			KFLevelState.left = keep[2]
+			KFLevelState.actor_parts = keep[3]
+			KFLevelState.epoch = keep[4]
+			KFTalk.flags = keep[5]
+			return 0
 		"actor_table_build":
 			# the level's records and kinds out of the case, the floors from
 			# the port's collision of the case's level
