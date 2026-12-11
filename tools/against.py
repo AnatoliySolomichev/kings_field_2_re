@@ -485,6 +485,28 @@ def make_equip_weapon(rng, cpu):
     return [rng.choice((0xFF, rng.randrange(34), rng.randrange(34)))]
 
 
+def make_new_character(rng, cpu):
+    """The player strewn as for player_restore and the equipment as for
+    equip_weapon, and everything else new_character writes: the character's
+    block (the experience, the next level's, the mark, the level, 0x801b2530,
+    0x801b2522, the gold), the minutes, what is cast, the hand's three and
+    the spells' learnt bytes."""
+    make_restore(rng, cpu)
+    make_equip_weapon(rng, cpu)
+    for a in (0x801B24E4, 0x801B24E8, 0x801B24EC, 0x801B2534, 0x801B2588):
+        put(cpu, a, 4, rng.choice((0, rng.randrange(100000), rng.randrange(1 << 32))))
+    put(cpu, 0x801B24F0, 1, rng.randrange(1, 256))
+    for a in (0x801B2530, 0x801B2522, 0x801B2658, 0x801B265A, 0x801B2644):
+        put(cpu, a, 2, rng.randrange(0x10000))
+    k = rng.choice((-1, rng.randrange(0x60)))
+    put(cpu, 0x801B2590, 4, 0 if k < 0 else 0x801B77EC + 24 * k)
+    for a in (0x801B25AB, 0x801B25AC, 0x801B25AD):
+        put(cpu, a, 1, rng.randrange(256))
+    for k in range(0x60):
+        put(cpu, 0x801B77EC + 24 * k, 1, rng.choice((0, 1)))
+    return []
+
+
 # --- the objects' arms --------------------------------------------------
 
 OBJECT = mipsrun.OBJECT_TABLE
@@ -1468,6 +1490,11 @@ SPECS = {s.name: s for s in (
          allow=EQUIP_ALLOW, context=PLAYER_BLOCK),
     Spec("equip_weapon", 0x8002BDC0, "player.gd", "equip_weapon", make_equip_weapon,
          WEAPON_STANDS, allow=EQUIP_ALLOW, context=PLAYER_BLOCK),
+    Spec("new_character", 0x8002B468, "player.gd", "new_character", make_new_character,
+         WEAPON_STANDS, allow={**PADS, **RESTORE_ALLOW, **EQUIP_ALLOW, **{
+             0x801B09FC: "set_spell_a/b's region byte, which vab_load reads for the bank "
+                         "it loads; KFAudio.spell_bank takes the region as its argument"}},
+         context=lambda args: PLAYER_BLOCK + [(0x801B77EC, 24 * 0x60)]),
     Spec("sub_80046dcc", 0x80046DCC, "static", "loot.gd object_aim", make_aim,
          ram=lambda: level_ram(0), per=300, ret=True),
     Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,

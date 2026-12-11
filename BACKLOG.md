@@ -1122,8 +1122,14 @@ each one is also in its function's marker, as `partial` and what differs:
   and the port carries every field it keeps now. What the game does that
   the port cannot is the hundred-odd frames the load takes, through which
   the player and the timers run on; the port's load is at once.
-* **`new_character` does much more than `KFLevels.fresh`**: the gold, the
-  equipment slots, the place and the spells.
+* **`new_character` is whole** (`player.gd new_character`, 420 of 420
+  against the game's own, 2026-12-11): the gold, the slots, the place, the
+  spells and the rest. Where it runs differs: the game runs it in
+  `sub_8002b64c` before any level and at a death without the crystal; the
+  port in the new world's `_ready` (a new game, or that death's reload),
+  and then puts a new game where the world's node stands rather than at
+  (`0x1f000`, `-0x3c00`, `0x4000`) -- the death's respawn has the game's
+  place. `sub_8002b64c` itself is still `KFGame.new_options` plus this.
 * **The movie's skip is the port's own.** GAME.EXE's `str_play` has no pad
   test: of the 124 routines it reaches only `clear_movement_state` touches
   `buttons`, to mask it, none calls `PadRead`, and the MDEC callback it hands

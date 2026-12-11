@@ -329,8 +329,15 @@ const MEM := [
 	[0x801B25DA, 1, false, "worn", 6], [0x801B25AF, 1, false, "weapon_id", -1],
 	[0x801B24F3, 1, false, "wstate", "pause"], [0x801B2502, 2, false, "weapon_meter", -1],
 	[0x801B2502, 2, false, "wstate", "meter"], [0x801B2504, 2, false, "wstate", "strength"],
-	[0x801B25A4, 2, true, "wstate", "clock"], [0x801B25AA, 2, false, "combo", "time"],
+	[0x801B25A4, 2, true, "wstate", "clock"], [0x801B25AA, 1, false, "combo", "time"],
 	[0x801B25B4, 1, false, "guard", -1],
+	# what new_character writes besides
+	[0x801B24E4, 4, true, "character", "exp"], [0x801B24E8, 4, true, "character", "exp_next"],
+	[0x801B24EC, 4, true, "character", "excel"], [0x801B24F0, 1, false, "character", "level"],
+	[0x801B24FA, 2, false, "character", "hp_max"], [0x801B2530, 2, false, "character", "wis"],
+	[0x801B2534, 4, true, "gold", -1], [0x801B2644, 2, false, "layer", -1],
+	[0x801B25AB, 1, false, "spell_a", -1], [0x801B25AC, 1, false, "spell_b", -1],
+	[0x801B25AD, 1, false, "item_b", -1],
 ]
 # What the port works out rather than keeps, or keeps elsewhere: the view's
 # yaw, 0x801b260a, player_controller's sum (0x80032028) of the facing, the
@@ -341,30 +348,59 @@ const MEM := [
 # and the weapon's (held_item_record, equip_weapon's: weapon_table + 68 *
 # id), which the port finds by the id; the spells' learnt bytes
 # (spell_table's +0, 0x801b77ec + 24 * k), the character's "spells"; the
-# story flags (KFTalk.flags) and the level block's byte 0 (KFGame.block).
+# story flags (KFTalk.flags) and the level block's byte 0 (KFGame.block);
+# casting_spell (0x801b2590), the record of `casting` or 0; play_minutes
+# (KFGame.minutes) and 0x801b2522, which the port keeps as a save's
+# (KFCard.kept) and nothing reads.
 const SPELL_TABLE := 0x801B77EC
 const ARMOUR_RECORDS := 0x801E6078        # armour_table less 34 records
 const WEAPON_TABLE := 0x801D37A4
 const HELD_RECORD := 0x801B2594
 const STORY_FLAGS := 0x801BA988
 const LEVEL_BLOCK := 0x8018FAD8
+const SPELLS := 0x60
+const CASTING_SPELL := 0x801B2590
 const MEM_WORKED := [[0x801B260A, 2, true],
 	[0x801B2518, 2, false], [0x801B251A, 2, false], [0x801B251C, 2, false],
 	[0x801B251E, 2, false], [0x801B2520, 2, false],
 	[0x801B25B8, 4, false], [0x801B25BC, 4, false], [0x801B25C0, 4, false],
 	[0x801B25C4, 4, false], [0x801B25C8, 4, false], [0x801B25CC, 4, false],
 	[0x801B25D0, 4, false], [HELD_RECORD, 4, false],
-	[SPELL_TABLE + 24 * 0x36, 1, false], [SPELL_TABLE + 24 * 0x37, 1, false],
-	[SPELL_TABLE + 24 * 0x38, 1, false], [SPELL_TABLE + 24 * 0x3A, 1, false],
-	[SPELL_TABLE + 24 * 0x3C, 1, false], [SPELL_TABLE + 24 * 0x3E, 1, false],
-	[SPELL_TABLE + 24 * 0x40, 1, false], [SPELL_TABLE + 24 * 0x42, 1, false],
-	[SPELL_TABLE + 24 * 0x43, 1, false], [SPELL_TABLE + 24 * 0x44, 1, false],
-	[SPELL_TABLE + 24 * 0x45, 1, false], [SPELL_TABLE + 24 * 0x46, 1, false],
-	[SPELL_TABLE + 24 * 0x47, 1, false], [SPELL_TABLE + 24 * 0x48, 1, false],
-	[SPELL_TABLE + 24 * 0x49, 1, false], [SPELL_TABLE + 24 * 0x4A, 1, false],
-	[SPELL_TABLE + 24 * 0x4B, 1, false], [SPELL_TABLE + 24 * 0x4C, 1, false],
 	[STORY_FLAGS + 39, 1, false], [STORY_FLAGS + 45, 1, false],
-	[STORY_FLAGS + 0x61, 1, false], [LEVEL_BLOCK, 1, false]]
+	[STORY_FLAGS + 0x61, 1, false], [LEVEL_BLOCK, 1, false],
+	[CASTING_SPELL, 4, false], [0x801B2588, 4, false], [0x801B2522, 2, false],
+	[SPELL_TABLE + 24 * 0x00, 1, false], [SPELL_TABLE + 24 * 0x01, 1, false], [SPELL_TABLE + 24 * 0x02, 1, false],
+	[SPELL_TABLE + 24 * 0x03, 1, false], [SPELL_TABLE + 24 * 0x04, 1, false], [SPELL_TABLE + 24 * 0x05, 1, false],
+	[SPELL_TABLE + 24 * 0x06, 1, false], [SPELL_TABLE + 24 * 0x07, 1, false], [SPELL_TABLE + 24 * 0x08, 1, false],
+	[SPELL_TABLE + 24 * 0x09, 1, false], [SPELL_TABLE + 24 * 0x0A, 1, false], [SPELL_TABLE + 24 * 0x0B, 1, false],
+	[SPELL_TABLE + 24 * 0x0C, 1, false], [SPELL_TABLE + 24 * 0x0D, 1, false], [SPELL_TABLE + 24 * 0x0E, 1, false],
+	[SPELL_TABLE + 24 * 0x0F, 1, false], [SPELL_TABLE + 24 * 0x10, 1, false], [SPELL_TABLE + 24 * 0x11, 1, false],
+	[SPELL_TABLE + 24 * 0x12, 1, false], [SPELL_TABLE + 24 * 0x13, 1, false], [SPELL_TABLE + 24 * 0x14, 1, false],
+	[SPELL_TABLE + 24 * 0x15, 1, false], [SPELL_TABLE + 24 * 0x16, 1, false], [SPELL_TABLE + 24 * 0x17, 1, false],
+	[SPELL_TABLE + 24 * 0x18, 1, false], [SPELL_TABLE + 24 * 0x19, 1, false], [SPELL_TABLE + 24 * 0x1A, 1, false],
+	[SPELL_TABLE + 24 * 0x1B, 1, false], [SPELL_TABLE + 24 * 0x1C, 1, false], [SPELL_TABLE + 24 * 0x1D, 1, false],
+	[SPELL_TABLE + 24 * 0x1E, 1, false], [SPELL_TABLE + 24 * 0x1F, 1, false], [SPELL_TABLE + 24 * 0x20, 1, false],
+	[SPELL_TABLE + 24 * 0x21, 1, false], [SPELL_TABLE + 24 * 0x22, 1, false], [SPELL_TABLE + 24 * 0x23, 1, false],
+	[SPELL_TABLE + 24 * 0x24, 1, false], [SPELL_TABLE + 24 * 0x25, 1, false], [SPELL_TABLE + 24 * 0x26, 1, false],
+	[SPELL_TABLE + 24 * 0x27, 1, false], [SPELL_TABLE + 24 * 0x28, 1, false], [SPELL_TABLE + 24 * 0x29, 1, false],
+	[SPELL_TABLE + 24 * 0x2A, 1, false], [SPELL_TABLE + 24 * 0x2B, 1, false], [SPELL_TABLE + 24 * 0x2C, 1, false],
+	[SPELL_TABLE + 24 * 0x2D, 1, false], [SPELL_TABLE + 24 * 0x2E, 1, false], [SPELL_TABLE + 24 * 0x2F, 1, false],
+	[SPELL_TABLE + 24 * 0x30, 1, false], [SPELL_TABLE + 24 * 0x31, 1, false], [SPELL_TABLE + 24 * 0x32, 1, false],
+	[SPELL_TABLE + 24 * 0x33, 1, false], [SPELL_TABLE + 24 * 0x34, 1, false], [SPELL_TABLE + 24 * 0x35, 1, false],
+	[SPELL_TABLE + 24 * 0x36, 1, false], [SPELL_TABLE + 24 * 0x37, 1, false], [SPELL_TABLE + 24 * 0x38, 1, false],
+	[SPELL_TABLE + 24 * 0x39, 1, false], [SPELL_TABLE + 24 * 0x3A, 1, false], [SPELL_TABLE + 24 * 0x3B, 1, false],
+	[SPELL_TABLE + 24 * 0x3C, 1, false], [SPELL_TABLE + 24 * 0x3D, 1, false], [SPELL_TABLE + 24 * 0x3E, 1, false],
+	[SPELL_TABLE + 24 * 0x3F, 1, false], [SPELL_TABLE + 24 * 0x40, 1, false], [SPELL_TABLE + 24 * 0x41, 1, false],
+	[SPELL_TABLE + 24 * 0x42, 1, false], [SPELL_TABLE + 24 * 0x43, 1, false], [SPELL_TABLE + 24 * 0x44, 1, false],
+	[SPELL_TABLE + 24 * 0x45, 1, false], [SPELL_TABLE + 24 * 0x46, 1, false], [SPELL_TABLE + 24 * 0x47, 1, false],
+	[SPELL_TABLE + 24 * 0x48, 1, false], [SPELL_TABLE + 24 * 0x49, 1, false], [SPELL_TABLE + 24 * 0x4A, 1, false],
+	[SPELL_TABLE + 24 * 0x4B, 1, false], [SPELL_TABLE + 24 * 0x4C, 1, false], [SPELL_TABLE + 24 * 0x4D, 1, false],
+	[SPELL_TABLE + 24 * 0x4E, 1, false], [SPELL_TABLE + 24 * 0x4F, 1, false], [SPELL_TABLE + 24 * 0x50, 1, false],
+	[SPELL_TABLE + 24 * 0x51, 1, false], [SPELL_TABLE + 24 * 0x52, 1, false], [SPELL_TABLE + 24 * 0x53, 1, false],
+	[SPELL_TABLE + 24 * 0x54, 1, false], [SPELL_TABLE + 24 * 0x55, 1, false], [SPELL_TABLE + 24 * 0x56, 1, false],
+	[SPELL_TABLE + 24 * 0x57, 1, false], [SPELL_TABLE + 24 * 0x58, 1, false], [SPELL_TABLE + 24 * 0x59, 1, false],
+	[SPELL_TABLE + 24 * 0x5A, 1, false], [SPELL_TABLE + 24 * 0x5B, 1, false], [SPELL_TABLE + 24 * 0x5C, 1, false],
+	[SPELL_TABLE + 24 * 0x5D, 1, false], [SPELL_TABLE + 24 * 0x5E, 1, false], [SPELL_TABLE + 24 * 0x5F, 1, false]]
 # held_item_record as it was given, for no weapon in hand, which leaves it
 var _held_given := 0
 
@@ -395,6 +431,13 @@ func mem_set(addr: int, v: int) -> void:
 		KFTalk.flags[addr - STORY_FLAGS] = v
 	elif addr == LEVEL_BLOCK:
 		KFGame.block = [v, v, v, 0xFF, 0xFF]
+	elif addr == CASTING_SPELL:
+		var k := (v - SPELL_TABLE) / 24
+		casting = k if v >= SPELL_TABLE and k < SPELLS and (v - SPELL_TABLE) % 24 == 0 else -1
+	elif addr == 0x801B2588:
+		KFGame.minutes = v
+	elif addr == 0x801B2522:
+		KFCard.kept["b2522"] = PackedByteArray([v & 0xFF, (v >> 8) & 0xFF])
 
 
 # @port check -- the fields MEM_WORKED names, as the game's bytes would hold them
@@ -418,6 +461,13 @@ func mem_get(addr: int) -> int:
 		return int(KFTalk.flags[i]) if i < KFTalk.flags.size() else 0
 	if addr == LEVEL_BLOCK:
 		return int(KFGame.block[0]) if not KFGame.block.is_empty() else _level()
+	if addr == CASTING_SPELL:
+		return 0 if casting < 0 else SPELL_TABLE + 24 * casting
+	if addr == 0x801B2588:
+		return KFGame.minutes
+	if addr == 0x801B2522:
+		var b := KFCard.kept_bytes("b2522", 2)
+		return int(b[0]) | int(b[1]) << 8
 	return 0
 var fade := 0
 var inventory := KFItems.new()
@@ -492,8 +542,14 @@ func _ready() -> void:
 	if KFLightTable.load_source():
 		coll.look = KFLightTable.step(KFLightTable.reset(coll.look))
 	KFWeapon.load_from()
-	character = KFLevels.fresh()
 	equip.load_tables()
+	# a new game, or a death without the crystal: new_character, the place
+	# then the world's node's (the death's respawn below); a crossing, the
+	# crystal and a save off the card bring their own, over a fresh one
+	if arrive == null and KFCard.loaded == null:
+		new_character()
+	else:
+		character = KFLevels.fresh()
 	gx = int(position.x * UNIT)
 	gy = int(-position.y * UNIT)
 	gz = int(-position.z * UNIT)
@@ -754,6 +810,46 @@ func equip_weapon(id: int) -> void:
 		character["spells"] = sp
 	recalc_stats()
 	KFInfo.note("player: weapon %d in hand" % id)
+
+
+# new_character (0x8002b468), a new game's and a death's without the crystal:
+# the character at level 1 off level_table's first row (KFLevels.fresh: the
+# experience 0, the excellector's mark -1, HP and MP most, stat 36, the five
+# skills from the row's +6, which is 0, and 10 more on the fifth, the next
+# level's experience, 0x801b2530 0); 0x801b2522, the gold, the flash and
+# play_minutes 0; nothing worn, equip_armour(0xff, 0xff), nothing cast;
+# set_spell_a(0xff), equip_weapon(0), the leather plate in slot 1
+# (equip_armour(0x2a, 1)), set_spell_b(0xff) and set_button_item(0xff) --
+# with 0xff none of the three loads a bank or touches the other two's byte;
+# the place (0x1f000, -0x3c00, 0x4000), the pitch, the facing and the roll
+# 0, the floor 5; every spell's learnt byte cleared -- after equip_weapon,
+# which may have set the swords' -- and light's (29) set; player_restore.
+# @orig game:0x8002b468 new_character  status:verified -- tools/against.py, 420 of 420 runs of the game's own over every snapshot, the block strewn; set_spell_a/b's region byte (0x801b09fc) is the bank loader's, which KFAudio.spell_bank takes as its argument
+func new_character() -> void:
+	character = KFLevels.fresh()
+	hp_max = int(character["hp_max"])
+	KFCard.kept["b2522"] = PackedByteArray([0, 0])
+	gold = 0
+	flash_colour = 0
+	flash = 0
+	KFGame.minutes = 0
+	worn = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
+	equip_armour(0xFF, 0xFF)
+	casting = -1
+	spell_a = 0xFF                    # set_spell_a(0xff)
+	equip_weapon(0)
+	equip_armour(0x2A, 1)
+	spell_b = 0xFF                    # set_spell_b(0xff); set_button_item(0xff)
+	item_b = 0xFF
+	gy = -0x3C00
+	gz = 0x4000
+	pitch = 0
+	facing = 0
+	roll = 0
+	gx = 0x1F000
+	layer = 5
+	character["spells"] = KFLevels.new_spells()
+	_restore()
 
 
 # equip_armour (0x8002bb84): a thing worn in one of the seven slots -- slot
@@ -2929,8 +3025,7 @@ func _dying() -> void:
 		KFTalk.load_level(0)
 		KFTalk.flags[9] = 1
 		KFSeq.reset()                     # build_seq_index (0x80031e40)
-		KFGame.minutes = 0                # new_character (0x8002b530), and 0x801b2522
-		KFCard.kept.erase("b2522")
+		# new_character itself is the reloaded world's player's (_ready)
 	fade = 0
 	# either way level 0, entered anew (level_enter_anew(0, 0, 0, 0, 0, 0xff),
 	# 0x80031e70): on the ground, and the fade back

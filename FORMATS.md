@@ -6263,7 +6263,10 @@ whose code is not in the game. None of the six is in `skill_unlock`'s five
 lists, and nothing else sets their unlocked byte, so the game never lists them.
 
 **The unlocked byte has other writers, for the weapons' spells.**
-`new_character` zeroes it on all 96 records and sets it on 29, *light*;
+`new_character` zeroes it on all 96 records and sets it on 29, *light* --
+**after** its `equip_weapon(0)`, which sets the swords' spells when story
+flags 39 and 45 are up, so a new character never keeps them (held to the
+game's own on 2026-12-11; the port had the order the other way);
 `skill_unlock` sets it on the 25 its lists hold; and the weapons' spells, records
 `0x36..0x4c`, are set by the level's own code: **level 6** (the Forest of Varde),
 conversation entity 10 at pc 35 ("How about a lesson before you go?"), calls the
@@ -11432,6 +11435,21 @@ way. **bp20's recording shows the order**: the killing hit's `HURT out hp=0`,
 then `has_item(107)`, then the level load's states. The port does all of it
 (`godot/player.gd` `_dying`) but the crystal's branch, since it keeps no
 inventory for the player yet.
+
+**`new_character` (`0x8002b468`) whole**, as the game's own makes it
+(`tools/against.py`, 420 of 420 runs over every snapshot, the player block
+and the spells strewn): the character at level 1 off `level_table`'s first
+row -- experience 0, `excellector_mark` -1, HP and MP most, stat 36, the
+five skills from the row's `+6` (0) and 10 more on the fifth, the next
+level's experience, `0x801b2530` 0; `0x801b2522`, the gold, the flash and
+`play_minutes` 0; the seven worn bytes `0xff` and `equip_armour(0xff,
+0xff)`; `casting_spell` 0; `set_spell_a(0xff)`, `equip_weapon(0)`,
+`equip_armour(0x2a, 1)` (the leather plate), `set_spell_b(0xff)`,
+`set_button_item(0xff)` -- with `0xff` none of the three loads a bank or
+clears the other two's byte, though `set_spell_a/b` write the region byte
+`0x801b09fc` the bank loader reads; the place (`0x1f000`, `-0x3c00`,
+`0x4000`), pitch, facing and roll 0, the floor 5; the spells' learnt bytes
+as above; `player_restore`.
 
 ### A level entered anew
 

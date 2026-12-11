@@ -973,6 +973,8 @@ func _against() -> bool:
 	# case's MEM_WORKED puts its own into: as they were, after
 	var keep_flags: Array = KFTalk.flags.duplicate()
 	var keep_block: Array = KFGame.block.duplicate()
+	var keep_minutes := KFGame.minutes
+	var keep_kept: Dictionary = KFCard.kept.duplicate()
 	for r in d["routines"]:
 		var name := str(r["routine"])
 		var ok := 0
@@ -992,6 +994,8 @@ func _against() -> bool:
 			pl.coll = coll
 			KFTalk.flags = []             # each case from blank statics, and its own put in
 			KFGame.block = []
+			KFGame.minutes = 0
+			KFCard.kept = {}
 			var mem: Array = pl.MEM
 			var worked: Array = pl.MEM_WORKED
 			var inp := _runs(c["in"])
@@ -1065,6 +1069,8 @@ func _against() -> bool:
 		per.append("%s %d/%d" % [name, ok, (r["cases"] as Array).size()])
 	KFTalk.flags = keep_flags
 	KFGame.block = keep_block
+	KFGame.minutes = keep_minutes
+	KFCard.kept = keep_kept
 	print("against the game: %d of %d cases of the game's own code, byte for byte -- %s" % [
 		n - bad, n, ", ".join(per)])
 	if not unkept.is_empty():
@@ -1948,13 +1954,15 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 			pl._plane_depth()
 		"player_restore":
 			pl._restore()
-		"equip_armour", "equip_weapon":
+		"equip_armour", "equip_weapon", "new_character":
 			if not pl.equip.load_tables():
 				return false
 			if name == "equip_armour":
 				pl.equip_armour(int(a[0]), int(a[1]))
-			else:
+			elif name == "equip_weapon":
 				pl.equip_weapon(int(a[0]))
+			else:
+				pl.new_character()
 		"player_knock", "player_knock_hard":
 			var v := []
 			for q in [int(a[0]), int(a[1])]:

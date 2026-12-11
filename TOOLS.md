@@ -945,7 +945,9 @@ bonus timers, the weapon and the worn things, story flags 39, 45 and `0x61`
 and the level block's byte 0 strewn, `held_item_record` as its one writer
 leaves it; the weapon's model read and install are the engine's, stood in
 for and unheard -- a stand-in named None; put back, the story byte at 0
-fails 123 and 107), **420 of 420** cases each over every snapshot
+fails 123 and 107), `new_character` (the player block, the equipment and
+the spells' learnt bytes strewn; put back, the spells cleared before
+equip_weapon instead of after fails 320), **420 of 420** cases each over every snapshot
 -- MEM's element may now be a dictionary's key (`caps`, `character`), and
 MEM_WORKED's fields come out of the stretch around as well as out of the
 inputs (the skills, the worn records, the spells' learnt bytes, the story

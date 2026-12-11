@@ -232,7 +232,7 @@ static func new_spells() -> Array:
 
 # What a fresh character is, out of the table's first record rather than out of
 # a constant: 0x8002b468 seeds the block at level 1 the same way.
-# @orig game:0x8002b468 new_character  status:partial -- the level, the experience, the excellector's mark (0x801b24ec), HP and MP, stat 36, the five that grow, 0x801b2530 and the spells' flags; the equipment is player.gd's (worn, weapon_id); not the gold or the place
+# @orig game:0x8002b468 new_character  status:transcribed -- the character's part of it, which player.gd new_character (the whole, verified) takes: the level, the experience, the excellector's mark (0x801b24ec), HP and MP, stat 36, the five that grow, 0x801b2530 and the spells' flags
 static func fresh() -> Dictionary:
 	load_from()
 	var r: Dictionary = levels[0] if not levels.is_empty() else {}
