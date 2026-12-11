@@ -464,7 +464,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 	if ymid == 0x7FFFFFFF:
 		ymid = y - (body >> 1)
 	var out := {"mask": 0, "floor": NO_SURFACE, "ceil": CEIL_START, "push": 0,
-		"push_angle": 0, "at": -1}
+		"push_angle": 0, "at": -1, "base": 0}
 	surfaces.clear()                 # the three planes seeded to 100000 at tile_collision's entry
 	var cx := x >> 11
 	var cz := z >> 11
@@ -476,6 +476,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 	var base := -128 * cells[i + 2]
 	out["ceil"] = base + CEIL_START
 	out["at"] = i                    # the cell and layer, what 0x801e6468 holds
+	out["base"] = base               # collision_scratch, as select_cell_layer leaves it
 	if not shapes.has(key):             # 255 is a shape too: the void (tools/collision.py Level.shape)
 		return out
 	var sh: Dictionary = shapes[key]

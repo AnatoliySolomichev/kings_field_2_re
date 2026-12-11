@@ -30,6 +30,12 @@ static func s16(v: int) -> int:
 	return v - 0x10000 if v >= 0x8000 else v
 
 
+# @port helper -- a word, sign-extended: the CPU's 32-bit wrap
+static func s32(v: int) -> int:
+	v &= 0xFFFFFFFF
+	return v - 0x100000000 if v >= 0x80000000 else v
+
+
 # @port helper -- a little-endian halfword out of a record's bytes
 static func u16f(raw: Array, off: int) -> int:
 	if off + 1 >= raw.size():
@@ -387,7 +393,8 @@ func brake(a: Dictionary, decel: int, flags: int, others: Array, player: Vector3
 # collide_query for a creature: its own radius and height on the tiles, then
 # the other awake creatures (0x10) and the player (0x80).
 # @orig game:0x80033f38 collide_query  status:partial -- a creature's 0x93: the tiles, the fence (2), the other creatures (0x10) and the player (0x80)
-func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i) -> Dictionary:
+func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
+		with_player := true) -> Dictionary:
 	var keep_r := coll.radius
 	var keep_b := coll.body
 	coll.radius = int(a["radius"])
@@ -407,7 +414,7 @@ func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i) -> D
 			q["mask"] = int(q["mask"]) | 0x10
 			q["thing"] = Vector2i(o["px"], o["pz"])
 			return q
-	if coll.in_range(player.x, player.y, player.z, x, int(a["py"]), z,
+	if with_player and coll.in_range(player.x, player.y, player.z, x, int(a["py"]), z,
 			0x320 + int(a["radius"]), 0x6A4, a["height"]) != -1:
 		q["mask"] = int(q["mask"]) | 0x80
 		q["thing"] = Vector2i(player.x, player.z)
@@ -543,23 +550,70 @@ func move_horizontal(a: Dictionary, flags: int, others: Array, player: Vector3i)
 	return seen
 
 
-# actor_move_vertical (0x8004e330), states 0, 0x10 and 0x20. Each frame
-# the floor it stands on (+3) is the layer collide_surface asked -- 2 the
-# upper, else 1 (0x8004e3b4) -- and again the one a free fall's step was
-# asked on (0x8004e680).
-# @orig game:0x8004e330 actor_move_vertical  status:partial -- not the ballistic 0x30, nor the blow a fall onto the player deals
-func move_vertical(a: Dictionary, kind: Dictionary) -> void:
+# collide_surface (0x80033b10) at the creature, its radius and height:
+# [the surface, the layer's base (collision_scratch), the layer's offset 0
+# or 5 (collision_layer_offset)].
+# @orig game:0x80033b10 collide_surface  status:transcribed -- at a creature's size, with the base and the layer select_cell_layer leaves
+func v_surface(a: Dictionary) -> Array:
 	var keep_r := coll.radius
 	var keep_b := coll.body
 	coll.radius = int(a["radius"])
 	coll.body = int(a["height"])
-	var sq := coll.query(int(a["px"]), int(a["py"]), int(a["pz"]), int(a["py"]) - 0x500)
-	var surf := int(sq["floor"])
-	if int(sq["at"]) >= 0:
-		a["floor"] = 2 if int(sq["at"]) % 6 == 3 else 1
+	var q := coll.query(int(a["px"]), int(a["py"]), int(a["pz"]), int(a["py"]) - 0x500)
+	coll.radius = keep_r
+	coll.body = keep_b
+	return [int(q["floor"]), int(q["base"]), 5 if int(q["at"]) >= 0 and int(q["at"]) % 6 == 3 else 0]
+
+
+# collide_query (0x80033f38) at height y, at collision_layers -- the tiles
+# and the fence, and unless the creature's flag 4 says 3 the other creatures
+# (0x10) and the player (0x80): [the mask, the surface it leaves, the base,
+# the layer's offset].
+# @orig game:0x80033f38 collide_query  status:partial -- a creature's 0x93 or 3 at a height of its own, through _query
+func v_query(a: Dictionary, x: int, y: int, z: int, others: Array, player) -> Array:
+	var keep := int(a["py"])
+	a["py"] = y
+	var all := not (int(a.get("eflags", 0)) & 4) and player != null
+	var q := _query(a, x, z, others if all else [], player if all else Vector3i.ZERO, all)
+	a["py"] = keep
+	return [int(q["mask"]), int(q["floor"]), int(q["base"]),
+		5 if int(q["at"]) >= 0 and int(q["at"]) % 6 == 3 else 0]
+
+
+# actor_move_vertical (0x8004e330), a state machine on +0xd. First the
+# floor: collide_surface at the creature, its layer to +3 (2 the upper,
+# else 1), and with entity flag 0x400 the layer's base taken for the
+# surface -- a creature that stands on its cell's ground whatever is drawn
+# over it.
+#   0     a surface above the feet starts a rise at -0x64 (0x20), one below
+#         a fall from rest (0x10)
+#   0x20  up by the velocity, which gains 5 a frame, until on the surface
+#   0x10  collide_query at the next height: clear, on down, the velocity
+#         gaining the kind's +5; on the player alone (0x80) at 0x29 or
+#         faster, a blow of the kind's +6 on the player; a floor (4) stands
+#         it on the query's surface -- with 0x400 on the base, unless the
+#         feet are still above it, when it falls on -- else it is grounded,
+#         or with 0x400 falls on
+#   0x30  a ballistic arc, its clock t in +0x52: +0x3c - t * +0x6a +
+#         (t * t * +0x6c) / 2; clear, it goes there, t one more and the
+#         query's layer to +3 (0x8004e680); struck -- on the player the same
+#         blow -- it falls from rest (0x10)
+# Returns that blow's player_take_hit arguments, [0, +6, 0, 0, 0, 0, 0, 0,
+# 0, 0x1000, 0xa], or []. Only sub_8004e27c, arm 9's, starts an arc, and no
+# record on the disc runs arm 9.
+# @orig game:0x8004e330 actor_move_vertical  status:verified -- tools/ai.py --vertical, 1680 of 1680 runs of the game's own over every level's kinds, the two queries answered from a script; the self-test this to the game's own answers, 224 of 224 (creature falls); the 0x400 base left out fails 29
+func move_vertical(a: Dictionary, kind: Dictionary, others := [], player = null) -> Array:
+	var blow := []
+	var sv := v_surface(a)
+	var surf := int(sv[0])
+	a["floor"] = 2 if int(sv[2]) != 0 else 1                     # 0x8004e3b4
+	var f := int(a.get("eflags", 0))
+	if f & 0x400:
+		surf = int(sv[1])
+	var crush := [0, int(kind.get("crush", 0)), 0, 0, 0, 0, 0, 0, 0, 0x1000, 0xA]
 	match int(a["vst"]):
 		0:
-			var d := surf - int(a["py"])
+			var d := s32(surf - int(a["py"]))
 			if d < 0:
 				a["vst"] = 0x20
 				a["vy"] = -0x64
@@ -567,30 +621,56 @@ func move_vertical(a: Dictionary, kind: Dictionary) -> void:
 				a["vst"] = 0x10
 				a["vy"] = 0
 		0x20:
-			a["py"] = int(a["py"]) + int(a["vy"])
+			a["py"] = s32(int(a["py"]) + int(a["vy"]))
 			a["vy"] = s16(int(a["vy"]) + 5)
 			if not (surf < int(a["py"]) and int(a["vy"]) < 0):
 				a["py"] = surf
 				a["vst"] = 0
 		0x10:
-			var ny: int = int(a["py"]) + int(a["vy"])
-			var q := coll.query(int(a["px"]), ny, int(a["pz"]))
-			if coll.fenced(q):          # 0x8004e488 asks collide_query too
-				q["mask"] = int(q["mask"]) | 1
-				q["floor"] = KFCollision.FENCED_SURFACE
-			if int(q["mask"]) == 0:
+			var ny := s32(int(a["py"]) + int(a["vy"]))
+			var q := v_query(a, int(a["px"]), ny, int(a["pz"]), others, player)
+			var mask := int(q[0])
+			var on := mask == 0                                      # .L7: falls on
+			if mask != 0:
+				if mask == 0x80 and int(a["vy"]) >= FALL_HURTS:
+					blow = crush
+				if mask & 4:
+					if f & 0x400:
+						if int(a["py"]) < int(q[2]):
+							on = true
+						else:
+							a["py"] = int(q[2])
+							a["vy"] = 0
+							a["vst"] = 0
+					else:
+						a["py"] = int(q[1])
+						a["vy"] = 0
+						a["vst"] = 0
+				elif f & 0x400:
+					on = true
+				else:
+					a["vst"] = 0
+			if on:
 				a["py"] = ny
 				a["vy"] = s16(int(a["vy"]) + int(kind["fall"]))
-				if int(q["at"]) >= 0:
-					a["floor"] = 2 if int(q["at"]) % 6 == 3 else 1
-			elif int(q["mask"]) & 4:
-				a["py"] = int(q["floor"])
-				a["vy"] = 0
-				a["vst"] = 0
+		0x30:
+			var t := int(a["vy"])
+			var lo := s32(s32(int(a.get("arc_g", 0)) * t) * t)
+			var ny := s32(s32(int(a.get("arc_y", 0)) - s32(int(a.get("arc_v", 0)) * t)) + (lo >> 1))
+			var q := v_query(a, int(a["px"]), ny, int(a["pz"]), others, player)
+			if int(q[0]) == 0:
+				a["py"] = ny
+				a["vy"] = s16(t + 1)
+				a["floor"] = 2 if int(q[3]) != 0 else 1             # 0x8004e680
 			else:
-				a["vst"] = 0
-	coll.radius = keep_r
-	coll.body = keep_b
+				if int(q[0]) == 0x80:
+					blow = crush
+				a["vst"] = 0x10
+				a["vy"] = 0
+	return blow
+
+
+const FALL_HURTS := 0x29           # a fall onto the player hurts from this velocity on
 
 
 # -- one frame --------------------------------------------------------------------
@@ -856,7 +936,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 					a["b13"] = (int(a.get("b13", 0)) & 0xF8) | int(r2[0xE])
 			var s3 := s16(int(a["sub"]))
 			if s3 == 0 and int(a["clock"]) >= 0x400 and (int(a.get("eflags", 0)) & HOLD) != 0:
-				_tail(a, kind, player)      # 0x8005063c: held, nothing but the tail (0x80052c14)
+				_tail(a, kind, player, others)      # 0x8005063c: held, nothing but the tail (0x80052c14)
 				return blow
 			if s3 == 0:
 				clock(a, s16f(raw, 8))
@@ -874,7 +954,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 					if with_op(kind, 2) != null:
 						_untint(a, kind)
 			elif s3 == 0x63:            # a part whose leader died (the tail sets it)
-				_tail(a, kind, player)
+				_tail(a, kind, player, others)
 				return blow
 			else:
 				a["sub"] = (s3 + 1) & 0xFFFF
@@ -886,7 +966,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> D
 		_:
 			if not ARMS.has(int(a["op"])):  # 0x80052bf8: the level's entry 17
 				entry17(a, kind, player, others)
-	_tail(a, kind, player)
+	_tail(a, kind, player, others)
 	return blow
 
 
@@ -1303,14 +1383,16 @@ static func _fade_out(a: Dictionary, first: bool) -> void:
 # goes where its leader puts it (follow); else the vertical move unless +0x28
 # has 0x10000.
 # @orig game:0x80052c14 actor_tick+0x2b6c  status:transcribed -- the follower's branch (follow) and the vertical move by the flags; not the grid_mark at the end, which actors.gd's solid() stands in for
-func _tail(a: Dictionary, kind: Dictionary, player := Vector3i.ZERO) -> void:
+func _tail(a: Dictionary, kind: Dictionary, player := Vector3i.ZERO, others := []) -> void:
 	var f := int(a.get("eflags", 0))
 	if f & 0x10:
 		var lead = leader_of.call(a) if leader_of.is_valid() else null
 		if lead != null:
 			follow(a, lead, kind, player)
 	elif not f & 0x10000:
-		move_vertical(a, kind)
+		var crushed := move_vertical(a, kind, others, player)
+		if not crushed.is_empty():
+			a["crushed"] = crushed
 
 
 # The leader of a part (the slot its +0x22 names, which actor_select puts in

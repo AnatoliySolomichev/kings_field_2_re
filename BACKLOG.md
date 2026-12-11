@@ -621,8 +621,9 @@ ported too (`godot/actors.gd`), in FORMATS.md section 17. Still open:
 
 Movement is a separate matter and half done already: `actor_move_horizontal`
 (`0x8004dbc8`) and `actor_move_vertical` (`0x8004e330`) are both transcribed in
-FORMATS.md section 4, with gravity per monster kind out of the entity record.
-What is missing is the AI that decides where they go.
+FORMATS.md section 4, with gravity per monster kind out of the entity record;
+`actor_move_vertical` whole, against the game's own (2026-12-11, `tools/ai.py
+--vertical`). What is missing is the AI that decides where they go.
 
 ## 5b. Movement the player can change
 

@@ -2690,6 +2690,16 @@ func take_blow(a: Dictionary, rec: Array) -> void:
 	_hit(attacks, int(rec[0x11]), KFDamage.ARG9, KFDamage.ARG10, at)
 
 
+# A creature fallen onto the player (actor_move_vertical, 0x8004e4d4 and
+# 0x8004e68c): player_take_hit with the blow it hands -- its kind's +6 as
+# the second attack, the rest 0, 0x1000 and 0xa -- from the creature's place.
+# @port helper -- actor_move_vertical's player_take_hit, into _hit
+func take_crush(a: Dictionary, args: Array) -> void:
+	_hit([int(args[0]), int(args[1]), int(args[2]), int(args[4]), int(args[5]), int(args[6]),
+		int(args[7]), int(args[8])], int(args[3]), int(args[9]), int(args[10]),
+		Vector3i(int(a["px"]), int(a["py"]), int(a["pz"])))
+
+
 # @port helper -- a little-endian halfword out of a record's bytes
 static func _u16(rec: Array, o: int) -> int:
 	return int(rec[o]) | (int(rec[o + 1]) << 8)

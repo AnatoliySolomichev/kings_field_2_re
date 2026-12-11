@@ -1658,7 +1658,22 @@ python3 tools/ai.py --locked      every creature frame stepped from bp16's
                                   log: 8539 of 8933 land exactly
 python3 tools/ai.py --tail        actor_tick's tail for a part and its leader,
                                   against the game's own: 840 of 840
+python3 tools/ai.py --vertical    actor_move_vertical against the game's own:
+                                  1680 of 1680 over every level's kinds, its
+                                  two queries answered from a script
 ```
+
+`--vertical` (2026-12-11) is the first check `actor_move_vertical` has had:
+`arm_check` stands it in. Each case puts a creature of the level's kinds
+anywhere, in a state of the four or another, with flags 4, 0x400 and the
+two top bits the query carries either way and an arc's three halves, and
+answers `collide_surface` and `collide_query` from a script -- the surface,
+the layer's base and offset left where the game's own leave them -- while
+`player_take_hit` is logged; the model's `v_surface` and `v_query` answer
+the same. Put back, the flag 0x400 left out fails 168, the arc's layer
+not written 36. `vertical_export` writes eight a level into
+`aicheck.json` with the game's own answers, which the self-test holds
+`godot/ai.gd move_vertical` to ("creature falls").
 
 `ai.py` also carries the machine itself -- `pick`, `tick`, the moves -- and
 `export` writes `aiNN.json` for `godot/ai.gd`, with a run of one creature

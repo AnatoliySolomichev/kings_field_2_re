@@ -466,7 +466,8 @@ def main(quick=False, only_check=False, since=None):
         "the creatures' behaviours, against every snapshot's RAM",
         ["bytes of the kinds", "runs of one behaviour", "creature frames exact",
               "the hold (+0x28 bit 0x800)", "actor_behaviour, against",
-              "actor_pick, against", "actor_tick's arms, against", "actor_tick's tail"]))
+              "actor_pick, against", "actor_tick's arms, against", "actor_tick's tail",
+              "actor_move_vertical, against"]))
     steps.append((["tools/doors.py", "--check"],
         "the doors, the gates and the hidden wall, against what was played and the game's code",
         ["steps of a moving door", "steps of a lift door", "more at 0x14",

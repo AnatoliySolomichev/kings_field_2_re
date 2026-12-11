@@ -542,6 +542,35 @@ motion happens:
 | `0x20` | stepping up | `v = -0x64` on entry, `y += v`, `v += 5`; snap to the surface on reaching it |
 | `0x30` | thrown | `y = actor[+0x3c] - t*(+0x6a) + t²*(+0x6c)/2`, a ballistic arc with `t` in `+0x52` |
 
+**The rest of it, read whole on 2026-12-11 and held to the game's own**
+(`tools/ai.py --vertical`, 1680 of 1680 runs over every level's kinds, the
+two queries answered from a script):
+
+* every frame first `collide_surface` at the creature, and the layer it
+  picked into `+3` (2 the upper, else 1); with entity flag **`0x400`** --
+  48 of the 265 kinds on the disc -- the surface is then the layer's
+  **base**, `collision_scratch` as `select_cell_layer` leaves it (`-(the
+  layer's height byte) << 7`), so such a creature stands on its cell's
+  ground whatever shape is over it;
+* `0x10` asks `collide_query` at the next height with `collision_layers`
+  (`0x93`, or 3 for a kind with flag 4): clear, it falls on; **on the player
+  alone (`0x80`) at a velocity of `0x29` or more the player takes a blow** --
+  `player_take_hit(0, def[+6], 0, 0, 0, 0, 0, 0, 0, 0x1000, 0xa, the
+  creature's place)`; a floor (4) stands it on the query's surface and
+  grounds it -- with `0x400` on the base, unless its feet are still above the
+  base, when it falls on; anything else grounds it, or with `0x400` lets it
+  fall on;
+* `0x30` takes the arc's height, and clear goes there with `t + 1` and the
+  query's layer into `+3` (`0x8004e680` -- the only `+3` besides the head's,
+  which the port and `tools/ai.py` had put on the plain fall instead); struck
+  -- on the player the same blow -- it falls (`0x10`) from rest. Only
+  `sub_8004e27c`, called from arm 9 of `actor_tick`, starts an arc, and no
+  record on the disc runs arm 9, so this one is never seen.
+
+Until this the port's fall asked the tiles alone: a creature fell through
+the player and the other creatures, and the `0x400` kinds stood on the
+nearest surface rather than their cell's ground.
+
 `def` is the actor's entity definition, `entity_table + 120 * actor[+2]`, so
 **fall acceleration is per monster kind** where the player's is a constant.
 

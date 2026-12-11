@@ -8,6 +8,8 @@
                                      the game's own, every level's kinds
     python3 tools/ai.py --arms [-v]  actor_tick's arms against the game's own,
                                      every level's creatures a frame at a time
+    python3 tools/ai.py --vertical   actor_move_vertical against the game's own,
+                                     its two queries answered from a script
 
 ## Where the behaviours are
 
@@ -616,40 +618,126 @@ def move_horizontal(a, lvl, flags, others=(), player=None):
     return seen
 
 
-def move_vertical(a, lvl, kind):
-    """actor_move_vertical (0x8004e330), states 0, 0x10 and 0x20.
+def _layer_base(lvl, x, z, ymid):
+    """select_cell_layer (0x800324f0) as collide_surface and collide_query
+    leave it: the layer's offset (0 or 5, collision_layer_offset) and its
+    base, -(its height byte) << 7 (collision_scratch); 0 and 0 off the grid."""
+    import collision
+    import movement
+    if not (0 <= x <= movement.GRID_MAX and 0 <= z <= movement.GRID_MAX):
+        return 0, 0
+    c = lvl.cell(x >> 11, z >> 11)
+    off = collision.layer_of(c, ymid)
+    return off, -(c[off + 1]) << 7
 
-    0 grounded: a floor above the feet starts a rise at -0x64 (0x20), one
-    below a fall (0x10). 0x20 rises by the velocity, which gains 5 a frame,
-    until the feet are on the floor. 0x10 falls by the velocity, which gains
-    the kind's +5, onto the floor its query meets. Entity flag 0x400 stands
-    it on the floor's base instead; the ballistic 0x30 is not here.
-    """
+
+def v_surface(a, lvl):
+    """collide_surface (0x80033b10) at the creature, its radius, height and
+    flags: (the surface, its base, the layer's offset)."""
     import movement
     _m, surf = movement.query(lvl, a["x"], a["y"], a["z"], radius=a["radius"],
                               body=a["height"], ymid=a["y"] - 0x500)
+    off, base = _layer_base(lvl, a["x"], a["z"], a["y"] - 0x500)
+    return surf, base, off
+
+
+def v_query(a, lvl, x, y, z, others=(), player=None):
+    """collide_query (0x80033f38) at the creature's collision_layers: the
+    tiles and the fence, the other creatures (0x10) and the player (0x80) --
+    (the mask, the surface it leaves, the base, the layer's offset)."""
+    import movement
+    keep = a["y"]
+    a["y"] = y
+    try:
+        mask, cur, _thing = _clear(a, lvl, x, z, others, player)
+    finally:
+        a["y"] = keep
+    body = a["height"]
+    off, base = _layer_base(lvl, x, z, y - (((body << 4) & 0xFFFFFFFF) >> 5))
+    return mask, cur, base, off
+
+
+FALL_HURTS = 0x29          # a fall onto the player hurts from this velocity on
+
+
+def move_vertical(a, lvl, kind, others=(), player=None):
+    """actor_move_vertical (0x8004e330), a state machine on +0xd. Each frame
+    the floor first: collide_surface at the creature, its layer to +3 (2 the
+    upper, else 1), and with entity flag 0x400 the layer's base taken for the
+    surface (collision_scratch) -- a creature that stands on its cell's
+    ground whatever is drawn over it.
+
+    0 grounded: a surface above the feet starts a rise at -0x64 (0x20), one
+    below a fall (0x10, the velocity 0). 0x20 rises by the velocity, which
+    gains 5 a frame, until the feet are on the surface. 0x10 asks
+    collide_query at the next height: clear, it falls on, the velocity
+    gaining the kind's +5; struck on the player alone (0x80) at 0x29 or
+    faster, the player takes a blow of the kind's +6 (player_take_hit(0,
+    +6, 0, 0, ..., 0x1000, 0xa, the creature's place)); a floor (4) stands
+    it on the query's surface -- with 0x400 on the base, unless the feet
+    are still above it, when it falls on -- and grounds it; anything else
+    grounds it, or with 0x400 lets it fall on. 0x30 is a ballistic arc,
+    the clock t in +0x52: y = +0x3c - t * +0x6a + (t * t * +0x6c) / 2,
+    clear and it goes there, t one more and its layer to +3; struck, on
+    the player the same blow, and either way it falls (0x10) from rest.
+    Returns the blow on the player, (0, +6, 0, 0, 0, 0, 0, 0, 0, 0x1000,
+    0xa), or None."""
+    blow = None
+    surf, base, off = v_surface(a, lvl)
+    a["floor"] = 2 if off else 1                                 # 0x8004e3b4
+    if a["flags"] & 0x400:
+        surf = base
     st = a["vst"]
+    crush = (0, kind.get("crush", 0), 0, 0, 0, 0, 0, 0, 0, 0x1000, 0xA)
+
+    def fall_on(ny):                                             # .L7
+        a["y"] = ny
+        a["vy"] = s16(a["vy"] + kind["fall"])
     if st == 0:
-        d = surf - a["y"]
+        d = s32w(surf - a["y"])
         if d < 0:
             a["vst"], a["vy"] = 0x20, -0x64
         elif d > 0:
             a["vst"], a["vy"] = 0x10, 0
     elif st == 0x20:
-        a["y"] += a["vy"]
+        a["y"] = s32w(a["y"] + a["vy"])
         a["vy"] = s16(a["vy"] + 5)
         if not (surf < a["y"] and a["vy"] < 0):
             a["y"], a["vst"] = surf, 0
     elif st == 0x10:
-        ny = a["y"] + a["vy"]
-        mask, cur = creature_query(lvl, a, a["x"], ny, a["z"])   # 0x8004e488
+        ny = s32w(a["y"] + a["vy"])
+        mask, cur, qbase, _off = v_query(a, lvl, a["x"], ny, a["z"], others, player)
+        if mask == 0:
+            fall_on(ny)
+        else:
+            if mask == 0x80 and a["vy"] >= FALL_HURTS:
+                blow = crush
+            if mask & 4:
+                if a["flags"] & 0x400:
+                    if a["y"] < qbase:
+                        fall_on(ny)
+                    else:
+                        a["y"], a["vy"], a["vst"] = qbase, 0, 0
+                else:
+                    a["y"], a["vy"], a["vst"] = cur, 0, 0
+            elif a["flags"] & 0x400:
+                fall_on(ny)
+            else:
+                a["vst"] = 0
+    elif st == 0x30:
+        t = a["vy"]
+        lo = s32w(s32w(a.get("arc_g", 0) * t) * t)
+        ny = s32w(s32w(a.get("arc_y", 0) - s32w(a.get("arc_v", 0) * t)) + (lo >> 1))
+        mask, _cur, _b, qoff = v_query(a, lvl, a["x"], ny, a["z"], others, player)
         if mask == 0:
             a["y"] = ny
-            a["vy"] = s16(a["vy"] + kind["fall"])
-        elif mask & 4:
-            a["y"], a["vy"], a["vst"] = cur, 0, 0
+            a["vy"] = s16(t + 1)
+            a["floor"] = 2 if qoff else 1                        # 0x8004e680
         else:
-            a["vst"] = 0
+            if mask == 0x80:
+                blow = crush
+            a["vst"], a["vy"] = 0x10, 0
+    return blow
 
 
 def tick(a, kind, lvl, player, others, rand, env=None):
@@ -691,7 +779,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
             blow = {"reach": raw[0xE] << 6, "lift": raw[0xF] << 5,
                     "arc": raw[0x10] << 4, "rec": rec}
         _finish_if_done(a, kind, player, rand, env)
-        return _tail(a, lvl, kind, blow)
+        return _tail(a, lvl, kind, blow, others, player)
     if op == 0x13:                                      # 0x80051d1c, a guard
         if a["phase"] == 0:
             a["phase"], a["sub"] = 0xF0, 0
@@ -708,7 +796,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
             clock(a, s16f(raw, 8))
             _finish_if_done(a, kind, player, rand, env)
         brake(a, lvl, kind["accel"], 0xA, others, player)
-        return _tail(a, lvl, kind, blow)
+        return _tail(a, lvl, kind, blow, others, player)
     if op == 0x15:                                      # 0x80051ea8, out of the ground
         if a["phase"] == 0:
             a["phase"], a["sub"] = 0xF0, 0
@@ -735,7 +823,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
             if a["n72"] == -1:
                 finish(a, kind, player, rand, env)
             clock_loop(a, raw[0x19])                    # 0x80052700
-        return _tail(a, lvl, kind, blow)
+        return _tail(a, lvl, kind, blow, others, player)
     if op == 0x1A:                                      # 0x800522f8, out of an object
         if a["phase"] == 0:
             a["phase"], a["sub"] = 0xF0, 0
@@ -759,7 +847,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
             a["n72"] = s16(a["n72"] - 1)
             if a["n72"] == 0:
                 finish(a, kind, player, rand, env)
-        return _tail(a, lvl, kind, blow)
+        return _tail(a, lvl, kind, blow, others, player)
     if op == 0x1F:                                      # 0x80052aac, fading away
         n = s16(a.get("c80", 0))
         if n == 0 and u16f(raw, 0xE) != 0:
@@ -775,19 +863,19 @@ def tick(a, kind, lvl, player, others, rand, env=None):
             elif n >= 0x26:                             # 0x80052b7c: gone, by its
                 a["vanish"] = True                      # category, entry 19 not asked
         brake(a, lvl, kind["accel"] << 1, 0xA, others, player)
-        return _tail(a, lvl, kind, blow)
+        return _tail(a, lvl, kind, blow, others, player)
     if op in (0xC, 0x10):                               # 0x80050978, a flier about
         _hover(a, kind, raw, lvl, player, others, rand, env)    # its home
-        return _tail(a, lvl, kind, blow)
+        return _tail(a, lvl, kind, blow, others, player)
     if op in (0xD, 0x11):                               # 0x80050cf4, a flier at
         _swoop(a, kind, raw, lvl, player, others, rand, env)    # the player
-        return _tail(a, lvl, kind, blow)
+        return _tail(a, lvl, kind, blow, others, player)
     if op == 0xF0:                                      # 0x80052be8
         a["vst"] = 0x60
-        return _tail(a, lvl, kind, blow)
+        return _tail(a, lvl, kind, blow, others, player)
     if op not in ARMS:                                  # 0x80052bf8: the level's
         entry17(env.get("lv", 0), a, kind, env, lvl, player, others, rand)   # entry 17
-        return _tail(a, lvl, kind, blow)
+        return _tail(a, lvl, kind, blow, others, player)
     if op == 0:                                         # 0x800508b4
         if a["phase"] == 0:
             a["phase"] = 0xF0
@@ -912,7 +1000,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
                 a["b13"] = (a.get("b13", 0) & 0xF8) | r2["raw"][0xE]
         s = s16(a["sub"])
         if s == 0 and a["clock"] >= 0x400 and a["flags"] & HOLD:
-            return _tail(a, lvl, kind, blow)            # 0x8005063c: held, nothing
+            return _tail(a, lvl, kind, blow, others, player)            # 0x8005063c: held, nothing
                                                         # but the tail (0x80052c14)
         if s == 0:
             clock(a, s16f(raw, 8))
@@ -930,7 +1018,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
                 if with_op(kind, 2) is not None:
                     _untint(a, kind)
         elif s == 0x63:                                 # a part whose leader died
-            return _tail(a, lvl, kind, blow)            # (the tail sets it)
+            return _tail(a, lvl, kind, blow, others, player)            # (the tail sets it)
         else:
             a["sub"] = (s + 1) & 0xFFFF                 # 0x80050828
             if s >= 0x26:                               # 0x80050868: gone -- the
@@ -938,7 +1026,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
             elif s >= 0x14:                             # its category -- and on
                 _fade_out(a, s == 0x14)                 # through the brake; from
         brake(a, lvl, kind["accel"] << 1, 0xA, others, player)  # 0x14, fading
-    return _tail(a, lvl, kind, blow)
+    return _tail(a, lvl, kind, blow, others, player)
 
 
 # the opcodes actor_tick's switch has an arm for, besides the one 209 share
@@ -1282,12 +1370,15 @@ def _fade_out(a, first):
         a["fade"] = (f + 0xC0) & 0xFFFF if f < 0x1000 else 0x1000
 
 
-def _tail(a, lvl, kind, blow):
+def _tail(a, lvl, kind, blow, others=(), player=None):
     """0x80052c14: a part that follows its leader (+0x28 & 0x10) is placed by
     it (`follow`, which the arms' cases do not reach); else the vertical move
-    unless +0x28 has 0x10000."""
+    unless +0x28 has 0x10000 -- a fall onto the player's blow left in
+    "crushed"."""
     if not a["flags"] & 0x10 and not a["flags"] & 0x10000:
-        move_vertical(a, lvl, kind)
+        crushed = move_vertical(a, lvl, kind, others, player)
+        if crushed is not None:
+            a["crushed"] = crushed
     return blow
 
 
@@ -1666,6 +1757,7 @@ def kind_of(lv, k, blob=None):
     e = blob[k * ENTITY:(k + 1) * ENTITY]
     kd = [x for x in kinds(lv, blob) if x["kind"] == k][0]
     return {"accel": e[3], "turn_accel": e[4], "fall": e[5], "model_byte": e[0],
+            "crush": e[6],          # the blow a fall onto the player deals
             "radius": u16f(e, 0x12), "height": u16f(e, 0x14),
             "behaviours": kd["behaviours"],
             # what a hit reads (actor_take_hit, held_item_tick): the push's
@@ -2074,8 +2166,8 @@ def export(out_dir, lv):
         kf = kind_of(lv, k, blob)
         doc["kinds"][str(k)] = {
             "accel": kf["accel"], "turn_accel": kf["turn_accel"],
-            "fall": kf["fall"], "radius": kf["radius"], "height": kf["height"],
-            "weight": kf["weight"], "arc_face": kf["arc_face"],
+            "fall": kf["fall"], "crush": kf["crush"], "radius": kf["radius"],
+            "height": kf["height"], "weight": kf["weight"], "arc_face": kf["arc_face"],
             "arc_back": kf["arc_back"], "hp": kf["hp"], "exp": kf["exp"],
             "defence": kf["defence"], "gold": kf["gold"], "scale": kf["scale"],
             "model_byte": kf["model_byte"],
@@ -2095,7 +2187,7 @@ def export(out_dir, lv):
 
 def _gd_kind(kind):
     return {"accel": kind["accel"], "turn_accel": kind["turn_accel"], "fall": kind["fall"],
-            "radius": kind["radius"], "height": kind["height"], "gold": kind.get("gold", 0),
+            "crush": kind.get("crush", 0), "radius": kind["radius"], "height": kind["height"], "gold": kind.get("gold", 0),
             "behaviours": [list(b["raw"]) for b in kind["behaviours"]]}
 
 
@@ -2193,7 +2285,7 @@ def arm_export(per_level=3, frames=24, seed=127):
                     mlog["mh"].append([flags, _s16(a_["vx"]), _s16(a_["vz"])])
                     return answers[(len(mlog["mh"]) - 1) % len(answers)]
 
-                def mv(a_, lvl, kind_, mlog=mlog):
+                def mv(a_, lvl, kind_, others=(), player=None, mlog=mlog):
                     mlog["mv"] += 1
                 fly = [rng.choice(FLY_ANSWERS) for _ in range(5)]
                 floors = [rng.choice((0, -0x400, rng.randrange(-0x3000, 0))) for _ in range(2)]
@@ -2262,7 +2354,8 @@ def export_cases(out_dir):
                     "holds (score_check, arm_check)",
            "fields": [GD_KEYS.get(key, key) for key, _o, _n, _s in ARM_FIELDS],
            "sizes": [n for _k, _o, n, _s in ARM_FIELDS],
-           "scores": score_export(), "arms": arm_export(), "tails": tail_export()}
+           "scores": score_export(), "arms": arm_export(), "tails": tail_export(),
+           "verticals": vertical_export()}
     path = os.path.join(out_dir, "aicheck.json")
     with open(path, "w") as f:
         json.dump(doc, f, separators=(",", ":"))
@@ -2927,7 +3020,7 @@ def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False,
                                        _s16(a_["vx"]), _s16(a_["vz"])))
                     return answers[(len(mlog["mh"]) - 1) % len(answers)]
 
-                def mv(a_, lvl, kind_):
+                def mv(a_, lvl, kind_, others=(), player=None):
                     mlog["mv"] += 1
                 move_horizontal, move_vertical, fly_query = mh, mv, mq
                 runs += 1
@@ -3042,8 +3135,220 @@ def effects_call(cpu, addr):
     return cpu.r[2]
 
 
+COLLIDE_SURFACE, PLAYER_TAKE_HIT = 0x80033B10, 0x8002AB18
+COLLISION_SURFACE, COLLISION_SCRATCH = 0x801E6474, 0x801E6470
+COLLISION_LAYER_OFFSET = 0x801E646E
+
+
+def vertical_cases(lv, n, rng, snap="a1"):
+    """`n` creatures of level `lv` for actor_move_vertical: a kind of the
+    level, anywhere on the grid, in state 0, 0x10, 0x20, 0x30 or another,
+    the velocity (the arc's clock in 0x30) about 0, -0x64 and the bound
+    0x29 or at random, the kind's flags with 0x4 (collision_layers 3, as
+    actor_tick's head leaves them, else 0x93), 0x400 and the two top bits
+    the query carries either way, the arc's start and two rates, and a
+    script for collide_surface and collide_query: each its surface, the
+    layer's base and offset and the query's mask -- a floor (4), the player
+    alone (0x80), the two, a wall, another creature, nothing.
+    [(ram, slot, kind, script)]."""
+    import hit
+    cpu = level_machine(lv, snap)
+    blob = entity_blob(lv)
+    kd = kinds(lv, blob)
+    out = []
+    if not kd:
+        return out
+    ram0 = bytes(cpu.ram)
+    for _ in range(n):
+        ram = bytearray(ram0)
+        q = hit.Ram(ram)
+        k = rng.randrange(ACTORS - 1)
+        a = ACTOR_TABLE + ACTOR_STRIDE * k
+        kind = rng.choice(kd)["kind"]
+        y = rng.randrange(-0x6000, 0x1000)
+        q.w8(a + 2, kind)
+        q.w32(a + 0x2C, rng.randrange(0x28000))
+        q.w32(a + 0x30, y & 0xFFFFFFFF)
+        q.w32(a + 0x34, rng.randrange(0x28000))
+        q.w8(a + 0xD, rng.choice((0, 0, 0x10, 0x10, 0x20, 0x30, 0x30, rng.randrange(256))))
+        q.w16(a + 0x52, rng.choice((0, -0x64, 0x28, 0x29, rng.randrange(-0x80, 0x100),
+                                    rng.randrange(0x10000))) & 0xFFFF)
+        flags = struct.unpack_from("<I", blob, kind * ENTITY + 0x34)[0]
+        for bit in (0x4, 0x400, 0x4000, 0x8000):
+            if rng.random() < 0.3:
+                flags ^= bit
+        q.w32(a + 0x28, flags & ~0x10)
+        q.w16(a + 0x1C, rng.randrange(0x800))
+        q.w16(a + 0x1E, rng.randrange(0x1000))
+        q.w32(a + 0x3C, (y + rng.randrange(-0x800, 0x800)) & 0xFFFFFFFF)
+        q.w16(a + 0x6A, rng.choice((0, rng.randrange(-0x100, 0x100), rng.randrange(0x10000))) & 0xFFFF)
+        q.w16(a + 0x6C, rng.choice((0, rng.randrange(-0x40, 0x40), rng.randrange(0x10000))) & 0xFFFF)
+        q.w8(a + 3, rng.randrange(256))
+        q.w32(CURRENT, a)
+        q.w32(CURRENT_DEF, ENTITY_TABLE + ENTITY * kind)
+        q.w16(LAYERS, 3 if flags & 4 else 0x93)
+
+        def answer(near):
+            return (rng.choice((near, near + rng.randrange(-0x400, 0x400), 100000)),
+                    rng.choice((near + rng.randrange(-0x400, 0x400), 0, -0x1000)),
+                    rng.choice((0, 5)))
+        script = {"surface": answer(y),
+                  "query": (rng.choice((0, 0, 4, 4, 0x80, 0x84, 1, 0x10, 0x14, 2, 0x81, 0x90)),)
+                  + answer(y)}
+        out.append((bytes(ram), k, kind, script))
+    return out
+
+
+def _vertical_game(ram, script):
+    """A machine to run actor_move_vertical on: collide_surface and
+    collide_query answering from `script` and logged with their arguments,
+    the surface, the base and the layer's offset left where the game's own
+    leave them; player_take_hit logged with its twelve."""
+    import mipsrun
+    cpu = mipsrun.CPU(ram)
+    log = {"calls": [], "hits": []}
+
+    def leave(c, surf, base, off):
+        c.wr(COLLISION_SURFACE, 4, surf & 0xFFFFFFFF)
+        c.wr(COLLISION_SCRATCH, 4, base & 0xFFFFFFFF)
+        c.wr(COLLISION_LAYER_OFFSET, 2, off)
+
+    def surface(c):
+        log["calls"].append(("surface", _s32w(c.r[4]), _s32w(c.r[5]), _s32w(c.r[6]),
+                             c.r[7] & 0xFFFF, c.rd(c.r[29] + 0x10, 4)))
+        surf, base, off = script["surface"]
+        leave(c, surf, base, off)
+        return surf & 0xFFFFFFFF
+
+    def query(c):
+        log["calls"].append(("query", _s32w(c.r[4]), _s32w(c.r[5]), _s32w(c.r[6]),
+                             c.r[7] & 0xFFFF, c.rd(c.r[29] + 0x10, 4),
+                             c.rd(c.r[29] + 0x14, 4) & 0xFFFF))
+        mask, surf, base, off = script["query"]
+        leave(c, surf, base, off)
+        return mask
+
+    def take_hit(c):
+        log["hits"].append(tuple(c.r[4 + i] & 0xFFFFFFFF for i in range(4)) +
+                           tuple(c.rd(c.r[29] + 0x10 + 4 * i, 4) for i in range(8)))
+        return 0
+    cpu.hooks[COLLIDE_SURFACE] = surface
+    cpu.hooks[COLLIDE_QUERY] = query
+    cpu.hooks[PLAYER_TAKE_HIT] = take_hit
+    return cpu, log
+
+
+V_FIELDS = (("y", 0x30, 4, 1), ("vy", 0x52, 2, 1), ("vst", 0xD, 1, 0), ("floor", 3, 1, 0))
+
+
+def vertical_check(out=sys.stdout, per_level=60, seed=0x30E, levels=range(28),
+                   export=None):
+    """actor_move_vertical against the game's own, run by tools/mipsrun.py
+    over every level's kinds (vertical_cases): collide_surface and
+    collide_query stood in for by a script and player_take_hit logged; the
+    model's move_vertical, its v_surface and v_query answering the same
+    script. Compared: +0x30, +0x52, +0xd and +3, every call with its
+    arguments, and the blow on the player with its twelve. With `export`
+    a list, each case goes into it, the game's answer with it, for the
+    self-test to hold godot/ai.gd to."""
+    import random
+    import hit
+    global v_surface, v_query
+    rng = random.Random(seed)
+    n = ok = 0
+    states, hits = {}, 0
+    keep = (v_surface, v_query)
+    first = None
+    try:
+        for lv in levels:
+            try:
+                cases = vertical_cases(lv, per_level, rng)
+            except Exception as e:                                 # noqa: BLE001
+                print(f"  level {lv}: no machine ({e})", file=out)
+                continue
+            blob = entity_blob(lv)
+            for ram, k, kk, script in cases:
+                a = ACTOR_TABLE + ACTOR_STRIDE * k
+                cpu, log = _vertical_game(bytearray(ram), script)
+                q = hit.Ram(cpu.ram)
+                kind = kind_of(lv, kk, blob)
+                m = {"x": q.s32(a + 0x2C), "y": q.s32(a + 0x30), "z": q.s32(a + 0x34),
+                     "vy": q.s16(a + 0x52), "vst": q.u8(a + 0xD), "flags": q.u32(a + 0x28),
+                     "radius": q.u16(a + 0x1C), "height": q.u16(a + 0x1E),
+                     "arc_y": q.s32(a + 0x3C), "arc_v": q.s16(a + 0x6A),
+                     "arc_g": q.s16(a + 0x6C), "floor": q.u8(a + 3)}
+                before = dict(m)
+                calls = []
+                top = (m["flags"] & 0xC000) << 16
+
+                def ms(a_, lvl, calls=calls, script=script, top=top):
+                    calls.append(("surface", a_["x"], a_["y"], a_["z"], a_["radius"] & 0xFFFF,
+                                  (a_["height"] | top) & 0xFFFFFFFF))
+                    return script["surface"]
+
+                def mq(a_, lvl, x, y, z, others=(), player=None, calls=calls, script=script,
+                       top=top):
+                    calls.append(("query", x, y, z, a_["radius"] & 0xFFFF,
+                                  (a_["height"] | top) & 0xFFFFFFFF,
+                                  3 if a_["flags"] & 4 else 0x93))
+                    return script["query"]
+                v_surface, v_query = ms, mq
+                effects_call(cpu, MOVE_V)
+                blow = move_vertical(m, None, kind)
+                n += 1
+                states[before["vst"]] = states.get(before["vst"], 0) + 1
+                hits += len(log["hits"])
+                game = {key: _rd(q, a + o, size, sg) for key, o, size, sg in V_FIELDS}
+                why = None
+                for key, _o, size, sg in V_FIELDS:
+                    v = m[key]
+                    if not sg:
+                        v &= (1 << (8 * size)) - 1
+                    if game[key] != v:
+                        why = f"{key}: game {game[key]:#x}, model {v:#x}"
+                        break
+                if why is None and log["calls"] != calls:
+                    why = f"calls: game {log['calls']}, model {calls}"
+                mb = [] if blow is None else [tuple(blow) + (a + 0x2C,)]
+                if why is None and log["hits"] != mb:
+                    why = f"the blow: game {log['hits']}, model {mb}"
+                if why is None:
+                    ok += 1
+                elif first is None:
+                    first = f"level {lv} slot {k} kind {kk} from {before}: {why}"
+                if export is not None:
+                    export.append({"kind": {"fall": kind["fall"], "crush": kind["crush"]},
+                                   "a": {key: before[key] for key in before},
+                                   "script": {"surface": list(script["surface"]),
+                                              "query": list(script["query"])},
+                                   "want": game, "calls": [list(c) for c in log["calls"]],
+                                   "hits": [list(h[:11]) for h in log["hits"]]})
+    finally:
+        v_surface, v_query = keep
+    print(f"  actor_move_vertical, against the game's own: {ok} of {n} runs over every "
+          f"level's kinds -- the height, the velocity, the state and the floor's layer, the "
+          f"two queries with their arguments, {hits} blows on the player; from the states "
+          + ", ".join(f"{s:#x} {states.get(s, 0)}" for s in (0, 0x10, 0x20, 0x30))
+          + f", another {sum(c for s, c in states.items() if s not in (0, 0x10, 0x20, 0x30))}",
+          file=out)
+    if first:
+        print("    first difference: " + first, file=out)
+    return ok == n
+
+
+def vertical_export(per_level=8, seed=0x30F):
+    """vertical_check's cases with the game's own answers, for the self-test
+    to hold godot/ai.gd move_vertical to: eight a level."""
+    import io
+    out = []
+    vertical_check(io.StringIO(), per_level=per_level, seed=seed, export=out)
+    return out
+
+
 def main():
     a = sys.argv[1] if len(sys.argv) > 1 else "0"
+    if a == "--vertical":
+        sys.exit(0 if vertical_check() else 1)
     if a == "--arms":
         sys.exit(0 if arm_check(verbose="-v" in sys.argv) else 1)
     if a == "--score":
@@ -3058,6 +3363,7 @@ def main():
         ok = score_check() and ok
         ok = arm_check() and ok
         ok = tail_check() and ok
+        ok = vertical_check() and ok
         # every level the log walked on, each with its own creatures in the slots
         import replay
         rows, _ = replay.load()

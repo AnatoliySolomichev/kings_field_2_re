@@ -432,8 +432,9 @@ class StubAI extends KFCreatureAI:
 		return int(answers[(steps.size() - 1) % answers.size()])
 
 	# actor_move_vertical as arm_check stands it in
-	func move_vertical(_a: Dictionary, _kind: Dictionary) -> void:
+	func move_vertical(_a: Dictionary, _kind: Dictionary, _others := [], _player = null) -> Array:
 		mv += 1
+		return []
 
 	var fly := []
 	var floors := []
@@ -613,7 +614,78 @@ func _ai_arms() -> bool:
 	if first != "":
 		print("  first difference: " + first)
 	var parts := _ai_tails(d.get("tails", []))
-	return ok == n and good_runs == runs and parts
+	var falls := _ai_falls(d.get("verticals", []))
+	return ok == n and good_runs == runs and parts and falls
+
+
+# ai.gd with collide_surface and collide_query answering a case's script,
+# as tools/ai.py vertical_check stands them in, each call taken down with
+# its arguments.
+class FallAI extends KFCreatureAI:
+	var scripted := {}
+	var asked := []
+
+	func v_surface(a: Dictionary) -> Array:
+		asked.append(["surface", int(a["px"]), int(a["py"]), int(a["pz"]), int(a["radius"]) & 0xFFFF,
+			(int(a["height"]) | ((int(a["eflags"]) & 0xC000) << 16)) & 0xFFFFFFFF])
+		return (scripted["surface"] as Array).map(func(v): return int(v))
+
+	func v_query(a: Dictionary, x: int, y: int, z: int, _others: Array, _player) -> Array:
+		asked.append(["query", x, y, z, int(a["radius"]) & 0xFFFF,
+			(int(a["height"]) | ((int(a["eflags"]) & 0xC000) << 16)) & 0xFFFFFFFF,
+			3 if int(a["eflags"]) & 4 else 0x93])
+		return (scripted["query"] as Array).map(func(v): return int(v))
+
+
+# actor_move_vertical: ai.gd's against the game's own answers
+# (aicheck.json's verticals, tools/ai.py vertical_check's cases on every
+# level's kinds, the queries answered from a script): the height, the
+# velocity, the state, the floor's layer, every query with its arguments
+# and the blow on the player.
+# @port check -- KFCreatureAI.move_vertical against the game's own, through aicheck.json
+func _ai_falls(cases: Array) -> bool:
+	var ok := 0
+	var hits := 0
+	var first := ""
+	for c in cases:
+		var ai := FallAI.new()
+		ai.scripted = c["script"]
+		var g: Dictionary = c["a"]
+		var a := {"px": int(g["x"]), "py": int(g["y"]), "pz": int(g["z"]), "vy": int(g["vy"]),
+			"vst": int(g["vst"]), "eflags": int(g["flags"]), "radius": int(g["radius"]),
+			"height": int(g["height"]), "arc_y": int(g["arc_y"]), "arc_v": int(g["arc_v"]),
+			"arc_g": int(g["arc_g"]), "floor": int(g["floor"])}
+		var kind := {"fall": int(c["kind"]["fall"]), "crush": int(c["kind"]["crush"])}
+		var blow: Array = ai.move_vertical(a, kind)
+		var w: Dictionary = c["want"]
+		var got := [s32(int(a["py"])), KFCreatureAI.s16(int(a["vy"])), int(a["vst"]) & 0xFF,
+			int(a["floor"]) & 0xFF]
+		var want := [int(w["y"]), int(w["vy"]), int(w["vst"]), int(w["floor"])]
+		var calls = _ints_deep(c["calls"])
+		var hit_want = _ints_deep(c["hits"])
+		var hit_got := [] if blow.is_empty() else [blow]
+		hits += (c["hits"] as Array).size()
+		var why := ""
+		if got != want:
+			why = "the height, velocity, state and layer: godot %s, the game %s" % [str(got), str(want)]
+		elif _ints_deep(ai.asked) != calls:
+			why = "the queries: godot %s, the game %s" % [str(ai.asked), str(calls)]
+		elif _ints_deep(hit_got) != hit_want:
+			why = "the blow: godot %s, the game %s" % [str(hit_got), str(hit_want)]
+		if why == "":
+			ok += 1
+		elif first == "":
+			first = "%s: %s" % [str(g), why]
+	print("creature falls: %d of %d runs of actor_move_vertical as the game's own over every level's kinds (tools/ai.py vertical_check), %d blows on the player" % [ok, cases.size(), hits])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == cases.size()
+
+
+# @port check -- a word sign-extended, as the game's own were compared
+static func s32(v: int) -> int:
+	v &= 0xFFFFFFFF
+	return v - 0x100000000 if v >= 0x80000000 else v
 
 
 # Choosing: ai.gd's score over every record of the creature's kind and then

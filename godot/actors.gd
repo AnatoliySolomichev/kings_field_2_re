@@ -115,7 +115,7 @@ func _ready() -> void:
 						raw.append(int(v))
 					recs.append(raw)
 				kd["behaviours"] = recs
-				for field in ["accel", "turn_accel", "fall", "radius", "height",
+				for field in ["accel", "turn_accel", "fall", "crush", "radius", "height",
 						"weight", "arc_face", "arc_back", "hp", "exp", "gold", "scale", "model_byte"]:
 					kd[field] = int(kd.get(field, 0x1000 if field == "scale" else 0))
 				var dfn := []
@@ -269,6 +269,10 @@ func _pass(px: int, pz: int) -> void:
 			_state(k, DORMANT, "its leader is not awake")
 		if not blow.is_empty():
 			_blow(a, blow)
+		if a.has("crushed"):            # actor_move_vertical's fall onto the player
+			if player != null and player.has_method("take_crush"):
+				player.call("take_crush", a, a["crushed"])
+			a.erase("crushed")
 		n += 1
 		_place(k)
 	frame += 1

@@ -662,6 +662,11 @@ actor_behaviour and actor_pick (tools/ai.py --score)   every level's kinds, ever
                                                        arm; actor_pick 1680 of
                                                        1680, all of RAM but the
                                                        stack
+actor_move_vertical, against the game's own, its two  1680 of 1680 runs over
+queries answered from a script (tools/ai.py            every level's kinds: the
+--vertical)                                            height, the velocity, the
+                                                       state, the floor's layer,
+                                                       the queries, the blows
 actor_tick's arms, its head and its tail, against      26309 of 26309 frames over
 the game's own (tools/ai.py --arms); levels 25's and   1120 runs, every level:
 27's entry 17 (opcode 0x85); the fliers                every field, the steps,
@@ -718,7 +723,7 @@ and in the Godot self-test:
 
 ```
 movement 690 of 690 · steps 750 of 750 · creature steps 384 of 384
-creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 2524 of 2524 frames · creature parts 160 of 160 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300 · the light 200 of 200
+creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 2524 of 2524 frames · creature parts 160 of 160 · creature falls 224 of 224 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300 · the light 200 of 200
 levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020
