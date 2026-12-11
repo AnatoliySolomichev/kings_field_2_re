@@ -207,6 +207,30 @@ The screen is **640×240**: `init_graphics` hands `SetDefDrawEnv` a width of
 `python3 tools/opening.py title` composes exactly that and writes it out, which
 is what makes the rectangles checkable rather than merely transcribed.
 
+**The entries' pulse and the fade a choice ends in, read whole on
+2026-12-11** and held to `OPEN.EXE`'s own (`tools/title.py --check`:
+`title_layer_c` 200 of 200 runs of twelve calls, `title_confirm_fade` 4 of 4
+choices). `title_layer_c` keeps a pulse at gp+0x14 (`gp` is `0x800403f4`)
+and its direction at gp+0x18: its argument 3 zeroes both and draws nothing,
+4 puts the pulse at `0x38`, anything else steps it -- up 4 a frame and
+turning at `0x80`, down 4 while it is `0x39` or more and at the bottom
+turning up again, which answers 1 (a whole pulse). `NEW`'s colour is `0x38`
+when the argument is 1, else the pulse; `CONTINUE`'s `0x38` when it is 0,
+else the pulse: so the selected entry pulses between `0x38` and `0x80` while
+the other stays dim, and 2 -- the fade-in's -- pulses both. The two quads
+are **added** to the screen (`GetTPage(0, 1, ...)`), and every primitive of
+the title goes through `sub_8001333c`, which takes the fade at gp+0xa4 off
+its colour, held at 0. `title_confirm_fade` is **48 frames** with that fade
+0, 2 .. `0x5e` -- the title darkening to black -- the entries drawn with the
+choice for the first 17 and with 4 after, and after each of the first 22
+frames `sub_8002607c(0, v, v)`, the CD's volume, `0x7f` less six a frame;
+then the volume 0 and `sub_8001b2a4(9)`, the pause. The port had a 45-frame
+blink over a still title, started the cursor on `NEW` whatever the card
+held, timed the title out without the fade and from the menu's first frame
+rather than the fade-in's; `godot/opening.gd` now does as above (the
+layers' own colours and their fade in and out are still not read: the
+artwork is drawn at `0x40` in the game).
+
 ### The menu — `title_menu` (`0x800131ac`)
 
 ```c

@@ -944,6 +944,9 @@ func _init() -> void:
 	if not _ending():
 		quit(1)
 		return
+	if not _title_menu():
+		quit(1)
+		return
 	if not _inscriptions():
 		quit(1)
 		return
@@ -5195,6 +5198,59 @@ func _level_ins() -> bool:
 	print("entry 5: %d of %d runs of the levels' own entry 5 match tools/levelin.py -- the calls and every byte written" % [
 		ok, cases.size()])
 	return ok == cases.size()
+
+
+# The title's menu: godot/opening.gd's layer_c and confirm_plan against
+# OPEN.EXE's own title_layer_c and title_confirm_fade (title.json,
+# tools/title.py): every call's two colours less the fade, the answer, the
+# pulse and its direction; the confirm's 48 frames for four choices.
+# @port check -- opening.gd's title_layer_c and title_confirm_fade against OPEN.EXE's own
+func _title_menu() -> bool:
+	if not FileAccess.file_exists("res://title.json"):
+		print("the title's menu: no title.json")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://title.json"))
+	var op = load("res://opening.gd")
+	var ok := 0
+	var n := 0
+	var first := ""
+	for r in d["layer_runs"]:
+		n += 1
+		var st := {"pulse": int(r["start"]["pulse"]), "falling": int(r["start"]["falling"])}
+		var f := int(r["start"]["fade"])
+		var good := true
+		for i in (r["args"] as Array).size():
+			var fr: Array = r["frames"][i]
+			var got: Array = op.layer_c(st, int(r["args"][i]))
+			var drawn := []
+			for c in got[0]:
+				var v: int = op.faded(int(c), f)
+				drawn.append([v, v, v])
+			var want := [_ints_deep(fr[0]), int(fr[1]), int(fr[2]), int(fr[3])]
+			var mine := [drawn, int(got[1]), int(st["pulse"]) & 0xFFFFFFFF, int(st["falling"])]
+			if str(mine) != str(want):
+				good = false
+				if first == "":
+					first = "from %s, arg %d: godot %s, OPEN.EXE %s" % [str(r["start"]), int(r["args"][i]), str(mine), str(want)]
+				break
+		if good:
+			ok += 1
+	var cok := 0
+	for c in d["confirm"]:
+		var log := []
+		for row in op.confirm_plan(int(c["choice"])):
+			log += [["a", 1, int(row[0])], ["b", 1, int(row[0])], ["c", int(row[1]), int(row[0])]]
+			if int(row[2]) >= 0:
+				log.append(["volume", 0, int(row[2]), int(row[2])])
+		log += [["volume", 0, 0, 0], ["cd", 9]]
+		if str(_ints_deep(c["log"])) == str(log) and int(c["frames"]) == 48:
+			cok += 1
+		elif first == "":
+			first = "confirm %d: godot %s" % [int(c["choice"]), str(log.slice(0, 6))]
+	print("the title's menu: %d of %d runs of OPEN.EXE's own title_layer_c, the colours less the fade, the answer and the pulse; %d of %d choices of its title_confirm_fade, frame for frame" % [ok, n, cok, (d["confirm"] as Array).size()])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == n and cok == (d["confirm"] as Array).size()
 
 
 # The ending, godot/ending.gd against tools/ending.py's model, which END.EXE's

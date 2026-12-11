@@ -651,6 +651,26 @@ with the image laid in: `end_main` from the entry for every `overlay_arg`
 frame counter run up by 1, 2 or 3 a frame). `export` writes `ending.json`
 for the port, whose self-test holds `godot/ending.gd` to the model (31 of 31).
 
+**`title.py`** — the title's menu, OPEN.EXE's: `title_layer_c`, the entries'
+pulse, and `title_confirm_fade`, the fade a choice ends in (BOOT.md, "The
+entries' pulse").
+
+```
+python3 tools/title.py --check      the model against OPEN.EXE's own code
+python3 tools/title.py --export DIR title.json, OPEN.EXE's own runs
+```
+
+`--check` runs OPEN.EXE's own code (`gp` `0x800403f4`) over a blank RAM with
+the image laid in: `title_layer_c` 200 of 200 runs of twelve calls each from a
+strewn pulse, direction and fade, the primitives caught at AddPrim
+(`sub_8001a2d0`, the one it is handed: `sub_8001333c` moves gp+0xa8 on by 0x28
+after each) with their colours, the answer and the state left; and
+`title_confirm_fade` for four choices, 4 of 4, the layers, the volumes and the
+pause logged. Put back, the pulse turning at 0x38 rather than 0x39 fails 49.
+`export` writes `title.json` from the game's own runs, which the self-test
+holds `godot/opening.gd`'s `layer_c` and `confirm_plan` to ("the title's
+menu").
+
 `ticks.py --check` also runs **level_overlay_tick whole**, GAME.EXE's own,
 over every level with the flag `0x65` branch both ways (`whole_check`):
 **1120 of 1120** runs; the self-test holds `ticks.gd overlay_tick` to it,
