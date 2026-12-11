@@ -3094,6 +3094,33 @@ static func angle_lerp(a: int, b: int, t: int) -> int:
 	return (a + ((d * t) >> 12)) & 0xFFF
 
 
+# object_lerp (0x8005bee0), object_give's flight: the place t / 0x1000 of
+# the way from `from` to `to` (fixed_madd each axis, in the CPU's 32 bits)
+# and the three angles the short way round (angle_lerp), each part only when
+# its `from` is given -- the record's +0x14..+0x1c and +0x24, +0x26, +0x28.
+# @orig game:0x8005bee0 object_lerp  status:verified -- tools/against.py, 420 of 420 runs of the game's own over level 0: the place and the angles, either left out; the product not wrapped to 32 bits fails 17
+static func object_lerp(r: Dictionary, from, to, a_from, a_to, t: int) -> void:
+	if from != null:
+		r["pos"] = Vector3i(madd32(from.x, to.x, t), madd32(from.y, to.y, t),
+			madd32(from.z, to.z, t))
+	if a_from != null:
+		r["angles"] = [angle_lerp(int(a_from[0]), int(a_to[0]), t),
+			angle_lerp(int(a_from[1]), int(a_to[1]), t), angle_lerp(int(a_from[2]), int(a_to[2]), t)]
+
+
+# fixed_madd (0x80017158) as the CPU does it: the difference, the product and
+# the sum each wrapped to 32 bits, the shift arithmetic.
+# @port helper -- fixed_madd in 32 bits, for object_lerp
+static func madd32(a: int, b: int, t: int) -> int:
+	return _w32((_w32(_w32(b - a) * t) >> 12) + a)
+
+
+# @port helper -- a word sign-extended
+static func _w32(v: int) -> int:
+	v &= 0xFFFFFFFF
+	return v - 0x100000000 if v >= 0x80000000 else v
+
+
 # One frame of object_give. `pressed` says a button went down since the last
 # frame, `use` that USE did. False when it has drawn its last frame.
 # @orig game:0x8005dda4 object_give+0x274  status:transcribed -- the frames: the flight, the spin, give_item, the turn back and the flight out (tools/chests.py give_frames)
@@ -3108,13 +3135,7 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 					continue
 				if int(g["phase"]) == 0:
 					var t := int(g["t"])
-					var s: Vector3i = g["start"]
-					var f: Vector3i = g["front"]
-					r["pos"] = Vector3i(lerp_i(s.x, f.x, t), lerp_i(s.y, f.y, t), lerp_i(s.z, f.z, t))
-					var a0: Array = g["a0"]
-					var a1: Array = g["a1"]
-					r["angles"] = [angle_lerp(int(a0[0]), int(a1[0]), t),
-						angle_lerp(int(a0[1]), int(a1[1]), t), angle_lerp(int(a0[2]), int(a1[2]), t)]
+					object_lerp(r, g["start"], g["front"], g["a0"], g["a1"], t)   # 0x8005df28
 					g["pitch"] = angle_lerp(int(g["s7"]), int(g["s3"]), t)
 					g["t"] = t + FLIGHT
 					if t + FLIGHT > 0x1000:
@@ -3139,13 +3160,7 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 				var t := int(g["t"])
 				if t < 0:
 					return false
-				var s: Vector3i = g["from"]
-				var f: Vector3i = g["to"]
-				r["pos"] = Vector3i(lerp_i(s.x, f.x, t), lerp_i(s.y, f.y, t), lerp_i(s.z, f.z, t))
-				var a0: Array = g["a_from"]
-				var a1: Array = g["a_to"]
-				r["angles"] = [angle_lerp(int(a0[0]), int(a1[0]), t),
-					angle_lerp(int(a0[1]), int(a1[1]), t), angle_lerp(int(a0[2]), int(a1[2]), t)]
+				object_lerp(r, g["from"], g["to"], g["a_from"], g["a_to"], t)   # 0x8005e228
 				g["pitch"] = angle_lerp(int(g["s7"]), int(g["s3"]), t)
 				g["t"] = t - FLIGHT
 				return true

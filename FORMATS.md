@@ -3710,6 +3710,14 @@ to where it lay and how it was turned
 then clear_movement_state, and object_interact goes on with the next object
 ```
 
+`object_lerp` (`0x8005bee0`), both flights' step, is held whole to the game's
+own (`tools/against.py`, 420 of 420 over level 0's table, 2026-12-11): the
+record's `+0x14..+0x1c` by `fixed_madd` from `from` to `to` and `+0x24`,
+`+0x26`, `+0x28` by `angle_lerp` from the first triple's `+0`, `+2`, `+4`,
+each part skipped when its `from` is 0 -- and `fixed_madd` in the CPU's 32
+bits, the difference, the product and the sum each wrapping (17 of the 420
+fail without), which a thing's flight from inside the grid never reaches.
+
 The row's `+0xe` -- the record's `+0xe` approaches `row[+0x10]` during the
 flight, and the big chest adds `0xc8` to it -- reaches `draw_model_plain` as
 its argument `0x30`; it is not read further, and the port leaves it.

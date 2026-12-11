@@ -1652,6 +1652,30 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				outmem[int(a[2]) + i] = int(got[1][i]) & 0xFF
 		return got[0]
 	match name:
+		"object_lerp":
+			# the six arguments: the record, from, to, the angles from and to, t
+			var vec := func(p: int):
+				return null if p == 0 else Vector3i(_value(inp, p, 4, true, 0),
+					_value(inp, p + 4, 4, true, 0), _value(inp, p + 8, 4, true, 0))
+			var ang := func(p: int):
+				return null if p == 0 else [_value(inp, p, 2, true, 0),
+					_value(inp, p + 2, 2, true, 0), _value(inp, p + 4, 2, true, 0)]
+			var r := {}
+			LOOT_GD.object_lerp(r, vec.call(int(a[1])), vec.call(int(a[2])), ang.call(int(a[3])),
+				ang.call(int(a[4])), int(a[5]))
+			var rec := int(a[0])
+			if r.has("pos"):
+				var p: Vector3i = r["pos"]
+				for i in 3:
+					var v: int = int([p.x, p.y, p.z][i]) & 0xFFFFFFFF
+					for b in 4:
+						outmem[rec + 0x14 + 4 * i + b] = (v >> (8 * b)) & 0xFF
+			if r.has("angles"):
+				for i in 3:
+					var v := int(r["angles"][i]) & 0xFFFF
+					outmem[rec + 0x24 + 2 * i] = v & 0xFF
+					outmem[rec + 0x24 + 2 * i + 1] = v >> 8
+			return 0
 		"reset_story_flags":
 			# the port's level_state and flags are statics: as they were, after
 			var keep := [KFLevelState.mem.duplicate(), KFLevelState.tables.duplicate(true),

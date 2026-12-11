@@ -519,6 +519,25 @@ def make_reset_story(rng, cpu):
     return []
 
 
+def make_object_lerp(rng, cpu):
+    """object_lerp's six: a slot of the object table, and in the argument
+    area a place to come from and one to go to -- within the grid or about
+    it, as object_give hands them -- and two angle triples, either `from`
+    left out (0) at times; t from 0 to 0x1000, its two ends the more often."""
+    rec = OBJECT + mipsrun.OBJECT_STRIDE * rng.randrange(396)
+    for o in range(0x14, 0x2A):
+        put(cpu, rec + o, 1, rng.randrange(256))
+    at = ARGS
+    for i in range(6):
+        put(cpu, at + 4 * i, 4, rng.choice((rng.randrange(-0x10000, 0x90000),
+                                             rng.randrange(-0x8000, 0x8000))))
+    for i in range(6):
+        put(cpu, at + 0x18 + 2 * i, 2, rng.randrange(0x10000))
+    t = rng.choice((0, 0x1000, rng.randrange(0x1001), rng.randrange(0x1001)))
+    return [rec, rng.choice((at, at, 0)), at + 0xC, rng.choice((at + 0x18, at + 0x18, 0)),
+            at + 0x1E, t]
+
+
 # --- the objects' arms --------------------------------------------------
 
 OBJECT = mipsrun.OBJECT_TABLE
@@ -1509,6 +1528,8 @@ SPECS = {s.name: s for s in (
          context=lambda args: PLAYER_BLOCK + [(0x801B77EC, 24 * 0x60)]),
     Spec("reset_story_flags", 0x8005EA64, "static", "levelstate.gd reset_story_flags",
          make_reset_story, per=1),
+    Spec("object_lerp", 0x8005BEE0, "static", "loot.gd object_lerp", make_object_lerp,
+         ram=lambda: level_ram(0), per=420),
     Spec("sub_80046dcc", 0x80046DCC, "static", "loot.gd object_aim", make_aim,
          ram=lambda: level_ram(0), per=300, ret=True),
     Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,

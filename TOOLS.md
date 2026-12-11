@@ -948,7 +948,8 @@ for and unheard -- a stand-in named None; put back, the story byte at 0
 fails 123 and 107), `new_character` (the player block, the equipment and
 the spells' learnt bytes strewn; put back, the spells cleared before
 equip_weapon instead of after fails 320), **420 of 420** cases each over every snapshot
--- and `reset_story_flags`, a static one, once a snapshot (21 of 21: each
+-- `object_lerp` (420 of 420 over level 0, the place's arithmetic wrapped to
+32 bits; put back unwrapped, 17 fail) -- and `reset_story_flags`, a static one, once a snapshot (21 of 21: each
 writes 21 100 bytes), the port's level_state, flags and a fresh pack read
 back at the game's addresses and the statics put back after
 -- MEM's element may now be a dictionary's key (`caps`, `character`), and
