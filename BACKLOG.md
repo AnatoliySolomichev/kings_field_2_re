@@ -1096,12 +1096,14 @@ and the game, one to one"; PORT.md the table). The pass that put the markers on
 read each function against the code it names, and this is what it left open --
 each one is also in its function's marker, as `partial` and what differs:
 
-* **`player_recalc_stats` reads one thing the port does not keep**: the
-  story byte `0x801ba9e9`; `player.gd` passes 0 for it. The curse's level is
-  kept now (a hit's effect 1, `status_tick`), and the three bonus timers come
-  off a save, though nothing in the port starts or counts them down yet --
-  the spells that do are not read. The routine itself is whole (`equip.gd
-  recalc`, 299 of 299 values).
+* **`player_recalc_stats` reads everything it reads now** -- the story byte
+  `0x801ba9e9` is story flag `0x61`, held against the level block's byte 0;
+  `player.gd` passed 0 and byte 1 until 2026-12-11 (FORMATS.md, "equip_weapon").
+  The routine is held whole inside `equip_armour` and `equip_weapon`
+  (`tools/against.py`, 420 of 420 each). The curse's level is kept (a hit's
+  effect 1, `status_tick`), and the three bonus timers come off a save,
+  though nothing in the port starts or counts them down yet -- the spells
+  that do are not read.
 * **What a hit leaves is whole; one of its inputs is not.** `0x801b25b4`,
   which lets no hit through and halves both of the walk's caps, is Seath's
   sword's guard: `held_item_tick` sets it when the combination's swing meets

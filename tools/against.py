@@ -174,6 +174,8 @@ def run(spec, ram, rng, image):
     left = list(draws)
 
     def stand(name, nargs):
+        if name is None:              # the engine's (data/engine.json): run as nothing, unheard
+            return lambda c: 0
         def fn(c):
             if name == "rand":
                 c.calls.append(["rand"])
@@ -412,6 +414,75 @@ def make_restore(rng, cpu):
     for a in (0x801B2638, 0x801B263C, 0x801B2640):
         put(cpu, a, 4, rng.randrange(1 << 32))
     return []
+
+
+# --- what is worn and wielded -------------------------------------------
+
+READ_ENTRY_B, MODEL_INSTALL, VAB_LOAD = 0x8001A154, 0x80042C64, 0x80015CE0
+# equip_weapon's model, FDAT.T entry 0x62 + id into model slot 0x20: the
+# engine's (data/engine.json), which held.gd draws by the id -- run as nothing
+WEAPON_STANDS = {READ_ENTRY_B: (None, 0), MODEL_INSTALL: (None, 0),
+                 VAB_LOAD: ("vab_load", 3)}
+EQUIP_ALLOW = {
+    **{a: "player_recalc_stats' copy of 0x801b2584 into 0x801c12f0, which nothing the "
+          "port has reads (vblank_tick's note)" for a in range(0x801C12F0, 0x801C12F4)},
+    **{a: "equip_weapon's 0x801b259c, zeroed and read by nothing in the four executables"
+       for a in range(0x801B259C, 0x801B25A0)},
+}
+
+
+def _strew_equipment(rng, cpu):
+    """What player_recalc_stats reads, at random -- stat 36, the five skills,
+    the curse, the three bonus timers, the weapon and the seven worn things
+    (none, or any armour id), story flag 0x61 and the level block's byte 0,
+    0x1a and 1 the more often -- and what it and its callers write, so that
+    a write of what was there is seen: the ratings, the stat, the skills,
+    the resistance, the records."""
+    put(cpu, 0x801B2516, 2, rng.choice((20, rng.randrange(1000), rng.randrange(0x10000))))
+    for k in range(5):
+        put(cpu, 0x801B2518 + 2 * k, 2,
+            rng.choice((0, 10, rng.randrange(1000), rng.randrange(0x10000))))
+    for a in (0x801B255E, 0x801B256A, 0x801B256E, 0x801B2578):
+        put(cpu, a, 2, rng.choice((0, 0, rng.randrange(1, 4), rng.randrange(0x400))))
+    put(cpu, 0x801B25AF, 1, rng.choice((0xFF, rng.randrange(34))))
+    for i in range(7):
+        put(cpu, 0x801B25D4 + i, 1, rng.choice((0xFF, 0xFF, rng.randrange(34, 100))))
+    put(cpu, 0x801BA9E9, 1, rng.choice((0, 1, 1, rng.randrange(256))))
+    put(cpu, 0x8018FAD8, 1, rng.choice((0x1A, 0x1A, rng.randrange(28))))
+    for a in range(0x801B2524, 0x801B2530, 2):
+        put(cpu, a, 2, rng.randrange(0x10000))
+    for a in range(0x801B2538, 0x801B255C, 2):
+        put(cpu, a, 2, rng.randrange(0x10000))
+    for a in range(0x801B25B8, 0x801B25D4, 4):
+        put(cpu, a, 4, rng.randrange(1 << 32))
+
+
+def make_equip_armour(rng, cpu):
+    """The equipment strewn; an armour id or none into a slot -- the seven,
+    or one past them (none written)."""
+    _strew_equipment(rng, cpu)
+    return [rng.choice((0xFF, rng.randrange(34, 100))),
+            rng.choice((rng.randrange(7), rng.randrange(7), rng.randrange(256)))]
+
+
+def make_equip_weapon(rng, cpu):
+    """The equipment strewn, story flags 39 and 45 either way, and what
+    equip_weapon writes strewn first -- the swing's pause, the meter, the
+    strength, the clock, held_item_record, the combination's time, the
+    guard; a weapon id or none."""
+    _strew_equipment(rng, cpu)
+    for a in (0x801BA9AF, 0x801BA9B5):
+        put(cpu, a, 1, rng.choice((0, 0, 1, rng.randrange(256))))
+    put(cpu, 0x801B24F3, 1, rng.randrange(256))
+    for a in (0x801B2502, 0x801B2504, 0x801B25A4, 0x801B25AA):
+        put(cpu, a, 2, rng.randrange(0x10000))
+    # held_item_record as its one writer, equip_weapon, leaves it: the record
+    # of the weapon in hand, or anything with none
+    held = cpu.rd(0x801B25AF, 1)
+    put(cpu, 0x801B2594, 4, rng.randrange(1 << 32) if held == 0xFF
+        else 0x801D37A4 + 68 * held)
+    put(cpu, 0x801B25B4, 1, rng.randrange(256))
+    return [rng.choice((0xFF, rng.randrange(34), rng.randrange(34)))]
 
 
 # --- the objects' arms --------------------------------------------------
@@ -1393,6 +1464,10 @@ SPECS = {s.name: s for s in (
          {SOUND_PLAY_2D: ("sound_play_2d", 2)}, allow=PADS, context=PLAYER_BLOCK),
     Spec("player_restore", 0x8002B3A8, "player.gd", "_restore", make_restore,
          allow={**PADS, **RESTORE_ALLOW}, context=PLAYER_BLOCK),
+    Spec("equip_armour", 0x8002BB84, "player.gd", "equip_armour", make_equip_armour,
+         allow=EQUIP_ALLOW, context=PLAYER_BLOCK),
+    Spec("equip_weapon", 0x8002BDC0, "player.gd", "equip_weapon", make_equip_weapon,
+         WEAPON_STANDS, allow=EQUIP_ALLOW, context=PLAYER_BLOCK),
     Spec("sub_80046dcc", 0x80046DCC, "static", "loot.gd object_aim", make_aim,
          ram=lambda: level_ram(0), per=300, ret=True),
     Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,

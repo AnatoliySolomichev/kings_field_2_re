@@ -969,6 +969,10 @@ func _against() -> bool:
 	var per := []
 	var unkept := {}
 	var au := KFAudio.get_audio()
+	# the story flags and the level block are the port's statics, which a
+	# case's MEM_WORKED puts its own into: as they were, after
+	var keep_flags: Array = KFTalk.flags.duplicate()
+	var keep_block: Array = KFGame.block.duplicate()
 	for r in d["routines"]:
 		var name := str(r["routine"])
 		var ok := 0
@@ -986,6 +990,8 @@ func _against() -> bool:
 			n += 1
 			var pl = load("res://" + str(r["script"])).new()
 			pl.coll = coll
+			KFTalk.flags = []             # each case from blank statics, and its own put in
+			KFGame.block = []
 			var mem: Array = pl.MEM
 			var worked: Array = pl.MEM_WORKED
 			var inp := _runs(c["in"])
@@ -994,6 +1000,11 @@ func _against() -> bool:
 				inp[k] = rom[k]
 			# the memory around it first, every field of it, then what it read
 			var around := _runs(c.get("around", []))
+			# (what the port works out of the memory around first, so that the
+			# fields it is worked out of are the case's own after it)
+			for e in worked:
+				if _touches(around, int(e[0]), int(e[1])):
+					pl.mem_set(int(e[0]), _value(around, int(e[0]), int(e[1]), bool(e[2]), 0))
 			for e in mem:
 				if _touches(around, int(e[0]), int(e[1])):
 					_set_field(pl, e, _value(around, int(e[0]), int(e[1]), bool(e[2]), _field(pl, e)))
@@ -1052,6 +1063,8 @@ func _against() -> bool:
 				if first == "":
 					first = "%s(%s): %s" % [name, str(c["args"]), why]
 		per.append("%s %d/%d" % [name, ok, (r["cases"] as Array).size()])
+	KFTalk.flags = keep_flags
+	KFGame.block = keep_block
 	print("against the game: %d of %d cases of the game's own code, byte for byte -- %s" % [
 		n - bad, n, ", ".join(per)])
 	if not unkept.is_empty():
@@ -1935,6 +1948,13 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 			pl._plane_depth()
 		"player_restore":
 			pl._restore()
+		"equip_armour", "equip_weapon":
+			if not pl.equip.load_tables():
+				return false
+			if name == "equip_armour":
+				pl.equip_armour(int(a[0]), int(a[1]))
+			else:
+				pl.equip_weapon(int(a[0]))
 		"player_knock", "player_knock_hard":
 			var v := []
 			for q in [int(a[0]), int(a[1])]:

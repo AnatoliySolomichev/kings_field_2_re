@@ -309,25 +309,115 @@ const MEM := [
 	[0x801B24F6, 2, true, "caps", "mod"],
 	[0x801B2610, 2, true, "pitch", -1], [0x801B2612, 2, false, "facing", -1],
 	[0x801B2614, 2, false, "roll", -1],
+	# what equip_armour, equip_weapon and player_recalc_stats read and write
+	[0x801B2516, 2, false, "character", "stat36"], [0x801B2524, 2, false, "stat", -1],
+	[0x801B2526, 2, false, "working", 0], [0x801B2528, 2, false, "working", 1],
+	[0x801B252A, 2, false, "working", 2], [0x801B252C, 2, false, "working", 3],
+	[0x801B252E, 2, false, "working", 4],
+	[0x801B2538, 2, false, "offense", 0], [0x801B253A, 2, false, "offense", 1],
+	[0x801B253C, 2, false, "offense", 2], [0x801B253E, 2, false, "offense", 3],
+	[0x801B2540, 2, false, "offense", 4], [0x801B2542, 2, false, "offense", 5],
+	[0x801B2544, 2, false, "offense", 6], [0x801B2546, 2, false, "offense", 7],
+	[0x801B254A, 2, false, "defence", 0], [0x801B254C, 2, false, "defence", 1],
+	[0x801B254E, 2, false, "defence", 2], [0x801B2550, 2, false, "defence", 3],
+	[0x801B2552, 2, false, "defence", 4], [0x801B2554, 2, false, "defence", 5],
+	[0x801B2556, 2, false, "defence", 6], [0x801B2558, 2, false, "defence", 7],
+	[0x801B255A, 2, false, "resist", -1],
+	[0x801B25D4, 1, false, "worn", 0], [0x801B25D5, 1, false, "worn", 1],
+	[0x801B25D6, 1, false, "worn", 2], [0x801B25D7, 1, false, "worn", 3],
+	[0x801B25D8, 1, false, "worn", 4], [0x801B25D9, 1, false, "worn", 5],
+	[0x801B25DA, 1, false, "worn", 6], [0x801B25AF, 1, false, "weapon_id", -1],
+	[0x801B24F3, 1, false, "wstate", "pause"], [0x801B2502, 2, false, "weapon_meter", -1],
+	[0x801B2502, 2, false, "wstate", "meter"], [0x801B2504, 2, false, "wstate", "strength"],
+	[0x801B25A4, 2, true, "wstate", "clock"], [0x801B25AA, 2, false, "combo", "time"],
+	[0x801B25B4, 1, false, "guard", -1],
 ]
-# What the port works out rather than keeps: the view's yaw, 0x801b260a,
-# player_controller's sum (0x80032028) of the facing, the tilt's yaw, the
-# scene's (0x801b2622) and the nod's (0x801b262a), which the port has no
-# field for and takes as 0 (view_angles).
-const MEM_WORKED := [[0x801B260A, 2, true]]
+# What the port works out rather than keeps, or keeps elsewhere: the view's
+# yaw, 0x801b260a, player_controller's sum (0x80032028) of the facing, the
+# tilt's yaw, the scene's (0x801b2622) and the nod's (0x801b262a), which the
+# port has no field for and takes as 0 (view_angles); the five skills
+# (0x801b2518..), the character's "grow"; the seven worn things' records
+# (0x801b25b8.., equip_armour's: armour_table + 32 * (id - 34), 0 for none)
+# and the weapon's (held_item_record, equip_weapon's: weapon_table + 68 *
+# id), which the port finds by the id; the spells' learnt bytes
+# (spell_table's +0, 0x801b77ec + 24 * k), the character's "spells"; the
+# story flags (KFTalk.flags) and the level block's byte 0 (KFGame.block).
+const SPELL_TABLE := 0x801B77EC
+const ARMOUR_RECORDS := 0x801E6078        # armour_table less 34 records
+const WEAPON_TABLE := 0x801D37A4
+const HELD_RECORD := 0x801B2594
+const STORY_FLAGS := 0x801BA988
+const LEVEL_BLOCK := 0x8018FAD8
+const MEM_WORKED := [[0x801B260A, 2, true],
+	[0x801B2518, 2, false], [0x801B251A, 2, false], [0x801B251C, 2, false],
+	[0x801B251E, 2, false], [0x801B2520, 2, false],
+	[0x801B25B8, 4, false], [0x801B25BC, 4, false], [0x801B25C0, 4, false],
+	[0x801B25C4, 4, false], [0x801B25C8, 4, false], [0x801B25CC, 4, false],
+	[0x801B25D0, 4, false], [HELD_RECORD, 4, false],
+	[SPELL_TABLE + 24 * 0x36, 1, false], [SPELL_TABLE + 24 * 0x37, 1, false],
+	[SPELL_TABLE + 24 * 0x38, 1, false], [SPELL_TABLE + 24 * 0x3A, 1, false],
+	[SPELL_TABLE + 24 * 0x3C, 1, false], [SPELL_TABLE + 24 * 0x3E, 1, false],
+	[SPELL_TABLE + 24 * 0x40, 1, false], [SPELL_TABLE + 24 * 0x42, 1, false],
+	[SPELL_TABLE + 24 * 0x43, 1, false], [SPELL_TABLE + 24 * 0x44, 1, false],
+	[SPELL_TABLE + 24 * 0x45, 1, false], [SPELL_TABLE + 24 * 0x46, 1, false],
+	[SPELL_TABLE + 24 * 0x47, 1, false], [SPELL_TABLE + 24 * 0x48, 1, false],
+	[SPELL_TABLE + 24 * 0x49, 1, false], [SPELL_TABLE + 24 * 0x4A, 1, false],
+	[SPELL_TABLE + 24 * 0x4B, 1, false], [SPELL_TABLE + 24 * 0x4C, 1, false],
+	[STORY_FLAGS + 39, 1, false], [STORY_FLAGS + 45, 1, false],
+	[STORY_FLAGS + 0x61, 1, false], [LEVEL_BLOCK, 1, false]]
+# held_item_record as it was given, for no weapon in hand, which leaves it
+var _held_given := 0
 
 
 # The fields MEM_WORKED names, put as the game's bytes would leave them.
-# @port check -- the view's yaw back into the facing, for tools/against.py's cases
+# @port check -- MEM_WORKED's fields put back where the port keeps them, for tools/against.py's cases
 func mem_set(addr: int, v: int) -> void:
 	if addr == 0x801B260A:
 		facing = (v - int(tilt[1]) - int(scene_tilt[1])) & 0xFFF
+	elif addr >= 0x801B2518 and addr <= 0x801B2520:
+		var g: Array = (character.get("grow", [0, 0, 0, 0, 0]) as Array).duplicate()
+		g[(addr - 0x801B2518) >> 1] = v
+		character["grow"] = g
+	elif addr == HELD_RECORD:
+		_held_given = v
+	elif addr >= SPELL_TABLE and addr < SPELL_TABLE + 24 * 0x60:
+		var sp: Array = (character.get("spells", []) as Array).duplicate()
+		var k := (addr - SPELL_TABLE) / 24
+		while sp.size() <= k:
+			sp.append(0)
+		sp[k] = v
+		character["spells"] = sp
+	elif addr >= STORY_FLAGS and addr < STORY_FLAGS + KFTalk.FLAG_COUNT:
+		if KFTalk.flags.size() < KFTalk.FLAG_COUNT:
+			KFTalk.flags.resize(KFTalk.FLAG_COUNT)
+			for i in KFTalk.FLAG_COUNT:
+				KFTalk.flags[i] = int(KFTalk.flags[i]) if KFTalk.flags[i] != null else 0
+		KFTalk.flags[addr - STORY_FLAGS] = v
+	elif addr == LEVEL_BLOCK:
+		KFGame.block = [v, v, v, 0xFF, 0xFF]
 
 
 # @port check -- the fields MEM_WORKED names, as the game's bytes would hold them
 func mem_get(addr: int) -> int:
 	if addr == 0x801B260A:
 		return int(view_angles()[1])
+	if addr >= 0x801B2518 and addr <= 0x801B2520:
+		var g: Array = character.get("grow", [0, 0, 0, 0, 0])
+		return int(g[(addr - 0x801B2518) >> 1])
+	if addr >= 0x801B25B8 and addr <= 0x801B25D0:
+		var id := int(worn[(addr - 0x801B25B8) >> 2])
+		return 0 if id == 0xFF else ARMOUR_RECORDS + 32 * id
+	if addr == HELD_RECORD:
+		return _held_given if weapon_id == NO_WEAPON else WEAPON_TABLE + 68 * weapon_id
+	if addr >= SPELL_TABLE and addr < SPELL_TABLE + 24 * 0x60:
+		var sp: Array = character.get("spells", [])
+		var k := (addr - SPELL_TABLE) / 24
+		return int(sp[k]) if k < sp.size() else 0
+	if addr >= STORY_FLAGS and addr < STORY_FLAGS + KFTalk.FLAG_COUNT:
+		var i := addr - STORY_FLAGS
+		return int(KFTalk.flags[i]) if i < KFTalk.flags.size() else 0
+	if addr == LEVEL_BLOCK:
+		return int(KFGame.block[0]) if not KFGame.block.is_empty() else _level()
 	return 0
 var fade := 0
 var inventory := KFItems.new()
@@ -599,8 +689,11 @@ func save_fields() -> Dictionary:
 # player_recalc_stats is the game's after anything that changes what it reads:
 # a level, a strong blow, something put on or eaten, a curse. This gathers what
 # it reads -- the character's stat 36 and five skills, the curse's level, the
-# three bonus timers, the weapon and the worn things; the story byte
-# 0x801ba9e9 is not in the port and reads 0 -- and keeps what it writes.
+# three bonus timers, the weapon and the worn things, story flag 0x61
+# (0x801ba9e9) and the level block's byte 0 (current_level_block, 0x8018fad8:
+# the level whose code runs, which is what the +0x32 on 0x1a asks; the
+# block's byte 1 is the one KFGame.level keeps) -- and keeps what it writes.
+# It used to hand KFEquip.recalc a story byte of 0 and the level of byte 1.
 # @port helper -- what KFEquip.recalc reads, out of the player, and what it writes, back
 func recalc_stats() -> void:
 	_take_recalc(equip.recalc(_recalc_state()))
@@ -611,7 +704,9 @@ func _recalc_state() -> Dictionary:
 	return {"stat36": int(character.get("stat36", 20)),
 		"skills": character.get("grow", [0, 0, 0, 0, 10]), "curse": int(curse[0]),
 		"b56a": int(bonus[0]), "b56e": int(bonus[1]), "b578": int(bonus[2]),
-		"weapon": weapon_id, "worn": worn, "story": 0, "level": _level()}
+		"weapon": weapon_id, "worn": worn,
+		"story": int(KFTalk.flags[0x61]) if KFTalk.flags.size() > 0x61 else 0,
+		"level": int(KFGame.block[0]) if not KFGame.block.is_empty() else _level()}
 
 
 # @port helper -- what player_recalc_stats writes, into the player
@@ -623,41 +718,56 @@ func _take_recalc(r: Dictionary) -> void:
 	resist = int(r["resist"])
 
 
-# equip_weapon (0x8002bdc0), from the equipment screen: the weapon in the
-# slot, its meter emptied and the swing's pause 0xa, its clock -1, and the
-# stats again. The model it installs held.gd finds by the id.
-# @orig game:0x8002bdc0 equip_weapon  status:partial -- the slot, the meter, the pause, the clock, the swords' spells story flags 39 and 45 unlock, the stats and the weapon's sound bank (KFAudio.weapon_bank); not the model it installs, which held.gd finds by the id
+# equip_weapon (0x8002bdc0), from the equipment screen and new_character:
+# the swing's pause 0xa, the meter and the swing's strength emptied, the
+# weapon in the slot (its byte); unless it is none (0xff), its record
+# (held_item_record, which mem_get works out from the id), its model --
+# FDAT.T entry 0x62 + id into model slot 0x20, which is the engine's
+# (data/engine.json: read_entry_b, model_install; held.gd draws the model the
+# id names) -- and its sound bank (KFAudio.weapon_bank); the swing's clock -1,
+# 0x801b259c 0 (nothing reads it), the combination's time and the guard 0;
+# with story flag 39 the swords' spells of the first group learnt, with flag
+# 45 the second's (levels 6's and 8's lessons); and the stats again.
+# @orig game:0x8002bdc0 equip_weapon  status:verified -- tools/against.py, 420 of 420 runs of the game's own over every snapshot: every field, the bank's vab_load, the stats; the model's read and install are the engine's (held.gd)
 func equip_weapon(id: int) -> void:
-	weapon_id = id
-	KFAudio.get_audio().weapon_bank(id)
+	id &= 0xFF
 	wstate["pause"] = 0xA
+	weapon_meter = 0
 	wstate["meter"] = 0
 	wstate["strength"] = 0
+	weapon_id = id
+	KFAudio.get_audio().weapon_bank(id)
 	wstate["clock"] = -1
-	weapon_meter = 0
+	combo["time"] = 0
 	guard = 0                         # 0x8002bf74
 	# 0x8002be9c: with story flag 39 the swords' spells of the first group,
 	# with flag 45 the second's, unlocked (levels 6's and 8's lessons)
 	var sp: Array = character.get("spells", [])
-	if sp.size() >= 0x4D and KFTalk.flags.size() > 45:
-		if int(KFTalk.flags[39]) != 0:
-			for k in [0x38, 0x3A, 0x3C, 0x3E, 0x40, 0x4C]:
+	for g in [[39, [0x38, 0x3A, 0x3C, 0x3E, 0x40, 0x4C]],
+			[45, [0x36, 0x37, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B]]]:
+		if KFTalk.flags.size() > int(g[0]) and int(KFTalk.flags[int(g[0])]) != 0:
+			while sp.size() < 0x4D:
+				sp.append(0)
+			for k in g[1]:
 				sp[k] = 1
-		if int(KFTalk.flags[45]) != 0:
-			for k in [0x36, 0x37, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B]:
-				sp[k] = 1
+	if not sp.is_empty():
+		character["spells"] = sp
 	recalc_stats()
 	KFInfo.note("player: weapon %d in hand" % id)
 
 
-# equip_armour (0x8002bb84): a thing worn in one of the seven slots, and the
-# stats again.
-# @orig game:0x8002bb84 equip_armour  status:partial -- the slot and the stats; not the record pointers it keeps beside them (0x801b25b8..)
+# equip_armour (0x8002bb84): a thing worn in one of the seven slots -- slot
+# 0..6 is the worn byte 0x801b25d4, d5, d7, d8, d6, d9 or da (head, body,
+# arms, feet, shield, the two items), any other slot none -- then the seven
+# records beside them (0x801b25b8.., which mem_get works out from the ids)
+# and the stats again.
+# @orig game:0x8002bb84 equip_armour  status:verified -- tools/against.py, 420 of 420 runs of the game's own over every snapshot: the slot, the records and the stats
 func equip_armour(id: int, slot: int) -> void:
-	if slot >= 0 and slot < WORN_OF_SLOT.size():
-		worn[int(WORN_OF_SLOT[slot])] = id
+	slot &= 0xFF
+	if slot < WORN_OF_SLOT.size():
+		worn[int(WORN_OF_SLOT[slot])] = id & 0xFF
 	recalc_stats()
-	KFInfo.note("player: %d worn in slot %d, defence %s" % [id, slot, str(defence)])
+	KFInfo.note("player: %d worn in slot %d, defence %s" % [id & 0xFF, slot, str(defence)])
 
 
 # The level out/godot was built for: tools/level3d.py names the project

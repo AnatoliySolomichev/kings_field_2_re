@@ -157,8 +157,9 @@ func load_pair(slot: int, pair: int, base := -1) -> void:
 
 # The weapon's bank, as equip_weapon loads it: its sound byte b (0xff none),
 # pair sound_records[0x60 + b].slot + 0x2f into slot 2 -- every equip in the
-# game; the port keeps the one there when it is the same.
-# @orig game:0x8002bf00 equip_weapon+0x140  status:transcribed -- the byte, the record and vab_load(2, t + 0x2f, 2)
+# game; the port keeps the one there when it is the same (the call is heard
+# either way, as the game makes it).
+# @orig game:0x8002bf00 equip_weapon+0x140  status:verified -- 420 of 420 with equip_weapon (tools/against.py): the byte, the record and vab_load(2, t + 0x2f, 2)
 func weapon_bank(weapon: int) -> void:
 	if weapon < 0 or weapon >= weapon_sound.size():
 		return
@@ -169,6 +170,8 @@ func weapon_bank(weapon: int) -> void:
 	if 0x60 + b >= rec.size():
 		return
 	var pair := int(rec[0x60 + b][0]) + 0x2F
+	if hearing:
+		heard.append(["vab_load", 2, pair, 2])
 	if int(loaded.get(2, -1)) != pair:
 		load_pair(2, pair)
 

@@ -5433,8 +5433,31 @@ weapon's record and installs FDAT.T entry `0x62 + id` as `model_table[0x20]`
 -- the hand and weapon `draw_held_item` draws (four entries, 18, 19, 25 and
 26, hold no model). With no weapon `sub_8002c040` starts no swing and
 `held_item_tick` does nothing. **`equip_armour`** (`0x8002bb84`) writes its
-slot -- 0..6 are `0x801b25d4`, `d5`, `d7`, `d8`, `d6`, `d9`, `da` -- and
-both end in `player_recalc_stats`.
+slot -- 0..6 are `0x801b25d4`, `d5`, `d7`, `d8`, `d6`, `d9`, `da`, any other
+slot none -- and both end in `player_recalc_stats`.
+
+The rest of the two, read whole on 2026-12-11 and held to the game's own
+(`tools/against.py`, 420 of 420 runs each over every snapshot): both store
+the id's **byte**; `equip_armour` then remakes all seven record pointers at
+`0x801b25b8 + 4k`, one for the worn byte `0x801b25d4 + k` --
+`0x801e6078 + 32 * id`, which is `armour_table` less 34 records, or 0 for
+`0xff`; `equip_weapon` also zeroes the combination's time (`combo_time`),
+Seath's sword's guard (`0x801b25b4`) and `0x801b259c`, which nothing in the
+four executables reads, sets the swords' spells' learnt bytes from story
+flags 39 and 45, and calls `vab_load(2, sound_records[0x60 + b] + 0x2f, 2)`
+for the weapon's sound byte `b` on every equip, the same bank or not.
+`held_item_record` has no other writer, so it is the record of the weapon in
+hand whenever there is one.
+
+**The story byte `player_recalc_stats` reads is story flag `0x61`**
+(`0x801ba9e9` = `story_flags + 0x61`), and the level it is held against is
+**`current_level_block`** (`0x8018fad8`, the block's byte 0, the level whose
+code runs), not `current_level` (byte 1): with the flag 1 on block `0x1a`,
+working skill 3 gains `0x32`. Level 26's trigger sets and clears that flag
+("The trigger rectangles: opcode 0xe1 and entry 3", above) and calls the
+stats again. The port fed the routine a story byte of 0 and the level of
+byte 1 until this was read, so on level 26 it lost the `0x32`; put back,
+that fails 123 of `equip_armour`'s 420 cases and 107 of `equip_weapon`'s.
 
 **MAGIC** (`0x8001d0c4`) lists, with `sub_8001c6c0`, the spells **0 to
 `0x16`** whose record's `+0` is 1 -- the attacking ones only -- each name off

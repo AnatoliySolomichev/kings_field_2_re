@@ -939,8 +939,18 @@ about each bound; put back, the water's bound taken at `<=` fails 21, the
 crouch left out of the eye 217) and `player_restore` with `sub_80028e9c`
 (every field they clear strewn; the facing under 0x800, since the port's
 view yaw is the same angle in -0x800..0x7ff; put back, the MP not restored
-fails 416, damage_scale left 275), **420 of 420** cases each over every snapshot
--- MEM's element may now be a dictionary's key (`caps`, `character`); the falls'
+fails 416, damage_scale left 275), `equip_armour` and `equip_weapon` with
+`player_recalc_stats` inside them (stat 36, the skills, the curse, the
+bonus timers, the weapon and the worn things, story flags 39, 45 and `0x61`
+and the level block's byte 0 strewn, `held_item_record` as its one writer
+leaves it; the weapon's model read and install are the engine's, stood in
+for and unheard -- a stand-in named None; put back, the story byte at 0
+fails 123 and 107), **420 of 420** cases each over every snapshot
+-- MEM's element may now be a dictionary's key (`caps`, `character`), and
+MEM_WORKED's fields come out of the stretch around as well as out of the
+inputs (the skills, the worn records, the spells' learnt bytes, the story
+flags and the level block, which the port keeps in KFTalk and KFGame:
+every case starts them blank, and the self-test puts them back after); the falls'
 arms of `object_interpreter` (0x60, 0x61, 0x62), **200 of 200** each over
 level 0's things, and the lid's (0x06) **300 of 300** with the chest's trap
 and sound -- every byte of the records through the port's object table; an
