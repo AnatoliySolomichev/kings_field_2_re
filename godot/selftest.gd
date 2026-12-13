@@ -2106,6 +2106,11 @@ func _against_arm(name: String, c: Dictionary, inp: Dictionary, made: Array) -> 
 			LOOT_GD.fall_step(r, int(f[0]), int(f[1]))
 		"object_interpreter 0x09":
 			KFObjects.hide_named(k)
+		"object_interpreter 0xe6":
+			KFObjects.depth_bias(k, _value(inp, 0x801B25F0, 4, true, 0),
+				_value(inp, 0x801B25F4, 4, true, 0), _value(inp, 0x801B25F8, 4, true, 0))
+		"object_interpreter 0x12":
+			KFObjects.clock(k, _value(inp, 0x801C12E8, 4, false, 0))
 		_:
 			return false
 	return true

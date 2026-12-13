@@ -34,11 +34,13 @@ extends Node
 #   0x09, 0x12, 0x16,   a handful of instructions each
 #   0x31, 0x56
 #
-# **Only the machine is here, not the handlers.** Every one of them needs a
-# recording to check against and there is none: nothing in this repository has
-# ever logged a call into the interpreter. So this walks the slots, finds the
-# opcode and reports what it would dispatch to, and each group says plainly
-# that nothing runs. `tools/objops.py 0x1f` prints the arm to write next.
+# **The arms are each in their own module** -- the doors in doors.gd, the
+# chests and things in loot.gd, the levers, traps, warps, teleports,
+# triggers and scenes in theirs, each held to the game's own arm (PORT.md
+# lists them under object_interpreter) -- and the small ones here: opcode 9,
+# the depth bias of 0xe6 and the fountains' clock of 0x12 and 0x16, which
+# loot.gd's frame runs. `tick` below only tallies; the port has no single
+# walk in the game's slot order yet. `tools/objops.py 0x1f` prints an arm.
 #
 # The class bytes come off the disc, for every level: object_type_table is
 # FDAT.T entry 97 at offset 4, behind a length word of 7200 = 300 * 24, and all
@@ -65,6 +67,8 @@ const GROUPS := {
 	"follow_floor": [0x60, 0x61, 0x62],
 	"trigger": [0xe0],
 }
+
+const MARK_OPS := [0xE6, 0x12, 0x16]  # depth_bias and clock: what loot.gd _marks runs
 
 var klass := {}                      # type id -> its class byte
 
@@ -110,7 +114,7 @@ static func player_in_rect(px: int, pz: int, cx: int, cz: int,
 # One frame of the interpreter over whatever the port has placed. It finds each
 # object's opcode and its group and returns the tally; it runs no handler,
 # because no handler has been checked against the game.
-# @orig game:0x80047010 object_interpreter  status:partial -- the walk and the dispatch, none of the arms; doors.gd runs the doors' opcodes
+# @orig game:0x80047010 object_interpreter  status:partial -- the walk and the dispatch only, as a tally; the arms are each in their module, not run in the game's slot order, and 0x08, 0x11, 0x31, 0x57, 0x59 and 0xe7 have none
 func tick(objects: Array) -> Dictionary:
 	var seen := {}
 	var n := 0
@@ -140,6 +144,53 @@ static func hide_named(k: int) -> void:
 		KFObjTable.put(t, 0, 1, 0)
 		KFObjTable.put(t, 0x38, 1, 0)
 	KFObjTable.put(k, 4, 1, 0xFF)
+
+
+# Opcode 0xe6, the depth bias (FORMATS.md, "What else levels 0 and 4 place"):
+# the player stepping into its rectangle (+0x14, +0x1c in cells, +0x38 by
+# +0x39, +0x18 the height) with +0x40 clear sets it and adds +0x3d to the
+# +0xe of +0x3c records from the slot +0x3a names -- the bias draw_model_plain
+# adds to each triangle's depth; out of it, +0x40 at 1 takes the same off
+# again, and +0x40 is cleared whatever it was. The count is a do-while: 0
+# would run the loop 2^32 times through all of memory, and no record has 0;
+# the port, like the game, starts at the slot and leaves a record past the
+# table alone, which no record names.
+# @orig game:0x8004aa60 object_interpreter+0x3a50  status:verified -- opcode 0xe6's arm, the game's own over the records of class 0xe6 every level places (tools/against.py)
+static func depth_bias(k: int, px: int, py: int, pz: int) -> void:
+	var inside := player_in_rect(px, pz, KFObjTable.s32(k, 0x14) >> 11, KFObjTable.s32(k, 0x1C) >> 11,
+		KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39), py, KFObjTable.s32(k, 0x18))
+	var on := KFObjTable.u8(k, 0x40)
+	var sign := 0
+	if inside:
+		if on != 0:
+			return
+		KFObjTable.put(k, 0x40, 1, 1)
+		sign = 1
+	else:
+		KFObjTable.put(k, 0x40, 1, 0)
+		if on != 1:
+			return
+		sign = -1
+	var t := KFObjTable.u16(k, 0x3A)
+	var d := KFObjTable.u8(k, 0x3D)
+	for i in KFObjTable.u8(k, 0x3C):
+		if t + i < KFObjTable.COUNT:
+			KFObjTable.put(t + i, 0xE, 2, (KFObjTable.u16(t + i, 0xE) + sign * d) & 0xFFFF)
+
+
+# Opcodes 0x12 and 0x16, a clock: +0x40, once vblank_count has passed it,
+# set 30 blanks on -- half a second, the clock running at 60. Ten records on levels 1 to 11; what reads the clock is not
+# found -- not GAME.EXE's own code, so a level's overlay, if anything.
+# @orig game:0x8004b204 object_interpreter+0x41f4  status:verified -- opcodes 0x12's and 0x16's arm, the game's own over the records of both classes (tools/against.py)
+static func clock(k: int, vblank: int) -> void:
+	if _s32(KFObjTable.s32(k, 0x40) - vblank) < 0:
+		KFObjTable.put(k, 0x40, 4, (vblank + 0x1E) & 0xFFFFFFFF)
+
+
+# @port helper -- a signed word: the subu's difference, as bgez reads it
+static func _s32(v: int) -> int:
+	v &= 0xFFFFFFFF
+	return v - 0x100000000 if v >= 0x80000000 else v
 
 
 # @port check -- the readout's line

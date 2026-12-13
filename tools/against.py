@@ -675,6 +675,67 @@ def make_hide(rng, cpu):
     return [k]
 
 
+def _slots_of(cpu, ops):
+    """The slots of the table in `cpu` whose opcode (+4) is one of `ops`."""
+    return [k for k in range(396)
+            if cpu.rd(OBJECT + mipsrun.OBJECT_STRIDE * k + 4, 1) in ops]
+
+
+def make_depth_bias(rng, cpu):
+    """Opcode 0xe6 over the level's own records of it: the player in its
+    rectangle or about it, above, below or level with its +0x18 (0x8000, no
+    height, now and then), +0x40 at 0, 1 or anything; the slot +0x3a names,
+    the count +0x3c (1 up, never past the table: 0 would run the loop
+    through all of memory, and no record has it) and the bias +0x3d as the
+    record has them or at random, the +0xe of the records it names strewn.
+    The case carries those records too. One record names slots past the
+    table, level 0's slot 84 (+0x3a 0xf01, two of them): the game adds its
+    127 to two halfwords of tile_shapes_staging, 0x801d16ae and 0x801d16f2,
+    which nothing reads once the level is in; the port writes nothing past
+    its table, and that record's cases name a slot at random."""
+    k = rng.choice(_slots_of(cpu, (0xE6,)))
+    at = OBJECT + mipsrun.OBJECT_STRIDE * k
+    if rng.random() < 0.5 or cpu.rd(at + 0x3A, 2) + cpu.rd(at + 0x3C, 1) > 396:
+        t = rng.randrange(396)
+        put(cpu, at + 0x3A, 2, t)
+        put(cpu, at + 0x3C, 1, rng.randrange(1, min(8, 396 - t) + 1))
+    if rng.random() < 0.3:
+        put(cpu, at + 0x3D, 1, rng.choice((0x7F, 0xFF, rng.randrange(256))))
+    if rng.random() < 0.15:
+        put(cpu, at + 0x18, 4, 0x8000)
+    put(cpu, at + 0x40, 1, rng.choice((0, 0, 1, 1, rng.randrange(256))))
+    cx, cz = cpu.rd(at + 0x14, 4) >> 11, cpu.rd(at + 0x1C, 4) >> 11
+    w, h = cpu.rd(at + 0x38, 1), cpu.rd(at + 0x39, 1)
+    x = (cx + rng.randrange(-1, w + 1)) * 2048 + rng.randrange(2048)
+    z = (cz + rng.randrange(-1, h + 1)) * 2048 + rng.randrange(2048)
+    y = mipsrun.s32(cpu.rd(at + 0x18, 4)) + rng.choice((0, -0xC7F, -0xC81, 0x800, 0x801,
+                                                       rng.randrange(-0x2000, 0x2000)))
+    for i, v in enumerate((x, y, z)):
+        put(cpu, POS + 4 * i, 4, v)
+    t, n = cpu.rd(at + 0x3A, 2), cpu.rd(at + 0x3C, 1)
+    for i in range(n):
+        if t + i < 396:
+            put(cpu, OBJECT + mipsrun.OBJECT_STRIDE * (t + i) + 0xE, 2,
+                rng.choice((0, 0x7F, 0xFFFF, rng.randrange(0x10000))))
+    cpu.more_context = [(POS, 12)] + [(OBJECT + mipsrun.OBJECT_STRIDE * (t + i),
+                                       mipsrun.OBJECT_STRIDE) for i in range(n) if t + i < 396]
+    return [k]
+
+
+def make_clock(rng, cpu):
+    """Opcodes 0x12 and 0x16 over the level's own records of them:
+    vblank_count anywhere, wrapping included, and +0x40 behind it, at it,
+    ahead of it, or anywhere."""
+    k = rng.choice(_slots_of(cpu, (0x12, 0x16)))
+    at = OBJECT + mipsrun.OBJECT_STRIDE * k
+    vb = rng.choice((rng.randrange(1 << 32), 0x7FFFFFF0, 0xFFFFFFF0, rng.randrange(0x10000)))
+    put(cpu, VBLANK, 4, vb)
+    put(cpu, at + 0x40, 4, rng.choice((vb, vb - 1, vb + 1, vb + 0x1E, vb - 0x1E,
+                                       vb + 0x80000000, rng.randrange(1 << 32))))
+    cpu.more_context = [(VBLANK, 4)]
+    return [k]
+
+
 # --- the light table -------------------------------------------------------
 
 LIGHT_SOURCE, TILE_LOOK, LIGHT_PENDING = 0x80081C8C, 0x801AEEFC, 0x801AEEF8
@@ -1553,6 +1614,11 @@ SPECS = {s.name: s for s in (
          ram=lambda: level_ram(0), per=200),
     Spec("object_interpreter 0x09", 0x80048C34, "objtable", "objects.gd hide_named", make_hide,
          arm=True, ram=lambda: level_ram(0), context=_record, per=200),
+    Spec("object_interpreter 0xe6", 0x8004AA60, "objtable", "objects.gd depth_bias",
+         make_depth_bias, arm=True, ram=lambda: [level_ram(lv) for lv in (0, 1, 6)],
+         context=_record, per=100),
+    Spec("object_interpreter 0x12", 0x8004B204, "objtable", "objects.gd clock", make_clock,
+         arm=True, ram=lambda: [level_ram(lv) for lv in (1, 2, 9)], context=_record, per=60),
     Spec("build_seq_index", 0x80060800, "static", "seq.gd build", make_seq_build, per=20),
     Spec("seq_lookup", 0x800608EC, "static", "seq.gd lookup", make_seq_lookup, per=40),
     Spec("sub_8001939c", 0x8001939C, "static", "heap.gd take", make_take, per=20, ret=True),

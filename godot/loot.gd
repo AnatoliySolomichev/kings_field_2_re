@@ -138,6 +138,7 @@ var triggers := []                 # the slots of opcode 0xe1, the rectangles th
 var lake := []                     # the slots of opcodes 0x5f and 0xa6: level 2's lake (godot/lake.gd)
 var scene_slots := []              # the slots of opcode 0xe4, the rectangles that start a scene
 var teleports := []                # the slots of opcode 0xe8: level 7's teleports (godot/teleports.gd)
+var marks := []                    # the slots of opcodes 0xe6, 0x12 and 0x16: the depth bias and the clocks (godot/objects.gd)
 var scene_records := []            # scenes.json: seq_data's sixteen records of 52 bytes
 var lake_words := []               # the seventeen words level 2's switch reads (lake.json)
 var fired := {}                    # slot -> a trigger's +0x40: fired, until the player steps out
@@ -232,6 +233,8 @@ func _ready() -> void:
 			scene_slots.append(int(f[0]))
 		if f.size() > 10 and int(f[10]) == KFTeleports.OP:
 			teleports.append(int(f[0]))
+		if f.size() > 10 and int(f[10]) in KFObjects.MARK_OPS:
+			marks.append(int(f[0]))
 		if KFFountains.COLOURS.has(int(f[1])):
 			fountains.append(int(f[0]))
 	for row in doc.get("levers", []):
@@ -622,6 +625,23 @@ func _triggers() -> void:
 		_act(w["m"]["calls"])
 		if not (w["m"]["calls"] as Array).is_empty():
 			KFInfo.note("trigger: slot %d, %s" % [k, str(w["m"]["calls"])])
+
+
+# Opcode 0xe6's depth bias and the clocks of 0x12 and 0x16 (objects.gd),
+# over the table, slot by slot; +0x40, which views() would put back as the
+# loader left it, kept in `fired` as the triggers' is.
+# @port engine -- the marks' arms run over the port's table once a frame of the game
+func _marks() -> void:
+	var au := KFAudio.get_audio()
+	for k in marks:
+		var op := KFObjTable.u8(k, 4)
+		if op == 0xE6:
+			KFObjects.depth_bias(k, player.gx, player.gy, player.gz)
+		elif op == 0x12 or op == 0x16:
+			KFObjects.clock(k, au.blanks if au else 0)
+		else:
+			continue
+		fired[k] = KFObjTable.u8(k, 0x40)
 
 
 # @port data -- scenes.json: seq_data's sixteen records, which tools/scenes.py reads off FDAT entry 97
@@ -1250,6 +1270,7 @@ func _process(dt: float) -> void:
 		_levers()
 		_traps()
 		_triggers()
+		_marks()
 		_teleports()
 		_tick()
 		_heard()

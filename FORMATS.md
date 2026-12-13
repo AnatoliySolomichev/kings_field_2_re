@@ -3591,7 +3591,17 @@ back a tick a frame. In the port `KFTraps.follow`, a node `lNNN` like a trap's
   `draw_model_plain` adds to each triangle's mean depth before it files it in
   the ordering table (`model_prims_semi`, `0x80037f54`) -- a **depth bias**,
   127 for all of level 0's: the PS1's painter's order put right from where the
-  player stands. Nothing for a port that draws with a depth buffer.
+  player stands. A port that draws with a depth buffer has no use for the
+  bias, but the table keeps it as the game does: `godot/objects.gd
+  depth_bias`, run by `loot.gd _marks` once a frame, held to the game's own
+  arm over the records of levels 0, 1 and 6 (`tools/against.py`, 300 of 300;
+  2026-12-13). Two things the arm does that no record asks: `+0x40` other
+  than 0 and 1 is cleared out of the rectangle and adds nothing, and a count
+  of 0 would run the loop 2^32 times. One record does write past the table:
+  **level 0's slot 84 names slot `0xf01`** (two of them), so with the player
+  in cells (63..65, 3..7) the game adds 127 to the halfwords at
+  `0x801d16ae` and `0x801d16f2`, inside `tile_shapes_staging`, which nothing
+  reads once the level is in; the port writes nothing past its table.
 * **Opcode `0x1f`** (5 on level 0): handed to `level_hooks + 0x24`, which on
   levels 0 and 4 is `jr $ra`; what reads them is `render_walk`, which plays a
   sound for the rectangle the player is in, louder further in -- an
@@ -4043,6 +4053,14 @@ HP, the MP and their most at random, `actor_spot_taken` answering no one and
 the ramps, the cures, `clear_movement_state` and the level's entry 0 stood in
 for and logged: **400 of 400** runs make the model's calls in order and leave
 its RAM, all of it but the stack.
+
+**Their arm in `object_interpreter`** (`0x8004b204`, both classes) is a
+clock and nothing else: once `vblank_count` has passed `+0x40` (the signed
+difference below 0), `+0x40` is set 30 blanks on. Nothing in GAME.EXE reads
+it -- render_walk's clock at `+0x40` is the sound zones' (class `0x1f`) --
+so its reader, if any, is a level's overlay. In the port as
+`godot/objects.gd clock` (`loot.gd _marks`), held to the game's own over
+levels 1's, 2's and 9's records, 180 of 180 (`tools/against.py`).
 
 **In the port** (since 2026-11-08): `godot/loot.gd`'s walk takes the
 fountains in slot order among its rows (`_fountain`), runs
