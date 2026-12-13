@@ -2679,15 +2679,17 @@ static func fall_damage(v: int) -> int:
 
 
 # A creature's blow, from actors.gd: actor_blow (0x8004d254) found the player in
-# reach and arc and hands player_take_hit (0x8002ab18) slash, blow and stab
-# from the record's +0x12, +0x14 and +0x16, the five magic attacks 0, the
-# effect +0x11, the scales 0x1000 and 10, and its own point raised by +0xf << 5.
-# @orig game:0x8004d348 actor_blow+0xf4  status:transcribed -- the call: the record's three attacks and its effect, the rest 0
-func take_blow(a: Dictionary, rec: Array) -> void:
-	var attacks := [_u16(rec, 0x12), _u16(rec, 0x14), _u16(rec, 0x16), 0, 0, 0, 0, 0]
-	var at := Vector3i(int(a["px"]), int(a["py"]) - (int(rec[0xF]) << 5),
+# reach and arc and hands player_take_hit (0x8002ab18) its own last four
+# arguments -- slash, blow and stab (a record's +0x12, +0x14 and +0x16 for
+# the most), the effect (+0x11) -- the five magic attacks 0, the scales 0x1000
+# and 10, and its own point raised by lift << 5. `args` is actor_blow's eight
+# (ai.gd blow_args).
+# @orig game:0x8004d348 actor_blow+0xf4  status:transcribed -- the call: the three attacks and the effect it was handed, the rest 0
+func take_blow(a: Dictionary, args: Array) -> void:
+	var attacks := [int(args[4]), int(args[5]), int(args[6]), 0, 0, 0, 0, 0]
+	var at := Vector3i(int(a["px"]), int(a["py"]) - (int(args[2]) << 5),
 		int(a["pz"]))
-	_hit(attacks, int(rec[0x11]), KFDamage.ARG9, KFDamage.ARG10, at)
+	_hit(attacks, int(args[7]), KFDamage.ARG9, KFDamage.ARG10, at)
 
 
 # A creature fallen onto the player (actor_move_vertical, 0x8004e4d4 and
@@ -2698,11 +2700,6 @@ func take_crush(a: Dictionary, args: Array) -> void:
 	_hit([int(args[0]), int(args[1]), int(args[2]), int(args[4]), int(args[5]), int(args[6]),
 		int(args[7]), int(args[8])], int(args[3]), int(args[9]), int(args[10]),
 		Vector3i(int(a["px"]), int(a["py"]), int(a["pz"])))
-
-
-# @port helper -- a little-endian halfword out of a record's bytes
-static func _u16(rec: Array, o: int) -> int:
-	return int(rec[o]) | (int(rec[o + 1]) << 8)
 
 
 # apply_damage (0x8002a6f4), tools/knock.py's: the HP; with an attacker, a push

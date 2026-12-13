@@ -525,8 +525,8 @@ func _roll() -> int:
 # actor_tick's arms: ai.gd's tick a frame at a time against tools/ai.py's
 # (which the game's own holds, arm_check) on every level's creatures, the
 # world stood in for alike: every field, the record, the steps asked, the
-# vertical moves, the sounds and notes, the volley's entries, the blow, the
-# going and the rolls drawn.
+# vertical moves, the sounds and notes, the volley's entries, the blows with
+# actor_blow's eight arguments, the going and the rolls drawn.
 # @port check -- KFCreatureAI.tick against aicheck.json's arms
 func _ai_arms() -> bool:
 	var f := FileAccess.open("res://aicheck.json", FileAccess.READ)
@@ -560,6 +560,9 @@ func _ai_arms() -> bool:
 		var ob: Array = _ints(c["object"])
 		brain.object_at = func(_slot: int) -> Dictionary:
 			return {"state": ob[0], "lift": ob[1], "yaw": ob[2]}
+		var lt := int(c.get("leader_turn", 0))      # actor_leader's +0x58, for 0xe
+		brain.leader_of = func(_a: Dictionary) -> Dictionary:
+			return {"turn": lt}
 		var kind := _ai_kind(c["kind"])
 		var recs: Array = kind["behaviours"]
 		var a: Dictionary = _ints(c["a"])
@@ -590,12 +593,12 @@ func _ai_arms() -> bool:
 			got.append(brain.mv)
 			got.append(a.get("heard", []))
 			got.append((a.get("fired", []) as Array).size() if a.has("fired") else 0)
-			got.append(not blow.is_empty())
+			got.append(blow)
 			got.append(dead)
 			got.append(_rolled)
 			got.append(brain.asked_q + brain.asked_c)
 			var want: Array = _ints(fr["fields"]) + [int(fr["rec"]), _ints(fr["steps"]),
-				int(fr["mv"]), _ints(fr["heard"]), int(fr["fired"]), bool(fr["blow"]),
+				int(fr["mv"]), _ints(fr["heard"]), int(fr["fired"]), _ints(fr["blow"]),
 				bool(fr["dead"]), int(fr["rolls"]), _ints(fr.get("asked", []))]
 			n += 1
 			if str(got) == str(want):

@@ -783,10 +783,10 @@
    "engine_done": 8414.0,
    "library": 46359,
    "logic": 69653,
-   "logic_done": 53148.5,
+   "logic_done": 53153.5,
    "own": 81346,
    "partial": 22533,
-   "transcribed": 8411,
+   "transcribed": 8416,
    "verified": 33471
   },
   "boot": {
@@ -816,10 +816,10 @@
    "engine_done": 7762.0,
    "library": 19807,
    "logic": 66774,
-   "logic_done": 51739.0,
+   "logic_done": 51744.0,
    "own": 77815,
    "partial": 21122,
-   "transcribed": 8022,
+   "transcribed": 8027,
    "verified": 33156
   },
   "open": {

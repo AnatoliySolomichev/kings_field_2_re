@@ -743,16 +743,17 @@ def move_vertical(a, lvl, kind, others=(), player=None):
 def tick(a, kind, lvl, player, others, rand, env=None):
     """One frame of actor_tick (0x800500a8): the head -- the running record's
     sound (actor_step_sound, a roll for its note) and the flash of flag
-    0x200000 -- then the arm of opcodes 0..6, 0x13, 0x15, 0x18, 0x19, 0x1a,
-    0x1f, 0xf0 and every one the level's entry 17 takes, then the tail.
+    0x200000 -- then the arm of opcodes 0..6, 0xc..0x1a, 0x1d, 0x1f,
+    0xf0 and every one the level's entry 17 takes, then the tail.
 
     `player` is (x, y, z); `rand` the BIOS rand, 0..0x7fff; `env` what the
-    machine reads past the creature (head_and_env). Returns what a blow
-    struck this frame (opcodes 4 and 0x18 at their record's +0x18), or None.
+    machine reads past the creature (head_and_env). Returns the blows the
+    frame dealt -- each actor_blow's eight arguments as the arm hands them
+    (blow_args) -- or None.
     """
     env = env or {}
     rec = a["rec"]
-    blow = None
+    blow = []
     if rec is None:
         return None
     raw = rec["raw"]
@@ -776,8 +777,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
         walk_to(a, lvl, s16(brg), speed, u16f(raw, 0x1E), accel, kind["turn_accel"], 4,
                 others, player)
         if clock_passed(a, u16f(raw, 0x18)):
-            blow = {"reach": raw[0xE] << 6, "lift": raw[0xF] << 5,
-                    "arc": raw[0x10] << 4, "rec": rec}
+            blow.append(blow_args(raw))
         _finish_if_done(a, kind, player, rand, env)
         return _tail(a, lvl, kind, blow, others, player)
     if op == 0x13:                                      # 0x80051d1c, a guard
@@ -864,6 +864,107 @@ def tick(a, kind, lvl, player, others, rand, env=None):
                 a["vanish"] = True                      # category, entry 19 not asked
         brake(a, lvl, kind["accel"] << 1, 0xA, others, player)
         return _tail(a, lvl, kind, blow, others, player)
+    if op == 0xE:                                       # 0x80051b78, a part's
+        if a["phase"] == 0:                             # wing by its leader's turn
+            a["phase"], a["sub"] = 0xF1, 0
+        s = s16(a["sub"])
+        t = s16(env.get("leader_turn", 0))              # actor_leader's +0x58
+        if s == 0:                                      # turning right, +0xd's
+            if t > 0:                                   # animation; left, +0xc's
+                start_anim(a, raw[0xD])
+                a["sub"] = 1
+            elif t < 0:
+                start_anim(a, raw[0xC])
+                a["sub"] = 2
+        elif s in (1, 2):                               # the clock by hand, 0x80
+            if a["clock"] < 0x800:                      # a frame to the half; held
+                a["clock"] = (a["clock"] + 0x80) & 0xFFFF   # while the turn lasts
+            elif not (t > 0 if s == 1 else t < 0):
+                a["sub"] = 3
+        elif s == 3:                                    # and back down to 0
+            a["clock"] = (a["clock"] - 0x80) & 0xFFFF
+            if a["clock"] == 0:
+                a["sub"] = 0
+        return _tail(a, lvl, kind, blow, others, player)
+    if op == 0xF:                                       # 0x80051ca8, on at its aim
+        if a["phase"] == 0:
+            a["phase"] = 0xF0
+            set_anim(a, raw[1])
+        walk_to(a, lvl, s16(a["aim"]), u16f(raw, 0xC), u16f(raw, 0xE), kind["accel"],
+                kind["turn_accel"], 5, others, player)
+        clock(a, s16f(raw, 8))
+        _finish_if_done(a, kind, player, rand, env)
+        return _tail(a, lvl, kind, blow, others, player)
+    if op == 0x12:                                      # 0x80051a74, a flier's dive
+        if a["phase"] == 0:
+            a["phase"] = 0xF0
+            set_anim(a, raw[1])
+        dx = s32w(player[0] - a["x"])
+        dy = s32w(player[1] - a["y"] - 0x640)
+        dz = s32w(player[2] - a["z"])
+        import effects
+        effects.vec_length_3d(dx, dy, dz)               # asked, its answer unused
+        ang = effects.vec_to_angles(dx, dy, dz)
+        a["n72"], a["c74"], a["c76"] = s16(ang[0]), s16(ang[1]), s16(ang[2])
+        fly_to(a, lvl, (a["n72"], a["c74"]), u16f(raw, 0x1C), u16f(raw, 0x1E), raw[0xD],
+               kind["turn_accel"], 6, others, player)
+        clock(a, s16f(raw, 8))
+        if clock_passed(a, u16f(raw, 0x18)):
+            blow.append(blow_args(raw))
+        _finish_if_done(a, kind, player, rand, env)
+        return _tail(a, lvl, kind, blow, others, player)
+    if op == 0x14:                                      # 0x80051dd8, backing away
+        if a["phase"] == 0:
+            a["phase"] = 0xF0
+            a["sub"] = s16(u16f(raw, 0x12))             # the loops it runs
+            set_anim(a, raw[1])
+        if drive(a, lvl, s16(a["yaw"] + 0x800), u16f(raw, 0x10), 0x3E8, 5, others, player):
+            a["sub"] = 1                                # met something: this loop the last
+        clock_loop(a, s16f(raw, 8))
+        if not a["clock"] < 0xFFF - u16f(raw, 8):       # a loop's end
+            a["sub"] = s16(a["sub"] - 1)
+            if a["sub"] == 0:
+                a["clock"] = 0xFFF
+                finish(a, kind, player, rand, env)
+        return _tail(a, lvl, kind, blow, others, player)
+    if op == 0x16:                                      # 0x80051e80, standing: 0's
+        if a["phase"] == 0:                             # arm, the finish before
+            a["phase"] = 0xF0                           # the brake
+            start_anim(a, raw[1])
+        clock(a, s16f(raw, 8))
+        _finish_if_done(a, kind, player, rand, env)
+        brake(a, lvl, kind["accel"], 0xA, others, player)
+        return _tail(a, lvl, kind, blow, others, player)
+    if op == 0x17:                                      # 0x80051598, two blows
+        if a["phase"] == 0:
+            a["phase"] = 0xF0
+            a["sub"] = s16(u16f(raw, 0x18))             # the first one's time
+            start_anim(a, raw[1])
+        clock(a, s16f(raw, 8))
+        if clock_passed(a, a["sub"] & 0xFFFF):          # +0x28 apart, back to 0
+            a["sub"] = s16(a["sub"] + u16f(raw, 0x28))  # past +0x26
+            if u16f(raw, 0x26) < a["sub"]:
+                a["sub"] = 0
+            blow.append(blow_args(raw, 0xE, 0x80))
+        t2 = u16f(raw, 0x2A)                            # the other at +0x2a, its
+        if t2 and clock_passed(a, t2):                  # own from +0x1c
+            blow.append(blow_args(raw, 0x1C))
+        _finish_if_done(a, kind, player, rand, env)
+        brake(a, lvl, raw[0xD], 0xA, others, player)
+        return _tail(a, lvl, kind, blow, others, player)
+    if op == 0x1D:                                      # 0x800527d0, up and away,
+        if a["phase"] == 0:                             # turning: 0x10 frames
+            a["phase"] = 0xF0
+            start_anim(a, raw[1])
+            fly_state(a)
+            a["n72"] = 0x10
+        a["pitch"] = s16(a.get("pitch", 0) + 0x80)
+        a["yaw"] = s16(a["yaw"] + 0x40)
+        a["y"] = s32w(a["y"] - 0x100)
+        a["n72"] = s16(a["n72"] - 1)
+        if a["n72"] == 0:
+            finish(a, kind, player, rand, env)
+        return _tail(a, lvl, kind, blow, others, player)
     if op in (0xC, 0x10):                               # 0x80050978, a flier about
         _hover(a, kind, raw, lvl, player, others, rand, env)    # its home
         return _tail(a, lvl, kind, blow, others, player)
@@ -871,7 +972,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
         _swoop(a, kind, raw, lvl, player, others, rand, env)    # the player
         return _tail(a, lvl, kind, blow, others, player)
     if op == 0xF0:                                      # 0x80052be8
-        a["vst"] = 0x60
+        fly_state(a)
         return _tail(a, lvl, kind, blow, others, player)
     if op not in ARMS:                                  # 0x80052bf8: the level's
         entry17(env.get("lv", 0), a, kind, env, lvl, player, others, rand)   # entry 17
@@ -936,8 +1037,7 @@ def tick(a, kind, lvl, player, others, rand, env=None):
             start_anim(a, raw[1])
         clock(a, s16f(raw, 8))
         if clock_passed(a, u16f(raw, 0x18)):
-            blow = {"reach": raw[0xE] << 6, "lift": raw[0xF] << 5,
-                    "arc": raw[0x10] << 4, "rec": rec}
+            blow.append(blow_args(raw))
         if a["clock"] >= 0xFFF:
             finish(a, kind, player, rand, env)
         brake(a, lvl, raw[0xD], 0xA, others, player)
@@ -1031,10 +1131,10 @@ def tick(a, kind, lvl, player, others, rand, env=None):
 
 # the opcodes actor_tick's switch has an arm for, besides the one 209 share
 ARMS = frozenset(set(range(0x20)) - {7, 8} | {0x84, 0xF0})
-# the arms this model has: the rest are the fliers' (0xc, 0xd, 0x10, 0x11) and
-# opcodes no record of the 28 levels holds
-MODELLED = frozenset({0, 1, 2, 3, 4, 5, 6, 0xC, 0xD, 0x10, 0x11, 0x13, 0x15, 0x18, 0x19, 0x1A,
-                      0x1F, 0x85, 0xF0})
+# the arms this model has: the rest are opcodes no record of the 28 levels
+# holds, still to be read
+MODELLED = frozenset({0, 1, 2, 3, 4, 5, 6, 0xC, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14,
+                      0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1D, 0x1F, 0x85, 0xF0})
 
 
 # --- the fliers ----------------------------------------------------------------
@@ -1379,7 +1479,23 @@ def _tail(a, lvl, kind, blow, others=(), player=None):
         crushed = move_vertical(a, lvl, kind, others, player)
         if crushed is not None:
             a["crushed"] = crushed
-    return blow
+    return blow or None
+
+
+def blow_args(raw, at=0xE, flag=0):
+    """actor_blow's eight arguments as an arm hands them out of its record:
+    near 0, then the reach, the lift and the arc at `at`, the three attacks
+    at at + 4, + 6 and + 8, and the effect at at + 3 (with `flag` or'd in)
+    -- 4, 0x12, 0x18 and 0x17's first blow at +0xe; 0x17's second at +0x1c."""
+    b = lambda o: raw[o] if o < len(raw) else 0          # noqa: E731
+    return (0, b(at), b(at + 1), b(at + 2), u16f(raw, at + 4), u16f(raw, at + 6),
+            u16f(raw, at + 8), b(at + 3) | flag)
+
+
+def fly_state(a):
+    """sub_8004e31c: the current actor's vertical state (+0xd) 0x60, a
+    flier's, which actor_move_vertical leaves alone."""
+    a["vst"] = 0x60
 
 
 FOLLOWER, NO_FALL = 0x10, 0x10000
@@ -2246,7 +2362,7 @@ def score_export(per_level=8, seed=101):
 GD_KEYS = {"x": "px", "y": "py", "z": "pz", "yaw": "ry", "flags": "eflags"}
 
 
-def arm_export(per_level=3, frames=24, seed=127):
+def arm_export(per_level=5, frames=24, seed=127):
     """aicheck.json's 'arms': runs of arm_cases through the model alone, the
     world stood in for as arm_check stands it in -- the steps answering a
     script, the vertical move doing nothing -- with what each frame leaves:
@@ -2260,11 +2376,17 @@ def arm_export(per_level=3, frames=24, seed=127):
     rng = random.Random(seed)
     out = []
     keep = (move_horizontal, move_vertical, fly_query)
+    # every other case each opcode the model has in turn, so that each is in
+    # the file; between them the kind's own or one at random, as arm_check
+    cycle, j = [x for op in sorted(MODELLED - {2, 3, 0x19}) for x in (op, None)], 0
     try:
         for lv in range(28):
+            n = per_level * (5 if lv in LEVEL_25_27 else 1)
             try:
                 # more on 25 and 27, whose entry 17 runs opcode 0x85
-                cases = arm_cases(lv, per_level * (5 if lv in LEVEL_25_27 else 1), rng)
+                cases = arm_cases(lv, n, rng,
+                                  force=[cycle[(j + i) % len(cycle)] for i in range(n)])
+                j += n
             except Exception:                                      # noqa: BLE001
                 continue
             blob = entity_blob(lv)
@@ -2312,6 +2434,7 @@ def arm_export(per_level=3, frames=24, seed=127):
                                             q.s32(PLAYER_POS + 8)],
                         "swing": env0["swing"], "paralysis": env0["paralysis"],
                         "view_yaw": env0["view_yaw"], "count": env0["count"], "index": k,
+                        "leader_turn": env0["leader_turn"],
                         "object": [o["state"], o["lift"] & 0xFFFF, o["yaw"]],
                         "rolls": rolls, "answers": answers, "fly": fly, "floors": floors,
                         "frames": []}
@@ -2333,7 +2456,8 @@ def arm_export(per_level=3, frames=24, seed=127):
                         "rec": kind["behaviours"].index(m["rec"]) if m["rec"] else -1,
                         "steps": mlog["mh"], "mv": mlog["mv"],
                         "heard": [[int(h[0]), int(h[1])] for h in m.get("heard", [])],
-                        "fired": len(m.get("fired", []) or []), "blow": b is not None,
+                        "fired": len(m.get("fired", []) or []),
+                        "blow": [list(t) for t in (b or [])],
                         "dead": dead, "rolls": mlog["rolls"],
                         "asked": mlog["cq"][ncq:] + mlog["cac"][ncac:]})
                     if dead:
@@ -2790,15 +2914,18 @@ def _arm_actor(q, a, kind):
 def _arm_env(q, lv, k, m):
     o = OBJECT_TABLE + OBJECT_STRIDE * (m["obj"] % 396)
     return {"swing": q.u16(SWING_CLOCK), "paralysis": q.u16(PARALYSIS), "lv": lv,
+            "leader_turn": q.s16((q.u32(ACTOR_LEADER) + 0x58) & 0xFFFFFFFF),
             "view_yaw": q.u16(VIEW_YAW), "count": q.u32(TICK_COUNT), "index": k,
             "objects": {m["obj"]: {"state": q.u16(o + 8), "lift": q.s16(o + 0x24),
                                    "yaw": q.u16(o + 0x26)}}}
 
 
-def arm_cases(lv, n, rng, snap="a1"):
+def arm_cases(lv, n, rng, snap="a1", force=()):
     """`n` creatures of level `lv` put into one of the behaviours the model has
     -- their kind's, or a record's opcode changed to one, so every arm runs on
-    every level -- at a random phase, sub, clock, counter and tint, with the
+    every level; with `force`, the n-th case's record changed to force[n %
+    len] unless that is None -- at a random phase, sub, clock, counter and
+    tint, with the
     flags of their kind and some at random (never 0x10, a part following its
     leader), the object +0x20 names open or not, about a player who swings or
     not. [(ram, slot, kind, patch)]."""
@@ -2813,7 +2940,7 @@ def arm_cases(lv, n, rng, snap="a1"):
     # the opcodes put into records: not 0x19, whose list read off another
     # opcode's bytes can loop for ever (0x8000 back to the start, nothing fired)
     ops = sorted(MODELLED - {2, 3, 0x19})
-    for _ in range(n):
+    for t in range(n):
         ram = bytearray(ram0)
         q = hit.Ram(ram)
         k = rng.randrange(ACTORS - 1)
@@ -2823,7 +2950,11 @@ def arm_cases(lv, n, rng, snap="a1"):
         recs = kind["behaviours"]
         patch = {}
         own = [i for i, b in enumerate(recs) if b["op"] in MODELLED]
-        if own and rng.random() < 0.6:
+        if force and force[t % len(force)] is not None:
+            i = rng.randrange(len(recs))
+            patch[i] = force[t % len(force)]
+            q.w8(recs[i]["addr"], patch[i])
+        elif own and rng.random() < 0.6:
             i = rng.choice(own)
         else:
             i = rng.randrange(len(recs))
@@ -2891,6 +3022,11 @@ def arm_cases(lv, n, rng, snap="a1"):
         q.w32(ACTOR_INDEX, k)
         q.w32(CURRENT, a)
         q.w32(CURRENT_DEF, ENTITY_TABLE + ENTITY * kind["kind"])
+        # actor_leader another slot, its turn (+0x58) either way or none: 0xe
+        # opens a wing by it
+        ld = ACTOR_TABLE + ACTOR_STRIDE * rng.choice([i for i in range(ACTORS - 1) if i != k])
+        q.w32(ACTOR_LEADER, ld)
+        q.w16(ld + 0x58, rng.choice((0, rng.randrange(1, 0x60), -rng.randrange(1, 0x60))) & 0xFFFF)
         out.append((bytes(ram), k, kind["kind"], patch))
     return out
 
@@ -3064,11 +3200,7 @@ def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False,
                         if why is None and log["death"]:
                             why = f"the game's creature went ({log['death']})"
                     if why is None:
-                        mb = [] if b is None else [(0, b["rec"]["raw"][0xE], b["rec"]["raw"][0xF],
-                                                    b["rec"]["raw"][0x10], u16f(b["rec"]["raw"], 0x12),
-                                                    u16f(b["rec"]["raw"], 0x14),
-                                                    u16f(b["rec"]["raw"], 0x16),
-                                                    b["rec"]["raw"][0x11])]
+                        mb = [] if b is None else [tuple(t) for t in b]
                         mine = (mlog["mh"], mlog["mv"],
                                 [(int(h[0]), int(h[1])) for h in m.get("heard", [])],
                                 len(m.get("fired", [])) if "fired" in m else 0,

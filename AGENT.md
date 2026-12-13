@@ -398,13 +398,12 @@ the drops, against the snapshots                       5 of 5 lying as the fall 
                                                        them (consistent, not a proof)
 the creatures' behaviour tables, against snapshots     168 896 of 168 896 bytes,
                                                        69 of 69 awake actors
-the creatures' machine, against the bp16 act= log      level 0: 261 of 261 runs,
-                                                       12095 of 12098 frames with
+the creatures' machine, against the bp16 act= log      level 0: 316 of 316 runs,
+                                                       15847 of 15851 frames with
                                                        every field logged; level
-                                                       4: 221 of 221, 7200 of 7272
-                                                       (before: 181 of 181 runs,
-                                                       3939 of 3942 frames with
-                                                       every field logged)
+                                                       4: 221 of 221, 7200 of 7216
+                                                       (before: 261 of 261 runs,
+                                                       12095 of 12098 on level 0)
 the spores, against the bp26 recording                 118 of 118 frames,
                                                        118 of 118 strikes
 the effect machine, against the game's own             189 of 189 runs, 5144 of
@@ -671,12 +670,15 @@ queries answered from a script (tools/ai.py            every level's kinds: the
 --vertical)                                            height, the velocity, the
                                                        state, the floor's layer,
                                                        the queries, the blows
-actor_tick's arms, its head and its tail, against      26309 of 26309 frames over
+actor_tick's arms, its head and its tail, against      26231 of 26231 frames over
 the game's own (tools/ai.py --arms); levels 25's and   1120 runs, every level:
-27's entry 17 (opcode 0x85); the fliers                every field, the steps,
-                                                       463 sounds, 93 blows,
-                                                       137 volley entries, rolls;
-                                                       the fliers 2844 of 2844;
+27's entry 17 (opcode 0x85); the fliers; seven arms    every field, the steps,
+no record reaches (0xe, 0xf, 0x12, 0x14, 0x16, 0x17,   490 sounds, 122 blows
+0x1d) by a record changed to them                      with actor_blow's eight
+                                                       arguments, 107 volley
+                                                       entries, rolls;
+                                                       the fliers 2272 of 2272
+                                                       (0x12 among them);
                                                        0x85 on 25 and 27 6223 of
                                                        6223; the tail for a part
                                                        840 of 840 (--tail)
@@ -727,7 +729,7 @@ and in the Godot self-test:
 
 ```
 movement 690 of 690 · steps 750 of 750 · creature steps 384 of 384
-creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 2524 of 2524 frames · creature parts 160 of 160 · creature falls 224 of 224 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300 · the light 200 of 200
+creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 4296 of 4296 frames (180 runs, every opcode the model has) · creature parts 160 of 160 · creature falls 224 of 224 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300 · the light 200 of 200
 levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020

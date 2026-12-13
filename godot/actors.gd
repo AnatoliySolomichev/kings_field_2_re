@@ -267,8 +267,8 @@ func _pass(px: int, pz: int) -> void:
 		if a.get("dormant", false):  # a part whose leader is not awake (the tail's +9 0)
 			a.erase("dormant")
 			_state(k, DORMANT, "its leader is not awake")
-		if not blow.is_empty():
-			_blow(a, blow)
+		for b in blow:                  # actor_blow, each as the arm called it
+			_blow(a, b)
 		if a.has("crushed"):            # actor_move_vertical's fall onto the player
 			if player != null and player.has_method("take_crush"):
 				player.call("take_crush", a, a["crushed"])
@@ -469,25 +469,26 @@ func _draw_basis(a: Dictionary) -> Basis:
 		.scaled_local(sc)
 
 
-# A blow opcode 4 struck: the player within its reach of the creature raised by
-# its lift, not nearer than 0, and inside its arc of the yaw (0x8004d254). What
-# it does to the player is damage.gd's and player.gd's.
-# @orig game:0x8004d254 actor_blow  status:transcribed -- the reach and the arc; the damage is the caller's
-func _blow(a: Dictionary, blow: Dictionary) -> void:
+# A blow an arm dealt, with actor_blow's eight arguments (ai.gd blow_args):
+# the player within reach << 6 of the creature raised by lift << 5, not
+# nearer than near << 6, and inside arc << 4 of its yaw (0x8004d254). What it
+# does to the player is damage.gd's and player.gd's.
+# @orig game:0x8004d254 actor_blow  status:transcribed -- the reach, the near and the arc; the damage is the caller's
+func _blow(a: Dictionary, args: Array) -> void:
 	if player == null:
 		return
 	var gx: int = player.get("gx")
 	var gy: int = player.get("gy")
 	var gz: int = player.get("gz")
-	var d := _in_range(int(a["px"]), int(a["py"]) - int(blow["lift"]), int(a["pz"]),
-		gx, gy, gz, int(blow["reach"]), 0, 0x6A4)
-	if d == -1:
+	var d := _in_range(int(a["px"]), int(a["py"]) - (int(args[2]) << 5), int(a["pz"]),
+		gx, gy, gz, int(args[1]) << 6, 0, 0x6A4)
+	if d == -1 or d < (int(args[0]) << 6):
 		return
 	var brg := coll.vec_angle(gx - int(a["px"]), gz - int(a["pz"]))
-	if not KFCreatureAI.facing_test(KFCreatureAI.s16(a["ry"]), KFCreatureAI.s16(brg), int(blow["arc"])):
+	if not KFCreatureAI.facing_test(KFCreatureAI.s16(a["ry"]), KFCreatureAI.s16(brg), int(args[3]) << 4):
 		return
 	if player.has_method("take_blow"):
-		player.call("take_blow", a, blow["rec"])
+		player.call("take_blow", a, args)
 
 
 # The player's blow (held_item_tick, 0x8002dcd8): a quarter of the reach

@@ -9976,7 +9976,7 @@ the disc reaches is read now, the fliers' last (0xc, 0xd and their twins
                 and switches at its end, the others run to the half and on
                 to their end -- with +0x14..+0x17 and +0x18..+0x1b; 0xc and
                 0xd loop their clock
-0xf0            +0xd 0x60 (level 3's one record)
+0xf0            +0xd 0x60 (sub_8004e31c; level 3's one record)
 the rest        the level's entry 17, jr $ra but on 25 and 27 (0x85)
 0x85  levels    entry 17 (0x801e87a0 on 25, 0x801e86f0 on 27: the same but
       25, 27    the fade's step, 0x400 and 0x40): from +0x16 -0x2ee0 and the
@@ -9990,6 +9990,41 @@ the rest        the level's entry 17, jr $ra but on 25 and 27 (0x85)
                 out by the step and, faded under 0x401 at the clock's end,
                 finishes with the blend 0x37. Entry 16 scores it only
                 between +0x12 and +0x10
+```
+
+**The arms no record reaches.** Fourteen arms of the switch have no record
+on the disc to run them -- in no kind's sixteen slots on any level, reached or not -- and are read
+all the same, since a record changed to their opcode runs them as any other
+(`tools/ai.py --arms` does just that). The first seven:
+
+```
+0xe   wing      phase 0xf1 (free to be chosen out of), +0x70 0; then by the
+                turn (+0x58) of the creature in actor_leader -- the leader a
+                part's actor_select left there: turning right, animation
+                +0xd and +0x70 1; left, +0xc and 2; then the clock by hand,
+                0x80 a frame to 0x800, held there while the turn lasts, then
+                (3) back down by 0x80 to 0 and +0x70 0. No brake
+0xf   on        sub_8004c184's animation; walk_to the aim +0x64 as it
+                stands -- set by nothing here -- at +0xc (most +0xe) with the
+                kind's +3 and +4, flags 5; the clock; finished at 0xfff
+0x12  dive      opcode 0xd's angles to the player's eye (0x640 up) at
+                +0x72..+0x76, not held; sub_8004ed50 at them at +0x1c (most
+                +0x1e), the grip the record's +0xd, the kind's +4, flags 6;
+                the clock, and at +0x18 4's blow; finished at 0xfff
+0x14  back off  +0x70 the record's +0x12, a count of loops; actor_drive the
+                way it faces + 0x800 at +0x10 with the grip 0x3e8, flags 5,
+                and anything met makes this loop the last (+0x70 1); a
+                looping clock, and at a loop's end (0xfff less the rate) the
+                count down, at 0 the clock 0xfff and finished
+0x16  stand     opcode 0's arm with the finish before the brake
+0x17  two blows the first at +0x18, then every +0x28 while under +0x26 (back
+                to 0 past it): actor_blow from +0xe as 4's, its effect with
+                0x80; the second, from +0x1c (reach, lift, arc, effect +0x1f,
+                attacks +0x20, +0x22, +0x24), at +0x2a if not 0; finished at
+                0xfff; braking by the record's +0xd
+0x1d  away      sub_8004e31c (+0xd 0x60, flying) and +0x72 0x10; then 0x10
+                frames of the pitch +0x80, the yaw +0x40 and the height
+                0x100 up a frame, and finished
 ```
 
 Around the switch: **the head** plays the running record's sound
@@ -10057,10 +10092,12 @@ player swinging or not, `actor_tick` run a frame at a time by
 `tools/mipsrun.py` with `actor_move_horizontal` answering a script and moving
 nothing, and the vertical move, the blow, the sounds, the volley's effects
 and the death's calls stood in for -- `walk_to`, `drive`, `brake`, the turn
-and the choosing the game's own: **26309 of 26309** frames over 1120 runs,
+and the choosing the game's own; `actor_leader` another slot, its turn
+strewn: **26231 of 26231** frames over 1120 runs,
 every field the arms touch, the steps asked with their flags and velocity,
-463 sounds with their notes, 93 blows, 137 volley entries and the rolls --
-the fliers' 2844 frames with every collide_query and collide_at_cell they
+490 sounds with their notes, 122 blows with all eight of actor_blow's
+arguments, 107 volley entries and the rolls --
+the fliers' 2272 frames (0xc, 0xd, 0x10, 0x11, 0x12) with every collide_query and collide_at_cell they
 ask, in order;
 the levels' own entry 17 runs out of their overlays, levels 25 and 27 alone
 **6223 of 6223** frames of 0x85. It found four things in what was already
