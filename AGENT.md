@@ -566,7 +566,7 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   13302 of 13302 cases:
+the port against the game's own code, byte for byte   13762 of 13762 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard,
@@ -585,7 +585,10 @@ the port against the game's own code, byte for byte   13302 of 13302 cases:
                                                        loader over every level,
                                                        the table and the grid;
                                                        opcodes 9, 0xe6 and 0x12
-                                                       (0x16); the light table;
+                                                       (0x16), and 0x31 and 0x59
+                                                       (the grid too) on records
+                                                       changed to them; the
+                                                       light table;
                                                        map_mark_seen; the talkers'
                                                        lines (build_seq_index,
                                                        seq_lookup); the allocator,

@@ -1396,9 +1396,11 @@ static func _view_of(k: int):
 # of the table -- the slot's whole record and what else it read there --
 # into KFObjTable, the port's arm run on a view of the record (objrec.gd),
 # and every byte of the record held to the game's: what it left, and what it
-# did not touch, as it was. What the arm reads and writes outside the table
-# is the collision's, which the port keeps in its own fields and
-# tools/collision.py holds to the game. [cases alike, cases, the first
+# did not touch, as it was; and the grid's bytes the case has, in a blank
+# KFGrid, held the same way -- what the arm wrote of it, and nothing else
+# changed. What else the arm reads outside the table is the collision's,
+# which the port keeps in its own fields and tools/collision.py holds to the
+# game. [cases alike, cases, the first
 # difference, a note of the calls the port does not make yet].
 func _against_table(r: Dictionary) -> Array:
 	var name := str(r["routine"])
@@ -1408,6 +1410,7 @@ func _against_table(r: Dictionary) -> Array:
 	var first := ""
 	var skipped := 0
 	KFObjTable.load_level(0)               # the table and the type rows, level 0's, as the cases' RAM
+	var keep_g := KFGrid.bytes
 	for c in r["cases"]:
 		n += 1
 		var inp := _runs(c["in"])
@@ -1415,12 +1418,20 @@ func _against_table(r: Dictionary) -> Array:
 		for a in rom:
 			inp[a] = rom[a]
 		var around := _runs(c.get("around", []))
+		var g := PackedByteArray()          # the grid's bytes the case has, into a blank grid
+		g.resize(KFGrid.SIZE)
 		for a in around:
 			if KFObjTable.has(int(a)):
 				KFObjTable.wr(int(a), 1, int(around[a]))
+			elif KFGrid.has(int(a)):
+				g[int(a) - KFGrid.BASE] = int(around[a])
 		for a in inp:
 			if KFObjTable.has(int(a)):
 				KFObjTable.wr(int(a), 1, int(inp[a]))
+			elif KFGrid.has(int(a)):
+				g[int(a) - KFGrid.BASE] = int(inp[a])
+		KFGrid.bytes = g
+		var gbefore := g.duplicate()
 		var why := ""
 		var made := []
 		if not _against_arm(name, c, inp, made):
@@ -1435,6 +1446,18 @@ func _against_table(r: Dictionary) -> Array:
 			if KFObjTable.has(int(a)) and not out.has(a) and why == "" and KFObjTable.rd(int(a), 1) != int(around[a]):
 				why = "game:0x%x (+0x%x): the game left it alone, the port made it 0x%02x" % [
 					int(a), (int(a) - KFObjTable.BASE) % KFObjTable.STRIDE, KFObjTable.rd(int(a), 1)]
+		for a in out:
+			if KFGrid.has(int(a)) and why == "" and KFGrid.rd(int(a)) != int(out[a]):
+				why = "game:0x%x (the grid): the game left 0x%02x, the port 0x%02x" % [
+					int(a), int(out[a]), KFGrid.rd(int(a))]
+		var gnow := KFGrid.bytes.duplicate()
+		for a in out:
+			if KFGrid.has(int(a)):
+				gnow[int(a) - KFGrid.BASE] = gbefore[int(a) - KFGrid.BASE]
+		for i in (KFGrid.SIZE if why == "" and gnow != gbefore else 0):
+			if why == "" and gnow[i] != gbefore[i]:
+				why = "game:0x%x (the grid): the game left it alone, the port made it 0x%02x" % [
+					KFGrid.BASE + i, KFGrid.bytes[i]]
 		var calls := []
 		for x in c["calls"]:
 			if unmade.has(str(x[0])):
@@ -1448,6 +1471,7 @@ func _against_table(r: Dictionary) -> Array:
 		elif first == "":
 			first = "%s(%s): %s" % [name, str(c["args"]), why]
 	KFObjTable.load_level(0)
+	KFGrid.bytes = keep_g
 	return [ok, n, first, (" (%d calls it does not make yet: %s)" % [skipped, ", ".join(unmade.keys())]) if skipped else ""]
 
 
@@ -2111,6 +2135,10 @@ func _against_arm(name: String, c: Dictionary, inp: Dictionary, made: Array) -> 
 				_value(inp, 0x801B25F4, 4, true, 0), _value(inp, 0x801B25F8, 4, true, 0))
 		"object_interpreter 0x12":
 			KFObjects.clock(k, _value(inp, 0x801C12E8, 4, false, 0))
+		"object_interpreter 0x31":
+			KFObjects.spin(k)
+		"object_interpreter 0x59":
+			KFObjects.vanish(k)
 		_:
 			return false
 	return true

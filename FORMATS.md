@@ -4015,6 +4015,21 @@ Beside the emulator none of this runs: what a container holds is a node of
 its own, hidden (`tools/level3d.py loot_slots`), shown when the game shows
 it.
 
+### Two opcodes no level places: 0x31 and 0x59
+
+Read off `object_interpreter`'s arms and held to them on records changed to
+each (`tools/against.py`, 2026-12-13), though no level places either.
+**`0x31`** (`0x8004b154`) turns a thing: `+0x28`, its third angle, `0x20`
+back every frame. **`0x59`** (`0x8004ac90`) is a block that goes and comes
+back, by its state at `+8`: 1 takes `+0` from `+0x42` and the wait `+0x3a`
+into `+0x40`; 2 counts `+0x40` down and at its end sets the collision shape
+(`+3`) of its cell's layer -- the lower for `+0` of 1, else the upper -- to
+`0x74`; 3 takes `+0x10` down by `0x100` a frame to 0, then waits `+0x3c`
+(state 4); 5 brings `+0x10` back up to `0x1000`, sets the shape to `0x75`
+and `+0` to 0, and the state to 0. What shapes `0x74` and `0x75` are to
+the collision -- the lists of operations the shape byte names -- is not
+read yet.
+
 ### The fountains: classes 0x12 and 0x16
 
 Ten fountains in the game: type 251 (`0xfb`, class `0x12`) on levels 1, 6

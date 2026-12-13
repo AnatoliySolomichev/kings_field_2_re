@@ -187,6 +187,70 @@ static func clock(k: int, vblank: int) -> void:
 		KFObjTable.put(k, 0x40, 4, (vblank + 0x1E) & 0xFFFFFFFF)
 
 
+# Opcode 0x31: +0x28, the third angle, 0x20 back a frame -- a thing turning
+# on its own. No level places one.
+# @orig game:0x8004b154 object_interpreter+0x4144  status:verified -- opcode 0x31's arm, the game's own over records changed to it (tools/against.py)
+static func spin(k: int) -> void:
+	KFObjTable.put(k, 0x28, 2, (KFObjTable.u16(k, 0x28) - 0x20) & 0xFFFF)
+
+
+# Opcode 0x59, a block that goes and comes back, by its state (+8): 1 takes
+# +0 from +0x42 and the wait +0x3a into +0x40, state 2; 2 counts +0x40 down
+# (stored as it goes, past 0 too) and at its end makes the shape of its
+# cell's layer -- the lower for +0 of 1, else the upper -- 0x74, state 3; 3
+# takes +0x10 down by 0x100 a frame till it is not above 0 (as a signed
+# halfword), then +0x10 0, the wait +0x3c, state 4; 4 counts down as 2 does,
+# state 5; 5 takes +0x10 up by 0x100 till it is 0x1000 or more, then 0x1000,
+# the cell's shape 0x75 (the layer still by +0), state 0 and +0 0 -- the
+# jump's delay slot, 0x8004ae30. Any other state, nothing. No level
+# places one; the port's collision reads collNN.json, not KFGrid, so a cell
+# it changes would not be felt (BACKLOG.md §12).
+# @orig game:0x8004ac90 object_interpreter+0x3c80  status:verified -- opcode 0x59's arm, all five states, the game's own over records changed to it, the grid held too (tools/against.py)
+static func vanish(k: int) -> void:
+	match KFObjTable.u16(k, 8):
+		1:
+			KFObjTable.put(k, 8, 2, 2)
+			KFObjTable.put(k, 0x40, 2, KFObjTable.u16(k, 0x3A))
+			KFObjTable.put(k, 0, 1, KFObjTable.u8(k, 0x42))
+		2:
+			if _count_down(k):
+				KFObjTable.put(k, 8, 2, 3)
+				_shape(k, 0x74)
+		3:
+			var f := (KFObjTable.u16(k, 0x10) + 0xFF00) & 0xFFFF
+			KFObjTable.put(k, 0x10, 2, f)
+			if f == 0 or f & 0x8000:
+				KFObjTable.put(k, 0x10, 2, 0)
+				KFObjTable.put(k, 8, 2, 4)
+				KFObjTable.put(k, 0x40, 2, KFObjTable.u16(k, 0x3C))
+		4:
+			if _count_down(k):
+				KFObjTable.put(k, 8, 2, 5)
+		5:
+			var f := (KFObjTable.u16(k, 0x10) + 0x100) & 0xFFFF
+			KFObjTable.put(k, 0x10, 2, f)
+			if f >= 0x1000:
+				KFObjTable.put(k, 0x10, 2, 0x1000)
+				KFObjTable.put(k, 8, 2, 0)
+				_shape(k, 0x75)
+				KFObjTable.put(k, 0, 1, 0)
+
+
+# @port helper -- 0x59's wait: +0x40 one down, stored; true when it was 0
+static func _count_down(k: int) -> bool:
+	var w := KFObjTable.u16(k, 0x40)
+	KFObjTable.put(k, 0x40, 2, (w - 1) & 0xFFFF)
+	return w == 0
+
+
+# @port helper -- 0x59's cell: the shape (+3) of the layer its +0 picks, at the cell its place is in
+static func _shape(k: int, v: int) -> void:
+	var cx := KFObjTable.s32(k, 0x14) >> 11
+	var cz := KFObjTable.s32(k, 0x1C) >> 11
+	if cx >= 0 and cx < KFGrid.W and cz >= 0 and cz < KFGrid.W and KFGrid.bytes.size() == KFGrid.SIZE:
+		KFGrid.bytes[KFGrid.layer_at(cx, cz, KFObjTable.u8(k, 0)) + 3] = v
+
+
 # @port helper -- a signed word: the subu's difference, as bgez reads it
 static func _s32(v: int) -> int:
 	v &= 0xFFFFFFFF

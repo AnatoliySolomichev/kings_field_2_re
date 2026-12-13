@@ -918,7 +918,11 @@ it would open:
   end", "A clock of another's"): `tools/warps.py wrap_check`, 320 of 320 runs of
   the game's own arm and world_slide. Of `object_interpreter`'s arms, against
   every object every level places, what the port has no copy of: 0x08, 0x11,
-  0x31, 0x57, 0x59 and 0xe7, which no level places. 0x12 and 0x16 (the
+  0x57 and 0xe7, which no level places. 0x31 (a turn of +0x28) and 0x59 (a
+  block that fades out and back, the shape of its cell 0x74 and then 0x75)
+  are in since 2026-12-13, held to the game's own on records changed to them;
+  the port's collision reads collNN.json, not `KFGrid`, so a cell 0x59
+  changes would not be felt -- no level places one. 0x12 and 0x16 (the
   fountains' clock at `+0x40`, whose reader is not found) and 0xe6 (the depth
   bias) are in since 2026-12-13 (`godot/objects.gd`, `loot.gd _marks`, held to
   the game's own by `tools/against.py`); 9 is in (`hide_named`), 0xe5 and 0xe9

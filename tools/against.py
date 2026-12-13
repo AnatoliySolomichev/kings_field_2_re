@@ -736,6 +736,47 @@ def make_clock(rng, cpu):
     return [k]
 
 
+def _changed_to(rng, cpu, op):
+    """A record of the level's own -- any slot in use -- changed to opcode
+    `op`, which no level places: the arm read on whatever record it is
+    given. Its slot and address."""
+    k = rng.choice([k for k in range(396)
+                    if cpu.rd(OBJECT + mipsrun.OBJECT_STRIDE * k + 6, 2) != 0xFF])
+    at = OBJECT + mipsrun.OBJECT_STRIDE * k
+    put(cpu, at + 4, 1, op)
+    return k, at
+
+
+def make_spin(rng, cpu):
+    """Opcode 0x31 on a record of level 0 changed to it, its +0x28 at random,
+    0 among it."""
+    k, at = _changed_to(rng, cpu, 0x31)
+    put(cpu, at + 0x28, 2, rng.choice((0, 0x10, 0x20, rng.randrange(0x10000))))
+    return [k]
+
+
+def make_vanish(rng, cpu):
+    """Opcode 0x59 on a record of level 0 changed to it: its state 0 to 6
+    (the five it has and two it has not), the wait +0x40 at 0, 1 or
+    anything, the fade +0x10 about its ends and its sign, +0 1 or not, +0x3a,
+    +0x3c and +0x42 at random, its place over the level's cells. The case
+    carries the cell's ten bytes, both layers."""
+    k, at = _changed_to(rng, cpu, 0x59)
+    put(cpu, at + 8, 2, rng.choice((0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6)))
+    put(cpu, at + 0x40, 2, rng.choice((0, 0, 1, 2, rng.randrange(0x10000))))
+    put(cpu, at + 0x10, 2, rng.choice((0, 0x100, 0x101, 0xFF, 0x1000, 0xF00, 0xF01, 0xFFF,
+                                       0x8000, 0x80FF, 0xFFFF, rng.randrange(0x10000))))
+    put(cpu, at, 1, rng.choice((1, 1, 0, 2, rng.randrange(256))))
+    put(cpu, at + 0x3A, 2, rng.randrange(0x10000))
+    put(cpu, at + 0x3C, 2, rng.randrange(0x10000))
+    put(cpu, at + 0x42, 1, rng.randrange(256))
+    cx, cz = rng.randrange(80), rng.randrange(80)
+    put(cpu, at + 0x14, 4, (cx << 11) + rng.randrange(2048))
+    put(cpu, at + 0x1C, 4, (cz << 11) + rng.randrange(2048))
+    cpu.more_context = [(mipsrun.LEVEL_GRID + 10 * (80 * cz + cx), 10)]
+    return [k]
+
+
 # --- the light table -------------------------------------------------------
 
 LIGHT_SOURCE, TILE_LOOK, LIGHT_PENDING = 0x80081C8C, 0x801AEEFC, 0x801AEEF8
@@ -1619,6 +1660,10 @@ SPECS = {s.name: s for s in (
          context=_record, per=100),
     Spec("object_interpreter 0x12", 0x8004B204, "objtable", "objects.gd clock", make_clock,
          arm=True, ram=lambda: [level_ram(lv) for lv in (1, 2, 9)], context=_record, per=60),
+    Spec("object_interpreter 0x31", 0x8004B154, "objtable", "objects.gd spin", make_spin,
+         arm=True, ram=lambda: level_ram(0), context=_record, per=60),
+    Spec("object_interpreter 0x59", 0x8004AC90, "objtable", "objects.gd vanish", make_vanish,
+         arm=True, ram=lambda: level_ram(0), context=_record, per=400),
     Spec("build_seq_index", 0x80060800, "static", "seq.gd build", make_seq_build, per=20),
     Spec("seq_lookup", 0x800608EC, "static", "seq.gd lookup", make_seq_lookup, per=40),
     Spec("sub_8001939c", 0x8001939C, "static", "heap.gd take", make_take, per=20, ret=True),
