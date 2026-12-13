@@ -5232,6 +5232,19 @@ port's verified `use_state` with the overlay's vectors), its key model
 no player in the grid), `+0xa` and `+1` (nothing of theirs is drawn), and
 use_answer.
 
+**Opcode `0xe7`, the same teleport behind a fade** (`0x8004a120`), which no
+level places: the rectangle and the place are read as `0xe8` reads them, and
+in it with `+0x40` 0 the arm sets every `0xe7` record's `+0x40` to 1, clears
+the player's cells, puts them at the place on the layer and facing it, and
+asks `place_player_on_terrain` -- all between `fade_frames(0x82, 0, 0, 0)`
+and `(0x82, 0, 0x1000, 0x80)` before and `fade_frames(0x82, 0x1000,
+0x1000, 0)`, `res_wait`, `fade_frames(0x82, 0x1000, 0, -0x80)` and
+`screen_fade(0xff, 0, 0, 0)` after, where `0xe8` has its two
+`screen_capture`s. Out of it `+0x40` is cleared whatever it was, where
+`0xe8` keeps an `0xff`. In the port as `godot/teleports.gd fade_arm`, held to
+the game's own over level 7's teleports changed to it (`tools/against.py`,
+300 of 300, 87 of them moving the player; 2026-12-13).
+
 ### What a level does when a creature dies: entry 19
 
 When a dying creature's count (`+0x70`) runs past `0x26` -- the body gone --

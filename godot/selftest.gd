@@ -1703,6 +1703,27 @@ const CARD_BUILDERS := {"sub_8001fe9c": "required", "sub_8001ff94": "vacant",
 # @port check -- the case's arguments into a routine of the port's that keeps no state
 func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: Dictionary):
 	var a: Array = c["args"]
+	if name == "object_interpreter 0xe7":
+		# the arm over KFLevelIn's bytes, the case's record (`around`) and its
+		# inputs as they were: what it left that differs, or that the game
+		# wrote and it left the same
+		var m := {"mem": {}, "calls": []}
+		var was := _runs(c.get("around", []))
+		for x in inp:
+			was[int(x)] = int(inp[x])
+		m["mem"] = was.duplicate()
+		KFTeleports.fade_arm(m, int(a[0]))
+		var out := _runs(c["out"])
+		for x in m["mem"]:
+			if not was.has(x) or int(m["mem"][x]) != int(was[x]) or (
+					out.has(x) and int(out[x]) == int(m["mem"][x])):
+				outmem[x] = int(m["mem"][x])
+		var want := []
+		for e in c["calls"]:
+			want.append((e as Array).map(func(v): return v if v is String else int(v)))
+		if str(m["calls"]) != str(want):
+			static_why = "the calls: the game %s, the port %s" % [str(want), str(m["calls"])]
+		return 0
 	if CARD_BUILDERS.has(name):
 		if KFMenu.data.is_empty() and not KFMenu.load_data():
 			return null

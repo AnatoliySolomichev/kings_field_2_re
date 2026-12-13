@@ -777,6 +777,46 @@ def make_vanish(rng, cpu):
     return [k]
 
 
+FADE_FRAMES, GRID_MARK, PLACE_PLAYER = 0x80046C00, 0x80033C4C, 0x8002B760
+RES_WAIT, SCREEN_FADE = 0x80019AB4, 0x8003D624
+PLAYER_LAYER, PLAYER_FACING = 0x801B2644, 0x801B2612
+YAW_OFFSETS = (0x801B261A, 0x801B2622, 0x801B262A)
+
+
+def make_fade_teleport(rng, cpu):
+    """Opcode 0xe7 on level 7's teleports (0xe8) changed to it -- the one
+    run and others at random, so that the loop sets each -- its +0x40 at 0,
+    1, 0xff or anything, the height +0x18 at random or 0x8000 (none), +0xa at
+    random; the player in its rectangle or about it, above, below or level
+    with it; the layer, the facing and the yaw's three offsets strewn."""
+    tele = _slots_of(cpu, (0xE8,))
+    k = rng.choice(tele)
+    for j in tele:
+        if j == k or rng.random() < 0.4:
+            put(cpu, OBJECT + mipsrun.OBJECT_STRIDE * j + 4, 1, 0xE7)
+    at = OBJECT + mipsrun.OBJECT_STRIDE * k
+    put(cpu, at + 0x40, 1, rng.choice((0, 0, 0, 1, 0xFF, rng.randrange(256))))
+    put(cpu, at + 0xA, 2, rng.randrange(0x10000))
+    if rng.random() < 0.3:
+        put(cpu, at + 0x18, 4, 0x8000)
+    cx, cz = cpu.rd(at + 0x38, 1), cpu.rd(at + 0x39, 1)
+    w, h = cpu.rd(at + 0x3A, 1), cpu.rd(at + 0x3B, 1)
+    inside = rng.random() < 0.6
+    x = (cx + (rng.randrange(max(w, 1)) if inside else rng.randrange(-1, w + 1))) * 2048 \
+        + rng.randrange(2048)
+    z = (cz + (rng.randrange(max(h, 1)) if inside else rng.randrange(-1, h + 1))) * 2048 \
+        + rng.randrange(2048)
+    y = mipsrun.s32(cpu.rd(at + 0x18, 4)) + rng.choice((0, 0, 0, -0xC7F, -0xC81, 0x800, 0x801,
+                                                       rng.randrange(-0x2000, 0x2000)))
+    for i, v in enumerate((x, y, z)):
+        put(cpu, POS + 4 * i, 4, v)
+    put(cpu, PLAYER_LAYER, 2, rng.choice((0, 5)))
+    put(cpu, PLAYER_FACING, 2, rng.randrange(0x10000))
+    for a in YAW_OFFSETS:
+        put(cpu, a, 2, rng.choice((0, rng.randrange(0x10000))))
+    return [k]
+
+
 # --- the light table -------------------------------------------------------
 
 LIGHT_SOURCE, TILE_LOOK, LIGHT_PENDING = 0x80081C8C, 0x801AEEFC, 0x801AEEF8
@@ -1664,6 +1704,11 @@ SPECS = {s.name: s for s in (
          arm=True, ram=lambda: level_ram(0), context=_record, per=60),
     Spec("object_interpreter 0x59", 0x8004AC90, "objtable", "objects.gd vanish", make_vanish,
          arm=True, ram=lambda: level_ram(0), context=_record, per=400),
+    Spec("object_interpreter 0xe7", 0x8004A120, "static", "teleports.gd fade_arm",
+         make_fade_teleport, {FADE_FRAMES: ("fade_frames", 4), GRID_MARK: ("grid_mark", 4),
+                              PLACE_PLAYER: ("place", 0), RES_WAIT: ("res_wait", 0),
+                              SCREEN_FADE: ("screen_fade", 4)},
+         arm=True, ram=lambda: level_ram(7), context=_record, per=300),
     Spec("build_seq_index", 0x80060800, "static", "seq.gd build", make_seq_build, per=20),
     Spec("seq_lookup", 0x800608EC, "static", "seq.gd lookup", make_seq_lookup, per=40),
     Spec("sub_8001939c", 0x8001939C, "static", "heap.gd take", make_take, per=20, ret=True),

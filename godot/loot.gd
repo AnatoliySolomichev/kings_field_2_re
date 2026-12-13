@@ -231,7 +231,7 @@ func _ready() -> void:
 			lake.append(int(f[0]))
 		if f.size() > 10 and int(f[10]) == KFScenes.SCENE_OP:
 			scene_slots.append(int(f[0]))
-		if f.size() > 10 and int(f[10]) == KFTeleports.OP:
+		if f.size() > 10 and int(f[10]) in [KFTeleports.OP, KFTeleports.FADE_OP]:
 			teleports.append(int(f[0]))
 		if f.size() > 10 and int(f[10]) in KFObjects.MARK_OPS:
 			marks.append(int(f[0]))
@@ -2955,6 +2955,8 @@ static func ichrius_step(p, key, c: KFCollision) -> bool:
 # what it did acted: the player at the place, on its layer and facing its
 # way, put on the terrain (place_on_terrain). Not acted: the two
 # screen_captures and grid_mark; +0xa, the clock, and +1 are not drawn.
+# An 0xe7, which no level places, runs KFTeleports.fade_arm instead, and
+# its fades are not acted either.
 # @port engine -- the teleports' arm a frame at a time over the port's bytes
 func _teleports() -> void:
 	if teleports.is_empty():
@@ -2981,7 +2983,10 @@ func _teleports() -> void:
 	for i in 3:
 		KFLevelIn.wr(m, int(KFTeleports.YAW_OFFSETS[i]), offs[i], 2)
 	for k in teleports:
-		KFTeleports.arm(m, k)
+		if KFObjTable.u8(k, 4) == KFTeleports.FADE_OP:
+			KFTeleports.fade_arm(m, k)
+		else:
+			KFTeleports.arm(m, k)
 	_bytes_back(w)
 	for c in m["calls"]:
 		if str(c[0]) == "place":

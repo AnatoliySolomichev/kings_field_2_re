@@ -917,8 +917,12 @@ it would open:
 * **class 0xea and 0x32 -- read and in the port** (FORMATS.md, "The plain with no
   end", "A clock of another's"): `tools/warps.py wrap_check`, 320 of 320 runs of
   the game's own arm and world_slide. Of `object_interpreter`'s arms, against
-  every object every level places, what the port has no copy of: 0x08, 0x11,
-  0x57 and 0xe7, which no level places. 0x31 (a turn of +0x28) and 0x59 (a
+  every object every level places, what the port has no copy of: 0x08, 0x11
+  and 0x57, which no level places -- 0x11 is Silviera's pedestal with other
+  vectors (0x8009c308, 0x8009c310) and wants `object_use_state` over the
+  table, which `loot.gd use_state` is not yet (it keeps the key's slot and
+  its fade beside the record). 0xe7 (FORMATS.md, "Level 7's teleports") is
+  in since 2026-12-13, its fades not acted. 0x31 (a turn of +0x28) and 0x59 (a
   block that fades out and back, the shape of its cell 0x74 and then 0x75)
   are in since 2026-12-13, held to the game's own on records changed to them;
   the port's collision reads collNN.json, not `KFGrid`, so a cell 0x59
