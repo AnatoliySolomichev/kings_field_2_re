@@ -425,6 +425,13 @@ class StubAI extends KFCreatureAI:
 	var steps := []
 	var mv := 0
 	var answers := []
+	var vertices := []
+	var asked_v := []
+
+	# actor_vertex_point as arm_check answers it: its script in turn
+	func vtx(a: Dictionary, v: int) -> Array:
+		asked_v.append([v, int(a["clock"]) & 0xFFFF])
+		return vertices[(asked_v.size() - 1) % vertices.size()]
 
 	# actor_move_horizontal as arm_check answers it
 	func move_horizontal(a: Dictionary, flags: int, _others: Array, _player: Vector3i) -> int:
@@ -559,6 +566,8 @@ func _ai_arms() -> bool:
 		brain.fly = _ints(c.get("fly", [0]))
 		brain.floors = _ints(c.get("floors", [0]))
 		brain.cell_floor = Callable(brain, "floor_at")
+		brain.vertices = _ints(c.get("vertices", [[0, 0, 0]]))
+		brain.vertex_point = Callable(brain, "vtx")
 		brain.swing = int(c["swing"])
 		brain.paralysis = int(c["paralysis"])
 		brain.level = int(c["lv"])
@@ -588,6 +597,7 @@ func _ai_arms() -> bool:
 			brain.mv = 0
 			brain.asked_q = []
 			brain.asked_c = []
+			var nv := brain.asked_v.size()
 			for key in ["heard", "fired", "drop", "retire", "vanish", "cued", "hits"]:
 				a.erase(key)
 			var blow := brain.tick(a, kind, player, [a])
@@ -607,10 +617,12 @@ func _ai_arms() -> bool:
 			got.append(dead)
 			got.append(_rolled)
 			got.append(brain.asked_q + brain.asked_c)
+			got.append(brain.asked_v.slice(nv))
 			var want: Array = _ints(fr["fields"]) + [int(fr["rec"]), _ints(fr["steps"]),
 				int(fr["mv"]), _ints(fr["heard"]), int(fr["fired"]), _ints(fr["blow"]),
 				_ints(fr.get("cued", [])), _ints(fr.get("hits", [])),
-				bool(fr["dead"]), int(fr["rolls"]), _ints(fr.get("asked", []))]
+				bool(fr["dead"]), int(fr["rolls"]), _ints(fr.get("asked", [])),
+				_ints(fr.get("vtx", []))]
 			n += 1
 			if str(got) == str(want):
 				ok += 1

@@ -9995,7 +9995,8 @@ the rest        the level's entry 17, jr $ra but on 25 and 27 (0x85)
 **The arms no record reaches.** Fourteen arms of the switch have no record
 on the disc to run them -- in no kind's sixteen slots on any level, reached or not -- and are read
 all the same, since a record changed to their opcode runs them as any other
-(`tools/ai.py --arms` does just that). Eleven of them so far:
+(`tools/ai.py --arms` does just that). All fourteen are read and in the
+port, so `actor_tick` is whole:
 
 ```
 0xe   wing      phase 0xf1 (free to be chosen out of), +0x70 0; then by the
@@ -10053,7 +10054,51 @@ all the same, since a record changed to their opcode runs them as any other
                 clear, it moves; the player (0x80), 0x1c's blow and it moves
                 on through; anything else, the velocity 0. At the clock's
                 end its 3, falling
+0xb   lunge     flying; the clock, and at its end the way to the player's
+                feet -- vec_to_angles, direction_from_angles -- at +0x72..
+                +0x76; then the velocity, all three, towards +0x14 along it
+                by +0x18 (approach), actor_move_3d, the pitch 0x100 a frame
+                round; struck anything, the player taking player_take_hit
+                (+0xe, +0x10, +0x12, the effect +0xd, no magic), it tumbles
+                on round to level (+0x70 3) and runs its clock back to 0,
+                finished. Turned each frame to its velocity's bearing (most
+                +0x16)
+0x84  sweep     the clock, and each frame one vertex: the record's halfword
+                at +0x1c + 2 * +0x72, +0x72 counting on -- past the record's
+                end, into the next ones'; the vertex's point
+                (actor_vertex_point) off its place within +0xe of the player
+                and its top +0xf (in_range, the player's height 0x6a4), the
+                point taken again four steps (+0x66) back on the clock, +0xf
+                << 4 down, and player_take_hit from it (+0x12, +0x14, +0x16,
+                the effect +0x11). Finished at 0xfff, braking by +0xd
+0x1b  home      phase 0xf1, +0x72 -1, animation +0x16; sub_8004eaf0 towards
+                its placement -- (+8 << 11) + +0x24, (+7 << 11) + +0x22 -- at
+                +0xe (most +0x10), +0x72 the bearing it walked, on a looping
+                clock at +0x17, until it stops short (-1) or +0xe is 0; then
+                turned (most +0x10) to +0x20 and animation +1; then its
+                radius and height from the kind's to the record's +0x12 and
+                +0x14 over the clock (fixed_madd), and at its end its 0x15
+                (rising) or finished
 ```
+
+**0x84's list words are dead.** The arm reads each entry signed (`lh`)
+and compares it with 0x8000, 0x8001, 0x8003 and 0x8002 as `ori` loads them
+-- positive, so no halfword ever equals them (`0x34028000` at
+`0x800512e4`, `0x86110000` at `0x800512d0`). What the arm was written to
+do -- 0x8000 back to the list's start, 0x8001 a count of points a frame,
+0x8002 a point of its own, 0x8003 a skip -- never happens: every entry is a
+vertex, one a frame, and +0x72 runs on past the list. The port does what
+the code does.
+
+`sub_8004eaf0` (x, z, speed, most, last, accel, turn accel, flags) takes the
+bearing to the point; within 0x259 of it (|dx| + |dz|) with `last` not -1
+and the bearing more than 0x320 off `last` either way, it answers -1 and
+does nothing -- arrived, or overshot; else `actor_walk_to` along it and the
+bearing, 0..0xfff. **Checked** (`tools/ai.py home_check`): 600 of 600
+against the game's own, the Manhattan way about the bound and within it,
+`last` -1, the bearing, near it or anywhere -- the answer, the yaw, the
+turn, the velocity and the step asked; 73 stopped short. Put back, the
+bound 0x200 fails 34, `<=` 1, the tolerance 0x300 4.
 
 `actor_move_3d` (`0x8004e094`) moves a creature by a velocity triple in
 one go if `collide_query` (its radius, its height with the flags' two top
@@ -10141,14 +10186,20 @@ player swinging or not, `actor_tick` run a frame at a time by
 nothing, and the vertical move, the blow, the sounds, the volley's effects
 and the death's calls stood in for -- `walk_to`, `drive`, `brake`, the turn
 and the choosing the game's own; `actor_leader` another slot, its turn
-strewn; opcode 9's records given a sane distance, speed, rate and fall
-seven times in ten and half its cases crouched at the end of the clock:
-**26410 of 26410** frames over 1120 runs,
-every field the arms touch, the steps asked with their flags and velocity,
-509 sounds with their notes, 140 blows with all eight of actor_blow's
-arguments, 49 of the arms' own player_take_hit with all eleven and the
-place, 112 volley entries and the rolls --
-the fliers' 2008 frames (0xc, 0xd, 0x10, 0x11, 0x12) with every collide_query and collide_at_cell they
+strewn; every other case a record changed to each opcode in turn; opcode
+9's records given a sane distance, speed, rate and fall and 0x84's a reach
+seven times in ten, within the record's own bytes; 9, 0xb, 0xe and 0x1b
+often started in one of their stages -- 9 crouched at the end of the clock,
+0xe on a clock step, 0x1b at home or with a 0x15 of its own to go into;
+`actor_vertex_point` answering a script, half of it at the player's feet:
+**52861 of 52861** frames over 2240 runs, every line of the arms but three
+run, every field the arms touch, the steps asked with their flags and
+velocity, 1050 sounds with their notes, 275 blows with all eight of
+actor_blow's arguments, 466 of the arms' own player_take_hit with all
+eleven and the place, the vertices asked with the clock, 121 volley
+entries and the rolls, and 5 frames where a throw's fall of 0 makes the
+game divide by 0 (`break`), as the model does --
+the fliers' 6029 frames (0xc, 0xd, 0x10, 0x11, 0x12) with every collide_query and collide_at_cell they
 ask, in order;
 the levels' own entry 17 runs out of their overlays, levels 25 and 27 alone
 **6223 of 6223** frames of 0x85. It found four things in what was already
@@ -10159,7 +10210,11 @@ player, the arms the player less the creature, and since each axis is
 shifted down by 3 first and a negative one floors, the two differ by up to 8
 (a creature at 15015 chose 1 where the port, at 15000 of opcode 5's 15000,
 had closed in). And a volley counts its firings at +0x74, cleared as it
-starts, which it hands its effects.
+starts, which it hands its effects. The harness itself was wrong once, and
+is no longer: a record changed in RAM (an opcode, a byte strewn) was seen
+by the model only in that record, while the game, reading a record on past
+its end, saw the change in its neighbour's -- the model now builds every
+record of the kind from one copy of the area with all the changes in.
 
 **How they move.** A velocity at +0x50/+0x54 eases towards the record's speed
 along the yaw -- `(-sin, cos) * speed >> 11`, so twice the speed -- by the

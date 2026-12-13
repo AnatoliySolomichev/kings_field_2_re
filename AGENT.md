@@ -312,15 +312,15 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 76.2% (game
-                                                       77.2%, open 56.7%, end
+how much of the game the port has (portmap progress)   the logic 78.8% (game
+                                                       80.1%, open 50.5%, end
                                                        38.7%); the engine 72.0% of
                                                        11 693 instructions; all as
-                                                       first counted 65.3%
-the port against the game, function by function        1504 of 1504 placed: 746
-                                                       reproduce the game, 758 the
-                                                       port's own; 844 markers and
-                                                       1544 cited addresses, every
+                                                       first counted 67.5%
+the port against the game, function by function        1530 of 1530 placed: 756
+                                                       reproduce the game, 774 the
+                                                       port's own; 854 markers and
+                                                       1572 cited addresses, every
                                                        one resolving
 the object loader, against 13 snapshots                angles 4344/4352, scale and
                                                        position 4352/4352, opcode
@@ -670,18 +670,19 @@ queries answered from a script (tools/ai.py            every level's kinds: the
 --vertical)                                            height, the velocity, the
                                                        state, the floor's layer,
                                                        the queries, the blows
-actor_tick's arms, its head and its tail, against      26410 of 26410 frames over
-the game's own (tools/ai.py --arms); levels 25's and   1120 runs, every level:
-27's entry 17 (opcode 0x85); the fliers; eleven arms   every field, the steps,
-no record reaches (9, 0xa, 0xe, 0xf, 0x12, 0x14,       509 sounds, 140 blows
-0x16, 0x17, 0x1c..0x1e) by a record changed to them;   with actor_blow's eight
-the throw, sub_8004e27c and sub_8001749c               arguments, 49 of their
+actor_tick whole, its head, every arm and its tail,    52861 of 52861 frames over
+against the game's own (tools/ai.py --arms); levels    2240 runs, every level:
+25's and 27's entry 17 (opcode 0x85); the fourteen     every field, the steps,
+arms no record reaches by a record changed to them;    1050 sounds, 275 blows
+the throw (sub_8004e27c, sub_8001749c) and the way     with actor_blow's eight
+home (sub_8004eaf0) asked alone                        arguments, 466 of their
                                                        own player_take_hit,
-                                                       112 volley entries,
-                                                       rolls; the fliers 2008
-                                                       of 2008 (0x12 among
-                                                       them); the throw 600 of
-                                                       600, 472 thrown;
+                                                       the vertices, 121
+                                                       volley entries, rolls;
+                                                       the fliers 6029 of 6029
+                                                       (0x12 among them); the
+                                                       throw 600 of 600, 472
+                                                       thrown; home 600 of 600;
                                                        0x85 on 25 and 27 6223 of
                                                        6223; the tail for a part
                                                        840 of 840 (--tail)
@@ -732,7 +733,7 @@ and in the Godot self-test:
 
 ```
 movement 690 of 690 · steps 750 of 750 · creature steps 384 of 384
-creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 4282 of 4282 frames (180 runs, every opcode the model has) · creature throws 199 of 199 of the game's own sub_8004e27c · creature parts 160 of 160 · creature falls 224 of 224 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300 · the light 200 of 200
+creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 4281 of 4281 frames (180 runs, every opcode of actor_tick's switch, the vertices and the arms' own hits among them) · creature throws 199 of 199 of the game's own sub_8004e27c · creature parts 160 of 160 · creature falls 224 of 224 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300 · the light 200 of 200
 levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020

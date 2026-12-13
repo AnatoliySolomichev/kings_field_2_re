@@ -1678,10 +1678,11 @@ python3 tools/ai.py --check       168 896 of 168 896 bytes, 69 of 69 actors,
 python3 tools/ai.py --locked      every creature frame stepped from bp16's
                                   log: 8539 of 8933 land exactly
 python3 tools/ai.py --arms        actor_tick's arms against the game's own, a
-                                  frame at a time on every level: 26410 of
-                                  26410 frames over 1120 runs, records changed
-                                  to the opcodes no level holds among them; and
-                                  lob_to against sub_8004e27c: 600 of 600
+                                  frame at a time on every level: 52861 of
+                                  52861 frames over 2240 runs, records changed
+                                  to the opcodes no level holds among them;
+                                  lob_to against sub_8004e27c and walk_home
+                                  against sub_8004eaf0: 600 of 600 each
 python3 tools/ai.py --tail        actor_tick's tail for a part and its leader,
                                   against the game's own: 840 of 840
 python3 tools/ai.py --vertical    actor_move_vertical against the game's own:
@@ -1704,11 +1705,17 @@ not written 36. `vertical_export` writes eight a level into
 `--arms`' cases (`arm_cases`) put a creature of every level into a record
 of its kind or one changed to another opcode -- with `force`, the opcodes in
 turn, which `arm_export` uses every other case so that `aicheck.json` has
-each -- and give opcode 9's records a sane leap (`_strew_record`) seven
-times in ten; `_arm_game` stands in for the steps, the vertical move, the
-blow, the sounds, `player_take_hit` (its eleven and the place) and
-`collide_query`, logging each. `lob_check` asks `sub_8004e27c` itself over
-600 throws and keeps 200 of them for the self-test (`creature throws:`).
+each, `arm_check` too -- give opcode 9's records a sane leap and 0x84's a
+reach (`_strew_record`, within the record's own bytes) seven times in ten,
+and start 9, 0xb, 0xe and 0x1b in one of their stages; `_patched` builds
+the kind's records from one copy of the area with every change in, as RAM
+has them. `_arm_game` stands in for the steps, the vertical move, the
+blow, the sounds, `player_take_hit` (its eleven and the place),
+`actor_vertex_point` (a script, `_vertex_script`) and `collide_query`,
+logging each; a division by 0 the game traps (`break`) passes when the
+model divides by 0 too. `lob_check` asks `sub_8004e27c` itself over 600
+throws and keeps 200 of them for the self-test (`creature throws:`);
+`home_check` asks `sub_8004eaf0` over 600.
 
 `ai.py` also carries the machine itself -- `pick`, `tick`, the moves -- and
 `export` writes `aiNN.json` for `godot/ai.gd`, with a run of one creature

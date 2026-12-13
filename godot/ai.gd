@@ -675,7 +675,8 @@ const FALL_HURTS := 0x29           # a fall onto the player hurts from this velo
 
 # -- one frame --------------------------------------------------------------------
 
-# One frame of actor_tick: the head (_head), the arm of the running opcode,
+# One frame of actor_tick: the head (_head), the arm of the running opcode --
+# all thirty-two of the switch's, and the level's entry 17 for the rest --
 # the tail (_tail). Returns the blows the frame dealt -- each actor_blow's
 # eight arguments as the arm hands them (blow_args) -- or []; what else the frame did it leaves on the
 # creature for actors.gd: "heard" (the record's sound and its note), "fired"
@@ -683,9 +684,10 @@ const FALL_HURTS := 0x29           # a fall onto the player hurts from this velo
 # category) and "vanish" (0x1f's: by its category alone). A flinch (op 2)
 # held (+0x28 bit 0x800) past its first half runs no clock, so waits; a
 # death (op 3) held with its clock at 0x400 or past does nothing but the tail.
-# tools/ai.py tick, held to the game's own (arm_check): 26309 of 26309 frames
-# of every level's creatures, every field, the steps, blows, sounds and rolls.
-# @orig game:0x800500a8 actor_tick  status:partial -- every arm a record of the 28 levels reaches, and of those none does 9, 0xa, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17, 0x1c, 0x1d and 0x1e; not 0xb, 0x1b and 0x84; the rest as tools/ai.py's, which the game's own holds (arm_check). 0xe reads the leader's turn through leader_of, where the game reads actor_leader as the last part's actor_select left it
+# tools/ai.py tick, held to the game's own (arm_check): every field, the
+# steps, blows, the arms' own player_take_hit, sounds, the vertices asked and
+# rolls, a frame at a time.
+# @orig game:0x800500a8 actor_tick  status:verified -- every arm of the switch, the fourteen no record reaches among them; tools/ai.py tick, which the game's own holds a frame at a time on every level (arm_check, 52 861 of 52 861 frames over 2240 runs, a record changed to each opcode in turn); the self-test this to it. 0xe reads the leader's turn through leader_of, where the game reads actor_leader as the last part's actor_select left it; 0x84's list read on past the bytes a record keeps is 0 here, the next records' in the game
 func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> Array:
 	var blow := []
 	if a["rec"] == null:
@@ -893,6 +895,116 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 				blow.append(blow_args(raw, 0x1C))
 			_done(a, kind, player)
 			brake(a, int(raw[0xD]), 0xA, others, player)
+		0xB:                            # 0x800517f8, a flier's lunge at the player
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF0
+				a["sub"] = 0
+				set_anim(a, int(raw[1]))
+				fly_state(a)
+			var sb := s16(int(a["sub"]))
+			if sb == 0:                 # the clock, then the way to the player's feet at +0x72..+0x76
+				clock(a, s16f(raw, 8))
+				if int(a["clock"]) >= 0xFFF:
+					var angb := vec_to_angles(lo32(player.x - int(a["px"])),
+						lo32(player.y - int(a["py"])), lo32(player.z - int(a["pz"])))
+					var db := coll.direction_from_angles(int(angb[0]), int(angb[1]))
+					a["n72"] = s16(db[0])
+					a["c74"] = s16(db[1])
+					a["c76"] = s16(db[2])
+					a["sub"] = 1
+				move_3d(a, others, player)
+			elif sb == 1:               # flown along it, the velocity towards +0x14 by +0x18, until it strikes something
+				var dvb := [s16(int(a["n72"])), s16(int(a.get("c74", 0))), s16(int(a.get("c76", 0)))]
+				var tb := vec_scale(s16f(raw, 0x14), dvb)
+				var stb := vec_scale(s16f(raw, 0x18), dvb)
+				a["vx"] = s16(approach(s16(int(a["vx"])), tb[0], stb[0]))
+				a["vy"] = s16(approach(s16(int(a["vy"])), tb[1], stb[1]))
+				a["vz"] = s16(approach(s16(int(a["vz"])), tb[2], stb[2]))
+				var rb := move_3d(a, others, player)
+				if rb != 0:
+					if rb & 0x80:       # the player
+						_struck(a, [u16f(raw, 0xE), u16f(raw, 0x10), u16f(raw, 0x12), int(raw[0xD]),
+							0, 0, 0, 0, 0, 0x1000, 0xA, int(a["px"]), int(a["py"]), int(a["pz"])])
+					a["sub"] = 2
+				a["pitch"] = (int(a.get("pitch", 0)) + 0x100) & 0xFFF   # tumbling
+			elif sb == 2:               # tumbling round to level
+				a["pitch"] = (int(a.get("pitch", 0)) + 0x100) & 0xFFF
+				if int(a["pitch"]) < 0x100:
+					a["pitch"] = 0
+					a["sub"] = 3
+				move_3d(a, others, player)
+			elif sb == 3:               # the clock run back to 0
+				clock(a, s16(-u16f(raw, 8)))
+				if int(a["clock"]) == 0:
+					finish(a, kind, player)
+				move_3d(a, others, player)
+			turn(a, coll.vec_angle(s16(int(a["vx"])), s16(int(a["vz"]))), u16f(raw, 0x16),
+				int(kind["turn_accel"]))
+		0x84:                           # 0x80051274, a sweep: a vertex a frame off the list at +0x1c
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF0
+				a["n72"] = 0
+				a["c74"] = 0
+				a["sub"] = s16(u16f(raw, 0x18))
+				start_anim(a, int(raw[1]))
+			clock(a, s16f(raw, 8))
+			# the list's 0x8000..0x8003 are compared with the entry read signed
+			# (lh) against 0x8000.. as ori loads them: never equal, so every
+			# entry is a vertex, one a frame, the index on past the list's end
+			var v84 := s16f(raw, 0x1C + 2 * s16(int(a["n72"])))
+			a["n72"] = s16(int(a["n72"]) + 1)
+			var p84: Array = vertex_point.call(a, v84) if vertex_point.is_valid() else [0, 0, 0]
+			if coll.in_range(lo32(int(p84[0]) + int(a["px"])), lo32(int(p84[1]) + int(a["py"])),
+					lo32(int(p84[2]) + int(a["pz"])), player.x, player.y, player.z, int(raw[0xE]),
+					int(raw[0xF]), 0x6A4) != -1:
+				var keep := int(a["clock"])   # the vertex 4 steps back
+				var c84 := (keep - 4 * int(a["step"])) & 0xFFFF
+				a["clock"] = 0 if c84 & 0x8000 else c84
+				p84 = vertex_point.call(a, v84) if vertex_point.is_valid() else [0, 0, 0]
+				_struck(a, [u16f(raw, 0x12), u16f(raw, 0x14), u16f(raw, 0x16), int(raw[0x11]),
+					0, 0, 0, 0, 0, 0x1000, 0xA, lo32(int(p84[0]) + int(a["px"])),
+					lo32((int(raw[0xF]) << 4) + int(a["py"]) + int(p84[1])),
+					lo32(int(p84[2]) + int(a["pz"]))])
+				a["clock"] = keep
+			_done(a, kind, player)
+			brake(a, int(raw[0xD]), 0xA, others, player)
+		0x1B:                           # 0x80052620, home and down: back to its placement, turned as placed, shrunk to the record's size, into its 0x15
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF1
+				a["sub"] = 0
+				a["n72"] = -1
+				start_anim(a, int(raw[0x16]))
+			var s1b := s16(int(a["sub"]))
+			if s1b == 0:
+				if u16f(raw, 0xE) == 0:
+					a["sub"] = 1
+				else:
+					var hx := (int(a.get("cx", 0)) << 11) + s16(int(a.get("fx", 0)))
+					var hz := (int(a.get("cz", 0)) << 11) + s16(int(a.get("fz", 0)))
+					a["n72"] = s16(walk_home(a, hx, hz, u16f(raw, 0xE), u16f(raw, 0x10),
+						s16(int(a["n72"])), int(kind["accel"]), int(kind["turn_accel"]), 5, others,
+						player))
+					if int(a["n72"]) == -1:
+						a["sub"] = 1
+				clock_loop(a, int(raw[0x17]))
+			elif s1b == 1:              # turned to +0x20
+				var home := int(a.get("yaw", 0)) & 0xFFFF
+				turn(a, home, u16f(raw, 0x10), int(kind["turn_accel"]))
+				if s16(int(a["ry"])) == home:
+					start_anim(a, int(raw[1]))
+					a["sub"] = 2
+			elif s1b == 2:              # from the kind's size to the record's +0x12, +0x14
+				clock(a, s16f(raw, 8))
+				a["radius"] = lerp_fixed(int(kind["radius"]), u16f(raw, 0x12), int(a["clock"])) & 0xFFFF
+				a["height"] = lerp_fixed(int(kind["height"]), u16f(raw, 0x14), int(a["clock"])) & 0xFFFF
+				if int(a["clock"]) >= 0xFFF:
+					a["radius"] = u16f(raw, 0x12)
+					a["height"] = u16f(raw, 0x14)
+					var r15: Variant = with_op(kind, 0x15)
+					if r15 != null:
+						switch_to(a, r15)
+					else:
+						finish(a, kind, player)
 		9:                              # 0x80050e70, a leap at the player
 			if int(a["phase"]) == 0:
 				a["phase"] = 0xF0
@@ -969,7 +1081,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 			var r1c := move_3d(a, others, player)
 			if r1c != 0:
 				if r1c & 0x80:          # the player: struck
-					_struck(a, raw)
+					_struck(a, hit_args(a, raw))
 				switch_op(a, kind, 3)   # and down, dying
 				a["vx"] = 0
 				a["vy"] = 0
@@ -986,7 +1098,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 			var r1e := fly_query(a, nx, ny, nz, others, player)
 			if r1e == 0 or (r1e & 0x80) != 0:
 				if r1e & 0x80:
-					_struck(a, raw)
+					_struck(a, hit_args(a, raw))
 				a["px"] = nx
 				a["py"] = ny
 				a["pz"] = nz
@@ -1205,26 +1317,33 @@ static func blow_args(raw: Array, at := 0xE, flag := 0) -> Array:
 
 
 # The current actor's vertical state (+0xd) 0x60, a flier's, which
-# actor_move_vertical leaves alone: opcodes 0xf0, 0xa, 0x1c, 0x1d and 0x1e.
+# actor_move_vertical leaves alone: opcodes 0xf0, 0xa, 0xb, 0x1c, 0x1d and
+# 0x1e.
 # @orig game:0x8004e31c sub_8004e31c  status:transcribed -- tools/ai.py fly_state, which the game's own actor_tick holds (arm_check, 0xf0 and 0x1d)
 static func fly_state(a: Dictionary) -> void:
 	a["vst"] = 0x60
 
 
-# player_take_hit as 0x1c and 0x1e call it themselves, from the creature's
-# place: slash, blow and stab at the record's +0xe, +0x10 and +0x12, the
-# effect at +0xc, the five magic attacks at +0x14..+0x1c, the scales 0x1000
-# and 10 -- left on the creature as "hits", eleven and the place, for
-# actors.gd to hand the player.
+# player_take_hit as an arm calls it itself (0xb, 0x1c, 0x1e, 0x84): its
+# eleven arguments and the place it strikes from, left on the creature as
+# "hits" for actors.gd to hand the player.
 # @port helper -- the arguments the arms load for player_take_hit (0x8002ab18), kept as the game passes them
-static func _struck(a: Dictionary, raw: Array) -> void:
-	var h := []
-	for o in [0xE, 0x10, 0x12, 0xC, 0x14, 0x16, 0x18, 0x1A, 0x1C]:
-		h.append(u16f(raw, o))
-	h += [0x1000, 0xA, int(a["px"]), int(a["py"]), int(a["pz"])]
+static func _struck(a: Dictionary, h: Array) -> void:
 	if not a.has("hits"):
 		a["hits"] = []
 	a["hits"].append(h)
+
+
+# player_take_hit's eleven as 0x1c and 0x1e load them out of their record:
+# slash, blow and stab at +0xe, +0x10 and +0x12, the effect at +0xc, the
+# five magic attacks at +0x14..+0x1c, the scales 0x1000 and 10; then the
+# creature's place, where they strike from.
+# @port helper -- the arguments 0x1c's and 0x1e's arms load for player_take_hit (0x8002ab18)
+static func hit_args(a: Dictionary, raw: Array) -> Array:
+	var h := []
+	for o in [0xE, 0x10, 0x12, 0xC, 0x14, 0x16, 0x18, 0x1A, 0x1C]:
+		h.append(u16f(raw, o))
+	return h + [0x1000, 0xA, int(a["px"]), int(a["py"]), int(a["pz"])]
 
 
 # The creature thrown from its place onto (x, y, z) at speed v under a fall
@@ -1250,6 +1369,22 @@ func lob_to(a: Dictionary, flag: int, tx: int, ty: int, tz: int, g: int, v: int)
 	a["arc_g"] = s16(g)
 	a["arc_y"] = int(a["py"])
 	return s16(int(l[1]))
+
+
+# Home: the bearing to (x, z); within 0x259 of it (|dx| + |dz|) and off
+# `last` by more than 0x320 either way -- `last` not -1 -- it stops there and
+# answers -1; else walk_to that bearing and answer it, 0..0xfff.
+# @orig game:0x8004eaf0 sub_8004eaf0  status:transcribed -- tools/ai.py walk_home, which the game's own actor_tick holds (arm_check, 0x1b)
+func walk_home(a: Dictionary, x: int, z: int, speed: int, most: int, last: int, accel: int,
+		turn_accel: int, flags: int, others: Array, player: Vector3i) -> int:
+	var dx := lo32(x - int(a["px"]))
+	var dz := lo32(z - int(a["pz"]))
+	var h := coll.vec_angle(dx, dz)
+	if s16(last) != -1 and absi(dx) + absi(dz) < 0x259 \
+			and not facing_test(s16(h), s16(last), 0x320):
+		return -1
+	walk_to(a, s16(h), speed, most, accel, turn_accel, flags, others, player)
+	return h & 0xFFF
 
 
 # The place moved by all three velocities (+0x50..+0x54) at once if
