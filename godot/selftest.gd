@@ -462,9 +462,15 @@ class StubAI extends KFCreatureAI:
 	func let_go_query(_a: Dictionary, _player: Vector3i) -> int:
 		return answer
 
-	# actor_switch_op, logged
-	func switch_op(_a: Dictionary, _kind: Dictionary, op: int) -> void:
-		switched.append(["switch", op])
+	var stub_switch := false
+
+	# actor_switch_op, logged where the tail's check stands it in; the arms'
+	# own (0x1c, 0x1e) switch
+	func switch_op(a: Dictionary, kind: Dictionary, op: int) -> void:
+		if stub_switch:
+			switched.append(["switch", op])
+		else:
+			super.switch_op(a, kind, op)
 
 
 var _roll_list := []
@@ -477,6 +483,7 @@ var _rolled := 0
 func _ai_tails(cases: Array) -> bool:
 	var ai := StubAI.new()
 	ai.coll = coll
+	ai.stub_switch = true
 	var ok := 0
 	var first := ""
 	var to_gd := {"flags": "eflags", "x": "px", "y": "py", "z": "pz", "yaw": "ry", "vertex": "fx"}
@@ -581,7 +588,7 @@ func _ai_arms() -> bool:
 			brain.mv = 0
 			brain.asked_q = []
 			brain.asked_c = []
-			for key in ["heard", "fired", "drop", "retire", "vanish"]:
+			for key in ["heard", "fired", "drop", "retire", "vanish", "cued", "hits"]:
 				a.erase(key)
 			var blow := brain.tick(a, kind, player, [a])
 			var dead: bool = a.get("retire", false) or a.get("vanish", false)
@@ -594,11 +601,15 @@ func _ai_arms() -> bool:
 			got.append(a.get("heard", []))
 			got.append((a.get("fired", []) as Array).size() if a.has("fired") else 0)
 			got.append(blow)
+			got.append(a.get("cued", []))
+			got.append((a.get("hits", []) as Array).map(func(h): return (h as Array).map(
+				func(x): return int(x) & 0xFFFFFFFF)))
 			got.append(dead)
 			got.append(_rolled)
 			got.append(brain.asked_q + brain.asked_c)
 			var want: Array = _ints(fr["fields"]) + [int(fr["rec"]), _ints(fr["steps"]),
 				int(fr["mv"]), _ints(fr["heard"]), int(fr["fired"]), _ints(fr["blow"]),
+				_ints(fr.get("cued", [])), _ints(fr.get("hits", [])),
 				bool(fr["dead"]), int(fr["rolls"]), _ints(fr.get("asked", []))]
 			n += 1
 			if str(got) == str(want):
@@ -618,7 +629,40 @@ func _ai_arms() -> bool:
 		print("  first difference: " + first)
 	var parts := _ai_tails(d.get("tails", []))
 	var falls := _ai_falls(d.get("verticals", []))
-	return ok == n and good_runs == runs and parts and falls
+	var lobs := _ai_lobs(d.get("lobs", []))
+	return ok == n and good_runs == runs and parts and falls and lobs
+
+
+# ai.gd lob_to against the game's own sub_8004e27c (tools/ai.py lob_check's
+# throws): the answer, and +0xd, +0x52, +0x3c, +0x68, +0x6a and +0x6c after.
+# @port check -- KFCreatureAI.lob_to against aicheck.json's lobs
+func _ai_lobs(cases: Array) -> bool:
+	var brain := KFCreatureAI.new()
+	brain.coll = coll
+	var ok := 0
+	var thrown := 0
+	var first := ""
+	for c0 in cases:
+		var c: Array = _ints(c0)
+		var keys := ["vst", "vy", "arc_y", "arc_h", "arc_v", "arc_g"]
+		var a := {"px": c[1], "py": c[2], "pz": c[3]}
+		for i in 6:
+			a[keys[i]] = c[16 + i]
+		var r := brain.lob_to(a, c[0], c[4], c[5], c[6], c[7], c[8])
+		var got := [r]
+		for k in keys:
+			got.append(int(a[k]))
+		var want: Array = c.slice(9, 16)
+		if got == want:
+			ok += 1
+		elif first == "":
+			first = "case %s: godot %s, the game %s" % [str(c.slice(0, 9)), str(got), str(want)]
+		if int(want[0]) > 0:
+			thrown += 1
+	print("creature throws: %d of %d of the game's own sub_8004e27c, %d thrown" % [ok, cases.size(), thrown])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == cases.size()
 
 
 # ai.gd with collide_surface and collide_query answering a case's script,
@@ -3058,8 +3102,6 @@ func _routines() -> bool:
 		return true
 	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://routinecheck.json"))
 	var r: Dictionary = doc["routines"]
-	var fx = load("res://effects.gd").new()
-	fx.coll = coll
 	var n := 0
 	var bad := 0
 	var first := ""
@@ -3086,7 +3128,7 @@ func _routines() -> bool:
 				"game_sqrt12":
 					got = coll.sqrt12(c[0])
 				"lob_solve":
-					var l: Array = fx.lob_solve(c[0], c[1], c[2], c[3], c[4])
+					var l: Array = coll.lob_solve(c[0], c[1], c[2], c[3], c[4])
 					got = 1 if int(l[0]) == c[5] and (c[5] != 0 or (int(l[1]) == c[6]
 						and int(l[2]) == c[7])) else 0
 					want = 1
@@ -3135,7 +3177,6 @@ func _routines() -> bool:
 				if first == "":
 					first = "%s%s: godot %d, the game %d" % [name, str(c.slice(0, c.size() - 1)), got, want]
 		per[name] = "%d/%d" % [ok, (r[name] as Array).size()]
-	fx.free()
 	print("routines: %d of %d calls of the game's own routines answered alike (%s)" % [
 		n - bad, n, ", ".join(per.keys().map(func(k): return "%s %s" % [k, per[k]]))])
 	if bad > 0:

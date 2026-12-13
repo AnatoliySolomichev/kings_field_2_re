@@ -9995,7 +9995,7 @@ the rest        the level's entry 17, jr $ra but on 25 and 27 (0x85)
 **The arms no record reaches.** Fourteen arms of the switch have no record
 on the disc to run them -- in no kind's sixteen slots on any level, reached or not -- and are read
 all the same, since a record changed to their opcode runs them as any other
-(`tools/ai.py --arms` does just that). The first seven:
+(`tools/ai.py --arms` does just that). Eleven of them so far:
 
 ```
 0xe   wing      phase 0xf1 (free to be chosen out of), +0x70 0; then by the
@@ -10025,7 +10025,55 @@ all the same, since a record changed to their opcode runs them as any other
 0x1d  away      sub_8004e31c (+0xd 0x60, flying) and +0x72 0x10; then 0x10
                 frames of the pitch +0x80, the yaw +0x40 and the height
                 0x100 up a frame, and finished
+9     leap      animation +0x14; backing off (actor_drive the way it faces
+                + 0x800 at +0x12, the kind's grip, flags 5) on a looping
+                clock until it meets something or the player is +0xe away;
+                then animation +1, crouched on a clock at +0x16 (a byte);
+                at its end thrown (sub_8004e27c, below) at the player's
+                chest, 0x1f4 above the feet, with a fall of +0x17 at speed
+                +0x10 -- no throw lands it at once (animation +0x15, +0x70
+                3); in the air walk_to its own yaw at the throw's speed
+                +0x68 (most 0, grip the same, flags 0xa) until the arc puts
+                it down (+0xd 0); landed, the clock at +0x16 to its end,
+                braking by +0x68 >> 4. The crouch brakes by twice the kind's
+                +3
+0xa   buzz      phase 0xf1; flying (0x60); each frame three rolls, x, z, y:
+                under 0x800 the velocity +0x10 faster up to +0xc, under
+                0x1000 slower down to -+0xc; actor_move_3d; a looping clock;
+                turned (actor_turn, most +0xe, the kind's +4) to the bearing
+                of its velocity
+0x1c  thrown    flying, and sound_cue_at(0x32, its place, 0x78, 0); then the
+                pitch +0x80 and the yaw +0x40 a frame, actor_move_3d -- and
+                whatever stops it, the player among it (0x80: player_take_hit
+                with the record's slash +0xe, blow +0x10, stab +0x12, effect
+                +0xc, magic +0x14..+0x1c, 0x1000, 10, from its place), it
+                switches to its 3 (actor_switch_op), the velocity 0, falling
+                (0x10)
+0x1e  bolt      flying; its place plus the velocity asked of collide_query:
+                clear, it moves; the player (0x80), 0x1c's blow and it moves
+                on through; anything else, the velocity 0. At the clock's
+                end its 3, falling
 ```
+
+`actor_move_3d` (`0x8004e094`) moves a creature by a velocity triple in
+one go if `collide_query` (its radius, its height with the flags' two top
+bits, `collision_layers`) lets it; refused, it asks each axis alone -- x,
+then y, then z -- and turns back the first one refused; its answer is the
+first query's. `sub_8004e27c` (flag, x, y, z, g, v) throws the creature
+through `sub_8001749c`: `lob_solve` over `vec_length_2d` of the way and its
+own height less the target's, then the speed along the ground `v cos` of
+the pitch at +0x68 and up `v * -sin` at +0x6a -- the sign before the shift,
+which rounds the other way from negating after (273 of 600 fail so) -- and
+the arc `actor_move_vertical` flies, state 0x30 from +0x3c with the clock
++0x52 at 1 and the fall at +0x6c; the answer is the frames `lob_solve`
+found, -1 for no throw. **Checked**: 600 of 600 throws asked of the game's
+own `sub_8004e27c` from anywhere about a target, near and far, at a speed
+of 0x40..0x1000 and a fall of 1..0x40, flag 0 and 1 -- the answer and every
+byte of the creature; 472 thrown, and 2 where `lob_solve`'s root of a time
+too long for 32 bits is 0 and the game divides by it (`break`), as the model
+does. The model's own `lob_solve` already held (600 of 600,
+`tools/routines.py`); the port's now lives in `collision.gd`, where the
+creatures' throw and the volleys' lead both reach it.
 
 Around the switch: **the head** plays the running record's sound
 (`actor_step_sound`, the record's +4 plus 0xf0) -- at +0xa's time on the
@@ -10093,11 +10141,14 @@ player swinging or not, `actor_tick` run a frame at a time by
 nothing, and the vertical move, the blow, the sounds, the volley's effects
 and the death's calls stood in for -- `walk_to`, `drive`, `brake`, the turn
 and the choosing the game's own; `actor_leader` another slot, its turn
-strewn: **26231 of 26231** frames over 1120 runs,
+strewn; opcode 9's records given a sane distance, speed, rate and fall
+seven times in ten and half its cases crouched at the end of the clock:
+**26410 of 26410** frames over 1120 runs,
 every field the arms touch, the steps asked with their flags and velocity,
-490 sounds with their notes, 122 blows with all eight of actor_blow's
-arguments, 107 volley entries and the rolls --
-the fliers' 2272 frames (0xc, 0xd, 0x10, 0x11, 0x12) with every collide_query and collide_at_cell they
+509 sounds with their notes, 140 blows with all eight of actor_blow's
+arguments, 49 of the arms' own player_take_hit with all eleven and the
+place, 112 volley entries and the rolls --
+the fliers' 2008 frames (0xc, 0xd, 0x10, 0x11, 0x12) with every collide_query and collide_at_cell they
 ask, in order;
 the levels' own entry 17 runs out of their overlays, levels 25 and 27 alone
 **6223 of 6223** frames of 0x85. It found four things in what was already

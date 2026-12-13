@@ -2692,6 +2692,15 @@ func take_blow(a: Dictionary, args: Array) -> void:
 	_hit(attacks, int(args[7]), KFDamage.ARG9, KFDamage.ARG10, at)
 
 
+# A creature's own player_take_hit (actor_tick's 0x1c and 0x1e): its eleven
+# arguments -- three attacks, the effect, five magic attacks, the two scales
+# -- and the place it struck from (ai.gd _struck).
+# @port helper -- actor_tick's player_take_hit calls, into _hit
+func take_struck(h: Array) -> void:
+	_hit([int(h[0]), int(h[1]), int(h[2]), int(h[4]), int(h[5]), int(h[6]), int(h[7]),
+		int(h[8])], int(h[3]), int(h[9]), int(h[10]), Vector3i(int(h[11]), int(h[12]), int(h[13])))
+
+
 # A creature fallen onto the player (actor_move_vertical, 0x8004e4d4 and
 # 0x8004e68c): player_take_hit with the blow it hands -- its kind's +6 as
 # the second attack, the rest 0, 0x1000 and 0xa -- from the creature's place.

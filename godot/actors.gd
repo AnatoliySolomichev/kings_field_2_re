@@ -244,6 +244,11 @@ func _pass(px: int, pz: int) -> void:
 		var blow := ai.tick(a, kind, p, awake)
 		if a.has("heard"):
 			_heard(a)
+		if a.has("cued"):               # sound_cue_at of an arm's own (0x1c)
+			var au := KFAudio.get_audio()
+			for c in a["cued"]:
+				au.cue(int(c[0]), [int(a["px"]), int(a["py"]), int(a["pz"])], int(c[1]))
+			a.erase("cued")
 		if a.has("fired"):
 			_launch(a, kind, a["fired"])
 			a.erase("fired")
@@ -269,6 +274,11 @@ func _pass(px: int, pz: int) -> void:
 			_state(k, DORMANT, "its leader is not awake")
 		for b in blow:                  # actor_blow, each as the arm called it
 			_blow(a, b)
+		if a.has("hits"):               # player_take_hit of an arm's own (0x1c, 0x1e)
+			if player != null and player.has_method("take_struck"):
+				for h in a["hits"]:
+					player.call("take_struck", h)
+			a.erase("hits")
 		if a.has("crushed"):            # actor_move_vertical's fall onto the player
 			if player != null and player.has_method("take_crush"):
 				player.call("take_crush", a, a["crushed"])

@@ -743,7 +743,7 @@ def move_vertical(a, lvl, kind, others=(), player=None):
 def tick(a, kind, lvl, player, others, rand, env=None):
     """One frame of actor_tick (0x800500a8): the head -- the running record's
     sound (actor_step_sound, a roll for its note) and the flash of flag
-    0x200000 -- then the arm of opcodes 0..6, 0xc..0x1a, 0x1d, 0x1f,
+    0x200000 -- then the arm of opcodes 0..6, 9, 0xa, 0xc..0x1a, 0x1c..0x1f,
     0xf0 and every one the level's entry 17 takes, then the tail.
 
     `player` is (x, y, z); `rand` the BIOS rand, 0..0x7fff; `env` what the
@@ -965,6 +965,100 @@ def tick(a, kind, lvl, player, others, rand, env=None):
         if a["n72"] == 0:
             finish(a, kind, player, rand, env)
         return _tail(a, lvl, kind, blow, others, player)
+    if op == 9:                                         # 0x80050e70, a leap at
+        if a["phase"] == 0:                             # the player
+            a["phase"], a["sub"] = 0xF0, 0
+            start_anim(a, raw[0x14])
+        s = s16(a["sub"])
+        if s == 0:                                      # backing off the way it
+            if drive(a, lvl, s16(a["yaw"] + 0x800), u16f(raw, 0x12), kind["accel"], 5,
+                     others, player):                   # faces, until it meets
+                a["sub"] = 1                            # something or the player
+                start_anim(a, raw[1])                   # is +0xe away
+            else:
+                clock_loop(a, s16f(raw, 8))
+                if not _dist(a, player) < u16f(raw, 0xE):
+                    a["sub"] = 1
+                    start_anim(a, raw[1])
+        elif s == 1:                                    # crouched, then thrown
+            clock(a, raw[0x16])                         # at the player's chest
+            if a["clock"] >= 0xFFF:
+                t = lob_to(a, 1, player[0], s32w(player[1] - 0x1F4), player[2], raw[0x17],
+                           u16f(raw, 0x10))
+                if t <= 0:                              # no throw: landed at once
+                    a["sub"] = 3
+                    start_anim(a, raw[0x15])
+                    return _tail(a, lvl, kind, blow, others, player)
+                a["sub"] = 2
+            brake(a, lvl, kind["accel"] << 1, 0xA, others, player)
+        elif s == 2:                                    # in the air, on at the
+            if a["vst"] == 0:                           # throw's own speed
+                a["sub"] = 3
+                start_anim(a, raw[0x15])
+            else:
+                walk_to(a, lvl, s16(a["yaw"]), s16(a.get("arc_h", 0)), 0,
+                        s16(a.get("arc_h", 0)), kind["turn_accel"], 0xA, others, player)
+        elif s == 3:                                    # landed
+            clock(a, raw[0x16])
+            _finish_if_done(a, kind, player, rand, env)
+            brake(a, lvl, s16(a.get("arc_h", 0)) >> 4, 0xA, others, player)
+        return _tail(a, lvl, kind, blow, others, player)
+    if op == 0xA:                                       # 0x80051054, a flier
+        if a["phase"] == 0:                             # buzzing about at random
+            a["phase"] = 0xF1
+            set_anim(a, raw[1])
+            fly_state(a)
+        top, step = u16f(raw, 0xC), u16f(raw, 0x10)
+        for key in ("vx", "vz", "vy"):                  # each a roll: one in 16
+            r = rand()                                  # faster by +0x10, one
+            if r < 0x800:                               # slower, within +0xc
+                a[key] = s16(a[key] + step)
+                if top < a[key]:
+                    a[key] = s16(top)
+            elif r < 0x1000:
+                a[key] = s16(a[key] - step)
+                if a[key] < -top:
+                    a[key] = s16(-top)
+        move_3d(a, lvl, others, player)
+        clock_loop(a, s16f(raw, 8))
+        turn(a, vec_angle(s16(a["vx"]), s16(a["vz"])), u16f(raw, 0xE), kind["turn_accel"])
+        return _tail(a, lvl, kind, blow, others, player)
+    if op == 0x1C:                                      # 0x80052840, thrown:
+        if a["phase"] == 0:                             # tumbling on its
+            a["phase"] = 0xF0                           # velocity until it
+            start_anim(a, raw[1])                       # strikes something
+            fly_state(a)
+            a.setdefault("cued", []).append([0x32, 0])  # sound_cue_at(0x32, ...)
+        a["pitch"] = s16(a.get("pitch", 0) + 0x80)
+        a["yaw"] = s16(a["yaw"] + 0x40)
+        r = move_3d(a, lvl, others, player)
+        if r:
+            if r & 0x80:                                # the player: struck
+                a.setdefault("hits", []).append(hit_args(raw) + (a["x"], a["y"], a["z"]))
+            switch(a, with_op(kind, 3))                 # and down, dying
+            a["vx"] = a["vy"] = a["vz"] = 0
+            a["vst"] = 0x10
+        return _tail(a, lvl, kind, blow, others, player)
+    if op == 0x1E:                                      # 0x80052934, a bolt:
+        if a["phase"] == 0:                             # through the player,
+            a["phase"] = 0xF0                           # stopped by the rest
+            start_anim(a, raw[1])
+            fly_state(a)
+        nx = s32w(s16(a["vx"]) + a["x"])
+        ny = s32w(s16(a["vy"]) + a["y"])
+        nz = s32w(s16(a["vz"]) + a["z"])
+        r = fly_query(a, lvl, nx, ny, nz, others, player)
+        if r == 0 or r & 0x80:
+            if r & 0x80:
+                a.setdefault("hits", []).append(hit_args(raw) + (a["x"], a["y"], a["z"]))
+            a["x"], a["y"], a["z"] = nx, ny, nz
+        else:
+            a["vx"] = a["vy"] = a["vz"] = 0
+        clock(a, s16f(raw, 8))
+        if a["clock"] >= 0xFFF:
+            switch(a, with_op(kind, 3))
+            a["vst"] = 0x10
+        return _tail(a, lvl, kind, blow, others, player)
     if op in (0xC, 0x10):                               # 0x80050978, a flier about
         _hover(a, kind, raw, lvl, player, others, rand, env)    # its home
         return _tail(a, lvl, kind, blow, others, player)
@@ -1133,8 +1227,9 @@ def tick(a, kind, lvl, player, others, rand, env=None):
 ARMS = frozenset(set(range(0x20)) - {7, 8} | {0x84, 0xF0})
 # the arms this model has: the rest are opcodes no record of the 28 levels
 # holds, still to be read
-MODELLED = frozenset({0, 1, 2, 3, 4, 5, 6, 0xC, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14,
-                      0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1D, 0x1F, 0x85, 0xF0})
+MODELLED = frozenset({0, 1, 2, 3, 4, 5, 6, 9, 0xA, 0xC, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13,
+                      0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1C, 0x1D, 0x1E, 0x1F, 0x85,
+                      0xF0})
 
 
 # --- the fliers ----------------------------------------------------------------
@@ -1490,6 +1585,56 @@ def blow_args(raw, at=0xE, flag=0):
     b = lambda o: raw[o] if o < len(raw) else 0          # noqa: E731
     return (0, b(at), b(at + 1), b(at + 2), u16f(raw, at + 4), u16f(raw, at + 6),
             u16f(raw, at + 8), b(at + 3) | flag)
+
+
+def hit_args(raw):
+    """player_take_hit's eleven as 0x1c and 0x1e hand them out of their
+    record: slash, blow and stab at +0xe, +0x10 and +0x12, the effect at
+    +0xc, the five magic attacks at +0x14..+0x1c, the scales 0x1000 and 10;
+    the place it comes from is the creature's."""
+    return tuple(u16f(raw, o) for o in (0xE, 0x10, 0x12, 0xC, 0x14, 0x16, 0x18, 0x1A, 0x1C)) \
+        + (0x1000, 0xA)
+
+
+def lob_to(a, flag, tx, ty, tz, g, v):
+    """sub_8004e27c (flag, x, y, z, g, v), through sub_8001749c: the creature
+    thrown from its place onto (x, y, z) at speed v under a fall of g a frame
+    -- lob_solve over vec_length_2d of the way and its height less y -- its
+    speed along the ground v cos of the pitch at +0x68 and up v -sin at
+    +0x6a; the arc (+0xd 0x30) from its height (+0x3c), its clock (+0x52)
+    1 and g at +0x6c. The frames lob_solve found, or -1 and nothing written
+    when there is no throw."""
+    import effects
+    import movement
+    d = effects.vec_length_2d(s32w(tx - a["x"]), s32w(tz - a["z"]))
+    r, t, ang = effects.lob_solve(flag, d, s32w(a["y"] - ty), g, v)
+    if r != 0:
+        return -1
+    a["arc_h"] = s16((v * movement.game_cos(ang)) >> 12)
+    a["arc_v"] = s16((v * -movement.game_sin(ang)) >> 12)
+    a["vst"], a["vy"], a["arc_g"], a["arc_y"] = 0x30, 1, s16(g), a["y"]
+    return s16(t)
+
+
+def move_3d(a, lvl, others=(), player=None):
+    """actor_move_3d (0x8004e094) on the velocity +0x50..+0x54: the place
+    moved by all three at once if collide_query lets it (the flier's query,
+    fly_query); else each axis asked alone, x, then y, then z, and the first
+    refused turned back. The first query's answer."""
+    nx = s32w(s16(a["vx"]) + a["x"])
+    ny = s32w(s16(a["vy"]) + a["y"])
+    nz = s32w(s16(a["vz"]) + a["z"])
+    r = fly_query(a, lvl, nx, ny, nz, others, player)
+    if r == 0:
+        a["x"], a["y"], a["z"] = nx, ny, nz
+        return 0
+    if fly_query(a, lvl, nx, a["y"], a["z"], others, player):
+        a["vx"] = s16(-a["vx"])
+    elif fly_query(a, lvl, a["x"], ny, a["z"], others, player):
+        a["vy"] = s16(-a["vy"])
+    elif fly_query(a, lvl, a["x"], a["y"], nz, others, player):
+        a["vz"] = s16(-a["vz"])
+    return r
 
 
 def fly_state(a):
@@ -2446,7 +2591,7 @@ def arm_export(per_level=5, frames=24, seed=127):
                     env = dict(env0, count=count, cell_floor=mcell)
                     mlog["mh"], mlog["mv"] = [], 0
                     ncq, ncac = len(mlog["cq"]), len(mlog["cac"])
-                    for key in ("heard", "fired", "drop", "retire", "vanish"):
+                    for key in ("heard", "fired", "drop", "retire", "vanish", "cued", "hits"):
                         m.pop(key, None)
                     b = tick(m, kind, None, tuple(case["player"]), [m], mrand, env)
                     dead = bool(m.pop("retire", False) or m.pop("vanish", False))
@@ -2458,6 +2603,8 @@ def arm_export(per_level=5, frames=24, seed=127):
                         "heard": [[int(h[0]), int(h[1])] for h in m.get("heard", [])],
                         "fired": len(m.get("fired", []) or []),
                         "blow": [list(t) for t in (b or [])],
+                        "cued": [list(c) for c in m.get("cued", [])],
+                        "hits": [[x & 0xFFFFFFFF for x in h] for h in m.get("hits", [])],
                         "dead": dead, "rolls": mlog["rolls"],
                         "asked": mlog["cq"][ncq:] + mlog["cac"][ncac:]})
                     if dead:
@@ -2469,9 +2616,19 @@ def arm_export(per_level=5, frames=24, seed=127):
     return out
 
 
+def _lob_cases(n=200):
+    """lob_check's throws as the game's own sub_8004e27c answered them, for
+    the self-test: [flag, x, y, z, tx, ty, tz, g, v, the answer, then +0xd,
+    +0x52, +0x3c, +0x68, +0x6a and +0x6c after, then the same before]."""
+    import io
+    lob_check(io.StringIO(), n=n)
+    return lob_check.cases
+
+
 def export_cases(out_dir):
     """aicheck.json for godot/selftest.gd: actor_behaviour and actor_pick over
-    every level's kinds (score_export), and actor_tick's arms (arm_export)."""
+    every level's kinds (score_export), actor_tick's arms (arm_export) and
+    the game's own throws (_lob_cases)."""
     import json
     doc = {"_note": "tools/ai.py score_export and arm_export: the model's "
                     "actor_behaviour, actor_pick and actor_tick, which the game's own "
@@ -2479,7 +2636,7 @@ def export_cases(out_dir):
            "fields": [GD_KEYS.get(key, key) for key, _o, _n, _s in ARM_FIELDS],
            "sizes": [n for _k, _o, n, _s in ARM_FIELDS],
            "scores": score_export(), "arms": arm_export(), "tails": tail_export(),
-           "verticals": vertical_export()}
+           "verticals": vertical_export(), "lobs": _lob_cases()}
     path = os.path.join(out_dir, "aicheck.json")
     with open(path, "w") as f:
         json.dump(doc, f, separators=(",", ":"))
@@ -2742,7 +2899,11 @@ def _patched(kind, patch, blob):
 
     def long(b, op):
         o = b["addr"] - ENTITY_TABLE
-        return dict(b, op=op, raw=bytes([op]) + bytes(blob[o + 1:o + 0x40]))
+        op, put = op if isinstance(op, tuple) else (op, {})
+        raw = bytearray([op]) + bytearray(blob[o + 1:o + 0x40])
+        for at, v in put.items():
+            raw[at] = v
+        return dict(b, op=op, raw=bytes(raw))
     kind["behaviours"] = [long(b, patch[i]) if i in patch else b
                           for i, b in enumerate(kind["behaviours"])]
     return kind
@@ -2870,7 +3031,7 @@ SPAWN_GOLD, SPAWN_THING = 0x80046294, 0x800460BC
 GRID_MARK = 0x80033C4C
 LAYERS = 0x8018FAAC
 COLLIDE_QUERY, COLLIDE_AT_CELL = 0x80033F38, 0x80033B8C
-FLY_ANSWERS = (0,) * 6 + (1, 0x10)
+FLY_ANSWERS = (0,) * 6 + (1, 0x10, 0x80, 0x84)
 VIEW_YAW = 0x801B260A
 TICK_COUNT, ACTOR_INDEX = 0x8018FACC, 0x8018FAC0
 OBJECT_TABLE, OBJECT_STRIDE = 0x80191A5C, 0x44
@@ -2887,7 +3048,9 @@ ARM_FIELDS = (("x", 0x2C, 4, 1), ("y", 0x30, 4, 1), ("z", 0x34, 4, 1),
               ("radius", 0x1C, 2, 0), ("height", 0x1E, 2, 0), ("flags", 0x28, 4, 0),
               ("c80", 0x80, 2, 0), ("b13", 0x13, 1, 0), ("b14", 0x14, 1, 0),
               ("fade", 0x16, 2, 0), ("b84", 0x84, 1, 0), ("c74", 0x74, 2, 0),
-              ("pitch", 0x40, 2, 1), ("c76", 0x76, 2, 0), ("c78", 0x78, 2, 0))
+              ("pitch", 0x40, 2, 1), ("c76", 0x76, 2, 0), ("c78", 0x78, 2, 0),
+              ("arc_y", 0x3C, 4, 1), ("arc_h", 0x68, 2, 1), ("arc_v", 0x6A, 2, 1),
+              ("arc_g", 0x6C, 2, 1))
 
 
 def _rd(q, a, size, signed):
@@ -2918,6 +3081,23 @@ def _arm_env(q, lv, k, m):
             "view_yaw": q.u16(VIEW_YAW), "count": q.u32(TICK_COUNT), "index": k,
             "objects": {m["obj"]: {"state": q.u16(o + 8), "lift": q.s16(o + 0x24),
                                    "yaw": q.u16(o + 0x26)}}}
+
+
+def _strew_record(rng, q, addr, op):
+    """The bytes of a record changed to `op` that its arm needs sane to go
+    far, put into RAM at `addr` seven times in ten: opcode 9's distance
+    +0xe, throw speed +0x10, crouching rate +0x16 and fall +0x17 -- another
+    opcode's bytes there seldom let it leap. {offset: byte}."""
+    put = {}
+    if op == 9 and rng.random() < 0.7:
+        d = rng.choice((0x800, 0x2000, rng.randrange(0x10000)))
+        v = rng.choice((0x200, 0x300, rng.randrange(0x80, 0x800)))
+        put = {0xE: d & 0xFF, 0xF: d >> 8, 0x10: v & 0xFF, 0x11: v >> 8,
+               0x16: rng.choice((0x40, 0xFF, rng.randrange(1, 0x100))),
+               0x17: rng.choice((4, 8, rng.randrange(1, 0x20)))}
+    for o, b in put.items():
+        q.w8(addr + o, b)
+    return put
 
 
 def arm_cases(lv, n, rng, snap="a1", force=()):
@@ -2954,12 +3134,18 @@ def arm_cases(lv, n, rng, snap="a1", force=()):
             i = rng.randrange(len(recs))
             patch[i] = force[t % len(force)]
             q.w8(recs[i]["addr"], patch[i])
+            put = _strew_record(rng, q, recs[i]["addr"], patch[i])
+            if put:
+                patch[i] = (patch[i], put)
         elif own and rng.random() < 0.6:
             i = rng.choice(own)
         else:
             i = rng.randrange(len(recs))
             patch[i] = rng.choice(ops)
             q.w8(recs[i]["addr"], patch[i])
+            put = _strew_record(rng, q, recs[i]["addr"], patch[i])
+            if put:
+                patch[i] = (patch[i], put)
         rec = recs[i]
         px, py, pz = (rng.randrange(-0x40000, 0x40000) for _ in range(3))
         q.w32(PLAYER_POS, px & 0xFFFFFFFF)
@@ -2985,7 +3171,8 @@ def arm_cases(lv, n, rng, snap="a1", force=()):
                 flags ^= bit
         q.w32(a + 0x28, flags & ~0x10)
         q.w32(a + 0x60, rec["addr"])
-        q.w8(a + 0xE, patch.get(i, rec["op"]))
+        op_now = patch[i][0] if isinstance(patch.get(i), tuple) else patch.get(i, rec["op"])
+        q.w8(a + 0xE, op_now)
         q.w8(a + 0xF, rng.choice((0, 0, 0xF0)))
         q.w8(a + 0x10, rng.choice((0, 4, 5, 0x18, 0x19)))
         q.w8(a + 0xC, rng.choice((0, rec["raw"][1], rng.randrange(0x20))))
@@ -3024,6 +3211,13 @@ def arm_cases(lv, n, rng, snap="a1", force=()):
         q.w32(CURRENT_DEF, ENTITY_TABLE + ENTITY * kind["kind"])
         # actor_leader another slot, its turn (+0x58) either way or none: 0xe
         # opens a wing by it
+        # +0x68, opcode 9's speed in the air and on landing; half its cases
+        # crouched at the end of the clock, about to leap
+        q.w16(a + 0x68, rng.choice((0, rng.randrange(-0x100, 0x100))) & 0xFFFF)
+        if op_now == 9 and rng.random() < 0.5:
+            q.w8(a + 0xF, 0xF0)
+            q.w16(a + 0x70, 1)
+            q.w16(a + 0x18, rng.choice((0xF80, 0xFF0, 0xFFF)))
         ld = ACTOR_TABLE + ACTOR_STRIDE * rng.choice([i for i in range(ACTORS - 1) if i != k])
         q.w32(ACTOR_LEADER, ld)
         q.w16(ld + 0x58, rng.choice((0, rng.randrange(1, 0x60), -rng.randrange(1, 0x60))) & 0xFFFF)
@@ -3042,7 +3236,7 @@ def _arm_game(ram, lv, rolls, answers, fly=(0,), floors=(0,)):
     import overlay
     cpu = effects._game(ram)
     log = {"mh": [], "mv": 0, "blow": [], "heard": [], "fx": 0, "spawn": [], "death": [],
-           "rolls": 0, "cq": [], "cac": []}
+           "rolls": 0, "cq": [], "cac": [], "hits": []}
 
     def rand(c):
         log["rolls"] += 1
@@ -3072,8 +3266,16 @@ def _arm_game(ram, lv, rolls, answers, fly=(0,), floors=(0,)):
         log["cac"].append((c.r[4] & 0xFF, _s32w(c.r[5]), _s32w(c.r[6]), c.r[7] & 0xFFFF,
                            c.rd(c.r[29] + 0x10, 4) & 0xFFFF))
         return floors[(len(log["cac"]) - 1) % len(floors)] & 0xFFFFFFFF
+    def pth(c):
+        sp = c.r[29]
+        p = c.rd(sp + 0x2C, 4)
+        log["hits"].append(tuple(x & 0xFFFFFFFF for x in (c.r[4], c.r[5], c.r[6], c.r[7]))
+                           + tuple(c.rd(sp + 0x10 + 4 * i, 4) for i in range(7))
+                           + tuple(c.rd(p + 4 * i, 4) for i in range(3)))
+        return 0
     cpu.hooks[COLLIDE_QUERY] = cq
     cpu.hooks[COLLIDE_AT_CELL] = cac
+    cpu.hooks[PLAYER_TAKE_HIT] = pth
     cpu.hooks[RAND] = rand
     cpu.hooks[MOVE_H] = mh
     cpu.hooks[MOVE_V] = mv
@@ -3115,7 +3317,7 @@ def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False,
     global move_horizontal, move_vertical, fly_query
     rng = random.Random(seed)
     runs = ok_runs = nframes = ok_frames = 0
-    seen_sounds = seen_blows = seen_fx = 0
+    seen_sounds = seen_blows = seen_fx = seen_hits = 0
     per_op = {}
     told = 0
     keep = (move_horizontal, move_vertical, fly_query)
@@ -3169,7 +3371,7 @@ def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False,
                     env = _arm_env(q, lv, k, m)
                     env["cell_floor"] = mcell
                     player = (q.s32(PLAYER_POS), q.s32(PLAYER_POS + 4), q.s32(PLAYER_POS + 8))
-                    for key in ("mh", "blow", "heard", "spawn", "death"):
+                    for key in ("mh", "blow", "heard", "spawn", "death", "hits"):
                         log[key] = []
                     log["mv"] = log["fx"] = 0
                     mlog["mh"], mlog["mv"] = [], 0
@@ -3177,7 +3379,7 @@ def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False,
                     mcq, mcac = len(mlog["cq"]), len(mlog["cac"])
                     st9 = q.u8(a + 9)
                     effects_call(cpu, ACTOR_TICK)
-                    for key in ("heard", "fired", "drop", "retire", "vanish"):
+                    for key in ("heard", "fired", "drop", "retire", "vanish", "cued", "hits"):
                         m.pop(key, None)
                     b = tick(m, kind, None, player, [m], mrand, env)
                     nframes += 1
@@ -3202,7 +3404,8 @@ def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False,
                     if why is None:
                         mb = [] if b is None else [tuple(t) for t in b]
                         mine = (mlog["mh"], mlog["mv"],
-                                [(int(h[0]), int(h[1])) for h in m.get("heard", [])],
+                                [(int(h[0]), int(h[1])) for h in m.get("heard", [])]
+                                + [(int(c[0]) - 0xF0, int(c[1])) for c in m.get("cued", [])],
                                 len(m.get("fired", [])) if "fired" in m else 0,
                                 mlog["rolls"])
                         theirs = (log["mh"], log["mv"], log["heard"], log["fx"],
@@ -3211,6 +3414,9 @@ def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False,
                             gb = [tuple(x & 0xFFFFFFFF for x in t) for t in log["blow"]]
                             if gb != mb:
                                 why = f"blow: game {gb}, model {mb}"
+                        mh_ = [tuple(x & 0xFFFFFFFF for x in h) for h in m.get("hits", [])]
+                        if why is None and mh_ != log["hits"]:
+                            why = f"player_take_hit: game {log['hits']}, model {mh_}"
                         if why is None and (log["cq"][ncq:] != mlog["cq"][mcq:]
                                             or log["cac"][ncac:] != mlog["cac"][mcac:]):
                             why = (f"collide_query/at_cell: game {log['cq'][ncq:]} "
@@ -3222,6 +3428,7 @@ def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False,
                             why = f"{names[j]}: game {theirs[j]}, model {mine[j]}"
                     seen_sounds += len(log["heard"])
                     seen_blows += len(log["blow"])
+                    seen_hits += len(log["hits"])
                     seen_fx += log["fx"]
                     tag = op
                     tot = per_op.setdefault(tag, [0, 0])
@@ -3243,10 +3450,103 @@ def arm_check(out=sys.stdout, per_level=40, frames=24, seed=113, verbose=False,
         move_horizontal, move_vertical, fly_query = keep
     print(f"  actor_tick's arms, against the game's own on every level: {ok_runs} of {runs} "
           f"runs, {ok_frames} of {nframes} frames -- every field, the steps, blows, sounds, "
-          f"effects, drops and rolls ({seen_sounds} sounds, {seen_blows} blows, {seen_fx} "
-          f"volley entries); by opcode "
+          f"effects, drops and rolls ({seen_sounds} sounds, {seen_blows} blows, {seen_hits} "
+          f"player_take_hit of the arms' own, {seen_fx} volley entries); by opcode "
           + ", ".join(f"{op:#x} {g}/{t}" for op, (g, t) in sorted(per_op.items())), file=out)
     return ok_runs == runs and runs > 0
+
+
+LOB_TO = 0x8004E27C
+
+
+def lob_check(out=sys.stdout, n=600, seed=0x10B):
+    """lob_to against the game's own sub_8004e27c (and sub_8001749c,
+    lob_solve under it), run by tools/mipsrun.py on level 0's machine: a
+    creature anywhere about a target -- near and far, above and below --
+    thrown at a speed and a fall at random, opcode 9's way (flag 1) and the
+    other; compared: the answer, the arc's fields (+0xd, +0x52, +0x3c,
+    +0x68, +0x6a, +0x6c), every byte of the creature."""
+    import random
+    import hit
+    rng = random.Random(seed)
+    cpu = level_machine(0)
+    ram0 = bytes(cpu.ram)
+    ok = thrown = trapped = 0
+    told = 0
+    cases = []
+    for _ in range(n):
+        cpu.ram[:] = ram0
+        q = hit.Ram(cpu.ram)
+        a = ACTOR_TABLE + ACTOR_STRIDE * rng.randrange(ACTORS - 1)
+        for o in range(ACTOR_STRIDE):
+            q.w8(a + o, rng.randrange(256))
+        x, y, z = (rng.randrange(-0x40000, 0x40000) for _ in range(3))
+        q.w32(a + 0x2C, x & 0xFFFFFFFF)
+        q.w32(a + 0x30, y & 0xFFFFFFFF)
+        q.w32(a + 0x34, z & 0xFFFFFFFF)
+        reach = rng.choice((0x400, 0x1000, 0x4000, 0x10000))
+        t = (x + rng.randrange(-reach, reach), y + rng.randrange(-0x1000, 0x1000),
+             z + rng.randrange(-reach, reach))
+        g = rng.choice((1, 4, 8, rng.randrange(1, 0x40)))
+        v = rng.choice((0x200, 0x300, rng.randrange(0x40, 0x1000)))
+        flag = rng.choice((0, 1, 1))
+        q.w32(CURRENT, a)
+        before = bytes(cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + ACTOR_STRIDE])
+        import mipsrun
+        sp = mipsrun.STACK - 0x100
+        cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7] = flag, t[0] & 0xFFFFFFFF, \
+            t[1] & 0xFFFFFFFF, t[2] & 0xFFFFFFFF
+        cpu.wr(sp + 0x10, 4, g)
+        cpu.wr(sp + 0x14, 4, v)
+        cpu.r[29] = sp
+        cpu.r[31] = mipsrun.RETURN
+        cpu.pc = LOB_TO
+        k = 0
+        try:
+            while cpu.pc != mipsrun.RETURN and k < 200000:
+                cpu.step()
+                k += 1
+        except mipsrun.Stop:
+            # a division by 0 the game traps (break): lob_solve's root of a
+            # time too long for its 32 bits -- the model must divide by 0 too
+            m = {"x": x, "y": y, "z": z}
+            try:
+                lob_to(m, flag, t[0], t[1], t[2], g, v)
+            except ZeroDivisionError:
+                ok += 1
+                trapped += 1
+            continue
+        got = s32w(cpu.r[2])
+        after = bytes(cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + ACTOR_STRIDE])
+        m = {"x": x, "y": y, "z": z}
+        for key, o, sz, sg in (("vst", 0xD, 1, 0), ("vy", 0x52, 2, 1), ("arc_y", 0x3C, 4, 1),
+                               ("arc_h", 0x68, 2, 1), ("arc_v", 0x6A, 2, 1),
+                               ("arc_g", 0x6C, 2, 1)):
+            m[key] = int.from_bytes(before[o:o + sz], "little", signed=bool(sg))
+        mine = lob_to(m, flag, t[0], t[1], t[2], g, v)
+        want = bytearray(before)
+        for key, o, sz in (("vst", 0xD, 1), ("vy", 0x52, 2), ("arc_y", 0x3C, 4),
+                           ("arc_h", 0x68, 2), ("arc_v", 0x6A, 2), ("arc_g", 0x6C, 2)):
+            want[o:o + sz] = (m[key] & ((1 << (8 * sz)) - 1)).to_bytes(sz, "little")
+        good = s16(mine) == s16(got) and bytes(want) == after
+        ok += good
+        cases.append([flag, x, y, z, t[0], t[1], t[2], g, v, s16(got)]
+                     + [int.from_bytes(after[o:o + sz], "little", signed=True)
+                        for o, sz in ((0xD, 1), (0x52, 2), (0x3C, 4), (0x68, 2), (0x6A, 2),
+                                      (0x6C, 2))]
+                     + [int.from_bytes(before[o:o + sz], "little", signed=True)
+                        for o, sz in ((0xD, 1), (0x52, 2), (0x3C, 4), (0x68, 2), (0x6A, 2),
+                                      (0x6C, 2))])
+        thrown += mine != -1
+        if not good and told < 3:
+            told += 1
+            print(f"  lob: flag {flag} from {(x, y, z)} to {t} g {g} v {v:#x}: game {got} "
+                  f"{after.hex()}, model {mine} {bytes(want).hex()}", file=out)
+    print(f"  lob_to, against the game's own sub_8004e27c and sub_8001749c: {ok} of {n} "
+          f"throws asked, {thrown} thrown, {trapped} trapped by a division by 0 both ways "
+          f"-- the answer and every byte of the creature", file=out)
+    lob_check.cases = cases
+    return ok == n
 
 
 def effects_call(cpu, addr):
@@ -3482,7 +3782,8 @@ def main():
     if a == "--vertical":
         sys.exit(0 if vertical_check() else 1)
     if a == "--arms":
-        sys.exit(0 if arm_check(verbose="-v" in sys.argv) else 1)
+        ok = arm_check(verbose="-v" in sys.argv)
+        sys.exit(0 if lob_check() and ok else 1)
     if a == "--score":
         sys.exit(0 if score_check(verbose="-v" in sys.argv) else 1)
     if a == "--tail":
@@ -3494,6 +3795,7 @@ def main():
         ok = hold_check() and ok
         ok = score_check() and ok
         ok = arm_check() and ok
+        ok = lob_check() and ok
         ok = tail_check() and ok
         ok = vertical_check() and ok
         # every level the log walked on, each with its own creatures in the slots

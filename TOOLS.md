@@ -1677,6 +1677,11 @@ python3 tools/ai.py --check       168 896 of 168 896 bytes, 69 of 69 actors,
                                   103 of 103 behaviour runs against bp16
 python3 tools/ai.py --locked      every creature frame stepped from bp16's
                                   log: 8539 of 8933 land exactly
+python3 tools/ai.py --arms        actor_tick's arms against the game's own, a
+                                  frame at a time on every level: 26410 of
+                                  26410 frames over 1120 runs, records changed
+                                  to the opcodes no level holds among them; and
+                                  lob_to against sub_8004e27c: 600 of 600
 python3 tools/ai.py --tail        actor_tick's tail for a part and its leader,
                                   against the game's own: 840 of 840
 python3 tools/ai.py --vertical    actor_move_vertical against the game's own:
@@ -1695,6 +1700,15 @@ the same. Put back, the flag 0x400 left out fails 168, the arc's layer
 not written 36. `vertical_export` writes eight a level into
 `aicheck.json` with the game's own answers, which the self-test holds
 `godot/ai.gd move_vertical` to ("creature falls").
+
+`--arms`' cases (`arm_cases`) put a creature of every level into a record
+of its kind or one changed to another opcode -- with `force`, the opcodes in
+turn, which `arm_export` uses every other case so that `aicheck.json` has
+each -- and give opcode 9's records a sane leap (`_strew_record`) seven
+times in ten; `_arm_game` stands in for the steps, the vertical move, the
+blow, the sounds, `player_take_hit` (its eleven and the place) and
+`collide_query`, logging each. `lob_check` asks `sub_8004e27c` itself over
+600 throws and keeps 200 of them for the self-test (`creature throws:`).
 
 `ai.py` also carries the machine itself -- `pick`, `tick`, the moves -- and
 `export` writes `aiNN.json` for `godot/ai.gd`, with a run of one creature

@@ -237,6 +237,47 @@ func vec_angle(u: int, v: int) -> int:
 	return arctan_unit(_idiv(v << 12, u)) + 0xC00
 
 
+# sub_80017210 (flag, d, h, g, v, &t, &angle): how to throw at speed v under
+# a fall of g a frame onto a point d away and h above. The two times the
+# quadratic gives, (v v / 4 - h g / 4 +- the root) * 2 / g g, the nearer not
+# yet past (flag 0) or the larger; t its root, the frames scaled, and the
+# pitch vec_angle(((h + 2 g T) << 12) / (v / 2) / (t / 2), ((d << 14) / v) / t).
+# [0, t, angle], or [-1] with nothing written: the root of a negative, or both
+# times past. A creature's volley leads the player by it (effects.gd), and
+# sub_8001749c throws a creature at a point (ai.gd lob_to).
+# @orig game:0x80017210 lob_solve  status:verified -- 600 of 600 calls of the game's own (tools/routines.py), 456 of them a throw
+func lob_solve(flag: int, d: int, h: int, g: int, v: int) -> Array:
+	var s4 := _s32w(v * v)
+	var s0 := _s32w(g * g)
+	var a0 := s4 >> 6
+	var disc := _s32w(_s32w(_s32w(a0 * a0) - _s32w(_s32w(_s32w(s0 * d) >> 10) * (d >> 2)))
+		- _s32w(_s32w(_s32w(g * a0) >> 3) * (h >> 2)))
+	if disc < 0:
+		return [-1]
+	var r := _s32w(isqrt(_s32w(disc << 4)) << 2)
+	var v1 := _s32w((s4 >> 2) - (_s32w(h * g) >> 2))
+	var t1 := _s32w(_s32w(v1 + r) << 1) / s0
+	var t2 := _s32w(_s32w(v1 - r) << 1) / s0
+	if t1 <= 0 and t2 <= 0:
+		return [-1]
+	var tt := t1
+	if flag == 0:
+		if t1 <= 0 or t2 < t1:
+			tt = t2
+	elif t1 < t2:
+		tt = t2
+	var q := isqrt(_s32w(tt << 14))
+	var x := (_s32w(d << 14) / v) / q
+	var y := (_s32w(_s32w(h + (_s32w(g * tt) << 1)) << 12) / (v >> 1)) / (q >> 1)
+	return [0, q, vec_angle(y, x)]
+
+
+# @port helper -- a word's low 32 bits, signed: the CPU's wrap
+static func _s32w(v: int) -> int:
+	v &= 0xFFFFFFFF
+	return v - 0x100000000 if v & 0x80000000 else v
+
+
 # 0x80074508: the game's integer square root, through the GTE leading-zero count
 # and a 192-entry table. NOT floor(sqrt(x)) -- a perfect square comes back one
 # short, isqrt(40000) = 199, and the walking step depends on that unit.

@@ -1284,10 +1284,10 @@ each one is also in its function's marker, as `partial` and what differs:
   part's hit passed to its leader (`actors.gd hit_slot`) and a follower's
   push handed to its leader are tools/hit.py's, transcribed: no snapshot has
   a part to try them on. Opcode 0x85, levels 25's and 27's entry 17, is in. Of the arms
-  no record holds, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17 and 0x1d are in and held
-  to the game's own the same way, a record changed to their opcode
-  (FORMATS.md, "The arms no record reaches"); 9, 0xa, 0xb, 0x1b, 0x1c, 0x1e
-  and 0x84 are not ported; `actor_behaviour`'s arms for all of them are.
+  no record holds, 9, 0xa, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17 and 0x1c..0x1e
+  are in and held to the game's own the same way, a record changed to their
+  opcode (FORMATS.md, "The arms no record reaches"); 0xb, 0x1b and 0x84 are
+  not ported; `actor_behaviour`'s arms for all of them are.
   Opcode 0xe reads the turn of the creature in `actor_leader`, which the
   game leaves as the last part's `actor_select` set it; the port asks
   `leader_of`, the slot the creature's own +0x22 names -- the same for a

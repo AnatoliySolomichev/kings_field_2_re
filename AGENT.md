@@ -670,15 +670,18 @@ queries answered from a script (tools/ai.py            every level's kinds: the
 --vertical)                                            height, the velocity, the
                                                        state, the floor's layer,
                                                        the queries, the blows
-actor_tick's arms, its head and its tail, against      26231 of 26231 frames over
+actor_tick's arms, its head and its tail, against      26410 of 26410 frames over
 the game's own (tools/ai.py --arms); levels 25's and   1120 runs, every level:
-27's entry 17 (opcode 0x85); the fliers; seven arms    every field, the steps,
-no record reaches (0xe, 0xf, 0x12, 0x14, 0x16, 0x17,   490 sounds, 122 blows
-0x1d) by a record changed to them                      with actor_blow's eight
-                                                       arguments, 107 volley
-                                                       entries, rolls;
-                                                       the fliers 2272 of 2272
-                                                       (0x12 among them);
+27's entry 17 (opcode 0x85); the fliers; eleven arms   every field, the steps,
+no record reaches (9, 0xa, 0xe, 0xf, 0x12, 0x14,       509 sounds, 140 blows
+0x16, 0x17, 0x1c..0x1e) by a record changed to them;   with actor_blow's eight
+the throw, sub_8004e27c and sub_8001749c               arguments, 49 of their
+                                                       own player_take_hit,
+                                                       112 volley entries,
+                                                       rolls; the fliers 2008
+                                                       of 2008 (0x12 among
+                                                       them); the throw 600 of
+                                                       600, 472 thrown;
                                                        0x85 on 25 and 27 6223 of
                                                        6223; the tail for a part
                                                        840 of 840 (--tail)
@@ -729,7 +732,7 @@ and in the Godot self-test:
 
 ```
 movement 690 of 690 · steps 750 of 750 · creature steps 384 of 384
-creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 4296 of 4296 frames (180 runs, every opcode the model has) · creature parts 160 of 160 · creature falls 224 of 224 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300 · the light 200 of 200
+creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 4282 of 4282 frames (180 runs, every opcode the model has) · creature throws 199 of 199 of the game's own sub_8004e27c · creature parts 160 of 160 · creature falls 224 of 224 · the view 160 of 160 and 2560 of 2560 tests · sound banks 120 of 120 · the zones' sounds 300 of 300 · the light 200 of 200
 levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020

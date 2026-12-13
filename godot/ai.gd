@@ -685,7 +685,7 @@ const FALL_HURTS := 0x29           # a fall onto the player hurts from this velo
 # death (op 3) held with its clock at 0x400 or past does nothing but the tail.
 # tools/ai.py tick, held to the game's own (arm_check): 26309 of 26309 frames
 # of every level's creatures, every field, the steps, blows, sounds and rolls.
-# @orig game:0x800500a8 actor_tick  status:partial -- every arm a record of the 28 levels reaches, and of those none does 0xe, 0xf, 0x12, 0x14, 0x16, 0x17 and 0x1d; not 9, 0xa, 0xb, 0x1b, 0x1c, 0x1e and 0x84; the rest as tools/ai.py's, which the game's own holds (arm_check). 0xe reads the leader's turn through leader_of, where the game reads actor_leader as the last part's actor_select left it
+# @orig game:0x800500a8 actor_tick  status:partial -- every arm a record of the 28 levels reaches, and of those none does 9, 0xa, 0xe, 0xf, 0x12, 0x14, 0x16, 0x17, 0x1c, 0x1d and 0x1e; not 0xb, 0x1b and 0x84; the rest as tools/ai.py's, which the game's own holds (arm_check). 0xe reads the leader's turn through leader_of, where the game reads actor_leader as the last part's actor_select left it
 func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> Array:
 	var blow := []
 	if a["rec"] == null:
@@ -893,6 +893,111 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 				blow.append(blow_args(raw, 0x1C))
 			_done(a, kind, player)
 			brake(a, int(raw[0xD]), 0xA, others, player)
+		9:                              # 0x80050e70, a leap at the player
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF0
+				a["sub"] = 0
+				start_anim(a, int(raw[0x14]))
+			var s9 := s16(int(a["sub"]))
+			if s9 == 0:                 # backing off the way it faces until it meets
+				if drive(a, s16(int(a["ry"]) + 0x800), u16f(raw, 0x12), int(kind["accel"]), 5,
+						others, player) != 0:   # something or the player is +0xe away
+					a["sub"] = 1
+					start_anim(a, int(raw[1]))
+				else:
+					clock_loop(a, s16f(raw, 8))
+					if not dist_to(a, player) < u16f(raw, 0xE):
+						a["sub"] = 1
+						start_anim(a, int(raw[1]))
+			elif s9 == 1:               # crouched, then thrown at the player's chest
+				clock(a, int(raw[0x16]))
+				var leapt := true
+				if int(a["clock"]) >= 0xFFF:
+					var t9 := lob_to(a, 1, player.x, lo32(player.y - 0x1F4), player.z,
+						int(raw[0x17]), u16f(raw, 0x10))
+					if t9 <= 0:         # no throw: landed at once, no brake
+						a["sub"] = 3
+						start_anim(a, int(raw[0x15]))
+						leapt = false
+					else:
+						a["sub"] = 2
+				if leapt:
+					brake(a, int(kind["accel"]) << 1, 0xA, others, player)
+			elif s9 == 2:               # in the air, on at the throw's own speed
+				if int(a["vst"]) == 0:
+					a["sub"] = 3
+					start_anim(a, int(raw[0x15]))
+				else:
+					var h9 := s16(int(a.get("arc_h", 0)))
+					walk_to(a, s16(int(a["ry"])), h9, 0, h9, int(kind["turn_accel"]), 0xA,
+						others, player)
+			elif s9 == 3:               # landed
+				clock(a, int(raw[0x16]))
+				_done(a, kind, player)
+				brake(a, s16(int(a.get("arc_h", 0))) >> 4, 0xA, others, player)
+		0xA:                            # 0x80051054, a flier buzzing about at random
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF1
+				set_anim(a, int(raw[1]))
+				fly_state(a)
+			var top := u16f(raw, 0xC)
+			var stp := u16f(raw, 0x10)
+			for key in ["vx", "vz", "vy"]:  # each a roll: one in 16 faster by +0x10,
+				var r := int(rand.call())    # one slower, within +0xc
+				if r < 0x800:
+					a[key] = s16(int(a[key]) + stp)
+					if top < int(a[key]):
+						a[key] = s16(top)
+				elif r < 0x1000:
+					a[key] = s16(int(a[key]) - stp)
+					if int(a[key]) < -top:
+						a[key] = s16(-top)
+			move_3d(a, others, player)
+			clock_loop(a, s16f(raw, 8))
+			turn(a, coll.vec_angle(s16(int(a["vx"])), s16(int(a["vz"]))), u16f(raw, 0xE),
+				int(kind["turn_accel"]))
+		0x1C:                           # 0x80052840, thrown: tumbling on its velocity until it strikes something
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF0
+				start_anim(a, int(raw[1]))
+				fly_state(a)
+				if not a.has("cued"):
+					a["cued"] = []
+				a["cued"].append([0x32, 0])   # sound_cue_at(0x32, its place, 0x78, 0)
+			a["pitch"] = s16(int(a.get("pitch", 0)) + 0x80)
+			a["ry"] = s16(int(a["ry"]) + 0x40)
+			var r1c := move_3d(a, others, player)
+			if r1c != 0:
+				if r1c & 0x80:          # the player: struck
+					_struck(a, raw)
+				switch_op(a, kind, 3)   # and down, dying
+				a["vx"] = 0
+				a["vy"] = 0
+				a["vz"] = 0
+				a["vst"] = 0x10
+		0x1E:                           # 0x80052934, a bolt: through the player, stopped by the rest
+			if int(a["phase"]) == 0:
+				a["phase"] = 0xF0
+				start_anim(a, int(raw[1]))
+				fly_state(a)
+			var nx := lo32(s16(int(a["vx"])) + int(a["px"]))
+			var ny := lo32(s16(int(a["vy"])) + int(a["py"]))
+			var nz := lo32(s16(int(a["vz"])) + int(a["pz"]))
+			var r1e := fly_query(a, nx, ny, nz, others, player)
+			if r1e == 0 or (r1e & 0x80) != 0:
+				if r1e & 0x80:
+					_struck(a, raw)
+				a["px"] = nx
+				a["py"] = ny
+				a["pz"] = nz
+			else:
+				a["vx"] = 0
+				a["vy"] = 0
+				a["vz"] = 0
+			clock(a, s16f(raw, 8))
+			if int(a["clock"]) >= 0xFFF:
+				switch_op(a, kind, 3)
+				a["vst"] = 0x10
 		0x1D:                           # 0x800527d0, up and away, turning: 0x10 frames
 			if int(a["phase"]) == 0:
 				a["phase"] = 0xF0
@@ -1100,11 +1205,75 @@ static func blow_args(raw: Array, at := 0xE, flag := 0) -> Array:
 
 
 # The current actor's vertical state (+0xd) 0x60, a flier's, which
-# actor_move_vertical leaves alone: opcodes 0xf0 and 0x1d, and the arms of
-# 0xa, 0xb, 0x1c and 0x1e still to come.
+# actor_move_vertical leaves alone: opcodes 0xf0, 0xa, 0x1c, 0x1d and 0x1e.
 # @orig game:0x8004e31c sub_8004e31c  status:transcribed -- tools/ai.py fly_state, which the game's own actor_tick holds (arm_check, 0xf0 and 0x1d)
 static func fly_state(a: Dictionary) -> void:
 	a["vst"] = 0x60
+
+
+# player_take_hit as 0x1c and 0x1e call it themselves, from the creature's
+# place: slash, blow and stab at the record's +0xe, +0x10 and +0x12, the
+# effect at +0xc, the five magic attacks at +0x14..+0x1c, the scales 0x1000
+# and 10 -- left on the creature as "hits", eleven and the place, for
+# actors.gd to hand the player.
+# @port helper -- the arguments the arms load for player_take_hit (0x8002ab18), kept as the game passes them
+static func _struck(a: Dictionary, raw: Array) -> void:
+	var h := []
+	for o in [0xE, 0x10, 0x12, 0xC, 0x14, 0x16, 0x18, 0x1A, 0x1C]:
+		h.append(u16f(raw, o))
+	h += [0x1000, 0xA, int(a["px"]), int(a["py"]), int(a["pz"])]
+	if not a.has("hits"):
+		a["hits"] = []
+	a["hits"].append(h)
+
+
+# The creature thrown from its place onto (x, y, z) at speed v under a fall
+# of g a frame: lob_solve over vec_length_2d of the way and its height less
+# y; its speed along the ground v cos of the pitch at +0x68 (arc_h) and up v
+# -sin at +0x6a (arc_v); the arc (+0xd 0x30) from its height (+0x3c, arc_y),
+# its clock (+0x52) 1 and g at +0x6c (arc_g), which actor_move_vertical
+# flies. The frames lob_solve found, or -1 and nothing written when there is
+# no throw. tools/ai.py lob_to, which the game's own holds (lob_check).
+# @orig game:0x8004e27c sub_8004e27c  status:verified -- tools/ai.py lob_to, 600 of 600 throws asked of the game's own (lob_check); the self-test this to it through opcode 9
+# @orig game:0x8001749c sub_8001749c  status:verified -- the same: the length, the throw and its two speeds and time
+func lob_to(a: Dictionary, flag: int, tx: int, ty: int, tz: int, g: int, v: int) -> int:
+	var dx := lo32(tx - int(a["px"]))
+	var dz := lo32(tz - int(a["pz"]))
+	var d := coll.isqrt(lo32((dx >> 3) * (dx >> 3) + (dz >> 3) * (dz >> 3))) << 3
+	var l: Array = coll.lob_solve(flag, d, lo32(int(a["py"]) - ty), g, v)
+	if int(l[0]) != 0:
+		return -1
+	a["arc_h"] = s16((v * coll.game_cos(int(l[2]))) >> 12)
+	a["arc_v"] = s16((v * -coll.game_sin(int(l[2]))) >> 12)
+	a["vst"] = 0x30
+	a["vy"] = 1
+	a["arc_g"] = s16(g)
+	a["arc_y"] = int(a["py"])
+	return s16(int(l[1]))
+
+
+# The place moved by all three velocities (+0x50..+0x54) at once if
+# collide_query lets it (the flier's query, fly_query); else each axis asked
+# alone, x, then y, then z, and the first refused turned back. The first
+# query's answer.
+# @orig game:0x8004e094 actor_move_3d  status:transcribed -- tools/ai.py move_3d, which the game's own actor_tick holds (arm_check, 0xa and 0x1c)
+func move_3d(a: Dictionary, others: Array, player: Vector3i) -> int:
+	var nx := lo32(s16(int(a["vx"])) + int(a["px"]))
+	var ny := lo32(s16(int(a["vy"])) + int(a["py"]))
+	var nz := lo32(s16(int(a["vz"])) + int(a["pz"]))
+	var r := fly_query(a, nx, ny, nz, others, player)
+	if r == 0:
+		a["px"] = nx
+		a["py"] = ny
+		a["pz"] = nz
+		return 0
+	if fly_query(a, nx, int(a["py"]), int(a["pz"]), others, player) != 0:
+		a["vx"] = s16(-int(a["vx"]))
+	elif fly_query(a, int(a["px"]), ny, int(a["pz"]), others, player) != 0:
+		a["vy"] = s16(-int(a["vy"]))
+	elif fly_query(a, int(a["px"]), int(a["py"]), nz, others, player) != 0:
+		a["vz"] = s16(-int(a["vz"]))
+	return r
 
 
 # @orig game:0x8004c068 kind_behaviour_with_op  status:transcribed

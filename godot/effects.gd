@@ -4134,40 +4134,6 @@ const VOLLEY := {
 var volley_left := PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0])   # the routine's sp+0x70: the last aim's velocity
 
 
-# sub_80017210 (flag, d, h, g, v, &t, &angle): how to throw at speed v under
-# a fall of g a frame onto a point d away and h above. The two times the
-# quadratic gives, (v v / 4 - h g / 4 +- the root) * 2 / g g, the nearer not
-# yet past (flag 0) or the larger; t its root, the frames scaled, and the
-# pitch vec_angle(((h + 2 g T) << 12) / (v / 2) / (t / 2), ((d << 14) / v) / t).
-# [0, t, angle], or [-1] with nothing written: the root of a negative, or both
-# times past.
-# @orig game:0x80017210 lob_solve  status:verified -- 600 of 600 calls of the game's own (tools/routines.py), 456 of them a throw
-func lob_solve(flag: int, d: int, h: int, g: int, v: int) -> Array:
-	var s4 := s32v(v * v)
-	var s0 := s32v(g * g)
-	var a0 := s4 >> 6
-	var disc := s32v(s32v(s32v(a0 * a0) - s32v(s32v(s32v(s0 * d) >> 10) * (d >> 2)))
-		- s32v(s32v(s32v(g * a0) >> 3) * (h >> 2)))
-	if disc < 0:
-		return [-1]
-	var r := s32v(coll.isqrt(s32v(disc << 4)) << 2)
-	var v1 := s32v((s4 >> 2) - (s32v(h * g) >> 2))
-	var t1 := s32v(s32v(v1 + r) << 1) / s0
-	var t2 := s32v(s32v(v1 - r) << 1) / s0
-	if t1 <= 0 and t2 <= 0:
-		return [-1]
-	var tt := t1
-	if flag == 0:
-		if t1 <= 0 or t2 < t1:
-			tt = t2
-	elif t1 < t2:
-		tt = t2
-	var q := coll.isqrt(s32v(tt << 14))
-	var x := (s32v(d << 14) / v) / q
-	var y := (s32v(s32v(h + (s32v(g * tt) << 1)) << 12) / (v >> 1)) / (q >> 1)
-	return [0, q, coll.vec_angle(y, x)]
-
-
 # What a creature's volley throws from `point` (x y z, the fourth word `w4`,
 # its frame's): each arm aims at the player's eye (effect_aim, one pass, the
 # spread 0x400) and spawns -- fire balls with their grace 3, two tornados
@@ -4264,7 +4230,7 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 			var lob_a := 0
 			for n in range(5, -1, -1):
 				var dd := vec_length_2d(s32v(target.x - point.x), s32v(target.z - point.z))
-				var l := lob_solve(0, dd, s32v(point.y + 0x578 - target.y), 0xA, 0x320)
+				var l := coll.lob_solve(0, dd, s32v(point.y + 0x578 - target.y), 0xA, 0x320)
 				if int(l[0]) == 0:
 					lob_t = int(l[1])
 					lob_a = int(l[2])
