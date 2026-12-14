@@ -227,9 +227,29 @@ frames `sub_8002607c(0, v, v)`, the CD's volume, `0x7f` less six a frame;
 then the volume 0 and `sub_8001b2a4(9)`, the pause. The port had a 45-frame
 blink over a still title, started the cursor on `NEW` whatever the card
 held, timed the title out without the fade and from the menu's first frame
-rather than the fade-in's; `godot/opening.gd` now does as above (the
-layers' own colours and their fade in and out are still not read: the
-artwork is drawn at `0x40` in the game).
+rather than the fade-in's; `godot/opening.gd` now does as above.
+
+**The layers a and b, read whole on 2026-12-14** (`tools/title.py
+ab_check`: 200 of 200 runs of sixty calls of `OPEN.EXE`'s own, 12 000 calls,
+every primitive's colour after the fade, place, UVs, CLUT and
+semi-transparency, the answer and the state). Each keeps a level and a hold
+(a: gp+4, gp+8; b: gp+0xc, gp+0x10): 2 zeroes both and draws nothing; 1
+sets the hold and the level `0x60`, then steps as any other argument --
+not holding, the level up 4 and at the peak (a `0x90`, b `0x80`) the hold;
+holding, down 4 while above `0x60`, else the answer 1. Layer a's **art is
+opaque at `0x40`**, half the page's brightness, whatever the level; its
+KING'S and FIELD II and layer b's strips are **added** at the level. Layer b
+draws **three** strips of the text page: (124, 154)-(379, 166) from v 0,
+(124, 168)-(379, 180) from v `0x18`, and (380, 168)-(524, 180) from u 0..`0x90`,
+v `0x28`. `open_main`'s fade-in: `layer_a(0)` alone until it answers 1 --
+up to `0x90` in 36 frames and back to `0x60` in 12 -- then from that frame
+`layer_a(1)`, `layer_b(0)` and `layer_c(2)`, ending when b and c answer 1
+on one frame or a button goes down; the menu asks `layer_a(1)` and
+`layer_b(1)` every frame, and the timeout ends in `layer_a(2)`,
+`layer_b(2)`, `layer_c(3)`. The port had them at full brightness, opaque,
+with a fade-in of a guessed 60 frames, the second copyright line 4 pixels
+low and its last piece missing; `godot/opening.gd layer_ab` is the machine
+now, and draws what it leaves.
 
 ### The menu — `title_menu` (`0x800131ac`)
 

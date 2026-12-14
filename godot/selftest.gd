@@ -5391,10 +5391,40 @@ func _title_menu() -> bool:
 			cok += 1
 		elif first == "":
 			first = "confirm %d: godot %s" % [int(c["choice"]), str(log.slice(0, 6))]
-	print("the title's menu: %d of %d runs of OPEN.EXE's own title_layer_c, the colours less the fade, the answer and the pulse; %d of %d choices of its title_confirm_fade, frame for frame" % [ok, n, cok, (d["confirm"] as Array).size()])
+	# title_layer_a and _b: every primitive (colour after the fade, place,
+	# UVs, CLUT, semi), the answer, the level and the hold
+	var abn := 0
+	var abok := 0
+	for r in d.get("ab_runs", []):
+		abn += 1
+		var st := {"level": int(r["start"]["level"]), "hold": int(r["start"]["hold"])}
+		var f := int(r["start"]["fade"])
+		var is_a := str(r["which"]) == "a"
+		var good := true
+		for i in (r["args"] as Array).size():
+			var fr: Array = r["frames"][i]
+			var got: Array = op.layer_ab(st, op.A_PRIMS if is_a else op.B_PRIMS,
+				op.A_PEAK if is_a else op.B_PEAK, int(r["args"][i]))
+			var drawn := []
+			for p in got[0]:
+				var v: int = op.faded(int(p[0]), f)
+				drawn.append([v, v, v] + (p as Array).slice(1))
+			var want_prims := []
+			for p in fr[0]:
+				want_prims.append(_ints_deep(p).slice(0, 13))
+			var want := [want_prims, int(fr[1]), int(fr[2]), int(fr[3])]
+			var mine := [drawn, int(got[1]), int(st["level"]) & 0xFFFFFFFF, int(st["hold"])]
+			if str(mine) != str(want):
+				good = false
+				if first == "":
+					first = "layer %s from %s, arg %d: godot %s, OPEN.EXE %s" % [str(r["which"]), str(r["start"]), int(r["args"][i]), str(mine), str(want)]
+				break
+		if good:
+			abok += 1
+	print("the title's menu: %d of %d runs of OPEN.EXE's own title_layer_c, the colours less the fade, the answer and the pulse; %d of %d choices of its title_confirm_fade, frame for frame; %d of %d runs of its title_layer_a and _b, every primitive" % [ok, n, cok, (d["confirm"] as Array).size(), abok, abn])
 	if first != "":
 		print("  first difference: " + first)
-	return ok == n and cok == (d["confirm"] as Array).size()
+	return ok == n and cok == (d["confirm"] as Array).size() and abok == abn
 
 
 # The ending, godot/ending.gd against tools/ending.py's model, which END.EXE's

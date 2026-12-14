@@ -40,7 +40,6 @@ var shell: Node
 enum {LOGO, ATTRACT, FADEIN, TITLE, CHOSEN, STORY, LOADING, DONE, TIMED_OUT}
 
 const TIMEOUT := 376              # 0x178, what open_main counts the title to
-const FADE := 60                  # the port's; the game's fade is layer_a's own
 const STILL_FRAMES := 210         # only used when a movie could not be
                                   # transcoded and a still stands in for it
 
@@ -72,6 +71,27 @@ var held_off := false             # open_main's wait for the pad to be let go
 var lit: Node2D                   # the entries, added to the screen
 const DIM := 0x38
 const TOP := 0x80
+# title_layer_a's level and hold (gp+4, gp+8) and title_layer_b's (gp+0xc,
+# gp+0x10); the fade-in's phase (open_main's $s1: 0 layer a alone, 1 b and c
+# with it); the primitives each drew this frame, and whether c drew
+var layer_a_st := {"level": 0, "hold": 0}
+var layer_b_st := {"level": 0, "hold": 0}
+var fade_phase := 0
+var drawn_a := []
+var drawn_b := []
+var entries_drawn := false
+const LAYER_REST := 0x60
+const A_PEAK := 0x90
+const B_PEAK := 0x80
+const ART_COLOUR := 0x40
+# [colour (-1 the art's 0x40, else the layer's level), x0, y0, x3, y3, u0,
+# v0, u3, v3, clut, semi]: a's art, KING'S and FIELD II; b's three strips
+const A_PRIMS := [[-1, 0, 0, 0x280, 0xF0, 0, 0, 0xFF, 0xF0, 0x7800, 0],
+	[0, 0x40, 0x2C, 0x140, 0x85, 0, 0, 0xFF, 0x59, 0x7840, 1],
+	[0, 0x140, 0x2C, 0x240, 0x85, 0, 0x80, 0xFF, 0xD9, 0x7880, 1]]
+const B_PRIMS := [[0, 0x7C, 0x9A, 0x17B, 0xA6, 0, 0, 0xFF, 0x0C, 0x7D00, 1],
+	[0, 0x7C, 0xA8, 0x17B, 0xB4, 0, 0x18, 0xFF, 0x24, 0x7D00, 1],
+	[0, 0x17C, 0xA8, 0x20C, 0xB4, 0, 0x28, 0x90, 0x34, 0x7D00, 1]]
 
 
 # @orig open:0x80011ee0 open_main+0xcc  status:transcribed -- overlay_arg 1 goes straight to the title, else play_movie(3); the saves counted (card_list_saves, KFCard); the nodes are the port's
@@ -144,20 +164,35 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
-# @orig open:0x80011e14 open_main  status:partial -- the sequence it runs, not the drawing
+# @orig open:0x80011e14 open_main  status:partial -- the sequence it runs and the title's layers frame by frame; not the drawing of the movies' or the loading card
 func _tick() -> void:
 	frames += 1
 	match state:
 		LOGO, ATTRACT, STORY:
 			_movie_tick()
 		FADEIN:
-			# The first title loop (0x80011f2c): the layers fade in, the
-			# entries both pulse (title_layer_c(2)); it ends when the fade is
-			# done and a pulse with it, or on any button at all (PadRead then
-			# bnez). The fade's own length is the port's (FADE).
+			# The first title loop (0x80011f60): layer_a(0) alone until it
+			# answers 1, then layer_a(1), layer_b(0) and the entries both
+			# pulsing (title_layer_c(2)) -- from that same frame; it ends when
+			# b and c have answered 1 on one frame, or on any button at all
+			# (PadRead then bnez).
 			clock += 1
-			var done := _entries(2)
-			if (frames >= FADE and done) or KFPad.now != 0:
+			var done := false
+			if fade_phase == 0:
+				var ra := layer_ab(layer_a_st, A_PRIMS, A_PEAK, 0)
+				drawn_a = ra[0]
+				if int(ra[1]) == 1:
+					fade_phase = 1
+			else:
+				drawn_a = layer_ab(layer_a_st, A_PRIMS, A_PEAK, 1)[0]
+			entries_drawn = false
+			if fade_phase == 1:
+				var rb := layer_ab(layer_b_st, B_PRIMS, B_PEAK, 0)
+				drawn_b = rb[0]
+				var rc := _entries(2)
+				entries_drawn = true
+				done = int(rb[1]) == 1 and rc
+			if done or KFPad.now != 0:
 				# 0x80012040: the cursor on CONTINUE when there are saves;
 				# then the pad let go before the menu takes a press
 				choice = 1 if saves > 0 else 0
@@ -243,6 +278,10 @@ func _fade_in() -> void:
 	frames = 0
 	clock = 0
 	fade = 0
+	fade_phase = 0
+	drawn_a = []
+	drawn_b = []
+	entries_drawn = false
 	music.volume_db = 0.0
 	_start_title_music()
 
@@ -251,6 +290,7 @@ func _fade_in() -> void:
 # true when a whole pulse is done.
 # @port helper -- layer_c on the title's own pulse, into `entries`
 func _entries(arg: int) -> bool:
+	entries_drawn = true
 	var r := layer_c(menu, arg)
 	if not (r[0] as Array).is_empty():
 		entries = r[0]
@@ -324,6 +364,8 @@ func _confirm_tick() -> void:
 	if i < plan.size():
 		var row: Array = plan[i]
 		fade = int(row[0])
+		drawn_a = layer_ab(layer_a_st, A_PRIMS, A_PEAK, 1)[0]
+		drawn_b = layer_ab(layer_b_st, B_PRIMS, B_PEAK, 1)[0]
 		_entries(int(row[1]))
 		if int(row[2]) >= 0:
 			music.volume_db = linear_to_db(float(int(row[2])) / 0x7F)
@@ -333,6 +375,8 @@ func _confirm_tick() -> void:
 	plan = []
 	fade = 0
 	if state == TIMED_OUT:
+		drawn_a = layer_ab(layer_a_st, A_PRIMS, A_PEAK, 2)[0]     # 0x80012084: all three reset
+		drawn_b = layer_ab(layer_b_st, B_PRIMS, B_PEAK, 2)[0]
 		layer_c(menu, 3)
 		state = LOGO
 		_start_movie(4)                          # L1.S, the FromSoftware logo
@@ -347,6 +391,9 @@ func _confirm_tick() -> void:
 # The title screen's own loop, and title_menu (0x800131ac) inside it.
 # @orig open:0x800131ac title_menu  status:transcribed
 func _title_tick() -> void:
+	if not held_off:                  # 0x8001204c: layer_a(1), layer_b(1) each frame of the menu
+		drawn_a = layer_ab(layer_a_st, A_PRIMS, A_PEAK, 1)[0]
+		drawn_b = layer_ab(layer_b_st, B_PRIMS, B_PEAK, 1)[0]
 	if held_off:                      # 0x80012058: the pad let go first
 		if KFPad.now != 0:
 			_entries(choice)
@@ -401,28 +448,77 @@ func _draw_still() -> void:
 			640, t.get_height()), false)
 
 
-# layer_a (0x8001279c) and layer_b (0x80012b0c), with the rectangles they
-# write into their primitives, each less title_confirm_fade's fade
-# (sub_8001333c) from a colour of 0x80 -- which is the port's: the colours
-# the two put (the artwork's 0x40 among them) and the fade in and out their
-# argument runs (gp+4, gp+8) are not read.
-# @orig open:0x8001279c title_layer_a  status:partial -- the rectangles; not its colours (the artwork at 0x40) or the fade its argument runs, drawn at 0x80 less title_confirm_fade's fade
-# @orig open:0x80012b0c title_layer_b  status:partial -- the rectangles; not its colours or the fade its argument runs, drawn at 0x80 less title_confirm_fade's fade
+# title_layer_a (0x8001279c) and title_layer_b (0x80012b0c), one machine on
+# a level and a hold: 2 zeroes both and draws nothing, the answer 0; 1 sets
+# the hold and the level 0x60, then goes on as any other argument: not
+# holding, the level 4 up and at the peak (a 0x90, b 0x80) the hold; holding,
+# 4 down while above 0x60, else the answer 1. So the fade-in rises past 0x60
+# to the peak and settles back. Then the primitives at the level after the
+# step (A_PRIMS, B_PRIMS) -- a's art at 0x40, opaque; its KING'S and FIELD
+# II and b's three strips at the level, added (GetTPage's abr 1,
+# SetSemiTrans). [the primitives, each [colour, x0, y0, x3, y3, u0, v0, u3,
+# v3, clut, semi], the answer].
+# @orig open:0x8001279c title_layer_a  status:verified -- tools/title.py ab_check, OPEN.EXE's own over 100 runs of 60 calls from a strewn level, hold and fade: every primitive's colour, place, UVs, CLUT and semi-transparency, the answer and the state; the self-test this to them
+# @orig open:0x80012b0c title_layer_b  status:verified -- the same, 100 runs of 60 calls
+static func layer_ab(st: Dictionary, prims: Array, peak: int, arg: int) -> Array:
+	if arg == 2:
+		st["level"] = 0
+		st["hold"] = 0
+		return [[], 0]
+	if arg == 1:
+		st["hold"] = 1
+		st["level"] = LAYER_REST
+	var done := 0
+	if int(st["hold"]) == 0:
+		st["level"] = int(st["level"]) + 4
+		if int(st["level"]) >= peak:
+			st["hold"] = 1
+	elif int(st["level"]) >= LAYER_REST + 1:
+		st["level"] = int(st["level"]) - 4
+	else:
+		done = 1
+	var out := []
+	for p in prims:
+		var q: Array = (p as Array).duplicate()
+		q[0] = ART_COLOUR if int(p[0]) == -1 else int(st["level"]) & 0xFF
+		out.append(q)
+	return [out, done]
+
+
+# The two layers as this frame left them: a's art (opaque) here, under
+# everything; their added primitives are _draw_entries' on `lit`. Each colour
+# less title_confirm_fade's fade, 0x80 the picture as it is.
+# @port engine -- title_layer_a's art drawn, at its colour less the fade
 func _draw_title() -> void:
-	var k := float(faded(TOP, fade)) / TOP
-	var tint := Color(k, k, k)
-	if art:
-		draw_texture_rect(art, Rect2(0, 0, 640, 240), false, tint)    # full screen
-	if kings:
-		draw_texture_rect(kings, Rect2(64, 44, 256, 89), false, tint)  # x 0x40..0x140
-	if field:
-		draw_texture_rect(field, Rect2(320, 128, 256, 89), false, tint)  # x ..0x240
+	for p in drawn_a:
+		if int(p[10]) == 0 and art:
+			draw_texture_rect(art, _prim_rect(p), false, _tint(int(p[0])))
+	lit.queue_redraw()
+
+
+# @port helper -- a primitive's rectangle, x0, y0 to x3, y3
+static func _prim_rect(p: Array) -> Rect2:
+	return Rect2(int(p[1]), int(p[2]), int(p[3]) - int(p[1]), int(p[4]) - int(p[2]))
+
+
+# @port helper -- a colour less the fade, as Godot's tint (0x80 is 1)
+func _tint(c: int) -> Color:
+	var k := float(faded(c, fade)) / TOP
+	return Color(k, k, k)
+
+
+# @port engine -- the layers' added primitives: KING'S and FIELD II out of their pictures, b's strips out of the text page
+func _draw_added() -> void:
+	for i in drawn_a.size():
+		var p: Array = drawn_a[i]
+		var t: Texture2D = kings if i == 1 else field
+		if int(p[10]) == 1 and t:
+			lit.draw_texture_rect(t, _prim_rect(p), false, _tint(int(p[0])))
 	if text == null:
 		return
-	# The two copyright lines layer_b draws, from the same image.
-	draw_texture_rect_region(text, Rect2(124, 154, 255, 12), Rect2(0, 0, 255, 12), tint)
-	draw_texture_rect_region(text, Rect2(124, 172, 255, 12), Rect2(0, 24, 255, 12), tint)
-	lit.queue_redraw()
+	for p in drawn_b:
+		lit.draw_texture_rect_region(text, _prim_rect(p), Rect2(int(p[5]), int(p[6]),
+			int(p[7]) - int(p[5]), int(p[8]) - int(p[6])), _tint(int(p[0])))
 
 
 # title_layer_c's two primitives: NEW is u 0..96 of the text page's row at v
@@ -431,7 +527,10 @@ func _draw_title() -> void:
 # With no saves the cursor stays on NEW and CONTINUE is the dim one.
 # @port engine -- title_layer_c's quads, drawn added (GetTPage's abr 1) on the node `lit`
 func _draw_entries() -> void:
-	if text == null or not state in [FADEIN, TITLE, CHOSEN, TIMED_OUT]:
+	if not state in [FADEIN, TITLE, CHOSEN, TIMED_OUT]:
+		return
+	_draw_added()
+	if text == null or not entries_drawn:
 		return
 	var c := []
 	for v in entries:

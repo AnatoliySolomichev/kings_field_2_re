@@ -102,6 +102,53 @@ def confirm(choice):
     return out
 
 
+# title_layer_a and title_layer_b: each a level and a hold flag in gp
+# (a: gp+4 and gp+8; b: gp+0xc and gp+0x10). The argument: 2 zeroes both and
+# draws nothing, the answer 0; 1 sets the hold and the level 0x60, then as
+# any other: not holding, the level 4 up, and at its peak (a 0x90, b 0x80)
+# the hold set; holding, 4 down while above 0x60, else the answer 1. Then the
+# primitives, the level as it stands after the step. [colour, x0, y0, x3, y3,
+# u0, v0, u3, v3, clut, semi] each, the colour before the fade; the page is
+# GetTPage's, a's art (1, 0, 0x280, 0), its logos (1, 1, 0x280, 0x100), b's
+# strips (0, 1, 0x380, 0).
+A_LEVEL, A_HOLD, B_LEVEL, B_HOLD = GP + 4, GP + 8, GP + 0xC, GP + 0x10
+LAYER_REST, A_PEAK, B_PEAK = 0x60, 0x90, 0x80
+ART_COLOUR = 0x40
+A_PRIMS = [[None, 0, 0, 0x280, 0xF0, 0, 0, 0xFF, 0xF0, 0x7800, 0],          # the art, at 0x40
+           [0, 0x40, 0x2C, 0x140, 0x85, 0, 0, 0xFF, 0x59, 0x7840, 1],         # KING'S
+           [0, 0x140, 0x2C, 0x240, 0x85, 0, 0x80, 0xFF, 0xD9, 0x7880, 1]]     # FIELD II
+B_PRIMS = [[0, 0x7C, 0x9A, 0x17B, 0xA6, 0, 0, 0xFF, 0x0C, 0x7D00, 1],
+           [0, 0x7C, 0xA8, 0x17B, 0xB4, 0, 0x18, 0xFF, 0x24, 0x7D00, 1],
+           [0, 0x17C, 0xA8, 0x20C, 0xB4, 0, 0x28, 0x90, 0x34, 0x7D00, 1]]
+
+
+def layer_ab(st, which, arg):
+    """title_layer_a (which "a") or _b on the state {level, hold}: ([prims,
+    each [colour before the fade, x0, y0, x3, y3, u0, v0, u3, v3, clut,
+    semi]], the answer)."""
+    if arg == 2:
+        st["level"], st["hold"] = 0, 0
+        return [], 0
+    if arg == 1:
+        st["hold"], st["level"] = 1, LAYER_REST
+    done = 0
+    if not st["hold"]:
+        st["level"] += STEP
+        if st["level"] >= (A_PEAK if which == "a" else B_PEAK):
+            st["hold"] = 1
+    elif st["level"] >= LAYER_REST + 1:
+        st["level"] -= STEP
+    else:
+        done = 1
+    lv = st["level"] & 0xFF
+    prims = []
+    for p in (A_PRIMS if which == "a" else B_PRIMS):
+        q = list(p)
+        q[0] = ART_COLOUR if p[0] is None else lv
+        prims.append(q)
+    return prims, done
+
+
 # --- against OPEN.EXE's own ---------------------------------------------------------
 
 def _cpu():
@@ -177,6 +224,86 @@ def layer_check(out=sys.stdout):
     return ok == len(runs)
 
 
+def ab_runs(n=200, steps=60, seed=0x7172):
+    """`n` runs of OPEN.EXE's own title_layer_a and title_layer_b, each
+    `steps` calls of one of them from a strewn level, hold and fade, the
+    arguments 0 mostly, as open_main gives them: [{which, start, args,
+    frames: [[prims drawn, each [r, g, b, x0, y0, x3, y3, u0, v0, u3, v3,
+    clut, semi]], answer, level, hold]}]. AddPrim is caught; SetPolyFT4,
+    GetTPage and SetSemiTrans run as they are."""
+    rng = random.Random(seed)
+    out = []
+    for i in range(n):
+        which = "a" if i % 2 == 0 else "b"
+        lvl, hold = (A_LEVEL, A_HOLD) if which == "a" else (B_LEVEL, B_HOLD)
+        cpu = _cpu()
+        start = {"level": rng.choice((0, 0, LAYER_REST, 0x8C, 0x90, 0x94, 0x7C, 0x80,
+                                      rng.randrange(0x100))),
+                 "hold": rng.choice((0, 0, 1)),
+                 "fade": rng.choice((0, 0, 0, rng.randrange(0x40), rng.randrange(256)))}
+        cpu.wr(lvl, 4, start["level"])
+        cpu.wr(hold, 4, start["hold"])
+        cpu.wr(FADE, 1, start["fade"])
+        cpu.wr(PRIM_PTR, 4, PRIM)
+        drawn = []
+
+        def caught(c, drawn=drawn):
+            a = c.r[5]
+            h = lambda o: c.rd(a + o, 2)
+            b = lambda o: c.rd(a + o, 1)
+            drawn.append([b(4), b(5), b(6), h(8), h(0xA), h(0x20), h(0x22), b(0xC), b(0xD),
+                          b(0x24), b(0x25), h(0xE), (b(7) >> 1) & 1, h(0x16)])
+            return 0
+        cpu.hooks[ADD_PRIM] = caught
+        # as open_main asks: now and then reset (2), a run of 0s -- the
+        # fade-in, up to the peak and down -- then 1s and anything
+        args = ([2] if rng.randrange(4) else []) + [0] * rng.randrange(20, 56)
+        args += [rng.choice((0, 0, 1, 1, 2, rng.randrange(256))) for _ in range(steps - len(args))]
+        frames = []
+        for arg in args:
+            drawn.clear()
+            ret = cpu.call(LAYER_A if which == "a" else LAYER_B, arg)
+            frames.append([[list(d) for d in drawn], ret & 0xFFFFFFFF,
+                           cpu.rd(lvl, 4), cpu.rd(hold, 4)])
+        out.append({"which": which, "start": start, "args": args, "frames": frames})
+    return out
+
+
+def ab_want(prims, fade):
+    """The model's primitives as ab_runs catches them: the colour after the
+    fade three times, the rest as they are (the page aside)."""
+    return [[faded(p[0], fade)] * 3 + p[1:] for p in prims]
+
+
+def ab_check(out=sys.stdout):
+    runs = ab_runs()
+    ok = calls = 0
+    first = None
+    for r in runs:
+        st = {"level": r["start"]["level"], "hold": r["start"]["hold"]}
+        fade = r["start"]["fade"]
+        good = True
+        for arg, (drawn, ret, level, hold) in zip(r["args"], r["frames"]):
+            calls += 1
+            prims, done = layer_ab(st, r["which"], arg)
+            got = [d[:13] for d in drawn]
+            if (ab_want(prims, fade), done, st["level"] & 0xFFFFFFFF, st["hold"]) != \
+                    (got, ret, level, hold):
+                good = False
+                if first is None:
+                    first = (f"layer {r['which']} from {r['start']} arg {arg}: the game drew "
+                             f"{got}, answered {ret}, left {level:#x} {hold}; the model "
+                             f"{ab_want(prims, fade)} {done} {st['level']:#x} {st['hold']}")
+                break
+        ok += good
+    print(f"  title_layer_a and title_layer_b, OPEN.EXE's own: {ok} of {len(runs)} runs of 60 "
+          f"calls ({calls} calls) -- every primitive's colour after the fade, place, UVs, "
+          f"CLUT and semi-transparency, the answer, the level and the hold", file=out)
+    if first:
+        print(f"    first difference: {first}", file=out)
+    return ok == len(runs)
+
+
 def confirm_runs():
     """OPEN.EXE's own title_confirm_fade for each choice: the frames, the
     layers' arguments, the fade each saw, the volumes and the pause."""
@@ -227,14 +354,15 @@ def confirm_check(out=sys.stdout):
 def check(out=sys.stdout):
     a = layer_check(out)
     b = confirm_check(out)
-    return a and b
+    c = ab_check(out)
+    return a and b and c
 
 
 def export(out_dir):
     """title.json: OPEN.EXE's own runs, for the self-test to hold
     godot/opening.gd to."""
     doc = {"_note": "tools/title.py: OPEN.EXE's own title_layer_c and title_confirm_fade",
-           "layer_runs": layer_runs(60), "confirm": confirm_runs()}
+           "layer_runs": layer_runs(60), "confirm": confirm_runs(), "ab_runs": ab_runs(40)}
     path = os.path.join(out_dir, "title.json")
     with open(path, "w") as fh:
         json.dump(doc, fh, separators=(",", ":"))

@@ -1151,12 +1151,12 @@ each one is also in its function's marker, as `partial` and what differs:
   and then puts a new game where the world's node stands rather than at
   (`0x1f000`, `-0x3c00`, `0x4000`) -- the death's respawn has the game's
   place. `sub_8002b64c` itself is still `KFGame.new_options` plus this.
-* **The title's layers a and b are drawn by rectangle only.** Their colours
-  (the artwork at `0x40`, half the page's brightness) and the fade in and
-  out their argument runs (gp+4, gp+8: 0 fades in and answers 1 when done,
-  1 holds, 2 resets) are not read; the port draws them at full brightness,
-  less `title_confirm_fade`'s fade, and its fade-in is a guessed 60 frames
-  (BOOT.md, "The entries' pulse").
+* **The title's layers a and b -- in, 2026-12-14** (BOOT.md, "The layers a
+  and b"): their level and hold, the art at `0x40` opaque, the logos and
+  the three copyright strips added, the fade-in as `open_main` runs it;
+  held to `OPEN.EXE`'s own (`tools/title.py ab_check`). Godot clamps a
+  colour above `0x80` (the logos' peak at `0x90`), where the GPU would
+  brighten past the picture; the port's 2D has no HDR.
 * **The movie's skip is the port's own.** GAME.EXE's `str_play` has no pad
   test: of the 124 routines it reaches only `clear_movement_state` touches
   `buttons`, to mask it, none calls `PadRead`, and the MDEC callback it hands
