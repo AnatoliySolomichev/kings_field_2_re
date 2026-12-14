@@ -312,15 +312,15 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 78.8% (game
-                                                       80.1%, open 50.5%, end
+how much of the game the port has (portmap progress)   the logic 79.0% (game
+                                                       80.3%, open 50.5%, end
                                                        38.7%); the engine 72.0% of
                                                        11 693 instructions; all as
-                                                       first counted 67.5%
-the port against the game, function by function        1530 of 1530 placed: 756
-                                                       reproduce the game, 774 the
-                                                       port's own; 854 markers and
-                                                       1572 cited addresses, every
+                                                       first counted 67.6%
+the port against the game, function by function        1550 of 1550 placed: 768
+                                                       reproduce the game, 782 the
+                                                       port's own; 866 markers and
+                                                       1577 cited addresses, every
                                                        one resolving
 the object loader, against 13 snapshots                angles 4344/4352, scale and
                                                        position 4352/4352, opcode
@@ -566,7 +566,7 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   14862 of 14862 cases:
+the port against the game's own code, byte for byte   16062 of 16062 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard,
@@ -587,8 +587,10 @@ the port against the game's own code, byte for byte   14862 of 14862 cases:
                                                        opcodes 9, 0xe6 and 0x12
                                                        (0x16), and 0x31 and 0x59
                                                        (the grid too), 0xe7,
-                                                       0x57 and 0x11 (with
-                                                       object_use_state) on
+                                                       0x57, 0x11 (with
+                                                       object_use_state) and
+                                                       0x08, and object_mode
+                                                       whole, on
                                                        records changed to
                                                        them; the
                                                        light table;

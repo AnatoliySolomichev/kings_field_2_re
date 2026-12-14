@@ -1731,6 +1731,12 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 	if name == "object_interpreter 0xe7":
 		return _against_bytes_arm(c, inp, outmem, func(m: Dictionary) -> void:
 			KFTeleports.fade_arm(m, int(a[0])))
+	if name == "object_mode":
+		return _against_bytes_arm(c, inp, outmem, func(m: Dictionary) -> void:
+			KFObjects.mode(m, int(a[0]), int(a[1]), int(a[2])))
+	if name == "object_interpreter 0x08":
+		return _against_bytes_arm(c, inp, outmem, func(m: Dictionary) -> void:
+			KFObjects.slide(m, coll, int(a[0])))
 	if name == "object_interpreter 0x57":
 		return _against_bytes_arm(c, inp, outmem, func(m: Dictionary) -> void:
 			KFObjects.flash(m, int(a[0])))

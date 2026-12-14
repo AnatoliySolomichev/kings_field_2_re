@@ -1554,7 +1554,7 @@ func _mode(chest, mode: int, value: int) -> void:
 # +0x38 0xff, so it can be taken; 3 writes +0xe, the depth draw_model_plain
 # adds to its faces (`bias`), which a port drawing with a depth buffer only
 # keeps. A row the port made at run time has no tail: its angles stay.
-# @orig game:0x80044900 object_mode  status:partial -- modes 0 to 3 for class 0x40; not the other classes' state bytes (+0x3c for 0x09 and 0x15, +0x3e for 0x0d, 0x14 and 0x53); tools/seals.py's, which the seals' 7600 frames of the game's own hold, and the lid's arm through it (tools/against.py)
+# @orig game:0x80044900 object_mode  status:partial -- modes 0 to 3 for class 0x40, the angles from the tail as loaded rather than the record's +0x3a..+0x3c; not the other classes' state bytes (+0x3c for 0x09 and 0x15, +0x3e for 0x0d, 0x14 and 0x53); tools/seals.py's, which the seals' 7600 frames of the game's own hold, and the lid's arm through it (tools/against.py). objects.gd mode has the whole routine over the bytes
 static func thing_mode(r, mode: int, value: int) -> void:
 	match mode:
 		0:

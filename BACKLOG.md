@@ -917,10 +917,14 @@ it would open:
 * **class 0xea and 0x32 -- read and in the port** (FORMATS.md, "The plain with no
   end", "A clock of another's"): `tools/warps.py wrap_check`, 320 of 320 runs of
   the game's own arm and world_slide. Of `object_interpreter`'s arms, against
-  every object every level places, what the port has no copy of: 0x08,
-  which no level places. 0x57 (FORMATS.md, "Opcodes no level places") is in
+  every object every level places, what the port has no copy of: none
+  since 2026-12-14. 0x08 (FORMATS.md, "Opcodes no level places"), the last,
+  is `godot/objects.gd slide`, with `object_mode` whole over the bytes
+  (`mode`), held to the game's own; `loot.gd thing_mode`, which the chests
+  and the seals run, is still class 0x40 only and wants to become
+  `KFObjects.mode` on the rows' table, as `use_state` below. 0x57 is in
   since 2026-12-14 as `godot/objects.gd flash`, held to the game's own; the
-  port does not run it, as it does not 0x31 and 0x59. 0x11, Silviera's pedestal with Orladin's
+  port does not run it, nor 0x08, as it does not 0x31 and 0x59. 0x11, Silviera's pedestal with Orladin's
   vectors (FORMATS.md, "Chests, and picking things up"), is in since 2026-12-14 as
   `godot/pedestals.gd`, with `object_use_state` over the table, held to the
   game's own; `loot.gd use_state`, which the three placed pedestals run, is

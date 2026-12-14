@@ -4031,7 +4031,7 @@ Beside the emulator none of this runs: what a container holds is a node of
 its own, hidden (`tools/level3d.py loot_slots`), shown when the game shows
 it.
 
-### Opcodes no level places: 0x31, 0x59 and 0x57
+### Opcodes no level places: 0x31, 0x59, 0x57 and 0x08
 
 Read off `object_interpreter`'s arms and held to them on records changed to
 each (`tools/against.py`, 2026-12-13), though no level places either.
@@ -4060,6 +4060,32 @@ hides the thing (the scale 0). `+0xa` is what `render_walk` hands the draw
 with `+1`. In the port as `godot/objects.gd flash`, held to the game's own
 on records of level 0 changed to it (`tools/against.py`, 400 of 400, 72
 showing and 53 hiding; 2026-12-14).
+
+**`0x08`** (`0x80048a8c`) is a slab over a thing, which slides off it and
+tips once something sets its `+0x38` to `0xfe`, by its state at `+8`: 0,
+opened before (`+0x38` `0xfe`), puts it where it ends at once -- the tilt
+`+0x24` `0xd44`, moved `0xa0 / 2048` of `facing_vector(+0x26 + 0x800)`,
+the whole slide -- and goes to 3; else takes the thing under it (the slot
+at `+0x3a`, a halfword) away (`object_mode` 0) with its depth bias 0 (mode
+3), state 1. 1 waits for `0xfe`, then the count `+0x40` 16, state 2, the
+thing back with the slab's `+0` (mode 1) and the type row's sound
+(`+0xf`). 2 slides `0xa / 2048` of the vector a frame -- sixteen frames,
+the same `0xa0` -- and at the count's end makes the thing free to take
+(mode 2), state 3. 3 tips `+0x24` to `0xd44` by `0x32` a frame
+(`angle_approach`), then 4, which does nothing. In the port as
+`godot/objects.gd slide`, with `facing_vector` and `vec2_scale11`, held to
+the game's own on records of level 0 changed to it (`tools/against.py`, 600
+of 600, 46 sliding off). With it every arm of `object_interpreter` has a
+copy in the port.
+
+**`object_mode`** (`0x80044900`) tells the classes apart by the type row's
+`+0`, as its symbol's note says, and two things more than that note: mode 0
+on class `0x14` zeroes only `+0x3e`, leaving `+0`, and mode 1 skips
+`0x14` and `0x15`, which it cannot put back. A slot of `0xffff` does
+nothing. Whole over the bytes as `godot/objects.gd mode`, held to the
+game's own over every mode and class (600 of 600); `loot.gd thing_mode`,
+which the chests and the seals run, has class `0x40` only and reads the
+angles from the placement's tail as loaded.
 
 ### The fountains: classes 0x12 and 0x16
 

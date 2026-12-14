@@ -1579,7 +1579,7 @@ static func vec_scale(k: int, v: Array) -> Array:
 		s16((s16(int(v[2])) * s16(k)) >> 12)]
 
 
-# @orig game:0x80015f18 angle_approach  status:transcribed -- the copy tools/chests.py approach_angle is; loot.gd has another
+# @orig game:0x80015f18 angle_approach  status:transcribed -- the copy tools/chests.py approach_angle is; loot.gd has another. Held to the game's own toward 0xd44 by 0x32 only, under opcode 0x08's arm (objects.gd slide)
 static func angle_approach(a: int, b: int, step: int) -> int:
 	a &= 0xFFF
 	b &= 0xFFF

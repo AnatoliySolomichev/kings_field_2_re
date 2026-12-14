@@ -845,6 +845,68 @@ def make_flash(rng, cpu):
     return [k]
 
 
+OBJECT_TYPES = 0x8018FB3C
+MODE_CLASSES = (0x09, 0x0D, 0x14, 0x15, 0x40, 0x40, 0x53, 0x08, 0x13, 0x16, 0x41, 0x52, 0x54)
+
+
+def _strew_mode_target(rng, cpu, slot):
+    """The record object_mode will be asked of: its type's class one of
+    those it tells apart, their neighbours or anything, now and then gold
+    (type 0x95); its +0, +0x38..+0x3f (0xff among them), +0xe and place at
+    random."""
+    at = OBJECT + mipsrun.OBJECT_STRIDE * slot
+    t = 0x95 if rng.random() < 0.1 else rng.randrange(300)
+    put(cpu, at + 6, 2, t)
+    put(cpu, OBJECT_TYPES + 24 * t, 1, rng.choice(MODE_CLASSES + (rng.randrange(256),)))
+    put(cpu, at, 1, rng.randrange(256))
+    for i in range(0x38, 0x40):
+        put(cpu, at + i, 1, rng.choice((0, 0xFF, rng.randrange(256))))
+    put(cpu, at + 0xE, 2, rng.randrange(0x10000))
+    put(cpu, at + 0x18, 4, rng.randrange(1 << 32))
+    return at
+
+
+def make_object_mode(rng, cpu):
+    """object_mode(slot, mode, value) over level 0's table: the slot any,
+    now and then 0xffff (none); the mode 0 to 3, or 4 or anything; the value
+    at random; the record strewn as _strew_mode_target says."""
+    if rng.random() < 0.05:
+        return [0xFFFF, rng.randrange(4), rng.randrange(1 << 16)]
+    k = rng.randrange(396)
+    _strew_mode_target(rng, cpu, k)
+    return [k, rng.choice((0, 0, 1, 1, 2, 2, 3, 4, rng.randrange(1 << 16))), rng.randrange(1 << 16)]
+
+
+def _mode_record(args):
+    """object_mode's context: the record its slot names, all of it."""
+    return [] if args[0] == 0xFFFF else _record(args)
+
+
+def make_slide(rng, cpu):
+    """Opcode 0x08, which no level places, on a record of level 0 changed to
+    it: its state 0 to 5 or anything, +0x38 0xfe or not, the count +0x40
+    about 1, the tilt +0x24 about 0xd44, the yaw and place at random; the
+    thing it names (+0x3a) any other record, strewn for object_mode, or
+    0xffff."""
+    k, at = _changed_to(rng, cpu, 0x08)
+    put(cpu, at + 8, 2, rng.choice((0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 5, rng.randrange(0x10000))))
+    put(cpu, at + 0x38, 1, rng.choice((0xFE, 0xFE, 0, 0xFF, rng.randrange(256))))
+    put(cpu, at + 0x40, 2, rng.choice((0, 1, 1, 2, 0x10, rng.randrange(0x10000))))
+    put(cpu, at + 0x24, 2, rng.choice((0, 0xD44, 0xD12, 0xD13, 0xD43, 0xD45, 0xD76, 0xD77,
+                                       0x1D44, rng.randrange(0x10000))))
+    put(cpu, at + 0x26, 2, rng.choice((0, 0x400, 0x800, rng.randrange(0x10000))))
+    for i in (0x14, 0x1C):
+        put(cpu, at + i, 4, rng.randrange(1 << 32))
+    if rng.random() < 0.1:
+        put(cpu, at + 0x3A, 2, 0xFFFF)
+        cpu.more_context = []
+    else:
+        j = rng.choice([x for x in range(396) if x != k])
+        put(cpu, at + 0x3A, 2, j)
+        cpu.more_context = [(_strew_mode_target(rng, cpu, j), mipsrun.OBJECT_STRIDE)]
+    return [k]
+
+
 PEDESTAL_KEYS = 380              # 0x80197f4c: a pedestal's key is in slot 380 + its +0x39
 
 
@@ -1772,6 +1834,11 @@ SPECS = {s.name: s for s in (
                               PLACE_PLAYER: ("place", 0), RES_WAIT: ("res_wait", 0),
                               SCREEN_FADE: ("screen_fade", 4)},
          arm=True, ram=lambda: level_ram(7), context=_record, per=300),
+    Spec("object_mode", 0x80044900, "static", "objects.gd mode", make_object_mode,
+         ram=lambda: level_ram(0), context=_mode_record, per=600),
+    Spec("object_interpreter 0x08", 0x80048A8C, "static", "objects.gd slide", make_slide,
+         {OBJECT_SOUND: ("object_sound", 2)},
+         arm=True, ram=lambda: level_ram(0), context=_record, per=600),
     Spec("object_interpreter 0x57", 0x80049574, "static", "objects.gd flash", make_flash,
          {STAMP_RECT: ("stamp", _stamp_args), OBJECT_SOUND: ("object_sound", 2)},
          arm=True, ram=lambda: level_ram(0), context=_record, per=400),
