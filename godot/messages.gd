@@ -81,7 +81,7 @@ static func digits(value: int, n := 4) -> Array:
 	out.fill(BLANK)
 	var i := n - 1
 	while i >= 0:
-		out[i] = value % 10
+		out[i] = (value % 10) & 0xFF        # towards 0, as the CPU divides
 		value /= 10
 		if value == 0:
 			break

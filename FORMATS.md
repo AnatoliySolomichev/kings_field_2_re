@@ -5655,6 +5655,20 @@ carried from one to the next. **Against the game's own `ui_panel`**, run by
 `tools/mipsrun.py` over menu1's RAM with random lists laid in: **80 of 80
 frames** primitive for primitive (`tools/ui.py panel_check`).
 
+**`ui_panel` in every mode** (2026-12-14). The count "x N" at x + `0xe9`
+is drawn in every mode but 2, 3, 4, 8, 9 and `0x10` -- so in 0, 1, 5, 6, 7,
+the shops' and `0x11` on; the shops' price (six digits, the G) in `0xa`,
+`0xb`, `0xd`, `0xe` and `0xf`, not `0xc`; the quantity in 7 and (with the
+gold) `0xa`, `0xb`, `0xe`, the gold alone in `0xd`; the legend's two
+buttons in 3, 8, 9 and `0xc`. Two things besides: **the names step by the
+label's length** (`+0x23`), not by 24 -- every list the game makes has it at
+`0x18`, so they agree; and **`number_digits` divides towards 0 and stores
+the remainder as a byte**, so a value of -1 leaves one `0xff`, which ends
+the string: a price of -1 draws as nothing, where the first models drew
+nines. Held to the game's own over menu1 in every mode from 0 to `0x12`,
+with and without `0x8000`, on random lists with the quantity and the gold
+laid in: **380 of 380 frames** (`tools/ui.py panel_modes_check`).
+
 **USE MAGIC** (`menu_use_magic`, `0x8001c48c`), the main page's second line,
 lists with `sub_8001c6c0` the spells **`0x17` to `0x1e`** whose record's
 `+0` is 1 -- the healing and protecting ones, which magic A never takes --

@@ -1553,6 +1553,10 @@ prompt's `0x8000`: 80 of 80 frames alike; and the USE MAGIC screen's
 `menu_use_magic` up to `list_place` to build the list itself
 (`game_use_magic_list`, which stops it with a hook on its next call): 40 of
 40 lists alike; and the storage's in mode 7, with the quantity, 40 of 40.
+`panel_modes_check` runs it in every mode from 0 to `0x12` over lists
+`any_panel_list` makes -- the MAGIC list's glyphs, the rest at random, mode
+3's second column laid at `+0x28` -- with the quantity and the gold laid
+in: 380 of 380; the export hands the port 38 of them.
 **The menus' sounds**: `mipsrun.menu_cpu` stands in for `ui_sound` and
 logs its every call in `mipsrun.HEARD` (and `game_sound` OPTION 1's
 `sound_play` and the music's volume), the models say theirs in `ui.HEARD`,

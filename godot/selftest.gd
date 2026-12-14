@@ -4840,6 +4840,17 @@ func _menus() -> bool:
 				KFMenu.ratings_page(o, lk, case["offense"], case["defense"])
 			"page":
 				KFMenu.menu_page(o, lk, int(case["page"]), int(case["n"]), int(case["sel"]))
+			"panel":
+				# any list in any mode 0..0x12 (tools/ui.py any_panel_list)
+				var pl: Dictionary = case["list"]
+				var sl := {}
+				for key in pl:
+					var v = pl[key]
+					if v is Array:
+						sl[key] = (v as Array).map(func(x): return (x as Array).map(func(y): return int(y)) if x is Array else int(x))
+					else:
+						sl[key] = int(v)
+				KFMenu.panel(o, lk, sl, int(case["mode"]))
 			"magic_list", "button_list":
 				var table := (case["table"] as String).hex_decode()
 				var sl := {}

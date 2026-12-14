@@ -312,11 +312,11 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 81.1% (game
-                                                       82.5%, open 50.5%, end
+how much of the game the port has (portmap progress)   the logic 81.4% (game
+                                                       82.8%, open 50.5%, end
                                                        38.7%); the engine 72.0% of
                                                        11 693 instructions; all as
-                                                       first counted 69.4%
+                                                       first counted 69.7%
 the port against the game, function by function        1556 of 1556 placed: 773
                                                        reproduce the game, 783 the
                                                        port's own; 871 markers and
@@ -363,8 +363,9 @@ the menus, against their snapshots' frames             16 of 16 frames primitive
                                                        screen, its list and prompt
 the MAGIC, BUTTON, USE MAGIC and storage lists,       160 of 160 frames; USE
 against the game's own ui_panel (modes 4, 0x10, 2      MAGIC's list as the game's
-and 7) over menu1                                      own menu_use_magic builds
-                                                       it, 40 of 40
+and 7) over menu1; ui_panel in every mode              own menu_use_magic builds
+0..0x12 (tools/ui.py panel_modes_check)                it, 40 of 40; every mode
+                                                       380 of 380 frames
 the storage, against the game's own menu_store and    200 of 200 runs of scripted
 menu_take_out run whole over menu1                     pad words, every ui_sound in
                                                        order (the shops, BUTTON
@@ -748,7 +749,7 @@ levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020
 fences 600 of 600 · animation 540 of 540
-equipment 16 of 16 · menus 88 of 88, 256 of 256 storage, shop, inn,
+equipment 16 of 16 · menus 126 of 126 (ui_panel in every mode among them), 256 of 256 storage, shop, inn,
 BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel colours, 28 of 28 control schemes as the game's
 own apply_control_scheme
 directions 400 of 400

@@ -154,7 +154,8 @@ def draw_number(f, look, style, x, y, chars):
 def number_digits(value, n, fill, mode):
     """number_digits (0x800277c0): value as n digits right-aligned, the rest
     0xa (fill 0) or 0, with mode 1's 'x' in front, mode 2's 0xd behind and
-    the prefixes of modes 3 to 5."""
+    the prefixes of modes 3 to 5. A negative value's digits are its
+    remainders towards 0 as bytes: -1 is one 0xff, which ends the string."""
     ln = n + {1: 1, 2: 1, 3: 2, 5: 2, 4: 3}.get(mode, 0)
     out = [0xA if fill == 0 else 0] * ln + [0xFF]
     last = ln - 1
@@ -169,10 +170,13 @@ def number_digits(value, n, fill, mode):
         out[0], out[1], out[2] = 0xC, 0x12, 0x10
     elif mode == 5:
         out[0], out[1] = 0xE, 0x11
+    # the division is the CPU's, towards 0, and the digit a byte: -1 leaves
+    # 0xff, which ends the string there
     i = last
     while i >= 0:
-        out[i] = value % 10
-        value //= 10
+        q = value // 10 if value >= 0 else -((-value) // 10)
+        out[i] = (value - 10 * q) & 0xFF
+        value = q
         if value == 0:
             break
         i -= 1
@@ -1008,11 +1012,16 @@ def _lay_list(ram, s, at=0x801F0000):
     counts = names + 24 * len(s["names"]) + 8
     costs = counts + len(s["counts"]) + 8
     costs += (-costs) & 3
-    struct.pack_into("<IIII", rec, 0x24, 0x80000000 | names, 0, 0x80000000 | counts,
-                     0x80000000 | costs)
+    names2 = 0
+    if "names2" in s:                    # mode 3's second column, 24 bytes a row, after the costs
+        names2 = costs + 4 * len(s["costs"]) + 8
+    struct.pack_into("<IIII", rec, 0x24, 0x80000000 | names, (0x80000000 | names2) if names2 else 0,
+                     0x80000000 | counts, 0x80000000 | costs)
     ram[o:o + len(rec)] = rec
     for i, n in enumerate(s["names"]):
         ram[names + 24 * i:names + 24 * i + 24] = bytes(n[:24]) + bytes(24 - len(n[:24]))
+    for i, n in enumerate(s.get("names2", [])):
+        ram[names2 + 24 * i:names2 + 24 * i + 24] = bytes(n[:24]) + bytes(24 - len(n[:24]))
     ram[counts:counts + len(s["counts"])] = bytes(s["counts"])
     for i, c in enumerate(s["costs"]):
         struct.pack_into("<i", ram, costs + 4 * i, c)
@@ -1167,6 +1176,88 @@ def panel_check(out=sys.stdout, n=40):
     if first_built:
         print("  first difference: " + first_built, file=out)
     return ok == runs and built_ok == n
+
+
+# The modes ui_panel tells apart, and some it does not: every one from 0 to
+# 0x12, for the check over all of them
+PANEL_MODES = tuple(range(0x13))
+
+
+def any_panel_list(e, rng):
+    """A list for ui_panel in any mode: the MAGIC list's title and names
+    (glyphs the label table has), a second name column (mode 3's) of the
+    same names turned round, and the rest at random -- the count 0 to 12,
+    rows 1 to 8, the first row and the bar's, the counts (0xff among them), the costs (-1 and large ones among them), the
+    quantity and the gold. The label's length stays 0x18, as every list's."""
+    import spells as _spells
+    table = bytearray(b"".join(_spells.rows()))
+    for k in range(0x17):
+        table[24 * k] = 1 if rng.randrange(2) else 0
+    s = magic_list(e, table, {"spell_a": 0xFF})
+    names = s["names"]
+    count = rng.randrange(0, 13)
+    s["names"] = [names[rng.randrange(len(names))] for _ in range(max(count, 1))]
+    # the label's length is 0x18 in every list the game makes: ui_panel steps
+    # the names by it (+0x23), not by 24, so any other would read them askew
+    s["length"] = 0x18
+    s["names2"] = [list(n) for n in reversed(s["names"])]
+    s["count"] = count
+    s["rows"] = rng.randrange(1, 9)
+    s["first"] = rng.randrange(max(count - s["rows"], 0) + 1) if count else 0
+    s["sel_row"] = rng.choice((rng.randrange(s["rows"]), s["rows"], 0xFF))
+    s["sel"] = (s["first"] + (s["sel_row"] if s["sel_row"] < s["rows"] else 0)) & 0xFF
+    s["counts"] = [rng.choice((0xFF, 0, 1, 99, rng.randrange(256))) for _ in s["names"]]
+    s["costs"] = [rng.choice((-1, 0, 5, 999, 123456, rng.randrange(10 ** 7))) for _ in s["names"]]
+    s["qty"] = rng.choice((1, 2, 99, rng.randrange(1, 100)))
+    s["gold"] = rng.choice((0, 50, 99999, rng.randrange(10 ** 7)))
+    if rng.randrange(4) == 0:            # no title: the game asks +0 (tx), the model the glyphs
+        s["title"] = []
+        s["tx"] = s["ty"] = 0
+    return s
+
+
+def panel_modes_check(out=sys.stdout, n=380):
+    """ui_panel in every mode from 0 to 0x12, now and then with 0x8000,
+    over lists any_panel_list makes -- the quantity at gp+0x48 and the gold
+    at 0x801b2534 laid in -- against the game's own run by tools/mipsrun.py
+    over menu1: the 2D primitives alike."""
+    import random
+    import mipsrun
+    path = os.path.join(ROOT, "out", "snap", "menu1.ram")
+    if not os.path.exists(path):
+        print("  no menu1 snapshot to run ui_panel over", file=out)
+        return True
+    e = exe()
+    base = bytearray(open(path, "rb").read())
+    rng = random.Random(0x9A4E1)
+    ok = 0
+    first = None
+    for i in range(n):
+        s = any_panel_list(e, rng)
+        mode = PANEL_MODES[i % len(PANEL_MODES)] | (0x8000 if rng.randrange(3) == 0 else 0)
+        pulse = rng.randrange(0x60)
+        ram = bytearray(base)
+        at = _lay_list(ram, s)
+        struct.pack_into("<I", ram, (GP + 0x48) & 0x1FFFFF, s["qty"])
+        struct.pack_into("<I", ram, 0x1B2534, s["gold"])
+        prims, _cpu = mipsrun.frame(ram, [(0x80025468, at, mode)], pulse)
+        look = Look(ram)
+        look.pulse = pulse
+        f = Frame()
+        panel(f, look, e, s, mode)
+        got = mipsrun.two_d(prims)
+        want = [(d, p) for d, p in f.order()]
+        if got == want:
+            ok += 1
+        elif first is None:
+            k = next((j for j, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
+            first = (f"mode {mode:#x}: {len(got)} primitives, the model {len(want)}; at {k}: "
+                     f"game {got[k] if k < len(got) else None} model {want[k] if k < len(want) else None}")
+    print(f"  ui_panel in every mode 0..0x12, the 0x8000 flag among them, as the game's own draws "
+          f"it over menu1: {ok} of {n} frames primitive for primitive", file=out)
+    if first:
+        print("  first difference: " + first, file=out)
+    return ok == n
 
 
 class _Out(Exception):
@@ -3226,6 +3317,22 @@ def export_cases(e):
                           "inventory": {str(k): v for k, v in enumerate(binv) if v},
                           "prompt": prompt, "sel": bs["sel"], "pulse": 0x2C,
                           "prims": [[d, p] for d, p in list_screen(e, look, bs, 0x10, prompt)]})
+    # ui_panel in every mode 0..0x12, two lists a mode, as panel_modes_check
+    # makes them (which the game's own ui_panel holds, 380 of 380)
+    import random as _random
+    prng = _random.Random(0x9A4E2)
+    for i in range(2 * len(PANEL_MODES)):
+        ps = any_panel_list(e, prng)
+        pmode = PANEL_MODES[i % len(PANEL_MODES)] | (0x8000 if prng.randrange(3) == 0 else 0)
+        look.pulse = prng.randrange(0x60)
+        pf = Frame()
+        panel(pf, look, e, ps, pmode)
+        cases.append({"screen": "panel", "mode": pmode, "pulse": look.pulse,
+                      "sel": ps["sel"],
+                      "list": {k: ps[k] for k in ("title", "tx", "ty", "x", "y", "count", "rows",
+                                                  "first", "sel", "sel_row", "length", "names",
+                                                  "names2", "counts", "costs", "qty", "gold")},
+                      "prims": [[d, p] for d, p in pf.order()]})
     # the USE MAGIC screen's list, mode 2 (both of which the game's own
     # menu_use_magic and ui_panel hold, panel_check), at a few cursors
     for cursor, prompt in ((0, None), (2, None), (5, 0), (0xC8, 1)):
@@ -3698,6 +3805,7 @@ def check_menus(out=sys.stdout, verbose=False, names=("menu1", "equip1", "equip2
 def check(out=sys.stdout, verbose=False):
     menus = check_menus(out, verbose)
     menus = panel_check(out) and menus
+    menus = panel_modes_check(out) and menus
     menus = storage_check(out) and menus
     menus = options_check(out) and menus
     menus = display_check(out) and menus

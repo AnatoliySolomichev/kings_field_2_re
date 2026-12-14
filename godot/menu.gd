@@ -238,7 +238,10 @@ static func draw_number(o: Dictionary, lk: Dictionary, style: Array, x: int, y: 
 		i += 1
 
 
-# @orig game:0x800277c0 number_digits  status:transcribed
+# number_digits: value as n digits right-aligned, the rest 0xa (fill 0) or
+# 0, the prefixes of modes 1 to 5; a negative value's digits its remainders
+# towards 0 as bytes, so -1 is one 0xff, the string's end.
+# @orig game:0x800277c0 number_digits  status:verified -- through the game's own ui_panel in every mode (tools/ui.py panel_modes_check), -1 and seven-digit values in six among them
 static func number_digits(value: int, n: int, fill: int, mode: int) -> Array:
 	var ln := n + int({1: 1, 2: 1, 3: 2, 5: 2, 4: 3}.get(mode, 0))
 	var out := []
@@ -264,7 +267,7 @@ static func number_digits(value: int, n: int, fill: int, mode: int) -> Array:
 			out[1] = 0x11
 	var i := last
 	while i >= 0:
-		out[i] = value % 10
+		out[i] = (value % 10) & 0xFF        # towards 0, as the CPU divides: -1 leaves 0xff, the string's end
 		value /= 10
 		if value == 0:
 			break
@@ -420,10 +423,12 @@ static func legend(o: Dictionary, lk: Dictionary, two: bool) -> void:
 
 # ui_panel (0x80025468): the title, the rows, the frame, the chosen row's bar
 # and the legend. Mode 3 puts a second name 0x54 to the right of each row's
-# (the equipment screen's), modes 1 and 5 the count "x N" at x + 0xe9; the
-# legend is two buttons for modes 3, 8, 9 and 12 and with flag 0x8000; modes
-# 2 and 4 the cost behind the MP sign, one arm (.L8) for both.
-# @orig game:0x80025468 ui_panel  status:partial -- modes 1, 2, 3, 4, 5, 7, 8, 9 and 0x10 and the 0x8000 flag; tools/ui.py, 116 of 116 primitives of inv1 and inv2, modes 4, 0x10, 2 and 7 160 of 160 frames of the game's own (panel_check), mode 8 40 of 40 (load_check); the number columns of modes 0xa..0xf not here
+# (the equipment screen's), every mode but 2, 3, 4, 8, 9 and 0x10 the count
+# "x N" at x + 0xe9; the legend is two buttons for modes 3, 8, 9 and 12 and
+# with flag 0x8000; modes 2 and 4 the cost behind the MP sign, one arm (.L8)
+# for both; the shops' 0xa, 0xb, 0xd, 0xe and 0xf the price. The names step
+# by the label's length (+0x23), which every list has at 0x18.
+# @orig game:0x80025468 ui_panel  status:verified -- every mode from 0 to 0x12 with and without 0x8000, any list (the label's length 0x18, as every list's): tools/ui.py panel_modes_check, 380 of 380 frames of the game's own over menu1, primitive for primitive; and the screens' own, 116 of 116 primitives of inv1 and inv2, panel_check 160 of 160, load_check, shop_check; the self-test this to it
 static func panel(o: Dictionary, lk: Dictionary, s: Dictionary, mode: int) -> void:
 	var style: Array = rec(LABEL_STYLE)
 	var m := mode & 0xFFF
