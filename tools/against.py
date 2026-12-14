@@ -817,6 +817,34 @@ def make_fade_teleport(rng, cpu):
     return [k]
 
 
+STAMP_RECT = 0x800445B8
+
+
+def _stamp_args(c):
+    """stamp_rect's nine: the layer, the template's cell, where it is laid,
+    its size, the angle (a halfword sign-extended) and the mask -- four in
+    the registers, five on the stack."""
+    sp = c.r[29]
+    return [c.r[4 + i] & 0xFFFFFFFF for i in range(4)] + [c.rd(sp + 0x10 + 4 * i, 4)
+                                                          for i in range(5)]
+
+
+def make_flash(rng, cpu):
+    """Opcode 0x57, which no level places, on a record of level 0 changed to
+    it: its state 0 to 4 (the three it has and two it has not), +0xa about
+    the ends of its two ramps and its wrap, +0, the template's and the
+    place's bytes (+0x39..+0x3e) and the yaw at random."""
+    k, at = _changed_to(rng, cpu, 0x57)
+    put(cpu, at + 8, 2, rng.choice((0, 1, 1, 2, 2, 2, 3, 3, 3, 4, rng.randrange(0x10000))))
+    put(cpu, at + 0xA, 2, rng.choice((0, 0x6FF, 0x700, 0x701, 0x7FF, 0xFBE, 0xFBF, 0xFC0, 0xFFE,
+                                      0xFFF, 0xFF00, 0xFFC0, rng.randrange(0x10000))))
+    put(cpu, at, 1, rng.choice((0, 1, rng.randrange(256))))
+    for i in range(0x39, 0x3F):
+        put(cpu, at + i, 1, rng.randrange(256))
+    put(cpu, at + 0x26, 2, rng.choice((0, 0x400, 0x800, 0xC00, rng.randrange(0x10000))))
+    return [k]
+
+
 PEDESTAL_KEYS = 380              # 0x80197f4c: a pedestal's key is in slot 380 + its +0x39
 
 
@@ -1744,6 +1772,9 @@ SPECS = {s.name: s for s in (
                               PLACE_PLAYER: ("place", 0), RES_WAIT: ("res_wait", 0),
                               SCREEN_FADE: ("screen_fade", 4)},
          arm=True, ram=lambda: level_ram(7), context=_record, per=300),
+    Spec("object_interpreter 0x57", 0x80049574, "static", "objects.gd flash", make_flash,
+         {STAMP_RECT: ("stamp", _stamp_args), OBJECT_SOUND: ("object_sound", 2)},
+         arm=True, ram=lambda: level_ram(0), context=_record, per=400),
     Spec("object_interpreter 0x11", 0x8004AE34, "static", "pedestals.gd arm", make_pedestal,
          {OBJECT_SOUND: ("object_sound", 2)},
          arm=True, ram=lambda: level_ram(4), context=_record, per=400),

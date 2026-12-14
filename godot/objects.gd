@@ -21,7 +21,8 @@ extends Node
 #
 #   0x00-0x05, 0x1b     write player_pos and player_speed -- doors that shove
 #   0x06-0x08, 0x17,    write the position *and* the facing, and call
-#   0x57, 0xe7, 0xe8    place_player_on_terrain -- teleports
+#   0xe7, 0xe8          place_player_on_terrain -- teleports (0x57 was read
+#                       here too; its arm stamps cells and does neither)
 #   0xeb                calls level_load -- the stairs between levels
 #   0x51, 0x52, 0x55    call object_set_present -- things that come and go
 #   0x60-0x62           call collide_surface -- things that follow the floor
@@ -39,8 +40,8 @@ extends Node
 # triggers and scenes in theirs, each held to the game's own arm (PORT.md
 # lists them under object_interpreter) -- and the small ones here: opcode 9,
 # the depth bias of 0xe6 and the fountains' clock of 0x12 and 0x16, which
-# loot.gd's frame runs, and 0x31 and 0x59, which no level places (0x11, a
-# pedestal no level places, is pedestals.gd's). `tick` below only tallies; the port has no single
+# loot.gd's frame runs, and 0x31, 0x59 and 0x57, which no level places (0x11,
+# a pedestal no level places, is pedestals.gd's). `tick` below only tallies; the port has no single
 # walk in the game's slot order yet. `tools/objops.py 0x1f` prints an arm.
 #
 # The class bytes come off the disc, for every level: object_type_table is
@@ -115,7 +116,7 @@ static func player_in_rect(px: int, pz: int, cx: int, cz: int,
 # One frame of the interpreter over whatever the port has placed. It finds each
 # object's opcode and its group and returns the tally; it runs no handler,
 # because no handler has been checked against the game.
-# @orig game:0x80047010 object_interpreter  status:partial -- the walk and the dispatch only, as a tally; the arms are each in their module, not run in the game's slot order, and 0x08 and 0x57, which no level places, have none
+# @orig game:0x80047010 object_interpreter  status:partial -- the walk and the dispatch only, as a tally; the arms are each in their module, not run in the game's slot order, and 0x08, which no level places, has none
 func tick(objects: Array) -> Dictionary:
 	var seen := {}
 	var n := 0
@@ -235,6 +236,49 @@ static func vanish(k: int) -> void:
 				KFObjTable.put(k, 8, 2, 0)
 				_shape(k, 0x75)
 				KFObjTable.put(k, 0, 1, 0)
+
+
+# Opcode 0x57, a thing that shows for a moment and blocks while it does, by
+# its state (+8), over KFLevelIn's bytes `m`: 1 lays the cells of the
+# template at +0x3b (stamp_rect, the call into m["calls"]), shows it (the
+# scale +0x2c..+0x30 0x1000), plays its type row's sound (+0xf) and goes to
+# 2; 2 takes +0xa up by 0x100 a frame and at 0x800 goes to 3; 3 takes it up
+# by 0x40 and at 0xfff clears it and the state, lays the template beside the
+# first (+0x3b + +0x3d) and hides it (the scale 0). The template is laid at
+# +0x39, +0x3a, its size +0x3d by +0x3e, turned by the yaw +0x26, the cells'
+# layer +0. Any other state, nothing. No level places one.
+# @orig game:0x80049574 object_interpreter+0x2564  status:verified -- opcode 0x57's arm, its three states and those it has not, the game's own over records changed to it, the calls in order and every byte written (tools/against.py)
+static func flash(m: Dictionary, k: int) -> void:
+	var r := KFLevelIn.O(k)
+	match KFLevelIn.rd(m, r + 8, 2):
+		1:
+			_stamp(m, r, KFLevelIn.rd(m, r + 0x3B))
+			KFLevelIn.wr(m, r + 8, 2, 2)
+			for off in [0x30, 0x2E, 0x2C]:
+				KFLevelIn.wr(m, r + off, 0x1000, 2)
+			var row := KFObjTable.TYPES_BASE + 24 * KFLevelIn.rd(m, r + 6, 2)
+			m["calls"].append(["object_sound", r, KFLevelIn.rd(m, row + 0xF)])
+		2:
+			var t := (KFLevelIn.rd(m, r + 0xA, 2) + 0x100) & 0xFFFF
+			KFLevelIn.wr(m, r + 0xA, t, 2)
+			if t >= 0x800:
+				KFLevelIn.wr(m, r + 8, 3, 2)
+		3:
+			var t := (KFLevelIn.rd(m, r + 0xA, 2) + 0x40) & 0xFFFF
+			KFLevelIn.wr(m, r + 0xA, t, 2)
+			if t >= 0xFFF:
+				KFLevelIn.wr(m, r + 0xA, 0, 2)
+				KFLevelIn.wr(m, r + 8, 0, 2)
+				_stamp(m, r, KFLevelIn.rd(m, r + 0x3B) + KFLevelIn.rd(m, r + 0x3D))
+				for off in [0x30, 0x2E, 0x2C]:
+					KFLevelIn.wr(m, r + off, 0, 2)
+
+
+# @port helper -- 0x57's stamp_rect: the template at `sx` (+0x3c down), laid at +0x39, +0x3a, +0x3d by +0x3e, the yaw +0x26, the layer +0, mask 0x2d
+static func _stamp(m: Dictionary, r: int, sx: int) -> void:
+	m["calls"].append(["stamp", KFLevelIn.rd(m, r), sx & 0xFFFFFFFF, KFLevelIn.rd(m, r + 0x3C),
+		KFLevelIn.rd(m, r + 0x39), KFLevelIn.rd(m, r + 0x3A), KFLevelIn.rd(m, r + 0x3D),
+		KFLevelIn.rd(m, r + 0x3E), KFTicks.s16(KFLevelIn.rd(m, r + 0x26, 2)) & 0xFFFFFFFF, 0x2D])
 
 
 # @port helper -- 0x59's wait: +0x40 one down, stored; true when it was 0

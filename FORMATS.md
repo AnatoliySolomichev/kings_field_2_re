@@ -4031,7 +4031,7 @@ Beside the emulator none of this runs: what a container holds is a node of
 its own, hidden (`tools/level3d.py loot_slots`), shown when the game shows
 it.
 
-### Two opcodes no level places: 0x31 and 0x59
+### Opcodes no level places: 0x31, 0x59 and 0x57
 
 Read off `object_interpreter`'s arms and held to them on records changed to
 each (`tools/against.py`, 2026-12-13), though no level places either.
@@ -4045,6 +4045,21 @@ into `+0x40`; 2 counts `+0x40` down and at its end sets the collision shape
 and `+0` to 0, and the state to 0. What shapes `0x74` and `0x75` are to
 the collision -- the lists of operations the shape byte names -- is not
 read yet.
+
+**`0x57`** (`0x80049574`) is a thing that shows for a moment and blocks the
+way while it does -- some level's type rows have the class, no placement
+uses it. By its state at `+8`: 1 lays the cells of the template at `+0x3b`
+(`+0x3c` down) over the place `+0x39`, `+0x3a`, `+0x3d` by `+0x3e` cells,
+turned by the yaw `+0x26`, on the layer `+0` (`stamp_rect`, mask `0x2d`),
+shows the thing (the scale triple `+0x2c..+0x30` `0x1000`, "The scale
+triple is a switch"), plays its type row's sound (`+0xf`) and goes to 2;
+2 takes `+0xa` up by `0x100` a frame and at `0x800` goes to 3 -- eight
+frames; 3 takes it on by `0x40`, and at `0xfff` -- 32 frames more -- clears
+it and the state, lays the template beside the first (`+0x3b + +0x3d`) and
+hides the thing (the scale 0). `+0xa` is what `render_walk` hands the draw
+with `+1`. In the port as `godot/objects.gd flash`, held to the game's own
+on records of level 0 changed to it (`tools/against.py`, 400 of 400, 72
+showing and 53 hiding; 2026-12-14).
 
 ### The fountains: classes 0x12 and 0x16
 
