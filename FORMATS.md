@@ -3813,6 +3813,22 @@ and angles, and the gate's lock (`tools/chests.py pedestal_game_check`). The key
 executable hands to `level_hooks + 0x24` -- level 4's is `jr $ra`, so the key
 just stands there.
 
+**Opcode `0x11`, a pedestal of the same kind** (`0x8004ae34`), which no level
+places, is this arm with Orladin's vectors -- `(0, -100, 300)` to `(0, 0,
+64)`, at `0x8009c308` and `0x8009c310`, the same values as `0x8009c328`
+and `0x8009c330` -- and one mask: a key taken takes `+0x3a` off the gate,
+never `+0x3d`. What `object_use_state` does besides the table above, which
+the port's first copy (`loot.gd use_state`) leaves out: `init_object_record`
+whole on the key (its scale 0x1000, `+2`, `+5`, `+0xa`, `+0x10` and its
+angles cleared), a key of type `0x85` its `+0xe` (the faces' depth bias)
+`-0xdc`, one of `0x88` `0x64`, the pedestal's slot written as a halfword at
+the key's `+0x40`, and no sound while a level is changing. A fifth argument
+not 0 -- the key's `+1` 0 and its `+0xa` up by `0xcc` a frame to `0xfff` --
+none of the three callers gives. In the port as `godot/pedestals.gd`
+(`use_state` and `arm`, over the game's bytes), held to the game's own on
+records of level 4 changed to it: 400 of 400, every state and both key
+types, the calls and every byte written (`tools/against.py`, 2026-12-14).
+
 Being of class `0x40`, the key can be **taken back**: `object_give`'s `.L3`
 sees a key of type `0x86`, `0x8d` or `0x88` with opcode `0x70`, finds its
 pedestal at its `+0x40` and the object the pedestal serves, and refuses while

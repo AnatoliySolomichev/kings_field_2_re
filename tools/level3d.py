@@ -1938,7 +1938,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  "loot.gd", "messages.gd", "document.gd", "talk.gd", "info.gd", "menu.gd",
                  "crossing.gd", "card.gd", "levelstate.gd", "loadscreen.gd", "useitem.gd",
                  "levelin.gd", "triggers.gd", "ticks.gd", "lake.gd", "barrels.gd", "fountains.gd", "ending.gd", "deaths.gd", "scenes.gd",
-                 "teleports.gd", "levers.gd", "traps.gd", "warps.gd", "props.gd", "view.gd",
+                 "teleports.gd", "pedestals.gd", "levers.gd", "traps.gd", "warps.gd", "props.gd", "view.gd",
                  # the sound: until 2026-11-16 these four were left to whatever
                  # copy the project already had, and a new audio.gd never reached it
                  "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",

@@ -2881,7 +2881,7 @@ static func pedestal_step(p, key, gate, c: KFCollision) -> bool:
 # up and the key stands at the pedestal plus fixed_madd from `from` to `to`,
 # both turned by the pedestal's angles, count / 20 of the way. At 20 the
 # key's +0x38 is 0xff, free to take, the state 0x63, and the answer true.
-# @orig game:0x80046914 object_use_state  status:verified -- with the pedestals' arguments: 72 frames of the game's own code with Silviera's, and silv2's end; 3240 with Orladin's (tools/seals.py); its sound (0x12) as the key comes to rest (heard); not +0xe
+# @orig game:0x80046914 object_use_state  status:partial -- with the pedestals' arguments: 72 frames of the game's own code with Silviera's, and silv2's end; 3240 with Orladin's (tools/seals.py); its sound (0x12) as the key comes to rest (heard). Not in the record: the pedestal's slot at the key's +0x40 (kept beside it as `link`), init_object_record's scale, +0xa and +0x10, the keys 0x85's and 0x88's +0xe, the sound's level-change rule; pedestals.gd use_state has them all
 static func use_state(p, key, c: KFCollision,
 		from: Array = KEY_START, to: Array = KEY_END) -> bool:
 	if int(p["state"]) == 0:

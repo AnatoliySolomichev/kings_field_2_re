@@ -39,7 +39,8 @@ extends Node
 # triggers and scenes in theirs, each held to the game's own arm (PORT.md
 # lists them under object_interpreter) -- and the small ones here: opcode 9,
 # the depth bias of 0xe6 and the fountains' clock of 0x12 and 0x16, which
-# loot.gd's frame runs, and 0x31 and 0x59, which no level places. `tick` below only tallies; the port has no single
+# loot.gd's frame runs, and 0x31 and 0x59, which no level places (0x11, a
+# pedestal no level places, is pedestals.gd's). `tick` below only tallies; the port has no single
 # walk in the game's slot order yet. `tools/objops.py 0x1f` prints an arm.
 #
 # The class bytes come off the disc, for every level: object_type_table is
@@ -114,7 +115,7 @@ static func player_in_rect(px: int, pz: int, cx: int, cz: int,
 # One frame of the interpreter over whatever the port has placed. It finds each
 # object's opcode and its group and returns the tally; it runs no handler,
 # because no handler has been checked against the game.
-# @orig game:0x80047010 object_interpreter  status:partial -- the walk and the dispatch only, as a tally; the arms are each in their module, not run in the game's slot order, and 0x08, 0x11 and 0x57, which no level places, have none
+# @orig game:0x80047010 object_interpreter  status:partial -- the walk and the dispatch only, as a tally; the arms are each in their module, not run in the game's slot order, and 0x08 and 0x57, which no level places, have none
 func tick(objects: Array) -> Dictionary:
 	var seen := {}
 	var n := 0

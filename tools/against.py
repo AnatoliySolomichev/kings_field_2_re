@@ -817,6 +817,41 @@ def make_fade_teleport(rng, cpu):
     return [k]
 
 
+PEDESTAL_KEYS = 380              # 0x80197f4c: a pedestal's key is in slot 380 + its +0x39
+
+
+def make_pedestal(rng, cpu):
+    """Opcode 0x11, which no level places, on a record of level 4 changed to
+    it -- the pedestals' level, and its keys' slots: its state 0, 1, 0x63 or
+    anything, +0x38 0xff or a key's type, its key's slot (+0x39) one of the
+    sixteen, +0x3a's bits and +0x3b's gate at random, +0x40 about its ends,
+    its angles and place at random; the key's record its type 0xff, 0x85,
+    0x88 or another, its +0x38 0 or not; the gate's +0x38; a level changing
+    or not. The case carries the key's and the gate's records."""
+    k, at = _changed_to(rng, cpu, 0x11)
+    put(cpu, at + 8, 2, rng.choice((0, 0, 1, 1, 1, 0x63, rng.randrange(0x10000))))
+    put(cpu, at + 0x38, 1, rng.choice((0xFF, 0x86, 0x88, rng.randrange(256))))
+    ring = rng.randrange(16)
+    put(cpu, at + 0x39, 1, ring)
+    put(cpu, at + 0x3A, 1, rng.randrange(256))
+    gate = rng.randrange(396)
+    put(cpu, at + 0x3B, 1, gate)
+    put(cpu, at + 0x40, 1, rng.choice((0, 1, 18, 19, 20, 21, 0xFF, rng.randrange(256))))
+    for i in range(3):
+        put(cpu, at + 0x24 + 2 * i, 2, rng.choice((0, rng.randrange(0x10000))))
+        put(cpu, at + 0x14 + 4 * i, 4, rng.randrange(-0x40000, 0x40000))
+    key = OBJECT + mipsrun.OBJECT_STRIDE * (PEDESTAL_KEYS + ring)
+    for i in range(0, mipsrun.OBJECT_STRIDE, 4):
+        put(cpu, key + i, 4, rng.randrange(1 << 32))
+    put(cpu, key + 6, 2, rng.choice((0xFF, 0xFF, 0x85, 0x88, 0x86, 0x8D, rng.randrange(0x10000))))
+    put(cpu, key + 0x38, 1, rng.choice((0, 0, 1, rng.randrange(256))))
+    g = OBJECT + mipsrun.OBJECT_STRIDE * gate
+    put(cpu, g + 0x38, 1, rng.randrange(256))
+    put(cpu, LEVEL_BUSY, 2, rng.choice((0, 0, 0, 1)))
+    cpu.more_context = [(key, mipsrun.OBJECT_STRIDE), (g, mipsrun.OBJECT_STRIDE)]
+    return [k]
+
+
 # --- the light table -------------------------------------------------------
 
 LIGHT_SOURCE, TILE_LOOK, LIGHT_PENDING = 0x80081C8C, 0x801AEEFC, 0x801AEEF8
@@ -1709,6 +1744,9 @@ SPECS = {s.name: s for s in (
                               PLACE_PLAYER: ("place", 0), RES_WAIT: ("res_wait", 0),
                               SCREEN_FADE: ("screen_fade", 4)},
          arm=True, ram=lambda: level_ram(7), context=_record, per=300),
+    Spec("object_interpreter 0x11", 0x8004AE34, "static", "pedestals.gd arm", make_pedestal,
+         {OBJECT_SOUND: ("object_sound", 2)},
+         arm=True, ram=lambda: level_ram(4), context=_record, per=400),
     Spec("build_seq_index", 0x80060800, "static", "seq.gd build", make_seq_build, per=20),
     Spec("seq_lookup", 0x800608EC, "static", "seq.gd lookup", make_seq_lookup, per=40),
     Spec("sub_8001939c", 0x8001939C, "static", "heap.gd take", make_take, per=20, ret=True),

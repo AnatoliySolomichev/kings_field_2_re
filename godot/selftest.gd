@@ -1697,6 +1697,31 @@ const CARD_BUILDERS := {"sub_8001fe9c": "required", "sub_8001ff94": "vacant",
 	"sub_80020dec": "loading", "sub_80020e6c": "load_failed"}
 
 
+# An arm written over KFLevelIn's bytes, run by `arm(m)` on the case's
+# records (`around`) and its inputs as they were: into `outmem` what it left
+# that differs, or that the game wrote and it left the same; its calls held
+# to the game's, in order, through static_why.
+# @port check -- a bytes arm of object_interpreter against the game's own
+func _against_bytes_arm(c: Dictionary, inp: Dictionary, outmem: Dictionary, arm: Callable) -> int:
+	var m := {"mem": {}, "calls": []}
+	var was := _runs(c.get("around", []))
+	for x in inp:
+		was[int(x)] = int(inp[x])
+	m["mem"] = was.duplicate()
+	arm.call(m)
+	var out := _runs(c["out"])
+	for x in m["mem"]:
+		if not was.has(x) or int(m["mem"][x]) != int(was[x]) or (
+				out.has(x) and int(out[x]) == int(m["mem"][x])):
+			outmem[x] = int(m["mem"][x])
+	var want := []
+	for e in c["calls"]:
+		want.append((e as Array).map(func(v): return v if v is String else int(v)))
+	if str(m["calls"]) != str(want):
+		static_why = "the calls: the game %s, the port %s" % [str(want), str(m["calls"])]
+	return 0
+
+
 # How the port's static routine is called for a case: the registers and the
 # stack words, what they point at out of the case's bytes; what it writes
 # through them into `outmem`, its answer returned.
@@ -1704,26 +1729,11 @@ const CARD_BUILDERS := {"sub_8001fe9c": "required", "sub_8001ff94": "vacant",
 func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: Dictionary):
 	var a: Array = c["args"]
 	if name == "object_interpreter 0xe7":
-		# the arm over KFLevelIn's bytes, the case's record (`around`) and its
-		# inputs as they were: what it left that differs, or that the game
-		# wrote and it left the same
-		var m := {"mem": {}, "calls": []}
-		var was := _runs(c.get("around", []))
-		for x in inp:
-			was[int(x)] = int(inp[x])
-		m["mem"] = was.duplicate()
-		KFTeleports.fade_arm(m, int(a[0]))
-		var out := _runs(c["out"])
-		for x in m["mem"]:
-			if not was.has(x) or int(m["mem"][x]) != int(was[x]) or (
-					out.has(x) and int(out[x]) == int(m["mem"][x])):
-				outmem[x] = int(m["mem"][x])
-		var want := []
-		for e in c["calls"]:
-			want.append((e as Array).map(func(v): return v if v is String else int(v)))
-		if str(m["calls"]) != str(want):
-			static_why = "the calls: the game %s, the port %s" % [str(want), str(m["calls"])]
-		return 0
+		return _against_bytes_arm(c, inp, outmem, func(m: Dictionary) -> void:
+			KFTeleports.fade_arm(m, int(a[0])))
+	if name == "object_interpreter 0x11":
+		return _against_bytes_arm(c, inp, outmem, func(m: Dictionary) -> void:
+			KFPedestals.arm(m, coll, int(a[0])))
 	if CARD_BUILDERS.has(name):
 		if KFMenu.data.is_empty() and not KFMenu.load_data():
 			return null
