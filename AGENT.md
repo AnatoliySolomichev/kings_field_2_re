@@ -312,14 +312,14 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 80.0% (game
-                                                       81.3%, open 50.5%, end
+how much of the game the port has (portmap progress)   the logic 80.5% (game
+                                                       81.9%, open 50.5%, end
                                                        38.7%); the engine 72.0% of
                                                        11 693 instructions; all as
-                                                       first counted 68.5%
-the port against the game, function by function        1555 of 1555 placed: 772
+                                                       first counted 68.9%
+the port against the game, function by function        1556 of 1556 placed: 773
                                                        reproduce the game, 783 the
-                                                       port's own; 870 markers and
+                                                       port's own; 871 markers and
                                                        1587 cited addresses, every
                                                        one resolving
 the object loader, against 13 snapshots                angles 4344/4352, scale and
@@ -444,9 +444,10 @@ actor_attack_player and actor_take_hit                 frames, 15 struck, 11 dea
                                                        of 126 each (dark slayer's
                                                        also back at the player
                                                        and into the walls)
-what a creature's volley throws, against the game's   2772 of 2772 volleys, every
-own actor_animation_effects, and the kinds only        slot and creature; the
-creatures throw, end to end                            twenty creatures' kinds,
+what a creature's volley throws, against the game's   3687 of 3687 volleys, every
+own actor_animation_effects, and the kinds only        slot and creature, 915
+creatures throw, end to end                            along a limb; the
+                                                       twenty creatures' kinds,
                                                        the lob and the charge
                                                        among them, 63 of 63 each
 the fire ball, against the game's own effect_spawn    168 of 168 runs, 914 of
@@ -754,7 +755,7 @@ directions 400 of 400
 routines 15363 of 15363
 saves 107 of 107, the 5 on the cards read into the port and written again byte for byte, 40 of 40 strewn copies, and 15 of 15 files and card writes as save_write_slot writes them · level states 46 of 46 streams, 958 of 958 things made,
 42 of 42 states written, 46 of 46 tables read and written again
-effects 1494 of 1494 runs, 27656 of 27656 frames · aims 300 of 300 · volleys 264 of 264
+effects 1494 of 1494 runs, 27656 of 27656 frames · aims 300 of 300 · volleys 352 of 352, 88 along a limb
 the run 150129 of 150129 frames
 player_take_hit 300 of 300 · the status 40 of 40 runs, 6312 of 6312 frames
 casting 1200 of 1200 · what is worn 210 of 210 · props 9 of 9 heights, 40 of 40 runs · the attacking arms 240 of 240 · creature hits 400 of 400

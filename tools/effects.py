@@ -695,6 +695,7 @@ def export(out_dir):
     # fired at the player from a point about a creature, the slots after
     volleys = []
     vrng = random.Random(0x70114)
+    trng = random.Random(0x8004)                    # the 0x8004 volleys, apart so the rest draw as they did
     for path in memcard._snapshots()[:6]:
         base = bytearray(open(path, "rb").read())
         o = SLOTS & MASK
@@ -730,6 +731,39 @@ def export(out_dir):
             px, py, pz = struct.unpack_from("<3i", m, PLAYER_POS & MASK)
             volleys.append({"label": f"{os.path.basename(path)[:-4]} arm {arm:#x}", "arm": arm,
                             "pct": pct, "point": point, "who": (a - ACTORS) // ACTOR_STRIDE,
+                            "angles": list(struct.unpack_from("<3h", m, (a + 0x40) & MASK)),
+                            "fields": dict({"px": px, "py": py, "pz": pz, "vy": vy},
+                                           **dict(zip(("pvx", "pvy", "pvz"),
+                                                      struct.unpack_from("<3h", m, PLAYER_VEL & MASK)))),
+                            "rand": vdrawn,
+                            "md5": hashlib.md5(_slots(m).hex().encode()).hexdigest()})
+            # and now and then the same arm from an 0x8004 entry, along a limb
+            if trng.randrange(3):
+                continue
+            m = bytearray(base)
+            if arm in LOBS:
+                struct.pack_into("<3h", m, PLAYER_VEL & MASK, *[trng.randrange(-0x60, 0x61) for _ in range(3)])
+            struct.pack_into("<4H", m, VIEW_ANGLES & MASK, 0, vy, 0, 0)
+            va, vb = trng.randrange(4), trng.randrange(4)
+            t = trng.choice((0, 0x800, 0x1000, trng.randrange(-0x1000, 0x2000)))
+            try:
+                point, target = limb_point(m, a, va, vb, t)
+            except IndexError:
+                continue
+            vl = levelstate.Lcg()
+            vdrawn = []
+
+            def trnd(vl=vl, vdrawn=vdrawn):
+                v = vl()
+                vdrawn.append(v)
+                return v
+            struct.pack_into("<i", m, CURRENT_INDEX & MASK, (a - ACTORS) // ACTOR_STRIDE)
+            mach = Machine(m, StandIn(7, m), trnd)
+            volley_fire(mach, a, arm, pct, point, vertex=-2, target=target)
+            px, py, pz = struct.unpack_from("<3i", m, PLAYER_POS & MASK)
+            volleys.append({"label": f"{os.path.basename(path)[:-4]} arm {arm:#x} along a limb",
+                            "arm": arm, "pct": pct, "point": point, "target": target,
+                            "who": (a - ACTORS) // ACTOR_STRIDE,
                             "angles": list(struct.unpack_from("<3h", m, (a + 0x40) & MASK)),
                             "fields": dict({"px": px, "py": py, "pz": pz, "vy": vy},
                                            **dict(zip(("pvx", "pvy", "pvz"),
@@ -4082,6 +4116,26 @@ def volley_point(m, actor, ox, oy, oz):
     return [_s32(struct.unpack_from("<i", m, a + 0x2C + 4 * i)[0] + w[i]) for i in range(3)]
 
 
+def limb_point(m, actor, va, vb, t):
+    """actor_animation_effects' point and aim for an 0x8004 entry (a2 -2,
+    0x8004f49c): vertices `va` (a3) and `vb` (sp+0x10) of the creature
+    (actor_vertex_point), and `t` (sp+0x14). It throws from vertex vb, and
+    aims -- in place of the player -- at fixed_madd from the player to the
+    creature's place plus (vb - va) << 8, by t: along the limb from va to vb,
+    drawn towards the player by t / 0x1000. [point], [target]."""
+    a = actor & MASK
+    pa = actor_vertex(m, actor, va)
+    pb = actor_vertex(m, actor, vb)
+    player = struct.unpack_from("<3i", m, PLAYER_POS & MASK)
+    target = []
+    for i in range(3):
+        far = _s32(((pb[i] - pa[i]) << 8) + struct.unpack_from("<i", m, a + 0x2C + 4 * i)[0])
+        d = _s32(_s32(far - player[i]) * t)
+        target.append(_s32(player[i] + (d >> 12)))
+    point = [_s32(struct.unpack_from("<i", m, a + 0x2C + 4 * i)[0] + pb[i]) for i in range(3)]
+    return point, target
+
+
 _MODELS = {}
 
 
@@ -4196,19 +4250,21 @@ def lob_solve(flag, d, h, g, v):
     return 0, q, movement.vec_angle(y, x)
 
 
-def volley_fire(mach, actor, arm, pct, point, w4=0, vertex=-1, word=0):
+def volley_fire(mach, actor, arm, pct, point, w4=0, vertex=-1, word=0, target=None):
     """actor_animation_effects' arms (0x8004f5b8 on) over the machine, from
     `point` (x y z; its fourth word `w4`, the routine's frame's); `vertex`
     the routine's a2 and `word` the list's word its pointer reaches (volley):
     each aims
-    at the player's eye (effect_aim, one pass, the spread 0x400) and spawns.
+    at the player's eye (effect_aim, one pass, the spread 0x400) and spawns
+    -- at `target` instead for an 0x8004 entry (limb_point): the routine's
+    $s3, which is player_pos but for that one.
     The routine's sp+0x70 is kept as mach.volley_left: each aim's velocity
     lands there, and earth wave's arm hands on what it holds without setting
     it. Arms it does not have raise NotImplementedError."""
     m = mach.m
     a = actor & MASK
     angles = (struct.unpack_from("<h", m, a + 0x40)[0], struct.unpack_from("<h", m, a + 0x42)[0])
-    player = struct.unpack_from("<3i", m, PLAYER_POS & MASK)
+    player = tuple(target) if target is not None else struct.unpack_from("<3i", m, PLAYER_POS & MASK)
     pt = struct.pack("<4i", *point, w4)
     left = getattr(mach, "volley_left", bytes(8))
 
@@ -5461,7 +5517,8 @@ def volley_check(out=sys.stdout, per=3):
     import levelstate
     rng = random.Random(0x70113)
     lead = random.Random(0x1EAD)                    # the player's last step, for the lob to lead by
-    runs = good = 0
+    limb = random.Random(0x8004)                    # the 0x8004 runs, apart, so the rest are as they were
+    runs = good = limbs = 0
     missing = {}
     first = []
     oa = ACTORS & MASK
@@ -5522,10 +5579,39 @@ def volley_check(out=sys.stdout, per=3):
                     first.append(f"  {os.path.basename(path)} arm {arm:#x}: " + (
                         _bad_text(bad)
                         if bad else "the creatures differ"))
+                # now and then the same arm from an 0x8004 entry (a2 -2), which
+                # no record on the disc holds: two of the creature's vertices
+                # and t, the throw along the limb (limb_point)
+                if charge or limb.randrange(3):
+                    continue
+                va, vb = limb.randrange(4), limb.randrange(4)
+                t = limb.choice((0, 0x800, 0x1000, limb.randrange(-0x1000, 0x2000)))
+                m = bytearray(ram)
+                mach = Machine(m, RamWorld(m, lv), levelstate.Lcg(seed))
+                try:
+                    lp, lt = limb_point(m, a, va, vb, t)
+                except IndexError:                  # a model with fewer vertices
+                    continue
+                volley_fire(mach, a, arm, pct, lp, vertex=-2, target=lt)
+                cpu = _game(bytes(ram))
+                lcg = levelstate.Lcg(seed)
+                cpu.hooks[RAND] = lambda c, lcg=lcg: lcg()
+                cpu.hooks[SOUND_CUE] = lambda c: 0
+                _call(cpu, AAE, [arm, pct, 0xFFFFFFFE, va], [vb, t & 0xFFFFFFFF, 0])
+                runs += 1
+                limbs += 1
+                bad = _differ(_slots(cpu.ram), _slots(m)) or _heard_differ(cpu, mach)
+                acts = bytes(cpu.ram[oa:oa + ACTOR_STRIDE * ACTOR_N]) == bytes(m[oa:oa + ACTOR_STRIDE * ACTOR_N])
+                if not bad and acts:
+                    good += 1
+                elif len(first) < 4:
+                    first.append(f"  {os.path.basename(path)} arm {arm:#x} along a limb: " + (
+                        _bad_text(bad) if bad else "the creatures differ"))
     for line in first:
         print(line, file=out)
     print(f"actor_animation_effects, the game's own, against the machine: {good} of {runs} "
-          f"volleys with all 128 slots and all 200 creatures alike", file=out)
+          f"volleys with all 128 slots and all 200 creatures alike, {limbs} of them from "
+          f"an 0x8004 entry along a limb", file=out)
     if missing:
         print("  not in the machine: " + "; ".join(
             f"{k} (arm {', '.join(f'{x:#x}' for x in sorted(v))})" for k, v in sorted(missing.items())),

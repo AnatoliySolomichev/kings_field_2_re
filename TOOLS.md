@@ -1181,7 +1181,9 @@ a creature.
 
 `volley_check` runs `actor_animation_effects` itself over every snapshot's
 creatures -- every arm from an `0x8002` entry at the player -- against
-`volley_point` and `volley_fire`: 2772 of 2772 volleys alike (three a snapshot), every slot and
+`volley_point` and `volley_fire`: 3687 of 3687 volleys alike (three a snapshot, and
+915 more from an `0x8004` entry along a limb, `limb_point`, drawn from a stream of
+their own so the rest are as they were), every slot and
 creature, and it names the arms and kinds the machine has not. For the lob
 (0x50, 0x53) it draws the player's last step at `0x801b2600` at random from
 a stream of its own, so the lead is tried and the other arms draw as they

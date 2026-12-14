@@ -537,7 +537,9 @@ What is left of movement:
    0x24), its model-67 ones and level 12's their darts and bobbing bolts
    (0x22, 0x1f), with the puffs they leave (0x6f), aimed by `effect_aim` (600
    of 600). Left: the other arms -- 0x20, 0x21 and 0x25 of the same volley
-   arm on later levels, the `0x8004` list entry, then the player's own magic;
+   arm on later levels, then the player's own magic (the `0x8004` list
+   entry is in since 2026-12-14, FORMATS.md "What a creature's volley
+   throws", though no record holds one);
    `player_take_hit`'s effect arms 1 and 2 (the darts' and the bobbing bolts'),
    which the port does not run; the creatures' half of
    `effect_strike` (`0x8004ceac`); the drawing's matrices (+8 & 0xc), view

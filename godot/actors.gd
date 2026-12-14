@@ -391,8 +391,9 @@ func _animate(k: int) -> void:
 # and an 0x8002 entry carries an offset of its own, turned by the creature's
 # angles as they are (vec_rotate, 0x8004f48c); the arm throws from there
 # (effects.gd volley_fire), and 0x27 marks the creature (+0x28 bit 0x100)
-# while the player is paralysed.
-# @orig game:0x8004f414 actor_animation_effects  status:partial -- the point -- off the creature's vertex, or an 0x8002 entry's offset turned by its angles -- and the switch into effects.gd volley_fire; the 0x8004 entry (a point along a limb, 0x8004f49c) not here
+# while the player is paralysed. An 0x8004 entry, which no record on the
+# disc holds, throws along a limb (limb_point).
+# @orig game:0x8004f414 actor_animation_effects  status:verified -- the point -- off the creature's vertex, an 0x8002 entry's offset turned by its angles, or an 0x8004 entry's along a limb (limb_point) -- and the switch into effects.gd volley_fire; tools/effects.py volley_check, 3687 of 3687 volleys of the game's own, 915 from an 0x8004 entry, which no record on the disc holds
 # @orig game:0x8004f6a0 actor_animation_effects+0x28c  status:verified -- arm 0x27's mark on the creature; tools/effects.py volley_check
 func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 	var raw: Array = a["rec"]
@@ -415,8 +416,15 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 		elif f.size() == 2:
 			vertex = int(f[0])
 			w = vertex_offset(a, vertex)
+		elif f.size() == 5 and int(f[0]) == 0x8004:
+			var pt: Array = limb_point(a, int(f[1]), int(f[2]), int(f[3]),
+				Vector3i(int(player.get("gx")), int(player.get("gy")), int(player.get("gz"))))
+			if not bool(fx.call("volley_fire", arm, pct, pt[0], [0, int(a["ry"]), 0], 0, who, -2,
+					int(f[4]), pt[1])):
+				KFInfo.note("volley: arm 0x%x is not in the port" % arm)
+			continue
 		else:
-			continue                          # 0x8004, along a limb: not here
+			continue
 		var point := Vector3i(int(a["px"]) + int(w[0]), int(a["py"]) + int(w[1]),
 			int(a["pz"]) + int(w[2]))
 		if arm == 0x27 and int(fx.call("field", "paralysis")) != 0:
@@ -424,6 +432,26 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 		if not bool(fx.call("volley_fire", arm, pct, point, [0, int(a["ry"]), 0], 0, who, vertex,
 				int(f[f.size() - 1]))):
 			KFInfo.note("volley: arm 0x%x is not in the port" % arm)
+
+
+# An 0x8004 entry's point and aim (0x8004f49c, a2 -2): vertices `va` and
+# `vb` of the creature (actor_vertex_point) and `t`. It throws from vertex
+# vb, and aims, in place of the player, at fixed_madd from the player to the
+# creature's place plus (vb - va) << 8, by t: along the limb from va to vb,
+# drawn towards the player by t / 0x1000. [point, target].
+# @orig game:0x8004f49c actor_animation_effects+0x88  status:verified -- tools/effects.py limb_point, which volley_check holds to the game's own (915 of 915 volleys from an 0x8004 entry); the self-test this to it
+func limb_point(a: Dictionary, va: int, vb: int, t: int, player_at: Vector3i) -> Array:
+	var pa: Array = vertex_offset(a, va)
+	var pb: Array = vertex_offset(a, vb)
+	var at := [int(a["px"]), int(a["py"]), int(a["pz"])]
+	var pl := [player_at.x, player_at.y, player_at.z]
+	var target := []
+	for i in 3:
+		var far := KFTicks.s32((((int(pb[i]) - int(pa[i])) << 8) + int(at[i])) & 0xFFFFFFFF)
+		var d := KFTicks.s32((KFTicks.s32((far - int(pl[i])) & 0xFFFFFFFF) * t) & 0xFFFFFFFF)
+		target.append(KFTicks.s32((int(pl[i]) + (d >> 12)) & 0xFFFFFFFF))
+	return [Vector3i(int(at[0]) + int(pb[0]), int(at[1]) + int(pb[1]), int(at[2]) + int(pb[2])),
+		Vector3i(int(target[0]), int(target[1]), int(target[2]))]
 
 
 # actor_vertex_point (0x8004ede0): vertex `vertex` of the creature's animated

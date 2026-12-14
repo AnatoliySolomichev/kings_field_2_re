@@ -10613,7 +10613,8 @@ throw 0x22 and 0x1f. A volley record whose +0xc is in 0x1f..0x25 reaches
 point is a vertex of the creature's animated model for a plain list entry;
 **an `0x8002 x y z` entry** -- the model-66 and -67 creatures' -- is the
 offset it carries turned by the creature's own angles (`vec_rotate`, no half
-turn), and `0x8004` aims along two vertices (not read further).
+turn), and `0x8004` aims along two vertices ("What a creature's volley
+throws", below).
 
 * **Setup** (`0x80054be4`, `0x80054c2c`): +8 0 -- **not drawn** -- the life
   0x14 (0x23) or 0x3c (0x24), the angles the creature's, +0xe 0xc0; 0x23 also
@@ -10666,7 +10667,13 @@ for each entry its list fires, with the record's `+0xc` as the arm and its
 `+0x18` as the percentage. The point first: a plain entry is a vertex of the
 creature's animated model, an `0x8002 x y z` entry that offset turned by the
 creature's `+0x40` angles, an `0x8004 v1 v2 t` entry a point along a limb
-with the aim pulled towards the player by `t` (not read further). Then
+(`0x8004f49c`, the routine's `a2` -2): it throws from vertex `v2`, and every
+arm aims -- the routine's `$s3`, which is `player_pos` otherwise -- at
+`fixed_madd(the player, the creature's place + ((v2 - v1) << 8), t)`, far
+along the limb from `v1` to `v2` pulled towards the player by `t / 0x1000`.
+No record on the disc holds an `0x8004` (1617 behaviours walked); held to
+the game's own on entries made up for it (`volley_check`, 915 volleys,
+2026-12-14), and in the port as `actors.gd limb_point`. Then
 the arm, which is almost always the effect's own kind: it aims at the
 player's eye with `effect_aim` -- one pass, the spread `0x400`, the pitch
 pulled towards the creature's own -- and spawns with `a1` `0x83` (strikes the
