@@ -1412,10 +1412,11 @@ each one is also in its function's marker, as `partial` and what differs:
   game's own (`tools/weapon.py`, `magic_check`), and the story flags 39 and
   45 unlocking their spells in `equip_weapon`. The bows (weapons `0x1b`,
   `0x1c`) draw and loose their arrows, held to the game's own the same way
-  (`bow_runs`, 1688 of 1688 frames) -- but for the sound 0x60 at full draw,
-  which the port does not play, and the view's angles: `held_item_tick`
-  reads `0x801b2608` as `camera_pose` last left it, the port the view as it
-  draws it this frame; no recording has held a bow yet (PLAYTEST.md).
+  (`bow_runs`, 1688 of 1688 frames); since 2026-12-14 the port plays the
+  draw's sound 0x60 and the swing's own (the record's `+0`, at 0x50), which
+  it played neither of, and reads the view's angles where the game does --
+  `player_controller`'s end sums them just before `held_item_tick`; no
+  recording has held a bow yet (PLAYTEST.md).
   Not yet:
   `sub_8004eee0`'s arms for a creature whose `+0x28 & 3` is not 0 (freeze
   and thedek take hold by it; none in the snapshots, so the port turns

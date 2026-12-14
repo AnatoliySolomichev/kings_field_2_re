@@ -312,15 +312,15 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 80.5% (game
-                                                       81.9%, open 50.5%, end
+how much of the game the port has (portmap progress)   the logic 81.1% (game
+                                                       82.5%, open 50.5%, end
                                                        38.7%); the engine 72.0% of
                                                        11 693 instructions; all as
-                                                       first counted 68.9%
+                                                       first counted 69.4%
 the port against the game, function by function        1556 of 1556 placed: 773
                                                        reproduce the game, 783 the
                                                        port's own; 871 markers and
-                                                       1587 cited addresses, every
+                                                       1591 cited addresses, every
                                                        one resolving
 the object loader, against 13 snapshots                angles 4344/4352, scale and
                                                        position 4352/4352, opcode

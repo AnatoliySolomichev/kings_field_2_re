@@ -2606,8 +2606,10 @@ func _use() -> bool:
 
 # held_item_tick (0x8002d2a0), last in the controller (0x80032150): a bow's
 # draw (0x1b, 0x1c), or the swing, or between swings the meter's refill; the
-# blow is actors.gd's to land.
-# @orig game:0x8002d2a0 held_item_tick  status:partial -- which of its three paths runs: the bow, the swing or the refill (weapon.gd)
+# blow is actors.gd's to land. The swing's sound (sound_play_2d(the
+# record's +0, 0x50), 0x8002d938) and the bow's (0x60 at 0x6e, 0x8002d4a4)
+# are played here off the events KFWeapon hands back.
+# @orig game:0x8002d2a0 held_item_tick  status:transcribed -- which of its three paths runs, the bow, the swing or the refill, each held to the game's own in its stretch (weapon.gd, actors.gd strike), and the two sounds
 func _weapon() -> void:
 	# held_item_tick's .L47: with no weapon (0xff), nothing at all; and
 	# following the emulator the swing and the meter are the game's
@@ -2623,6 +2625,8 @@ func _weapon() -> void:
 	else:
 		var may := KFWeapon.may_cast(weapon_id, rec, 0, character.get("spells", []), stat, working)
 		var ev := KFWeapon.swing(wstate, rec, KFPad.held(KFPad.ACTION), may, weapon_id, magic_meter)
+		if bool(ev["sound"]):          # 0x8002d938: the swing's own sound, the record's +0, at 0x50
+			KFAudio.get_audio().play_2d(int(rec[0]), 0x50)
 		if wstate.has("guard"):       # the blow's frame sets or clears 0x801b25b4
 			guard = int(wstate["guard"])
 			wstate.erase("guard")
@@ -2642,7 +2646,7 @@ func _weapon() -> void:
 # alone (0x800c85e8, not take_item's fallback to the second array), the HP
 # the second bow costs and the throw when the last of it goes, and the arrow
 # on the effects node, put on the hand's model as held.gd draws it -- the
-# swing's phase and clock. The sound 0x60 the port has not.
+# swing's phase and clock, and the sound 0x60 as the draw first fills.
 # @port helper -- hands KFWeapon.bow the player, the effects node and the hand's model; F3's test keeps the HP
 func _bow(rec: PackedByteArray) -> void:
 	var fx = get_node_or_null("../Effects")
@@ -2655,6 +2659,8 @@ func _bow(rec: PackedByteArray) -> void:
 	var verts := func(ph: int, c: int) -> Array:
 		return KFAnim.vertices(key, ph, c) if KFAnim.models.has(key) else []
 	var ev := KFWeapon.bow(wstate, rec, weapon_id, KFPad.held(KFPad.ATTACK), p, fx, verts)
+	if "sound" in ev:                 # 0x8002d4a4: the draw's first full frame
+		KFAudio.get_audio().play_2d(0x60, 0x6E)
 	var a := inventory.a
 	a[item] = int(p["arrows"][item])
 	inventory.a = a
