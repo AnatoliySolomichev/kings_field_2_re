@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1560 functions in 74 files: **773 reproduce
-code of the game** and 787 are the port's own
-(199 check, 45 data, 172 engine, 371 helper). 871 markers, 1593 addresses cited in
+1560 functions in 74 files: **772 reproduce
+code of the game** and 788 are the port's own
+(199 check, 45 data, 172 engine, 372 helper). 871 markers, 1593 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **60.4%** | 481 | 100.0% | 49.8% | 17266 |
-| game | 77815 | 66774 | **82.8%** | 11041 | 70.3% | 71.0% | 19807 |
+| game | 77815 | 66774 | **82.9%** | 11041 | 70.3% | 71.1% | 19807 |
 | end | 680 | 572 | **38.7%** | 108 | 100.0% | 32.6% | 9286 |
-| **all** | 81346 | 69653 | **81.7%** | 11693 | 72.0% | 70.0% | 46359 |
+| **all** | 81346 | 69653 | **81.8%** | 11693 | 72.0% | 70.1% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-11 65.3% (logic 76.2%), 2026-12-11 65.4% (logic 76.4%), 2026-12-11 65.5% (logic 76.5%), 2026-12-11 65.3% (logic 76.3%), 2026-12-13 65.6% (logic 76.6%), 2026-12-13 67.5% (logic 78.8%), 2026-12-14 67.6% (logic 79.0%), 2026-12-14 68.5% (logic 80.0%), 2026-12-14 68.9% (logic 80.5%), 2026-12-14 69.4% (logic 81.1%), 2026-12-14 69.7% (logic 81.4%), 2026-12-14 70.0% (logic 81.7%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-11 65.4% (logic 76.4%), 2026-12-11 65.5% (logic 76.5%), 2026-12-11 65.3% (logic 76.3%), 2026-12-13 65.6% (logic 76.6%), 2026-12-13 67.5% (logic 78.8%), 2026-12-14 67.6% (logic 79.0%), 2026-12-14 68.5% (logic 80.0%), 2026-12-14 68.9% (logic 80.5%), 2026-12-14 69.4% (logic 81.1%), 2026-12-14 69.7% (logic 81.4%), 2026-12-14 70.0% (logic 81.7%), 2026-12-14 70.1% (logic 81.8%).
 
 ## The engine, routine by routine
 
@@ -413,14 +413,15 @@ and to the markers -- a routine is the logic's or the engine's.
 | function | in the game | status |
 | --- | --- | --- |
 | [`load_from`](godot/anim.gd#L20) | — port's own, *data*: reads animNN.json: each model's base vertices, animations and poses, as tools/anim.py takes them | |
-| [`_s16`](godot/anim.gd#L45) | — port's own, *helper*: a halfword, sign-extended: the game's vertices are s16 | |
-| [`pick`](godot/anim.gd#L52) | `game:0x80042cac` anim_segment | verified |
-| [`overlay`](godot/anim.gd#L69) | `game:0x80042d70` pose_start | verified |
+| [`_s16`](godot/anim.gd#L51) | — port's own, *helper*: a halfword, sign-extended: the game's vertices are s16 | |
+| [`pick`](godot/anim.gd#L58) | `game:0x80042cac` anim_segment | verified |
+| [`overlay`](godot/anim.gd#L75) | `game:0x80042d70` pose_start | verified |
 |  | `game:0x80042e34` pose_overlay | verified |
-| [`blend`](godot/anim.gd#L81) | `game:0x80042eb0` pose_blend | verified |
-| [`vertices`](godot/anim.gd#L97) | `game:0x800431e8` model_animate | verified |
-| [`skin`](godot/anim.gd#L117) | — port's own, *engine*: makes a node's meshes movable, each vertex matched to the model's | |
-| [`animate`](godot/anim.gd#L157) | — port's own, *engine*: moves a skin's vertices to vertices() and rebuilds its surfaces | |
+| [`blend`](godot/anim.gd#L87) | `game:0x80042eb0` pose_blend | verified |
+| [`vertices`](godot/anim.gd#L107) | `game:0x800431e8` model_animate | verified |
+|  | `game:0x8004352c` model_vertex | verified |
+| [`skin`](godot/anim.gd#L131) | — port's own, *engine*: makes a node's meshes movable, each vertex matched to the model's | |
+| [`animate`](godot/anim.gd#L171) | — port's own, *engine*: moves a skin's vertices to vertices() and rebuilds its surfaces | |
 
 ### [`godot/audio.gd`](godot/audio.gd)
 
@@ -2136,7 +2137,7 @@ The whole file is the port's own: **check** — the title's screen and what it h
 | [`gate`](godot/traps.gd#L276) | `game:0x800496b8` object_interpreter+0x26a8 | verified |
 | [`follow`](godot/traps.gd#L316) | `game:0x8004b168` object_interpreter+0x4158 | verified |
 | [`step`](godot/traps.gd#L327) | — port's own, *helper*: the arm by the object's opcode | |
-| [`posed`](godot/traps.gd#L344) | `game:0x8004352c` model_vertex | partial |
+| [`posed`](godot/traps.gd#L344) | — port's own, *helper*: KFAnim.vertices (model_vertex, whose marker anim.gd carries) cached by model, animation and clock; tools/traps.py holds it through every trap's model at every clock the arms reach | |
 | [`point`](godot/traps.gd#L355) | `game:0x80046760` object_vertex_point | verified |
 
 ### [`godot/triggers.gd`](godot/triggers.gd)
@@ -2719,12 +2720,12 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80042448` render_frame+0x190 | [`godot/compass.gd:84`](godot/compass.gd#L84) | `func _swing` | transcribed |
 | `game:0x80042518` render_frame+0x260 | [`godot/hud.gd:121`](godot/hud.gd#L121) | `func _update` | transcribed |
 | `game:0x80042668` render_frame+0x3b0 | [`godot/hud.gd:120`](godot/hud.gd#L120) | `func _update` | transcribed |
-| `game:0x80042cac` anim_segment | [`godot/anim.gd:51`](godot/anim.gd#L51) | `func pick` | verified |
-| `game:0x80042d70` pose_start | [`godot/anim.gd:67`](godot/anim.gd#L67) | `func overlay` | verified |
-| `game:0x80042e34` pose_overlay | [`godot/anim.gd:68`](godot/anim.gd#L68) | `func overlay` | verified |
-| `game:0x80042eb0` pose_blend | [`godot/anim.gd:80`](godot/anim.gd#L80) | `func blend` | verified |
-| `game:0x800431e8` model_animate | [`godot/anim.gd:96`](godot/anim.gd#L96) | `func vertices` | verified |
-| `game:0x8004352c` model_vertex | [`godot/traps.gd:343`](godot/traps.gd#L343) | `func posed` | partial |
+| `game:0x80042cac` anim_segment | [`godot/anim.gd:57`](godot/anim.gd#L57) | `func pick` | verified |
+| `game:0x80042d70` pose_start | [`godot/anim.gd:73`](godot/anim.gd#L73) | `func overlay` | verified |
+| `game:0x80042e34` pose_overlay | [`godot/anim.gd:74`](godot/anim.gd#L74) | `func overlay` | verified |
+| `game:0x80042eb0` pose_blend | [`godot/anim.gd:86`](godot/anim.gd#L86) | `func blend` | verified |
+| `game:0x800431e8` model_animate | [`godot/anim.gd:105`](godot/anim.gd#L105) | `func vertices` | verified |
+| `game:0x8004352c` model_vertex | [`godot/anim.gd:106`](godot/anim.gd#L106) | `func vertices` | verified |
 | `game:0x80043a08` level_props_init | [`godot/props.gd:100`](godot/props.gd#L100) | `func init_record` | verified |
 | `game:0x80043bb8` load_wait_screen | [`godot/document.gd:149`](godot/document.gd#L149) | `func step` | transcribed |
 | `game:0x80043bb8` load_wait_screen | [`godot/document.gd:200`](godot/document.gd#L200) | `func _show` | transcribed |

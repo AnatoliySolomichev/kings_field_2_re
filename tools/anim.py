@@ -118,6 +118,7 @@ WEAPON_ENTRY = 0x62        # FDAT.T entry 0x62 + the weapon (sub_8002bdc0)
 WEAPON_KEY = 0x10000       # where the export files a weapon's model
 BANK_KEY = 0x20000         # and a resident model, model_table[index]
 BANK_ANIMATED = (0x51,)    # the resident models an effect takes a vertex of: flame's
+OBJECT_TEST_KEY = 0x30000  # the export's model of several objects, for model_vertex's 0x80 + k
 
 
 def load_bank(index):
@@ -197,6 +198,117 @@ def vertices(model, anim, clock):
     segs = model.anim(anim)
     i, t = pick(segs, clock)
     return blend(start(model, segs[i]), model.pose(segs[i][2]), t)
+
+
+MODEL_VERTEX, MODEL_TABLE = 0x8004352C, 0x801A92B0
+
+
+def objects(model):
+    """[[(x, y, z)] of each object of the model's TMD]: object k's vertex
+    table, which model_vertex reads for an animation of 0x80 + k -- the TMD's
+    object list, 28 bytes an object, its +0 the vertices' place and +4
+    their count, from the list's start."""
+    t = model.tmd
+    n = struct.unpack_from("<I", model.raw, t + 8)[0]
+    out = []
+    for k in range(n):
+        top, nv = struct.unpack_from("<2I", model.raw, t + 12 + 28 * k)
+        out.append([struct.unpack_from("<3h", model.raw, t + 12 + top + 8 * i)
+                    for i in range(nv)])
+    return out
+
+
+def model_vertex(model, anim, clock, vertex):
+    """model_vertex (0x8004352c) over a Model: below 0x80 (and with
+    animations) the first object's vertex as model_animate poses it; from
+    0x80 object anim & 0x7f's own; with no animations object 0's own."""
+    if anim < 0x80 and model.nanim:
+        return tuple(vertices(model, anim, clock)[vertex])
+    return objects(model)[anim & 0x7F if anim >= 0x80 else 0][vertex]
+
+
+def vertex_check(out=sys.stdout, per=60):
+    """GAME.EXE's own model_vertex over every snapshot's loaded models --
+    each model_table slot a creature uses (+1 + 0x80) with an entry, and
+    the resident ones below 0x68, of up to four objects --
+    against model_vertex over the same bytes, read out of the snapshot: an
+    animation below 0x80 and each object's 0x80 + k, at random clocks and
+    vertices. The objects past the first carry the first's vertices in every
+    resident model: theirs are strewn first, so that the object chosen shows."""
+    import random
+    import memcard
+    import mipsrun
+    rng = random.Random(0x352C)
+    ok = n = high = deep = 0
+    first = None
+    for path in memcard._snapshots():
+        ram = bytearray(open(path, "rb").read())
+        # the creatures' slots, one object each, and the resident ones below
+        # 0x68, which model_ptr takes as they are -- several objects among them
+        slots = sorted({ram[0x185DA8 + 0x88 * k + 1] + 0x80 for k in range(200)
+                        if ram[0x185DA8 + 0x88 * k + 9] != 0xFF} | set(range(0x68)))
+        models = {}
+        for sl in slots:
+            p = struct.unpack_from("<I", ram, (MODEL_TABLE & 0x1FFFFF) + 4 * sl)[0]
+            if 0x80000000 <= p < 0x80200000:
+                try:
+                    models[sl] = Model(bytes(ram[p & 0x1FFFFF:]))
+                    objects(models[sl])
+                except Exception:
+                    models.pop(sl, None)
+        if not models:
+            continue
+        # the resident models' objects past the first carry the same
+        # vertices as it: strew theirs, so that a wrong object shows
+        for sl, mo in list(models.items()):
+            p = struct.unpack_from("<I", ram, (MODEL_TABLE & 0x1FFFFF) + 4 * sl)[0] & 0x1FFFFF
+            t = mo.tmd
+            for k in range(1, len(objects(mo))):
+                top, nv = struct.unpack_from("<2I", mo.raw, t + 12 + 28 * k)
+                for i in range(nv):
+                    struct.pack_into("<3h", ram, p + t + 12 + top + 8 * i,
+                                     *[rng.randrange(-0x8000, 0x8000) for _ in range(3)])
+            models[sl] = Model(bytes(ram[p:]))
+        cpu = mipsrun.CPU(bytearray(ram))
+        cpu.r[28] = mipsrun.GP
+        outp = 0x801FF000
+        for _ in range(per):
+            sl = rng.choice(sorted(models))
+            mo = models[sl]
+            objs = objects(mo)
+            if mo.nanim and rng.randrange(2):
+                anim, k = rng.randrange(mo.nanim), 0
+            else:
+                k = rng.randrange(len(objs))
+                anim = 0x80 + k
+            if not objs[k]:
+                continue
+            vertex = rng.randrange(len(objs[k]))
+            clock = rng.choice((0, 0xFFF, rng.randrange(0x1000)))
+            sp = mipsrun.STACK - 0x100
+            cpu.r[29] = sp
+            cpu.wr(sp + 0x10, 4, outp)
+            cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7] = sl, anim, clock, vertex
+            cpu.r[31] = mipsrun.RETURN
+            cpu.pc = MODEL_VERTEX
+            while cpu.pc != mipsrun.RETURN:
+                cpu.step()
+            got = tuple(s16(cpu.rd(outp + 2 * i, 2)) for i in range(3))
+            want = tuple(model_vertex(mo, anim, clock, vertex))
+            n += 1
+            high += anim >= 0x80
+            deep += anim > 0x80
+            if got == want:
+                ok += 1
+            elif first is None:
+                first = (f"{os.path.basename(path)} slot {sl:#x} anim {anim:#x} clock {clock:#x} "
+                         f"vertex {vertex}: the game {got}, the model {want}")
+    print(f"  model_vertex, the game's own over every snapshot's models: {ok} of {n} "
+          f"vertices alike, {high} of them an object's own (0x80 + k), {deep} past the first",
+          file=out)
+    if first:
+        print(f"    first difference: {first}", file=out)
+    return ok == n
 
 
 def check(out=sys.stdout):
@@ -310,16 +422,53 @@ def export(out_dir, lv=0):
             for e in mo.pose(p):
                 flat.append([SKIP, e[1]] if e[0] == "skip" else list(e))
             poses.append(flat)
+        objs = objects(mo)
         doc["models"][str(m)] = {"base": [list(v) for v in mo.base],
                                  "anims": [[[r, ln, tg, st] for r, ln, tg, st in sg]
                                            for sg in segs],
-                                 "poses": poses}
+                                 "poses": poses,
+                                 # the objects past the first, for an animation of 0x80 + k
+                                 "objects": [[list(v) for v in o] for o in objs[1:]]}
+        for k in range(len(objs)):
+            v = [model_vertex(mo, 0x80 + k, 0, i) for i in range(len(objs[k]))]
+            if v:
+                doc["cases"].append([m, 0x80 + k, 0, sum(c * (i + 1) for i, t in
+                                                         enumerate(v) for c in t),
+                                     list(v[len(v) // 2])])
         for k in range(mo.nanim):
             for clock in (0, 0x155, 0x2AA, 0x7FF, 0xAB0, 0xFFF):
                 v = vertices(mo, k, clock)
                 doc["cases"].append([m, k, clock, sum(c * (i + 1) for i, t in
                                                       enumerate(v) for c in t),
                                      list(v[len(v) // 2])])
+    # model_vertex's other way on a model of several objects: the resident
+    # 0x28 (four), its objects past the first strewn -- they carry the
+    # first's vertices on the disc -- filed at OBJECT_TEST_KEY
+    try:
+        import random
+        mo = load_bank(0x28)
+        raw = bytearray(mo.raw)
+        rng = random.Random(0x28)
+        t = mo.tmd
+        for k in range(1, len(objects(mo))):
+            top, nv = struct.unpack_from("<2I", raw, t + 12 + 28 * k)
+            for i in range(nv):
+                struct.pack_into("<3h", raw, t + 12 + top + 8 * i,
+                                 *[rng.randrange(-0x8000, 0x8000) for _ in range(3)])
+        mo = Model(bytes(raw))
+        objs = objects(mo)
+        doc["models"][str(OBJECT_TEST_KEY)] = {"base": [list(v) for v in mo.base], "anims": [],
+                                               "poses": [],
+                                               "objects": [[list(v) for v in o] for o in objs[1:]]}
+        for anim in [0x80 + k for k in range(len(objs) + 1)] + [0, 3]:
+            k = anim & 0x7F if anim >= 0x80 else 0
+            src = objs[k] if k < len(objs) else objs[0]
+            v = [tuple(x) for x in src]
+            doc["cases"].append([OBJECT_TEST_KEY, anim, 0, sum(c * (i + 1) for i, t2 in
+                                                              enumerate(v) for c in t2),
+                                 list(v[len(v) // 2])])
+    except Exception:
+        pass
     path = os.path.join(out_dir, f"anim{lv:02d}.json")
     with open(path, "w") as fh:
         json.dump(doc, fh, separators=(",", ":"))
@@ -329,7 +478,8 @@ def export(out_dir, lv=0):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a and a[0] == "--check":
-        sys.exit(0 if check() else 1)
+        good = check()
+        sys.exit(0 if vertex_check() and good else 1)
     m = load(int(a[0]) if a else 50)
     print(f"model: {m.nanim} animations, {m.nvert} vertices")
     for k in range(m.nanim):

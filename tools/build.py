@@ -566,8 +566,8 @@ def main(quick=False, only_check=False, since=None):
         ["awake creatures", "frames of the weapon", "blows landed", "the weapons' magic",
          "idle frame"]))
     steps.append((["tools/anim.py", "--check"],
-        "the creatures' animation, against every snapshot's actor caches",
-        ["caches hold", "last drawn"]))
+        "the creatures' animation, against every snapshot's actor caches, and model_vertex, the game's own",
+        ["caches hold", "last drawn", "model_vertex, the game's own", "first difference"]))
     fx_keep = ["frames of a spore", "strikes a frame after", "effect_aim, the game's",
                "effect_spawn and effect_driver, the game's",
                "the healing and protecting spells' effects", "the fire ball",

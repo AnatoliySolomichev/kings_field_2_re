@@ -312,13 +312,13 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 81.7% (game
-                                                       82.8%, open 60.4%, end
+how much of the game the port has (portmap progress)   the logic 81.8% (game
+                                                       82.9%, open 60.4%, end
                                                        38.7%); the engine 72.0% of
                                                        11 693 instructions; all as
-                                                       first counted 70.0%
-the port against the game, function by function        1560 of 1560 placed: 773
-                                                       reproduce the game, 787 the
+                                                       first counted 70.1%
+the port against the game, function by function        1560 of 1560 placed: 772
+                                                       reproduce the game, 788 the
                                                        port's own; 871 markers and
                                                        1593 cited addresses, every
                                                        one resolving
@@ -726,7 +726,10 @@ sound_banks_keep (tools/banks.py --check)              every snapshot: the
                                                        closes and reads, all
                                                        of RAM but the stack
 the creatures' fences, against the bp16 act= log       5006 of 5006 positions
-the creatures' animation, against the actor caches     11 of 11
+the creatures' animation, against the actor caches     11 of 11; model_vertex, the
+(tools/anim.py), and the game's own model_vertex       game's own, 1260 of 1260
+over every snapshot's models (vertex_check)            vertices, 1196 an object's
+                                                       own
 the level's record, against the game's own writer     84 of 84 streams, 71 718
 and reader (level_state_write, apply_level_state)      bytes; 90 of 90 applied
 the saves on the memory card, against the game's own   save_restore 534 566 of
@@ -751,7 +754,7 @@ creature runs 480 of 480 twice · creature scores 224 of 224 · creature arms 42
 levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020
-fences 600 of 600 · animation 540 of 540
+fences 600 of 600 · animation 599 of 599
 equipment 16 of 16 · menus 126 of 126 (ui_panel in every mode among them), 256 of 256 storage, shop, inn,
 BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel colours, 28 of 28 control schemes as the game's
 own apply_control_scheme

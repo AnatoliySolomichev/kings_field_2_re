@@ -1140,7 +1140,13 @@ python3 tools/anim.py --check       against every snapshot's actor caches
 ```
 
 **11 of 11** awake creatures' caches hold the segment and start vertices it
-builds; 3 snapshots' last drawn creature is its blend exactly.
+builds; 3 snapshots' last drawn creature is its blend exactly. And
+`vertex_check` runs GAME.EXE's own `model_vertex` over every snapshot's
+loaded models -- the creatures' slots and the resident ones below `0x68`,
+the objects past the first strewn -- against `model_vertex` here: 1260 of
+1260 vertices, 1196 of them an object's own (`0x80 + k`). The export carries
+each model's objects past the first, and a test model (`OBJECT_TEST_KEY`,
+the resident `0x28` strewn) for the self-test.
 
 **`effects.py`** — the effects a creature's volley throws, and the machine
 that runs them: `effect_spawn`, `effect_driver` and the arms of `effect_tick`

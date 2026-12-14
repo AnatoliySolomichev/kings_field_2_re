@@ -11634,6 +11634,20 @@ yaw a half turn on, plus the point. The model is the resident bank's
 (FDAT 97 block 10, `tools/modelbank.py`) in MO.T's wrapper:
 `tools/anim.py load_bank`, exported for the port as key `0x20051`.
 
+**`model_vertex`'s other way** (2026-12-14). For an animation of `0x80` and
+up it does not pose the first object: it reads object `anim & 0x7f`'s own
+vertex table out of the model's TMD -- the object list's 28-byte entries
+from TMD `+0xc`, `+0` the table's place and `+4` its count, from the list's
+start -- with no bound on the object or the vertex; a model with no
+animations (`+4` 0) reads object 0's own the same way. Every creature model
+in the snapshots has one object; the resident ones below `0x68` up to four
+(`0x28`..`0x2a`, `0x31`, `0x33`, `0x63`), whose objects past the first carry
+the first's vertices on the disc. Held to the game's own over every
+snapshot's models, those objects' vertices strewn so the one chosen shows
+(`tools/anim.py vertex_check`, 1260 of 1260, 1196 of them an object's own);
+the port's `KFAnim.vertices` reads the exported objects (`objects` in
+`animNN.json`), and the self-test holds it on model `0x28`'s four, strewn.
+
 **The empty arm.** 35 kinds' arm of `effect_spawn` is `0x80055b18`, which
 frees the slot it was handed after the common setting up -- so a spawn of
 one takes and writes a slot and leaves nothing running. Flame's breaths are

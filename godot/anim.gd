@@ -37,7 +37,13 @@ static func load_from(path: String) -> bool:
 				else:
 					entries.append(Vector3i(int(e[0]), int(e[1]), int(e[2])))
 			poses.append(entries)
-		models[int(key)] = {"base": base, "anims": md["anims"], "poses": poses}
+		var objs := []
+		for o in md.get("objects", []):
+			var vs := []
+			for v in o:
+				vs.append(Vector3i(int(v[0]), int(v[1]), int(v[2])))
+			objs.append(vs)
+		models[int(key)] = {"base": base, "anims": md["anims"], "poses": poses, "objects": objs}
 	return true
 
 
@@ -92,12 +98,20 @@ static func blend(verts: Array, pose: Array, t: int) -> void:
 		i += 1
 
 
-# The model's first-object vertices for this animation and clock (0x800431e8).
+# The model's first-object vertices for this animation and clock (0x800431e8);
+# for an animation of 0x80 and up, model_vertex's other way: object anim &
+# 0x7f's own vertices, unposed (the first is the base; one the model has not
+# is the base too, where the game would read past the list).
 # @orig game:0x800431e8 model_animate  status:verified -- tools/anim.py against the snapshots
+# @orig game:0x8004352c model_vertex  status:verified -- its two ways, model_animate's pose below 0x80 and an object's own vertices from it: tools/anim.py vertex_check, the game's own over every snapshot's models, 1260 of 1260 vertices, 1196 an object's own; the self-test this to it
 static func vertices(model: int, anim: int, clock: int) -> Array:
 	var md: Dictionary = models[model]
 	var v: Array = (md["base"] as Array).duplicate()
-	if anim >= 0x80 or anim >= (md["anims"] as Array).size():
+	if anim >= 0x80:
+		var k := anim & 0x7F
+		var objs: Array = md.get("objects", [])
+		return (objs[k - 1] as Array).duplicate() if k >= 1 and k - 1 < objs.size() else v
+	if anim >= (md["anims"] as Array).size():
 		return v
 	var segs: Array = md["anims"][anim]
 	var pt := pick(segs, clock)

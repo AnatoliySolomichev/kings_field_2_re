@@ -340,7 +340,7 @@ static func step(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 
 # The model's vertices at an animation and a clock. A frame of level 18 asks
 # for sixty-odd, and traps of one type and step share their clocks.
-# @orig game:0x8004352c model_vertex  status:partial -- through KFAnim.vertices, an animation under 0x80: tools/traps.py, the game's own over every trap's model at every clock the arms reach, its answers in collide_query's arguments; not an animation of 0x80 and up, another object's own vertices, which no trap asks
+# @port helper -- KFAnim.vertices (model_vertex, whose marker anim.gd carries) cached by model, animation and clock; tools/traps.py holds it through every trap's model at every clock the arms reach
 static func posed(model: int, anim: int, clock: int) -> Array:
 	var key := (model << 20) | (anim << 16) | clock
 	if not posed_cache.has(key):
