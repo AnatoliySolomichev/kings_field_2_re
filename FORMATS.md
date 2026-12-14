@@ -2078,6 +2078,37 @@ from eight sides each. The same session's six frames that differ were one
 knock-back, a push of 224, 193, 162, 131, 100 and 66 in one direction -- a
 blow, and all of it is reproduced now ("A blow knocks the player back").
 
+### A frame of `player_controller`, and the spin
+
+`player_controller` (`0x80030fcc`) is, whatever the player's state: the
+mark off the grid (`grid_mark(.., -1)`), the cell walked (the map),
+`sub_80030e14` (the status), the pad and the pause, the caps -- halved with
+both speeds by the paralysis, which flashes orange every fourth frame, and
+halved again by Seath's sword's guard -- then **the switch on
+`player_state`** (`0x8003141c`, 19 arms): 0 and 4 walk, 3 is thrown
+(`player_move` until it answers 1, then `player_state_reset`), 5 spins, 7, 8
+and 9 are a scene's, `0x10` knocked back, `0x11` dying, `0x12` stunned; 1, 2,
+6, `0xa..0xf` and anything from `0x13` go straight to the end. Only 0,
+`0x10`, `0x11`, `0x12` and 7..9 are set by code the walk reaches: the
+routines that set 3 (`0x800308b8`) and 4 (`0x800308f4`) nothing calls.
+**The end** (`0x80031e78`), for every state: the poison, the timers, the
+view's three angles summed into `view_angles`, the mark back
+(`grid_mark(.., 1)`), then `actor_spot_taken` at the player's place --
+radius 1, height `0x6a4`, `actor_skip_mask` 0 now, so a creature the player
+walks through (flag 4) counts too -- and when the creature's `+0x28` has 8,
+**`sub_80030af8`**: from state 0, state 5 and `player_velocity` 0. Then
+`held_item_tick` and what is worn.
+
+**State 5, the spin** (`0x80031afc`): the player turns, looks and walks as
+in state 0, the bob is 0 before `player_vertical`, and after it the bob is
+less `0x100` plus `cos(v) >> 4` and the roll at `0x801b2624` `sin(v) >> 6`,
+where `v`, `player_velocity`'s first halfword, goes on `0x80` a frame; once
+round -- 32 frames -- the roll is 0 and the state reset. The creatures with
+flags `0xc` are kind 12 on level 3 (26 of them), 10 on 12, 7 on 14 and 9 on
+15. In the port since 2026-12-14 (`player.gd _tick`, `_caps`, `_frame`,
+`_spin`, `_end_view`), transcribed; no recording has the spin yet
+(PLAYTEST.md A83).
+
 ### How long a frame lasts: four vertical blanks
 
 The port ran its movement at 30 frames a second on the strength of two

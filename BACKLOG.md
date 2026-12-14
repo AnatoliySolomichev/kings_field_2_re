@@ -1179,14 +1179,19 @@ each one is also in its function's marker, as `partial` and what differs:
   which the sky dome, drawn over it as the game's at `0x1ffe` is, hides
   wherever a level has one. Untried by eye: the port's shaders compile only
   in a window.
-* **`player_controller`'s end runs in another order.** The game's is the
-  poison, the timers, the view, `held_item_tick`, then what is worn
-  (`0x80031e78..0x800324cc`); `player.gd _tick` runs the view and
-  `held_item_tick` (`_weapon`) inside `_frame`, before the poison. So on the
-  frame a timer's end runs `player_recalc_stats`, the game's `held_item_tick`
-  -- whose refill reads the effective stat and `weapon_may_cast` the working
-  skills too -- sees the new values and the port's the old ones, a frame
-  early. What is worn (`_worn`) is in the game's place, after the timers.
+* **`player_controller`'s end runs in the game's order -- fixed
+  2026-12-14.** `player.gd _tick` ran the view and `held_item_tick`
+  (`_weapon`) inside `_frame`, before the poison and the timers, and only
+  in some states; the caps and the paralysis only when walking; and
+  `sub_80030e14` after the pause test. Now: the cell, `_status`, the pause,
+  `_caps`, the state's arm, then for every state the poison, the timers,
+  the view and the spot test (`_end_view`), `held_item_tick`, what is
+  worn. The switch has every arm: 3 (thrown, `player_move` until it stops)
+  and 5 (the spin a creature with `+0x28` bit 8 starts, `sub_80030af8`)
+  were missing, and states with no arm walked where the game does
+  nothing. Not run against the game whole: each piece is held on its own
+  (PLAYTEST.md A83 for the spin). The player's two `grid_mark`s are not
+  called, the port's marks being worked out from where things stand.
 * **The objects ask the view by their record as it stands -- through a
   bridge.** `godot/walk.gd` reads the port's object table (`objtable.gd`,
   the game's layout), which starts as the first frame leaves it

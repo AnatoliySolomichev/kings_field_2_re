@@ -1102,7 +1102,7 @@ func _ramp(speed: int, pos: bool, neg: bool, cap: int, decay := 3) -> int:
 # The scenes' two parts of game_main's frame go round it, in the game's
 # order: object_interpreter's 0xe4 rectangles before it, cutscene_step after
 # (loot.gd scene_objects, scene_main).
-# @orig game:0x80030fcc player_controller  status:partial -- one frame: the state's arm (_frame), then at its end the poison (_poison), the timers (_timers) and what is held or worn (_worn); the view and held_item_tick, which the game runs between the timers and _worn, are _frame's
+# @orig game:0x80030fcc player_controller  status:transcribed -- one frame in the game's order: the cell walked, sub_80030e14 (_status), the pause, the caps (_caps), the state's arm (_frame), then whatever the state the poison, the timers, the view and the spot test (_end_view), held_item_tick (_weapon) and what is worn (_worn); the player's grid_mark off and back not called, the port's marks being worked out from where things stand
 func _tick(dir: Vector3) -> void:
 	# @orig game:0x80014f24 game_main+0x350  status:verified -- the frame's first call, light_table_reset (lighttable.gd), over the port's tile_look
 	if not KFLightTable.source.is_empty():
@@ -1112,10 +1112,16 @@ func _tick(dir: Vector3) -> void:
 	if lt and lt.has_method("scene_objects"):
 		lt.scene_objects()
 	KFMap.walk(gx, gz)              # player_controller's first: the cell walked (map.gd)
+	var an := get_node_or_null("../Actors")
+	creatures = an.solid() if an and an.has_method("solid") else []
+	_status()                       # sub_80030e14
 	_pause_test()
+	_caps()
 	_frame(dir)
 	_poison()
 	_timers()
+	_end_view()
+	_weapon()                       # held_item_tick, 0x80032150
 	_worn()
 	if lt and lt.has_method("scene_main"):
 		lt.scene_main()             # after a fade this frame began too, as the game's blocking one
@@ -2219,38 +2225,12 @@ static func _s32(v: int) -> int:
 	return v - 0x100000000 if v & 0x80000000 else v
 
 
-# @orig game:0x800313fc player_controller+0x430  status:partial -- the switch on the state, for 0, 0x10, 0x11 and 0x12
+# Before the switch, whatever the state: the speed and turn caps
+# (0x80031180), which the paralysis halves with the two speeds -- flashing
+# orange every fourth frame (0x80031364) -- and Seath's sword's guard halves
+# again (0x800313b4).
 # @orig game:0x80031364 player_controller+0x398  status:transcribed -- the paralysis's orange flash, every fourth frame, into status_tick's records
-# @orig game:0x80031b98 player_controller+0xbcc  status:transcribed -- state 0x10 after the walk: the push, the tilt spring, the end
-# @orig game:0x80031c14 player_controller+0xc48  status:transcribed -- state 0x12, the stun
-# @orig game:0x80030424 player_turn+0x608  status:transcribed -- a swing begins on the attack edge once the pause is over
-# @orig game:0x8002fc94 player_step_distances  status:transcribed -- speed squared over the root of the sum, and the two steps (0x8002fda0, 0x8002fdb4)
-func _frame(dir: Vector3) -> void:
-	var an := get_node_or_null("../Actors")
-	creatures = an.solid() if an and an.has_method("solid") else []
-	_status()
-	if pstate == 0x11:
-		_dying()
-		_view()
-		return
-	# 0x80031c14, state 0x12 -- a stun: the tilt spring and nothing else, no
-	# turn, no walk, no height, until the view has settled.
-	if pstate == 0x12:
-		_tilt()
-		if tilt == [0, 0, 0]:
-			_knock_end()
-		_use_and_menu()                 # .L45, which the stun's arm goes on to
-		_view()
-		attack_latch = false
-		combo_latch = 0
-		_weapon()
-		return
-	# states 7, 8, 9 -- a scene's (KFScenes): the walk to its place, the
-	# movie, the walk back; no turn, no walk of the player's own
-	if pstate == 7 or pstate == 8 or pstate == 9:
-		_scene_frame()
-		_view()
-		return
+func _caps() -> void:
 	var held := KFPad.held(KFPad.FORWARD) or KFPad.held(KFPad.BACK)
 	var c := frame_caps(caps, held)
 	speed_cap = int(c[0])
@@ -2267,13 +2247,71 @@ func _frame(dir: Vector3) -> void:
 	if guard != 0:
 		speed_cap >>= 1
 		turn_cap >>= 1
-	_player_turn()
+
+
+# The switch on the state (0x8003141c, 19 arms): 0 and 4 walk; 3 is thrown
+# (player_move, and the state reset once it stops); 5 spins (below); 7, 8
+# and 9 a scene's; 0x10 knocked back; 0x11 dying; 0x12 stunned. 1, 2, 6 and
+# 0xa..0xf, and anything from 0x13, go straight to the end. Of them only 0,
+# 0x10, 0x11, 0x12 and 7..9 are set by code the game reaches: 3 and 4 by
+# routines nothing calls (0x800308b8, 0x800308f4), 5 by the end's spot test
+# (sub_80030af8).
+# @orig game:0x800313fc player_controller+0x430  status:transcribed -- the switch on the state, every arm
+# @orig game:0x80031b98 player_controller+0xbcc  status:transcribed -- state 0x10 after the walk: the push, the tilt spring, the end
+# @orig game:0x80031c14 player_controller+0xc48  status:transcribed -- state 0x12, the stun
+# @orig game:0x80031adc player_controller+0xb10  status:transcribed -- state 3: player_move, and player_state_reset when it stops
+# @orig game:0x80030424 player_turn+0x608  status:transcribed -- a swing begins on the attack edge once the pause is over
+func _frame(dir: Vector3) -> void:
+	match pstate:
+		0x11:
+			_dying()
+		# 0x80031c14, state 0x12 -- a stun: the tilt spring and nothing else, no
+		# turn, no walk, no height, until the view has settled.
+		0x12:
+			_tilt()
+			if tilt == [0, 0, 0]:
+				_knock_end()
+			_use_and_menu()                 # .L45, which the stun's arm goes on to
+			attack_latch = false
+			combo_latch = 0
+		# states 7, 8, 9 -- a scene's (KFScenes): the walk to its place, the
+		# movie, the walk back; no turn, no walk of the player's own
+		7, 8, 9:
+			_scene_frame()
+		3:
+			if _push():
+				_knock_end()
+			_use_and_menu()
+		5:
+			_spin()
+			_use_and_menu()
+		0, 4, 0x10:
+			_player_turn()
+			# The controller's own order, off its call list: player_turn (the
+			# button edges), player_look (the turn and the pitch), player_walk
+			# (the speeds), then player_vertical or player_move. So the facing
+			# for this frame's step is this frame's turn, not last frame's.
+			_turn()
+			var mag := _walk()
+			# 0x80031b98, state 0x10 -- knocked back: after the walk, the push
+			# with its Y held at 1, the tilt spring, and the end once all three
+			# tilts are 0.
+			if pstate == 0x10:
+				push[1] = 1
+				_push()
+				_tilt()
+				if tilt == [0, 0, 0]:
+					_knock_end()
+			_vertical(mag)
+			_use_and_menu()                 # .L45, after player_vertical (0x80031c04)
+
+
+# player_walk's speeds and steps: each speed ramped to the cap, and the
+# two steps of player_step_distances along the facing + 0x400 and the
+# facing. The size of the step, for the bob.
+# @orig game:0x8002fc94 player_step_distances  status:transcribed -- speed squared over the root of the sum, and the two steps (0x8002fda0, 0x8002fdb4)
+func _walk() -> int:
 	var cap := SPEED_MAX_RUN if Input.is_key_pressed(KEY_SHIFT) else speed_cap
-	# The controller's own order, off its call list: player_turn (the button
-	# edges), player_look (the turn and the pitch), player_walk (the speeds),
-	# then player_vertical or player_move. So the facing for this frame's step
-	# is this frame's turn, not last frame's.
-	_turn()
 	# 0x8002f9bc reads the forward slot at 0x80081868 and the back one at
 	# 0x8008186a; the strafe pair is 0x8008187c, which accelerates the speed,
 	# and 0x80081878, which decelerates it -- so 0x7c is the positive
@@ -2299,21 +2337,56 @@ func _frame(dir: Vector3) -> void:
 	# takes a steep ramp's push, so standing on one slides you down it.
 	_horizontal((facing + 0x400) & 0xFFF, fd)
 	_horizontal(facing & 0xFFF, sd)
-	# 0x80031b98, state 0x10 -- knocked back: after the walk, the push with its
-	# Y held at 1, the tilt spring, and the end once all three tilts are 0.
-	if pstate == 0x10:
-		push[1] = 1
-		_push()
-		_tilt()
-		if tilt == [0, 0, 0]:
-			_knock_end()
+	return coll.isqrt(fd * fd + sd * sd)
+
+
+# @port helper -- player_vertical whole: the height (_move), its bob, and plane_depth_check last (0x8002f2f4) on the planes the query left
+func _vertical(mag: int) -> void:
 	_move(0, 0)
-	_bob(coll.isqrt(fd * fd + sd * sd))
-	_planes_now()                       # player_vertical's last: plane_depth_check (0x8002f2f4)
+	_bob(mag)
+	_planes_now()
 	_plane_depth()
-	_use_and_menu()                     # .L45, after player_vertical (0x80031c04)
+
+
+# State 5, the player spun round where a creature that crushes stands
+# (0x80031afc): player_turn, player_look and player_walk as when walking,
+# the bob 0 before player_vertical, and after it the bob less 0x100 plus
+# cos(the spin) >> 4 and the roll (0x801b2624) sin(the spin) >> 6; the spin,
+# player_velocity's first halfword, 0x80 on a frame, and once round -- 32
+# frames -- the roll 0 and player_state_reset.
+# @orig game:0x80031afc player_controller+0xb30  status:transcribed -- state 5, the spin
+func _spin() -> void:
+	_player_turn()
+	_turn()
+	var mag := _walk()
+	bob = 0
+	_vertical(mag)
+	var v := coll._s16(int(push[0]))
+	bob = coll._s16(bob - 0x100 + (coll.game_cos(v) >> 4))
+	scene_tilt[2] = coll._s16(coll.game_sin(v) >> 6)
+	push[0] = coll._s16((int(push[0]) + 0x80) & 0xFFF)
+	if int(push[0]) == 0:
+		scene_tilt[2] = 0
+		_knock_end()
+
+
+# The end's stretch after the timers (0x8003202c): the view's three angles,
+# the player's mark back in the grid -- which the port does not keep, its
+# marks being worked out from where things stand -- and actor_spot_taken at
+# the player's place (radius 1, height 0x6a4, actor_skip_mask 0): a
+# creature there whose +0x28 has 8 spins the player from state 0
+# (sub_80030af8: state 5, the spin 0).
+# @orig game:0x80032028 player_controller+0x105c  status:transcribed -- the view's sums (_view, view_angles) and the spot test; grid_mark not called, the port's marks being worked out from where things stand
+# @orig game:0x80030af8 sub_80030af8  status:transcribed -- state 5 from state 0, the spin from 0
+func _end_view() -> void:
 	_view()
-	_weapon()
+	var an := get_node_or_null("../Actors")
+	if an == null or not an.has_method("spot_taken"):
+		return
+	var k: int = an.spot_taken(gx, gy, gz, 1, 0x6A4)
+	if k != -1 and int(an.actors[k].get("eflags", 0)) & 8 and pstate == 0:
+		pstate = 5
+		push[0] = 0
 
 
 # A scene's frame of the player's (states 7, 8, 9), the record at seq_data +
@@ -2811,8 +2884,9 @@ func _len2d(a: int, b: int) -> int:
 # The push whole, falling at 0x12c or more with the floor the query found
 # more than 0x5000 below: player_throw and 0x801b25ed 1, a fall to death
 # (0x8002f3a4). Where the player moved, plane_depth_check (0x8002f59c).
+# The answer: true where it stopped (1), false where it moved (0).
 # @orig game:0x8002f320 player_move  status:transcribed -- tools/knock.py: 83 of 83 frames of the recorded knock-backs; the fall to death (0x8002f3a4) read, no recording falls so far
-func _push() -> void:
+func _push() -> bool:
 	var nx: int = gx + int(push[0])
 	var ny: int = gy + int(push[1])
 	var nz: int = gz + int(push[2])
@@ -2828,7 +2902,7 @@ func _push() -> void:
 		if mask == 0:
 			push[1] = 1
 		elif (mask & ~0x205) != 0 or int(q["floor"]) + 0x100 < gy:
-			return
+			return true
 		else:
 			ny = int(q["floor"])
 			cut = 0x38
@@ -2836,7 +2910,7 @@ func _push() -> void:
 		if not cut < ln:
 			push[0] = 0
 			push[2] = 0
-			return
+			return true
 		push[0] = coll._idiv(int(push[0]) * (ln - cut), ln)
 		push[2] = coll._idiv(int(push[2]) * (ln - cut), ln)
 	gx = nx
@@ -2845,6 +2919,7 @@ func _push() -> void:
 	push[1] = coll._s16(int(push[1]) + 0x20)
 	_planes_now()
 	_plane_depth()
+	return false
 
 
 # The planes the collision's last query left, where plane_depth_check reads them.
