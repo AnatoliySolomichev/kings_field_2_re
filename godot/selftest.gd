@@ -1958,6 +1958,30 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 			outmem.merge(_written(KFSeq.INDEX, KFSeq.SIZE, inp, c,
 				func(m: PackedByteArray) -> PackedByteArray: return KFSeq.build(m)))
 			return 0
+		"menu_model_pick":
+			var on := _value(inp, 0x801B25DF, 1, false, 0) != 0
+			outmem.merge(_written(KFMenuModel.AT, KFMenuModel.SIZE, inp, c, func(w: PackedByteArray) -> PackedByteArray:
+				w.encode_s32(0x2C, KFMenuModel.pick(w, int(a[0]), on))   # the caller's quantity, gp+0x48
+				return w))
+			return 0
+		"sub_80025be8":
+			var on := _value(inp, 0x801B25DF, 1, false, 0) != 0
+			var drew := [false]
+			outmem.merge(_written(KFMenuModel.AT, KFMenuModel.SIZE, inp, c, func(w: PackedByteArray) -> PackedByteArray:
+				drew[0] = KFMenuModel.turn(w, int(a[0]), on, bool(c["extra"]["good"]))
+				return w))
+			for k in outmem.keys():             # the read's sectors and buffer: Godot's
+				if int(k) in range(0x8009C234, 0x8009C238) or int(k) in range(0x8009C37C, 0x8009C384):
+					outmem.erase(k)
+			var game_drew := false
+			for x in c["calls"]:
+				if str(x[0]) == "draw":
+					game_drew = true
+			if bool(drew[0]) != game_drew:
+				static_why = "the draw: the game %s, the port %s" % [game_drew, drew[0]]
+			return 0
+		"ui_menu_chrome":
+			return _against_chrome(c, inp, outmem)
 		"seq_lookup":
 			outmem.merge(_written(KFSeq.INDEX, KFSeq.SIZE, inp, c,
 				func(m: PackedByteArray) -> PackedByteArray:
@@ -2076,6 +2100,93 @@ func _against_use_menu(c: Dictionary, inp: Dictionary, outmem: Dictionary):
 	if str(port) != str(want):
 		static_why = "the calls: the game %s, the port %s" % [str(want), str(port)]
 	return 0
+
+
+# ui_menu_chrome's case through chrome_pad: the list's record and the two
+# answers' words (ARGS) and the model's window, seen the way _written sees
+# one stretch; the counts, prices and things it points at, the gold, the
+# scheme's confirm and cancel and the switch out of the case; the sounds
+# held to the game's ui_sound calls.
+# @port check -- the case into chrome_pad, what it left out of it
+func _against_chrome(c: Dictionary, inp: Dictionary, outmem: Dictionary):
+	var a: Array = c["args"]
+	var rec := int(a[0])
+	var word := int(c["extra"]["word"])
+	var kind := int(a[4])
+	var ids := []
+	var counts := []
+	var costs := []
+	var cp := _value(inp, rec + 0x2C, 4, false, 0)
+	var pp := _value(inp, rec + 0x30, 4, false, 0)
+	for i in 256:
+		ids.append(_value(inp, int(a[1]) + i, 1, false, 0) if int(a[1]) != 0 else 0)
+		counts.append(_value(inp, cp + i, 1, false, 0))
+		costs.append(_value(inp, pp + 4 * i, 4, true, 0))
+	var keep_m := KFMenuModel.m
+	var keep_on: int = KFGame.display[2]
+	KFGame.display[2] = _value(inp, 0x801B25DF, 1, false, 0)
+	var heard := [[]]
+	var got := _written_many([[rec, 0x88], [KFMenuModel.AT, KFMenuModel.SIZE]], inp, c,
+		func(ms: Array) -> Array:
+			var r: PackedByteArray = ms[0]
+			var w: PackedByteArray = ms[1]
+			var s := {"count": int(r[0x1E]), "rows": int(r[0x1F]), "first": int(r[0x20]),
+				"sel": int(r[0x21]), "sel_row": int(r[0x22]), "qty": w.decode_s32(0x2C),
+				"gold": _value(inp, 0x801B2534, 4, false, 0), "counts": counts, "costs": costs}
+			KFMenuModel.m = w
+			KFMenu.heard.clear()
+			var res := KFMenu.chrome_pad(s, word, kind, w.decode_s32(0x1C), w.decode_s32(0x20),
+				ids if int(a[1]) != 0 else [])
+			heard[0] = KFMenu.heard.duplicate()
+			r[0x20] = int(s["first"]) & 0xFF
+			r[0x21] = int(s["sel"]) & 0xFF
+			r[0x22] = int(s["sel_row"]) & 0xFF
+			w.encode_s32(0x2C, int(s["qty"]))
+			r.encode_s32(0x80, int(res[0]))
+			if int(res[1]) == -1:
+				r.encode_s32(0x84, -1)
+			return [r, w])
+	outmem.merge(got)
+	KFMenuModel.m = keep_m
+	KFGame.display[2] = keep_on
+	KFMenu.heard.clear()
+	var want := []
+	for x in c["calls"]:
+		if str(x[0]) == "ui_sound":
+			want.append(int(x[1]))
+	if str(heard[0]) != str(want):
+		static_why = "the sounds: the game %s, the port %s" % [str(want), str(heard[0])]
+	return 0
+
+
+# _written over several stretches at once, for a function of the port that
+# writes more than one: `run` takes and gives back one PackedByteArray for
+# each [base, size] of `wins`.
+# @port check -- the bytes a port's function wrote of several stretches, by two fillings
+func _written_many(wins: Array, inp: Dictionary, c: Dictionary, run: Callable) -> Dictionary:
+	var out := _runs(c["out"])
+	var runs := []
+	for fill in [0x00, 0xFF]:
+		var ms := []
+		for wd in wins:
+			var m := PackedByteArray()
+			m.resize(int(wd[1]))
+			for i in int(wd[1]):
+				m[i] = int(inp[int(wd[0]) + i]) if inp.has(int(wd[0]) + i) else fill
+			ms.append(m)
+		runs.append(run.call(ms))
+	var got := {}
+	for j in wins.size():
+		var base := int(wins[j][0])
+		for i in int(wins[j][1]):
+			var a0 := int(runs[0][j][i])
+			var a1 := int(runs[1][j][i])
+			if inp.has(base + i):
+				if a0 != int(inp[base + i]) or out.has(base + i):
+					got[base + i] = a0
+			elif a0 == a1:
+				got[base + i] = a0
+	return got
 
 
 # What a function of the port's writes of [base, base + size), seen rather

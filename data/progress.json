@@ -1,6 +1,6 @@
 {
  "_note": "tools/portmap.py --doc: of each executable's own code (below the Sony library), the share with a copy in the port -- `logic` the game's own decisions, by the markers in godot/, partial at half; `engine` what Godot does instead, by data/engine.json; `all` and each executable's name the whole own code by the markers alone, as first counted; `history` gains a line whenever a figure moves",
- "date": "2026-12-14",
+ "date": "2026-12-17",
  "history": [
   {
    "all": 46.0,
@@ -901,19 +901,33 @@
    "logic_game": 82.9,
    "logic_open": 60.4,
    "open": 49.8
+  },
+  {
+   "all": 70.5,
+   "boot": 43.5,
+   "date": "2026-12-17",
+   "end": 32.6,
+   "engine": 72.9,
+   "game": 71.6,
+   "logic": 82.2,
+   "logic_boot": 96.2,
+   "logic_end": 38.7,
+   "logic_game": 83.3,
+   "logic_open": 60.4,
+   "open": 49.8
   }
  ],
  "instructions": {
   "all": {
-   "engine": 11693,
-   "engine_done": 8414.0,
+   "engine": 11632,
+   "engine_done": 8477.5,
    "library": 46359,
-   "logic": 69653,
-   "logic_done": 56995.0,
+   "logic": 69714,
+   "logic_done": 57339.0,
    "own": 81346,
-   "partial": 15538,
+   "partial": 15222,
    "transcribed": 10668,
-   "verified": 38558
+   "verified": 39060
   },
   "boot": {
    "engine": 63,
@@ -938,15 +952,15 @@
    "verified": 70
   },
   "game": {
-   "engine": 11041,
-   "engine_done": 7762.0,
+   "engine": 10980,
+   "engine_done": 7825.5,
    "library": 19807,
-   "logic": 66774,
-   "logic_done": 55361.0,
+   "logic": 66835,
+   "logic_done": 55705.0,
    "own": 77815,
-   "partial": 14576,
+   "partial": 14260,
    "transcribed": 10279,
-   "verified": 37794
+   "verified": 38296
   },
   "open": {
    "engine": 481,
@@ -961,15 +975,15 @@
   }
  },
  "now": {
-  "all": 70.1,
+  "all": 70.5,
   "boot": 43.5,
   "end": 32.6,
-  "engine": 72.0,
-  "game": 71.1,
-  "logic": 81.8,
+  "engine": 72.9,
+  "game": 71.6,
+  "logic": 82.2,
   "logic_boot": 96.2,
   "logic_end": 38.7,
-  "logic_game": 82.9,
+  "logic_game": 83.3,
   "logic_open": 60.4,
   "open": 49.8
  }

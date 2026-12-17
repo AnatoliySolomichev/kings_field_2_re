@@ -5703,8 +5703,13 @@ button's thing (`0x801b25ad`) one less -- two less when both item slots
 `gp+0x1a` and `gp+0x1b`, written after every `ui_menu_chrome` -- an empty
 list's too, as 0. Both pass `ui_menu_chrome` kind 2: **RIGHT raises the
 quantity** (`gp+0x48`, which `ui_menu_label` sets to 1) while the chosen
-row's count holds one more, **LEFT lowers it** to no less than 1, and it
-stays as the selection moves. The confirm is refused (sound `0xe`, back to
+row's count holds one more, **LEFT lowers it** to no less than 1, and **a
+move of the selection puts it back to 1** -- `ui_menu_chrome` picks the
+new row's thing for the turning model (`menu_model_pick`, "The thing the
+lists turn", below), which sets `gp+0x48` to 1 whatever else it does.
+*Withdrawn 2026-12-17:* "it stays as the selection moves", which this
+paragraph said and the port did, because every check ran the screens with
+`menu_model_pick` stood in for as part of the model. The confirm is refused (sound `0xe`, back to
 the list) when the chosen row's count is under the quantity or the other
 side would reach 100; else `ui_prompt(s, 1, 7, id)` asks "STORE"/"CANCEL"
 (`ui_prompt(s, 0xa, 7, id)`, "MOVE"/"CANCEL", for TAKE OUT), "CANCEL"
@@ -6001,6 +6006,65 @@ the upload stood in for): the page asked for and the frame, 12 of 12, the
 count under, at and over the figure; always taking the long page fails
 two. `ui.py export_guide` writes the 331 pages the guide can load into
 `out/godot/guide/`.
+
+### The thing the lists turn
+
+The lists that show things -- USE ITEM, the equipment's lists and its
+BUTTON list, STORE and TAKE OUT, the shops, the sage's -- show the chosen
+row's thing as a model, `ITEM.T[id]`, turning by itself behind the list,
+while OPTION 2's third switch (`0x801b25df`) is on. Its state is eight
+words beside `gp` (`godot/menumodel.gd` keeps them where the game does):
+
+* `gp+0x28`, the thing picked and not yet read (-1, or 0xff, for none):
+  **`menu_model_pick`** (`0x80027a9c`) puts the row's id there while the
+  switch is on, and sets the list's quantity `gp+0x48` to 1 either way.
+  Each list calls it as it opens, and `ui_menu_chrome` after every UP or
+  DOWN when its caller hands it the rows' ids (a1 not 0: USE ITEM, the
+  equipment's list and BUTTON list, the storage, the shops, the sage).
+* `gp+0x1c`, the read: 0 none, 1 under way, 2 done, 3 failed. The CD's
+  callback the lists put in (`sub_80027bb4` installs `0x80027ea8`) counts
+  the sectors down and sets 2 after the last, 3 on an error. The paper,
+  map and key views and `ui_guide` read their pictures through the same
+  word, and wait for it.
+* `gp+0x2c`, the read's sectors (`read_entry_c`'s answer), handed to
+  `file_checksum` once it is in and 0 after; `gp+0x30`, the thing being
+  read, -1 once its sum held; `gp+0x24`, 1 once posed into model slot 3
+  (`sub_80035c44`, `0x801a92a8`).
+* `gp+0x180..0x184`, where it stands, and `gp+0x188..0x18c`, its angles
+  (x, the yaw, z); `gp+0x190`, a word added to the yaw each frame.
+
+**`sub_80025be8`** (list) runs once a frame on those lists. With the
+switch off, or `list & 0xff` 0xff (never: it is a pointer), or a read
+under way, nothing. A thing picked is read: **`menu_model_load`**
+(`0x80027ac0`) lets the old one go (`sub_80027b5c`: the posed model or
+the buffer freed, `gp+0x1c` and `gp+0x24` 0), starts `ITEM.T[id]` into a
+buffer of its own, moves the id from `gp+0x28` to `gp+0x30`, and sets the
+place (0, 0, `0x3e8`), the angles 0 and the turn 4 -- and that frame draws
+nothing. Otherwise a read in is checked (the CD paused, `file_checksum`;
+good, `gp+0x30` -1) and, once checked good, posed once and turned: x and
+z kept to 12 bits, the yaw on by `gp+0x190`; `RotMatrix` of the angles
+with the place as its translation, a light matrix `[[0x800, 0x800,
+-0x800], [0, 0, -0x800], [0x1000, 0, -0x800]]` times it, a colour matrix
+all `0xc00`, and `sub_8004290c` draws it. A list going (`sub_80027c8c`)
+waits for a read, lets the model go and sets `gp+0x28` -1.
+
+**By hand.** `ui_menu_chrome` ends, after whatever its word did, with
+SELECT held: R1 and R2 turn the x angle by `0x20` either way, L1 and L2
+the z angle, TRIANGLE and SQUARE quicken and slow the turn by 1; with
+START held: R1 and R2 move it along x by `0x20`, L1 and L2 along y,
+TRIANGLE `0x20` further, SQUARE `0x20` nearer while it is past `0x280`.
+With either held it lets `pad_read_latch`'s latch go (`gp+0x34`) and waits
+two blanks, so the held word is read again every frame and the model turns
+while the buttons are held. (The guide's TRIANGLE is the callers' test of
+the same word, with neither held.)
+
+**Against the game's own code** (`tools/against.py`, the self-test's
+`against the game:`): `menu_model_pick` 210 of 210 cases, `sub_80025be8`
+-- with `menu_model_load` and `sub_80027b5c` inside it, the read, the
+buffer, the CD and the GTE stood in -- 840 of 840, whether it draws among
+them, and `ui_menu_chrome` whole through `menu.gd chrome_pad` 1260 of
+1260: the list's bytes, the quantity, both answers, the model's words and
+the sounds in order.
 
 ### The sage
 

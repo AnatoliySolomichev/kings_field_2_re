@@ -819,7 +819,7 @@ def hear(c):
     HEARD.append(c)
 
 
-def chrome(s, press, kind, confirm, cancel):
+def chrome(s, press, kind, confirm, cancel, picks=False):
     """ui_menu_chrome's pad (0x800222fc): one word read, one thing done, in
     this order -- an empty list goes at any button; UP and DOWN move the
     selection (wrapping, the rows shown moving only at their edge); with kind
@@ -830,7 +830,11 @@ def chrome(s, press, kind, confirm, cancel):
     the confirm asks (mode 1), the cancel leaves (-1). Returns (mode,
     result): mode 0 or 1, result -0x63 for nothing or -1. The sounds: 0xc
     for a move and a quantity changed, 0xe for a quantity refused, the
-    cancel and any button on an empty list; none for the confirm."""
+    cancel and any button on an empty list; none for the confirm. A list
+    whose rows name their things (`picks`, the game's a1 not 0: the storage
+    and the shops) picks the new row's after a move, which puts the quantity
+    back to 1 (menu_model_pick, 0x80027a9c) -- until 2026-12-17 the checks
+    stood the pick in and this was missed."""
     n = s["count"]
     if n == 0:
         if press:
@@ -862,6 +866,9 @@ def chrome(s, press, kind, confirm, cancel):
                 s["sel_row"] += 1
         else:
             s["sel"] = s["first"] = s["sel_row"] = 0
+    if press & (UP | DOWN):
+        if picks:
+            s["qty"] = 1
     elif press & RIGHT:
         if kind == 2:
             if s["counts"][s["sel"]] >= s["qty"] + 1:
@@ -972,7 +979,7 @@ def storage_press(s, press, inv_a, inv_b, confirm, cancel):
             return i
         s["mode"] = 0
         return None
-    mode, result = chrome(s, press, 2, confirm, cancel)
+    mode, result = chrome(s, press, 2, confirm, cancel, picks=True)
     if result == -1:
         return -1
     if mode == 1:
@@ -1298,7 +1305,7 @@ def game_storage_run(base, which, inv_a, inv_b, st, cursor, presses):
     for at in (0x80027A40, 0x800279D8,                 # pad_wait_release, pad_drain_press
                0x80026FE4, 0x800270F8,                 # frame_begin, frame_end
                0x80025468, 0x80025B24,                 # ui_panel, the prompt's answers
-               0x80025BE8, 0x80027A9C, 0x80024F88):    # the model, its load, the guide
+               0x80025BE8, 0x80024F88):                # the model and the guide
         cpu.hooks[at] = lambda c: 0
     try:
         cpu.call(STORAGE_SCREENS[which])
@@ -2536,7 +2543,7 @@ def shop_press(s, press, inv, stock0, confirm, cancel):
             stock0[i] = v if v < 0x64 else 0x63
         return i
     kind = (1 if n > 0 else 0) if s["buy"] else 2
-    mode, result = chrome(s, press, kind, confirm, cancel)
+    mode, result = chrome(s, press, kind, confirm, cancel, picks=True)
     if result == -1:
         return -1
     if mode == 1:
@@ -2586,7 +2593,7 @@ def game_shop(base, buy, n, inv, gold, stocks, st, cursor, presses):
 
     cpu.hooks[0x800279A4] = latch
     for at in (0x80027A40, 0x800279D8, 0x80026FE4, 0x800270F8, 0x80025468, 0x80025B24,
-               0x80025BE8, 0x80027A9C, 0x80024F88):
+               0x80025BE8, 0x80024F88):
         cpu.hooks[at] = lambda c: 0
     try:
         cpu.call(SHOP_ROUTINES[buy], n)

@@ -571,7 +571,7 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   16062 of 16062 cases:
+the port against the game's own code, byte for byte   18372 of 18372 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard,
@@ -616,7 +616,11 @@ the port against the game's own code, byte for byte   16062 of 16062 cases:
                                                        collision, and
                                                        actor_table_clear;
                                                        actors_retire_marked;
-                                                       entity_table_init
+                                                       entity_table_init; the
+                                                       menus' turning model,
+                                                       menu_model_pick and
+                                                       sub_80025be8, and
+                                                       ui_menu_chrome whole
 the card's question, against the game's own           40 of 40 frames, 100 of
 card_format_question over menu1 (tools/cardq.py)      100 runs; the title's
                                                        screen, read_overlay_arg2

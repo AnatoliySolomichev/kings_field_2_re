@@ -1769,6 +1769,155 @@ def _whole_actor_table(args):
     return [(ACTOR_TABLE, ACTOR_SLOTS * ACTOR_STRIDE)]
 
 
+# --- the menus' turning model ----------------------------------------------
+
+MODEL_SWITCH = 0x801B25DF        # OPTION 2's third switch: the lists turn the chosen thing
+MODEL_AT = mipsrun.GP + 0x1C     # godot/menumodel.gd's window, gp+0x1c .. gp+0x194
+MODEL_SIZE = 0x178
+QUANTITY = mipsrun.GP + 0x48
+PLAYER_GOLD = 0x801B2534
+READ_ENTRY_A, READ_ENTRY_C = 0x80019CC4, 0x80027D88
+FILE_CHECKSUM = 0x80019B68
+MODEL_DRAW = 0x8004290C          # sub_8004290c: the posed model under the menu's light
+PAD_READ_LATCH, PAD_DRAIN = 0x800279A4, 0x800279D8
+# The read, the buffer, the CD and the GTE: Godot's (data/engine.json).
+MODEL_STANDS = {0x80061E00: (None, 0),             # the CD paused before the sum
+                0x800194F0: (None, 0),             # the read's buffer taken
+                0x80019518: (None, 0),             # free_resource
+                0x80035C44: (None, 0),             # the model posed into slot 3
+                0x80076168: (None, 0),             # RotMatrix
+                0x80077C9C: (None, 0), 0x80074A64: (None, 0),   # the light matrix
+                0x80074A94: (None, 0),             # the colour matrix
+                0x80074A34: (None, 0), 0x80074AC4: (None, 0)}   # rotation, translation
+MODEL_ALLOW = {a: "the read's sectors and buffer (gp+0x20, gp+0x168, gp+0x16c): "
+                  "Godot's resources, which the port's read is"
+               for a in list(range(mipsrun.GP + 0x20, mipsrun.GP + 0x24))
+               + list(range(mipsrun.GP + 0x168, mipsrun.GP + 0x170))}
+CHROME_ALLOW = {a: "pad_read_latch's latch (gp+0x34), which SELECT or START held lets go: "
+                   "the port's pad, menu.gd _process, has no latch to let go"
+                for a in range(mipsrun.GP + 0x34, mipsrun.GP + 0x38)}
+
+
+def _strew_model(rng, cpu):
+    """The turning model's words at random -- no read, one under way, done,
+    failed; posed or not; nothing picked, 0xff, a thing, anything; a sum to
+    check or none; the thing read or checked; the place and the angles as a
+    read leaves them or anything, the spin 4 or anything -- and the switch,
+    mostly on."""
+    put(cpu, MODEL_SWITCH, 1, rng.choice((1, 1, 1, 0)))
+    put(cpu, mipsrun.GP + 0x1C, 4, rng.choice((0, 1, 2, 2, 2, 3)))
+    put(cpu, mipsrun.GP + 0x24, 4, rng.choice((0, 1, 1)))
+    put(cpu, mipsrun.GP + 0x28, 4, rng.choice((-1, -1, -1, 0xFF, rng.randrange(150),
+                                               rng.randrange(1 << 32))))
+    put(cpu, mipsrun.GP + 0x2C, 4, rng.choice((0, 0, 1, rng.randrange(1, 64))))
+    put(cpu, mipsrun.GP + 0x30, 4, rng.choice((-1, -1, rng.randrange(150))))
+    for i in range(3):
+        put(cpu, mipsrun.GP + 0x180 + 2 * i, 2,
+            rng.choice((0, 0x3E8 if i == 2 else 0, rng.randrange(0x10000))))
+        put(cpu, mipsrun.GP + 0x188 + 2 * i, 2,
+            rng.choice((0, rng.randrange(0x1000), rng.randrange(0x10000))))
+    put(cpu, mipsrun.GP + 0x190, 4, rng.choice((4, 4, 0, -3, 0x7FFF, rng.randrange(1 << 32))))
+
+
+def make_model_pick(rng, cpu):
+    """menu_model_pick over a snapshot: the switch and the words strewn, a
+    thing's id or anything."""
+    _strew_model(rng, cpu)
+    put(cpu, QUANTITY, 4, rng.choice((1, 2, 7, 99)))
+    return [rng.choice((rng.randrange(150), 0xFF, rng.randrange(1 << 32)))]
+
+
+def make_model_turn(rng, cpu):
+    """sub_80025be8 over a snapshot, its words strewn and its argument a
+    list's record on the stack -- or, now and then, one whose low byte is
+    0xff. read_entry_c answers 1 (the logic asks only whether the sectors
+    are 0) and file_checksum good or bad; the draw is a call, ["draw"]."""
+    _strew_model(rng, cpu)
+    answer = rng.choice((0, 0, 0, 1, 0x5A))
+
+    def read_a(c):
+        c.calls.append(["read_entry_a", c.r[4], c.r[5]])
+        return 0x2000
+
+    def read_c(c):
+        c.calls.append(["read_entry_c", c.r[4], c.r[5] & 0xFFFF])
+        return 1
+
+    def summed(c):
+        c.calls.append(["file_checksum"])
+        return answer
+
+    def draw(c):
+        c.calls.append(["draw"])
+        return 0
+    cpu.hooks[READ_ENTRY_A] = read_a
+    cpu.hooks[READ_ENTRY_C] = read_c
+    cpu.hooks[FILE_CHECKSUM] = summed
+    cpu.hooks[MODEL_DRAW] = draw
+    cpu.extra = {"good": answer == 0}
+    return [rng.choice((0x801FBE18, 0x801FBE20, 0x801FBEFF, ARGS + 0x18))]
+
+
+CHROME_WORDS = (0x1000, 0x4000, 0x2000, 0x8000, 0x20, 0x40, 0x10, 0x80, 0)
+
+
+def make_chrome(rng, cpu):
+    """ui_menu_chrome over a snapshot: a list's record at ARGS -- its count
+    (none, a few, many), rows, the rows shown, the selection and its row,
+    mostly as a list keeps them -- its counts, prices and things, the kind
+    (0 none, 1 buying, 2 storing or selling, 3), the gold, the quantity, the
+    scheme's confirm and cancel, the model's words; one word read, a button
+    or SELECT or START with the shoulders, the triangle and the square, or
+    anything; the two answers' words strewn."""
+    _strew_model(rng, cpu)
+    n = rng.choice((0, 1, 2, 3, 5, 12, 40, 150, rng.randrange(256)))
+    rows = rng.choice((3, 5, 8, rng.randrange(1, 12)))
+    if n and rng.random() < 0.85:
+        sel = rng.randrange(n)
+        row = min(sel, rng.randrange(rows))
+        first = sel - row
+    else:
+        sel, row, first = rng.randrange(256), rng.randrange(256), rng.randrange(256)
+    rec = ARGS
+    put(cpu, rec + 0x1E, 1, n)
+    put(cpu, rec + 0x1F, 1, rows)
+    put(cpu, rec + 0x20, 1, first)
+    put(cpu, rec + 0x21, 1, sel)
+    put(cpu, rec + 0x22, 1, row)
+    put(cpu, rec + 0x2C, 4, ARGS + 0x100)
+    put(cpu, rec + 0x30, 4, ARGS + 0x200)
+    for i in range(256):
+        put(cpu, ARGS + 0x100 + i, 1, rng.choice((1, 2, 5, 98, 99, rng.randrange(256))))
+        put(cpu, ARGS + 0x200 + 4 * i, 4, rng.choice((10, 100, 3000, rng.randrange(1 << 20))))
+        put(cpu, ARGS + 0x700 + i, 1, rng.randrange(256))
+    put(cpu, PLAYER_GOLD, 4, rng.choice((0, 50, 1000, 99999, rng.randrange(1 << 32))))
+    put(cpu, QUANTITY, 4, rng.choice((1, 1, 2, 5, 98, 99)))
+    confirm, cancel = rng.choice(((0x20, 0x40), (0x40, 0x20)))
+    put(cpu, mipsrun.GP + 0x38, 4, confirm)
+    put(cpu, mipsrun.GP + 0x3C, 4, cancel)
+    put(cpu, ARGS + 0x80, 4, rng.randrange(1 << 32))
+    put(cpu, ARGS + 0x84, 4, rng.choice((-0x63, rng.randrange(1 << 32))))
+    r = rng.random()
+    if r < 0.45:
+        word = rng.choice(CHROME_WORDS)
+    elif r < 0.85:
+        word = rng.choice((0x100, 0x800, 0x900)) | sum(
+            b for b in (0x8, 0x2, 0x4, 0x1, 0x10, 0x80) if rng.random() < 0.3)
+        if rng.random() < 0.3:
+            word |= rng.choice(CHROME_WORDS)
+    else:
+        word = rng.randrange(0x10000)
+
+    def latch(c):
+        return word
+    cpu.hooks[PAD_READ_LATCH] = latch
+    cpu.hooks[PAD_DRAIN] = lambda c: 0
+    cpu.hooks[mipsrun.VSYNC] = lambda c: 0
+    cpu.extra = {"word": word}
+    return [rec, rng.choice((0, ARGS + 0x700)), ARGS + 0x80, ARGS + 0x84,
+            rng.choice((0, 1, 2, 3))]
+
+
 SPECS = {s.name: s for s in (
     Spec("apply_damage", 0x8002A6F4, "player.gd", "_apply_damage", make_apply_damage,
          {RAND: ("rand", 0), SOUND_PLAY_2D: ("sound_play_2d", 2)}, draws=2, allow=PADS, context=PLAYER_BLOCK),
@@ -1878,6 +2027,11 @@ SPECS = {s.name: s for s in (
          context=_whole_actor_table, allow=COLLISION_WORK, per=10),
     Spec("actor_table_build", 0x800530F8, "static", "actortable.gd build", make_actor_table,
          ram=actor_rams, context=_whole_actor_table, allow=COLLISION_WORK, per=3),
+    Spec("menu_model_pick", 0x80027A9C, "static", "menumodel.gd pick", make_model_pick, per=10),
+    Spec("sub_80025be8", 0x80025BE8, "static", "menumodel.gd turn", make_model_turn,
+         MODEL_STANDS, allow=MODEL_ALLOW, per=40),
+    Spec("ui_menu_chrome", 0x800222FC, "static", "menu.gd chrome_pad", make_chrome,
+         {mipsrun.UI_SOUND: ("ui_sound", 1)}, allow=CHROME_ALLOW, per=60),
 )}
 
 

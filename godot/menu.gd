@@ -796,7 +796,7 @@ static func storage_press(s: Dictionary, press: int, inv_a: PackedByteArray,
 			return i
 		s["mode"] = 0
 		return -0x63
-	var c := chrome_pad(s, press, 2, confirm, cancel)
+	var c := chrome_pad(s, press, 2, confirm, cancel, s["ids"])
 	if int(c[1]) == -1:
 		return -1
 	if int(c[0]) == 1:
@@ -812,24 +812,31 @@ static func storage_press(s: Dictionary, press: int, inv_a: PackedByteArray,
 	return -0x63
 
 
-# ui_menu_chrome's pad: one word read, one thing done, in this order -- an
-# empty list goes at any button; UP and DOWN move the selection
-# (chrome_move); RIGHT raises the quantity (s["qty"], gp+0x48) -- with kind 2
-# (the storage, selling) while the chosen row's count holds one more, with
-# kind 1 (buying) while the gold pays for one more at the row's price and
-# what is carried stays under 100 with it -- and with any kind LEFT lowers
-# it to no less than 1; the confirm asks (mode 1), the cancel leaves (-1).
+# ui_menu_chrome (0x800222fc), whole: one word read, one thing done, in
+# this order -- an empty list goes at any button; UP and DOWN move the
+# selection (chrome_move) and, for a list that names its rows' things
+# (`ids`, the game's a1), pick the new row's thing for the turning model,
+# which puts the quantity back to 1 (menu_model_pick); RIGHT raises the
+# quantity (s["qty"], gp+0x48) -- with kind 2 (the storage, selling) while
+# the chosen row's count holds one more, with kind 1 (buying) while the gold
+# pays for one more at the row's price and what is carried stays under 100
+# with it -- and with any kind LEFT lowers it to no less than 1; the confirm
+# asks (mode 1), the cancel leaves (-1). Then, whatever was done, SELECT or
+# START held turns or moves the model (KFMenuModel.chrome_turn).
 # [mode, result -0x63 or -1].
-# @orig game:0x80022374 ui_menu_chrome+0x78  status:partial -- the pad's arms, verified through storage_check and shop_check (200 of 200 runs each as the game's own): the up, the down, both quantities, the confirm and the cancel, and their sounds (0xc a move, 0xe a refusal and the way out); not the model's turning
-static func chrome_pad(s: Dictionary, press: int, kind: int, confirm: int, cancel: int) -> Array:
+# @orig game:0x800222fc ui_menu_chrome  status:verified -- tools/against.py, the game's own over every snapshot: the list's five bytes, the quantity, the two answers, the model's words, the sounds in order (the self-test's against the game:); before, storage_check and shop_check (200 of 200 runs each) with the pick stood in, which hid the quantity's going back to 1
+static func chrome_pad(s: Dictionary, press: int, kind: int, confirm: int, cancel: int,
+		ids = []) -> Array:
+	var r := [0, -0x63]
 	if int(s["count"]) == 0:
 		if press != 0:
 			hear(0xE)
-			return [0, -1]
-		return [0, -0x63]
-	if press & (UP | DOWN):
+			r = [0, -1]
+	elif press & (UP | DOWN):
 		hear(0xC)
 		chrome_move(s, press)
+		if ids.size() > 0:
+			s["qty"] = KFMenuModel.pick(KFMenuModel.m, int(ids[int(s["sel"])]), int(KFGame.display[2]) != 0)
 	elif press & RIGHT:
 		var k := int(s["sel"])
 		if kind == 2:
@@ -850,11 +857,12 @@ static func chrome_pad(s: Dictionary, press: int, kind: int, confirm: int, cance
 			hear(0xC)
 			s["qty"] = int(s["qty"]) - 1
 	elif press & confirm:
-		return [1, -0x63]
+		r = [1, -0x63]
 	elif press & cancel:
 		hear(0xE)
-		return [0, -1]
-	return [0, -0x63]
+		r = [0, -1]
+	KFMenuModel.chrome_turn(KFMenuModel.m, press)
+	return r
 
 
 # One word of ui_prompt's loop: UP or DOWN turns between its two answers,
@@ -1389,7 +1397,7 @@ static func shop_press(s: Dictionary, press: int, inv: PackedByteArray, stock0: 
 	var kind := 2
 	if bool(s["buy"]):
 		kind = 1 if n > 0 else 0
-	var c := chrome_pad(s, press, kind, confirm, cancel)
+	var c := chrome_pad(s, press, kind, confirm, cancel, s["ids"])
 	if int(c[1]) == -1:
 		return -1
 	if int(c[0]) == 1:
@@ -2384,7 +2392,7 @@ static func sage_list(inv: PackedByteArray, req: PackedByteArray) -> Dictionary:
 # on an empty list, answers -1. The thing chosen, -1, or null to go on.
 # @orig game:0x80021ba8 sage_choose+0xfc  status:verified 80/80 -- the loop: the chrome, the sound, the answer, as the game's own runs it on scripted pads (tools/sage.py)
 static func sage_press(s: Dictionary, press: int, confirm: int, cancel: int):
-	var c := chrome_pad(s, press, 3, confirm, cancel)
+	var c := chrome_pad(s, press, 3, confirm, cancel, s["ids"])
 	if int(c[1]) == -1:
 		return -1
 	if int(c[0]) == 1:
@@ -2667,7 +2675,7 @@ func _close() -> void:
 
 # One frame of whichever screen is up, on the buttons newly down.
 # @orig game:0x800221e8 sub_800221e8  status:transcribed -- the main page's choice: up and down round the six, the confirm and the cancel
-# @orig game:0x800222fc ui_menu_chrome  status:partial -- the list's up and down, the confirm and the cancel, for the lists _step runs itself (the storage's go through chrome_pad, which has the quantity); not the model's turning
+# @orig game:0x800223a4 ui_menu_chrome+0xa8  status:partial -- for the lists _step runs itself through chrome_move: the up and down, the confirm and the cancel; not their pick or the model's turning, which chrome_pad has
 # @orig game:0x80024c70 ui_prompt  status:partial -- kind 0, "use" and "cancel"
 # @orig game:0x8001d784 menu_records  status:transcribed -- status/records' two lines: OFFENSE/DEFENSE (menu_ratings) and CONVERSATION (text_pager, records_open)
 # @orig game:0x8001d8a4 menu_ratings  status:transcribed -- the ratings page until a button is pressed

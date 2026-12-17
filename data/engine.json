@@ -278,32 +278,18 @@
    "status": "done",
    "port": "menu.gd draws the quad or the sprite on Godot's canvas, held primitive for primitive to the menus' snapshots"
   },
-  "0x80027ac0": {
-   "name": "menu_model_load",
-   "kind": "disc",
-   "status": "none",
-   "port": "nothing",
-   "missing": "the thing the menus turn (sub_80025be8) is not drawn in the port"
-  },
-  "0x80027b5c": {
-   "name": "sub_80027b5c",
-   "kind": "console",
-   "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
-  },
   "0x80027bb4": {
    "name": "sub_80027bb4",
    "kind": "disc",
-   "status": "none",
-   "port": "nothing",
-   "missing": "the thing the menus turn (sub_80025be8) is not drawn in the port"
+   "status": "done",
+   "port": "nothing to do: it puts the CD's callback for the lists' reads in (0x80027ea8), and the port's read of a thing's model is at once -- KFMenuModel.read_done stands for the callback"
   },
   "0x80027c8c": {
    "name": "sub_80027c8c",
    "kind": "disc",
-   "status": "none",
-   "port": "nothing",
-   "missing": "the thing the menus turn (sub_80025be8) is not drawn in the port"
+   "status": "partial",
+   "port": "KFMenuModel.close, the model let go and nothing picked (its stretch from +0x8); the read it waits for and the callbacks it puts back are Godot's, at once",
+   "missing": "no list of the port's calls it yet as it goes"
   },
   "0x80027d88": {
    "name": "read_entry_c",
