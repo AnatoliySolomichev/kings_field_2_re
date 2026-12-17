@@ -6018,9 +6018,18 @@ words beside `gp` (`godot/menumodel.gd` keeps them where the game does):
 * `gp+0x28`, the thing picked and not yet read (-1, or 0xff, for none):
   **`menu_model_pick`** (`0x80027a9c`) puts the row's id there while the
   switch is on, and sets the list's quantity `gp+0x48` to 1 either way.
-  Each list calls it as it opens, and `ui_menu_chrome` after every UP or
-  DOWN when its caller hands it the rows' ids (a1 not 0: USE ITEM, the
-  equipment's list and BUTTON list, the storage, the shops, the sage).
+  Each list calls it as it opens -- USE ITEM, STORE, TAKE OUT and selling
+  with a row to show (`0x8001ab3c`, `0x8001df90`, `0x8001e260`,
+  `0x800217f4`), buying whatever its count (`0x800213cc`: an empty
+  list's row is whatever its frame held, and the port picks none), the
+  equipment's list and BUTTON list only past their last row, "take off"
+  or nothing (`0x8001ce54`, `0x8001d5a8`: a count of 2 and over), the sage
+  before its first frames (`0x80021b48`) -- and `ui_menu_chrome` after
+  every UP or DOWN when its caller hands it the rows' things (a1 not 0:
+  those seven, and never the smith's, the spells' or the saves'). A list
+  goes through `sub_80027c8c` -- its way out, or USE taken -- and the
+  storage's and the shops' pages around their lists (`item_menu`,
+  `menu_shop`), which put the CD's callback in first (`sub_80027bb4`).
 * `gp+0x1c`, the read: 0 none, 1 under way, 2 done, 3 failed. The CD's
   callback the lists put in (`sub_80027bb4` installs `0x80027ea8`) counts
   the sectors down and sets 2 after the last, 3 on an error. The paper,

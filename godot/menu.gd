@@ -16,9 +16,9 @@ extends Control
 #   ui_panel        a list: the rows, the mode's numbers, the frame, the
 #                   chosen row's pulsing bar, the button legend
 #
-# The world stands still while it is up (KFGame.modal). Not here yet: the
-# chosen thing's model turning in the "use item" screen (0x80025be8), the
-# guide pages (0x80024f88).
+# The world stands still while it is up (KFGame.modal). The lists that show
+# things turn the chosen one's model behind them (godot/menumodel.gd), its
+# faces filed with the screen's own primitives (_model_draw, _draw_poly).
 #
 # @exe game
 
@@ -42,7 +42,8 @@ const STORE_LAST := 0x95                                      # the storage's li
 const CANCEL_WORD := [0x02, 0x00, 0x0D, 0x02, 0x04, 0x0B, 0xFF]   # "cancel"
 const MAP_THING := 0x60                                       # the fairy's map (sub_8001babc)
 const KEY_THING := 0x85                                       # Ichrius' key, whole (sub_8001c030)
-const MODEL_SCREENS := ["use_item"]                         # the lists that turn the chosen thing
+# the lists that turn the chosen thing, and what each names its rows' things by
+const MODEL_SCREENS := ["use_item", "equip_list", "button_list", "storage_list", "shop_list", "sage"]
 const FIRST_THING := 0x5F
 const LAST_THING := 0x95
 # ui_panel's modes with no count column
@@ -663,7 +664,7 @@ static func equipment_list(st: Dictionary, sel: int) -> Dictionary:
 # ui_equip_page's list (0x8001cbb8) for a line: what is carried in its range
 # and "TAKE OFF", the other item line's thing counted one less, the
 # selection on what is worn now -- under ui_menu_label's title "EQUIPMENT".
-# @orig game:0x8001cbb8 ui_equip_page  status:partial -- the list, its choosing, the prompt and the equipping, the list and prompt drawn as the game draws them (equip2, equip3: 4 of 4 buffers); not the thing's model turning (0x80025be8) or the guide (0x80024f88)
+# @orig game:0x8001cbb8 ui_equip_page  status:transcribed -- whole: the list, its choosing through ui_menu_chrome (verified), the confirm's sound, the prompt and the equipping, the list and prompt drawn as the game draws them (equip2, equip3: 4 of 4 buffers), the guide, and the turning model -- the pick past "take off" alone, a frame each (menu.gd _model_frame), let go on the way out; not run whole against the game's own
 static func equip_list(inv: PackedByteArray, line: int, st: Dictionary) -> Dictionary:
 	var counted := inv.duplicate()
 	if line == 7 or line == 8:
@@ -754,8 +755,8 @@ static func store_rows(inv: PackedByteArray, st: Dictionary) -> Dictionary:
 # (1, menu_take_out) the things in storage, inventory_b, as item_list does;
 # three rows from y 0x93, the selection where gp+0x1a or gp+0x1b left it, the
 # quantity 1 as ui_menu_label leaves it.
-# @orig game:0x8001dee4 menu_store  status:partial -- "store": verified, the list 200 of 200 as the game's own builds it, and runs of pad words through storage_press as the game's own runs them, over menu1 (tools/ui.py storage_check); not the thing's turning model or the guide
-# @orig game:0x8001e1b4 menu_take_out  status:partial -- "take out", verified by the same check; not the model or the guide
+# @orig game:0x8001dee4 menu_store  status:transcribed -- whole: "store", the list 200 of 200 as the game's own builds it and runs of pad words through storage_press as the game's own runs them, over menu1 (tools/ui.py storage_check, the model stood in for there), the guide, and the turning model -- picked as the list comes up, a frame each (menu.gd _model_frame)
+# @orig game:0x8001e1b4 menu_take_out  status:transcribed -- whole: "take out", as menu_store, its list and pad verified by the same check
 static func storage_list(which: int, inv: PackedByteArray, st: Dictionary, cursor: int) -> Dictionary:
 	var l := store_rows(inv, st) if which == 0 else item_list(inv, 0, STORE_LAST)
 	var counts: Array = l["counts"]
@@ -1143,7 +1144,7 @@ static func magic_list(table: PackedByteArray, st: Dictionary) -> Dictionary:
 # 0x85, with their counts, then every spell unlocked with its MP, mode 0x10,
 # then "TAKE OFF"; the selection on the button's spell or, with none, its
 # thing.
-# @orig game:0x8001d3a0 sub_8001d3a0  status:partial -- the list, its selection, the prompt, set_spell_b and set_button_item; not the thing's model (0x80025be8), the guide, or the sound banks
+# @orig game:0x8001d3a0 sub_8001d3a0  status:partial -- the list, its selection through ui_menu_chrome (verified), the confirm's sound, the prompt, set_spell_b and set_button_item, the guide, and the turning model of a thing's row (a spell's is 0xff: none); not the sound banks
 static func button_list(inv: PackedByteArray, table: PackedByteArray, st: Dictionary) -> Dictionary:
 	var counted := inv.duplicate()
 	counted[0x85] = 0
@@ -1186,7 +1187,7 @@ static func button_list(inv: PackedByteArray, table: PackedByteArray, st: Dictio
 
 
 # The "use item" screen's 2D part, as tools/ui.py draws it.
-# @orig game:0x8001aa84 menu_use_item  status:partial -- the list, its pad and the prompt, the turning model (KFMenuModel, sub_80025be8 a frame with the row's thing), the map, the papers, the key and the guide (menu.gd _step's "use_item" and "prompt"); not run whole against the game's own
+# @orig game:0x8001aa84 menu_use_item  status:transcribed -- whole: the list, its pad through ui_menu_chrome (verified), the confirm's sound and the prompt, the turning model (KFMenuModel, sub_80025be8 a frame with the row's thing), the map, the papers, the key and the guide (menu.gd _step's "use_item" and "prompt"); not run whole against the game's own
 static func use_item_screen(lk: Dictionary, s: Dictionary) -> Dictionary:
 	var o := {}
 	panel(o, lk, s, 1)
@@ -1371,8 +1372,8 @@ static func shop_mode(s: Dictionary) -> int:
 # Selling: kind 2, refused when the row's count is under the quantity,
 # ui_prompt(s, 4); yes adds the gold, takes the quantity, and puts it into
 # shop 0's stock, held to 99. -0x63 while up, -1 when it goes, or the id.
-# @orig game:0x80021298 shop_buy  status:partial -- the pad, the checks and the purchase, verified: tools/ui.py shop_press, 200 of 200 runs of both as the game's own and 5 of 5 aimed at shop 0's stock (shop_check); the self-test this to it, the sounds among them; not the model's turning or the guide
-# @orig game:0x80021724 shop_sell  status:partial -- the same, selling, verified with it
+# @orig game:0x80021298 shop_buy  status:transcribed -- whole: the pad, the checks and the purchase, verified: tools/ui.py shop_press, 200 of 200 runs of both as the game's own (the model stood in for there) and 5 of 5 aimed at shop 0's stock (shop_check); the self-test this to it, the sounds among them; the guide, and the turning model picked as the list comes up, a frame each (menu.gd _model_frame)
+# @orig game:0x80021724 shop_sell  status:transcribed -- whole: the same, selling, verified with it
 static func shop_press(s: Dictionary, press: int, inv: PackedByteArray, stock0: PackedByteArray,
 		confirm: int, cancel: int) -> int:
 	var n := int(s["shop"])
@@ -1945,19 +1946,43 @@ func pulse_step() -> void:
 
 # The turning model's frame on the screens that show one: the read under
 # way taken as done (Godot's resources are at hand), then sub_80025be8 --
-# USE ITEM and its prompt hand it the chosen row's thing (menu_use_item
-# 0x8001ad80, ui_prompt 0x80024f20), and a list with no rows nothing; the
-# guide its thing, but for a spell's page (ui_guide 0x800251b4).
-# @port engine -- sub_80025be8 a frame, as menu_use_item's and ui_prompt's loops call it after frame_begin
+# every list hands it the chosen row's thing after frame_begin -- USE ITEM
+# (0x8001ad80), the equipment's list and BUTTON list (0x8001cf70,
+# 0x8001d6e8), STORE and TAKE OUT (0x8001e10c, 0x8001e3dc), buying and
+# selling (0x8002159c, 0x80021944), the sage (0x80021c40) -- and so does
+# their ui_prompt (0x80024f20); a list with no rows nothing; the guide its
+# thing, but for a spell's page (ui_guide 0x800251b4).
+# @port engine -- sub_80025be8 a frame, as the lists' loops and ui_prompt's call it after frame_begin
 func _model_frame() -> void:
 	model_drawn = false
 	var w := KFMenuModel.m
 	KFMenuModel.read_done(w)
 	var on := int(KFGame.display[2]) != 0
-	if state in ["use_item", "prompt"] and int(list.get("count", 0)) > 0:
-		model_drawn = KFMenuModel.turn(w, int(list["ids"][int(list["sel"])]), on, true)
+	var s := _model_list()
+	if not s.is_empty() and int(s.get("count", 0)) > 0:
+		var ids: Array = s["items"] if s.has("items") else s["ids"]
+		model_drawn = KFMenuModel.turn(w, int(ids[int(s["sel"])]), on, true)
 	elif state == "guide" and str(guide["back"]) in MODEL_SCREENS and int(guide["kind"]) != 1:
 		model_drawn = KFMenuModel.turn(w, int(guide["thing"]), on, true)   # ui_guide 0x800251b4
+
+
+# The list up now whose chosen row's thing the model is -- USE ITEM, the
+# equipment's list and its BUTTON list (its things; a spell's row 0xff),
+# the storage, the shops and the sage, and their prompts -- or {}.
+# @port helper -- which of the port's lists stands for the routine calling sub_80025be8
+func _model_list() -> Dictionary:
+	match state:
+		"use_item", "prompt":
+			return list
+		"equip_list", "equip_prompt", "button_list", "button_prompt":
+			return chooser
+		"storage_list":
+			return stash
+		"shop_list":
+			return stall
+		"sage":
+			return sage
+	return {}
 
 
 # menu_model_pick from a screen of the port's: the row's thing kept to be
@@ -2266,7 +2291,7 @@ static func smith_take(inv_a: PackedByteArray, inv_b: PackedByteArray) -> void:
 # list over what stands on the screen, with the turning model off while it
 # runs (0x801b25df 0, put back), ui_sound(0xc), then the loop; `smith_answer`
 # the thing or -1 (loot.gd hands it back to the arm).
-# @orig game:0x80021d94 smith_choose  status:partial -- the list, the loop, the prompt, the answer and thing 124 taken, verified (tools/smith.py); the turning model is off in it anyway, and the port draws none
+# @orig game:0x80021d94 smith_choose  status:transcribed -- whole: the list, the loop, the prompt, the answer and thing 124 taken, verified (tools/smith.py); its turning model is off while it runs (0x801b25df 0), and its list hands ui_menu_chrome no things, so no model -- the port's "smith" picks none and turns none
 func open_smith(inv_a: PackedByteArray, inv_b: PackedByteArray) -> void:
 	KFGame.modal = true
 	smith = smith_list(inv_a, inv_b)
@@ -2445,13 +2470,15 @@ static func sage_page(ident: int, req: PackedByteArray) -> int:
 # the wise fruits' count is 4 (script_interpreter's .L23): the list, two
 # frames, ui_sound(0xc), then the loop; `sage_answer` the page -- ITEM.T
 # 0x1e8 + it is what script_interpreter shows (loot.gd) -- or -1.
-# @orig game:0x80021aac sage_choose  status:partial -- the list, the loop, the byte and the page, verified (tools/sage.py); not the chosen thing's turning model (sub_80025be8), which no list of the port's draws
+# @orig game:0x80021aac sage_choose  status:transcribed -- whole: the list, the loop, the byte and the page, verified (tools/sage.py, the model stood in for there); the turning model picked before its first frames, a frame each (menu.gd _model_frame), let go as it ends
 func open_sage(inv: PackedByteArray) -> void:
 	KFGame.modal = true
 	if KFGame.guide_require.is_empty():
 		KFGame.guide_require = PackedByteArray(data["guide_require"])
 	sage = sage_list(inv, KFGame.guide_require)
 	sage_answer = -1
+	if int(sage["count"]) > 0:
+		model_pick(int(sage["ids"][int(sage["sel"])]))
 	state = "sage"
 	visible = true
 	acc = 0.0
@@ -2863,8 +2890,11 @@ func _step(press: int) -> void:
 				var inv: KFItems = player.inventory
 				stash = storage_list(storage_sel, inv.b if storage_sel == 1 else inv.a,
 					_equip_state(), int(KFGame.cursors[2 + storage_sel]))
+				if int(stash["count"]) > 0:
+					model_pick(int(stash["ids"][int(stash["sel"])]))
 				state = "storage_list"
 			elif press & cancel:
+				KFMenuModel.close(KFMenuModel.m)    # item_menu's sub_80027c8c (0x8001debc)
 				state = "main"
 		"storage_list":
 			var inv: KFItems = player.inventory
@@ -3085,6 +3115,8 @@ func _step(press: int) -> void:
 				var stock: PackedByteArray = _shop_stock(shop)
 				stall = shop_buy_list(shop, stock, inv.a, int(player.gold)) if shop_sel == 0 \
 					else shop_sell_list(shop, inv.a, _equip_state(), int(player.gold), sell_cursor)
+				if int(stall["count"]) > 0:
+					model_pick(int(stall["ids"][int(stall["sel"])]))
 				state = "shop_list"
 			elif press & cancel:
 				_close()
@@ -3169,61 +3201,86 @@ func _step(press: int) -> void:
 			elif press & confirm:
 				if EQUIP_RANGES.has(equip_sel):
 					chooser = equip_list(player.inventory.a, equip_sel, _equip_state())
+					if int(chooser["count"]) >= 2:    # ui_equip_page 0x8001ce54: past "take off" alone
+						model_pick(int(chooser["ids"][int(chooser["sel"])]))
 					state = "equip_list"
 				elif equip_sel == 1:
 					chooser = magic_list(_spell_table(), _equip_state())
 					state = "magic_list"
 				elif equip_sel == 9:
 					chooser = button_list(player.inventory.a, _spell_table(), _equip_state())
+					if int(chooser["count"]) >= 2:    # sub_8001d3a0 0x8001d5a8
+						model_pick(int(chooser["items"][int(chooser["sel"])]))
 					state = "button_list"
 				else:
 					KFInfo.note("menu: the equipment's line %d is not ported yet" % equip_sel)
 			elif press & cancel:
 				state = "main"
-		"equip_list":
-			if press & (UP | DOWN):
-				chrome_move(chooser, press)
-			elif press & confirm:
-				prompt_sel = 0
-				state = "equip_prompt"
-			elif press & cancel:
+		"equip_list", "button_list":
+			# ui_equip_page's and sub_8001d3a0's loops: ui_menu_chrome with the
+			# rows' things (the pick, the sounds, the model's turning), the
+			# confirm's ui_sound(0xd) and the prompt; the way out lets the model
+			# go (sub_80027c8c, 0x8001cfa0 and 0x8001d718)
+			var things: Array = chooser["ids"] if state == "equip_list" else chooser["items"]
+			var c := chrome_pad(chooser, press, 0, confirm, cancel, things)
+			if int(c[1]) == -1:
+				KFMenuModel.close(KFMenuModel.m)
 				state = "equip"
-		"magic_list", "button_list":
+			elif int(c[0]) == 1:
+				hear(0xD)
+				prompt_sel = 0
+				state = "equip_prompt" if state == "equip_list" else "button_prompt"
+		"magic_list":
 			if press & (UP | DOWN):
 				chrome_move(chooser, press)
 			elif press & confirm:
 				prompt_sel = 0
-				state = "magic_prompt" if state == "magic_list" else "button_prompt"
+				state = "magic_prompt"
 			elif press & cancel:
 				state = "equip"
 		"magic_prompt", "button_prompt":
 			# ui_prompt(s, 5, 4 or 0x10, ...): "USE" puts the choice in its slot and
 			# closes the page; "CANCEL" goes back to the list
 			var back := "magic_list" if state == "magic_prompt" else "button_list"
-			if press & (UP | DOWN):
+			if state == "button_prompt":
+				var was := prompt_sel
+				var r := prompt_press(prompt_sel, press, confirm, cancel)
+				prompt_sel = int(r[0])
+				if prompt_sel != was:
+					moved = true
+				if r[1] != null:
+					if int(r[1]) == 0:
+						var k := int(chooser["sel"])
+						KFMenuModel.close(KFMenuModel.m)               # 0x8001d718
+						_set_button(int(chooser["spells"][k]), int(chooser["items"][k]))
+						state = "equip"
+					else:
+						state = back
+			elif press & (UP | DOWN):
 				prompt_sel = 1 - prompt_sel
 				moved = true
 			elif press & confirm and prompt_sel == 0:
 				var k := int(chooser["sel"])
-				if state == "magic_prompt":
-					player.spell_a = int(chooser["ids"][k])            # set_spell_a
-					KFAudio.get_audio().spell_bank(0, player.spell_a)   # and its bank
-				else:
-					_set_button(int(chooser["spells"][k]), int(chooser["items"][k]))
+				player.spell_a = int(chooser["ids"][k])            # set_spell_a
+				KFAudio.get_audio().spell_bank(0, player.spell_a)   # and its bank
 				state = "equip"
 			elif press & (confirm | cancel):
 				state = back
 		"equip_prompt":
-			# ui_prompt(s, 5, 5, id): "USE" or "CANCEL"; either way back to the list
-			# unless it was used
-			if press & (UP | DOWN):
-				prompt_sel = 1 - prompt_sel
+			# ui_prompt(s, 5, 5, id): "USE" or "CANCEL", its sounds; back to the
+			# list unless it was used, which lets the model go (0x8001cfa0)
+			var was := prompt_sel
+			var r := prompt_press(prompt_sel, press, confirm, cancel)
+			prompt_sel = int(r[0])
+			if prompt_sel != was:
 				moved = true
-			elif press & confirm and prompt_sel == 0:
-				_equip(int(chooser["line"]), int(chooser["ids"][int(chooser["sel"])]))
-				state = "equip"
-			elif press & (confirm | cancel):
-				state = "equip_list"
+			if r[1] != null:
+				if int(r[1]) == 0:
+					KFMenuModel.close(KFMenuModel.m)
+					_equip(int(chooser["line"]), int(chooser["ids"][int(chooser["sel"])]))
+					state = "equip"
+				else:
+					state = "equip_list"
 
 
 # menu_use_item for the fairy's map (0x8001ac6c..0x8001aca4), after the
@@ -3473,6 +3530,7 @@ func _build() -> void:
 		"inn":
 			inn_page(ot, look, int(inn["n"]), int(inn["sel"]), int(inn["gold"]))
 		"shop_list":
+			_model_draw()
 			if int(stall["mode"]) == 1:
 				panel(ot, look, stall, shop_mode(stall) | 0x8000)
 				var one: Array = rec("0x8007e778")
@@ -3506,6 +3564,7 @@ func _build() -> void:
 			else:
 				panel(ot, look, smith, 0xC)                              # 0x80021e7c
 		"sage":
+			_model_draw()
 			panel(ot, look, sage, 0xC)                                   # ui_panel(s, 0xc), 0x80021b74
 		"title_probe", "title_box":
 			var b := title_box_args("probe" if state == "title_probe" else title_box)
@@ -3530,6 +3589,7 @@ func _build() -> void:
 			else:
 				save_message(ot, card_box(save_box), 0x46, 0x57, 0xB2, 0x42, 1)
 		"storage_list":
+			_model_draw()
 			if int(stash["mode"]) == 1:
 				panel(ot, look, stash, 7 | 0x8000)
 				options(ot, look, int(stash["prompt"]), MOVE_WORD if storage_sel == 1 else STORE_WORD)
@@ -3540,8 +3600,10 @@ func _build() -> void:
 		"equip":
 			panel(ot, look, equipment_list(_equip_state(), equip_sel), 3)
 		"equip_list":
+			_model_draw()
 			panel(ot, look, chooser, 5)
 		"equip_prompt":
+			_model_draw()
 			panel(ot, look, chooser, 5 | 0x8000)
 			options(ot, look, prompt_sel)
 		"magic_list":
@@ -3550,8 +3612,10 @@ func _build() -> void:
 			panel(ot, look, chooser, 4 | 0x8000)
 			options(ot, look, prompt_sel)
 		"button_list":
+			_model_draw()
 			panel(ot, look, chooser, 0x10)
 		"button_prompt":
+			_model_draw()
 			panel(ot, look, chooser, 0x10 | 0x8000)
 			options(ot, look, prompt_sel)
 

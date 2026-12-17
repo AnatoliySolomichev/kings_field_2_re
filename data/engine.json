@@ -287,9 +287,8 @@
   "0x80027c8c": {
    "name": "sub_80027c8c",
    "kind": "disc",
-   "status": "partial",
-   "port": "KFMenuModel.close, the model let go and nothing picked (its stretch from +0x8); the read it waits for and the callbacks it puts back are Godot's, at once",
-   "missing": "no list of the port's calls it yet as it goes"
+   "status": "done",
+   "port": "KFMenuModel.close, the model let go and nothing picked (its stretch from +0x8), as every list of the port's goes; the read it waits for and the callbacks it puts back are Godot's, at once"
   },
   "0x80027d88": {
    "name": "read_entry_c",
