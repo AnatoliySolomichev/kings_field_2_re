@@ -1828,9 +1828,9 @@ def make_model_pick(rng, cpu):
 
 
 def make_model_turn(rng, cpu):
-    """sub_80025be8 over a snapshot, its words strewn and its argument a
-    list's record on the stack -- or, now and then, one whose low byte is
-    0xff. read_entry_c answers 1 (the logic asks only whether the sectors
+    """sub_80025be8 over a snapshot, its words strewn and its argument the
+    chosen row's thing -- now and then 0xff, none, or anything above it.
+    read_entry_c answers 1 (the logic asks only whether the sectors
     are 0) and file_checksum good or bad; the draw is a call, ["draw"]."""
     _strew_model(rng, cpu)
     answer = rng.choice((0, 0, 0, 1, 0x5A))
@@ -1855,7 +1855,7 @@ def make_model_turn(rng, cpu):
     cpu.hooks[FILE_CHECKSUM] = summed
     cpu.hooks[MODEL_DRAW] = draw
     cpu.extra = {"good": answer == 0}
-    return [rng.choice((0x801FBE18, 0x801FBE20, 0x801FBEFF, ARGS + 0x18))]
+    return [rng.choice((rng.randrange(150), rng.randrange(150), 0xFF, rng.randrange(1 << 32)))]
 
 
 CHROME_WORDS = (0x1000, 0x4000, 0x2000, 0x8000, 0x20, 0x40, 0x10, 0x80, 0)

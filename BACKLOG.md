@@ -749,10 +749,13 @@ Eating heals. Left, roughly in order:
   page and the answer now (PLAYTEST.md);
 * the chosen thing's model turning in the lists (`0x80025be8`): its state
   is in and held to the game's own -- the pick, the read, the check, the
-  turn, SELECT and START turning and moving it (FORMATS.md, "The thing the
-  lists turn"; `godot/menumodel.gd`) -- but no list of the port's runs it
-  each frame yet, and nothing draws it (`sub_8004290c`); the maps and notes
-  (95..100); the guide is in (FORMATS.md, "The guide");
+  turn, SELECT and START turning and moving it -- and so is its drawing,
+  packet for packet against the snapshots (FORMATS.md, "The thing the lists
+  turn"; `godot/menumodel.gd`); USE ITEM, its prompt and its guide run it
+  every frame, the other lists not yet (the equipment's list and BUTTON
+  list, the storage, the shops, the sage). The semi-transparent faces blend
+  half and half, whatever their page's rate; the guide is in (FORMATS.md,
+  "The guide");
 * "equipment" is in (FORMATS.md, "The equipment screen") but for its MAGIC
   and BUTTON lines (`0x8001d0c4`, `0x8001d3a0`), the thing's turning model
   and the guide; a bow in hand (weapons `0x1b`, `0x1c`) draws and looses

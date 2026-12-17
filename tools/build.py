@@ -608,6 +608,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/knock.py", "--game"],
         "what a hit does to the player, against the game's own apply_damage and the three it calls",
         ["what a hit does to the player, against", "first difference"]))
+    steps.append((["tools/menumodel.py"],
+        "the menus' turning model, against the buffers the console drew",
+        ["the turning model,", "first difference"]))
     steps.append((["tools/compass.py", "--check"],
         "the compass's records, against every snapshot's RAM",
         ["switches, pitches"]))

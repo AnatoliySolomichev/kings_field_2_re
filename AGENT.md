@@ -344,6 +344,10 @@ the running world: level 0's scene played headless     347 of 347 objects in the
 the lighting table, against every snapshot             89 856 of 89 856 bytes
 the panel's sprite table, against every snapshot       520 of 520 fields
 the compass's records, against every snapshot          105 of 105 fields
+the menus' turning model, against the buffers the       10 of 10 buffers of five
+console drew (tools/menumodel.py): sub_8004290c and    snapshots, 1759 packets:
+model_prims by the GTE's own arithmetic                corners, colours, UVs,
+                                                       page, command and depth
 the swinging door, against the bp24 recording          226 of 226 steps
 the double doors, against the game's own arms for      18200 of 18200 frames, 140
 opcodes 0x1b and 0 (tools/doors.py double_game_check)  runs over all 35 doors, the
@@ -759,7 +763,7 @@ levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020
 fences 600 of 600 · animation 599 of 599
-equipment 16 of 16 · menus 126 of 126 (ui_panel in every mode among them), 256 of 256 storage, shop, inn,
+equipment 16 of 16 · menus 126 of 126 (ui_panel in every mode among them), the turning model 10 of 10 buffers, 256 of 256 storage, shop, inn,
 BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel colours, 28 of 28 control schemes as the game's
 own apply_control_scheme
 directions 400 of 400

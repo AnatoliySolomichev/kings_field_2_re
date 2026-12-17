@@ -478,9 +478,8 @@
   "0x8004290c": {
    "name": "sub_8004290c",
    "kind": "drawing",
-   "status": "none",
-   "port": "nothing",
-   "missing": "the thing the menus turn (sub_80025be8) is not drawn in the port"
+   "status": "done",
+   "port": "KFMenuModel.draw: every vertex of the posed thing by RTPS -- the GTE's divide and all, KFMenuModel.rtps -- into the screen table with its depth cue, then model_prims(0, 0x64); held packet for packet to the buffers the console drew (tools/menumodel.py, 10 of 10)"
   },
   "0x80042b70": {
    "name": "sub_80042b70",

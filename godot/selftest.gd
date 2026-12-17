@@ -5269,7 +5269,56 @@ func _menus() -> bool:
 			schemes - schemes_bad, schemes])
 	if bad > 0 or runs_bad > 0 or schemes_bad > 0:
 		print("  first difference: " + first)
-	return bad == 0 and runs_bad == 0 and schemes_bad == 0
+	var model_ok := _menu_model()
+	return bad == 0 and runs_bad == 0 and schemes_bad == 0 and model_ok
+
+
+# The turning model drawn by KFMenuModel.draw against the buffers the
+# console drew (tools/menumodel.py's cases): the five snapshots with a model
+# up, both buffers, each packet's depth, command, corners, colours, UVs,
+# CLUT and page, in drawing order.
+# @port check -- KFMenuModel.draw against the snapshots' packets
+func _menu_model() -> bool:
+	var path := "res://menumodel_cases.json"
+	if not FileAccess.file_exists(path) or not KFMenuModel.load_models():
+		print("menus: the turning model -- no cases (tools/menumodel.py --godot)")
+		return true
+	var cases = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var n := 0
+	var ok := 0
+	var packets := 0
+	var first := ""
+	for c in cases:
+		n += 1
+		var w := KFMenuModel.fresh()
+		for i in 3:
+			w.encode_u16(KFMenuModel.ANGLES + 2 * i, int(c["angles"][i]) & 0xFFFF)
+			w.encode_s16(KFMenuModel.PLACE + 2 * i, int(c["place"][i]))
+		var o := {}
+		KFMenuModel.draw(o, w, int(c["id"]), int(c["rgbc"]))
+		var got := []
+		for e in KFMenu.order(o):
+			var q: Dictionary = e[1]
+			got.append([int(e[0]), {"cmd": int(q["cmd"]), "pts": q["pts"], "rgb": q["cols"],
+				"uv": q["uvs"], "clut": int(q["clut"]), "tpage": int(q["tpage"])}])
+		var want: Array = c["packets"]
+		packets += want.size()
+		var a := JSON.stringify(_norm(got))
+		var b := JSON.stringify(_norm(want))
+		if a == b:
+			ok += 1
+		elif first == "":
+			var k := 0
+			while k < mini(got.size(), want.size()) and JSON.stringify(_norm([got[k]])) == JSON.stringify(_norm([want[k]])):
+				k += 1
+			first = "%s buffer %d (ITEM.T[%d]): %d packets against %d, apart at %d: %s / %s" % [
+				str(c["snap"]), int(c["buf"]), int(c["id"]), got.size(), want.size(), k,
+				JSON.stringify(_norm([got[k]])) if k < got.size() else "none",
+				JSON.stringify(_norm([want[k]])) if k < want.size() else "none"]
+	print("menus: the turning model %d of %d buffers of the snapshots packet for packet, %d packets (sub_8004290c and model_prims, KFMenuModel.draw)" % [ok, n, packets])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == n
 
 
 # @port check -- a primitive list with every number an int and every pair an array, for comparing

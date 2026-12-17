@@ -1754,6 +1754,19 @@ python3 tools/compass.py --quads  the quads NCLIP lets through, at every pitch
                                   triangulation made of them as one polygon
 ```
 
+**`menumodel.py`** — the thing the menus' lists turn (FORMATS.md, "The thing
+the lists turn"): `ITEM.T`'s models, `sub_8004290c`'s vertex pass by the GTE's
+own arithmetic (RTPS with its divide, NCLIP, NCDS and NCDT) and
+`model_prims(0, 0x64)`, held to the five snapshots with a model up, both
+buffers of each -- the console's own packets; `--godot` writes
+`menumodel.json`, the item pages into `ui/` and `menumodel_cases.json`, which
+the self-test holds `godot/menumodel.gd draw` to (`menus: the turning model`).
+
+```
+python3 tools/menumodel.py          10 of 10 buffers packet for packet, 1759 packets
+python3 tools/menumodel.py --godot DIR
+```
+
 **`shots.py`** — the port rendered from where each snapshot's screenshot was
 taken, beside the screenshot.
 

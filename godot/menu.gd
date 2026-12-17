@@ -42,6 +42,7 @@ const STORE_LAST := 0x95                                      # the storage's li
 const CANCEL_WORD := [0x02, 0x00, 0x0D, 0x02, 0x04, 0x0B, 0xFF]   # "cancel"
 const MAP_THING := 0x60                                       # the fairy's map (sub_8001babc)
 const KEY_THING := 0x85                                       # Ichrius' key, whole (sub_8001c030)
+const MODEL_SCREENS := ["use_item"]                         # the lists that turn the chosen thing
 const FIRST_THING := 0x5F
 const LAST_THING := 0x95
 # ui_panel's modes with no count column
@@ -134,6 +135,7 @@ var acc := 0.0
 var frames := 0                     # the pad is read every second frame
 var latch := 0                      # the buttons newly down since it was
 var moved := false                  # gp+0x54: the choice moved this frame
+var model_drawn := false            # sub_80025be8 drew the turning model this frame (KFMenuModel)
 
 
 # @port data -- ui.json and the pages under ui/, tools/ui.py export
@@ -156,7 +158,10 @@ func _ready() -> void:
 	player = get_node_or_null("../../Player")
 	if not load_data():
 		return
-	for key in data["pages"]:
+	var keys: Array = (data["pages"] as Dictionary).keys()
+	if KFMenuModel.load_models():
+		keys.append_array(KFMenuModel.doc["pages"])
+	for key in keys:
 		var pair := []
 		for part in ["_solid", "_semi"]:
 			var path := "res://ui/%s%s.png" % [key, part]
@@ -1181,7 +1186,7 @@ static func button_list(inv: PackedByteArray, table: PackedByteArray, st: Dictio
 
 
 # The "use item" screen's 2D part, as tools/ui.py draws it.
-# @orig game:0x8001aa84 menu_use_item  status:partial -- the list, its pad and the prompt; not the thing's model (0x80025be8), the maps and notes (95..100) or the guide
+# @orig game:0x8001aa84 menu_use_item  status:partial -- the list, its pad and the prompt, the turning model (KFMenuModel, sub_80025be8 a frame with the row's thing), the map, the papers, the key and the guide (menu.gd _step's "use_item" and "prompt"); not run whole against the game's own
 static func use_item_screen(lk: Dictionary, s: Dictionary) -> Dictionary:
 	var o := {}
 	panel(o, lk, s, 1)
@@ -1462,7 +1467,7 @@ static func inn_page(o: Dictionary, lk: Dictionary, n: int, sel: int, gold: int)
 # description, 0x186 + id -- or 0x21c + id while the wise fruits' count
 # (0x801b2530) is under the thing's byte at 0x80081780; kind 1 a spell's,
 # 0x2b2 + id; kind 2 a thing's, 0x186 + id, whatever the count.
-# @orig game:0x80024f88 ui_guide  status:partial -- the page it picks and its frame, verified: tools/ui.py guide_entry and guide_frame, 12 of 12 against the game's own run over menu1 (guide_check); the self-test this to it; not the turning model, or kind 3's setting of the byte, which no caller asks for
+# @orig game:0x80024f88 ui_guide  status:partial -- the page it picks and its frame, verified: tools/ui.py guide_entry and guide_frame, 12 of 12 against the game's own run over menu1 (guide_check); the self-test this to it; the turning model over USE ITEM's pages (menu.gd _model_frame), not yet over the other lists'; not kind 3's setting of the byte, which no caller asks for
 static func guide_entry(kind: int, ident: int, wis: int, require: PackedByteArray) -> int:
 	if kind == 0:
 		return ident + (0x21C if wis < int(require[ident]) else 0x186)
@@ -1935,6 +1940,31 @@ func pulse_step() -> void:
 		paper_st["frames"] = int(paper_st.get("frames", 0)) + 1
 	if state == "key":
 		key_st["frames"] = int(key_st.get("frames", 0)) + 1
+	_model_frame()
+
+
+# The turning model's frame on the screens that show one: the read under
+# way taken as done (Godot's resources are at hand), then sub_80025be8 --
+# USE ITEM and its prompt hand it the chosen row's thing (menu_use_item
+# 0x8001ad80, ui_prompt 0x80024f20), and a list with no rows nothing; the
+# guide its thing, but for a spell's page (ui_guide 0x800251b4).
+# @port engine -- sub_80025be8 a frame, as menu_use_item's and ui_prompt's loops call it after frame_begin
+func _model_frame() -> void:
+	model_drawn = false
+	var w := KFMenuModel.m
+	KFMenuModel.read_done(w)
+	var on := int(KFGame.display[2]) != 0
+	if state in ["use_item", "prompt"] and int(list.get("count", 0)) > 0:
+		model_drawn = KFMenuModel.turn(w, int(list["ids"][int(list["sel"])]), on, true)
+	elif state == "guide" and str(guide["back"]) in MODEL_SCREENS and int(guide["kind"]) != 1:
+		model_drawn = KFMenuModel.turn(w, int(guide["thing"]), on, true)   # ui_guide 0x800251b4
+
+
+# menu_model_pick from a screen of the port's: the row's thing kept to be
+# read while OPTION 2's switch is on; the quantity it answers is the list's.
+# @port helper -- KFMenuModel.pick on the port's window with the switch as KFGame keeps it
+static func model_pick(id: int) -> int:
+	return KFMenuModel.pick(KFMenuModel.m, id, int(KFGame.display[2]) != 0)
 
 
 # sub_800305d8's way into the menu, player.gd's pause_calls acted out:
@@ -2651,7 +2681,8 @@ func _open_guide() -> bool:
 	if KFGame.guide_require.is_empty():
 		KFGame.guide_require = PackedByteArray(data["guide_require"])
 	var wis := int(player.character.get("wis", 0))
-	guide = {"list": s, "entry": guide_entry(kind, ident, wis, KFGame.guide_require), "back": state}
+	guide = {"list": s, "entry": guide_entry(kind, ident, wis, KFGame.guide_require), "back": state,
+		"kind": kind, "thing": ident}
 	state = "guide"
 	KFInfo.note("menu: the guide, ITEM.T %d" % int(guide["entry"]))
 	return true
@@ -2666,6 +2697,7 @@ func _shop_stock(n: int) -> PackedByteArray:
 
 # @port helper -- the menu closed, the world going again
 func _close() -> void:
+	KFMenuModel.close(KFMenuModel.m)
 	state = ""
 	visible = false
 	KFGame.modal = false
@@ -2688,6 +2720,11 @@ func _step(press: int) -> void:
 	look["cancel"] = int(KFPad.menu_buttons[3])
 	var confirm := int(KFPad.menu_buttons[0])
 	var cancel := int(KFPad.menu_buttons[1])
+	if state in MODEL_SCREENS and KFPad.now & (KFMenuModel.SELECT | KFMenuModel.START):
+		# ui_menu_chrome lets pad_read_latch's latch go while SELECT or START
+		# is held, so the held word is read whole every frame: the model
+		# turns, and a move repeats, for as long as they are held
+		press = KFPad.now & 0xFFFF
 	if press & 0x10 and not (press & 0x900) and _open_guide():
 		return
 	match state:
@@ -2713,6 +2750,8 @@ func _step(press: int) -> void:
 			elif press & confirm:
 				if main_sel == 0:
 					list = use_item_list(player.inventory.a, int(KFGame.cursors[0]))
+					if int(list["count"]) > 0:      # 0x8001ab3c
+						model_pick(int(list["ids"][int(list["sel"])]))
 					state = "use_item"
 				elif main_sel == 1:
 					spells = use_magic_list(_spell_table(), int(KFGame.cursors[1]))
@@ -2734,13 +2773,18 @@ func _step(press: int) -> void:
 			elif press & cancel:
 				_answer(-1)                     # pause_menu's -1, nothing chosen
 		"use_item":
-			var n := int(list["count"])
-			if n == 0:
-				if press != 0:                  # ui_menu_chrome: an empty list goes at any button
-					state = "main"
-			elif press & (UP | DOWN):
-				chrome_move(list, press)
-			elif press & confirm and n > 0:
+			# menu_use_item's loop: ui_menu_chrome on the list with its things
+			# (the pick, the sounds, the model's turning), the cursor into
+			# gp+0x18 after it; the confirm's ui_sound(0xd), then the map, a
+			# paper, Ichrius' key's choice or ui_prompt; the way out lets the
+			# model go (sub_80027c8c)
+			var c := chrome_pad(list, press, 0, confirm, cancel, list["ids"])
+			KFGame.cursors[0] = int(list.get("sel", 0)) & 0xFF   # gp+0x18 (0x8001ac2c)
+			if int(c[1]) == -1:
+				KFMenuModel.close(KFMenuModel.m)                  # 0x8001adb0
+				state = "main"
+			elif int(c[0]) == 1:
+				hear(0xD)                                         # 0x8001ac3c
 				var id := int(list["ids"][int(list["sel"])])
 				if id == MAP_THING:
 					_open_map()
@@ -2751,20 +2795,18 @@ func _step(press: int) -> void:
 				else:
 					prompt_sel = 0
 					state = "prompt"
-			elif press & cancel:
-				state = "main"
-			KFGame.cursors[0] = int(list.get("sel", 0)) & 0xFF   # gp+0x18 (0x8001ac2c)
 		"prompt":
-			if press & (UP | DOWN):
-				prompt_sel = 1 - prompt_sel
+			# ui_prompt(list, 0, 1, thing): "use" or "cancel", its sounds
+			var was := prompt_sel
+			var r := prompt_press(prompt_sel, press, confirm, cancel)
+			prompt_sel = int(r[0])
+			if prompt_sel != was:
 				moved = true
-			elif press & confirm:
-				if prompt_sel == 0:
+			if r[1] != null:
+				if int(r[1]) == 0:
 					_use(int(list["ids"][int(list["sel"])]))
 				else:
 					state = "use_item"
-			elif press & cancel:
-				state = "use_item"
 		"use_magic":
 			# menu_use_magic's loop: ui_menu_chrome on the list -- an empty one
 			# goes at any button -- the cursor back into gp+0x19 after it
@@ -3086,11 +3128,13 @@ func _step(press: int) -> void:
 			# (pad_read_latch); ui_sound(0xe) as menu_use_item goes back to the list
 			if press != 0 and int(map_st["frames"]) >= 2:
 				hear(0xE)
+				model_pick(MAP_THING)               # 0x8001ad58
 				state = "use_item"
 		"paper":
 			# sub_8001b5c4's loop, as the map's
 			if press != 0 and int(paper_st["frames"]) >= 2:
 				hear(0xE)
+				model_pick(int(paper_st["thing"]))  # 0x8001ad58
 				state = "use_item"
 		"key":
 			# sub_8001c030's loop: a word every two frames; the place chosen
@@ -3101,6 +3145,7 @@ func _step(press: int) -> void:
 				if a >= 0:
 					_use(0x96 + a)
 				elif a == -1:
+					model_pick(KEY_THING)           # 0x8001ad58
 					state = "use_item"
 		"please_wait":
 			wait_left -= 1
@@ -3181,24 +3226,24 @@ func _step(press: int) -> void:
 				state = "equip_list"
 
 
-# menu_use_item for the fairy's map (0x8001ac3c..0x8001aca4): ui_sound(0xd)
-# on the confirm, and the view -- its picture up, map_mark_seen (the walked
+# menu_use_item for the fairy's map (0x8001ac6c..0x8001aca4), after the
+# confirm's ui_sound(0xd): the model let go, and the view -- its picture up, map_mark_seen (the walked
 # cells left as they are), then its frames until a button. The player's
 # place and the view's yaw as they stand, the boxes' byte OPTION 2's last.
 # @orig game:0x8001babc sub_8001babc  status:partial -- map_mark_seen, the frames (map_view) and the button that ends them; the picture is map/<level>.png, not read off the disc as the view comes up, and 0x80027a70's undoing after is the menu's own
 func _open_map() -> void:
-	hear(0xD)
+	KFMenuModel.release(KFMenuModel.m)    # sub_80027e60 and sub_80027b5c first (0x8001ac6c)
 	KFMap.mark_seen()
 	map_st = {"level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
 		"yaw": int(player.view_angles()[1]), "semi": int(KFGame.display[4]), "frames": 0}
 	state = "map"
 
 
-# menu_use_item for a paper (0x8001ac9c): ui_sound(0xd) on the confirm and
-# the paper's view until a button.
+# menu_use_item for a paper (0x8001ac9c), after the confirm's ui_sound(0xd):
+# the model let go, and the paper's view until a button.
 # @orig game:0x8001b5c4 sub_8001b5c4  status:partial -- the frames (paper_view) and the button that ends them; the page is item/<entry>.png, not read off the disc as the view comes up, and 0x80027a70's undoing after is the menu's own
 func _open_paper(thing: int) -> void:
-	hear(0xD)
+	KFMenuModel.release(KFMenuModel.m)    # sub_80027e60 and sub_80027b5c first (0x8001ac6c)
 	paper_st = {"thing": thing, "level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
 		"yaw": int(player.view_angles()[1]), "semi": int(KFGame.display[4]),
 		"bright": int(KFGame.sound[2]), "frames": 0}
@@ -3221,11 +3266,11 @@ func _key_chooses() -> bool:
 	return not (cx >= 0x3E and cx < 0x47 and cz < 0xC)
 
 
-# menu_use_item for Ichrius' key's choice: ui_sound(0xd) on the confirm,
-# then the choice on the kingdom's map.
+# menu_use_item for Ichrius' key's choice, after the confirm's
+# ui_sound(0xd): the model let go, then the choice on the kingdom's map.
 # @orig game:0x8001c030 sub_8001c030  status:partial -- the first place, the frames (key_view) and the words (key_press); the page is item/753.png, not read off the disc as the choice comes up, and 0x80027a70's undoing after is the menu's own
 func _open_key() -> void:
-	hear(0xD)
+	KFMenuModel.release(KFMenuModel.m)    # sub_80027e60 and sub_80027b5c first (0x8001ac6c)
 	key_st = {"sel": key_first(KFMap.level), "semi": int(KFGame.display[4]),
 		"bright": int(KFGame.sound[2]), "frames": 0}
 	state = "key"
@@ -3334,6 +3379,47 @@ func _draw_page(p: Dictionary, left: float, k: float) -> void:
 	draw_texture_rect_region(t, Rect2(left + x0 * k, y0 * k, w * k, h * k), src, col)
 
 
+# The model sub_80025be8 drew this frame, into the screen's table under
+# everything the list files (its depths are 0x64 and over).
+# @port engine -- sub_8004290c's packets filed with the screen's
+func _model_draw() -> void:
+	if model_drawn:
+		KFMenuModel.draw(ot, KFMenuModel.m, KFMenuModel.shown)
+
+
+# A face of the turning model as the GPU draws it: a triangle, or a quad as
+# the triangles 0 1 2 and 1 2 3, each corner its own colour over the
+# texel (0x80 the texel as it is); the texels with STP blended on a
+# semi-transparent face, half and half, the rest solid.
+# @port engine -- the GPU's textured gouraud triangles, on Godot's canvas
+func _draw_poly(p: Dictionary, left: float, k: float) -> void:
+	var key := "%d_%04x" % [int(p["tpage"]) & 0x7FF, int(p["clut"])]
+	if not tex.has(key):
+		return
+	var pair: Array = tex[key]
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var cols := PackedColorArray()
+	for i in (p["pts"] as Array).size():
+		pts.append(Vector2(left + int(p["pts"][i][0]) * k, int(p["pts"][i][1]) * k))
+		uvs.append(Vector2(float(p["uvs"][i][0]) + 0.5, float(p["uvs"][i][1]) + 0.5) / 256.0)
+		var c := int(p["cols"][i])
+		cols.append(Color(float(c & 0xFF) / 128.0, float((c >> 8) & 0xFF) / 128.0,
+			float((c >> 16) & 0xFF) / 128.0, 1.0))
+	var tris := PackedInt32Array([0, 1, 2, 1, 2, 3] if pts.size() == 4 else [0, 1, 2])
+	for j in 2:
+		var t: Texture2D = pair[j]
+		if t == null:
+			continue
+		var cs := cols
+		if j == 1 and bool(p["semi"]):
+			cs = PackedColorArray()
+			for c in cols:
+				cs.append(Color(c.r, c.g, c.b, 0.5))
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), tris, pts, cs, uvs,
+			PackedInt32Array(), PackedFloat32Array(), t.get_rid())
+
+
 # @port engine -- the screen up now, as primitives
 func _build() -> void:
 	ot = {}
@@ -3346,8 +3432,10 @@ func _build() -> void:
 		"pause":
 			pause_frame(ot, look)
 		"use_item":
+			_model_draw()
 			panel(ot, look, list, 1)
 		"prompt":
+			_model_draw()
 			panel(ot, look, list, 1 | 0x8000)
 			options(ot, look, prompt_sel)
 		"use_magic":
@@ -3372,6 +3460,7 @@ func _build() -> void:
 		"please_wait":
 			message_box(ot, look, 7, [PLEASE_WAIT], 0x46, 0x57, 0xB2, 0x42, 0)
 		"guide":
+			_model_draw()
 			guide_frame(ot, look, guide["list"], int(guide["entry"]))
 		"map":
 			map_view(ot, look, map_st)
@@ -3703,6 +3792,9 @@ func _draw() -> void:
 		var p: Dictionary = e[1]
 		if p.has("image"):
 			_draw_page(p, left, k)
+			continue
+		if p["kind"] == "poly":
+			_draw_poly(p, left, k)
 			continue
 		var key := "%d_%04x" % [int(p.get("tpage", 0)) & 0x7FF, int(p["clut"])]
 		if not tex.has(key):

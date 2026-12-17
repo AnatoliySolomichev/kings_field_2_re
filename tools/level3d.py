@@ -2146,6 +2146,11 @@ def project(lv, out="out/godot", start=(57, 4)):
     except Exception as e:                       # no disc, no compass
         print(f"compass skipped: {e}")
     try:
+        import menumodel
+        menumodel.export(out)
+    except Exception as e:                       # no disc, no turning model
+        print(f"the menus' turning model skipped: {e}")
+    try:
         import ai
         ai.export(out, lv)
     except Exception as e:                       # no disc, no behaviours

@@ -6033,9 +6033,13 @@ words beside `gp` (`godot/menumodel.gd` keeps them where the game does):
 * `gp+0x180..0x184`, where it stands, and `gp+0x188..0x18c`, its angles
   (x, the yaw, z); `gp+0x190`, a word added to the yaw each frame.
 
-**`sub_80025be8`** (list) runs once a frame on those lists. With the
-switch off, or `list & 0xff` 0xff (never: it is a pointer), or a read
-under way, nothing. A thing picked is read: **`menu_model_load`**
+**`sub_80025be8`** (thing) runs once a frame on those lists, handed the
+chosen row's thing -- every caller sets `$a0` to it, `& 0xff`, in the
+call's delay slot, the instruction before having set it to the list's
+record (*withdrawn*: as first written this paragraph said "a pointer,
+never 0xff", read off the instruction before the slot). With the
+switch off, or the thing 0xff -- a BUTTON list's spell row, a list's
+empty row -- or a read under way, nothing. A thing picked is read: **`menu_model_load`**
 (`0x80027ac0`) lets the old one go (`sub_80027b5c`: the posed model or
 the buffer freed, `gp+0x1c` and `gp+0x24` 0), starts `ITEM.T[id]` into a
 buffer of its own, moves the id from `gp+0x28` to `gp+0x30`, and sets the
@@ -6057,6 +6061,33 @@ With either held it lets `pad_read_latch`'s latch go (`gp+0x34`) and waits
 two blanks, so the held word is read again every frame and the model turns
 while the buttons are held. (The guide's TRIANGLE is the callers' test of
 the same word, with neither held.)
+
+**How it is drawn.** `sub_8004290c` puts object 0 of the posed model
+through the GTE -- H 200, the offset (160, 120) that `sub_80035394` set at
+the start, the background `0x3c0` each, the fog's range `0x4e20..0x5dc0` --
+a vertex at a time by RTPS into a table of eight bytes a vertex at
+`0x801aac54`: SXY, SZ >> 2, and a depth cue `((SZ >> 2) - (near >> 2)) <<
+14 / (far - near)`, 0 below 0 and at 0x1f10 and over both halfwords 0x1f0f
+-- so 0 for a thing at z 0x3e8: the fog never touches it. Then
+`model_prims(0, 0x64)`: of the textured primitives only FT3, FT4, GT3 and
+GT4 (the semi bit apart; `ITEM.T`'s 2108 untextured F3, F4 and G3 are not
+drawn at all), each dropped unless NCLIP over its first three corners is
+positive, lit on the word at `gp+0xcc` (0x808080) -- NCDS of its first
+normal for a flat face, IR0 the corners' mean cue; NCDT of its three for a
+gouraud one, and NCDS of a quad's fourth, IR0 the first corner's cue --
+and filed at the mean of the corners' SZ >> 2 (a third by the multiply by
+0x55555556, a quarter by a shift) plus 0x64, unless that mean is not above
+0 or reaches 0x2000. The light matrix being L R, the light stays where the
+screen has it as the thing turns. **Against the console:** five snapshots
+catch a list with the model up (inv1..3, equip2 and equip3) and each holds
+both buffers the GPU was handed, the model's packets among the menu's; the
+buffer `draw_buffer_index` (`0x801aeae8`) names was drawn at the angles in
+RAM, the other a frame before, the yaw less the turn -- in all five, both
+ways round among them. `tools/menumodel.py` reads it so, 10 of 10 buffers
+packet for packet, 1759 packets -- corners, colours, UVs, CLUT and page,
+command and depth, in order -- and `godot/menumodel.gd draw` holds to the
+same 10 (the self-test's `menus: the turning model`). A background of
+`0x3b0` fails all ten, a bias of `0x65` all ten.
 
 **Against the game's own code** (`tools/against.py`, the self-test's
 `against the game:`): `menu_model_pick` 210 of 210 cases, `sub_80025be8`
