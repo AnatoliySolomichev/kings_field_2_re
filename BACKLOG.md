@@ -1287,14 +1287,14 @@ each one is also in its function's marker, as `partial` and what differs:
     `actors_retire_marked`, is in (`actors.gd retire_marked`, after the
     warps' fade out and at the crystal's revive), 210 of 210 against the
     game's own.
-* **The things with views are in; what goes round them is not.** The
+* **The things with views are in.** The
   fairy's map (96), the papers (95, 99, 100) and Ichrius' key's choice of
   where to go (133, whose place is used as thing 0x96 + its number, the
   warp useitem.gd has) draw and answer as the game's own do
   (`tools/mapview.py`: 100 of 100 frames, 200 of 200 runs of the key's
-  choice). Not yet: `menu_use_item`'s `0x80027e60` and `0x80027b5c` before a
-  view and `0x80027a9c` after it, and `pad_drain_press` before each of the
-  key's words. The walked cell ignores `level_change_busy`'s
+  choice, 200 of 200 of the map's and papers' views run whole), the model
+  let go before (`0x80027b5c`) and picked again after (`0x80027a9c`).
+  Not yet: `pad_drain_press` before each of the key's words. The walked cell ignores `level_change_busy`'s
   phase, which the port has no field for. The map's picture is
   `map/<level>.png`, laid out as the game lays it in VRAM, not read off the
   disc as the view opens.

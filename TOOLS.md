@@ -1473,7 +1473,10 @@ And Ichrius' key's choice (`sub_8001c030`): 20 first frames, and
 words -- what it answers, how many words it took and the sounds -- 200 of
 200 against `menu.gd key_press`; put back, a mark whose blue is its red
 fails 20 frames, UP that reaches level 8's place 34 runs, LEFT from 9 to 8
-27.
+27. And `view_runs`: the map's and the papers' views run whole on scripted
+words against `view_model` -- the page read, the words taken (two frames,
+then one a frame until one is not 0), the model's state word left 0, no
+sound -- 200 of 200, 60 of them exported for `menu.gd view_press`.
 
 **`cardq.py`** -- the card's question, `card_format_question`
 (`0x80020560`), as the game's own draws and answers it over menu1, the pad

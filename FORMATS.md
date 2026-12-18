@@ -8515,7 +8515,12 @@ cancel button at (0x80, 0xd6) and "return" at (0x8a, 0xd6). It runs until a
 button after two frames at least; `menu_use_item` plays `ui_sound(0xd)` on
 the confirm and `0xe` as it goes back to the list. In the port: `menu.gd
 map_view`, 40 of 40 frames as the game's own draws them over menu1
-(`tools/mapview.py`).
+(`tools/mapview.py`). Run whole (2026-12-18), it and the papers' view
+borrow the model's read words for their own (`gp+0x1c`, `gp+0x168`,
+`gp+0x16c`) and leave the state word 0 -- nothing read -- so `menu_use_item`
+picks the thing again after (`0x80027a9c`); the words they take: none for
+two frames, then one a frame, the first not 0 ending them, with no sound of
+their own: 200 of 200 runs alike (`mapview.py view_runs`).
 
 **The papers' view** (`sub_8001b5c4 (thing)`, things 95 and 97..100) is the
 same frame without the box or the seen rectangles: the page -- `ITEM.T`

@@ -3272,14 +3272,14 @@ func _step(press: int) -> void:
 				state = str(guide["back"])
 		"map":
 			# sub_8001babc's loop: two frames at least, then any button
-			# (pad_read_latch); ui_sound(0xe) as menu_use_item goes back to the list
-			if press != 0 and int(map_st["frames"]) >= 2:
+			# (view_press); ui_sound(0xe) as menu_use_item goes back to the list
+			if view_press(int(map_st["frames"]), press):
 				hear(0xE)
 				model_pick(MAP_THING)               # 0x8001ad58
 				state = "use_item"
 		"paper":
 			# sub_8001b5c4's loop, as the map's
-			if press != 0 and int(paper_st["frames"]) >= 2:
+			if view_press(int(paper_st["frames"]), press):
 				hear(0xE)
 				model_pick(int(paper_st["thing"]))  # 0x8001ad58
 				state = "use_item"
@@ -3380,7 +3380,7 @@ func _equip_end(screen: String, k: int) -> void:
 # confirm's ui_sound(0xd): the model let go, and the view -- its picture up, map_mark_seen (the walked
 # cells left as they are), then its frames until a button. The player's
 # place and the view's yaw as they stand, the boxes' byte OPTION 2's last.
-# @orig game:0x8001babc sub_8001babc  status:partial -- map_mark_seen, the frames (map_view) and the button that ends them; the picture is map/<level>.png, not read off the disc as the view comes up, and 0x80027a70's undoing after is the menu's own
+# @orig game:0x8001babc sub_8001babc  status:transcribed -- whole: the page (ITEM.T 0x2d1 + the level, map/<level>.png), map_mark_seen, the frames (map_view, verified) and the button that ends them (view_press, verified: tools/mapview.py view_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's
 func _open_map() -> void:
 	KFMenuModel.release(KFMenuModel.m)    # sub_80027e60 and sub_80027b5c first (0x8001ac6c)
 	KFMap.mark_seen()
@@ -3391,7 +3391,7 @@ func _open_map() -> void:
 
 # menu_use_item for a paper (0x8001ac9c), after the confirm's ui_sound(0xd):
 # the model let go, and the paper's view until a button.
-# @orig game:0x8001b5c4 sub_8001b5c4  status:partial -- the frames (paper_view) and the button that ends them; the page is item/<entry>.png, not read off the disc as the view comes up, and 0x80027a70's undoing after is the menu's own
+# @orig game:0x8001b5c4 sub_8001b5c4  status:transcribed -- whole: the page (paper_entry, item/<entry>.png), the frames (paper_view, verified) and the button that ends them (view_press, verified: tools/mapview.py view_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's
 func _open_paper(thing: int) -> void:
 	KFMenuModel.release(KFMenuModel.m)    # sub_80027e60 and sub_80027b5c first (0x8001ac6c)
 	paper_st = {"thing": thing, "level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
@@ -3418,7 +3418,7 @@ func _key_chooses() -> bool:
 
 # menu_use_item for Ichrius' key's choice, after the confirm's
 # ui_sound(0xd): the model let go, then the choice on the kingdom's map.
-# @orig game:0x8001c030 sub_8001c030  status:partial -- the first place, the frames (key_view) and the words (key_press); the page is item/753.png, not read off the disc as the choice comes up, and 0x80027a70's undoing after is the menu's own
+# @orig game:0x8001c030 sub_8001c030  status:transcribed -- whole: the first place (the level in hand under 12 but 8, else 0), the page (ITEM.T 0x2f1, item/753.png), the frames (key_view, verified) and the words (key_press, verified: tools/mapview.py key_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's
 func _open_key() -> void:
 	KFMenuModel.release(KFMenuModel.m)    # sub_80027e60 and sub_80027b5c first (0x8001ac6c)
 	key_st = {"sel": key_first(KFMap.level), "semi": int(KFGame.display[4]),
@@ -3772,9 +3772,19 @@ static func map_view(o: Dictionary, lk: Dictionary, st: Dictionary) -> void:
 	small_text(o, lk, 0x8A, 0xD6, data["words"]["return"])
 
 
+# The map's and the papers' views' loop (0x8001bcf4, 0x8001b834): two
+# frames, then a pad word each frame (pad_read_latch) until one is not 0;
+# 0x80027a70 (every button let go first, a press after) and
+# pad_wait_release then. True when the view goes.
+# @orig game:0x8001bd00 sub_8001babc+0x244  status:verified -- tools/mapview.py view_runs, 200 of 200 runs of the game's own map and paper views on scripted pads (the page read, the words taken, gp+0x1c left 0, no sound); the self-test this to them
+# @orig game:0x8001b840 sub_8001b5c4+0x27c  status:verified -- the papers' loop, the same runs
+static func view_press(frames: int, press: int) -> bool:
+	return frames >= 2 and press != 0
+
+
 # sub_8001b5c4's page for a paper: 95's (the kingdom's map) ITEM.T 0x2f1,
 # 99's (Lyn's letter) 0x2f2, the rest 0x2f3 (Leon's).
-# @port helper -- the ITEM.T entry sub_8001b5c4 reads for a paper (0x8001b5e8)
+# @orig game:0x8001b5d0 sub_8001b5c4+0xc  status:verified -- the ITEM.T entry it reads, through view_runs
 static func paper_entry(thing: int) -> int:
 	return 0x2F1 if thing == 0x5F else (0x2F2 if thing == 0x63 else 0x2F3)
 

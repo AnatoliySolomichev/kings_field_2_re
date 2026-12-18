@@ -190,6 +190,81 @@ def paper_entry(thing):
     return 0x2F1 if thing == 0x5F else (0x2F2 if thing == 0x63 else 0x2F3)
 
 
+def view_model(thing, level, words):
+    """The map's view (thing 0x60, sub_8001babc) or a paper's
+    (sub_8001b5c4) on `words`: the ITEM.T entry it reads -- 0x2d1 + the
+    level for the map, paper_entry for a paper -- then two frames, then a
+    pad word each frame until one is not 0; 0x80027a70 and pad_wait_release
+    after it, no sound, and the model's state word (gp+0x1c) left 0.
+    (the entry, the words read, whether it returned)."""
+    entry = PICTURE + level if thing == 0x60 else paper_entry(thing)
+    for k, w in enumerate(words):
+        if w:
+            return entry, k + 1, True
+    return entry, len(words), False
+
+
+def view_run(ram, rng):
+    """The map's view or a paper's run whole over `ram` on a scripted pad --
+    words of nothing, then anything -- against view_model: the entry asked,
+    the words read, whether it returned, gp+0x1c after and the sounds."""
+    mipsrun.HEARD.clear()
+    cpu = mipsrun.menu_cpu(ram)
+    thing = rng.choice((0x60, 0x60) + PAPERS)
+    lv = rng.randrange(28)
+    rects = __import__("levelmap").raw_rects(lv)
+    cpu.ram[RECTS & 0x1FFFFF:(RECTS & 0x1FFFFF) + len(rects)] = rects
+    cpu.wr(LEVEL_LOADED, 1, lv)
+    cpu.wr(mipsrun.GP + 0x1C, 4, rng.choice((0, 2, 3)))
+    words = [0] * rng.randrange(0, 8) + [rng.choice((UP, 0x10, 0x20, 0x40, 0x800, 0x100, 0))
+                                         for _ in range(rng.randrange(1, 4))]
+    left = list(words)
+    asked = []
+
+    def latch(c):
+        if not left:
+            raise Done()
+        return left.pop(0)
+
+    def read_a(c):
+        asked.append(c.r[5])
+        return 0x2000
+    cpu.hooks[mipsrun.VSYNC] = lambda c: (c.wr(mipsrun.GP + 0x1C, 4, 0), 0)[1]
+    cpu.hooks[0x80019CC4] = read_a
+    cpu.hooks[0x800194F0] = lambda c: 0x801F0000
+    cpu.hooks[0x80027D88] = lambda c: 0
+    cpu.hooks[0x80043B38] = lambda c: 0
+    cpu.hooks[0x80019518] = lambda c: 0
+    cpu.hooks[PAD_WAIT] = lambda c: 0
+    cpu.hooks[0x80027A70] = lambda c: 0
+    cpu.hooks[PAD_LATCH] = latch
+    cpu.hooks[0x800270F8] = lambda c: 0
+    try:
+        if thing == 0x60:
+            cpu.call(MAP_VIEW)
+        else:
+            cpu.call(PAPER_VIEW, thing)
+        returned = True
+    except Done:
+        returned = False
+    game = (asked, len(words) - len(left), returned, cpu.rd(mipsrun.GP + 0x1C, 4),
+            list(mipsrun.HEARD))
+    entry, used, ret = view_model(thing, lv, words)
+    model = ([entry], used, ret, 0, [])
+    return {"screen": "view_run", "thing": thing, "level": lv, "words": words, "entry": entry,
+            "used": used, "returned": ret, "alike": game == model,
+            "game": None if game == model else repr(game)}
+
+
+def view_runs(n=200, seed=0x2D1):
+    path = os.path.join(ROOT, "out", "snap", "menu1.ram")
+    if not os.path.exists(path):
+        return []
+    ram = open(path, "rb").read()
+    rng = random.Random(seed)
+    return [view_run(ram, rng) for _ in range(n)]
+
+
 def export_pictures(out_dir):
     """map/<level>.png: each level's ITEM.T[0x2d1 + level], 256 x 208, as it
     lies in VRAM from (960, 256) -- the page ui_draw_map's quads take from."""
@@ -218,11 +293,13 @@ def export_pictures(out_dir):
 def export(out_dir):
     cs = cases()
     runs = key_runs()
+    views = view_runs(60)
     with open(os.path.join(out_dir, "mapview.json"), "w") as fh:
         json.dump({"_note": "tools/mapview.py: the first frames of the fairy's map's view, the "
                             "papers' and Ichrius' key's as the game's own draws them over menu1, "
                             "the seen bits the map's map_mark_seen leaves, and the key's choice "
-                            "run whole on scripted pads", "cases": cs, "runs": runs},
+                            "run whole on scripted pads, and the map's and the papers' views "
+                            "run whole", "cases": cs, "runs": runs, "views": views},
                   fh, separators=(",", ":"))
     return len(cs) + len(runs), export_pictures(out_dir)
 
@@ -251,6 +328,16 @@ def main():
     print(f"  Ichrius' key's choice run whole on scripted pads: {len(runs)} runs, "
           f"{sum(r['answer'] >= 0 for r in runs)} answered a place, "
           f"{sum(r['answer'] < 0 for r in runs)} cancelled")
+    views = view_runs()
+    alike = sum(v["alike"] for v in views)
+    print(f"  the map's and the papers' views (sub_8001babc, sub_8001b5c4) run whole on "
+          f"scripted pads against view_model: {alike} of {len(views)} runs alike -- the entry, "
+          f"the words read, the model's state word left 0, no sound")
+    bad = next((v for v in views if not v["alike"]), None)
+    if bad:
+        print(f"  first difference: thing {bad['thing']:#x} level {bad['level']}: game "
+              f"{bad['game']}, model {[bad['entry']]} {bad['used']} {bad['returned']}")
+        return 1
     return 0
 
 

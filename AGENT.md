@@ -312,15 +312,15 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 84.2% (game
-                                                       85.3%, open 60.4%, end
+how much of the game the port has (portmap progress)   the logic 85.0% (game
+                                                       86.2%, open 60.4%, end
                                                        38.7%); the engine 74.5% of
                                                        11 632 instructions; all as
-                                                       first counted 72.1%
-the port against the game, function by function        1591 of 1591 placed: 786
-                                                       reproduce the game, 805 the
-                                                       port's own; 885 markers and
-                                                       1638 cited addresses, every
+                                                       first counted 72.8%
+the port against the game, function by function        1594 of 1594 placed: 791
+                                                       reproduce the game, 803 the
+                                                       port's own; 890 markers and
+                                                       1643 cited addresses, every
                                                        one resolving
 the object loader, against 13 snapshots                angles 4344/4352, scale and
                                                        position 4352/4352, opcode
@@ -650,7 +650,8 @@ the title's screen played headless (titlecheck.gd)    CONTINUE on a card into
                                                        level_enter_anew, the same
 the fairy's map view, the papers' and Ichrius' key's   100 of 100 frames,
 choice, against the game's own over menu1              primitive for primitive;
-(tools/mapview.py)                                     the key's 200 of 200 runs
+(tools/mapview.py)                                     the key's 200 of 200 runs;
+                                                       the views' 200 of 200 runs
 what a hit does to the player, against the game's     1260 of 1260 runs over
 own apply_damage, player_knock, player_knock_hard      every snapshot, all of RAM
 and player_throw (tools/knock.py --game)               but the stack, the sounds

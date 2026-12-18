@@ -6582,9 +6582,32 @@ func _map_view() -> bool:
 					str(r["heard"])]
 	print("the map view: %d of %d runs of Ichrius' key's choice on scripted pads as the game's own answers them, the sounds among them" % [
 		runs - runs_bad, runs])
+	# the map's and the papers' views run whole: the page read, and the
+	# words taken -- one a frame from the third (KFMenu.view_press)
+	var views := 0
+	var views_bad := 0
+	for v in d.get("views", []):
+		views += 1
+		var thing := int(v["thing"])
+		var entry := (0x2D1 + int(v["level"])) if thing == KFMenu.MAP_THING else KFMenu.paper_entry(thing)
+		var used := 0
+		var ret := false
+		for w in v["words"]:
+			used += 1
+			if KFMenu.view_press(2 + used - 1, int(w)):
+				ret = true
+				break
+		if entry != int(v["entry"]) or used != int(v["used"]) or ret != bool(v["returned"]) \
+				or not bool(v["alike"]):
+			views_bad += 1
+			if first == "":
+				first = "the view of %d on level %d: godot page %d after %d words, python %d after %d" % [
+					thing, int(v["level"]), entry, used, int(v["entry"]), int(v["used"])]
+	print("the map view: %d of %d runs of the map's and the papers' views as the game's own runs them, the page read and the words taken" % [
+		views - views_bad, views])
 	if first != "":
 		print("  first difference: " + first)
-	return bad == 0 and runs_bad == 0
+	return bad == 0 and runs_bad == 0 and views_bad == 0
 
 
 # The card's question, menu.gd against the game's own card_format_question over menu1
