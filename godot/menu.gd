@@ -44,6 +44,14 @@ const MAP_THING := 0x60                                       # the fairy's map 
 const KEY_THING := 0x85                                       # Ichrius' key, whole (sub_8001c030)
 # the lists that turn the chosen thing, and what each names its rows' things by
 const MODEL_SCREENS := ["use_item", "equip_list", "button_list", "storage_list", "shop_list", "sage"]
+# the screens whose pad is ui_menu_chrome's, which lets the latch go while
+# SELECT or START is held
+const CHROME_SCREENS := ["use_item", "equip_list", "button_list", "storage_list", "shop_list",
+	"sage", "equip", "magic_list"]
+# The equipment's three lists and their prompts, whose loops ask for the
+# guide themselves after the chrome (equip_screen_press)
+const EQUIP_SCREENS := ["equip_list", "magic_list", "button_list", "equip_prompt", "magic_prompt",
+	"button_prompt"]
 const FIRST_THING := 0x5F
 const LAST_THING := 0x95
 # ui_panel's modes with no count column
@@ -653,7 +661,7 @@ static func equip_ids(st: Dictionary) -> Array:
 
 # menu_equipment (0x8001c7a8): ui_menu_label's list with no title, ten rows
 # from x 0x1b, y 0x23 -- the headings and, in mode 3, the names beside them.
-# @orig game:0x8001c7a8 menu_equipment  status:partial -- the ten lines, drawn as the game draws them (equip1, equip4: 4 of 4 buffers), and their choosing; magic (1) and the button (9) open nothing yet (0x8001d0c4, 0x8001d3a0)
+# @orig game:0x8001c7a8 menu_equipment  status:verified -- the ten lines, drawn as the game draws them (equip1, equip4: 4 of 4 buffers); its loop (menu.gd _step's "equip": the chrome, the confirm's sound, each line's screen) run whole with the screens under it against the game's own, tools/ui.py equip_screens_check (500 of its 2500 runs), the self-test the screens' presses to it
 static func equipment_list(st: Dictionary, sel: int) -> Dictionary:
 	return {"tx": 0, "ty": 0x20, "title": [], "x": 0x1B, "y": 0x23, "rows": 10,
 		"length": 0x18, "count": 10, "sel": sel, "first": 0, "sel_row": sel,
@@ -664,7 +672,7 @@ static func equipment_list(st: Dictionary, sel: int) -> Dictionary:
 # ui_equip_page's list (0x8001cbb8) for a line: what is carried in its range
 # and "TAKE OFF", the other item line's thing counted one less, the
 # selection on what is worn now -- under ui_menu_label's title "EQUIPMENT".
-# @orig game:0x8001cbb8 ui_equip_page  status:transcribed -- whole: the list, its choosing through ui_menu_chrome (verified), the confirm's sound, the prompt and the equipping, the list and prompt drawn as the game draws them (equip2, equip3: 4 of 4 buffers), the guide, and the turning model -- the pick past "take off" alone, a frame each (menu.gd _model_frame), let go on the way out; not run whole against the game's own
+# @orig game:0x8001cbb8 ui_equip_page  status:verified -- whole: the list, the list and prompt drawn as the game draws them (equip2, equip3: 4 of 4 buffers), and its loop (equip_screen_press: the chrome, the confirm's sound, the prompt, the guide, the equipping) run whole against the game's own, tools/ui.py equip_screens_check; the turning model -- the pick past "take off" alone, a frame each (menu.gd _model_frame), let go on the way out. The other item slot's thing the game holds one less in inventory_a while the page is up (0x8001cd10, given back at 0x8001d07c); the port counts it in a copy, which nothing tells apart
 static func equip_list(inv: PackedByteArray, line: int, st: Dictionary) -> Dictionary:
 	var counted := inv.duplicate()
 	if line == 7 or line == 8:
@@ -688,7 +696,8 @@ static func equip_list(inv: PackedByteArray, line: int, st: Dictionary) -> Dicti
 			break
 	var s := {"tx": 0x1F, "ty": 0x20, "title": data["labels"][0][2][2], "x": 0x1B,
 		"y": 0x93, "rows": 3, "length": 0x18, "count": ids.size(), "names": names,
-		"counts": counts, "ids": ids, "sel": 0, "first": 0, "sel_row": 0, "line": line}
+		"counts": counts, "ids": ids, "sel": 0, "first": 0, "sel_row": 0, "line": line,
+		"screen": "equip", "mode": 0, "prompt": 0, "qty": 1}
 	place(s, sel)
 	return s
 
@@ -869,6 +878,60 @@ static func chrome_pad(s: Dictionary, press: int, kind: int, confirm: int, cance
 		r = [0, -1]
 	KFMenuModel.chrome_turn(KFMenuModel.m, press)
 	return r
+
+
+# One pad word on one of the equipment's three lists -- ui_equip_page's
+# ("equip"), the MAGIC line's (sub_8001d0c4, "magic") or the BUTTON line's
+# (sub_8001d3a0, "button"). While the list is up (s["mode"] 0) the list's
+# ui_menu_chrome with kind 0 -- the rows' things handed to it by the
+# equipment's and BUTTON's, none by MAGIC's -- its confirm heard 0xd and the
+# prompt up; while ui_prompt asks (mode 1, s["prompt"] the answer lit) "USE"
+# ends the screen with the row and "CANCEL" goes back to the list. TRIANGLE
+# read on the list, with neither SELECT nor START, asks for the guide at the
+# loop's next turn (s["guide"] [kind, id], else []): kind 0 and the chosen
+# row's thing, or for a spell (MAGIC's rows, BUTTON's spell rows) kind 1 and
+# the spell; "TAKE OFF" none.
+# -0x63 while the screen is up, -1 when it goes, or the row used.
+# @orig game:0x8001ce64 ui_equip_page+0x2ac  status:verified -- the loop: tools/ui.py equip_screens_check, 2000 of 2000 runs of the three screens' own press by press over menu1 (the sounds, the guide's calls and the equipping in order, both control types' confirm), and the self-test holds this to it
+# @orig game:0x8001d21c sub_8001d0c4+0x158  status:verified -- MAGIC's loop, the same check
+# @orig game:0x8001d5b8 sub_8001d3a0+0x218  status:verified -- BUTTON's loop, the same check
+static func equip_screen_press(s: Dictionary, press: int, screen: String, confirm: int,
+		cancel: int) -> int:
+	s["guide"] = []
+	if int(s["mode"]) == 1:
+		var r := prompt_press(int(s["prompt"]), press, confirm, cancel)
+		s["prompt"] = int(r[0])
+		if r[1] == null:
+			return -0x63
+		if int(r[1]) == 0:
+			return int(s["sel"])
+		s["mode"] = 0
+		return -0x63
+	var things: Array = []
+	if screen != "magic":
+		things = s["items"] if screen == "button" else s["ids"]
+	var c := chrome_pad(s, press, 0, confirm, cancel, things)
+	if int(c[1]) == -1:
+		return -1
+	if int(c[0]) == 1:
+		hear(0xD)
+		s["mode"] = 1
+		s["prompt"] = 0
+		return -0x63
+	if press & 0x10 and not (press & 0x900):
+		var k := int(s["sel"])
+		var kind := 1
+		var ident := 0xFF
+		if screen == "magic":
+			ident = int(s["ids"][k])
+		elif screen == "button" and int(s["items"][k]) == 0xFF:
+			ident = int(s["spells"][k])
+		else:
+			kind = 0
+			ident = int(things[k])
+		if ident != 0xFF:
+			s["guide"] = [kind, ident]
+	return -0x63
 
 
 # One word of ui_prompt's loop: UP or DOWN turns between its two answers,
@@ -1119,7 +1182,7 @@ static func sound_press(st: Dictionary, press: int, cancel: int) -> bool:
 # The MAGIC line's list (0x8001d0c4): the attacking spells 0..0x16 unlocked,
 # their MP beside them in mode 4, and "TAKE OFF"; four rows from y 0x83, the
 # selection on magic A.
-# @orig game:0x8001d0c4 sub_8001d0c4  status:partial -- the list, its selection, the prompt and set_spell_a; not the guide (0x80024f88) or set_spell_a's sound bank
+# @orig game:0x8001d0c4 sub_8001d0c4  status:verified -- whole: the list (panel_check), and its loop -- the chrome with no things, the confirm's sound, ui_prompt(s, 5, 4, 0xff), the guide of kind 1, set_spell_a and its bank (menu.gd _equip_end) -- run whole against the game's own, tools/ui.py equip_screens_check
 static func magic_list(table: PackedByteArray, st: Dictionary) -> Dictionary:
 	var r := spell_rows(table, 0, 0x16)
 	var names: Array = r["names"]
@@ -1130,7 +1193,8 @@ static func magic_list(table: PackedByteArray, st: Dictionary) -> Dictionary:
 	ids.append(0xFF)
 	var out := {"tx": 0x1F, "ty": 0x20, "title": data["labels"][0][2][2], "x": 0x1B,
 		"y": 0x83, "rows": 4, "length": 0x18, "count": ids.size(), "names": names,
-		"costs": costs, "counts": [], "ids": ids, "sel": 0, "first": 0, "sel_row": 0}
+		"costs": costs, "counts": [], "ids": ids, "sel": 0, "first": 0, "sel_row": 0,
+		"screen": "magic", "mode": 0, "prompt": 0, "qty": 1}
 	var sel := 0
 	for i in ids.size() - 1:
 		if int(ids[i]) == int(st["spell_a"]):
@@ -1144,7 +1208,7 @@ static func magic_list(table: PackedByteArray, st: Dictionary) -> Dictionary:
 # 0x85, with their counts, then every spell unlocked with its MP, mode 0x10,
 # then "TAKE OFF"; the selection on the button's spell or, with none, its
 # thing.
-# @orig game:0x8001d3a0 sub_8001d3a0  status:partial -- the list, its selection through ui_menu_chrome (verified), the confirm's sound, the prompt, set_spell_b and set_button_item, the guide, and the turning model of a thing's row (a spell's is 0xff: none); not the sound banks
+# @orig game:0x8001d3a0 sub_8001d3a0  status:verified -- whole: the list (panel_check), and its loop -- the chrome with the rows' things, the confirm's sound, the prompt, the guide (kind 0 for a thing's row, 1 for a spell's), set_spell_b with its bank and set_button_item -- run whole against the game's own, tools/ui.py equip_screens_check; the turning model of a thing's row (a spell's is 0xff: none)
 static func button_list(inv: PackedByteArray, table: PackedByteArray, st: Dictionary) -> Dictionary:
 	var counted := inv.duplicate()
 	counted[0x85] = 0
@@ -1173,7 +1237,7 @@ static func button_list(inv: PackedByteArray, table: PackedByteArray, st: Dictio
 	var out := {"tx": 0x1F, "ty": 0x20, "title": data["labels"][0][2][2], "x": 0x1B,
 		"y": 0x93, "rows": 3, "length": 0x18, "count": items.size(), "names": names,
 		"counts": counts, "costs": costs, "items": items, "spells": spells,
-		"sel": 0, "first": 0, "sel_row": 0}
+		"sel": 0, "first": 0, "sel_row": 0, "screen": "button", "mode": 0, "prompt": 0, "qty": 1}
 	var sel := 0
 	if not (int(st["spell_b"]) == 0xFF and int(st["item_b"]) == 0xFF):
 		for i in items.size():
@@ -2734,7 +2798,7 @@ func _close() -> void:
 
 # One frame of whichever screen is up, on the buttons newly down.
 # @orig game:0x800221e8 sub_800221e8  status:transcribed -- the main page's choice: up and down round the six, the confirm and the cancel
-# @orig game:0x800223a4 ui_menu_chrome+0xa8  status:partial -- for the lists _step runs itself through chrome_move: the up and down, the confirm and the cancel; not their pick or the model's turning, which chrome_pad has
+# @orig game:0x800223a4 ui_menu_chrome+0xa8  status:partial -- for USE MAGIC's list, which _step runs itself through chrome_move: the up and down, the confirm and the cancel; not the sounds or the model's turning, which chrome_pad has
 # @orig game:0x80024c70 ui_prompt  status:partial -- kind 0, "use" and "cancel"
 # @orig game:0x8001d784 menu_records  status:transcribed -- status/records' two lines: OFFENSE/DEFENSE (menu_ratings) and CONVERSATION (text_pager, records_open)
 # @orig game:0x8001d8a4 menu_ratings  status:transcribed -- the ratings page until a button is pressed
@@ -2747,12 +2811,12 @@ func _step(press: int) -> void:
 	look["cancel"] = int(KFPad.menu_buttons[3])
 	var confirm := int(KFPad.menu_buttons[0])
 	var cancel := int(KFPad.menu_buttons[1])
-	if state in MODEL_SCREENS and KFPad.now & (KFMenuModel.SELECT | KFMenuModel.START):
+	if state in CHROME_SCREENS and KFPad.now & (KFMenuModel.SELECT | KFMenuModel.START):
 		# ui_menu_chrome lets pad_read_latch's latch go while SELECT or START
 		# is held, so the held word is read whole every frame: the model
 		# turns, and a move repeats, for as long as they are held
 		press = KFPad.now & 0xFFFF
-	if press & 0x10 and not (press & 0x900) and _open_guide():
+	if press & 0x10 and not (press & 0x900) and not state in EQUIP_SCREENS and _open_guide():
 		return
 	match state:
 		"pause":
@@ -3194,11 +3258,17 @@ func _step(press: int) -> void:
 			if press != 0:
 				state = "records"
 		"equip":
+			# menu_equipment's loop (0x8001c8b8): ui_menu_chrome over the ten
+			# lines, kind 0 and no things; the confirm's ui_sound(0xd) and the
+			# line's screen -- MAGIC's (1), BUTTON's (9), ui_equip_page for the
+			# rest -- and back to the lines after it; the cancel to the main page
 			var s := equipment_list(_equip_state(), equip_sel)
-			if press & (UP | DOWN):
-				chrome_move(s, press)
-				equip_sel = int(s["sel"])
-			elif press & confirm:
+			var c := chrome_pad(s, press, 0, confirm, cancel)
+			equip_sel = int(s["sel"])
+			if int(c[1]) == -1:
+				state = "main"
+			elif int(c[0]) == 1:
+				hear(0xD)
 				if EQUIP_RANGES.has(equip_sel):
 					chooser = equip_list(player.inventory.a, equip_sel, _equip_state())
 					if int(chooser["count"]) >= 2:    # ui_equip_page 0x8001ce54: past "take off" alone
@@ -3212,75 +3282,42 @@ func _step(press: int) -> void:
 					if int(chooser["count"]) >= 2:    # sub_8001d3a0 0x8001d5a8
 						model_pick(int(chooser["items"][int(chooser["sel"])]))
 					state = "button_list"
-				else:
-					KFInfo.note("menu: the equipment's line %d is not ported yet" % equip_sel)
-			elif press & cancel:
-				state = "main"
-		"equip_list", "button_list":
-			# ui_equip_page's and sub_8001d3a0's loops: ui_menu_chrome with the
-			# rows' things (the pick, the sounds, the model's turning), the
-			# confirm's ui_sound(0xd) and the prompt; the way out lets the model
-			# go (sub_80027c8c, 0x8001cfa0 and 0x8001d718)
-			var things: Array = chooser["ids"] if state == "equip_list" else chooser["items"]
-			var c := chrome_pad(chooser, press, 0, confirm, cancel, things)
-			if int(c[1]) == -1:
+		"equip_list", "magic_list", "button_list", "equip_prompt", "magic_prompt", "button_prompt":
+			# ui_equip_page's, sub_8001d0c4's and sub_8001d3a0's loops, a word a
+			# frame (equip_screen_press): the list's chrome, the confirm's
+			# ui_sound(0xd) and the prompt; the guide when TRIANGLE asked for it;
+			# the way out lets the model go (sub_80027c8c: 0x8001cfa0,
+			# 0x8001d354, 0x8001d718) and a row used goes into its slot
+			var screen := str(chooser["screen"])
+			var lit := int(chooser["prompt"])
+			var end := equip_screen_press(chooser, press, screen, confirm, cancel)
+			prompt_sel = int(chooser["prompt"])
+			if prompt_sel != lit:
+				moved = true
+			if end != -0x63:
 				KFMenuModel.close(KFMenuModel.m)
+				if end >= 0:
+					_equip_end(screen, end)
 				state = "equip"
-			elif int(c[0]) == 1:
-				hear(0xD)
-				prompt_sel = 0
-				state = "equip_prompt" if state == "equip_list" else "button_prompt"
-		"magic_list":
-			if press & (UP | DOWN):
-				chrome_move(chooser, press)
-			elif press & confirm:
-				prompt_sel = 0
-				state = "magic_prompt"
-			elif press & cancel:
-				state = "equip"
-		"magic_prompt", "button_prompt":
-			# ui_prompt(s, 5, 4 or 0x10, ...): "USE" puts the choice in its slot and
-			# closes the page; "CANCEL" goes back to the list
-			var back := "magic_list" if state == "magic_prompt" else "button_list"
-			if state == "button_prompt":
-				var was := prompt_sel
-				var r := prompt_press(prompt_sel, press, confirm, cancel)
-				prompt_sel = int(r[0])
-				if prompt_sel != was:
-					moved = true
-				if r[1] != null:
-					if int(r[1]) == 0:
-						var k := int(chooser["sel"])
-						KFMenuModel.close(KFMenuModel.m)               # 0x8001d718
-						_set_button(int(chooser["spells"][k]), int(chooser["items"][k]))
-						state = "equip"
-					else:
-						state = back
-			elif press & (UP | DOWN):
-				prompt_sel = 1 - prompt_sel
-				moved = true
-			elif press & confirm and prompt_sel == 0:
-				var k := int(chooser["sel"])
-				player.spell_a = int(chooser["ids"][k])            # set_spell_a
-				KFAudio.get_audio().spell_bank(0, player.spell_a)   # and its bank
-				state = "equip"
-			elif press & (confirm | cancel):
-				state = back
-		"equip_prompt":
-			# ui_prompt(s, 5, 5, id): "USE" or "CANCEL", its sounds; back to the
-			# list unless it was used, which lets the model go (0x8001cfa0)
-			var was := prompt_sel
-			var r := prompt_press(prompt_sel, press, confirm, cancel)
-			prompt_sel = int(r[0])
-			if prompt_sel != was:
-				moved = true
-			if r[1] != null:
-				if int(r[1]) == 0:
-					KFMenuModel.close(KFMenuModel.m)
-					_equip(int(chooser["line"]), int(chooser["ids"][int(chooser["sel"])]))
-					state = "equip"
-				else:
-					state = "equip_list"
+			else:
+				state = screen + ("_prompt" if int(chooser["mode"]) == 1 else "_list")
+				if (chooser["guide"] as Array).size() > 0:
+					_open_guide()
+
+
+# The equipment's three lists' ends with the row used: ui_equip_page's
+# switch (0x8001cfd4) -- equip_weapon for the weapon's line, equip_armour
+# for the rest -- sub_8001d0c4's set_spell_a (0x8001d370), sub_8001d3a0's
+# set_spell_b and set_button_item (0x8001d734); "TAKE OFF" puts 0xff.
+# @orig game:0x8001d36c sub_8001d0c4+0x2a8  status:verified -- set_spell_a with the row's spell, through equip_screens_check
+func _equip_end(screen: String, k: int) -> void:
+	if screen == "equip":
+		_equip(int(chooser["line"]), int(chooser["ids"][k]))
+	elif screen == "magic":
+		player.spell_a = int(chooser["ids"][k])             # set_spell_a
+		KFAudio.get_audio().spell_bank(0, player.spell_a)   # and its bank
+	else:
+		_set_button(int(chooser["spells"][k]), int(chooser["items"][k]))
 
 
 # menu_use_item for the fairy's map (0x8001ac6c..0x8001aca4), after the

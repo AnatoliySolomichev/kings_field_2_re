@@ -1574,6 +1574,11 @@ scripted pad word at a time, the drawing, the models and the guide stood in
 for -- against `storage_run` on random inventories, worn things and runs of
 words: how each ends, the words read, both inventories, the quantity and
 the cursor, 200 of 200, and the lists as they build them, 200 of 200.
+`equip_screens_check` holds the equipment the same way: `menu_equipment`,
+`ui_equip_page`, MAGIC's `sub_8001d0c4` and BUTTON's `sub_8001d3a0` run
+whole against `equipment_page_run` and `equip_screen_run`, `ui_guide` and
+the five routines that equip hooked to log their arguments among the
+sounds, 2500 of 2500 runs.
 `options_check` holds BUTTON CONFIG the same way: `options_page` against
 the game's own `options_screen` for every scheme and row, 112 of 112
 frames, and `menu_button_config` run whole on scripted words against

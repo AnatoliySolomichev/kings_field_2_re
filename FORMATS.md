@@ -5647,6 +5647,34 @@ with its MP, then "TAKE OFF", in mode `0x10`; the choice goes to
 healing and protecting spells, light among them, are cast from the button
 (`bind_map`) and never from magic A.
 
+**The four loops, run whole** (2026-12-18). `menu_equipment`,
+`ui_equip_page`, MAGIC's and BUTTON's lists are one loop each: while the
+confirm (`+0x3f0`-like word) or the cancel is set, `pad_wait_release`; then,
+with the confirm 1, the prompt (not for the ten lines) -- `ui_prompt(s, 5,
+5, thing)`, `(s, 5, 4, 0xff)` or `(s, 5, 0x10, thing)` -- whose -1 puts the
+cancel back to -0x63 and the list up again; any other answer ends the
+screen. With the list up, **the guide is asked at the top of the loop, off
+the word the previous `ui_menu_chrome` returned**: TRIANGLE (0x10) without
+SELECT (0x100) or START (0x800), and the chosen row naming something --
+`ui_guide(s, 0, thing)` for a thing's row, `(s, 1, spell)` for MAGIC's rows
+and BUTTON's spell rows, nothing for "TAKE OFF". Then `ui_menu_chrome(s,
+things, &confirm, &cancel, kind 0)` -- the rows' things handed in by the
+equipment's list and BUTTON's (a1), **none by MAGIC's** (a1 0: a move picks
+no model there) -- and on its confirm `ui_sound(0xd)`, two frames of
+`ui_panel`. On the way out `sub_80027c8c` and the line's routine. So a word
+of UP and TRIANGLE together moves first and opens the guide on the new row;
+the confirm and the cancel, 0x20 and 0x40 under every control type, never
+meet TRIANGLE. The ten lines' loop (`menu_equipment`) is the same chrome
+with no things and no guide, its confirm heard 0xd and the line's screen
+run before the next word. **`ui_equip_page` takes the other item slot's
+thing out of `inventory_a` itself** while it is up (`0x8001cd10`) and puts
+it back as it goes (`0x8001d07c`), after `equip_armour` -- which reads no
+inventory. All four run whole by `tools/mipsrun.py` over menu1 against
+`tools/ui.py equip_screen_press` and `equipment_page_run`, on random
+inventories, spell tables, worn bytes and words, both control types' masks:
+**2500 of 2500 runs alike**, the sounds, the guide's calls and the routines
+that equip in order (`equip_screens_check`).
+
 `ui_panel`'s columns for the two modes: mode 4 a three-digit number from the
 `u32` array at `+0x30` behind the MP sign (`number_digits` mode 3) at x +
 0xdb, unless it is -1; mode `0x10` the count (`+0x2c`, "x N", two digits) at

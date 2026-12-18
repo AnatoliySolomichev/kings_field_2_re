@@ -5236,6 +5236,53 @@ func _menus() -> bool:
 							first = "storage run %s: godot end %d used %d qty %d sel %d, python %s" % [
 								str(r["presses"]), end, used, int(sl["qty"]), int(sl["sel"]),
 								str([r["end"], r["used"], r["qty"], r["sel"]])]
+			"equip_runs":
+				# pad words through the equipment's three lists' equip_screen_press,
+				# against tools/ui.py equip_screen_run: the sounds, the guide's
+				# calls and how each screen ends, in order
+				var einv := PackedByteArray(case["inventory"])
+				var etable: PackedByteArray = (case["table"] as String).hex_decode()
+				for r in case["runs"]:
+					runs += 1
+					var scr := str(r["screen"])
+					var sl: Dictionary
+					if scr == "equip":
+						sl = KFMenu.equip_list(einv, int(r["line"]), case["equip"])
+					elif scr == "magic":
+						sl = KFMenu.magic_list(etable, case["equip"])
+					else:
+						sl = KFMenu.button_list(einv, etable, case["equip"])
+					var end := -0x63
+					var used := 0
+					KFMenu.heard.clear()
+					for press in r["presses"]:
+						used += 1
+						end = KFMenu.equip_screen_press(sl, int(press), scr, 0x40, 0x20)
+						if (sl["guide"] as Array).size() > 0:
+							KFMenu.heard.append(["guide", int(sl["guide"][0]), int(sl["guide"][1])])
+						if end != -0x63:
+							break
+					if end >= 0:
+						if scr == "equip" and int(r["line"]) == 0:
+							KFMenu.heard.append(["weapon", int(sl["ids"][end])])
+						elif scr == "equip":
+							KFMenu.heard.append(["armour", int(sl["ids"][end]),
+								int(KFMenu.ARMOUR_SLOT[int(r["line"])])])
+						elif scr == "magic":
+							KFMenu.heard.append(["spell_a", int(sl["ids"][end])])
+						else:
+							KFMenu.heard.append(["spell_b", int(sl["spells"][end])])
+							KFMenu.heard.append(["button_item", int(sl["items"][end])])
+					var same: bool = end == int(r["end"]) and used == int(r["used"]) \
+						and int(sl["sel"]) == int(r["sel"]) and int(sl["mode"]) == int(r["mode"]) \
+						and int(sl["prompt"]) == int(r["prompt"]) \
+						and str(KFMenu.heard) == str(_ints(r["heard"]))
+					if not same:
+						runs_bad += 1
+						if first == "":
+							first = "equipment run %s %s: godot end %d used %d sel %d heard %s, python %s" % [
+								scr, str(r["presses"]), end, used, int(sl["sel"]), str(KFMenu.heard),
+								str([r["end"], r["used"], r["sel"], r["heard"]])]
 			"equip_list":
 				var inv := PackedByteArray()
 				inv.resize(150)
@@ -5250,7 +5297,7 @@ func _menus() -> bool:
 				else:
 					KFMenu.panel(o, lk, sl, 5 | 0x8000)
 					KFMenu.options(o, lk, int(case["prompt"]))
-		if str(case["screen"]) in ["storage_runs", "options_runs", "schemes", "display_runs", "shop_runs",
+		if str(case["screen"]) in ["storage_runs", "equip_runs", "options_runs", "schemes", "display_runs", "shop_runs",
 				"inn_runs"]:
 			continue                                # runs, not a screen: counted above
 		var got := JSON.stringify(_norm(KFMenu.order(o)))
@@ -5262,7 +5309,7 @@ func _menus() -> bool:
 				first = "%s sel %d: godot %s ... python %s ..." % [case["screen"], int(case["sel"]),
 					got.substr(0, 300), want.substr(0, 300)]
 	print("menus: %d of %d screens drawn as tools/ui.py draws them" % [n - bad, n])
-	print("menus: %d of %d runs of pad words through the storage, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2 and QUIT GAME, and panel colours, as tools/ui.py has them, the sounds among them" % [
+	print("menus: %d of %d runs of pad words through the storage, the equipment's three lists, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2 and QUIT GAME, and panel colours, as tools/ui.py has them, the sounds among them" % [
 		runs - runs_bad, runs])
 	if schemes > 0:
 		print("menus: %d of %d control schemes fill the slots as the game's own apply_control_scheme does" % [

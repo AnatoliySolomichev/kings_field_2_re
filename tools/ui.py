@@ -1443,6 +1443,292 @@ def storage_check(out=sys.stdout, n=200):
     return ok == n and built_ok == n
 
 
+# --- equipment: the three lists' loops ------------------------------------------
+
+EQUIP_SCREENS = {"equip": 0x8001CBB8, "magic": 0x8001D0C4, "button": 0x8001D3A0}
+UI_GUIDE = 0x80024F88
+EQUIP_CALLS = {0x8002BDC0: "weapon", 0x8002BB84: "armour", 0x8002B928: "spell_a",
+               0x8002BA38: "spell_b", 0x8002BB5C: "button_item"}
+
+
+def equip_screen_press(s, press, screen, confirm, cancel):
+    """One pad word on one of the equipment's three lists -- ui_equip_page's
+    ("equip"), the MAGIC line's (sub_8001d0c4, "magic") or the BUTTON line's
+    (sub_8001d3a0, "button"). While the list is up (s["mode"] 0) the list's
+    ui_menu_chrome with kind 0 -- the rows' things handed to it by the
+    equipment's and BUTTON's, none by MAGIC's -- its confirm heard 0xd and
+    the prompt up; while ui_prompt asks (mode 1, s["prompt"] the answer lit)
+    "USE" ends the screen with the row and "CANCEL" goes back to the list.
+    TRIANGLE read on the list, with neither SELECT nor START, opens the guide
+    at the loop's next turn on the chosen row -- kind 0 and the thing, or
+    for a spell (MAGIC's rows, BUTTON's spell rows) kind 1 and the spell;
+    "TAKE OFF" none -- heard here as ("guide", kind, id). None while the
+    screen is up, -1 when it goes, or the row used."""
+    if s["mode"] == 1:
+        s["prompt"], ans = prompt_press(s["prompt"], press, confirm, cancel)
+        if ans is None:
+            return None
+        if ans == 0:
+            return s["sel"]
+        s["mode"] = 0
+        return None
+    mode, result = chrome(s, press, 0, confirm, cancel, picks=screen != "magic")
+    if result == -1:
+        return -1
+    if mode == 1:
+        hear(0xD)
+        s["mode"], s["prompt"] = 1, 0
+        return None
+    if press & 0x10 and not press & 0x900:
+        k = s["sel"]
+        if screen == "magic":
+            kind, ident = 1, s["ids"][k]
+        elif screen == "button" and s["items"][k] == 0xFF:
+            kind, ident = 1, s["spells"][k]
+        else:
+            kind, ident = 0, (s["items"] if screen == "button" else s["ids"])[k]
+        if ident != 0xFF:
+            hear(("guide", kind, ident))
+    return None
+
+
+def equip_screen_ends(s, screen, line, end):
+    """What the screen does as it goes with `end` (equip_screen_press's -1 or
+    row): ui_equip_page equip_weapon(id) for the weapon's line and
+    equip_armour(id, slot) for the others', sub_8001d0c4 set_spell_a(id),
+    sub_8001d3a0 set_spell_b(spell) and set_button_item(thing) -- heard as
+    (what, args...); nothing on the cancel."""
+    if end == -1:
+        return
+    if screen == "equip":
+        if line == 0:
+            hear(("weapon", s["ids"][end]))
+        else:
+            hear(("armour", s["ids"][end], ARMOUR_SLOT[line]))
+    elif screen == "magic":
+        hear(("spell_a", s["ids"][end]))
+    else:
+        hear(("spell_b", s["spells"][end]))
+        hear(("button_item", s["items"][end]))
+
+
+def equip_screen_list(e, screen, line, inv, table, st):
+    """The list each screen builds, its mode 0 and prompt 0."""
+    if screen == "equip":
+        s = equip_list(e, inv, line, st)
+    elif screen == "magic":
+        s = magic_list(e, table, st)
+    else:
+        s = button_list(e, inv, table, st)
+    s["mode"], s["prompt"], s["qty"] = 0, 0, 1
+    return s
+
+
+def equip_screen_run(s, screen, line, presses, confirm, cancel):
+    """equip_screen_press over `presses` until the screen goes, and its end:
+    (how it ended -- None while still up, -1 left, or the row used -- and the
+    words read)."""
+    used = 0
+    for press in presses:
+        used += 1
+        end = equip_screen_press(s, press, screen, confirm, cancel)
+        if end is not None:
+            equip_screen_ends(s, screen, line, end)
+            return end, used
+    return None, used
+
+
+EQUIPMENT_PAGE = 0x8001C7A8
+
+
+def equipment_page_run(e, inv, table, st, presses, confirm, cancel):
+    """menu_equipment (0x8001c7a8) over `presses`: the ten lines' list and
+    its ui_menu_chrome with kind 0 and no things; the confirm heard 0xd and
+    the line's screen run -- MAGIC's (1), BUTTON's (9), ui_equip_page(line)
+    for the others -- on the words after it until it goes, its end done,
+    and back to the lines; the cancel leaves. (how it ended -- None while up,
+    -1 left -- the words read, and the screen up at the end: None or
+    (screen, line))."""
+    page = {"count": 10, "rows": 10, "sel": 0, "first": 0, "sel_row": 0, "qty": 1}
+    sub = None
+    used = 0
+    for press in presses:
+        used += 1
+        if sub is None:
+            mode, result = chrome(page, press, 0, confirm, cancel)
+            if result == -1:
+                return -1, used, None
+            if mode == 1:
+                hear(0xD)
+                line = page["sel"]
+                screen = "magic" if line == 1 else "button" if line == 9 else "equip"
+                sub = (screen, line, equip_screen_list(e, screen, line, inv, table, st))
+        else:
+            screen, line, ss = sub
+            end = equip_screen_press(ss, press, screen, confirm, cancel)
+            if end is not None:
+                equip_screen_ends(ss, screen, line, end)
+                sub = None
+    return None, used, None if sub is None else sub[:2]
+
+
+def game_equip_screen(base, screen, line, inv, table, st, presses):
+    """ui_equip_page(line), sub_8001d0c4, sub_8001d3a0 or the page of the
+    ten lines before them, menu_equipment ("page"), run whole by
+    tools/mipsrun.py over `base`, the inventory, the spell table and the
+    worn and held bytes laid in, each pad_read_latch answered with the next
+    of `presses`; the drawing, the model's frame and its read's opening and
+    closing (sub_80027bb4, sub_80027c8c: critical sections) stood in for, ui_guide
+    and the five routines that equip heard into mipsrun.HEARD with their
+    arguments: (returned, words read, inventory_a)."""
+    import mipsrun
+    cpu = mipsrun.menu_cpu(base)
+    a = INVENTORY_A & 0x1FFFFF
+    cpu.ram[a:a + 150] = bytes(inv)
+    t = SPELL_TABLE & 0x1FFFFF
+    cpu.ram[t:t + len(table)] = bytes(table)
+    cpu.ram[0x1B25AF] = st["weapon"]
+    cpu.ram[0x1B25AB] = st["spell_a"]
+    cpu.ram[0x1B25AC] = st["spell_b"]
+    cpu.ram[0x1B25AD] = st["item_b"]
+    cpu.ram[0x1B25D4:0x1B25DB] = bytes(st["worn"])
+    script = list(presses)
+    read = [0]
+
+    def latch(c):
+        if not script:
+            raise _Out
+        read[0] += 1
+        return script.pop(0)
+
+    cpu.hooks[0x800279A4] = latch
+    for at in (0x80027A40, 0x800279D8, 0x80026FE4, 0x800270F8, 0x80025468, 0x80025B24,
+               0x80025BE8,                         # the model's frame
+               0x80027BB4, 0x80027C8C):            # its read opened and closed: the CD's
+        cpu.hooks[at] = lambda c: 0
+    cpu.hooks[UI_GUIDE] = lambda c: mipsrun.HEARD.append(("guide", c.r[5], c.r[6] & 0xFF))
+    for at, what in EQUIP_CALLS.items():
+        n = 2 if what == "armour" else 1
+        cpu.hooks[at] = (lambda w, n: lambda c: mipsrun.HEARD.append(
+            (w,) + tuple(c.r[4 + i] & 0xFF for i in range(n))))(what, n)
+    try:
+        if screen == "page":
+            cpu.call(EQUIPMENT_PAGE)
+        elif screen == "equip":
+            cpu.call(EQUIP_SCREENS[screen], line)
+        else:
+            cpu.call(EQUIP_SCREENS[screen])
+        returned = True
+    except _Out:
+        returned = False
+    return returned, read[0], list(cpu.ram[a:a + 150])
+
+
+EQUIP_LINES = (0, 2, 3, 4, 5, 6, 7, 8)
+
+
+def equip_screens_check(out=sys.stdout, n=250):
+    """The equipment's page and its three lists against the game's own run whole over
+    menu1: random carried things and unlocked spells, random worn and held
+    bytes (both item slots sometimes one thing), a random run of pad words
+    with TRIANGLE, SELECT and START among them; how it ends, how many words
+    it read, the inventory as it leaves it, and the sounds, the guide's
+    calls and the equipping alike, in order."""
+    import random
+    import spells as _spells
+    path = os.path.join(ROOT, "out", "snap", "menu1.ram")
+    if not os.path.exists(path):
+        print("  no menu1 snapshot to run the equipment over", file=out)
+        return True
+    e = exe()
+    base = bytearray(open(path, "rb").read())
+    confirm = struct.unpack_from("<I", base, (GP + 0x38) & 0x1FFFFF)[0]
+    cancel = struct.unpack_from("<I", base, (GP + 0x3C) & 0x1FFFFF)[0]
+    rows = b"".join(_spells.rows())
+    rng = random.Random(0xE901)
+    ok = 0
+    first = None
+    ends = {"left": 0, "used": 0, "up": 0}
+    guides = 0
+    for i in range(n):
+        screen = ("equip", "equip", "magic", "button", "page")[i % 5]
+        line = rng.choice(EQUIP_LINES) if screen == "equip" else \
+            {"magic": 1, "button": 9, "page": None}[screen]
+        inv = [0] * 150
+        for k in rng.sample(range(0x96), rng.randrange(0, 30)):
+            inv[k] = rng.choice((1, 1, 2, rng.randrange(1, 100)))
+        table = bytearray(rows)
+        for k in rng.sample(range(0x60), rng.randrange(0, 20)):
+            table[24 * k] = 1
+        carried = [k for k in range(0x96) if inv[k]] or [0xFF]
+        worn = [rng.choice(carried + [0xFF] * 2) for _ in range(7)]
+        if rng.randrange(4) == 0:
+            worn[6] = worn[5]
+        if worn[5] != 0xFF and rng.randrange(3) == 0:
+            inv[worn[5]] = max(inv[worn[5]], 2)
+        unlocked = [k for k in range(0x60) if table[24 * k] == 1]
+        st = {"weapon": rng.choice(carried + [0xFF]), "worn": worn,
+              "spell_a": rng.choice(unlocked + [0xFF]) if rng.randrange(3) else rng.randrange(0x100),
+              "spell_b": rng.choice(unlocked + [0xFF] * 2),
+              "item_b": rng.choice(carried + [0xFF] * 2)}
+        words = [UP, DOWN, UP, DOWN, LEFT, RIGHT, confirm, confirm, cancel, 0x10, 0x10,
+                 0x110, 0x810, 0x80, 0, UP | 0x10, DOWN | 0x10, confirm | 0x10]
+        presses = [rng.choice(words) for _ in range(rng.randrange(1, 18))]
+        if screen == "page":
+            # longer, and a line chosen more often than left
+            presses = [confirm if p == cancel and rng.randrange(2) else p for p in presses] + \
+                [rng.choice(words) for _ in range(rng.randrange(0, 18))]
+        if i & 8:
+            # the other control types' confirm and cancel (apply_control_scheme)
+            run_confirm, run_cancel = cancel, confirm
+        else:
+            run_confirm, run_cancel = confirm, cancel
+        import mipsrun
+        mipsrun.HEARD.clear()
+        cbase = base
+        if i & 8:
+            cbase = bytearray(base)
+            struct.pack_into("<II", cbase, (GP + 0x38) & 0x1FFFFF, run_confirm, run_cancel)
+        g = game_equip_screen(cbase, screen, line, inv, table, st, presses)
+        g = g + ([tuple(h) if isinstance(h, tuple) else h for h in mipsrun.HEARD],)
+        HEARD.clear()
+        if screen == "page":
+            end, used, up = equipment_page_run(e, inv, table, st, presses, run_confirm,
+                                               run_cancel)
+            if up is not None:
+                line = up[1]
+            screen_up = "page" if up is None else up[0]
+        else:
+            s = equip_screen_list(e, screen, line, inv, table, st)
+            end, used = equip_screen_run(s, screen, line, presses, run_confirm, run_cancel)
+            screen_up = screen
+        held = list(inv)
+        if end is None and screen_up == "equip" and line in (7, 8):
+            # ui_equip_page holds the other item slot's thing one less in
+            # inventory_a while it is up (0x8001cd10) and gives it back as it
+            # goes (0x8001d07c); the port counts a copy (menu.gd equip_list)
+            other = worn[6 if line == 7 else 5]
+            if other != 0xFF:
+                held[other] = (held[other] - 1) & 0xFF
+        m = (end is not None, used, held, list(HEARD))
+        same = g == m
+        ok += same
+        guides += sum(1 for h in HEARD if isinstance(h, tuple) and h[0] == "guide")
+        ends["up" if end is None else "left" if end == -1 else "used"] += 1
+        if not same and first is None:
+            k = next(j for j in range(4) if g[j] != m[j])
+            name = ("returned", "words read", "inventory_a", "heard")[k]
+            first = f"case {i} ({screen} line {line}), {name}: game {g[k]} model {m[k]}"
+    print(f"  the equipment's page and lists -- menu_equipment, ui_equip_page, MAGIC's "
+          f"sub_8001d0c4, BUTTON's sub_8001d3a0 -- as the game's own run them press by press over menu1: {ok} of "
+          f"{n} runs alike, the sounds, the guide's {guides} calls and the equipping among "
+          f"them ({ends['used']} used a row, {ends['left']} left, {ends['up']} still up)",
+          file=out)
+    if first:
+        print("  first difference: " + first, file=out)
+    return ok == n
+
+
 # --- system: BUTTON CONFIG ----------------------------------------------------
 
 BUTTON_WORDS = 0x8001135C       # four 8-byte words: attack, event, magic, status
@@ -3387,6 +3673,34 @@ def export_cases(e):
                      "sel": ss["sel"], "inventory_a": ma, "inventory_b": mb, "heard": [list(h) if isinstance(h, tuple) else h for h in HEARD]})
     cases.append({"screen": "storage_runs", "inventory_a": sinv_a, "inventory_b": sinv_b,
                   "equip": sst, "runs": runs, "sel": 0, "pulse": 0, "prims": []})
+    # runs of pad words through the equipment's three lists'
+    # equip_screen_press (which the game's own three screens hold,
+    # equip_screens_check), the guide's calls and the equipping among the sounds
+    einv = [0] * 150
+    for k, v in EQUIP_INVENTORY.items():
+        einv[int(k)] = v
+    for k, v in ((0x68, 3), (0x6B, 1), (0x85, 1), (0x92, 2)):
+        einv[k] = v
+    est = dict(EQUIP_CASES[1][0])
+    est["worn"] = list(est["worn"])
+    est["worn"][6] = 81
+    eruns = []
+    for i in range(60):
+        screen = ("equip", "equip", "magic", "button")[i % 4]
+        line = (0, 2, 3, 4, 5, 6, 7, 8)[(i // 4) % 8] if screen == "equip" else \
+            (1 if screen == "magic" else 9)
+        words = [UP, DOWN, UP, DOWN, LEFT, RIGHT, 0x40, 0x40, 0x20, 0x10, 0x10, 0x110, 0x810,
+                 UP | 0x10, 0x40 | 0x10]
+        presses = [rng.choice(words) for _ in range(rng.randrange(1, 16))]
+        es = equip_screen_list(e, screen, line, einv, table, est)
+        HEARD.clear()
+        end, used = equip_screen_run(es, screen, line, presses, 0x40, 0x20)
+        eruns.append({"screen": screen, "line": line, "presses": presses,
+                      "end": -0x63 if end is None else end, "used": used, "sel": es["sel"],
+                      "mode": es["mode"], "prompt": es["prompt"],
+                      "heard": [list(h) if isinstance(h, tuple) else h for h in HEARD]})
+    cases.append({"screen": "equip_runs", "inventory": einv, "table": table.hex(), "equip": est,
+                  "runs": eruns, "sel": 0, "pulse": 0, "prims": []})
     # BUTTON CONFIG's page (which the game's own options_screen holds,
     # options_check) and runs of pad words through button_config_press
     for action, move, row, pulse in ((0, 0, 0, 0x12), (3, 0, 1, 0x40), (1, 4, 0, 0x2B),
@@ -3814,6 +4128,7 @@ def check(out=sys.stdout, verbose=False):
     menus = panel_check(out) and menus
     menus = panel_modes_check(out) and menus
     menus = storage_check(out) and menus
+    menus = equip_screens_check(out) and menus
     menus = options_check(out) and menus
     menus = display_check(out) and menus
     menus = sound_check(out) and menus

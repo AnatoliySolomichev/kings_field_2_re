@@ -757,9 +757,8 @@ Eating heals. Left, roughly in order:
   piece by piece but no screen run whole against it with the model in. The
   semi-transparent faces blend half and half, whatever their page's rate;
   the guide is in (FORMATS.md, "The guide");
-* "equipment" is in (FORMATS.md, "The equipment screen") but for its MAGIC
-  and BUTTON lines (`0x8001d0c4`, `0x8001d3a0`), the thing's turning model
-  and the guide; a bow in hand (weapons `0x1b`, `0x1c`) draws and looses
+* "equipment" is in (FORMATS.md, "The equipment screen"), its page and
+  three lists run whole against the game's own (`equip_screens_check`); a bow in hand (weapons `0x1b`, `0x1c`) draws and looses
   its arrows (FORMATS.md, "The bows"). The screens hold against `equip1`..`equip4`, 8 of 8 frames;
 * "status/records" is in, its CONVERSATION line among it (`text_pager`,
   FORMATS.md "CONVERSATION"); "use magic" is in but for its guide (FORMATS.md, "USE
@@ -1444,8 +1443,8 @@ each one is also in its function's marker, as `partial` and what differs:
   moonlight swords' and `0x3c` the last, and the effects' sounds with them;
   nothing has checked them in play: `emu/bp28.lua`, PLAYTEST.md). The button's thing is in
   (`0x8002ff28`, 1260 of 1260 runs of the game's own stretch). The equipment screen's MAGIC and BUTTON lines are in
-  (light goes on the button: magic A lists the attacking spells alone); not
-  their guide page or the spells' sound banks.
+  (light goes on the button: magic A lists the attacking spells alone), with
+  their guide, their sounds and the spells' banks.
 
 **Found later, and fixed: a blow flashed the player in states 7, 8 and 9,
 and a throw stilled the yaw.** `player_knock` and `player_knock_hard` set
