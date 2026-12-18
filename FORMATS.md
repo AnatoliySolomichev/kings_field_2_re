@@ -5863,6 +5863,31 @@ steps down; LOAD's "checking the memory card" and the rest are others.
 **Against the game's own code** over menu1 (`tools/ui.py box_check`): 4 of 4
 boxes, with and without the legend and the title.
 
+**The pages of lines, run whole** (2026-12-18). `pause_menu`,
+`menu_records`, `item_menu`, `menu_system` and `menu_shop(n)` are one loop
+each over `sub_800221e8` (UP and DOWN round the lines, each `ui_sound(0xc)`
+and `gp+0x54` cleared; the confirm `0xd` and the line chosen; the cancel
+`0xe`), two frames of the page after each word, and the line chosen opens
+its screen before the next word. `pause_menu` and `menu_shop` sound `0xc`
+once as they come up, after their first two frames. What the screens answer
+is read by two of them only: `pause_menu` takes USE ITEM's, USE MAGIC's and
+SYSTEM's -- -1 is nothing, anything else ends the page: `sub_80027310(1)`
+after -2 and -3, `(0)` otherwise, and a value with `0x1000` (not -1, -2 or
+-3) is a spell, `cast_spell(v & 0xfff)`, -1 returned -- and `menu_system`
+takes LOAD's and QUIT GAME's: 0 becomes -3 and -2, -1 is nothing, anything
+else ends the page with it. After -2 the music fades: `0x5a` times the
+"please wait" box (`sub_8001eb3c`, its own two frames) and
+`sub_800677e8(seq, v, v)` with OPTION 1's music byte (`0x801b25dc`) one less
+each time while above 0 -- so it reaches 0 only from `0x5a` or less; from
+0x7f it stops at 0x25 as the game leaves. Run whole by `tools/mipsrun.py` against `ui.py
+page_run`, the screens stood in for with random answers (-1, 0, -2, -3, a
+spell, anything), both control types' masks, the music's byte anything:
+**3000 of 3000 runs alike** -- what each returns, the words read, the
+sounds, the screens opened, the restores, the casts and every step of the
+fade (`pages_check`). The port's five pages had no sounds of their own, and
+the shop's page none as it came up; the fade it now steps too, though it
+plays no music to fade.
+
 **The title's screen** is `read_overlay_arg2` (`0x8001fa60`), which
 `game_main` runs once, straight after its block of initialisation. That block
 has by then zeroed the level block, the flags and the levels' records, the

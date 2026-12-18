@@ -1580,6 +1580,9 @@ whole against `equipment_page_run` and `equip_screen_run`, `ui_guide` and
 the five routines that equip hooked to log their arguments among the
 sounds, 2500 of 2500 runs; `use_magic_check` `menu_use_magic` against
 `use_magic_run`, what it returns and the cursor among the rest, 2000 of 2000;
+`pages_check` the five pages of lines (`pause_menu`, `menu_records`,
+`item_menu`, `menu_system`, `menu_shop`) with their screens stood in for,
+against `page_run`, 3000 of 3000;
 `guide_runs_check` the guide run whole against `guide_run`, 150 of 150;
 `prompt_check` `ui_prompt`'s frame for every kind 0..0xc against
 `prompt_frame`, stopped at its first `frame_end`, 104 of 104.

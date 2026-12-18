@@ -111,6 +111,7 @@ var display := {}                   # OPTION 2's five values and row while it is
 var sound := {}                     # OPTION 1's three sliders and row while it is up
 var quit_sel := 1                   # QUIT GAME's answer lit
 var wait_left := 0                  # menu_system's "please wait": the boxes still to show
+var wait_volume := 0                # and the music's volume as it fades (0x8001e63c)
 var save_slot := 0                  # menu_save's row's slot, handed to save_to_slot
 var save_box := ""                  # the answer save_to_slot shows: CARD_BOXES' "no_card", "failed", "unformatted" or "full"
 var load_slot := 0                  # menu_load's row's slot, handed to save_load_slot
@@ -2250,7 +2251,7 @@ static func cell_readout(o: Dictionary, lk: Dictionary, lv: int, x: int, z: int)
 
 # pause_menu's start (0x80027198 and its first frames): the world held, the
 # main page up.
-# @orig game:0x8001a774 pause_menu  status:partial -- the six lines, the status page behind them, "use item", "use magic", "equipment", "status/records", "storage" and "system" (all five); its noise as the page is up (0x8001a7ec), not the other screens' own
+# @orig game:0x8001a774 pause_menu  status:transcribed -- whole: the six lines, the status page behind them, its 0xc as it comes up (0x8001a7ec), the lines through sub_800221e8 with their sounds (_step's "main"), the six screens and what USE ITEM, USE MAGIC and SYSTEM answer, the spell cast; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns); the screen kept and put back (sub_80027198, sub_80027310) is the port's world held
 func _open() -> void:
 	KFGame.modal = true
 	readout = false                     # its first frames test nothing
@@ -2737,7 +2738,7 @@ func save_message(o: Dictionary, lines: Array, x: int, y: int, w: int, h: int, l
 # arm for it -- next_exe 0, back to the shell, which runs OPEN.EXE; open_main,
 # seeing overlay_arg 1, goes straight to the title. The music's fade during
 # the wait is not here; nor is the sound.
-# @orig game:0x8001e620 menu_system+0x19c  status:partial -- the "please wait" box, 0x5a times; not the CD's stop (sub_80061e00) or the music's fade
+# @orig game:0x8001e620 menu_system+0x19c  status:transcribed -- the "please wait" box, 0x5a times, and the music's fade a step each (menu.gd _step's "please_wait", held to the game's own through pages_check); the port plays no sequence for it to fade, and the CD's stop (sub_80061e00) is Godot's
 # @orig game:0x80015034 game_main+0x460  status:transcribed -- state 2: next_exe 0, and back to the shell
 func _quit() -> void:
 	KFInfo.note("menu: quit game")
@@ -2752,7 +2753,7 @@ func _quit() -> void:
 # 0): render_frame_bare, then menu_shop(n) -- page 6, "buy" and "sell" -- and
 # the conversation's end after it.
 # @orig game:0x8005c6a8 script_interpreter+0x3a0  status:transcribed -- .L21: the shop's service
-# @orig game:0x80021114 menu_shop  status:transcribed -- the page: sub_800221e8 over its two lines, a list for each, the cancel ending it
+# @orig game:0x80021114 menu_shop  status:transcribed -- whole: the page, its 0xc as it comes up (0x80021184), sub_800221e8 over its two lines with their sounds, a list for each, the cancel ending it; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns)
 func open_shop(n: int) -> void:
 	KFGame.modal = true
 	shop = n
@@ -2760,6 +2761,8 @@ func open_shop(n: int) -> void:
 	state = "shop"
 	visible = true
 	acc = 0.0
+	hear(0xC)                           # 0x80021184, ui_sound(0xc) after the first frames
+	_heard()
 	if KFGame.shop0.is_empty():
 		KFGame.shop0 = PackedByteArray(data["shops"]["stock"].slice(0, 150))
 	KFInfo.note("menu: shop %d" % n)
@@ -2865,11 +2868,10 @@ func _close() -> void:
 
 
 # One frame of whichever screen is up, on the buttons newly down.
-# @orig game:0x800221e8 sub_800221e8  status:transcribed -- the main page's choice: up and down round the six, the confirm and the cancel
-# @orig game:0x8001d784 menu_records  status:transcribed -- status/records' two lines: OFFENSE/DEFENSE (menu_ratings) and CONVERSATION (text_pager, records_open)
+# @orig game:0x8001d784 menu_records  status:transcribed -- whole: status/records' two lines through sub_800221e8 with their sounds, OFFENSE/DEFENSE (menu_ratings) and CONVERSATION (text_pager, records_open); its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns)
 # @orig game:0x8001d8a4 menu_ratings  status:transcribed -- the ratings page until a button is pressed
-# @orig game:0x8001dd94 item_menu  status:transcribed -- the storage's page: sub_800221e8 over page 2's two lines, a list for each, the cancel back to the main page
-# @orig game:0x8001e484 menu_system  status:partial -- the page: sub_800221e8 over page 3's five lines, LOAD, OPTION 1, OPTION 2, BUTTON CONFIG and QUIT GAME, the cancel back to the main page; not the music's fade during QUIT GAME's "please wait"
+# @orig game:0x8001dd94 item_menu  status:transcribed -- whole: the storage's page, sub_800221e8 over page 2's two lines with their sounds, a list for each, the cancel back to the main page; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns)
+# @orig game:0x8001e484 menu_system  status:transcribed -- whole: the page, sub_800221e8 over page 3's five lines with their sounds, LOAD, OPTION 1, OPTION 2, BUTTON CONFIG and QUIT GAME and what LOAD and QUIT answer, the cancel back to the main page, the music's fade during QUIT GAME's "please wait"; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns)
 func _step(press: int) -> void:
 	# the confirm and the cancel as apply_control_scheme left them
 	look["confirm"] = int(KFPad.menu_buttons[2])
@@ -2897,13 +2899,12 @@ func _step(press: int) -> void:
 				KFGame.modal = false
 				KFInfo.note("menu: the pause over")
 		"main":
-			if press & UP:
-				main_sel = 5 if main_sel == 0 else main_sel - 1
-				moved = true
-			elif press & DOWN:
-				main_sel = 0 if main_sel == 5 else main_sel + 1
-				moved = true
-			elif press & confirm:
+			# pause_menu's loop: sub_800221e8 over the six lines (choice_press,
+			# its sounds), a line chosen opening its screen
+			var c := choice_press(main_sel, 5, press, confirm, cancel)
+			moved = moved or int(c[0]) != main_sel
+			main_sel = int(c[0])
+			if int(c[1]) != -1:
 				if main_sel == 0:
 					list = use_item_list(player.inventory.a, int(KFGame.cursors[0]))
 					if int(list["count"]) > 0:      # 0x8001ab3c
@@ -2924,9 +2925,7 @@ func _step(press: int) -> void:
 				elif main_sel == 5:
 					system_sel = 0
 					state = "system"
-				else:
-					KFInfo.note("menu: line %d is not ported yet" % main_sel)
-			elif press & cancel:
+			elif bool(c[2]):
 				_answer(-1)                     # pause_menu's -1, nothing chosen
 		"use_item":
 			# menu_use_item's loop: ui_menu_chrome on the list with its things
@@ -2991,37 +2990,31 @@ func _step(press: int) -> void:
 				if (spells["guide"] as Array).size() > 0:
 					_open_guide()
 		"records":
-			# sub_8001d784: sub_800221e8 over page 1's two lines
-			if press & UP:
-				records_sel = 1 if records_sel == 0 else records_sel - 1
-				moved = true
-			elif press & DOWN:
-				records_sel = 0 if records_sel == 1 else records_sel + 1
-				moved = true
-			elif press & confirm:
+			# menu_records: sub_800221e8 over page 1's two lines (choice_press)
+			var c := choice_press(records_sel, 1, press, confirm, cancel)
+			moved = moved or int(c[0]) != records_sel
+			records_sel = int(c[0])
+			if int(c[1]) != -1:
 				if records_sel == 0:
 					state = "ratings"
 				else:
 					talk_st = records_open(KFSeq.state_run())
 					state = "talk_records"
-			elif press & cancel:
+			elif bool(c[2]):
 				state = "main"
 		"storage":
-			# item_menu: sub_800221e8 over page 2's two lines
-			if press & UP:
-				storage_sel = 1 if storage_sel == 0 else storage_sel - 1
-				moved = true
-			elif press & DOWN:
-				storage_sel = 0 if storage_sel == 1 else storage_sel + 1
-				moved = true
-			elif press & confirm:
+			# item_menu: sub_800221e8 over page 2's two lines (choice_press)
+			var c := choice_press(storage_sel, 1, press, confirm, cancel)
+			moved = moved or int(c[0]) != storage_sel
+			storage_sel = int(c[0])
+			if int(c[1]) != -1:
 				var inv: KFItems = player.inventory
 				stash = storage_list(storage_sel, inv.b if storage_sel == 1 else inv.a,
 					_equip_state(), int(KFGame.cursors[2 + storage_sel]))
 				if int(stash["count"]) > 0:
 					model_pick(int(stash["ids"][int(stash["sel"])]))
 				state = "storage_list"
-			elif press & cancel:
+			elif bool(c[2]):
 				KFMenuModel.close(KFMenuModel.m)    # item_menu's sub_80027c8c (0x8001debc)
 				state = "main"
 		"storage_list":
@@ -3038,14 +3031,11 @@ func _step(press: int) -> void:
 					"stored" if storage_sel == 0 else "taken out"])
 				state = "storage"
 		"system":
-			# menu_system: sub_800221e8 over page 3's five lines
-			if press & UP:
-				system_sel = 4 if system_sel == 0 else system_sel - 1
-				moved = true
-			elif press & DOWN:
-				system_sel = 0 if system_sel == 4 else system_sel + 1
-				moved = true
-			elif press & confirm:
+			# menu_system: sub_800221e8 over page 3's five lines (choice_press)
+			var c := choice_press(system_sel, 4, press, confirm, cancel)
+			moved = moved or int(c[0]) != system_sel
+			system_sel = int(c[0])
+			if int(c[1]) != -1:
 				if system_sel == 3:
 					config = {"action": KFPad.action_type, "move": KFPad.move_type, "row": 0}
 					state = "button_config"
@@ -3064,9 +3054,7 @@ func _step(press: int) -> void:
 					sound = {"values": [int(b[0]), 0 if int(b[1]) == 0 else int(b[1]) + 1,
 						(int(b[2]) + 0xC0) & 0xFF], "row": 0}
 					state = "sound"
-				else:
-					KFInfo.note("menu: the system's line %d is not ported yet" % system_sel)
-			elif press & cancel:
+			elif bool(c[2]):
 				state = "main"
 		"display":
 			var was := int(display["row"])
@@ -3109,6 +3097,7 @@ func _step(press: int) -> void:
 					# menu_system's -2 (0x8001e620): "please wait" under the
 					# "quit" title, 0x5a times two frames, while the music fades
 					wait_left = 0x5A
+					wait_volume = int(KFGame.sound[1])     # 0x801b25dc, OPTION 1's music byte
 					state = "please_wait"
 				else:
 					state = "system"
@@ -3230,15 +3219,12 @@ func _step(press: int) -> void:
 			if press != 0:
 				_close()
 		"shop":
-			# menu_shop (0x80021114): sub_800221e8 over page 6's two lines; the
-			# cancel ends it, and the conversation with it
-			if press & UP:
-				shop_sel = 1 if shop_sel == 0 else shop_sel - 1
-				moved = true
-			elif press & DOWN:
-				shop_sel = 0 if shop_sel == 1 else shop_sel + 1
-				moved = true
-			elif press & confirm:
+			# menu_shop (0x80021114): sub_800221e8 over page 6's two lines
+			# (choice_press); the cancel ends it, and the conversation with it
+			var c := choice_press(shop_sel, 1, press, confirm, cancel)
+			moved = moved or int(c[0]) != shop_sel
+			shop_sel = int(c[0])
+			if int(c[1]) != -1:
 				var inv: KFItems = player.inventory
 				var stock: PackedByteArray = _shop_stock(shop)
 				stall = shop_buy_list(shop, stock, inv.a, int(player.gold)) if shop_sel == 0 \
@@ -3246,7 +3232,7 @@ func _step(press: int) -> void:
 				if int(stall["count"]) > 0:
 					model_pick(int(stall["ids"][int(stall["sel"])]))
 				state = "shop_list"
-			elif press & cancel:
+			elif bool(c[2]):
 				_close()
 		"shop_list":
 			var inv: KFItems = player.inventory
@@ -3309,6 +3295,11 @@ func _step(press: int) -> void:
 					model_pick(KEY_THING)           # 0x8001ad58
 					state = "use_item"
 		"please_wait":
+			# a step of the music's fade each time round (0x8001e68c): one less
+			# while above 0, to the sequence's both sides (sub_800677e8)
+			if wait_volume > 0:
+				wait_volume -= 1
+			hear(["music", wait_volume, wait_volume])
 			wait_left -= 1
 			if wait_left <= 0:
 				_answer(-2)                     # menu_system's and pause_menu's -2

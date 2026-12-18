@@ -1961,6 +1961,200 @@ def equip_screens_check(out=sys.stdout, n=250):
     return ok == n
 
 
+# --- the pages of lines: the main page, records, storage, system, the shop ---
+
+# each page: its routine, its last line, the screens its lines open, and
+# whether it sounds 0xc as it comes up
+MENU_PAGES = {
+    "main": (0x8001A774, 5, (0x8001AA84, 0x8001C48C, 0x8001C7A8, 0x8001D784, 0x8001DD94,
+                             0x8001E484), True),
+    "records": (0x8001D784, 1, (0x8001D8A4, 0x8001D944), False),
+    "storage": (0x8001DD94, 1, (0x8001DEE4, 0x8001E1B4), False),
+    "system": (0x8001E484, 4, (0x8001E710, 0x8001EC84, 0x8001F004, 0x8001F31C, 0x8001F8B4),
+               False),
+    "shop": (0x80021114, 1, (0x80021298, 0x80021724), True),
+}
+MUSIC_VOLUME = 0x801B25DC          # OPTION 1's music byte, which QUIT GAME's wait fades
+
+
+def choice(sel, last, press, confirm, cancel):
+    """sub_800221e8, one word: (sel, the line chosen or -1, cancelled)."""
+    if press & UP:
+        hear(0xC)
+        return (last if sel == 0 else sel - 1), -1, False
+    if press & DOWN:
+        hear(0xC)
+        return (0 if sel == last else sel + 1), -1, False
+    if press & confirm:
+        hear(0xD)
+        return sel, sel, False
+    if press & cancel:
+        hear(0xE)
+        return sel, -1, True
+    return sel, -1, False
+
+
+def page_run(page, presses, answers, confirm, cancel, volume=0):
+    """One of the pages of lines run over `presses`, the screens its lines
+    open heard as ("screen", line) and answering with the next of `answers`
+    where the page reads what they return:
+    * pause_menu ("main"): ui_sound(0xc) as it comes up; USE ITEM, USE MAGIC
+      and SYSTEM answer, -1 being nothing; anything else ends the page --
+      sub_80027310(1) after -2 and -3 (the world left), (0) else -- a spell
+      | 0x1000 cast (cast_spell) and -1 returned;
+    * menu_records, item_menu: their screens answer nothing; the cancel ends
+      them;
+    * menu_system: LOAD's 0 is -3, QUIT GAME's 0 is -2, any other answer of
+      theirs but -1 ends the page with it; -2 first fades the music out over
+      0x5a frames of "please wait", one step a frame (sub_800677e8);
+    * menu_shop(n): ui_sound(0xc) as it comes up; the cancel ends it, then
+      sub_80027310(0).
+    (what it returned -- None while up -- the words read)."""
+    _routine, last, screens, opens = MENU_PAGES[page]
+    if opens:
+        hear(0xC)
+    sel, chosen, result = 0, -1, -0x63
+    used = 0
+    words = list(presses)
+    while True:
+        if chosen != -1:
+            hear(("screen", chosen))
+            if page == "main" and chosen in (0, 1, 5):
+                v = answers.pop(0)
+                result = -0x63 if v == -1 else v
+            elif page == "system" and chosen in (0, 4):
+                v = answers.pop(0)
+                result = v if v != 0 else (-3 if chosen == 0 else -2)
+                if result == -1:
+                    result = -0x63
+        if result != -0x63:
+            break
+        if not words:
+            return None, used
+        used += 1
+        sel, chosen, cancelled = choice(sel, last, words.pop(0), confirm, cancel)
+        if cancelled:
+            result = -1
+    if page == "main":
+        hear(("restore", 1 if result in (-3, -2) else 0))
+        if result not in (-1, -2, -3) and result & 0x1000:
+            hear(("cast", result & 0xFFF))
+            result = -1
+    elif page == "system" and result == -2:
+        for _ in range(0x5A):
+            if volume > 0:
+                volume -= 1
+            hear(("music", volume, volume))
+    elif page == "shop":
+        hear(("restore", 0))
+    return result, used
+
+
+def game_page_run(base, page, presses, answers, volume=0, n=0):
+    """The page's routine run whole over `base`, the pad scripted, its
+    screens stood in for -- heard as ("screen", line) and answering with the
+    next of `answers` -- and sub_80027310, cast_spell and the music's volume
+    heard with their arguments; the drawing and the CD stood in for: (what
+    it returned or None, the words read)."""
+    import mipsrun
+    routine, _last, screens, _opens = MENU_PAGES[page]
+    cpu = mipsrun.menu_cpu(base)
+    cpu.wr(MUSIC_VOLUME, 1, volume)
+    script = list(presses)
+    queue = list(answers)
+    read = [0]
+
+    def latch(c):
+        if not script:
+            raise _Out
+        read[0] += 1
+        return script.pop(0)
+
+    answering = {"main": (0, 1, 5), "system": (0, 4)}.get(page, ())
+
+    def screen(k):
+        def run(c):
+            mipsrun.HEARD.append(("screen", k))
+            if k in answering:
+                return queue.pop(0) & 0xFFFFFFFF
+            return 0
+        return run
+
+    cpu.hooks[0x800279A4] = latch
+    for k, a in enumerate(screens):
+        cpu.hooks[a] = screen(k)
+    cpu.hooks[0x80027310] = lambda c: mipsrun.HEARD.append(("restore", c.r[4]))
+    cpu.hooks[0x8002DEEC] = lambda c: mipsrun.HEARD.append(("cast", c.r[4]))
+    cpu.hooks[0x800677E8] = lambda c: mipsrun.HEARD.append(
+        ("music", mipsrun.s32(c.r[5] << 16) >> 16, mipsrun.s32(c.r[6] << 16) >> 16))
+    for a in (0x80027A40, 0x800279D8, 0x80026FE4, 0x800270F8, 0x800252F4, 0x800227EC,
+              0x80027198, 0x80027BB4, 0x80027C8C, 0x8001EB3C, 0x80061E00):
+        cpu.hooks[a] = lambda c: 0
+    try:
+        got = mipsrun.s32(cpu.call(routine, n))
+    except _Out:
+        got = None
+    return got, read[0]
+
+
+def pages_check(out=sys.stdout, n=500):
+    """The five pages of lines against the game's own run whole over menu1,
+    their screens stood in for with random answers -- -1, 0, a spell |
+    0x1000, -2, -3, anything -- and random runs of words, both control
+    types' masks, the music's byte anything: what each returns, the words
+    read, and the sounds, the screens opened, the restores, the casts and
+    the music's steps, in order."""
+    import random
+    import mipsrun
+    path = os.path.join(ROOT, "out", "snap", "menu1.ram")
+    if not os.path.exists(path):
+        print("  no menu1 snapshot to run the pages over", file=out)
+        return True
+    base = bytearray(open(path, "rb").read())
+    confirm = struct.unpack_from("<I", base, (GP + 0x38) & 0x1FFFFF)[0]
+    cancel = struct.unpack_from("<I", base, (GP + 0x3C) & 0x1FFFFF)[0]
+    rng = random.Random(0x9A6E5)
+    names = list(MENU_PAGES)
+    ok = 0
+    first = None
+    tally = dict.fromkeys(names, 0)
+    for i in range(n):
+        page = names[i % len(names)]
+        c, x = (confirm, cancel) if i & 1 else (cancel, confirm)
+        cbase = base
+        if not i & 1:
+            cbase = bytearray(base)
+            struct.pack_into("<II", cbase, (GP + 0x38) & 0x1FFFFF, c, x)
+        words = [UP, DOWN, UP, DOWN, c, c, x, 0x10, 0x80, 0]
+        presses = [rng.choice(words) for _ in range(rng.randrange(1, 16))]
+        answers = [rng.choice((-1, -1, -1, 0, -2, -3, 1, 0x1000 | rng.randrange(0x60),
+                               rng.randrange(-0x100, 0x100))) for _ in range(20)]
+        volume = rng.choice((0, 1, 0x40, 0x7F, rng.randrange(0x100)))
+        mipsrun.HEARD.clear()
+        g = game_page_run(cbase, page, presses, answers, volume, rng.randrange(5))
+        g = g + ([tuple(h) if isinstance(h, tuple) else h for h in mipsrun.HEARD],)
+        HEARD.clear()
+        m = page_run(page, presses, list(answers), c, x, volume) + (list(HEARD),)
+        if page in ("records", "storage", "shop"):
+            # these return nothing: only whether they did
+            g = (g[0] is not None,) + g[1:]
+            m = (m[0] is not None,) + m[1:]
+        same = g == m
+        ok += same
+        tally[page] += same
+        if not same and first is None:
+            k = next(j for j in range(3) if g[j] != m[j])
+            first = (f"case {i} ({page}), {('returned', 'words read', 'heard')[k]}: "
+                     f"game {g[k]} model {m[k]}")
+    print(f"  the pages of lines -- pause_menu, menu_records, item_menu, menu_system, "
+          f"menu_shop -- as the game's own run them press by press over menu1: {ok} of {n} "
+          f"runs alike, the sounds, the screens, the casts and the music's fade among them ("
+          + ", ".join(f"{k} {v}" for k, v in tally.items()) + ")", file=out)
+    if first:
+        print("  first difference: " + first, file=out)
+    return ok == n
+
+
 # --- system: BUTTON CONFIG ----------------------------------------------------
 
 BUTTON_WORDS = 0x8001135C       # four 8-byte words: attack, event, magic, status
@@ -4536,6 +4730,7 @@ def check(out=sys.stdout, verbose=False):
     menus = storage_check(out) and menus
     menus = equip_screens_check(out) and menus
     menus = use_magic_check(out) and menus
+    menus = pages_check(out) and menus
     menus = prompt_check(out) and menus
     menus = options_check(out) and menus
     menus = display_check(out) and menus
