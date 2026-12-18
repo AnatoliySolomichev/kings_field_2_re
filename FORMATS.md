@@ -5717,7 +5717,14 @@ action, as a button's cast does, and the menu is gone. **Against the game's
 own code**, over menu1: the list as `menu_use_magic` builds it, run to its
 call after `list_place`, **40 of 40** with none, some or all of the eight
 unlocked and the cursor anywhere the byte reaches; drawn by `ui_panel` mode
-2, **40 of 40 frames** (`tools/ui.py panel_check`).
+2, **40 of 40 frames** (`tools/ui.py panel_check`). Its loop is MAGIC's
+(above) to the word -- the guide asked at the top off the last chrome's
+word, the chrome with no things, `ui_sound(0xd)` on its confirm -- but
+for the prompt's kind and the cursor, and the guide's row needs no test for
+"TAKE OFF", which it has none of; run whole against `use_magic_run` over
+random spell tables (now and then none of the eight), cursors and words:
+**2000 of 2000 runs alike**, what it returns, the cursor, the sounds and
+the guide's calls (`tools/ui.py use_magic_check`, 2026-12-18).
 
 **STORAGE** (`item_menu`, `0x8001dd94`), the main page's fifth line, is a
 page of two lines (page 2 of the label table, "STORE" and "TAKE OUT")

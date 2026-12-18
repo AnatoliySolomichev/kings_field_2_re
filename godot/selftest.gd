@@ -5250,6 +5250,8 @@ func _menus() -> bool:
 						sl = KFMenu.equip_list(einv, int(r["line"]), case["equip"])
 					elif scr == "magic":
 						sl = KFMenu.magic_list(etable, case["equip"])
+					elif scr == "use_magic":
+						sl = KFMenu.use_magic_list(etable, int(r["line"]))
 					else:
 						sl = KFMenu.button_list(einv, etable, case["equip"])
 					var end := -0x63
@@ -5270,6 +5272,8 @@ func _menus() -> bool:
 								int(KFMenu.ARMOUR_SLOT[int(r["line"])])])
 						elif scr == "magic":
 							KFMenu.heard.append(["spell_a", int(sl["ids"][end])])
+						elif scr == "use_magic":
+							KFMenu.heard.append(["cast", int(sl["ids"][end]) | 0x1000])
 						else:
 							KFMenu.heard.append(["spell_b", int(sl["spells"][end])])
 							KFMenu.heard.append(["button_item", int(sl["items"][end])])
@@ -5309,7 +5313,7 @@ func _menus() -> bool:
 				first = "%s sel %d: godot %s ... python %s ..." % [case["screen"], int(case["sel"]),
 					got.substr(0, 300), want.substr(0, 300)]
 	print("menus: %d of %d screens drawn as tools/ui.py draws them" % [n - bad, n])
-	print("menus: %d of %d runs of pad words through the storage, the equipment's three lists, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2 and QUIT GAME, and panel colours, as tools/ui.py has them, the sounds among them" % [
+	print("menus: %d of %d runs of pad words through the storage, the equipment's three lists, USE MAGIC, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2 and QUIT GAME, and panel colours, as tools/ui.py has them, the sounds among them" % [
 		runs - runs_bad, runs])
 	if schemes > 0:
 		print("menus: %d of %d control schemes fill the slots as the game's own apply_control_scheme does" % [

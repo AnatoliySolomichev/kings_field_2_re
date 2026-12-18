@@ -761,7 +761,7 @@ Eating heals. Left, roughly in order:
   three lists run whole against the game's own (`equip_screens_check`); a bow in hand (weapons `0x1b`, `0x1c`) draws and looses
   its arrows (FORMATS.md, "The bows"). The screens hold against `equip1`..`equip4`, 8 of 8 frames;
 * "status/records" is in, its CONVERSATION line among it (`text_pager`,
-  FORMATS.md "CONVERSATION"); "use magic" is in but for its guide (FORMATS.md, "USE
+  FORMATS.md "CONVERSATION"); "use magic" is in, run whole against the game's own (FORMATS.md, "USE
   MAGIC"), and "storage" but for the guide and the turning model
   (FORMATS.md, "STORAGE"); of "system" (`menu_system`) the page and BUTTON
   CONFIG are in (FORMATS.md, "SYSTEM"), and LOAD with its boxes

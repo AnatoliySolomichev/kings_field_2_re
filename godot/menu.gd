@@ -47,11 +47,11 @@ const MODEL_SCREENS := ["use_item", "equip_list", "button_list", "storage_list",
 # the screens whose pad is ui_menu_chrome's, which lets the latch go while
 # SELECT or START is held
 const CHROME_SCREENS := ["use_item", "equip_list", "button_list", "storage_list", "shop_list",
-	"sage", "equip", "magic_list"]
+	"sage", "equip", "magic_list", "use_magic"]
 # The equipment's three lists and their prompts, whose loops ask for the
 # guide themselves after the chrome (equip_screen_press)
 const EQUIP_SCREENS := ["equip_list", "magic_list", "button_list", "equip_prompt", "magic_prompt",
-	"button_prompt"]
+	"button_prompt", "use_magic", "use_magic_prompt"]
 const FIRST_THING := 0x5F
 const LAST_THING := 0x95
 # ui_panel's modes with no count column
@@ -721,13 +721,14 @@ static func spell_rows(table: PackedByteArray, first: int, last: int) -> Diction
 # 0x17..0x1e unlocked, their MP beside them in mode 2, under ui_menu_label(0,
 # 1)'s title "USE MAGIC" -- four rows from y 0x83, no "TAKE OFF" -- the
 # selection where gp+0x19 left it (list_place).
-# @orig game:0x8001c48c menu_use_magic  status:partial -- the list up to list_place, verified 40 of 40 as the game's own builds it over menu1 (tools/ui.py panel_check); the self-test this to it
+# @orig game:0x8001c48c menu_use_magic  status:verified -- whole: the list up to list_place, 40 of 40 as the game's own builds it over menu1 (tools/ui.py panel_check), and its loop (equip_screen_press, menu.gd _step's "use_magic"), 2000 of 2000 runs of the game's own (use_magic_check); the self-test both to them
 static func use_magic_list(table: PackedByteArray, cursor: int) -> Dictionary:
 	var r := spell_rows(table, 0x17, 0x1E)
 	var ids: Array = r["ids"]
 	var s := {"tx": 0x1F, "ty": 0x20, "title": data["labels"][0][1][2], "x": 0x1B,
 		"y": 0x83, "rows": 4, "length": 0x18, "count": ids.size(), "names": r["names"],
-		"costs": r["costs"], "counts": [], "ids": ids, "sel": 0, "first": 0, "sel_row": 0}
+		"costs": r["costs"], "counts": [], "ids": ids, "sel": 0, "first": 0, "sel_row": 0,
+		"screen": "use_magic", "mode": 0, "prompt": 0, "qty": 1}
 	place(s, cursor)
 	return s
 
@@ -882,10 +883,13 @@ static func chrome_pad(s: Dictionary, press: int, kind: int, confirm: int, cance
 
 # One pad word on one of the equipment's three lists -- ui_equip_page's
 # ("equip"), the MAGIC line's (sub_8001d0c4, "magic") or the BUTTON line's
-# (sub_8001d3a0, "button"). While the list is up (s["mode"] 0) the list's
+# (sub_8001d3a0, "button") -- or on USE MAGIC's (menu_use_magic,
+# "use_magic"), whose loop is MAGIC's but for its prompt's kind (0: the same
+# words) and its cursor. While the list is up (s["mode"] 0) the list's
 # ui_menu_chrome with kind 0 -- the rows' things handed to it by the
-# equipment's and BUTTON's, none by MAGIC's -- its confirm heard 0xd and the
-# prompt up; while ui_prompt asks (mode 1, s["prompt"] the answer lit) "USE"
+# equipment's and BUTTON's, none by MAGIC's or USE MAGIC's -- its confirm
+# heard 0xd and the prompt up (an empty list, USE MAGIC's alone, goes at any
+# button); while ui_prompt asks (mode 1, s["prompt"] the answer lit) "USE"
 # ends the screen with the row and "CANCEL" goes back to the list. TRIANGLE
 # read on the list, with neither SELECT nor START, asks for the guide at the
 # loop's next turn (s["guide"] [kind, id], else []): kind 0 and the chosen
@@ -895,6 +899,7 @@ static func chrome_pad(s: Dictionary, press: int, kind: int, confirm: int, cance
 # @orig game:0x8001ce64 ui_equip_page+0x2ac  status:verified -- the loop: tools/ui.py equip_screens_check, 2000 of 2000 runs of the three screens' own press by press over menu1 (the sounds, the guide's calls and the equipping in order, both control types' confirm), and the self-test holds this to it
 # @orig game:0x8001d21c sub_8001d0c4+0x158  status:verified -- MAGIC's loop, the same check
 # @orig game:0x8001d5b8 sub_8001d3a0+0x218  status:verified -- BUTTON's loop, the same check
+# @orig game:0x8001c540 menu_use_magic+0xb4  status:verified -- USE MAGIC's loop: tools/ui.py use_magic_check, 2000 of 2000 runs of the game's own (what it returns, the cursor, the sounds, the guide's calls); menu.gd _step's "use_magic" writes the cursor and casts
 static func equip_screen_press(s: Dictionary, press: int, screen: String, confirm: int,
 		cancel: int) -> int:
 	s["guide"] = []
@@ -908,7 +913,7 @@ static func equip_screen_press(s: Dictionary, press: int, screen: String, confir
 		s["mode"] = 0
 		return -0x63
 	var things: Array = []
-	if screen != "magic":
+	if screen != "magic" and screen != "use_magic":
 		things = s["items"] if screen == "button" else s["ids"]
 	var c := chrome_pad(s, press, 0, confirm, cancel, things)
 	if int(c[1]) == -1:
@@ -922,7 +927,7 @@ static func equip_screen_press(s: Dictionary, press: int, screen: String, confir
 		var k := int(s["sel"])
 		var kind := 1
 		var ident := 0xFF
-		if screen == "magic":
+		if screen == "magic" or screen == "use_magic":
 			ident = int(s["ids"][k])
 		elif screen == "button" and int(s["items"][k]) == 0xFF:
 			ident = int(s["spells"][k])
@@ -2798,11 +2803,9 @@ func _close() -> void:
 
 # One frame of whichever screen is up, on the buttons newly down.
 # @orig game:0x800221e8 sub_800221e8  status:transcribed -- the main page's choice: up and down round the six, the confirm and the cancel
-# @orig game:0x800223a4 ui_menu_chrome+0xa8  status:partial -- for USE MAGIC's list, which _step runs itself through chrome_move: the up and down, the confirm and the cancel; not the sounds or the model's turning, which chrome_pad has
 # @orig game:0x80024c70 ui_prompt  status:partial -- kind 0, "use" and "cancel"
 # @orig game:0x8001d784 menu_records  status:transcribed -- status/records' two lines: OFFENSE/DEFENSE (menu_ratings) and CONVERSATION (text_pager, records_open)
 # @orig game:0x8001d8a4 menu_ratings  status:transcribed -- the ratings page until a button is pressed
-# @orig game:0x8001c540 menu_use_magic+0xb4  status:transcribed -- its loop: the chrome, the cursor into gp+0x19, ui_prompt(s, 0, 2, 0xff) and the spell handed back; not the guide (TRIANGLE, 0x80024f88) or the sounds
 # @orig game:0x8001dd94 item_menu  status:transcribed -- the storage's page: sub_800221e8 over page 2's two lines, a list for each, the cancel back to the main page
 # @orig game:0x8001e484 menu_system  status:partial -- the page: sub_800221e8 over page 3's five lines, LOAD, OPTION 1, OPTION 2, BUTTON CONFIG and QUIT GAME, the cancel back to the main page; not the music's fade during QUIT GAME's "please wait"
 func _step(press: int) -> void:
@@ -2898,34 +2901,33 @@ func _step(press: int) -> void:
 					_use(int(list["ids"][int(list["sel"])]))
 				else:
 					state = "use_item"
-		"use_magic":
-			# menu_use_magic's loop: ui_menu_chrome on the list -- an empty one
-			# goes at any button -- the cursor back into gp+0x19 after it
-			var n := int(spells["count"])
-			if n == 0:
-				if press != 0:
-					state = "main"
-			elif press & (UP | DOWN):
-				chrome_move(spells, press)
-			elif press & confirm:
-				prompt_sel = 0
-				state = "use_magic_prompt"
-			elif press & cancel:
-				state = "main"
-			KFGame.cursors[1] = int(spells.get("sel", 0)) & 0xFF   # gp+0x19 (0x8001c62c)
-		"use_magic_prompt":
-			# ui_prompt(s, 0, 2, 0xff): "USE" hands the spell back to pause_menu,
-			# which closes the menu and casts it; "CANCEL" goes back to the list
-			if press & (UP | DOWN):
-				prompt_sel = 1 - prompt_sel
+		"use_magic", "use_magic_prompt":
+			# menu_use_magic's loop (equip_screen_press, as MAGIC's): the chrome
+			# -- an empty list goes at any button -- the cursor back into
+			# gp+0x19 after it (0x8001c62c), the confirm's ui_sound(0xd),
+			# ui_prompt(s, 0, 2, 0xff) and the guide; "USE" hands the spell back
+			# with 0x1000 to pause_menu, which closes the menu and casts it
+			var asked := int(spells["mode"]) == 1
+			var lit := int(spells["prompt"])
+			var end := equip_screen_press(spells, press, "use_magic", confirm, cancel)
+			prompt_sel = int(spells["prompt"])
+			if prompt_sel != lit:
 				moved = true
-			elif press & confirm and prompt_sel == 0:
-				var spell := int(spells["ids"][int(spells["sel"])])
+			if not asked:
+				KFGame.cursors[1] = int(spells["sel"]) & 0xFF
+			if end == -1:
+				KFMenuModel.close(KFMenuModel.m)    # sub_80027c8c (0x8001c674)
+				state = "main"
+			elif end >= 0:
+				KFMenuModel.close(KFMenuModel.m)
+				var spell := int(spells["ids"][end])
 				KFInfo.note("menu: use magic %d" % spell)
 				player.cast_from_menu(spell)
 				_answer(-1)                     # pause_menu's -1 after cast_spell
-			elif press & (confirm | cancel):
-				state = "use_magic"
+			else:
+				state = "use_magic_prompt" if int(spells["mode"]) == 1 else "use_magic"
+				if (spells["guide"] as Array).size() > 0:
+					_open_guide()
 		"records":
 			# sub_8001d784: sub_800221e8 over page 1's two lines
 			if press & UP:

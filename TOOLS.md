@@ -1578,7 +1578,8 @@ the cursor, 200 of 200, and the lists as they build them, 200 of 200.
 `ui_equip_page`, MAGIC's `sub_8001d0c4` and BUTTON's `sub_8001d3a0` run
 whole against `equipment_page_run` and `equip_screen_run`, `ui_guide` and
 the five routines that equip hooked to log their arguments among the
-sounds, 2500 of 2500 runs.
+sounds, 2500 of 2500 runs; `use_magic_check` `menu_use_magic` against
+`use_magic_run`, what it returns and the cursor among the rest, 2000 of 2000.
 `options_check` holds BUTTON CONFIG the same way: `options_page` against
 the game's own `options_screen` for every scheme and row, 112 of 112
 frames, and `menu_button_config` run whole on scripted words against

@@ -482,7 +482,7 @@ def main(quick=False, only_check=False, since=None):
         ["exactly", "NOT"]))
     steps.append((["tools/ui.py", "--check"],
         "the menus' drawing, against the menu snapshots' frames",
-        ["primitive for primitive"]))
+        ["primitive for primitive", "press by press"]))
     steps.append((["tools/talk.py", "--check"],
         "the conversations a USE at a time, against what was played",
         ["recorded conversations", "calls bp21 caught"]))

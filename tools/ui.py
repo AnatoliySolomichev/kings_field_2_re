@@ -1454,10 +1454,13 @@ EQUIP_CALLS = {0x8002BDC0: "weapon", 0x8002BB84: "armour", 0x8002B928: "spell_a"
 def equip_screen_press(s, press, screen, confirm, cancel):
     """One pad word on one of the equipment's three lists -- ui_equip_page's
     ("equip"), the MAGIC line's (sub_8001d0c4, "magic") or the BUTTON line's
-    (sub_8001d3a0, "button"). While the list is up (s["mode"] 0) the list's
+    (sub_8001d3a0, "button") -- or on USE MAGIC's (menu_use_magic,
+    "use_magic"), whose loop is MAGIC's but for its prompt's kind (0, not 5:
+    the same words) and its cursor. While the list is up (s["mode"] 0) the list's
     ui_menu_chrome with kind 0 -- the rows' things handed to it by the
     equipment's and BUTTON's, none by MAGIC's -- its confirm heard 0xd and
-    the prompt up; while ui_prompt asks (mode 1, s["prompt"] the answer lit)
+    the prompt up (an empty list, USE MAGIC's alone, goes at any button);
+    while ui_prompt asks (mode 1, s["prompt"] the answer lit)
     "USE" ends the screen with the row and "CANCEL" goes back to the list.
     TRIANGLE read on the list, with neither SELECT nor START, opens the guide
     at the loop's next turn on the chosen row -- kind 0 and the thing, or
@@ -1472,7 +1475,7 @@ def equip_screen_press(s, press, screen, confirm, cancel):
             return s["sel"]
         s["mode"] = 0
         return None
-    mode, result = chrome(s, press, 0, confirm, cancel, picks=screen != "magic")
+    mode, result = chrome(s, press, 0, confirm, cancel, picks=screen not in ("magic", "use_magic"))
     if result == -1:
         return -1
     if mode == 1:
@@ -1481,7 +1484,7 @@ def equip_screen_press(s, press, screen, confirm, cancel):
         return None
     if press & 0x10 and not press & 0x900:
         k = s["sel"]
-        if screen == "magic":
+        if screen in ("magic", "use_magic"):
             kind, ident = 1, s["ids"][k]
         elif screen == "button" and s["items"][k] == 0xFF:
             kind, ident = 1, s["spells"][k]
@@ -1496,8 +1499,9 @@ def equip_screen_ends(s, screen, line, end):
     """What the screen does as it goes with `end` (equip_screen_press's -1 or
     row): ui_equip_page equip_weapon(id) for the weapon's line and
     equip_armour(id, slot) for the others', sub_8001d0c4 set_spell_a(id),
-    sub_8001d3a0 set_spell_b(spell) and set_button_item(thing) -- heard as
-    (what, args...); nothing on the cancel."""
+    sub_8001d3a0 set_spell_b(spell) and set_button_item(thing), and
+    menu_use_magic the spell | 0x1000 it returns -- heard as (what,
+    args...); nothing on the cancel."""
     if end == -1:
         return
     if screen == "equip":
@@ -1507,6 +1511,8 @@ def equip_screen_ends(s, screen, line, end):
             hear(("armour", s["ids"][end], ARMOUR_SLOT[line]))
     elif screen == "magic":
         hear(("spell_a", s["ids"][end]))
+    elif screen == "use_magic":
+        hear(("cast", s["ids"][end] | 0x1000))     # what menu_use_magic returns
     else:
         hear(("spell_b", s["spells"][end]))
         hear(("button_item", s["items"][end]))
@@ -1622,6 +1628,117 @@ def game_equip_screen(base, screen, line, inv, table, st, presses):
     except _Out:
         returned = False
     return returned, read[0], list(cpu.ram[a:a + 150])
+
+
+USE_MAGIC = 0x8001C48C
+
+
+def use_magic_run(s, presses, cursor, confirm, cancel):
+    """menu_use_magic's loop (0x8001c540) over `presses`: equip_screen_press
+    as MAGIC's, the cursor (gp+0x19) written with the selection after every
+    ui_menu_chrome -- not while the prompt asks. (what it returns -- None
+    while up, -1 left, or the spell | 0x1000 that pause_menu casts -- the
+    words read, the cursor)."""
+    used = 0
+    for press in presses:
+        used += 1
+        asked = s["mode"] == 1
+        end = equip_screen_press(s, press, "use_magic", confirm, cancel)
+        if not asked:
+            cursor = s["sel"] & 0xFF
+        if end is not None:
+            return (-1 if end == -1 else s["ids"][end] | 0x1000), used, cursor
+    return None, used, cursor
+
+
+def game_use_magic(base, table, cursor, presses):
+    """menu_use_magic run whole over `base`, the spell table and gp+0x19 laid
+    in, the pad scripted, the drawing and the model stood in for, ui_guide
+    heard into mipsrun.HEARD: (what it returned or None, words read, gp+0x19)."""
+    import mipsrun
+    cpu = mipsrun.menu_cpu(base)
+    t = SPELL_TABLE & 0x1FFFFF
+    cpu.ram[t:t + len(table)] = bytes(table)
+    cpu.wr(GP + 0x19, 1, cursor)
+    script = list(presses)
+    read = [0]
+
+    def latch(c):
+        if not script:
+            raise _Out
+        read[0] += 1
+        return script.pop(0)
+
+    cpu.hooks[0x800279A4] = latch
+    for at in (0x80027A40, 0x800279D8, 0x80026FE4, 0x800270F8, 0x80025468, 0x80025B24,
+               0x80025BE8, 0x80027BB4, 0x80027C8C):
+        cpu.hooks[at] = lambda c: 0
+    cpu.hooks[UI_GUIDE] = lambda c: mipsrun.HEARD.append(("guide", c.r[5], c.r[6] & 0xFF))
+    try:
+        got = mipsrun.s32(cpu.call(USE_MAGIC))
+    except _Out:
+        got = None
+    return got, read[0], cpu.rd(GP + 0x19, 1)
+
+
+def use_magic_check(out=sys.stdout, n=400):
+    """USE MAGIC against the game's own menu_use_magic run whole over menu1:
+    random unlocked spells (now and then none of 0x17..0x1e), cursors, and
+    runs of words with TRIANGLE among them, both control types' masks; what
+    it returns, the words read, the cursor, the sounds and the guide's
+    calls alike."""
+    import random
+    import mipsrun
+    import spells as _spells
+    path = os.path.join(ROOT, "out", "snap", "menu1.ram")
+    if not os.path.exists(path):
+        print("  no menu1 snapshot to run USE MAGIC over", file=out)
+        return True
+    e = exe()
+    base = bytearray(open(path, "rb").read())
+    confirm = struct.unpack_from("<I", base, (GP + 0x38) & 0x1FFFFF)[0]
+    cancel = struct.unpack_from("<I", base, (GP + 0x3C) & 0x1FFFFF)[0]
+    rows = b"".join(_spells.rows())
+    rng = random.Random(0x05E3A6)
+    ok = 0
+    first = None
+    ends = {"cast": 0, "left": 0, "up": 0}
+    for i in range(n):
+        table = bytearray(rows)
+        for k in rng.sample(range(0x60), rng.randrange(0, 24)):
+            table[24 * k] = 1
+        if rng.randrange(5) == 0:
+            for k in range(0x17, 0x1F):
+                table[24 * k] = 0
+        cursor = rng.randrange(0x100) if rng.randrange(4) == 0 else rng.randrange(8)
+        words = [UP, DOWN, UP, DOWN, LEFT, RIGHT, confirm, confirm, cancel, 0x10, 0x10,
+                 0x110, 0x810, 0, UP | 0x10, confirm | 0x10]
+        presses = [rng.choice(words) for _ in range(rng.randrange(1, 18))]
+        cbase, c, x = base, confirm, cancel
+        if i & 1:
+            cbase = bytearray(base)
+            c, x = cancel, confirm
+            struct.pack_into("<II", cbase, (GP + 0x38) & 0x1FFFFF, c, x)
+        mipsrun.HEARD.clear()
+        g = game_use_magic(cbase, table, cursor, presses)
+        g = g + ([tuple(h) if isinstance(h, tuple) else h for h in mipsrun.HEARD],)
+        HEARD.clear()
+        s = use_magic_list(e, table, cursor)
+        s["mode"], s["prompt"], s["qty"] = 0, 0, 1
+        m = use_magic_run(s, presses, cursor, c, x) + (list(HEARD),)
+        same = g == m
+        ok += same
+        ends["up" if m[0] is None else "left" if m[0] == -1 else "cast"] += 1
+        if not same and first is None:
+            k = next(j for j in range(4) if g[j] != m[j])
+            first = (f"case {i}, {('returned', 'words read', 'cursor', 'heard')[k]}: "
+                     f"game {g[k]} model {m[k]}")
+    print(f"  USE MAGIC as the game's own menu_use_magic runs it press by press over menu1: "
+          f"{ok} of {n} runs alike, the cursor, the sounds and the guide's calls among them "
+          f"({ends['cast']} cast, {ends['left']} left, {ends['up']} still up)", file=out)
+    if first:
+        print("  first difference: " + first, file=out)
+    return ok == n
 
 
 EQUIP_LINES = (0, 2, 3, 4, 5, 6, 7, 8)
@@ -3685,14 +3802,18 @@ def export_cases(e):
     est["worn"] = list(est["worn"])
     est["worn"][6] = 81
     eruns = []
-    for i in range(60):
-        screen = ("equip", "equip", "magic", "button")[i % 4]
-        line = (0, 2, 3, 4, 5, 6, 7, 8)[(i // 4) % 8] if screen == "equip" else \
-            (1 if screen == "magic" else 9)
+    for i in range(80):
+        screen = ("equip", "equip", "magic", "button", "use_magic")[i % 5]
+        line = (0, 2, 3, 4, 5, 6, 7, 8)[(i // 5) % 8] if screen == "equip" else \
+            {"magic": 1, "button": 9, "use_magic": i % 7}[screen]
         words = [UP, DOWN, UP, DOWN, LEFT, RIGHT, 0x40, 0x40, 0x20, 0x10, 0x10, 0x110, 0x810,
                  UP | 0x10, 0x40 | 0x10]
         presses = [rng.choice(words) for _ in range(rng.randrange(1, 16))]
-        es = equip_screen_list(e, screen, line, einv, table, est)
+        if screen == "use_magic":
+            es = use_magic_list(e, table, line)        # the line the cursor
+            es["mode"], es["prompt"], es["qty"] = 0, 0, 1
+        else:
+            es = equip_screen_list(e, screen, line, einv, table, est)
         HEARD.clear()
         end, used = equip_screen_run(es, screen, line, presses, 0x40, 0x20)
         eruns.append({"screen": screen, "line": line, "presses": presses,
@@ -4129,6 +4250,7 @@ def check(out=sys.stdout, verbose=False):
     menus = panel_modes_check(out) and menus
     menus = storage_check(out) and menus
     menus = equip_screens_check(out) and menus
+    menus = use_magic_check(out) and menus
     menus = options_check(out) and menus
     menus = display_check(out) and menus
     menus = sound_check(out) and menus

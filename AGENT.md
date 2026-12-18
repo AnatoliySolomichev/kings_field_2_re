@@ -763,7 +763,7 @@ levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020
 fences 600 of 600 · animation 599 of 599
-equipment 16 of 16 · menus 126 of 126 (ui_panel in every mode among them), the turning model 10 of 10 buffers, 316 of 316 storage, equipment, shop, inn,
+equipment 16 of 16 · menus 126 of 126 (ui_panel in every mode among them), the turning model 10 of 10 buffers, 336 of 336 storage, equipment, USE MAGIC, shop, inn,
 BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel colours, 28 of 28 control schemes as the game's
 own apply_control_scheme
 directions 400 of 400
