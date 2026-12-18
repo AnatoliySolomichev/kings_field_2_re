@@ -312,15 +312,15 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 83.5% (game
-                                                       84.7%, open 60.4%, end
+how much of the game the port has (portmap progress)   the logic 84.2% (game
+                                                       85.3%, open 60.4%, end
                                                        38.7%); the engine 74.5% of
                                                        11 632 instructions; all as
-                                                       first counted 71.6%
-the port against the game, function by function        1587 of 1587 placed: 782
+                                                       first counted 72.1%
+the port against the game, function by function        1591 of 1591 placed: 786
                                                        reproduce the game, 805 the
-                                                       port's own; 881 markers and
-                                                       1622 cited addresses, every
+                                                       port's own; 885 markers and
+                                                       1638 cited addresses, every
                                                        one resolving
 the object loader, against 13 snapshots                angles 4344/4352, scale and
                                                        position 4352/4352, opcode
@@ -763,7 +763,7 @@ levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020
 fences 600 of 600 · animation 599 of 599
-equipment 16 of 16 · menus 126 of 126 (ui_panel in every mode among them), the turning model 10 of 10 buffers, 336 of 336 storage, equipment, USE MAGIC, shop, inn,
+equipment 16 of 16 · menus 139 of 139 (ui_panel in every mode and ui_prompt in every kind among them), the turning model 10 of 10 buffers, 336 of 336 storage, equipment, USE MAGIC, shop, inn,
 BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel colours, 28 of 28 control schemes as the game's
 own apply_control_scheme
 directions 400 of 400

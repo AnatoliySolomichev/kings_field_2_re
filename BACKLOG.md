@@ -38,9 +38,9 @@ finish, none of them blocking:
   the game does (the self-test: 42 of 42 states written as
   `tools/levelstate.py` writes them, 46 of 46 tables read and written again),
   so the things a creature dropped, a key on a pedestal, a gate's lock and a
-  door a key opened now last between visits, as in the game. What is left:
-  the list is not drawn as the game draws it (`ui_panel` mode 8, `ui_prompt`
-  kind 6). The port builds the save's file and writes it to its own card
+  door a key opened now last between visits, as in the game. Its list is
+  drawn as the game draws it: `ui_panel` mode 8 (`load_check`) and
+  `ui_prompt` kind 6 (`prompt_check`). The port builds the save's file and writes it to its own card
   now. `godot/card.gd` `serialise` is `save_serialise`, 84 of 84 against the
   game's own. `gathered` reads the port's state into its fields, and each save
   on the cards comes out of the port byte for byte (FORMATS.md §15, "The port

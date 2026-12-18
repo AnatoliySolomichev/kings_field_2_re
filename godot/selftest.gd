@@ -4962,6 +4962,18 @@ func _menus() -> bool:
 					else:
 						sl[key] = int(v)
 				KFMenu.panel(o, lk, sl, int(case["mode"]))
+			"prompt_frame":
+				# ui_prompt's frame for every kind 0..0xc (tools/ui.py prompt_frame,
+				# which the game's own holds, prompt_check)
+				var pl: Dictionary = case["list"]
+				var sl := {}
+				for key in pl:
+					var v = pl[key]
+					if v is Array:
+						sl[key] = (v as Array).map(func(x): return (x as Array).map(func(y): return int(y)) if x is Array else int(x))
+					else:
+						sl[key] = int(v)
+				KFMenu.prompt_frame(o, lk, sl, int(case["kind"]), int(case["mode"]), int(case["sel"]))
 			"magic_list", "button_list":
 				var table := (case["table"] as String).hex_decode()
 				var sl := {}

@@ -6020,6 +6020,31 @@ then entry 7, the healing. **Withdrawn** from the port: its own night
 (`loot.gd _sleep`, `_wake`), which played the dream at once and healed
 after it, with no walk.
 
+### The question, `ui_prompt`
+
+**`ui_prompt`** (`0x80024c70`, `(list, kind, mode, thing)`) is every
+list's question: its own loop of `pad_read_latch` -- UP or DOWN turns
+between the two answers (`ui_sound(0xc)`, `gp+0x54` cleared so the pulse
+starts again from 0x30), the confirm answers 0 for the first and -1 for the
+second (`0xd`), the cancel -1 (`0xe`) -- and after each word two frames of
+`frame_begin`, the thing's model (`sub_80025be8(thing)`), `ui_panel(list,
+mode | 0x8000)` and `sub_80025b24` with the two answers at `0x8007e778`
+and `0x8007e794`; `pad_wait_release` once answered. Its words go by the
+kind:
+
+| kind | first | second | asked by |
+| --- | --- | --- | --- |
+| 0, 5 | USE | CANCEL | use item, use magic (0); the equipment's three lists (5) |
+| 1 | STORE | CANCEL | `menu_store` |
+| 2, 3, 4, 6, 7, 8 | YES | NO | buy (3), sell (4), load (6), save (7); nobody 2 or 8 |
+| 9 | MAKE IT | CANCEL | the smith |
+| any other | MOVE | CANCEL | `menu_take_out` (`0xa`) |
+
+Its frame for every kind 0..0xc, on random lists in the callers' modes, the
+first word nothing or UP, against the game's own over menu1: **104 of 104
+frames** primitive for primitive (`tools/ui.py prompt_check`, 2026-12-18);
+the answers through every screen run whole with it.
+
 ### The guide
 
 TRIANGLE on a list, with neither SELECT nor START held, calls

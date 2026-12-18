@@ -464,6 +464,121 @@ PROMPT_WORDS = {0: [0x14, 0x12, 0x04], 1: [0x12, 0x13, 0x0E, 0x11, 0x04],   # us
 CANCEL = [0x02, 0x00, 0x0D, 0x02, 0x04, 0x0B]                              # cancel
 
 
+YES, NO = [0x18, 0x04, 0x12], [0x0D, 0x0E]                                  # yes, no
+MAKEIT = [0x0C, 0x00, 0x0A, 0x04, 0x08, 0x13]                              # make it
+PROMPT_AT = (0x8007E778, 0x8007E794)      # the two answers' places, halfwords x, y
+YES_NO_KINDS = (2, 3, 4, 6, 7, 8)
+
+
+def prompt_words(kind):
+    """ui_prompt's switch on its kind (0x80024cd4..0x80024e7c): the first
+    answer "USE" for kinds 0 and 5, "STORE" for 1, "YES" for 2, 3, 4, 6, 7
+    and 8, "MAKE IT" for 9 and "MOVE" for any other; the second "NO" with
+    "YES", "CANCEL" with the rest. The callers ask 0 (use item, use magic),
+    1 (store), 3 and 4 (buy, sell), 5 (the equipment's three lists), 6
+    (load), 7 (save), 9 (the smith) and 0xa (take out); 2 and 8 are asked by
+    nobody. Each ends 0xff."""
+    if kind in (0, 5):
+        one = PROMPT_WORDS[0]
+    elif kind == 1:
+        one = PROMPT_WORDS[1]
+    elif kind in YES_NO_KINDS:
+        one = YES
+    elif kind == 9:
+        one = MAKEIT
+    else:
+        one = PROMPT_WORDS[0xA]
+    two = NO if kind in YES_NO_KINDS else CANCEL
+    return one + [0xFF], two + [0xFF]
+
+
+def prompt_frame(f, look, e, s, kind, mode, sel):
+    """One frame of ui_prompt(s, kind, mode, thing) (0x80024f18..): the list
+    in mode | 0x8000, then the kind's two answers at 0x8007e778 and
+    0x8007e794, the chosen one lit (sub_80025b24); the thing's model is the
+    caller's (sub_80025be8)."""
+    panel(f, look, e, s, mode | 0x8000)
+    one, two = prompt_words(kind)
+    (x1, y1), (x2, y2) = [struct.unpack("<hh", e.bytes(a, 4)) for a in PROMPT_AT]
+    options(f, look, e, (x1, y1, one), (x2, y2, two), sel)
+
+
+class _Drawn(Exception):
+    """ui_prompt has drawn its first frame: the stop at frame_end."""
+
+
+def game_prompt_frame(base, s, kind, mode, word, pulse):
+    """ui_prompt(s, kind, mode, 0xff) run by tools/mipsrun.py over `base`
+    with the list laid in, its first word `word`, to its first frame_end: the
+    2D primitives of that frame, and the pulse frame_begin left."""
+    import gpuframe
+    import mipsrun
+    ram = bytearray(base)
+    at = _lay_list(ram, s)
+    struct.pack_into("<I", ram, (GP + 0x48) & 0x1FFFFF, s["qty"])
+    struct.pack_into("<I", ram, 0x1B2534, s["gold"])
+    cpu = mipsrun.menu_cpu(ram)
+    cpu.wr(0x80000000 | mipsrun.PULSE, 4, (pulse - 1) % 0x60)
+    cpu.wr(GP + 0x54, 4, 0xFFFFFFFF)
+    got = {}
+
+    def drawn(c):
+        got["prims"] = gpuframe.frame(c.ram, c.ram[0x1AEAE8])
+        got["pulse"] = c.rd(0x80000000 | mipsrun.PULSE, 4)
+        raise _Drawn
+
+    cpu.hooks[0x800279A4] = lambda c: word
+    for a in (0x80027A40, 0x800279D8, 0x80025BE8):
+        cpu.hooks[a] = lambda c: 0
+    cpu.hooks[0x800270F8] = drawn
+    try:
+        cpu.call(0x80024C70, at, kind, mode, 0xFF)
+    except _Drawn:
+        pass
+    return mipsrun.two_d(got["prims"]), got["pulse"]
+
+
+def prompt_check(out=sys.stdout, n=104):
+    """ui_prompt's frame for every kind 0..0xc against the game's own over
+    menu1: random lists (any_panel_list) in the callers' modes, the first
+    word nothing or UP (the second answer lit, the pulse put back), the 2D
+    primitives alike."""
+    import random
+    path = os.path.join(ROOT, "out", "snap", "menu1.ram")
+    if not os.path.exists(path):
+        print("  no menu1 snapshot to run ui_prompt over", file=out)
+        return True
+    e = exe()
+    base = bytearray(open(path, "rb").read())
+    rng = random.Random(0x9F0A)
+    ok = 0
+    first = None
+    for i in range(n):
+        kind = i % 13
+        s = any_panel_list(e, rng)
+        s["count"] = max(s["count"], 1)
+        mode = rng.choice((1, 2, 4, 5, 7, 8, 9, 0xB, 0xC, 0x10))
+        word = UP if i & 1 else 0
+        got, pulse = game_prompt_frame(base, s, kind, mode, word, rng.randrange(0x60))
+        look = Look(base)
+        look.pulse = pulse
+        f = Frame()
+        prompt_frame(f, look, e, s, kind, mode, 1 if word else 0)
+        want = [(d, p) for d, p in f.order()]
+        if got == want:
+            ok += 1
+        elif first is None:
+            k = next((j for j, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
+            first = (f"kind {kind} mode {mode:#x}: {len(got)} primitives, the model {len(want)}; at "
+                     f"{k}: game {got[k] if k < len(got) else None} model "
+                     f"{want[k] if k < len(want) else None}")
+    print(f"  ui_prompt's frame, every kind 0..0xc and its two words, as the game's own draws it "
+          f"over menu1: {ok} of {n} frames primitive for primitive", file=out)
+    if first:
+        print("  first difference: " + first, file=out)
+    return ok == n
+
+
 def menu_page(f, look, e, page, n, sel, legend_mode=0):
     """sub_800252f4: a page of the menu's labels -- its title (the line 8 of
     the page before, if it has a place), its n lines on plates, the chosen one
@@ -3743,6 +3858,21 @@ def export_cases(e):
                                                   "first", "sel", "sel_row", "length", "names",
                                                   "names2", "counts", "costs", "qty", "gold")},
                       "prims": [[d, p] for d, p in pf.order()]})
+    # ui_prompt's frame for every kind 0..0xc (which the game's own holds,
+    # prompt_check), on lists any_panel_list makes
+    for kind in range(13):
+        ps = any_panel_list(e, prng)
+        ps["count"] = max(ps["count"], 1)
+        pmode = (1, 2, 4, 5, 7, 8, 9, 0xB, 0xC, 0x10)[kind % 10]
+        look.pulse = prng.randrange(0x60)
+        pf = Frame()
+        prompt_frame(pf, look, e, ps, kind, pmode, kind & 1)
+        cases.append({"screen": "prompt_frame", "kind": kind, "mode": pmode, "pulse": look.pulse,
+                      "sel": kind & 1,
+                      "list": {k: ps[k] for k in ("title", "tx", "ty", "x", "y", "count", "rows",
+                                                  "first", "sel", "sel_row", "length", "names",
+                                                  "names2", "counts", "costs", "qty", "gold")},
+                      "prims": [[d, p] for d, p in pf.order()]})
     # the USE MAGIC screen's list, mode 2 (both of which the game's own
     # menu_use_magic and ui_panel hold, panel_check), at a few cursors
     for cursor, prompt in ((0, None), (2, None), (5, 0), (0xC8, 1)):
@@ -4251,6 +4381,7 @@ def check(out=sys.stdout, verbose=False):
     menus = storage_check(out) and menus
     menus = equip_screens_check(out) and menus
     menus = use_magic_check(out) and menus
+    menus = prompt_check(out) and menus
     menus = options_check(out) and menus
     menus = display_check(out) and menus
     menus = sound_check(out) and menus

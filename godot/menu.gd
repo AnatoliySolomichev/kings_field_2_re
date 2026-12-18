@@ -38,6 +38,7 @@ const STORE_WORD := [0x12, 0x13, 0x0E, 0x11, 0x04, 0xFF]      # "store", ui_prom
 const MOVE_WORD := [0x0C, 0x0E, 0x15, 0x04, 0xFF]             # "move", its kind 0xa
 const MAKEIT_WORD := [0x0C, 0x00, 0x0A, 0x04, 0x08, 0x13, 0xFF]   # "makeit", its kind 9 (0x80024d64..)
 const QTY_WORD := [0x10, 0x13, 0x18, 0xFF]                    # "qty"
+const YES_NO_KINDS := [2, 3, 4, 6, 7, 8]                      # ui_prompt's kinds that ask "yes" or "no"
 const STORE_LAST := 0x95                                      # the storage's lists run 0..0x95
 const CANCEL_WORD := [0x02, 0x00, 0x0D, 0x02, 0x04, 0x0B, 0xFF]   # "cancel"
 const MAP_THING := 0x60                                       # the fairy's map (sub_8001babc)
@@ -1270,6 +1271,42 @@ static func options(o: Dictionary, lk: Dictionary, sel: int, word: Array = USE_W
 	var one: Array = rec("0x8007e778")
 	var two: Array = rec("0x8007e794")
 	answers(o, lk, [int(one[0]), int(one[1]), word], [int(two[0]), int(two[1]), CANCEL_WORD], sel)
+
+
+# ui_prompt (s, kind, mode, thing), whole: its two answers by the kind --
+# the first "USE" for kinds 0 and 5, "STORE" for 1, "YES" for 2, 3, 4, 6, 7
+# and 8, "MAKE IT" for 9 and "MOVE" for any other; the second "NO" with
+# "YES", "CANCEL" with the rest (0x80024cd4..0x80024e7c) -- at 0x8007e778
+# and 0x8007e794. The callers ask 0 (use item, use magic), 1 (store), 3 and
+# 4 (buy, sell), 5 (the equipment's three lists), 6 (load), 7 (save), 9 (the
+# smith) and 0xa (take out); nobody 2 or 8. Its loop is prompt_press, its
+# frames prompt_frame, the thing's model the caller's (_model_frame).
+# [one, two], each [x, y, glyphs].
+# @orig game:0x80024c70 ui_prompt  status:verified -- whole: the words, 104 of 104 frames of the game's own over menu1 for every kind 0..0xc (tools/ui.py prompt_check); the answer and its sounds through every screen's run whole (storage_check, equip_screens_check, use_magic_check, shop_check); the self-test the frames to tools/ui.py
+static func prompt_words(kind: int) -> Array:
+	var one: Array = USE_WORD
+	if kind == 1:
+		one = STORE_WORD
+	elif kind in YES_NO_KINDS:
+		one = YES_WORD
+	elif kind == 9:
+		one = MAKEIT_WORD
+	elif kind != 0 and kind != 5:
+		one = MOVE_WORD
+	var a: Array = rec("0x8007e778")
+	var b: Array = rec("0x8007e794")
+	return [[int(a[0]), int(a[1]), one],
+		[int(b[0]), int(b[1]), NO_WORD if kind in YES_NO_KINDS else CANCEL_WORD]]
+
+
+# One frame of ui_prompt's (0x80024f18..): the list in mode | 0x8000, then
+# the kind's two answers, the chosen one lit.
+# @orig game:0x80024f18 ui_prompt+0x2a8  status:verified -- its frames, through prompt_check with prompt_words
+static func prompt_frame(o: Dictionary, lk: Dictionary, s: Dictionary, kind: int, mode: int,
+		sel: int) -> void:
+	panel(o, lk, s, mode | 0x8000)
+	var w := prompt_words(kind)
+	answers(o, lk, w[0], w[1], sel)
 
 
 # sub_80025b24 (one, two, sel): two answers [x, y, glyphs] on plates
@@ -2803,7 +2840,6 @@ func _close() -> void:
 
 # One frame of whichever screen is up, on the buttons newly down.
 # @orig game:0x800221e8 sub_800221e8  status:transcribed -- the main page's choice: up and down round the six, the confirm and the cancel
-# @orig game:0x80024c70 ui_prompt  status:partial -- kind 0, "use" and "cancel"
 # @orig game:0x8001d784 menu_records  status:transcribed -- status/records' two lines: OFFENSE/DEFENSE (menu_ratings) and CONVERSATION (text_pager, records_open)
 # @orig game:0x8001d8a4 menu_ratings  status:transcribed -- the ratings page until a button is pressed
 # @orig game:0x8001dd94 item_menu  status:transcribed -- the storage's page: sub_800221e8 over page 2's two lines, a list for each, the cancel back to the main page
@@ -3532,13 +3568,11 @@ func _build() -> void:
 			panel(ot, look, list, 1)
 		"prompt":
 			_model_draw()
-			panel(ot, look, list, 1 | 0x8000)
-			options(ot, look, prompt_sel)
+			prompt_frame(ot, look, list, 0, 1, prompt_sel)              # 0x8001ab98
 		"use_magic":
 			panel(ot, look, spells, 2)
 		"use_magic_prompt":
-			panel(ot, look, spells, 2 | 0x8000)
-			options(ot, look, prompt_sel)
+			prompt_frame(ot, look, spells, 0, 2, prompt_sel)            # 0x8001c580
 		"records":
 			menu_page(ot, look, 1, 2, records_sel)
 		"storage":
@@ -3571,21 +3605,15 @@ func _build() -> void:
 		"shop_list":
 			_model_draw()
 			if int(stall["mode"]) == 1:
-				panel(ot, look, stall, shop_mode(stall) | 0x8000)
-				var one: Array = rec("0x8007e778")
-				var two: Array = rec("0x8007e794")
-				answers(ot, look, [int(one[0]), int(one[1]), YES_WORD],
-					[int(two[0]), int(two[1]), NO_WORD], int(stall["prompt"]))
+				# shop_buy's ui_prompt(s, 3, mode), shop_sell's (s, 4, 0xb)
+				prompt_frame(ot, look, stall, 3 if bool(stall["buy"]) else 4, shop_mode(stall),
+					int(stall["prompt"]))
 			else:
 				panel(ot, look, stall, shop_mode(stall))
 		"load":
 			panel(ot, look, saves, 8)
 		"load_prompt":
-			panel(ot, look, saves, 8 | 0x8000)
-			var one: Array = rec("0x8007e778")
-			var two: Array = rec("0x8007e794")
-			answers(ot, look, [int(one[0]), int(one[1]), YES_WORD], [int(two[0]), int(two[1]), NO_WORD],
-				prompt_sel)
+			prompt_frame(ot, look, saves, 6, 8, prompt_sel)             # 0x8001e87c, 0x8001fd28
 		"load_probe":
 			message_box(ot, look, 6, card_box("probe"), 0x46, 0x57, 0xB2, 0x42, 0)   # menu_load, 0x8001e7a4
 		"loading":
@@ -3598,8 +3626,7 @@ func _build() -> void:
 			records_frame(ot, look, talk_st)
 		"smith":
 			if bool(smith["asking"]):
-				panel(ot, look, smith, 0xC | 0x8000)                     # ui_prompt(s, 9, 0xc)
-				options(ot, look, int(smith["prompt"]), MAKEIT_WORD)
+				prompt_frame(ot, look, smith, 9, 0xC, int(smith["prompt"]))   # 0x80021ef4
 			else:
 				panel(ot, look, smith, 0xC)                              # 0x80021e7c
 		"sage":
@@ -3613,11 +3640,7 @@ func _build() -> void:
 		"save":
 			panel(ot, look, saves, 9)                                    # ui_panel(s, 9), 0x8002031c
 		"save_prompt":
-			panel(ot, look, saves, 9 | 0x8000)
-			var one: Array = rec("0x8007e778")
-			var two: Array = rec("0x8007e794")
-			answers(ot, look, [int(one[0]), int(one[1]), YES_WORD], [int(two[0]), int(two[1]), NO_WORD],
-				prompt_sel)
+			prompt_frame(ot, look, saves, 7, 9, prompt_sel)             # 0x800202ac
 		"saving":
 			save_message(ot, card_box("saving"), 0x46, 0x57, 0xB2, 0x42, 0)       # save_to_slot, 0x800204b8
 		"format":
@@ -3630,8 +3653,8 @@ func _build() -> void:
 		"storage_list":
 			_model_draw()
 			if int(stash["mode"]) == 1:
-				panel(ot, look, stash, 7 | 0x8000)
-				options(ot, look, int(stash["prompt"]), MOVE_WORD if storage_sel == 1 else STORE_WORD)
+				# menu_store's ui_prompt(s, 1, 7, thing), menu_take_out's (s, 0xa, 7, thing)
+				prompt_frame(ot, look, stash, 0xA if storage_sel == 1 else 1, 7, int(stash["prompt"]))
 			else:
 				panel(ot, look, stash, 7)
 		"ratings":
@@ -3643,20 +3666,17 @@ func _build() -> void:
 			panel(ot, look, chooser, 5)
 		"equip_prompt":
 			_model_draw()
-			panel(ot, look, chooser, 5 | 0x8000)
-			options(ot, look, prompt_sel)
+			prompt_frame(ot, look, chooser, 5, 5, prompt_sel)           # 0x8001cea8
 		"magic_list":
 			panel(ot, look, chooser, 4)
 		"magic_prompt":
-			panel(ot, look, chooser, 4 | 0x8000)
-			options(ot, look, prompt_sel)
+			prompt_frame(ot, look, chooser, 5, 4, prompt_sel)           # 0x8001d25c
 		"button_list":
 			_model_draw()
 			panel(ot, look, chooser, 0x10)
 		"button_prompt":
 			_model_draw()
-			panel(ot, look, chooser, 0x10 | 0x8000)
-			options(ot, look, prompt_sel)
+			prompt_frame(ot, look, chooser, 5, 0x10, prompt_sel)        # 0x8001d5f8
 
 
 # The primitives, in the order the GPU draws them: sprites and quads out of the
