@@ -6067,6 +6067,20 @@ count under, at and over the figure; always taking the long page fails
 two. `ui.py export_guide` writes the 331 pages the guide can load into
 `out/godot/guide/`.
 
+**Run whole** (2026-12-18). It opens with `ui_sound(0xd)` and, for the
+kinds but 1, waits out the model's read (`sub_80027e60`); **any kind past 2
+loads `0x186 + id` and sets the thing's byte in the table to 4** -- the
+sage's write, though no caller passes such a kind. For its own read it
+borrows the model's state word (`gp+0x1c`: 1 while reading, the CD's
+callback 2) and its sectors and buffer (`gp+0x20`, `gp+0x16c`), and puts
+the state word back as it found it. Its loop reads a word, two frames after
+each, and **only the cancel ends it, heard `0xe`**, then
+`pad_wait_release`. The port opened and left it silently until this was
+run; run whole by `tools/mipsrun.py` against `ui.py guide_run`, every kind
+0..4, the count about the figure, the state word anything: **150 of 150
+runs alike** -- the words read, the entry, the model's thing, the table and
+`gp+0x1c` after, the sounds (`guide_runs_check`).
+
 ### The thing the lists turn
 
 The lists that show things -- USE ITEM, the equipment's lists and its

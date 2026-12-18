@@ -1574,7 +1574,7 @@ static func inn_page(o: Dictionary, lk: Dictionary, n: int, sel: int, gold: int)
 # description, 0x186 + id -- or 0x21c + id while the wise fruits' count
 # (0x801b2530) is under the thing's byte at 0x80081780; kind 1 a spell's,
 # 0x2b2 + id; kind 2 a thing's, 0x186 + id, whatever the count.
-# @orig game:0x80024f88 ui_guide  status:partial -- the page it picks and its frame, verified: tools/ui.py guide_entry and guide_frame, 12 of 12 against the game's own run over menu1 (guide_check); the self-test this to it; the turning model over USE ITEM's pages (menu.gd _model_frame), not yet over the other lists'; not kind 3's setting of the byte, which no caller asks for
+# @orig game:0x80025018 ui_guide+0x90  status:verified -- the page it picks: tools/ui.py guide_entry, through guide_check and guide_runs_check
 static func guide_entry(kind: int, ident: int, wis: int, require: PackedByteArray) -> int:
 	if kind == 0:
 		return ident + (0x21C if wis < int(require[ident]) else 0x186)
@@ -1583,13 +1583,39 @@ static func guide_entry(kind: int, ident: int, wis: int, require: PackedByteArra
 	return ident + 0x186
 
 
+# sub_80024f88 (list, kind, id) opening: ui_sound(0xd), and the entry
+# guide_entry picks -- any kind past 2 also setting the thing's byte in
+# `require` to 4 (0x8002509c; no caller asks one). Then the page is read
+# (Godot's: guide/<entry>.png) and shown, its loop guide_press, its frames
+# guide_frame with the thing's model turning for kinds but 1 (_model_frame).
+# The model's read state (gp+0x1c) it borrows for its own read and puts
+# back. The entry.
+# @orig game:0x80024f88 ui_guide  status:verified -- whole: the page, its frame (guide_check, 12 of 12 against the game's own over menu1) and its run (guide_runs_check: the sounds, the words read, the entry, the model's thing, the table and gp+0x1c put back, 150 of 150 runs of the game's own, every kind 0..4); the self-test both to tools/ui.py; the read off the CD is Godot's
+static func guide_open(kind: int, ident: int, wis: int, require: PackedByteArray) -> int:
+	hear(0xD)
+	var entry := guide_entry(kind, ident, wis, require)
+	if kind != 0 and kind != 1 and kind != 2:
+		require[ident] = 4
+	return entry
+
+
+# One word of the guide's loop (0x80025134): only the cancel ends it, heard
+# 0xe; then pad_wait_release. True when it goes.
+# @orig game:0x80025134 ui_guide+0x1ac  status:verified -- through guide_runs_check
+static func guide_press(press: int, cancel: int) -> bool:
+	if press & cancel:
+		hear(0xE)
+		return true
+	return false
+
+
 # One frame of the guide: the list's title on its plate (when it has one),
 # ui_frame(0x1b, 0x70, 0x10a, 0x5f), the description -- the top 0xfe x 0x50 of
 # the page loaded at VRAM (960, 256), tpage 0x1f, CLUT 0x7806 -- in the text
 # colour at (0x20, 0x76), depth 0x1d, and in the shadow's a pixel down and
 # right, depth 0x1e; and the cancel button with "return". `entry` names the
 # page, which _draw takes from guide/<entry>.png.
-# @port helper -- sub_80024f88's frame (0x80025140 on), as tools/ui.py guide_frame
+# @orig game:0x8002517c ui_guide+0x1f4  status:verified -- its frame, primitive for primitive: tools/ui.py guide_frame, 12 of 12 against the game's own (guide_check)
 static func guide_frame(o: Dictionary, lk: Dictionary, s: Dictionary, entry: int) -> void:
 	var style: Array = rec(LABEL_STYLE)
 	if int(s["tx"]) != 0:
@@ -2814,7 +2840,7 @@ func _open_guide() -> bool:
 	if KFGame.guide_require.is_empty():
 		KFGame.guide_require = PackedByteArray(data["guide_require"])
 	var wis := int(player.character.get("wis", 0))
-	guide = {"list": s, "entry": guide_entry(kind, ident, wis, KFGame.guide_require), "back": state,
+	guide = {"list": s, "entry": guide_open(kind, ident, wis, KFGame.guide_require), "back": state,
 		"kind": kind, "thing": ident}
 	state = "guide"
 	KFInfo.note("menu: the guide, ITEM.T %d" % int(guide["entry"]))
@@ -3254,8 +3280,9 @@ func _step(press: int) -> void:
 			elif a == -1:
 				_close()
 		"guide":
-			# sub_80024f88's loop: the page up until the cancel
-			if press & cancel:
+			# sub_80024f88's loop: the page up until the cancel, heard 0xe
+			if guide_press(press, cancel):
+				KFPad.wait_release()
 				state = str(guide["back"])
 		"map":
 			# sub_8001babc's loop: two frames at least, then any button

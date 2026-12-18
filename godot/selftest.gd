@@ -5248,6 +5248,31 @@ func _menus() -> bool:
 							first = "storage run %s: godot end %d used %d qty %d sel %d, python %s" % [
 								str(r["presses"]), end, used, int(sl["qty"]), int(sl["sel"]),
 								str([r["end"], r["used"], r["qty"], r["sel"]])]
+			"guide_runs":
+				# the guide's guide_open and guide_press, against tools/ui.py guide_run
+				for r in case["runs"]:
+					runs += 1
+					var req := PackedByteArray()
+					req.resize(150)
+					req[int(r["ident"])] = int(r["byte"])
+					KFMenu.heard.clear()
+					var entry := KFMenu.guide_open(int(r["kind"]), int(r["ident"]), int(r["wis"]), req)
+					var used := 0
+					var left := false
+					for press in r["presses"]:
+						used += 1
+						if KFMenu.guide_press(int(press), 0x20):
+							left = true
+							break
+					var same: bool = entry == int(r["entry"]) and used == int(r["used"]) \
+						and left == bool(r["left"]) and int(req[int(r["ident"])]) == int(r["after"]) \
+						and str(KFMenu.heard) == str(_ints(r["heard"]))
+					if not same:
+						runs_bad += 1
+						if first == "":
+							first = "guide run kind %d id %d: godot entry %d used %d heard %s, python %s" % [
+								int(r["kind"]), int(r["ident"]), entry, used, str(KFMenu.heard),
+								str([r["entry"], r["used"], r["heard"]])]
 			"equip_runs":
 				# pad words through the equipment's three lists' equip_screen_press,
 				# against tools/ui.py equip_screen_run: the sounds, the guide's
@@ -5313,7 +5338,7 @@ func _menus() -> bool:
 				else:
 					KFMenu.panel(o, lk, sl, 5 | 0x8000)
 					KFMenu.options(o, lk, int(case["prompt"]))
-		if str(case["screen"]) in ["storage_runs", "equip_runs", "options_runs", "schemes", "display_runs", "shop_runs",
+		if str(case["screen"]) in ["storage_runs", "equip_runs", "guide_runs", "options_runs", "schemes", "display_runs", "shop_runs",
 				"inn_runs"]:
 			continue                                # runs, not a screen: counted above
 		var got := JSON.stringify(_norm(KFMenu.order(o)))
@@ -5325,7 +5350,7 @@ func _menus() -> bool:
 				first = "%s sel %d: godot %s ... python %s ..." % [case["screen"], int(case["sel"]),
 					got.substr(0, 300), want.substr(0, 300)]
 	print("menus: %d of %d screens drawn as tools/ui.py draws them" % [n - bad, n])
-	print("menus: %d of %d runs of pad words through the storage, the equipment's three lists, USE MAGIC, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2 and QUIT GAME, and panel colours, as tools/ui.py has them, the sounds among them" % [
+	print("menus: %d of %d runs of pad words through the storage, the equipment's three lists, USE MAGIC, the guide, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2 and QUIT GAME, and panel colours, as tools/ui.py has them, the sounds among them" % [
 		runs - runs_bad, runs])
 	if schemes > 0:
 		print("menus: %d of %d control schemes fill the slots as the game's own apply_control_scheme does" % [

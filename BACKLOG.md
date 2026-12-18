@@ -105,8 +105,8 @@ finish, none of them blocking:
   prompt, the storage, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2,
   QUIT GAME, and the main page as it opens (FORMATS.md, "The sounds
   played") -- are wired; not yet the main page's and the system page's own
-  moves, use item, use magic, the equipment's lists, the status pages,
-  LOAD and SAVE, the guide or `item_consume`'s 9; what
+  moves, the status pages, LOAD and SAVE or `item_consume`'s 9 (use item,
+  use magic, the equipment's page and lists and the guide are, 2026-12-18); what
   PCSX-Redux's SPU does differs from the model (a decay at sustain level 15,
   the linear release's speed), and which is the console's is open. Missing
   from the chip: the reverb, the noise, the Gaussian interpolation, the main
@@ -762,7 +762,7 @@ Eating heals. Left, roughly in order:
   its arrows (FORMATS.md, "The bows"). The screens hold against `equip1`..`equip4`, 8 of 8 frames;
 * "status/records" is in, its CONVERSATION line among it (`text_pager`,
   FORMATS.md "CONVERSATION"); "use magic" is in, run whole against the game's own (FORMATS.md, "USE
-  MAGIC"), and "storage" but for the guide and the turning model
+  MAGIC"), and "storage", its guide and turning model among it
   (FORMATS.md, "STORAGE"); of "system" (`menu_system`) the page and BUTTON
   CONFIG are in (FORMATS.md, "SYSTEM"), and LOAD with its boxes
   ("checking", "loading", the failure's, `sub_80020e6c` by save_load_slot's

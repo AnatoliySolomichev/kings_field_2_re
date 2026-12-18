@@ -3591,6 +3591,143 @@ def guide_check(out=sys.stdout):
     return ok == n
 
 
+def guide_run(kind, ident, wis, require, presses, cancel):
+    """sub_80024f88 (list, kind, id) on `presses`: ui_sound(0xd) as it
+    opens; the entry guide_entry picks -- any kind past 2 also setting the
+    thing's byte in `require` to 4 (0x8002509c; no caller asks one) -- read
+    and shown; then a pad word at a time, two frames after each with the
+    thing's model turning (sub_80025be8(id), kinds but 1), until the cancel,
+    heard 0xe. (left, words read, the entry, the model's things)."""
+    hear(0xD)
+    entry = guide_entry(kind, ident, wis, require)
+    if kind not in (0, 1, 2):
+        require[ident] = 4
+    used = 0
+    for p in presses:
+        used += 1
+        if p & cancel:
+            hear(0xE)
+            return True, used, entry, [ident] if kind != 1 else []
+    return False, used, entry, [ident] if kind != 1 and used else []
+
+
+def game_guide_run(base, s, kind, ident, wis, require, held, presses):
+    """sub_80024f88 run whole over `base`, the list, the wise fruits' count,
+    the requirement table and the model's read state (gp+0x1c = `held`) laid
+    in, the pad scripted, the read and the drawing stood in for: (returned,
+    words read, the entries asked, the model's things, the table after,
+    gp+0x1c after)."""
+    import mipsrun
+    cpu = mipsrun.menu_cpu(base)
+    cpu.wr(0x801B2530, 2, wis)
+    o = GUIDE_REQUIRE & 0x1FFFFF
+    cpu.ram[o:o + 150] = bytes(require)
+    cpu.wr(GP + 0x1C, 4, held)
+    at = _lay_list(cpu.ram, s)
+    asked, things = [], []
+    script = list(presses)
+    read = [0]
+
+    def read_a(c):
+        asked.append(c.r[5])
+        return 0x800
+
+    def wait(c):
+        if c.rd(GP + 0x1C, 4) == 1:
+            c.wr(GP + 0x1C, 4, 2)                     # the read's callback: done
+        return 0
+
+    def latch(c):
+        if not script:
+            raise _Out
+        read[0] += 1
+        return script.pop(0)
+
+    def model(c):
+        if c.r[4] & 0xFF not in things:
+            things.append(c.r[4] & 0xFF)
+        return 0
+
+    cpu.hooks[0x80019CC4] = read_a
+    cpu.hooks[0x8007910C] = wait
+    cpu.hooks[0x800194F0] = lambda c: 0x801F8000
+    cpu.hooks[0x80025BE8] = model
+    for a in (0x80027D88, 0x80043B38, 0x80019518,     # read_entry_c, the upload, free_resource
+              0x80079D34, 0x80027E60,                 # ClearImage, the model's read waited
+              0x800270F8, 0x80027A40, 0x800279D8):    # frame_end, the pad's waits
+        cpu.hooks[a] = lambda c: 0
+    cpu.hooks[0x800279A4] = latch
+    try:
+        cpu.call(0x80024F88, at, kind, ident)
+        returned = True
+    except _Out:
+        returned = False
+    return (returned, read[0], asked, things, list(cpu.ram[o:o + 150]), cpu.rd(GP + 0x1C, 4))
+
+
+def guide_runs_check(out=sys.stdout, n=150):
+    """The guide run whole against the game's own over menu1: every kind
+    0..4, things and spells, the wise fruits' count about the thing's
+    figure, the model's read state anything, runs of words; how it ends,
+    the words read, the entry, the model's things, the requirement table and
+    gp+0x1c after, and the sounds, alike."""
+    import random
+    import mipsrun
+    path = os.path.join(ROOT, "out", "snap", "menu1.ram")
+    if not os.path.exists(path):
+        print("  no menu1 snapshot to run the guide over", file=out)
+        return True
+    e = exe()
+    base = bytearray(open(path, "rb").read())
+    confirm = struct.unpack_from("<I", base, (GP + 0x38) & 0x1FFFFF)[0]
+    cancel = struct.unpack_from("<I", base, (GP + 0x3C) & 0x1FFFFF)[0]
+    require0 = list(e.bytes(GUIDE_REQUIRE, 150))
+    rng = random.Random(0x9D0E)
+    inv = [0] * 150
+    inv[0x68], inv[0x69] = 3, 1
+    names, counts, ids = item_list(e, inv)
+    lab = e.bytes(0x8007E67C + 4, 16)
+    s = {"tx": 0x1F, "ty": 0x20, "title": list(lab), "x": 0x1B, "y": 0x93, "rows": 3,
+         "length": 0x18, "count": len(ids), "names": names, "counts": counts + [0xFF],
+         "costs": [-1] * len(ids), "ids": ids, "sel": 0, "first": 0, "sel_row": 0}
+    ok = 0
+    first = None
+    for i in range(n):
+        kind = i % 5
+        ident = rng.randrange(0x1F) if kind == 1 else rng.randrange(0x96)
+        req = list(require0)
+        req[ident] = rng.choice((0, 1, 2, 4, req[ident]))
+        wis = rng.randrange(6)
+        held = rng.choice((0, 2, 3))
+        c, x = (confirm, cancel) if i & 1 else (cancel, confirm)
+        cbase = base
+        if not i & 1:
+            cbase = bytearray(base)
+            struct.pack_into("<II", cbase, (GP + 0x38) & 0x1FFFFF, c, x)
+        words = [UP, DOWN, LEFT, RIGHT, c, 0x10, 0x100, 0, x]
+        presses = [rng.choice(words) for _ in range(rng.randrange(1, 10))]
+        mipsrun.HEARD.clear()
+        g = game_guide_run(cbase, s, kind, ident, wis, req, held, presses)
+        g = g + (list(mipsrun.HEARD),)
+        HEARD.clear()
+        mreq = list(req)
+        left, used, entry, things = guide_run(kind, ident, wis, mreq, presses, x)
+        m = (left, used, [entry], things, mreq, held, list(HEARD))
+        same = g == m
+        ok += same
+        if not same and first is None:
+            k = next(j for j in range(7) if g[j] != m[j])
+            first = (f"case {i} kind {kind} id {ident:#x}, "
+                     f"{('returned', 'words read', 'entry', 'model', 'table', 'gp+0x1c', 'heard')[k]}: "
+                     f"game {g[k]} model {m[k]}")
+    print(f"  the guide as the game's own ui_guide runs it press by press over menu1: {ok} of "
+          f"{n} runs alike, the entry, the model's thing, the table, the read's state and the "
+          f"sounds among them", file=out)
+    if first:
+        print("  first difference: " + first, file=out)
+    return ok == n
+
+
 def place(s, sel):
     """sub_80027728: the index held to the list, the first row shown and the
     bar's row."""
@@ -3952,6 +4089,24 @@ def export_cases(e):
                       "heard": [list(h) if isinstance(h, tuple) else h for h in HEARD]})
     cases.append({"screen": "equip_runs", "inventory": einv, "table": table.hex(), "equip": est,
                   "runs": eruns, "sel": 0, "pulse": 0, "prims": []})
+    # runs of the guide (which the game's own ui_guide holds,
+    # guide_runs_check): the entry, the table's byte after, the sounds
+    grq = list(e.bytes(GUIDE_REQUIRE, 150))
+    gruns = []
+    for i in range(25):
+        kind = i % 5
+        ident = rng.randrange(0x1F) if kind == 1 else rng.randrange(0x96)
+        req = list(grq)
+        req[ident] = rng.choice((0, 1, 2, 4))
+        wis = rng.randrange(6)
+        presses = [rng.choice((UP, DOWN, 0x40, 0x10, 0, 0x20)) for _ in range(rng.randrange(1, 8))]
+        before = req[ident]
+        HEARD.clear()
+        left, used, entry, _things = guide_run(kind, ident, wis, req, presses, 0x20)
+        gruns.append({"kind": kind, "ident": ident, "wis": wis, "byte": before, "presses": presses,
+                      "left": left, "used": used, "entry": entry, "after": req[ident],
+                      "heard": list(HEARD)})
+    cases.append({"screen": "guide_runs", "runs": gruns, "sel": 0, "pulse": 0, "prims": []})
     # BUTTON CONFIG's page (which the game's own options_screen holds,
     # options_check) and runs of pad words through button_config_press
     for action, move, row, pulse in ((0, 0, 0, 0x12), (3, 0, 1, 0x40), (1, 4, 0, 0x2B),
@@ -4391,6 +4546,7 @@ def check(out=sys.stdout, verbose=False):
     menus = shop_check(out) and menus
     menus = inn_check(out) and menus
     menus = guide_check(out) and menus
+    menus = guide_runs_check(out) and menus
     e = exe()
     ok = bad = 0
     for name in ("inv1", "inv2"):
