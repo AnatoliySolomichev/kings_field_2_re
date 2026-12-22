@@ -404,8 +404,11 @@ static func warp_answers(i: int) -> bool:
 # first (fade_frames(1, 0, 0x1000, 0x100)); but for 0xd, back after -- one
 # frame white and seventeen to clear -- and screen_fade(0xff). `block` is the
 # five bytes in hand; the plan: {level, block, same, pos, facing, pitch,
-# answer, out, back, clear}, out and back fade_frames' arguments.
-# @orig game:0x8005c864 warp_to  status:partial -- the place, the facing, the pitch, the block, the answer and the fades' arguments: tools/useitem.py warp_check, 280 of 280 runs of the game's own, the self-test this to it; actors_retire_marked after the fade out is crossing.gd's (_fading), 0x801b25ee too, from the answer; not the tilt and the view's additions the new scene starts without
+# answer, out, back, clear}, out and back fade_frames' arguments. crossing.gd
+# _jump also clears the view's tilt (0x801b2618) and view additions
+# (0x801b2620..24) as warp_to does, the view's angles following pitch, facing
+# and roll; the tilt_vel is the port's own reset.
+# @orig game:0x8005c864 warp_to  status:verified -- the place, the facing, the pitch, the block, the answer and the fades' arguments: tools/useitem.py warp_check, 280 of 280 runs of the game's own, the self-test this to it; actors_retire_marked after the fade out is crossing.gd's (_fading), 0x801b25ee too, from the answer; crossing.gd _jump clears the view's tilt (0x801b2618) and the view's additions (0x801b2620), and view_angles follows pitch, facing and roll
 static func warp_plan(i: int, block: Array, pitch: int) -> Dictionary:
 	if i < 0 or i >= warps.size():
 		return {}

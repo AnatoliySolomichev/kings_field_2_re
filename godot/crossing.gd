@@ -202,9 +202,10 @@ static func enter_anew(tree: SceneTree, b: Array) -> void:
 # player is put down where the record says and the creatures may wake
 # anywhere (spawn_anywhere); from another, that level's world loaded and the
 # player carried over to the place, as a crossing carries them. Either way
-# the facing and the pitch are the record's, the player's state 0 and the
-# view's tilt gone; and then the fades back -- one frame white on the new
-# place, seventeen back to clear -- and screen_fade(0xff).
+# the facing and the pitch are the record's, the player's state 0, the view's
+# tilt (0x801b2618) gone and the view's additions (0x801b2620) zeroed; and
+# then the fades back -- one frame white on the new place, seventeen back to
+# clear -- and screen_fade(0xff).
 # @port engine -- warp_to's fades, then its change of place or level, as _cross makes one
 func warp(plan: Dictionary) -> void:
 	if plan.is_empty() or player == null:
@@ -388,6 +389,7 @@ func _jump(plan: Dictionary) -> void:
 	if bool(plan.get("tilt", true)):     # a pad leaves it (warps.gd)
 		player.tilt = [0, 0, 0]
 		player.tilt_vel = [0, 0, 0]
+	player.scene_tilt = [0, 0, 0]         # 0x801b2620..24, warp_to's and the pads' alike
 	KFGame.block = (plan["block"] as Array).map(func(v): return int(v))
 	KFInfo.note("warp: level %d, cell (%d, %d), facing 0x%x, block %s" % [lv, at.x >> 11,
 		at.z >> 11, int(plan["facing"]), str(KFGame.block)])

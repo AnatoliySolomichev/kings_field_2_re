@@ -4608,7 +4608,11 @@ GAME.EXE's `warp_to` over `a1`, every record from its own block and from
 others, the fields it writes drawn at random, `level_load` standing in to end
 a change at once and object_trigger, the fades, `actors_retire_marked`,
 `res_wait`, `screen_fade` and the stats logged: **280 of 280** runs give the
-model's calls, arguments and all, and its 21 fields.
+model's calls, arguments and all, and its 21 fields. In the port
+`crossing.gd _jump` clears both `player.tilt` (0x801b2618) and `player.scene_tilt`
+(0x801b2620..24), as warp_to does, with the view's angles following the
+record's pitch, facing and roll; the pads' warp keeps its tilt (`tilt` false)
+and clears its additions.
 
 ### A creature caught dying as the player goes: `actors_retire_marked`
 

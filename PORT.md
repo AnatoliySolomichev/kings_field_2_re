@@ -45,7 +45,7 @@ and `@port` says which kind of the port's own code a function is:
 
 1599 functions in 75 files: **794 reproduce
 code of the game** and 805 are the port's own
-(203 check, 47 data, 179 engine, 376 helper). 892 markers, 1662 addresses cited in
+(203 check, 47 data, 179 engine, 376 helper). 892 markers, 1669 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **60.4%** | 481 | 100.0% | 49.8% | 17266 |
-| game | 77815 | 66835 | **86.4%** | 10980 | 73.0% | 74.2% | 19807 |
+| game | 77815 | 66835 | **86.6%** | 10980 | 73.0% | 74.4% | 19807 |
 | end | 680 | 572 | **38.7%** | 108 | 100.0% | 32.6% | 9286 |
-| **all** | 81346 | 69714 | **85.2%** | 11632 | 74.5% | 73.0% | 46359 |
+| **all** | 81346 | 69714 | **85.4%** | 11632 | 74.5% | 73.2% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-17 70.5% (logic 82.2%), 2026-12-17 71.6% (logic 83.5%), 2026-12-18 71.9% (logic 83.9%), 2026-12-18 72.0% (logic 84.0%), 2026-12-18 72.1% (logic 84.2%), 2026-12-18 72.3% (logic 84.3%), 2026-12-18 72.5% (logic 84.5%), 2026-12-18 72.8% (logic 85.0%), 2026-12-22 72.8% (logic 85.0%), 2026-12-22 72.9% (logic 85.1%), 2026-12-22 73.0% (logic 85.1%), 2026-12-22 73.0% (logic 85.2%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-17 71.6% (logic 83.5%), 2026-12-18 71.9% (logic 83.9%), 2026-12-18 72.0% (logic 84.0%), 2026-12-18 72.1% (logic 84.2%), 2026-12-18 72.3% (logic 84.3%), 2026-12-18 72.5% (logic 84.5%), 2026-12-18 72.8% (logic 85.0%), 2026-12-22 72.8% (logic 85.0%), 2026-12-22 72.9% (logic 85.1%), 2026-12-22 73.0% (logic 85.1%), 2026-12-22 73.0% (logic 85.2%), 2026-12-22 73.2% (logic 85.4%).
 
 ## The engine, routine by routine
 
@@ -581,17 +581,17 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`shifted`](godot/crossing.gd#L147) | `game:0x80017aa4` world_shift | transcribed |
 | [`_cross`](godot/crossing.gd#L155) | — port's own, *engine*: the other level's world loaded, the player carried over and shifted | |
 | [`enter_anew`](godot/crossing.gd#L188) | `game:0x80029188` level_enter_anew | partial |
-| [`warp`](godot/crossing.gd#L209) | — port's own, *engine*: warp_to's fades, then its change of place or level, as _cross makes one | |
-| [`leave`](godot/crossing.gd#L234) | — port's own, *engine*: a level's last frames, then the shell | |
-| [`scene_fade`](godot/crossing.gd#L246) | — port's own, *engine*: a scene's fade, then nothing | |
-| [`scene_movie`](godot/crossing.gd#L253) | — port's own, *engine*: the scene's movie, then its fade back | |
-| [`movie_path`](godot/crossing.gd#L265) | `game:0x80060fd4` str_play+0x2b4 | transcribed |
-| [`_movie`](godot/crossing.gd#L280) | — port's own, *engine*: the scene's movie over the held world, then what follows | |
-| [`_movie_tick`](godot/crossing.gd#L307) | — port's own, *engine*: the movie to its end, or skipped: the skip is the port's own, GAME.EXE's str_play reads no button (BACKLOG.md §12) | |
-| [`_movie_done`](godot/crossing.gd#L316) | — port's own, *engine*: the movie gone, and what was to follow it | |
-| [`_fade`](godot/crossing.gd#L337) | — port's own, *engine*: warp_to's fades started: the frames to show and what follows | |
-| [`_fading`](godot/crossing.gd#L347) | — port's own, *engine*: a fade's frames at 15 a second, and what follows them | |
-| [`_jump`](godot/crossing.gd#L377) | — port's own, *engine*: the player put down where warp_to's plan says, and its fades back | |
+| [`warp`](godot/crossing.gd#L210) | — port's own, *engine*: warp_to's fades, then its change of place or level, as _cross makes one | |
+| [`leave`](godot/crossing.gd#L235) | — port's own, *engine*: a level's last frames, then the shell | |
+| [`scene_fade`](godot/crossing.gd#L247) | — port's own, *engine*: a scene's fade, then nothing | |
+| [`scene_movie`](godot/crossing.gd#L254) | — port's own, *engine*: the scene's movie, then its fade back | |
+| [`movie_path`](godot/crossing.gd#L266) | `game:0x80060fd4` str_play+0x2b4 | transcribed |
+| [`_movie`](godot/crossing.gd#L281) | — port's own, *engine*: the scene's movie over the held world, then what follows | |
+| [`_movie_tick`](godot/crossing.gd#L308) | — port's own, *engine*: the movie to its end, or skipped: the skip is the port's own, GAME.EXE's str_play reads no button (BACKLOG.md §12) | |
+| [`_movie_done`](godot/crossing.gd#L317) | — port's own, *engine*: the movie gone, and what was to follow it | |
+| [`_fade`](godot/crossing.gd#L338) | — port's own, *engine*: warp_to's fades started: the frames to show and what follows | |
+| [`_fading`](godot/crossing.gd#L348) | — port's own, *engine*: a fade's frames at 15 a second, and what follows them | |
+| [`_jump`](godot/crossing.gd#L378) | — port's own, *engine*: the player put down where warp_to's plan says, and its fades back | |
 
 ### [`godot/cutscene.gd`](godot/cutscene.gd)
 
@@ -2213,15 +2213,15 @@ The whole file is the port's own: **check** — the title's screen and what it h
 | [`_statues`](godot/useitem.gd#L362) | `game:0x8005ce7c` use_item+0x29c | partial |
 | [`_warp`](godot/useitem.gd#L374) | `game:0x8005d500` use_item+0x920 | verified |
 | [`warp_answers`](godot/useitem.gd#L387) | — port's own, *helper*: what warp_to answers, read off it; the warp itself is the caller's | |
-| [`warp_plan`](godot/useitem.gd#L409) | `game:0x8005c864` warp_to | partial |
-| [`_keys`](godot/useitem.gd#L443) | `game:0x8005d188` use_item+0x5a8 | verified |
-| [`_orladin`](godot/useitem.gd#L469) | `game:0x8005d300` use_item+0x720 | verified |
-| [`_silviera`](godot/useitem.gd#L521) | `game:0x8005d244` use_item+0x664 | verified |
-| [`spot_taken`](godot/useitem.gd#L546) | `game:0x8004d644` actor_spot_taken | verified |
-| [`object_signal`](godot/useitem.gd#L571) | `game:0x800463bc` object_signal | verified |
-| [`_take`](godot/useitem.gd#L618) | — port's own, *helper*: KFItems.take_item, which is the game's, and the hook it calls logged | |
-| [`find_object`](godot/useitem.gd#L632) | `game:0x80045c7c` find_object | verified |
-| [`free_slot`](godot/useitem.gd#L665) | `game:0x80046034` find_free_slot | verified |
+| [`warp_plan`](godot/useitem.gd#L412) | `game:0x8005c864` warp_to | verified |
+| [`_keys`](godot/useitem.gd#L446) | `game:0x8005d188` use_item+0x5a8 | verified |
+| [`_orladin`](godot/useitem.gd#L472) | `game:0x8005d300` use_item+0x720 | verified |
+| [`_silviera`](godot/useitem.gd#L524) | `game:0x8005d244` use_item+0x664 | verified |
+| [`spot_taken`](godot/useitem.gd#L549) | `game:0x8004d644` actor_spot_taken | verified |
+| [`object_signal`](godot/useitem.gd#L574) | `game:0x800463bc` object_signal | verified |
+| [`_take`](godot/useitem.gd#L621) | — port's own, *helper*: KFItems.take_item, which is the game's, and the hook it calls logged | |
+| [`find_object`](godot/useitem.gd#L635) | `game:0x80045c7c` find_object | verified |
+| [`free_slot`](godot/useitem.gd#L668) | `game:0x80046034` find_free_slot | verified |
 
 ### [`godot/view.gd`](godot/view.gd)
 
@@ -2811,13 +2811,13 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80045c7c` find_object | [`godot/barrels.gd:92`](godot/barrels.gd#L92) | `func find_object` | verified |
 | `game:0x80045c7c` find_object | [`godot/doors.gd:330`](godot/doors.gd#L330) | `func _interact` | partial |
 | `game:0x80045c7c` find_object | [`godot/loot.gd:1811`](godot/loot.gd#L1811) | `func _interact` | partial |
-| `game:0x80045c7c` find_object | [`godot/useitem.gd:631`](godot/useitem.gd#L631) | `func find_object` | verified |
+| `game:0x80045c7c` find_object | [`godot/useitem.gd:634`](godot/useitem.gd#L634) | `func find_object` | verified |
 | `game:0x80046034` find_free_slot | [`godot/levelin.gd:129`](godot/levelin.gd#L129) | `func free_slot` | verified |
 | `game:0x80046034` find_free_slot | [`godot/loot.gd:1341`](godot/loot.gd#L1341) | `func free_slot` | transcribed |
-| `game:0x80046034` find_free_slot | [`godot/useitem.gd:664`](godot/useitem.gd#L664) | `func free_slot` | verified |
+| `game:0x80046034` find_free_slot | [`godot/useitem.gd:667`](godot/useitem.gd#L667) | `func free_slot` | verified |
 | `game:0x800460bc` spawn_thing | [`godot/loot.gd:1299`](godot/loot.gd#L1299) | `func spawn` | transcribed |
 | `game:0x80046294` spawn_gold | [`godot/loot.gd:1298`](godot/loot.gd#L1298) | `func spawn` | transcribed |
-| `game:0x800463bc` object_signal | [`godot/useitem.gd:570`](godot/useitem.gd#L570) | `func object_signal` | verified |
+| `game:0x800463bc` object_signal | [`godot/useitem.gd:573`](godot/useitem.gd#L573) | `func object_signal` | verified |
 | `game:0x80046608` key_test | [`godot/loot.gd:2783`](godot/loot.gd#L2783) | `func key_test` | transcribed |
 | `game:0x800466e8` key_test_all | [`godot/levelin.gd:100`](godot/levelin.gd#L100) | `func key_test_all` | verified |
 | `game:0x80046760` object_vertex_point | [`godot/traps.gd:354`](godot/traps.gd#L354) | `func point` | verified |
@@ -2914,7 +2914,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004d644` actor_spot_taken | [`godot/actors.gd:954`](godot/actors.gd#L954) | `func _taken` | transcribed |
 | `game:0x8004d644` actor_spot_taken | [`godot/actors.gd:1078`](godot/actors.gd#L1078) | `func talker` | transcribed |
 | `game:0x8004d644` actor_spot_taken | [`godot/player.gd:3775`](godot/player.gd#L3775) | `func _creature_at` | transcribed |
-| `game:0x8004d644` actor_spot_taken | [`godot/useitem.gd:545`](godot/useitem.gd#L545) | `func spot_taken` | verified |
+| `game:0x8004d644` actor_spot_taken | [`godot/useitem.gd:548`](godot/useitem.gd#L548) | `func spot_taken` | verified |
 | `game:0x8004d838` actor_in_range | [`godot/actors.gd:1061`](godot/actors.gd#L1061) | `func in_range_of` | transcribed |
 | `game:0x8004db08` sub_8004db08 | [`godot/ai.gd:82`](godot/ai.gd#L82) | `func clock_loop` | transcribed |
 | `game:0x8004db3c` actor_clock | [`godot/ai.gd:73`](godot/ai.gd#L73) | `func clock` | transcribed |
@@ -3097,16 +3097,16 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8005c6e0` script_interpreter+0x3d8 | [`godot/menu.gd:2773`](godot/menu.gd#L2773) | `func open_inn` | transcribed |
 | `game:0x8005c6f8` script_interpreter+0x3f0 | [`godot/loot.gd:2412`](godot/loot.gd#L2412) | `func _sage_page` | transcribed |
 | `game:0x8005c7e8` pedestal_put_key | [`godot/loot.gd:2811`](godot/loot.gd#L2811) | `func _put_key` | verified |
-| `game:0x8005c864` warp_to | [`godot/useitem.gd:408`](godot/useitem.gd#L408) | `func warp_plan` | partial |
+| `game:0x8005c864` warp_to | [`godot/useitem.gd:411`](godot/useitem.gd#L411) | `func warp_plan` | verified |
 | `game:0x8005cbe0` use_item | [`godot/useitem.gd:112`](godot/useitem.gd#L112) | `func run` | partial |
 | `game:0x8005cc4c` use_item+0x6c | [`godot/useitem.gd:293`](godot/useitem.gd#L293) | `func _figures` | verified |
 | `game:0x8005cd04` use_item+0x124 | [`godot/useitem.gd:294`](godot/useitem.gd#L294) | `func _figures` | verified |
 | `game:0x8005cd90` use_item+0x1b0 | [`godot/useitem.gd:295`](godot/useitem.gd#L295) | `func _figures` | verified |
 | `game:0x8005ce10` use_item+0x230 | [`godot/useitem.gd:296`](godot/useitem.gd#L296) | `func _figures` | verified |
 | `game:0x8005ce7c` use_item+0x29c | [`godot/useitem.gd:361`](godot/useitem.gd#L361) | `func _statues` | partial |
-| `game:0x8005d188` use_item+0x5a8 | [`godot/useitem.gd:442`](godot/useitem.gd#L442) | `func _keys` | verified |
-| `game:0x8005d244` use_item+0x664 | [`godot/useitem.gd:520`](godot/useitem.gd#L520) | `func _silviera` | verified |
-| `game:0x8005d300` use_item+0x720 | [`godot/useitem.gd:468`](godot/useitem.gd#L468) | `func _orladin` | verified |
+| `game:0x8005d188` use_item+0x5a8 | [`godot/useitem.gd:445`](godot/useitem.gd#L445) | `func _keys` | verified |
+| `game:0x8005d244` use_item+0x664 | [`godot/useitem.gd:523`](godot/useitem.gd#L523) | `func _silviera` | verified |
+| `game:0x8005d300` use_item+0x720 | [`godot/useitem.gd:471`](godot/useitem.gd#L471) | `func _orladin` | verified |
 | `game:0x8005d450` use_item+0x870 | [`godot/useitem.gd:344`](godot/useitem.gd#L344) | `func _flask` | verified |
 | `game:0x8005d500` use_item+0x920 | [`godot/useitem.gd:373`](godot/useitem.gd#L373) | `func _warp` | verified |
 | `game:0x8005d584` use_item+0x9a4 | [`godot/useitem.gd:261`](godot/useitem.gd#L261) | `func _truth` | verified |
@@ -3167,7 +3167,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80060c54` records_talker | [`godot/seq.gd:204`](godot/seq.gd#L204) | `func talker` | verified |
 | `game:0x80060cd0` seq_record_of | [`godot/seq.gd:219`](godot/seq.gd#L219) | `func record_of` | verified |
 | `game:0x80060d20` str_play | [`godot/cutscene.gd:49`](godot/cutscene.gd#L49) | `func _ready` | partial |
-| `game:0x80060fd4` str_play+0x2b4 | [`godot/crossing.gd:264`](godot/crossing.gd#L264) | `func movie_path` | transcribed |
+| `game:0x80060fd4` str_play+0x2b4 | [`godot/crossing.gd:265`](godot/crossing.gd#L265) | `func movie_path` | transcribed |
 | `game:0x80061918` cutscene_reset | [`godot/scenes.gd:61`](godot/scenes.gd#L61) | `func reset` | transcribed |
 | `game:0x80061940` cutscene_step | [`godot/scenes.gd:99`](godot/scenes.gd#L99) | `func step` | verified |
 | `game:0x80061a74` cutscene_step+0x134 | [`godot/scenes.gd:185`](godot/scenes.gd#L185) | `func entry10` | verified |
