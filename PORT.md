@@ -45,7 +45,7 @@ and `@port` says which kind of the port's own code a function is:
 
 1609 functions in 75 files: **795 reproduce
 code of the game** and 814 are the port's own
-(203 check, 47 data, 179 engine, 385 helper). 891 markers, 1698 addresses cited in
+(203 check, 47 data, 179 engine, 385 helper). 891 markers, 1697 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -1337,9 +1337,9 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`clear`](godot/map.gd#L42) | `game:0x80014cf8` game_main+0x124 | transcribed |
 | [`level_in`](godot/map.gd#L52) | `game:0x800184e4` level_load+0x18c | transcribed |
 | [`_bit`](godot/map.gd#L67) | — port's own, *helper*: the bit of k in a run of bytes from o, the first the top bit | |
-| [`walk`](godot/map.gd#L77) | `game:0x800310b0` player_controller+0xe4 | partial |
-| [`mark_seen`](godot/map.gd#L93) | `game:0x8001bea8` map_mark_seen | verified |
-| [`leave`](godot/map.gd#L122) | `game:0x80017ed0` object_trigger+0x258 | transcribed |
+| [`walk`](godot/map.gd#L78) | `game:0x800310b0` player_controller+0xe4 | transcribed |
+| [`mark_seen`](godot/map.gd#L99) | `game:0x8001bea8` map_mark_seen | verified |
+| [`leave`](godot/map.gd#L128) | `game:0x80017ed0` object_trigger+0x258 | transcribed |
 
 ### [`godot/menu.gd`](godot/menu.gd)
 
@@ -2398,7 +2398,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80017a74` enter_current_level+0x108 | [`godot/levelin.gd:163`](godot/levelin.gd#L163) | `func entry5` | verified |
 | `game:0x80017aa4` world_shift | [`godot/crossing.gd:146`](godot/crossing.gd#L146) | `func shifted` | transcribed |
 | `game:0x80017c78` object_trigger | [`godot/crossing.gd:129`](godot/crossing.gd#L129) | `func fire` | partial |
-| `game:0x80017ed0` object_trigger+0x258 | [`godot/map.gd:121`](godot/map.gd#L121) | `func leave` | transcribed |
+| `game:0x80017ed0` object_trigger+0x258 | [`godot/map.gd:127`](godot/map.gd#L127) | `func leave` | transcribed |
 | `game:0x80018400` level_load+0xa8 | [`godot/objtable.gd:93`](godot/objtable.gd#L93) | `func cleared` | verified |
 | `game:0x800184e4` level_load+0x18c | [`godot/map.gd:51`](godot/map.gd#L51) | `func level_in` | transcribed |
 | `game:0x800188d4` level_load+0x57c | [`godot/levelin.gd:164`](godot/levelin.gd#L164) | `func entry5` | verified |
@@ -2440,7 +2440,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8001bb7c` sub_8001babc+0xc0 | [`godot/menu.gd:3768`](godot/menu.gd#L3768) | `func map_view` | verified |
 | `game:0x8001bd00` sub_8001babc+0x244 | [`godot/menu.gd:3793`](godot/menu.gd#L3793) | `func view_press` | verified |
 | `game:0x8001bd48` ui_draw_map | [`godot/menu.gd:3722`](godot/menu.gd#L3722) | `func ui_draw_map` | verified |
-| `game:0x8001bea8` map_mark_seen | [`godot/map.gd:92`](godot/map.gd#L92) | `func mark_seen` | verified |
+| `game:0x8001bea8` map_mark_seen | [`godot/map.gd:98`](godot/map.gd#L98) | `func mark_seen` | verified |
 | `game:0x8001c030` sub_8001c030 | [`godot/menu.gd:3439`](godot/menu.gd#L3439) | `func _open_key` | transcribed |
 | `game:0x8001c180` sub_8001c030+0x150 | [`godot/menu.gd:3878`](godot/menu.gd#L3878) | `func key_view` | verified |
 | `game:0x8001c320` sub_8001c030+0x2f0 | [`godot/menu.gd:3906`](godot/menu.gd#L3906) | `func key_press` | verified |
@@ -2667,7 +2667,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80030d68` regen_mp | [`godot/player.gd:1322`](godot/player.gd#L1322) | `func worn_tick` | verified |
 | `game:0x80030e14` sub_80030e14 | [`godot/player.gd:3320`](godot/player.gd#L3320) | `func status_tick` | verified |
 | `game:0x80030fcc` player_controller | [`godot/player.gd:1215`](godot/player.gd#L1215) | `func _tick` | transcribed |
-| `game:0x800310b0` player_controller+0xe4 | [`godot/map.gd:76`](godot/map.gd#L76) | `func walk` | partial |
+| `game:0x800310b0` player_controller+0xe4 | [`godot/map.gd:77`](godot/map.gd#L77) | `func walk` | transcribed |
 | `game:0x80031120` player_controller+0x154 | [`godot/pad.gd:192`](godot/pad.gd#L192) | `func poll` | transcribed |
 | `game:0x80031128` player_controller+0x15c | [`godot/player.gd:3947`](godot/player.gd#L3947) | `func _pause_test` | transcribed |
 | `game:0x800311b4` player_controller+0x1e8 | [`godot/player.gd:2632`](godot/player.gd#L2632) | `func frame_caps` | verified |

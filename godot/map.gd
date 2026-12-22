@@ -71,10 +71,16 @@ static func _bit(b: PackedByteArray, o: int, k: int) -> bool:
 # player_controller's first stretch: the cell the player stands in (its x
 # cell a row, its z cell a bit) marked walked. The game marks it while no
 # level change is going on, or one is (level_change_busy 1) and its phase
-# (0x8018fad6) is past 0..3 and 0xf0; the port's play has no such phase,
-# and marks it every frame.
-# @orig game:0x800310b0 player_controller+0xe4  status:partial -- the cell's bit; level_change_busy and 0x8018fad6, which the port keeps no field for, taken as play's
+# (0x8018fad6) is past 0..3 and 0xf0; the port keeps both in KFGame
+# (level_change_busy, level_change_phase; 0 at rest, so play marks every
+# frame).
+# @orig game:0x800310b0 player_controller+0xe4  status:transcribed -- whole: the cell's bit behind the busy/phase gate (KFGame.level_change_busy and level_change_phase; 0 at rest, a change synchronous in the port)
 static func walk(px: int, pz: int) -> void:
+	if KFGame.level_change_busy != 0:
+		var busy := int(KFGame.level_change_busy)
+		var ph := int(KFGame.level_change_phase)
+		if busy != 1 or ph == 0 or ph == busy or ph == 2 or ph == 3 or ph == 0xF0:
+			return
 	if walked.size() != 80 * 10:
 		walked.resize(80 * 10)
 	var cx := px >> 11
