@@ -2321,6 +2321,8 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 			pl._plane_depth()
 		"player_restore":
 			pl._restore()
+		"clear_movement_state":
+			pl.clear_movement()
 		"equip_armour", "equip_weapon", "new_character":
 			if not pl.equip.load_tables():
 				return false

@@ -4435,7 +4435,11 @@ scene's walk among them, and the menu by `menu.gd` without `map_mark_seen`.
 Against the game's own run over every snapshot with its callees stood in
 for (`tools/against.py sub_800305d8`), 420 of 420 cases, the calls in
 order and `game_exit`; the wait for the load, which the port's whole level
-never has, is one call there.
+never has, is one call there. `clear_movement_state` is whole too
+(`player.gd clear_movement`, 420 of 420 against the game's own,
+`tools/against.py`): the speed magnitude `0x801b264a` zeroed beside the four
+rates, and `buttons_now` masked down to the attack, action, use and map slots
+(`0x80081870`, `74`, `76`, `80`).
 
 **The PAUSE screen: `sub_8001a634`.** Earlier in the same frame, whatever
 the state, `player_controller` reads the pad (`0x80031120`) and tests two

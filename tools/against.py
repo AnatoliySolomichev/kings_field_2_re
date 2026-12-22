@@ -507,6 +507,18 @@ def make_new_character(rng, cpu):
     return []
 
 
+def make_clear_movement(rng, cpu):
+    """clear_movement_state over a snapshot: the five speeds and their
+    magnitude, the turn and pitch rates strewn; the attack, action, use and
+    map slots and this frame's button word too."""
+    for a in (0x801B2646, 0x801B2648, 0x801B264A, 0x801B264C, 0x801B264E):
+        put(cpu, a, 2, rng.choice((0, rng.randrange(1, 0x400), rng.randrange(0x10000))))
+    for a in (0x80081870, 0x80081874, 0x80081876, 0x80081880):
+        put(cpu, a, 2, rng.choice((0, 0x10, 0x20, 0x40, 0x80, rng.randrange(0x10000))))
+    put(cpu, 0x801B265C, 2, rng.choice((0, 0xFFFF, rng.randrange(0x10000))))
+    return []
+
+
 def make_reset_story(rng, cpu):
     """What reset_story_flags writes, strewn first so that a write of what
     was there is seen: the flags, level_state and its index, the pack."""
@@ -1933,6 +1945,8 @@ SPECS = {s.name: s for s in (
          {SOUND_PLAY_2D: ("sound_play_2d", 2)}, allow=PADS, context=PLAYER_BLOCK),
     Spec("player_restore", 0x8002B3A8, "player.gd", "_restore", make_restore,
          allow={**PADS, **RESTORE_ALLOW}, context=PLAYER_BLOCK),
+    Spec("clear_movement_state", 0x8002B6F0, "player.gd", "clear_movement",
+         make_clear_movement, context=PLAYER_BLOCK),
     Spec("equip_armour", 0x8002BB84, "player.gd", "equip_armour", make_equip_armour,
          allow=EQUIP_ALLOW, context=PLAYER_BLOCK),
     Spec("equip_weapon", 0x8002BDC0, "player.gd", "equip_weapon", make_equip_weapon,

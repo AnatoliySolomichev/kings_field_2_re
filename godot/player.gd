@@ -159,12 +159,20 @@ var step := Vector3i.ZERO          # 0x801b2600: the last step player_horizontal
 # upper; new_character and the crystal's revive put 5 (0x8002b614,
 # 0x80031dcc). use_item's truth glass asks it.
 var layer := 5
-# 0x801b2648 and 0x801b2646: the two ground speeds the ramp drives
+# 0x801b2648 and 0x801b2646: the two ground speeds the ramp drives;
+# 0x801b264a, the magnitude of the step they come to
 var fwd_speed := 0
 var stf_speed := 0
+var speed_mag := 0
 # 0x801b264c, the turn rate the ramp drives, and 0x801b2612, the facing itself
 var turn_rate := 0
 var facing := 0
+# 0x801b265c, the button word player_controller reads: KFPad.now (pad.gd)
+var buttons_now: int:
+	get:
+		return KFPad.now
+	set(value):
+		KFPad.now = value
 # 0x801b2652 and 0x801b2650: the bob's phase and the lift it produces
 var bob_phase := 0
 var bob := 0
@@ -303,6 +311,9 @@ const MEM := [
 	[0x801B2570, 2, false, "light", 0], [0x801B2572, 2, false, "light", 1],
 	[0x801B2576, 2, false, "mp_hold", -1], [0x801B2578, 2, false, "bonus", 2],
 	[0x801B2652, 2, false, "bob_phase", -1], [0x801B2628, 2, true, "dip", -1],
+	[0x801B2646, 2, true, "stf_speed", -1], [0x801B2648, 2, true, "fwd_speed", -1],
+	[0x801B264A, 2, false, "speed_mag", -1], [0x801B264C, 2, true, "turn_rate", -1],
+	[0x801B264E, 2, true, "pitch_rate", -1], [0x801B265C, 2, false, "buttons_now", -1],
 	[0x801B2620, 2, true, "scene_tilt", 0], [0x801B2622, 2, true, "scene_tilt", 1],
 	[0x801B2624, 2, true, "scene_tilt", 2], [0x801B24F8, 2, false, "damage_k", -1],
 	[0x801B25E9, 1, false, "pending", -1], [0x801B24F5, 1, false, "caps", "run"],
@@ -369,6 +380,8 @@ const MEM_WORKED := [[0x801B260A, 2, true],
 	[STORY_FLAGS + 39, 1, false], [STORY_FLAGS + 45, 1, false],
 	[STORY_FLAGS + 0x61, 1, false], [LEVEL_BLOCK, 1, false],
 	[CASTING_SPELL, 4, false], [0x801B2588, 4, false], [0x801B2522, 2, false],
+	[0x80081870, 2, false], [0x80081874, 2, false], [0x80081876, 2, false],
+	[0x80081880, 2, false],
 	[SPELL_TABLE + 24 * 0x00, 1, false], [SPELL_TABLE + 24 * 0x01, 1, false], [SPELL_TABLE + 24 * 0x02, 1, false],
 	[SPELL_TABLE + 24 * 0x03, 1, false], [SPELL_TABLE + 24 * 0x04, 1, false], [SPELL_TABLE + 24 * 0x05, 1, false],
 	[SPELL_TABLE + 24 * 0x06, 1, false], [SPELL_TABLE + 24 * 0x07, 1, false], [SPELL_TABLE + 24 * 0x08, 1, false],
@@ -438,6 +451,15 @@ func mem_set(addr: int, v: int) -> void:
 		KFGame.minutes = v
 	elif addr == 0x801B2522:
 		KFCard.kept["b2522"] = PackedByteArray([v & 0xFF, (v >> 8) & 0xFF])
+	elif addr in [0x80081870, 0x80081874, 0x80081876, 0x80081880]:
+		if KFPad.binding.is_empty():
+			KFPad.apply()
+		KFPad.binding[_BIND_SLOT[addr]] = v
+
+
+# The four control slots clear_movement_state reads, as KFPad.binding has them.
+const _BIND_SLOT := {0x80081870: KFPad.ATTACK, 0x80081874: KFPad.ACTION,
+	0x80081876: KFPad.USE, 0x80081880: KFPad.MAP}
 
 
 # @port check -- the fields MEM_WORKED names, as the game's bytes would hold them
@@ -468,6 +490,10 @@ func mem_get(addr: int) -> int:
 	if addr == 0x801B2522:
 		var b := KFCard.kept_bytes("b2522", 2)
 		return int(b[0]) | int(b[1]) << 8
+	if addr in _BIND_SLOT:
+		if KFPad.binding.is_empty():
+			KFPad.apply()
+		return int(KFPad.binding[_BIND_SLOT[addr]])
 	return 0
 var fade := 0
 var inventory := KFItems.new()
@@ -2337,7 +2363,8 @@ func _walk() -> int:
 	# takes a steep ramp's push, so standing on one slides you down it.
 	_horizontal((facing + 0x400) & 0xFFF, fd)
 	_horizontal(facing & 0xFFF, sd)
-	return coll.isqrt(fd * fd + sd * sd)
+	speed_mag = coll.isqrt(fd * fd + sd * sd)
+	return speed_mag
 
 
 # @port helper -- player_vertical whole: the height (_move), its bob, and plane_depth_check last (0x8002f2f4) on the planes the query left
@@ -3767,15 +3794,21 @@ func place_on_terrain() -> void:
 	_to_godot()
 
 
-# clear_movement_state (0x8002b6f0): the speeds, the turn rate and the pitch
-# rate zeroed. Its other half, buttons_now masked down to the attack, action,
-# use and map buttons, the port's pad does not need.
-# @orig game:0x8002b6f0 clear_movement_state  status:partial -- the five speeds; not the button mask
+# clear_movement_state (0x8002b6f0): the five halfwords at 0x801b2646..4e
+# zeroed -- the two speeds, their magnitude, the turn rate and the pitch rate
+# -- and buttons_now masked down to the attack, action, use and map slots
+# (0x80081870, 74, 76 and 80).
+# @orig game:0x8002b6f0 clear_movement_state  status:verified -- tools/against.py, 420 of 420 cases of the game's own: the five speeds zeroed and buttons_now masked
 func clear_movement() -> void:
+	if KFPad.binding.is_empty():
+		KFPad.apply()
 	fwd_speed = 0
 	stf_speed = 0
+	speed_mag = 0
 	turn_rate = 0
 	pitch_rate = 0
+	buttons_now &= (int(KFPad.binding[KFPad.ATTACK]) | int(KFPad.binding[KFPad.ACTION])
+		| int(KFPad.binding[KFPad.USE]) | int(KFPad.binding[KFPad.MAP]))
 
 
 # player_controller after its PadRead, whatever the state (0x80031128): the

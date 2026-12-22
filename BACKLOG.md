@@ -789,10 +789,8 @@ Eating heals. Left, roughly in order:
   "USE and the menu's button": 420 of 420 against the game's own, the
   calls in order) -- USE and the menu read in the player's frame for the
   states whose arm calls it, `map_mark_seen` before the menu, and
-  `pause_menu`'s answer taken as one; left of it: `clear_movement_state`'s
-  button mask (`buttons` cut down to the attack, action, use and map slots,
-  which the port's per-rendered-frame edges do not need), and the order of
-  the frame around the menu -- the game runs the rest of
+  `pause_menu`'s answer taken as one; left of it: the order of the frame
+  around the menu -- the game runs the rest of
   `player_controller`'s frame (the view, `held_item_tick`, the poison, the
   timers, what is worn) after the menu closes, the port on the frame it
   opens -- and so for the PAUSE screen (`sub_8001a634`, START held), in
