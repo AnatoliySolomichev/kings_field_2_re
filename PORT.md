@@ -672,9 +672,9 @@ and to the markers -- a routine is the logic's or the engine's.
 |  | `game:0x8003c1b8` draw_terrain+0x1e8 | transcribed |
 | [`follow`](godot/doors.gd#L782) | — port's own, *check*: the game's door laid over the port's, for the comparison | |
 | [`_stamp`](godot/doors.gd#L829) | `game:0x800445b8` stamp_rect | transcribed |
-| [`stamp_rect`](godot/doors.gd#L887) | `game:0x800445b8` stamp_rect | partial |
-| [`_facing`](godot/doors.gd#L933) | `game:0x80016a2c` facing_test | transcribed |
-| [`_in_range`](godot/doors.gd#L941) | — port's own, *helper*: in_range through KFCollision | |
+| [`stamp_rect`](godot/doors.gd#L890) | `game:0x800445b8` stamp_rect | verified |
+| [`_facing`](godot/doors.gd#L967) | `game:0x80016a2c` facing_test | transcribed |
+| [`_in_range`](godot/doors.gd#L975) | — port's own, *helper*: in_range through KFCollision | |
 
 ### [`godot/effects.gd`](godot/effects.gd)
 
@@ -2372,7 +2372,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800168f0` vec2_scale11 | [`godot/objects.gd:342`](godot/objects.gd#L342) | `func scale11` | verified |
 | `game:0x80016928` vec_scale | [`godot/ai.gd:1576`](godot/ai.gd#L1576) | `func vec_scale` | transcribed |
 | `game:0x80016a2c` facing_test | [`godot/ai.gd:59`](godot/ai.gd#L59) | `func facing_test` | verified |
-| `game:0x80016a2c` facing_test | [`godot/doors.gd:932`](godot/doors.gd#L932) | `func _facing` | transcribed |
+| `game:0x80016a2c` facing_test | [`godot/doors.gd:966`](godot/doors.gd#L966) | `func _facing` | transcribed |
 | `game:0x80016a2c` facing_test | [`godot/loot.gd:3376`](godot/loot.gd#L3376) | `func _facing` | transcribed |
 | `game:0x80016a78` sub_80016a78 | [`godot/ai.gd:349`](godot/ai.gd#L349) | `func _gt` | transcribed |
 | `game:0x80016ab8` vec_angle | [`godot/collision.gd:227`](godot/collision.gd#L227) | `func vec_angle` | verified |
@@ -2800,7 +2800,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800443c8` stamp_table | [`godot/doors.gd:721`](godot/doors.gd#L721) | `func _stamp_table` | transcribed |
 | `game:0x800443c8` stamp_table | [`godot/objplace.gd:180`](godot/objplace.gd#L180) | `func stamp_table` | verified |
 | `game:0x800445b8` stamp_rect | [`godot/doors.gd:828`](godot/doors.gd#L828) | `func _stamp` | transcribed |
-| `game:0x800445b8` stamp_rect | [`godot/doors.gd:886`](godot/doors.gd#L886) | `func stamp_rect` | partial |
+| `game:0x800445b8` stamp_rect | [`godot/doors.gd:889`](godot/doors.gd#L889) | `func stamp_rect` | verified |
 | `game:0x800445b8` stamp_rect | [`godot/objplace.gd:121`](godot/objplace.gd#L121) | `func stamp_rect` | verified |
 | `game:0x8004482c` object_sound | [`godot/sound.gd:139`](godot/sound.gd#L139) | `func object_sound` | verified |
 | `game:0x8004485c` sub_8004485c | [`godot/objtable.gd:74`](godot/objtable.gd#L74) | `func objects_clear` | transcribed |

@@ -734,8 +734,10 @@ Eating heals. Left, roughly in order:
   `smith_choose`, is in since 2026-11-29: FORMATS.md "The smith"),
   level 0's play clock (not kept by the port), objects switched by `+0` or
   their scale (level 17's 63, drawn in the
-  level's one mesh), the tile a `stamp_rect` copies, and object_give's frames
-  inside the conversation's call (the port flies the thing after it). The
+  level's one mesh), and object_give's frames inside the conversation's call
+  (the port flies the thing after it). (`stamp_rect`'s tile and +9 bits are
+  in since 2026-12-22: `doors.gd stamp_rect` copies every mask over
+  `KFGrid.bytes` and keeps the collision copies in step.) The
   levels' entry 5, which `level_load` runs as each level comes in, is in
   (FORMATS.md, "What a level does as it comes in", 1120 of 1120 runs and 21
   of 21 snapshots' categories), but for the looks' routines of levels 4, 6

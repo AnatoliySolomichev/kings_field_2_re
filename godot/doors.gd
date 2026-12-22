@@ -881,9 +881,12 @@ func _stamp(d: Dictionary, shift: int) -> void:
 # stamp_rect (0x800445b8) as a level's own code asks it, any mask: a w x h
 # block of layer-1 cells from (sx, sz) to (dx, dz), turned by (-(angle >> 10))
 # & 3 quarter turns, the fields the mask picks of those the port's cells keep
-# -- 2 the height, 4 the rotation (added to by the turn), 8 the shape, 0x20
-# the fence; nothing unless b0 & 2, or when sx, dx or w is 0xff.
-# @orig game:0x800445b8 stamp_rect  status:partial -- the height, the rotation, the shape and the fence; not the tile (mask 1) nor +9's bits 0x3f and 0x80 (0x10, 0x40), which the port's cells do not keep, so the level's look is not redrawn
+# -- 2 the height, 4 the rotation (added to by the turn), 8 the shape, 0x10
+# +0x9's lighting class (low six bits), 0x20 its fence, 0x40 its top bit;
+# nothing unless b0 & 2, or when sx, dx or w is 0xff. The level grid
+# (KFGrid, the game's level_grid) takes every field; the collision cells and
+# its upper tile, lighting and fence copies are brought into step with it.
+# @orig game:0x800445b8 stamp_rect  status:verified -- the whole mask over KFGrid's bytes as objplace.gd stamp_rect holds it to the game's own (classes 0x00, 0x01, 0x02, 0x1b, 0x57, 0x5a), the collision copies kept in step; tools/doors.py's runtime stamps are mask 0x2d
 func stamp_rect(b0: int, sx: int, sz: int, dx: int, dz: int, w: int, h: int, ang: int,
 		mask: int) -> void:
 	if sx == 0xFF or dx == 0xFF or w == 0xFF or not (b0 & 2):
@@ -906,26 +909,57 @@ func stamp_rect(b0: int, sx: int, sz: int, dx: int, dz: int, w: int, h: int, ang
 		dx += h - 1
 	var cells: PackedInt32Array = player.coll.cells
 	var fence: PackedByteArray = player.coll.fence
+	var upper: PackedByteArray = player.coll.upper
+	var light: PackedByteArray = player.coll.light
+	var grid := KFGrid.bytes
+	var has_grid := grid.size() == KFGrid.SIZE
 	var src := sz * 80 + sx
 	var dst := dz * 80 + dx
 	for _r in h:
 		var s := src
 		var o := dst
 		for _c in w:
+			var si := s * KFGrid.CELL + 5
+			var di := o * KFGrid.CELL + 5
+			if has_grid:
+				if mask & 1:
+					grid[di] = grid[si]
+				if mask & 2:
+					grid[di + 1] = grid[si + 1]
+				if mask & 4:
+					grid[di + 2] = (int(grid[di + 2]) & 0xFC) | (((int(grid[si + 2]) & 3) + rot) & 3)
+				if mask & 8:
+					grid[di + 3] = grid[si + 3]
+				if mask & 0x10:
+					grid[di + 4] = (int(grid[di + 4]) & 0xC0) | (int(grid[si + 4]) & 0x3F)
+				if mask & 0x20:
+					grid[di + 4] = (int(grid[di + 4]) & 0xBF) | (int(grid[si + 4]) & 0x40)
+				if mask & 0x40:
+					grid[di + 4] = (int(grid[di + 4]) & 0x7F) | (int(grid[si + 4]) & 0x80)
 			if mask & 2:
-				cells[o * 6 + 5] = cells[s * 6 + 5]
+				cells[o * 6 + 5] = (int(grid[di + 1]) if has_grid else cells[s * 6 + 5])
 			if mask & 4:
-				cells[o * 6 + 4] = (cells[s * 6 + 4] + rot) & 3
+				cells[o * 6 + 4] = (((int(grid[di + 2]) & 3) if has_grid else (cells[s * 6 + 4] + rot) & 3))
 			if mask & 8:
-				cells[o * 6 + 3] = cells[s * 6 + 3]
+				cells[o * 6 + 3] = (int(grid[di + 3]) if has_grid else cells[s * 6 + 3])
+			if mask & 1 and not upper.is_empty() and has_grid:
+				upper[o] = grid[di]
+			if (mask & 0x10) and has_grid and light.size() >= 2 * 80 * 80:
+				light[o * 2 + 1] = int(grid[di + 4]) & 0x3F
 			if mask & 0x20 and not fence.is_empty():
-				fence[o] = (fence[o] & 1) | (fence[s] & 2)
+				if has_grid:
+					fence[o] = (int(fence[o]) & 1) | (2 if grid[di + 4] & 0x40 else 0)
+				else:
+					fence[o] = (int(fence[o]) & 1) | (int(fence[s]) & 2)
 			s += 1
 			o += step
 		src += 80
 		dst += row
 	player.coll.cells = cells
 	player.coll.fence = fence
+	player.coll.upper = upper
+	player.coll.light = light
+	KFGrid.bytes = grid
 
 
 # facing_test (0x80016a2c): is `b` within `tol` of `a`, either way round.
