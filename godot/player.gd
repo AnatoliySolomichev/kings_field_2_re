@@ -586,7 +586,7 @@ var turn_cap := TURN_MAX_STILL
 var creatures: Array = []
 
 
-# @orig game:0x80031d60 checks_item_107  status:partial -- the crystal's spot, where a death with item 107 puts the player; loading the collision and the tables is the port's
+# @orig game:0x80031d60 checks_item_107  status:transcribed -- both branches: with item 107 the crystal's spot (0x2d5 facing, the place at 0x1c800, -0x3a80, 0xc000, pitch and roll 0, layer 5, map_mark_seen, level_state_write, player_restore and recalc in _dying and _ready), without it the new game and its level 0; loading the collision and the tables is _ready's
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	have_coll = coll.load_from("res://coll%02d.json" % _level())
@@ -3293,7 +3293,7 @@ static var arrive = null
 # player_pos and level_load's to spawn_anywhere (tools/crossing.py
 # player_writes), so the timers, the curse, the dark and the light, the
 # bonuses, the pending cast, the swing and the rest go on as they were.
-const CARRIED := ["facing", "pitch", "pitch_rate", "vstate", "vvel", "step", "layer",
+const CARRIED := ["facing", "pitch", "pitch_rate", "roll", "vstate", "vvel", "step", "layer",
 	"fwd_speed", "stf_speed", "turn_rate", "bob_phase", "bob", "hp", "hp_max", "mp",
 	"weapon_meter", "magic_meter", "pstate", "push", "tilt", "tilt_vel", "crouch", "dip",
 	"flash", "flash_colour", "offense", "defence", "stat", "working", "worn", "spell_a",
