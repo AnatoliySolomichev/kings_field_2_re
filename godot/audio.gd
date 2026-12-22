@@ -51,8 +51,11 @@ var spell_sound := PackedByteArray()  # spell_table +2
 var type_tone := {}                   # level -> its 332 type rows' +0xf
 var loaded := {}                      # slot -> the pair in it
 var pairs := {}                       # pairs.json: pair -> its samples
-var listener := [0, 0, 0]             # audio_listener_set's 0x801b0a10
-var yaw := 0                          # and 0x801b0a24
+var listener := [0, 0, 0]             # audio_listener_set's 0x801b0a10..18 (x, y, z)
+var listener_extra := 0               # 0x801b0a1c, camera_pose's unwritten fourth word
+var listener_layer := 0               # 0x801b0a20, select_cell_layer's offset (0 or 5)
+var listener_angles := [0, 0, 0, 0]   # 0x801b0a22..29: pitch, yaw, roll, and the byte pair after
+var yaw := 0                          # 0x801b0a24, the yaw sound_play_3d reads
 var chunk_of := {}                    # slot -> the chunk its bank is in (sound_banks +0)
 var chunk_status := []                # the chunks' +4: 0 free, 1 wanted, 2 let go, 3 on its way
 var calls := []                       # the reads and closes the pools asked, while dry
@@ -325,11 +328,19 @@ func run(w: Dictionary) -> void:
 					_later.append([wait, c])
 
 
-# The listener, as audio_listener_set copies it from camera_pose every frame.
-# @orig game:0x800156bc audio_listener_set  status:partial -- the eye and the yaw sound_play_3d reads; not its layer or the other angles
-func listen(eye: Array, view_yaw: int) -> void:
-	listener = eye.duplicate()
-	yaw = view_yaw
+# The listener, as audio_listener_set copies it from camera_pose every frame:
+# the eye's four words, the cell layer select_cell_layer finds (0 or 5), and
+# the pose's four halfwords (pitch, yaw, roll and the pair after). Only the
+# eye and the yaw are read by sound_play_3d; the rest is kept as the game
+# keeps it. player.gd computes the layer through KFCollision._layer.
+# @orig game:0x800156bc audio_listener_set  status:transcribed -- the eye, the cell layer and the angles; sound_play_3d reads the eye and yaw, the rest as the game keeps it
+func listen(eye: Array, angles: Array, layer: int) -> void:
+	listener = [int(eye[0]), int(eye[1]), int(eye[2])]
+	listener_extra = int(eye[3]) if eye.size() > 3 else 0
+	listener_layer = layer & 0xFFFF
+	listener_angles = [int(angles[0]) & 0xFFF, int(angles[1]) & 0xFFF,
+		int(angles[2]) & 0xFFF, int(angles[3]) & 0xFFFF if angles.size() > 3 else 0]
+	yaw = int(angles[1]) & 0xFFF
 
 
 # The menus' noises (ui_sound), as the game's 73 calls make them.

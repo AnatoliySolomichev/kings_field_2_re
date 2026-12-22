@@ -3593,8 +3593,14 @@ func _knock_end() -> void:
 # @orig game:0x8002b330 camera_pose  status:partial -- the eye's bob and crouch, and the three angles with the tilts, as the view takes them
 func _view() -> void:
 	var eye := KFGame.camera_pose(gx, gy, gz, bob, crouch)    # and game_main's audio_listener_set after it
-	KFAudio.get_audio().listen([eye.x, eye.y, eye.z],
-		(facing + int(tilt[1]) + int(scene_tilt[1])) & 0xFFF)
+	var va: Array = view_angles()
+	var cx: int = eye.x >> 11
+	var cz: int = eye.z >> 11
+	var layer := 0
+	if cx >= 0 and cx < KFCollision.W and cz >= 0 and cz < KFCollision.W:
+		layer = 5 if coll._layer((cz * KFCollision.W + cx) * 6, eye.y) == 3 else 0
+	KFAudio.get_audio().listen([eye.x, eye.y, eye.z, 0],
+		[int(va[0]) & 0xFFF, int(va[1]) & 0xFFF, int(va[2]) & 0xFFF, 0], layer)
 	var cam := get_node_or_null("Camera")
 	if cam == null:
 		return

@@ -8075,7 +8075,10 @@ nothing hands one.
 
 **`sound_play_3d(sound, position, -, far, fade, note)`** (`0x80015410`),
 against the listener `audio_listener_set` copies from `camera_pose` every
-frame (`0x801b0a10` the eye, the view's yaw at `0x801b0a24`):
+frame (`0x801b0a10` the eye, the view's yaw at `0x801b0a24`). In the port
+`audio.gd listen` keeps the eye's three words, `select_cell_layer`'s layer
+(0 or 5, through `KFCollision._layer`) and the four pose halfwords; only the
+eye and yaw are read by `sound_play_3d`:
 
 ```
 d = isqrt(dx^2 + dy^2 + dz^2) << 3, each of dx dy dz (position - eye) >> 3
