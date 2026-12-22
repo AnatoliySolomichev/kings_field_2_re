@@ -2223,11 +2223,13 @@ static func pause_music(on: int, playing: int, cue: int, back: bool) -> Array:
 	return [["sub_80067acc" if back else "cue_sound", cue]]
 
 
-# pause_music over the port's state: it plays no music, so 0x801b0a04 is
-# never 1 and nothing is cued; a call it said would only be noted.
-# @port engine -- pause_music's calls, which the port, having no music, has nothing to act on
+# pause_music over the port's state: the music on is OPTION 1's music byte
+# (0x801b25dc, KFGame.sound[1]), playing and the cue KFAudio's level_bank
+# keeps; a call it says is noted, the port having no music to play.
+# @port engine -- pause_music's calls; the cues said, not acted on
 func _pause_music(back: bool) -> void:
-	for c in pause_music(0, 0, 0, back):
+	var au := KFAudio.get_audio()
+	for c in pause_music(int(KFGame.sound[1]), au.music_playing, int(au.music_cue), back):
 		KFInfo.note("menu: the music: %s" % str(c))
 
 

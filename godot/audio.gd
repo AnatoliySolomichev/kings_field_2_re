@@ -55,6 +55,8 @@ var listener := [0, 0, 0]             # audio_listener_set's 0x801b0a10..18 (x, 
 var listener_extra := 0               # 0x801b0a1c, camera_pose's unwritten fourth word
 var listener_layer := 0               # 0x801b0a20, select_cell_layer's offset (0 or 5)
 var listener_angles := [0, 0, 0, 0]   # 0x801b0a22..29: pitch, yaw, roll, and the byte pair after
+var music_playing := 0                # 0x801b0a04, level_bank's byte 4 makes it 1
+var music_cue := 0xFF                 # 0x801b0a08, what it plays (0xff none)
 var yaw := 0                          # 0x801b0a24, the yaw sound_play_3d reads
 var chunk_of := {}                    # slot -> the chunk its bank is in (sound_banks +0)
 var chunk_status := []                # the chunks' +4: 0 free, 1 wanted, 2 let go, 3 on its way
@@ -117,14 +119,16 @@ func _init() -> void:
 # keeps the bank there, pair byte 3 + 1 -- the game reads it again even when
 # it is the one already there, which comes to the same bank under the same
 # vab id; the port keeps it.
-# @orig game:0x80018b38 level_load+0x7e0  status:partial -- the level block's byte 3 into slot 1 (vab_load(2, n + 1, 1)); not the music's fade and the sequence before it, nor byte 4
+# @orig game:0x80018b38 level_load+0x7e0  status:transcribed -- the level block's byte 3 into slot 1 (vab_load(2, n + 1, 1)), even when the music follows; byte 4 kept as the music's cue and whether it plays (KFGame.sound[1] makes pause_music ask for it), its XA sequence, the fade and the sequence before them not here
 func level_bank(block: Array) -> void:
-	if block.size() < 5 or int(block[3]) == 0xFF:
+	if block.size() < 5:
 		return
-	var pair := int(block[3]) + 1
-	if int(loaded.get(1, -1)) == pair:
-		return
-	load_pair(1, pair)
+	if int(block[3]) != 0xFF:
+		var pair := int(block[3]) + 1
+		if int(loaded.get(1, -1)) != pair:
+			load_pair(1, pair)
+	music_cue = int(block[4]) & 0xFF
+	music_playing = 1 if music_cue != 0xFF else 0
 
 
 # Pair `pair` into `slot`: what the slot held closed, the header opened at
