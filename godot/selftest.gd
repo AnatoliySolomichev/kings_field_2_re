@@ -2018,6 +2018,14 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				outmem[op + 2 * i] = v & 0xFF
 				outmem[op + 2 * i + 1] = (v >> 8) & 0xFF
 			return int(res[1])
+		"render_flags_reset":
+			KFGame.render_flags_reset()
+			var rf_addrs := [0x801AEAFA, 0x801AEAFA + 4, 0x801AEAFA + 5]
+			for k in range(0x801AEB00, 0x801AEB0E):
+				rf_addrs.append(k)
+			for addr in rf_addrs:
+				outmem[int(addr)] = int(KFGame.render_flags[int(addr) - 0x801AEAFA])
+			return 0
 		"vblank_tick":
 			var keep_vb := [KFGame.frame_vblanks, KFGame.blank_counter, KFGame.minutes]
 			KFGame.frame_vblanks = _value(inp, 0x801C12EC, 4, false, 0)

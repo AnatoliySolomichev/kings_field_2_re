@@ -1214,7 +1214,7 @@ func _tick(dir: Vector3) -> void:
 	# @orig game:0x80014f24 game_main+0x350  status:verified -- the frame's first call, light_table_reset (lighttable.gd), over the port's tile_look
 	if not KFLightTable.source.is_empty():
 		coll.look = KFLightTable.reset(coll.look)
-	_render_flags()
+	KFGame.render_flags_reset()
 	var lt := get_node_or_null("../Loot")
 	if lt and lt.has_method("scene_objects"):
 		lt.scene_objects()

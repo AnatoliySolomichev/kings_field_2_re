@@ -108,6 +108,12 @@ static var block: Array = []
 # render_flags_reset puts the mode back to 0xff every frame of the game's, so
 # whoever fades says so every frame (player.gd's tick, crossing.gd's fades).
 static var screen := [0xFF, 0, 0, 0]
+# render_flags_reset's flags at 0x801aeafa..0x801aeb0c, byte for byte: the
+# fade's mode at 0 (kept in step with screen[0]), the fade's colour bytes 1..3
+# (left alone by the reset), and the other ten flags from 4 to 19 --
+# 0x801aeafe 0, 0x801aeaff 1, 0x801aeb00..05 0, 0x801aeb06 0,
+# 0x801aeb07 1, 0x801aeb08..0d 0
+static var render_flags := PackedByteArray([0xFF, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0])
 # F3, the port's own test switch (player.gd), not the game's: a hit does
 # nothing to the player but a flash -- no HP, no poison, paralysis, curse,
 # darkness, slowing or MP taken, no push and no stun, and a fall the same;
@@ -161,6 +167,24 @@ static func vblank_tick(count: int) -> void:
 # @orig game:0x8003d624 screen_fade  status:verified -- through screen_fade_draw, 840 of 840 quads of the game's own over every snapshot (tools/fade.py)
 static func screen_fade(mode: int, r: int, g: int, b: int) -> void:
 	screen = [mode & 0xFF, r & 0xFF, g & 0xFF, b & 0xFF]
+	render_flags[0] = mode & 0xFF
+
+
+# render_flags_reset (0x80034180): eleven flags at 0x801aeafa..0x801aeb0c back
+# to their defaults, second in game_main's frame -- the fade's mode 0xff,
+# 0x801aeafe 0, 0x801aeaff 1, 0x801aeb00..05 0, 0x801aeb06 0, 0x801aeb07 1,
+# 0x801aeb08..0d 0.
+# @orig game:0x80034180 render_flags_reset  status:verified -- tools/against.py, 21 of 21 cases of the game's own: the seventeen bytes it writes
+static func render_flags_reset() -> void:
+	screen[0] = 0xFF
+	render_flags[0] = 0xFF
+	render_flags[4] = 0
+	render_flags[5] = 1
+	for i in range(6, 13):
+		render_flags[i] = 0
+	render_flags[13] = 1
+	for i in range(14, 20):
+		render_flags[i] = 0
 
 
 # fade_frames (0x80046c00), the screen's bytes of each of its frames: s from

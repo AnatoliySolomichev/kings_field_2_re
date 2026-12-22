@@ -1064,6 +1064,12 @@ def make_light_step(rng, cpu):
 MAP_SEEN, MAP_WALKED, MAP_RECTS, LEVEL_LOADED = 0x801B56CC, 0x801B594C, 0x801BA6FC, 0x8018FADD
 
 
+def make_render_flags(rng, cpu):
+    """render_flags_reset: its writes fixed, nothing read (the snapshot only
+    gives the case count)."""
+    return []
+
+
 def make_vblank_tick(rng, cpu):
     """vblank_tick over a snapshot: frame_vblanks, vblank_count, 0x801c12f0
     and play_minutes strewn, vblank_count one before a multiple of 3600, at
@@ -2069,6 +2075,8 @@ SPECS = {s.name: s for s in (
          per=6),
     Spec("light_table_step", 0x80034300, "static", "lighttable.gd step", make_light_step,
          ram=lambda: level_ram(0), per=30),
+    Spec("render_flags_reset", 0x80034180, "static", "game.gd render_flags_reset",
+         make_render_flags, per=1),
     Spec("vblank_tick", 0x80019570, "static", "game.gd vblank_tick", make_vblank_tick,
          per=20),
     Spec("map_mark_seen", 0x8001BEA8, "static", "map.gd mark_seen", make_map_seen,
