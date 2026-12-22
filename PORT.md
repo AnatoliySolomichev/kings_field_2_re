@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **75.0%** | 481 | 100.0% | 61.8% | 17266 |
-| game | 77815 | 66835 | **88.2%** | 10980 | 73.0% | 75.7% | 19807 |
+| game | 77815 | 66835 | **88.2%** | 10980 | 73.0% | 75.8% | 19807 |
 | end | 680 | 572 | **38.7%** | 108 | 100.0% | 32.6% | 9286 |
 | **all** | 81346 | 69714 | **87.4%** | 11632 | 74.5% | 74.9% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.3% (logic 85.5%), 2026-12-22 73.6% (logic 85.8%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.6% (logic 85.8%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%).
 
 ## The engine, routine by routine
 
@@ -934,7 +934,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`scene_of`](godot/game.gd#L294) | — port's own, *engine*: the scene of a level: worldNN.tscn, which tools/level3d.py writes for each level it builds | |
 | [`ported`](godot/game.gd#L319) | — port's own, *check*: counts the steps marked ported, for the frame readout | |
 | [`summary`](godot/game.gd#L328) | — port's own, *check*: the frame readout's line | |
-| [`camera_pose`](godot/game.gd#L338) | `game:0x8002b330` camera_pose | partial |
+| [`camera_pose`](godot/game.gd#L338) | `game:0x8002b330` camera_pose | transcribed |
 | [`side_by_side`](godot/game.gd#L346) | — port's own, *check*: the command line's --follow | |
 
 ### [`godot/ghost.gd`](godot/ghost.gd)
@@ -1849,7 +1849,7 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_screen`](godot/player.gd#L3480) | — port's own, *engine*: the screen's fade, as a layer over the view | |
 | [`_plane_tints`](godot/player.gd#L3524) | — port's own, *engine*: the planes' tints, as a layer over the view and the background | |
 | [`_knock_end`](godot/player.gd#L3579) | `game:0x8003078c` player_state_reset | transcribed |
-| [`_view`](godot/player.gd#L3594) | `game:0x8002b330` camera_pose | partial |
+| [`_view`](godot/player.gd#L3594) | `game:0x8002b330` camera_pose | transcribed |
 | [`_horizontal`](godot/player.gd#L3653) | `game:0x8002e3f8` player_horizontal | transcribed |
 | [`_creature_at`](godot/player.gd#L3797) | `game:0x8004d644` actor_spot_taken | transcribed |
 | [`_trunc12`](godot/player.gd#L3811) | — port's own, *helper*: a product over 4096 rounded towards zero, as player_horizontal's push-out does it | |
@@ -2597,8 +2597,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8002b114` effect_hurt_player | [`godot/effects.gd:4094`](godot/effects.gd#L4094) | `func hurt_player` | verified |
 | `game:0x8002b1a4` effect_hurt_player+0x90 | [`godot/effects.gd:4111`](godot/effects.gd#L4111) | `func strike_scale` | verified |
 | `game:0x8002b234` effect_hurt_player+0x120 | [`godot/damage.gd:51`](godot/damage.gd#L51) | `func falloff` | verified |
-| `game:0x8002b330` camera_pose | [`godot/game.gd:337`](godot/game.gd#L337) | `func camera_pose` | partial |
-| `game:0x8002b330` camera_pose | [`godot/player.gd:3593`](godot/player.gd#L3593) | `func _view` | partial |
+| `game:0x8002b330` camera_pose | [`godot/game.gd:337`](godot/game.gd#L337) | `func camera_pose` | transcribed |
+| `game:0x8002b330` camera_pose | [`godot/player.gd:3593`](godot/player.gd#L3593) | `func _view` | transcribed |
 | `game:0x8002b3a8` player_restore | [`godot/player.gd:3117`](godot/player.gd#L3117) | `func _restore` | verified |
 | `game:0x8002b468` new_character | [`godot/levelup.gd:235`](godot/levelup.gd#L235) | `func fresh` | transcribed |
 | `game:0x8002b468` new_character | [`godot/player.gd:937`](godot/player.gd#L937) | `func new_character` | verified |

@@ -3590,7 +3590,7 @@ func _knock_end() -> void:
 # yaw + tilt.y + a scene's, roll + tilt.z + a scene's (player_controller's
 # sums, 0x8003202c), as Rx(pitch) Ry(yaw) Rz(roll) from the world to the eye.
 # The player node carries the facing, so the camera takes what is left of it.
-# @orig game:0x8002b330 camera_pose  status:partial -- the eye's bob and crouch, and the three angles with the tilts, as the view takes them
+# @orig game:0x8002b330 camera_pose  status:transcribed -- whole: the eye's bob and crouch, the three view angles with the tilts, and audio_listener_set after it (the eye, the cell layer and the angles)
 func _view() -> void:
 	var eye := KFGame.camera_pose(gx, gy, gz, bob, crouch)    # and game_main's audio_listener_set after it
 	var va: Array = view_angles()
