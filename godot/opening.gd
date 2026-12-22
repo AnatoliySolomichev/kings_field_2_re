@@ -239,13 +239,14 @@ func _start_title_music() -> void:
 
 
 # START returns 1 and skips the whole chain; any of the four face buttons
-# returns 2 and skips this movie only.
-# @orig open:0x80013960 play_movie+0x288  status:partial -- START ends the chain (1), a face button the movie (2); the game tests them held, this a new press
+# returns 2 and skips this movie only. play_movie reads PadRead(1) every frame
+# and tests the bits held, not new presses.
+# @orig open:0x80013960 play_movie+0x288  status:transcribed -- START ends the chain (1), a face button the movie (2), tested held through PadRead (KFPad.now) as the game does; the movie's frames are Godot's
 # @orig open:0x80011ee0 open_main+0xcc  status:transcribed -- what open_main does with what play_movie returns
 func _movie_tick() -> void:
-	var skipped_all := KFPad.hit_mask(KFPad.START)
-	var skipped_one := KFPad.hit_mask(KFPad.TRIANGLE | KFPad.SQUARE
-		| KFPad.CIRCLE | KFPad.CROSS)
+	var skipped_all := (KFPad.now & KFPad.START) != 0
+	var skipped_one := (KFPad.now & (KFPad.TRIANGLE | KFPad.SQUARE
+		| KFPad.CIRCLE | KFPad.CROSS)) != 0
 	var ended := (frames > 8 and playing and not video.is_playing()) \
 		or (not playing and frames >= STILL_FRAMES)
 	if not (skipped_all or skipped_one or ended):

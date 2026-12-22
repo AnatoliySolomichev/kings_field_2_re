@@ -1657,26 +1657,26 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_tick`](godot/opening.gd#L168) | `open:0x80011e14` open_main | partial |
 | [`_start_movie`](godot/opening.gd#L219) | `open:0x800136d8` play_movie | partial |
 | [`_start_title_music`](godot/opening.gd#L234) | `open:0x8001273c` play_title_music | transcribed |
-| [`_movie_tick`](godot/opening.gd#L245) | `open:0x80013960` play_movie+0x288 | partial |
+| [`_movie_tick`](godot/opening.gd#L246) | `open:0x80013960` play_movie+0x288 | transcribed |
 |  | `open:0x80011ee0` open_main+0xcc | transcribed |
-| [`_fade_in`](godot/opening.gd#L276) | — port's own, *engine*: into the title's fade-in, its clock and the music | |
-| [`_entries`](godot/opening.gd#L292) | — port's own, *helper*: layer_c on the title's own pulse, into `entries` | |
-| [`layer_c`](godot/opening.gd#L308) | `open:0x80012ea0` title_layer_c | verified |
-| [`faded`](godot/opening.gd#L332) | `open:0x8001333c` sub_8001333c | transcribed |
-| [`confirm_plan`](godot/opening.gd#L342) | `open:0x800123cc` title_confirm_fade | verified |
-| [`_confirm_tick`](godot/opening.gd#L360) | — port's own, *engine*: title_confirm_fade's frames, one a tick, the music's volume Godot's | |
-| [`_title_tick`](godot/opening.gd#L393) | `open:0x800131ac` title_menu | transcribed |
-| [`_draw`](godot/opening.gd#L427) | — port's own, *engine*: draws what the state shows | |
-| [`_draw_still`](godot/opening.gd#L440) | — port's own, *engine*: one decoded frame, in place of a movie that has not been converted | |
-| [`layer_ab`](godot/opening.gd#L463) | `open:0x8001279c` title_layer_a | verified |
+| [`_fade_in`](godot/opening.gd#L277) | — port's own, *engine*: into the title's fade-in, its clock and the music | |
+| [`_entries`](godot/opening.gd#L293) | — port's own, *helper*: layer_c on the title's own pulse, into `entries` | |
+| [`layer_c`](godot/opening.gd#L309) | `open:0x80012ea0` title_layer_c | verified |
+| [`faded`](godot/opening.gd#L333) | `open:0x8001333c` sub_8001333c | transcribed |
+| [`confirm_plan`](godot/opening.gd#L343) | `open:0x800123cc` title_confirm_fade | verified |
+| [`_confirm_tick`](godot/opening.gd#L361) | — port's own, *engine*: title_confirm_fade's frames, one a tick, the music's volume Godot's | |
+| [`_title_tick`](godot/opening.gd#L394) | `open:0x800131ac` title_menu | transcribed |
+| [`_draw`](godot/opening.gd#L428) | — port's own, *engine*: draws what the state shows | |
+| [`_draw_still`](godot/opening.gd#L441) | — port's own, *engine*: one decoded frame, in place of a movie that has not been converted | |
+| [`layer_ab`](godot/opening.gd#L464) | `open:0x8001279c` title_layer_a | verified |
 |  | `open:0x80012b0c` title_layer_b | verified |
-| [`_draw_title`](godot/opening.gd#L492) | — port's own, *engine*: title_layer_a's art drawn, at its colour less the fade | |
-| [`_prim_rect`](godot/opening.gd#L500) | — port's own, *helper*: a primitive's rectangle, x0, y0 to x3, y3 | |
-| [`_tint`](godot/opening.gd#L505) | — port's own, *helper*: a colour less the fade, as Godot's tint (0x80 is 1) | |
-| [`_draw_added`](godot/opening.gd#L511) | — port's own, *engine*: the layers' added primitives: KING'S and FIELD II out of their pictures, b's strips out of the text page | |
-| [`_draw_entries`](godot/opening.gd#L529) | — port's own, *engine*: title_layer_c's quads, drawn added (GetTPage's abr 1) on the node `lit` | |
-| [`_draw_loading`](godot/opening.gd#L544) | `open:0x800121f8` open_main+0x3e4 | partial |
-| [`_caption`](godot/opening.gd#L550) | — port's own, *check*: the readout line | |
+| [`_draw_title`](godot/opening.gd#L493) | — port's own, *engine*: title_layer_a's art drawn, at its colour less the fade | |
+| [`_prim_rect`](godot/opening.gd#L501) | — port's own, *helper*: a primitive's rectangle, x0, y0 to x3, y3 | |
+| [`_tint`](godot/opening.gd#L506) | — port's own, *helper*: a colour less the fade, as Godot's tint (0x80 is 1) | |
+| [`_draw_added`](godot/opening.gd#L512) | — port's own, *engine*: the layers' added primitives: KING'S and FIELD II out of their pictures, b's strips out of the text page | |
+| [`_draw_entries`](godot/opening.gd#L530) | — port's own, *engine*: title_layer_c's quads, drawn added (GetTPage's abr 1) on the node `lit` | |
+| [`_draw_loading`](godot/opening.gd#L545) | `open:0x800121f8` open_main+0x3e4 | partial |
+| [`_caption`](godot/opening.gd#L551) | — port's own, *check*: the readout line | |
 
 ### [`godot/pad.gd`](godot/pad.gd)
 
@@ -3197,18 +3197,18 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800796c0` rand | [`godot/audio.gd:307`](godot/audio.gd#L307) | `func _rand` | transcribed |
 | `open:0x80011e14` open_main | [`godot/opening.gd:167`](godot/opening.gd#L167) | `func _tick` | partial |
 | `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:97`](godot/opening.gd#L97) | `func _ready` | transcribed |
-| `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:244`](godot/opening.gd#L244) | `func _movie_tick` | transcribed |
-| `open:0x800121f8` open_main+0x3e4 | [`godot/opening.gd:543`](godot/opening.gd#L543) | `func _draw_loading` | partial |
-| `open:0x800123cc` title_confirm_fade | [`godot/opening.gd:341`](godot/opening.gd#L341) | `func confirm_plan` | verified |
+| `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:245`](godot/opening.gd#L245) | `func _movie_tick` | transcribed |
+| `open:0x800121f8` open_main+0x3e4 | [`godot/opening.gd:544`](godot/opening.gd#L544) | `func _draw_loading` | partial |
+| `open:0x800123cc` title_confirm_fade | [`godot/opening.gd:342`](godot/opening.gd#L342) | `func confirm_plan` | verified |
 | `open:0x80012500` init_graphics | [`godot/boot.gd:59`](godot/boot.gd#L59) | `func _fit` | transcribed |
 | `open:0x8001273c` play_title_music | [`godot/opening.gd:233`](godot/opening.gd#L233) | `func _start_title_music` | transcribed |
-| `open:0x8001279c` title_layer_a | [`godot/opening.gd:461`](godot/opening.gd#L461) | `func layer_ab` | verified |
-| `open:0x80012b0c` title_layer_b | [`godot/opening.gd:462`](godot/opening.gd#L462) | `func layer_ab` | verified |
-| `open:0x80012ea0` title_layer_c | [`godot/opening.gd:307`](godot/opening.gd#L307) | `func layer_c` | verified |
-| `open:0x800131ac` title_menu | [`godot/opening.gd:392`](godot/opening.gd#L392) | `func _title_tick` | transcribed |
-| `open:0x8001333c` sub_8001333c | [`godot/opening.gd:331`](godot/opening.gd#L331) | `func faded` | transcribed |
+| `open:0x8001279c` title_layer_a | [`godot/opening.gd:462`](godot/opening.gd#L462) | `func layer_ab` | verified |
+| `open:0x80012b0c` title_layer_b | [`godot/opening.gd:463`](godot/opening.gd#L463) | `func layer_ab` | verified |
+| `open:0x80012ea0` title_layer_c | [`godot/opening.gd:308`](godot/opening.gd#L308) | `func layer_c` | verified |
+| `open:0x800131ac` title_menu | [`godot/opening.gd:393`](godot/opening.gd#L393) | `func _title_tick` | transcribed |
+| `open:0x8001333c` sub_8001333c | [`godot/opening.gd:332`](godot/opening.gd#L332) | `func faded` | transcribed |
 | `open:0x800136d8` play_movie | [`godot/opening.gd:218`](godot/opening.gd#L218) | `func _start_movie` | partial |
-| `open:0x80013960` play_movie+0x288 | [`godot/opening.gd:243`](godot/opening.gd#L243) | `func _movie_tick` | partial |
+| `open:0x80013960` play_movie+0x288 | [`godot/opening.gd:244`](godot/opening.gd#L244) | `func _movie_tick` | transcribed |
 | `open:0x80014264` card_list_saves | [`godot/card.gd:356`](godot/card.gd#L356) | `func saves` | transcribed |
 
 ## What is not covered, in the order worth doing

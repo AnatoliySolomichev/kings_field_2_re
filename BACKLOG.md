@@ -1173,8 +1173,8 @@ each one is also in its function's marker, as `partial` and what differs:
   `LoadImage` alone -- so a movie in the game plays to its end.
   `godot/cutscene.gd` and `crossing.gd` keep `OPEN.EXE`'s rule; and
   `play_movie` (`open:0x80013960`) tests START and the face buttons *held*,
-  where `opening.gd` and `cutscene.gd` wait for a new press. A look in the
-  emulator settles it (PLAYTEST.md).
+  which `opening.gd` now does through `KFPad.now`; `cutscene.gd` still waits
+  for a new press. A look in the emulator settles it (PLAYTEST.md).
 * **The three planes, the falls and their tints are in.**
   `plane_depth_check` runs where the game runs it (`player.gd _plane_depth`,
   420 of 420 against the game's own) on the planes the port's last query
