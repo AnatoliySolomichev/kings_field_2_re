@@ -420,8 +420,11 @@ const MEM_WORKED := [[0x801B260A, 2, true],
 	[SPELL_TABLE + 24 * 0x57, 1, false], [SPELL_TABLE + 24 * 0x58, 1, false], [SPELL_TABLE + 24 * 0x59, 1, false],
 	[SPELL_TABLE + 24 * 0x5A, 1, false], [SPELL_TABLE + 24 * 0x5B, 1, false], [SPELL_TABLE + 24 * 0x5C, 1, false],
 	[SPELL_TABLE + 24 * 0x5D, 1, false], [SPELL_TABLE + 24 * 0x5E, 1, false], [SPELL_TABLE + 24 * 0x5F, 1, false]]
-# held_item_record as it was given, for no weapon in hand, which leaves it
-var _held_given := 0
+# held_item_record as it was given, for no weapon in hand, which leaves it;
+# the game's startup leaves it at 0x8009f5c4 (sub_8002b64c), a default
+# record with no weapon, until equip_weapon or a save points it elsewhere
+const HELD_DEFAULT := 0x8009F5C4
+var _held_given := HELD_DEFAULT
 
 
 # MEM and the pack's first array (0x800c85e8, 150 counts), for what holds the

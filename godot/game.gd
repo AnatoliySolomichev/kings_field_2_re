@@ -274,7 +274,7 @@ static func _tint(texel: Array, c: Array) -> Array:
 # the turning model 1, the boxes clear (e4 1), the schemes 3 and 0 (e2, e3)
 # into the pad by apply_control_scheme, and spawn_anywhere 0. A save, if one
 # comes in, puts its own over them.
-# @orig game:0x8002b64c sub_8002b64c  status:partial -- the options and the schemes; new_character is player.gd's new game, spawn_anywhere actors.gd's, and 0x801b2598 (0x8009f5c4) nothing in the port reads
+# @orig game:0x8002b64c sub_8002b64c  status:transcribed -- the options and the schemes; new_character is player.gd's new game on _ready, spawn_anywhere actors.gd's (true as place_player_on_terrain leaves it), and 0x801b2598's 0x8009f5c4 is player.gd HELD_DEFAULT for a hand with no weapon
 static func new_options() -> void:
 	display = [2, 2, 1, 1, 1]
 	sound = [0x80, 0x50, 0x80]
