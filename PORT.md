@@ -45,7 +45,7 @@ and `@port` says which kind of the port's own code a function is:
 
 1609 functions in 75 files: **795 reproduce
 code of the game** and 814 are the port's own
-(203 check, 47 data, 179 engine, 385 helper). 891 markers, 1697 addresses cited in
+(203 check, 47 data, 179 engine, 385 helper). 891 markers, 1696 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -1206,8 +1206,8 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_ready`](godot/loadscreen.gd#L35) | — port's own, *engine*: the title's screen put up: the menu's node over the "Data Loading" card, read_overlay_arg2's screen in it | |
 | [`_open`](godot/loadscreen.gd#L53) | — port's own, *engine*: the menu's node up: read_overlay_arg2's screen opened in it | |
 | [`_process`](godot/loadscreen.gd#L62) | — port's own, *engine*: the pad read once a rendered frame, for the menu's latch | |
-| [`_init_game`](godot/loadscreen.gd#L74) | `game:0x80014c24` game_main+0x50 | partial |
-| [`_enter`](godot/loadscreen.gd#L102) | `game:0x80014db4` game_main+0x1e0 | partial |
+| [`_init_game`](godot/loadscreen.gd#L74) | `game:0x80014c24` game_main+0x50 | transcribed |
+| [`_enter`](godot/loadscreen.gd#L102) | `game:0x80014db4` game_main+0x1e0 | transcribed |
 | [`_draw`](godot/loadscreen.gd#L135) | — port's own, *engine*: what read_overlay_arg2's screen stands over: the "Data Loading" card load_data_screen put up, or black | |
 
 ### [`godot/loot.gd`](godot/loot.gd)
@@ -2335,10 +2335,10 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `end:0x80011d04` end_entry | [`godot/ending.gd:69`](godot/ending.gd#L69) | `func _ready` | verified |
 | `end:0x80011d14` end_play_movie | [`godot/ending.gd:102`](godot/ending.gd#L102) | `func _start` | verified |
 | `end:0x80011f64` end_movie_rect | [`godot/ending.gd:47`](godot/ending.gd#L47) | `func rect` | verified |
-| `game:0x80014c24` game_main+0x50 | [`godot/loadscreen.gd:73`](godot/loadscreen.gd#L73) | `func _init_game` | partial |
+| `game:0x80014c24` game_main+0x50 | [`godot/loadscreen.gd:73`](godot/loadscreen.gd#L73) | `func _init_game` | transcribed |
 | `game:0x80014cf8` game_main+0x124 | [`godot/map.gd:41`](godot/map.gd#L41) | `func clear` | transcribed |
 | `game:0x80014d70` game_main+0x19c | [`godot/seq.gd:126`](godot/seq.gd#L126) | `func reset` | transcribed |
-| `game:0x80014db4` game_main+0x1e0 | [`godot/loadscreen.gd:101`](godot/loadscreen.gd#L101) | `func _enter` | partial |
+| `game:0x80014db4` game_main+0x1e0 | [`godot/loadscreen.gd:101`](godot/loadscreen.gd#L101) | `func _enter` | transcribed |
 | `game:0x80014e4c` game_main+0x278 | [`godot/cutscene.gd:47`](godot/cutscene.gd#L47) | `func _ready` | transcribed |
 | `game:0x80014f24` game_main+0x350 | [`godot/game.gd:53`](godot/game.gd#L53) | `other static` | partial |
 | `game:0x80014f24` game_main+0x350 | [`godot/player.gd:1217`](godot/player.gd#L1217) | `func _tick, line 1217` | verified |

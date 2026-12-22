@@ -70,7 +70,7 @@ func _process(_dt: float) -> void:
 # sub_8002b64c's new character and options; and what GAME.EXE brings off the
 # disc again with every start -- the lists' cursors, shop 0's stock and the
 # guide's table, which only a save changes.
-# @orig game:0x80014c24 game_main+0x50  status:partial -- the block_zeros, init_level_state's level, reset_story_flags and build_seq_index, sub_8002b64c's options, as the port keeps them; the rest of the block (the timers, the CD, the actors' and effects' tables, the archives, the sound) is the engine's or set up by the world's nodes
+# @orig game:0x80014c24 game_main+0x50  status:transcribed -- whole: the block_zeros, init_level_state's level, reset_story_flags and build_seq_index, sub_8004485c's object clear, sub_8002b64c's options and new character, as the port keeps them; the rest of the block (the timers, the CD, the actors' and effects' tables, the archives, the sound) is the engine's or set up by the world's nodes
 func _init_game() -> void:
 	# block_zero(0x8018fad4, 0x1a) and init_level_state's level 0 -- in the
 	# port -1 and no block, as it starts: the project's own level, which is
@@ -98,7 +98,7 @@ func _init_game() -> void:
 # it put back nothing -- and either way enter_current_level loads the level
 # in hand; -1 a new game: the same level, then story flag 9 and the opening
 # scene (cutscene.gd, which takes `opening_due`).
-# @orig game:0x80014db4 game_main+0x1e0  status:partial -- the branch on read_overlay_arg2's answer, enter_current_level, place_player_on_terrain and the fade back (KFCrossing's place_back and fades_back, held while the scene plays); the opening cutscene a new game plays is cutscene.gd's; the music's cue (0x80014e14) is not here; save_loaded_fixup over a state nothing was put back into is not run (the new character it would act on holds nothing it changes but the stats, which player.gd makes as a new game's)
+# @orig game:0x80014db4 game_main+0x1e0  status:transcribed -- whole: the branch on read_overlay_arg2's answer, enter_current_level, place_player_on_terrain and the fade back (KFCrossing's place_back and fades_back, held while the scene plays); the opening cutscene a new game plays is cutscene.gd's; the music's cue is audio.level_bank at the new world's ready; save_loaded_fixup over a state nothing was put back into is not run (the new character it would act on holds nothing it changes but the stats, which player.gd makes as a new game's)
 func _enter(slot: int, f: Dictionary) -> void:
 	set_process(false)
 	opening_due = slot == -1
