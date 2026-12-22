@@ -76,12 +76,12 @@ counted. In instructions:
 | executable | own code | the logic | of it done | the engine | of it done | all, as first counted | the library |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
-| open | 2736 | 2255 | **60.4%** | 481 | 100.0% | 49.8% | 17266 |
+| open | 2736 | 2255 | **75.0%** | 481 | 100.0% | 61.8% | 17266 |
 | game | 77815 | 66835 | **88.2%** | 10980 | 73.0% | 75.7% | 19807 |
 | end | 680 | 572 | **38.7%** | 108 | 100.0% | 32.6% | 9286 |
-| **all** | 81346 | 69714 | **86.9%** | 11632 | 74.5% | 74.5% | 46359 |
+| **all** | 81346 | 69714 | **87.4%** | 11632 | 74.5% | 74.9% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.2% (logic 85.5%), 2026-12-22 73.3% (logic 85.5%), 2026-12-22 73.6% (logic 85.8%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.3% (logic 85.5%), 2026-12-22 73.6% (logic 85.8%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%).
 
 ## The engine, routine by routine
 
@@ -1663,8 +1663,8 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_arg`](godot/opening.gd#L143) | — port's own, *engine*: the shell's byte, off the shell node | |
 | [`_tex`](godot/opening.gd#L148) | — port's own, *data*: one of the pictures tools/opening.py cuts out of OP.D | |
 | [`_process`](godot/opening.gd#L158) | — port's own, *engine*: runs _tick at the 60 frames a second open_main's loop runs at | |
-| [`_tick`](godot/opening.gd#L168) | `open:0x80011e14` open_main | partial |
-| [`_start_movie`](godot/opening.gd#L219) | `open:0x800136d8` play_movie | partial |
+| [`_tick`](godot/opening.gd#L168) | `open:0x80011e14` open_main | transcribed |
+| [`_start_movie`](godot/opening.gd#L219) | `open:0x800136d8` play_movie | transcribed |
 | [`_start_title_music`](godot/opening.gd#L234) | `open:0x8001273c` play_title_music | transcribed |
 | [`_movie_tick`](godot/opening.gd#L246) | `open:0x80013960` play_movie+0x288 | transcribed |
 |  | `open:0x80011ee0` open_main+0xcc | transcribed |
@@ -3204,7 +3204,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80077c9c` sub_80077c9c | [`godot/menumodel.gd:280`](godot/menumodel.gd#L280) | `func mul` | verified |
 | `game:0x800796c0` rand | [`godot/actors.gd:1129`](godot/actors.gd#L1129) | `func _rand` | transcribed |
 | `game:0x800796c0` rand | [`godot/audio.gd:311`](godot/audio.gd#L311) | `func _rand` | transcribed |
-| `open:0x80011e14` open_main | [`godot/opening.gd:167`](godot/opening.gd#L167) | `func _tick` | partial |
+| `open:0x80011e14` open_main | [`godot/opening.gd:167`](godot/opening.gd#L167) | `func _tick` | transcribed |
 | `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:97`](godot/opening.gd#L97) | `func _ready` | transcribed |
 | `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:245`](godot/opening.gd#L245) | `func _movie_tick` | transcribed |
 | `open:0x800121f8` open_main+0x3e4 | [`godot/opening.gd:544`](godot/opening.gd#L544) | `func _draw_loading` | verified |
@@ -3216,7 +3216,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `open:0x80012ea0` title_layer_c | [`godot/opening.gd:308`](godot/opening.gd#L308) | `func layer_c` | verified |
 | `open:0x800131ac` title_menu | [`godot/opening.gd:393`](godot/opening.gd#L393) | `func _title_tick` | transcribed |
 | `open:0x8001333c` sub_8001333c | [`godot/opening.gd:332`](godot/opening.gd#L332) | `func faded` | transcribed |
-| `open:0x800136d8` play_movie | [`godot/opening.gd:218`](godot/opening.gd#L218) | `func _start_movie` | partial |
+| `open:0x800136d8` play_movie | [`godot/opening.gd:218`](godot/opening.gd#L218) | `func _start_movie` | transcribed |
 | `open:0x80013960` play_movie+0x288 | [`godot/opening.gd:244`](godot/opening.gd#L244) | `func _movie_tick` | transcribed |
 | `open:0x80014264` card_list_saves | [`godot/card.gd:356`](godot/card.gd#L356) | `func saves` | transcribed |
 

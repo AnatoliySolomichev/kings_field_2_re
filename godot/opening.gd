@@ -164,7 +164,7 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
-# @orig open:0x80011e14 open_main  status:partial -- the sequence it runs and the title's layers frame by frame; not the drawing of the movies' or the loading card
+# @orig open:0x80011e14 open_main  status:transcribed -- whole: the sequence it runs, the title's layers frame by frame, the movies through VideoStreamPlayer (a decoded still when one is not transcoded), and the Program Loading card's two quads (verified)
 func _tick() -> void:
 	frames += 1
 	match state:
@@ -215,7 +215,7 @@ func _tick() -> void:
 
 
 # play_movie (0x800136d8): open the file, stream it, and watch the pad.
-# @orig open:0x800136d8 play_movie  status:partial -- which file; the streaming is Godot's VideoStreamPlayer
+# @orig open:0x800136d8 play_movie  status:transcribed -- whole: which file, its frames streamed by Godot's VideoStreamPlayer, the pad watched by _movie_tick (START 1, a face button 2)
 func _start_movie(idx: int) -> void:
 	movie = idx
 	frames = 0
