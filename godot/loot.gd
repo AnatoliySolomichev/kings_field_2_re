@@ -1039,8 +1039,8 @@ func _made(s: int, t: Dictionary) -> void:
 	var r := {"slot": s, "cls": 0x40, "type": typ, "kind": int(tr.get("kind", 0)),
 		"count": 0, "reach": int(tr.get("reach", 0)), "top": int(tr.get("top", 0)),
 		"c": int(tr.get("c", 0)), "e": int(tr.get("e", 0)), "lock": int(t["lock"]),
-		"b0": b0, "b1": 0x80, "inside": 0, "op": int(t["kind"]), "state": int(t["state"]),
-		"vel": 0, "rest": int(t["rest"]), "angles": t["angles"], "skin": {}, "model": 0,
+		"b0": b0, "b1": 0x80, "inside": int(t["rest"]), "op": int(t["kind"]), "state": int(t["state"]),
+		"vel": 0, "rest": 0, "angles": t["angles"], "skin": {}, "model": 0,
 		"link": 0, "pos": pos, "node": null}
 	var tn = tp.get("node")
 	if tn:
@@ -1057,7 +1057,7 @@ func _made(s: int, t: Dictionary) -> void:
 # What the chests, the things and the pedestals are as the level is left, into
 # its table: a thing taken is an empty slot, and so is an object the level's
 # code freed (a shrine's); the rest their type, kind, place, yaw and lock --
-# and +0x3a for kind 0x62, the angle it comes to rest at -- and
+# and +0x3a for kind 0x62, the stream's own count (inside) -- and
 # a pedestal its lock and its key's place; then the table is final, and
 # KFLevelState writes it into the level's stream when the level is next asked
 # for (level_state_write, which object_trigger and player_controller call as
@@ -1094,7 +1094,7 @@ func _into_table() -> void:
 		var p: Vector3i = r["pos"]
 		table[k] = [typ, int(classes[typ]) if typ < classes.size() else int(old[1]), op,
 			p.x, p.y, p.z, int(r["angles"][1]) & 0xFFFF, int(r["lock"]), int(KFObjRec.val(r, "ring", old[8])),
-			int(r["rest"]) if op == 0x62 else int(old[9])]
+			int(r["inside"]) if op == 0x62 else int(old[9])]
 	for pd in pedestals:
 		var e = table[int(pd["slot"])]
 		if e != null:
