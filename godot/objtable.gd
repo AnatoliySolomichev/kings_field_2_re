@@ -65,21 +65,37 @@ static func load_level(lv: int) -> bool:
 	return true
 
 
-# What level_load leaves in the table before the loader (0x80018400): every
-# slot's opcode 0xff over what was there -- the last level's records, or
-# game_main's block_zero, all 0, the first time. And, as every snapshot has
-# them, the type of the 46 slots past the loader's 350 0xff: what writes it
-# after game_main's zeroes is not read yet (BACKLOG.md §12). The level's
-# type rows with it.
-# @orig game:0x80018400 level_load+0xa8  status:partial -- every slot's +4 0xff over the table as it stands; the 46 last slots' +6 0xff as the snapshots have them, its writer not read
-static func cleared(lv: int) -> void:
+# sub_8004485c (0x8004485c), called by game_main once off the disc: all 396
+# slots of object_table marked free -- +4 0xff, the type halfword +6 0x00ff
+# (so the 46 past the loader's 350 are type 0xff), and +0x34..+0x3c zeroed
+# (the three scale halves, +0x38..+0x3b and +0x3c..+0x3f) -- and the three
+# drop counters (0x8019839a, 9c, 9e) zeroed. The 46 last slots' +6 0xff every
+# snapshot has come from here, not level_load.
+# @orig game:0x8004485c sub_8004485c  status:transcribed -- the 396 slots' fields and the drop counters; every snapshot's table has its bytes (tools/objload.py --table, 753984 of 753984 bytes over 28 levels)
+static func objects_clear() -> void:
 	if bytes.size() != SIZE:
 		bytes = PackedByteArray()
 		bytes.resize(SIZE)
 	for k in COUNT:
+		var o := STRIDE * k
+		bytes[o + 4] = 0xFF
+		bytes[o + 6] = 0xFF
+		bytes[o + 7] = 0
+		for j in 4:
+			bytes[o + 0x34 + j] = 0
+			bytes[o + 0x38 + j] = 0
+			bytes[o + 0x3C + j] = 0
+
+
+# What level_load leaves in the table before the loader (0x80018400): every
+# slot's opcode 0xff over what was there -- the last level's records, or the
+# cleared table the first time. The level's type rows with it.
+# @orig game:0x80018400 level_load+0xa8  status:verified -- every slot's +4 0xff over the table as it stands; the 46 last slots' +6 0xff are sub_8004485c's at game_main's start, kept by objects_clear; tools/objload.py --table, 753984 of 753984 bytes over 28 levels
+static func cleared(lv: int) -> void:
+	if bytes.size() != SIZE:
+		objects_clear()
+	for k in COUNT:
 		bytes[STRIDE * k + 4] = 0xFF
-	for k in range(350, COUNT):
-		put(k, 6, 2, 0xFF)
 	level = lv
 	var tp := "res://objtypes%02d.bin" % lv
 	types = FileAccess.get_file_as_bytes(tp) if FileAccess.file_exists(tp) else PackedByteArray()

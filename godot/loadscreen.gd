@@ -17,6 +17,8 @@ extends Node2D
 #
 # @exe game
 
+const LOOT := preload("res://loot.gd")
+
 # The new game's scene still to play: game_main's branch sets it when
 # read_overlay_arg2 answers -1 ($s1 1, which story flag 9 waits on too), and
 # the first world's cutscene.gd takes it. True as the port starts, for a
@@ -84,6 +86,8 @@ func _init_game() -> void:
 	KFGame.cursors = PackedByteArray([0, 0, 0, 0])   # gp+0x18..0x1b as GAME.EXE comes off the disc
 	KFGame.shop0 = PackedByteArray()      # the disc's, when the menu next wants it
 	KFGame.guide_require = PackedByteArray()
+	KFObjTable.objects_clear()            # sub_8004485c: object_table's 396 slots and the drop counters
+	LOOT.clear_drop_counts()
 	KFGame.new_options()                  # sub_8002b64c, init_level_state's last call
 	KFCard.kept = {}
 	KFCard.loaded = null

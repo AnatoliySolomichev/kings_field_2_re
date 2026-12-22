@@ -158,7 +158,16 @@ var templates := {}
 # The three rings of ten slots drops go to, and the count each keeps:
 # 0x8019839a for the gold (350..359), 0x8019839c for a dying behaviour's thing
 # (360..369), 0x8019839e for what a category-1 creature carried (370..379).
-var counters := {0x15E: 0, 0x168: 0, 0x172: 0}
+# They are the game's global counters, so they go on across a crossing;
+# sub_8004485c clears them at game_main's start (clear_drop_counts).
+static var counters := {0x15E: 0, 0x168: 0, 0x172: 0}
+
+
+# @port helper -- sub_8004485c's three drop counters back to 0 at game start
+static func clear_drop_counts() -> void:
+	counters = {0x15E: 0, 0x168: 0, 0x172: 0}
+
+
 # The pedestals (lootNN.json's "pedestals"), each with its state, lock, ring
 # place (+0x39) and count (+0x40); the keys one can hold (type -> {the type
 # row's fields, the hidden qNNN node}); and find_object's view of every

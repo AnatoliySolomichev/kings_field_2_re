@@ -1236,11 +1236,14 @@ each one is also in its function's marker, as `partial` and what differs:
   among it (`objects.gd hide_named`, 200 of 200); level 0's table so made is
   objload's after its first frame byte for byte (`selftest.gd _coming_in`,
   26 928 of 26 928). `objtableNN.bin` is only what it falls back on. Open:
-  - **what makes the 46 last slots' type 0xff.** `level_load` writes only
-    `+4` (`0x80018400`) over what the last level -- or `game_main`'s
-    `block_zero`, zeroes -- left, and every snapshot has `+6` 0xff there;
-    `KFObjTable.cleared` puts it as they have it. `apply_level_state`'s
-    object section is the likely writer.
+  - **what makes the 46 last slots' type 0xff -- found, in, 2026-12-22.**
+    `game_main`'s `sub_8004485c` (`0x8004485c`), called once off the disc
+    before the first level, marks all 396 slots free: `+4` 0xff, the type
+    halfword `+6` 0x00ff, and `+0x34..+0x3c` zeroed, and it zeroes the three
+    drop counters. `KFObjTable.objects_clear` is it and `loadscreen._init_game`
+    calls it; `level_load`'s `+4` loop leaves the last 46 alone as the game
+    does. The drop counters are `loot.gd counters` (static now, so they go on
+    across a crossing as the game's globals do).
   - **the grid it stamps is not the one the port walks on.** `KFGrid` comes
     out of the loader the grid `collNN.json` was made from (`_coming_in`:
     19 200 of 19 200 collision fields), but the collision still reads the
