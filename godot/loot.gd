@@ -1249,7 +1249,10 @@ func _process(dt: float) -> void:
 				var t := int(r["type"])
 				var f: Array = player.coll.surface_of(p.x, p.y, p.z, KFObjTable.type_u16(t, 4),
 					KFObjTable.type_u16(t, 8))
-				fall_step(r, int(f[0]), int(f[1]))
+				fall_step(r, int(f[0]), int(f[1]), func(pt: Vector3i) -> void:
+					var fx := get_node_or_null("../Effects")
+					if fx != null and fx.has_method("fall_splash"):
+						fx.fall_splash([pt.x, pt.y, pt.z]))
 			elif op == SEAL_OP:
 				var t: Array = r["tail"]
 				seal_step(r, _rec(int(t[2]) | int(t[3]) << 8), _rec(int(t[4]) | int(t[5]) << 8),
@@ -1371,8 +1374,8 @@ func free_slot(start: int, count: int) -> int:
 # tools/chests.py gives, and the game's own arms hold this, byte for byte.
 # @orig game:0x8004b228 object_interpreter+0x4218  status:verified -- opcode 0x60; the game's own arm over level 0's things, every byte of the record through the object table (tools/against.py, 200 of 200)
 # @orig game:0x8004b300 object_interpreter+0x42f0  status:verified -- opcode 0x61; the same, 200 of 200
-# @orig game:0x8004b388 object_interpreter+0x4378  status:partial -- opcode 0x62; the same, 200 of 200, but not the splash where it crosses the water (sub_80056268)
-static func fall_step(o, floor_y: int, layer := -1) -> void:
+# @orig game:0x8004b388 object_interpreter+0x4378  status:verified -- opcode 0x62; the game's own arm over level 0's things, every byte of the record through the object table, and its call of sub_80056268 every falling frame (tools/against.py, 200 of 200); the water check and the splash itself are effects.gd _splash_one_at, held through stone and wind cutter
+static func fall_step(o, floor_y: int, layer := -1, splash: Callable = Callable()) -> void:
 	var op := int(o["op"])
 	var st := int(o["state"])
 	var p: Vector3i = o["pos"]
@@ -1405,6 +1408,8 @@ static func fall_step(o, floor_y: int, layer := -1) -> void:
 	elif op == 0x62:
 		if st < 2:
 			p.y += int(o["vel"])
+			if splash.is_valid():
+				splash.call(Vector3i(p.x, p.y, p.z))
 			ang[0] = (int(ang[0]) + (0xA0 if st == 0 else -0xA0)) & 0xFFF
 			var v := KFWeapon.s16(int(o["vel"]) + 0x1E)
 			o["vel"] = v

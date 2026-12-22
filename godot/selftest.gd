@@ -2312,11 +2312,18 @@ func _against_arm(name: String, c: Dictionary, inp: Dictionary, made: Array) -> 
 				made.append(["object_sound", KFObjTable.BASE + KFObjTable.STRIDE * int(h[0]),
 					int(KFObjTable.types[24 * t + 0xF]) if 24 * t + 0xF < KFObjTable.types.size() else 0])
 			LOOT_GD.heard.clear()
-		"object_interpreter 0x60", "object_interpreter 0x61", "object_interpreter 0x62":
+		"object_interpreter 0x60", "object_interpreter 0x61":
 			var p: Vector3i = r["pos"]
 			var t := int(r["type"])
 			var f: Array = coll.surface_of(p.x, p.y, p.z, KFObjTable.type_u16(t, 4), KFObjTable.type_u16(t, 8))
 			LOOT_GD.fall_step(r, int(f[0]), int(f[1]))
+		"object_interpreter 0x62":
+			var p: Vector3i = r["pos"]
+			var t := int(r["type"])
+			var f: Array = coll.surface_of(p.x, p.y, p.z, KFObjTable.type_u16(t, 4), KFObjTable.type_u16(t, 8))
+			LOOT_GD.fall_step(r, int(f[0]), int(f[1]), func(_pt: Vector3i) -> void:
+				made.append(["splash", KFObjTable.BASE + KFObjTable.STRIDE * k + 0x14,
+					0x1000, 0x1770, 0x12C]))
 		"object_interpreter 0x09":
 			KFObjects.hide_named(k)
 		"object_interpreter 0xe6":

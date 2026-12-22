@@ -3935,8 +3935,10 @@ against the game's own** (`tools/against.py`, the three arms run by
 `tools/mipsrun.py` over level 0's things put to them, the state, the place,
 the speed, the angles, the angle of rest and `+0` at random): **200 of 200**
 each, every byte of the record through the port's object table; 0x62 calls
-`sub_80056268` for a splash where it crosses the water (83 of the 200), which
-the port does not make yet. On level 0 no dying behaviour names a thing; seven category-1
+`sub_80056268` for a splash where it crosses the water (83 of the 200), and
+the port makes that call too: `loot.gd fall_step` takes the splash callback
+and its runtime path hands the point to `effects.gd fall_splash`, which is
+`_splash_one_at(p, 0x1000, 0x1770, 0x12c)`. On level 0 no dying behaviour names a thing; seven category-1
 creatures carry one: earth herbs, leather gloves, a blood stone, the dragon
 crystal and creature 27's Silviera's key (141, `0x8d`).
 

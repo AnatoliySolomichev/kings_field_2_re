@@ -2066,9 +2066,7 @@ SPECS = {s.name: s for s in (
     Spec("object_interpreter 0x61", 0x8004B300, "objtable", "loot.gd fall_step", make_fall(0x61),
          arm=True, ram=lambda: level_ram(0), context=_record, per=200),
     Spec("object_interpreter 0x62", 0x8004B388, "objtable", "loot.gd fall_step", make_fall(0x62),
-         {SPLASH: ("splash", 4)}, arm=True, ram=lambda: level_ram(0), context=_record, per=200,
-         unmade={"splash": "the splash where it crosses the water (sub_80056268), which "
-                           "fall_step does not make"}),
+         {SPLASH: ("splash", 4)}, arm=True, ram=lambda: level_ram(0), context=_record, per=200),
     Spec("light_matrix_turn", 0x80016290, "static", "lighttable.gd matrix_turn", make_turn,
          ram=lambda: level_ram(0), per=300),
     Spec("light_table_reset", 0x800341E8, "static", "lighttable.gd reset", make_light_reset,

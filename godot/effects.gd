@@ -3456,6 +3456,13 @@ func _splash_one(point: int, size: int, bob: int, depth: int) -> void:
 	_splash_one_at([s32(point), s32(point + 4), s32(point + 8)], size, bob, depth)
 
 
+# @port helper -- object_interpreter's falling thing crosses the water:
+# fall_step's drop calls this with the point it is at (sub_80056268, 0x1000,
+# 0x1770, 0x12c)
+func fall_splash(p: Array) -> void:
+	_splash_one_at(p, 0x1000, 0x1770, 0x12C)
+
+
 # sub_80056268: one splash on the surface the last query found, when the
 # point is within `depth` under it.
 # @orig game:0x80056268 sub_80056268  status:verified -- through stone and wind cutter, and dark slayer's second at its column's foot
