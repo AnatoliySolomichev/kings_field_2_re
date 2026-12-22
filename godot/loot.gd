@@ -2185,10 +2185,29 @@ func _trap_world() -> void:
 
 # object_set_present: the scale, and the cell's tile by its node (tNNN), which
 # shows the row's +0x17 while the trap is away and 0xfc, nothing, while it is
-# here. objects_forced_present is only ever cleared, so its branch is not here.
-# @orig game:0x80044b40 object_set_present  status:partial -- for a trap; the port's cells keep no tile, so the node stands for it
-func _trap_present(d: Dictionary, on: int, _tile: int) -> void:
-	d["scale"] = 0x1000 if on != 0 else 0
+# here. The tile goes into KFGrid.bytes at the layer the record's +0 picks
+# (b0 1 the lower, else the upper) and its upper copy into collision.upper;
+# the row's +0x2c..+0x30 (sx, sy, sz) take the same 0x1000/0 as d["scale"].
+# objects_forced_present is only ever cleared, so its branch is not here.
+# @orig game:0x80044b40 object_set_present  status:verified -- the same routine objplace.gd holds to the game's own over the loader's classes 0x07, 0x51 and 0x52; the trap's tile and scale now over KFGrid's bytes
+func _trap_present(d: Dictionary, on: int, tile: int) -> void:
+	var v := 0x1000 if on != 0 else 0
+	d["scale"] = v
+	var k := int(d["slot"])
+	if rows.has(k):
+		var r = rows[k]
+		r["sx"] = v
+		r["sy"] = v
+		r["sz"] = v
+	var cx := int(d["x"]) >> 11
+	var cz := int(d["z"]) >> 11
+	var goff := KFGrid.layer_at(cx, cz, int(d["b0"]))
+	if goff >= 0 and goff < KFGrid.SIZE:
+		var g := KFGrid.bytes
+		g[goff] = 0xFC if on != 0 else tile & 0xFF
+		KFGrid.bytes = g
+		if int(d["b0"]) != 1 and not player.coll.upper.is_empty():
+			player.coll.upper[cz * KFGrid.W + cx] = g[goff]
 
 
 # The game's objects while the port follows the emulator (ghost.gd), as
