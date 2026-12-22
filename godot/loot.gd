@@ -1013,10 +1013,10 @@ func take_stream(d: Dictionary) -> void:
 # template a drop or a key is copied from; at rest (+8 0x63) and free to take
 # (+0x38 0xff), but for a key, whose +0x38 is the stream's and whose place
 # object_use_state gives it. +0 is the layer select_cell_layer finds -- 2 the
-# upper, 1 the lower -- and a key's 0, init_object_record's. What the game
-# leaves at +0x3a -- a heap of gold's amount -- is whatever the slot held
-# before, which a fresh level does not say; here it is 0.
-# @orig game:0x8005f5fc apply_level_state+0x1b8  status:partial -- the made thing's place, +8, the layer and +0x38, as the reader writes them; +0x3a of gold (not in the stream) is 0 here
+# upper, 1 the lower -- and a key's 0, init_object_record's. +0x3a is the
+# stream's own for opcode 0xf2 (t["rest"], the count or gold amount the reader
+# makes), and 0 for the others, as init_object_record leaves it.
+# @orig game:0x8005f5fc apply_level_state+0x1b8  status:transcribed -- the made thing's place, +8, the layer, +0x38 and +0x3a from the stream's t["rest"], as the reader writes them; tools/levelstate.py apply_table holds the table fields to the game's own (46 of 46 streams)
 func _made(s: int, t: Dictionary) -> void:
 	if rows.has(s):
 		var old = rows[s].get("node")

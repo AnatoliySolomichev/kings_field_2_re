@@ -3571,14 +3571,6 @@ func _plane_tints() -> void:
 var bg_keep = null                  # the world's background colour while the water's back quad stands for it
 
 
-# render_flags_reset (0x80034180), second in game_main's frame and so before
-# player_controller: of its eleven render flags, the one the port keeps --
-# screen_fade's mode back to 0xff, no fade.
-# @orig game:0x80034180 render_flags_reset  status:partial -- the fade's mode (0x801aeafa) alone; the other ten flags are not the port's
-func _render_flags() -> void:
-	KFGame.screen[0] = 0xFF
-
-
 # 0x8003078c: back to state 0 with both speeds and every view offset at 0.
 # @orig game:0x8003078c player_state_reset  status:transcribed
 func _knock_end() -> void:
