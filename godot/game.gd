@@ -69,6 +69,11 @@ static var sound := [0x80, 0x50, 0x80]
 # (vblank_tick); game_main's block_zero and new_character zero it, a save
 # carries it
 static var minutes := 0
+# 0x801c12ec, one up every vertical blank with vblank_count (vblank_tick),
+# and 0x801c12f0, one up with them too; frame_limit reads the first, nothing
+# the port has reads the second
+static var frame_vblanks := 0
+static var blank_counter := 0
 # gp+0x18..0x1b (0x8009c22c): where the use-item, use-magic, store and
 # take-out lists' cursors were left -- each list's menu hands its byte to
 # list_place and writes the list's place back into it every frame after
@@ -140,10 +145,15 @@ static func leave(tree: SceneTree, word: int) -> void:
 
 
 # vblank_tick (0x80019570), on root counter 3's interrupt every vertical
-# blank: frame_vblanks, vblank_count and 0x801c12f0 one up, and a minute of
-# play whenever vblank_count is a whole number of 3600.
-# @orig game:0x80019570 vblank_tick  status:partial -- vblank_count (audio.gd's blanks) and play_minutes; frame_vblanks is frame_limit's, which the port's 15 frames a second stand for, and 0x801c12f0 is read by nothing the port has
+# blank: frame_vblanks, vblank_count and 0x801c12f0 (blank_counter) one up,
+# and a minute of play whenever vblank_count is a whole number of 3600.
+# `count` is vblank_count after the blank: audio.gd's blanks, which _blank
+# puts on before calling this. That one field is the port's audio.gd, not a
+# field of this class.
+# @orig game:0x80019570 vblank_tick  status:verified -- tools/against.py, 420 of 420 cases of the game's own: frame_vblanks, 0x801c12f0, the 3600-blank minute and wrapping
 static func vblank_tick(count: int) -> void:
+	frame_vblanks = (frame_vblanks + 1) & 0xFFFFFFFF
+	blank_counter = (blank_counter + 1) & 0xFFFFFFFF
 	if (count & 0xFFFFFFFF) % 3600 == 0:
 		minutes = (minutes + 1) & 0xFFFFFFFF
 

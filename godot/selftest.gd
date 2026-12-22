@@ -2018,6 +2018,28 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				outmem[op + 2 * i] = v & 0xFF
 				outmem[op + 2 * i + 1] = (v >> 8) & 0xFF
 			return int(res[1])
+		"vblank_tick":
+			var keep_vb := [KFGame.frame_vblanks, KFGame.blank_counter, KFGame.minutes]
+			KFGame.frame_vblanks = _value(inp, 0x801C12EC, 4, false, 0)
+			KFGame.blank_counter = _value(inp, 0x801C12F0, 4, false, 0)
+			KFGame.minutes = _value(inp, 0x801B2588, 4, false, 0)
+			var au := KFAudio.get_audio()
+			var was_blank := au.blanks
+			au.blanks = (_value(inp, 0x801C12E8, 4, false, 0) + 1) & 0xFFFFFFFF
+			KFGame.vblank_tick(au.blanks)
+			var written := [[0x801C12E8, au.blanks], [0x801C12EC, KFGame.frame_vblanks],
+				[0x801C12F0, KFGame.blank_counter]]
+			if au.blanks % 3600 == 0:       # the game writes the minute only then
+				written.append([0x801B2588, KFGame.minutes])
+			for pair in written:
+				var v := int(pair[1]) & 0xFFFFFFFF
+				for b in 4:
+					outmem[int(pair[0]) + b] = (v >> (8 * b)) & 0xFF
+			KFGame.frame_vblanks = keep_vb[0]
+			KFGame.blank_counter = keep_vb[1]
+			KFGame.minutes = keep_vb[2]
+			au.blanks = was_blank
+			return 0
 		"map_mark_seen":
 			var keep := [KFMap.seen, KFMap.walked, KFMap.rects, KFMap.level]
 			KFMap.walked = PackedByteArray()

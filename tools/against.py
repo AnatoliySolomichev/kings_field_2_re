@@ -1064,6 +1064,18 @@ def make_light_step(rng, cpu):
 MAP_SEEN, MAP_WALKED, MAP_RECTS, LEVEL_LOADED = 0x801B56CC, 0x801B594C, 0x801BA6FC, 0x8018FADD
 
 
+def make_vblank_tick(rng, cpu):
+    """vblank_tick over a snapshot: frame_vblanks, vblank_count, 0x801c12f0
+    and play_minutes strewn, vblank_count one before a multiple of 3600, at
+    one, wrapping and anywhere."""
+    put(cpu, 0x801C12EC, 4, rng.choice((0, rng.randrange(1 << 32), 0xFFFFFFFF)))
+    put(cpu, 0x801C12F0, 4, rng.choice((0, rng.randrange(1 << 32), 0xFFFFFFFF)))
+    put(cpu, 0x801C12E8, 4, rng.choice((0, 1, 3599, 7199, 3600 * 10 - 1,
+                                       0xFFFFFFFF, rng.randrange(1 << 32))))
+    put(cpu, 0x801B2588, 4, rng.choice((0, 1, 0xFFFFFFFF, rng.randrange(1 << 32))))
+    return []
+
+
 def make_map_seen(rng, cpu):
     """map_mark_seen over a level's own rectangles, put where level_load
     puts them, with the walked cells strewn -- none, a few, a path, many --
@@ -2057,6 +2069,8 @@ SPECS = {s.name: s for s in (
          per=6),
     Spec("light_table_step", 0x80034300, "static", "lighttable.gd step", make_light_step,
          ram=lambda: level_ram(0), per=30),
+    Spec("vblank_tick", 0x80019570, "static", "game.gd vblank_tick", make_vblank_tick,
+         per=20),
     Spec("map_mark_seen", 0x8001BEA8, "static", "map.gd mark_seen", make_map_seen,
          ram=lambda: level_ram(0), per=200),
     Spec("object_interpreter 0x09", 0x80048C34, "objtable", "objects.gd hide_named", make_hide,

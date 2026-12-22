@@ -1091,11 +1091,11 @@
    "engine_done": 8662.0,
    "library": 46359,
    "logic": 69714,
-   "logic_done": 59377.0,
+   "logic_done": 59397.5,
    "own": 81346,
-   "partial": 11248,
+   "partial": 11207,
    "transcribed": 12275,
-   "verified": 41478
+   "verified": 41519
   },
   "boot": {
    "engine": 63,
@@ -1124,11 +1124,11 @@
    "engine_done": 8010.0,
    "library": 19807,
    "logic": 66835,
-   "logic_done": 57743.0,
+   "logic_done": 57763.5,
    "own": 77815,
-   "partial": 10286,
+   "partial": 10245,
    "transcribed": 11886,
-   "verified": 40714
+   "verified": 40755
   },
   "open": {
    "engine": 481,

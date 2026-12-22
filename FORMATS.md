@@ -2120,7 +2120,8 @@ code settles it without a recording:
 timers_init    0x8001a438   OpenEvent(RCntCNT3, ..., vblank_tick) and start it:
                             root counter 3 is the vertical blank
 vblank_tick    0x80019570   each blank: frame_vblanks += 1, vblank_count += 1,
-                            and play_minutes += 1 every 3600 of them
+                            0x801c12f0 += 1, and play_minutes += 1 every 3600
+                            of them
 render_frame   0x800422b8   ... frame_end_3d (DrawSync, VSync(0), the flip),
                             then frame_limit, then resource_sweep
 frame_limit    0x80019614   while frame_vblanks < 4: VSync(0)
@@ -2133,6 +2134,10 @@ at NTSC's 60 -- the 3600 blanks to a minute of play time is the game saying
 Nothing scales movement by elapsed time: every speed, turn rate and fall in
 section 4 is per frame, so the port at 30 walked, turned and fell twice as
 fast as the game. `godot/player.gd` and `godot/actors.gd` tick at 15 now.
+`vblank_tick` is whole (`game.gd vblank_tick`, 420 of 420 cases of the game's
+own over the snapshots, `tools/against.py`): `frame_vblanks` (0x801c12ec),
+`blank_counter` (0x801c12f0) and the 3600-blank minute, wrapping included;
+`vblank_count` is `audio.gd`'s `blanks`, put on before the call.
 
 ### Semi-transparency, texel by texel
 
