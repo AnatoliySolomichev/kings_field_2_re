@@ -1547,15 +1547,17 @@ func _mode(chest, mode: int, value: int) -> void:
 		thing_mode(r, mode, value)
 
 
-# object_mode (0x80044900) on a class-0x40 thing: 0 takes it away, its +0
-# and +0x38 zeroed, and -- but for gold -- its angles from +0x3a..+0x3c
-# again (a byte of 0xff leaves one alone, the rest << 6), with opcode 0x10
-# and its height at +0x40 when +0x39 is 0; 1 puts its +0 back; 2 makes its
-# +0x38 0xff, so it can be taken; 3 writes +0xe, the depth draw_model_plain
-# adds to its faces (`bias`), which a port drawing with a depth buffer only
-# keeps. A row the port made at run time has no tail: its angles stay.
-# @orig game:0x80044900 object_mode  status:partial -- modes 0 to 3 for class 0x40, the angles from the tail as loaded rather than the record's +0x3a..+0x3c; not the other classes' state bytes (+0x3c for 0x09 and 0x15, +0x3e for 0x0d, 0x14 and 0x53); tools/seals.py's, which the seals' 7600 frames of the game's own hold, and the lid's arm through it (tools/against.py). objects.gd mode has the whole routine over the bytes
+# object_mode (0x80044900) on a row: a view of KFObjTable's record goes
+# straight through the verified objects.gd mode, which holds all four modes
+# for every class over the record's bytes (+0x3c for 0x09 and 0x15, +0x3e
+# for 0x0d, 0x14 and 0x53, +0x3a..+0x3c angles and +0x40 height for 0x40).
+# A scratch row the port has no record for (a thing with no model) keeps the
+# same modes on its own fields; it has no tail, so its angles stay.
+# @port helper -- object_mode over a loot row, through objects.gd mode
 static func thing_mode(r, mode: int, value: int) -> void:
+	if r is KFObjRec:
+		KFObjects.mode({"mem": {}, "calls": [], "objtable": true}, r.k, mode, value)
+		return
 	match mode:
 		0:
 			r["b0"] = 0

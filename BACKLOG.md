@@ -932,8 +932,8 @@ it would open:
   since 2026-12-14. 0x08 (FORMATS.md, "Opcodes no level places"), the last,
   is `godot/objects.gd slide`, with `object_mode` whole over the bytes
   (`mode`), held to the game's own; `loot.gd thing_mode`, which the chests
-  and the seals run, is still class 0x40 only and wants to become
-  `KFObjects.mode` on the rows' table, as `use_state` below. 0x57 is in
+  and the seals run, delegates to `KFObjects.mode` on the rows' table since
+  2026-12-22, as `use_state` below wants to. 0x57 is in
   since 2026-12-14 as `godot/objects.gd flash`, held to the game's own; the
   port does not run it, nor 0x08, as it does not 0x31 and 0x59. 0x11, Silviera's pedestal with Orladin's
   vectors (FORMATS.md, "Chests, and picking things up"), is in since 2026-12-14 as

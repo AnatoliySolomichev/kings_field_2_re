@@ -4120,8 +4120,10 @@ on class `0x14` zeroes only `+0x3e`, leaving `+0`, and mode 1 skips
 `0x14` and `0x15`, which it cannot put back. A slot of `0xffff` does
 nothing. Whole over the bytes as `godot/objects.gd mode`, held to the
 game's own over every mode and class (600 of 600); `loot.gd thing_mode`,
-which the chests and the seals run, has class `0x40` only and reads the
-angles from the placement's tail as loaded.
+which the chests and the seals run, now delegates a `KFObjRec` row straight
+to `KFObjects.mode` on its slot, so every class's state bytes and the
+record's `+0x3a..+0x3c` angles are the game's own; only a scratch row the
+port has no record for keeps its own fields.
 
 ### The fountains: classes 0x12 and 0x16
 
