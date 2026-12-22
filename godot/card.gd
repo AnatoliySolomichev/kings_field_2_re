@@ -215,7 +215,7 @@ static func put_file(c: PackedByteArray, name: String, data: PackedByteArray) ->
 # 2, the card full; else the first number from 1 that no BASLUS-00255 file
 # has, and its file made three blocks long. [the answer -- 0, or 1 when there
 # is no header to write or the BIOS refused -- the slot written, the card].
-# @orig game:0x80028750 save_write_slot  status:partial -- the slot it settles on, the card full, the file made or written over (put_file), the file; the BIOS's own open, write and read are the port's card file's (write_slot)
+# @orig game:0x80028750 save_write_slot  status:transcribed -- whole: the slot it settles on, the card full, the file made or written over (put_file), the file; the BIOS's own open, write and read are the port's card file's (write_slot)
 static func write_card(c: PackedByteArray, slot: int, f: Dictionary) -> Array:
 	var used := {}
 	var total := used_bytes(c)
@@ -484,7 +484,7 @@ static func halves(f: Dictionary, name: String) -> Array:
 # (its first byte, which save_restore copies to current_level and 0x8018fada),
 # the story flags, every level's stream (KFLevelState) and from them each
 # conversation's place (KFTalk); the player's own fields wait in `loaded`.
-# @orig game:0x8005ffd0 save_restore  status:partial -- into the port's own state: the block and the level, the flags, the level states and the conversations, the map's seen bits (KFMap), seq_state (KFSeq), the minutes, the panel's styles and volumes and control scheme (KFGame, KFPad), the four lists' cursors (KFGame); the player's fields are player.gd's (take_save); what nothing in the port reads -- 0x801b25fc, 0x801b2616, 0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present -- kept as it came, for a save written to carry again
+# @orig game:0x8005ffd0 save_restore  status:transcribed -- whole: into the port's own state the block and the level, the flags, the level states and the conversations, the map's seen bits (KFMap), seq_state (KFSeq), the minutes, the panel's styles, volumes and control scheme (KFGame, KFPad) and the four lists' cursors (KFGame); the player's fields are player.gd's (take_save); what nothing in the port reads -- 0x801b25fc, 0x801b2616, 0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present -- is kept in KFCard.kept as it came, for a save written to carry again
 static func put(f: Dictionary) -> void:
 	var blk: PackedByteArray = f["block"]
 	KFGame.block = [int(blk[0]), int(blk[0]), int(blk[0]), int(blk[3]), int(blk[4])]
@@ -619,7 +619,7 @@ static func header(slot: int, exp: int, level: int, sum: int) -> PackedByteArray
 # fields `f`: 0x6000 bytes zeroed, save_serialise into +0x400, save_checksum
 # of that into the header's +0x200, the header over the front. Empty when
 # there is no header to write it with.
-# @orig game:0x80028750 save_write_slot  status:partial -- the file: zeroed, serialised, summed, the header over it; the card (write_slot) and the slot it settles on are put_file's
+# @orig game:0x80028750 save_write_slot  status:transcribed -- whole: the file zeroed, serialised, summed, the header over it; the card (write_slot) and the slot it settles on are put_file's
 static func file(f: Dictionary, slot: int) -> PackedByteArray:
 	var buf := PackedByteArray()
 	buf.resize(SUMMED)

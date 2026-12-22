@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **75.0%** | 481 | 100.0% | 61.8% | 17266 |
-| game | 77815 | 66835 | **88.7%** | 10980 | 73.0% | 76.2% | 19807 |
+| game | 77815 | 66835 | **88.9%** | 10980 | 73.0% | 76.4% | 19807 |
 | end | 680 | 572 | **65.2%** | 108 | 100.0% | 54.9% | 9286 |
-| **all** | 81346 | 69714 | **88.1%** | 11632 | 74.5% | 75.5% | 46359 |
+| **all** | 81346 | 69714 | **88.3%** | 11632 | 74.5% | 75.7% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%), 2026-12-22 75.5% (logic 88.1%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%), 2026-12-22 75.5% (logic 88.1%), 2026-12-22 75.7% (logic 88.3%).
 
 ## The engine, routine by routine
 
@@ -481,7 +481,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`blank`](godot/card.gd#L141) | — port's own, *engine*: the console's card format, for the port's card when there is no emulator card to start it from | |
 | [`seal`](godot/card.gd#L160) | — port's own, *engine*: a directory frame's last byte, the XOR of its others | |
 | [`put_file`](godot/card.gd#L174) | — port's own, *engine*: the BIOS's file system (open, write), over a card image | |
-| [`write_card`](godot/card.gd#L219) | `game:0x80028750` save_write_slot | partial |
+| [`write_card`](godot/card.gd#L219) | `game:0x80028750` save_write_slot | transcribed |
 | [`used_bytes`](godot/card.gd#L249) | — port's own, *helper*: the card's files' bytes, for the card full (write_card, room) | |
 | [`room`](godot/card.gd#L262) | — port's own, *helper*: the card full or not, for menu_save's "new" row | |
 | [`card_image`](godot/card.gd#L270) | — port's own, *engine*: the card in the slot: the port's card file, the emulator's, or a new one | |
@@ -499,12 +499,12 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`read_slot`](godot/card.gd#L458) | — port's own, *helper*: load_slot's fields alone, for the title's CONTINUE | |
 | [`num`](godot/card.gd#L464) | — port's own, *helper*: a little-endian number out of one of restore's fields | |
 | [`halves`](godot/card.gd#L475) | — port's own, *helper*: a run of halves out of one of restore's fields | |
-| [`put`](godot/card.gd#L488) | `game:0x8005ffd0` save_restore | partial |
+| [`put`](godot/card.gd#L488) | `game:0x8005ffd0` save_restore | transcribed |
 | [`serialise`](godot/card.gd#L529) | `game:0x8005f7bc` save_serialise | verified |
 | [`load_head`](godot/card.gd#L557) | — port's own, *data*: savehead.bin: the title as 0x80081828 has it and each slot's icon out of entry 96's VRAM (tools/memcard.py export_head) | |
 | [`put_numbers`](godot/card.gd#L569) | `game:0x80028b70` sub_80028b70 | verified |
 | [`header`](godot/card.gd#L598) | `game:0x800288d4` save_write_slot+0x184 | verified |
-| [`file`](godot/card.gd#L623) | `game:0x80028750` save_write_slot | partial |
+| [`file`](godot/card.gd#L623) | `game:0x80028750` save_write_slot | transcribed |
 | [`le`](godot/card.gd#L640) | — port's own, *helper*: a number as `n` little-endian bytes | |
 | [`le_halves`](godot/card.gd#L649) | — port's own, *helper*: halves as little-endian bytes | |
 | [`gathered`](godot/card.gd#L663) | — port's own, *helper*: the port's state into save_restore's fields, for serialise | |
@@ -1721,7 +1721,7 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_ready`](godot/player.gd#L590) | `game:0x80031d60` checks_item_107 | transcribed |
 | [`carry_over`](godot/player.gd#L646) | — port's own, *engine*: the player's state, kept across the change of world | |
 | [`_arrive`](godot/player.gd#L655) | — port's own, *engine*: what carry_over kept, put back in the new world's player | |
-| [`take_save`](godot/player.gd#L673) | `game:0x8005ffd0` save_restore | partial |
+| [`take_save`](godot/player.gd#L673) | `game:0x8005ffd0` save_restore | transcribed |
 | [`save_loaded_fixup`](godot/player.gd#L743) | `game:0x80028f90` save_loaded_fixup | verified |
 | [`set_spell_a`](godot/player.gd#L763) | `game:0x8002b928` set_spell_a | verified |
 | [`set_spell_b`](godot/player.gd#L771) | `game:0x8002ba38` set_spell_b | verified |
@@ -2566,8 +2566,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800285dc` card_format | [`godot/card.gd:313`](godot/card.gd#L313) | `func format` | transcribed |
 | `game:0x8002860c` save_load_slot | [`godot/card.gd:441`](godot/card.gd#L441) | `func load_slot` | transcribed |
 | `game:0x800286ec` save_load_slot+0xe0 | [`godot/card.gd:382`](godot/card.gd#L382) | `func valid` | transcribed |
-| `game:0x80028750` save_write_slot | [`godot/card.gd:218`](godot/card.gd#L218) | `func write_card` | partial |
-| `game:0x80028750` save_write_slot | [`godot/card.gd:622`](godot/card.gd#L622) | `func file` | partial |
+| `game:0x80028750` save_write_slot | [`godot/card.gd:218`](godot/card.gd#L218) | `func write_card` | transcribed |
+| `game:0x80028750` save_write_slot | [`godot/card.gd:622`](godot/card.gd#L622) | `func file` | transcribed |
 | `game:0x800288d4` save_write_slot+0x184 | [`godot/card.gd:597`](godot/card.gd#L597) | `func header` | verified |
 | `game:0x80028aa0` save_write_slot+0x350 | [`godot/card.gd:329`](godot/card.gd#L329) | `func write_slot` | transcribed |
 | `game:0x80028b70` sub_80028b70 | [`godot/card.gd:568`](godot/card.gd#L568) | `func put_numbers` | verified |
@@ -3165,8 +3165,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8005f770` apply_level_state+0x32c | [`godot/doors.gd:212`](godot/doors.gd#L212) | `func take_stream` | partial |
 | `game:0x8005f7bc` save_serialise | [`godot/card.gd:528`](godot/card.gd#L528) | `func serialise` | verified |
 | `game:0x8005ffd0` save_restore | [`godot/card.gd:424`](godot/card.gd#L424) | `func restore` | verified |
-| `game:0x8005ffd0` save_restore | [`godot/card.gd:487`](godot/card.gd#L487) | `func put` | partial |
-| `game:0x8005ffd0` save_restore | [`godot/player.gd:672`](godot/player.gd#L672) | `func take_save` | partial |
+| `game:0x8005ffd0` save_restore | [`godot/card.gd:487`](godot/card.gd#L487) | `func put` | transcribed |
+| `game:0x8005ffd0` save_restore | [`godot/player.gd:672`](godot/player.gd#L672) | `func take_save` | transcribed |
 | `game:0x80060800` build_seq_index | [`godot/seq.gd:64`](godot/seq.gd#L64) | `func build` | verified |
 | `game:0x800608ec` seq_lookup | [`godot/seq.gd:95`](godot/seq.gd#L95) | `func lookup` | verified |
 | `game:0x80060a10` records_line | [`godot/seq.gd:235`](godot/seq.gd#L235) | `func line_entry` | verified |

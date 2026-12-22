@@ -669,7 +669,7 @@ func _arrive(d: Dictionary) -> void:
 # equip_weapon takes the weapon up again, its meter at 0, and recalculates the
 # stats; and the magic meter is game_main's block_zero of the player block,
 # which nothing restores.
-# @orig game:0x8005ffd0 save_restore  status:partial -- the player's fields the port keeps, the curse and the timers among them; what it keeps without reading (0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present) is KFCard.kept, the panel's bytes and the minutes KFCard.put's
+# @orig game:0x8005ffd0 save_restore  status:transcribed -- whole: the player's fields the port keeps, the curse and the timers among them, into take_save; what it keeps without reading (0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present) is KFCard.kept, the panel's bytes and the minutes KFCard.put's
 func take_save(f: Dictionary) -> void:
 	flying = false
 	gx = KFCard.num(f, "x", true)
