@@ -821,11 +821,13 @@ on the lid's path. Left:
   left at the type row's value when the spin starts) and the big chest's
   `+0xc8` (`loot.gd thing_mode` mode 4, into `KFObjRec`'s `bias` at `+0xe`),
   what `draw_model_plain` takes as its argument `0x30`;
-* **`object_give`'s special cases**: types `0x86`, `0x88` and `0x8d` with
-  opcode `0x70` wait on another object's state (`+0x40`, then that one's
-  `+0x3b`), and type `0x85` on level 7 on the facing; and a call with no
-  object, which spawns one in front of the player -- the overlays' way of
-  giving things;
+* **`object_give`'s special cases** -- in, 2026-12-22: types `0x86`, `0x88`
+  and `0x8d` with opcode `0x70` wait on their pedestal gate (its opcode 2
+  and state, `_gate_of(_pedestal_target(link))`), type `0x85` on level 7 on
+  the facing, and a call with no object spawns one in front of the player
+  along the view's yaw (`loot.gd _gift`, through `view_angles`), the
+  overlays' way of giving things; the remaining `order` detail is the
+  overlays' calls;
 * **the barrels, crates and urns** (classes 9 and `0x15`, 610 in the game,
   117 holding a thing) -- *done 2026-11-08*: what they hold and what they say
   is the level's own entry 0, which `object_interact` calls last (FORMATS.md,

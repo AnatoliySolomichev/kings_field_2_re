@@ -2532,10 +2532,11 @@ func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 # object_give(0, t) (0x8005db30) for a level's gift: a new object of type t
 # in the gold ring -- find_free_slot(0x15e, 10, drop_count_gold) --  +0 2,
 # opcode 0xff, +0x38 0xff, its angles 0, at the player's place 0x400 up and
-# 0x400 out along the view's yaw less 0xc00 (here the facing); then the
-# flight to the eye as any thing's (_give), and the thing left lying where it
-# was made if it is put back.
-# @orig game:0x8005db30 object_give  status:partial -- the new object's set-up (a0 0); the model is the type's drop template when the level has one; the view's yaw (0x801aec5e) taken as the facing
+# 0x400 out along the view's yaw (0x801aec5e) less 0xc00; then the flight to
+# the eye as any thing's (_give), and the thing left lying where it was made
+# if it is put back. The model is the type's drop template when the level has
+# one (as a drop's); the new record's +0xe starts 0.
+# @orig game:0x8005db30 object_give  status:transcribed -- whole: the new object's set-up (a0 0), the view's yaw (player.gd view_angles) and the drop template for its model
 func _gift(t: int) -> void:
 	var made := free_slot(0x15E, int(counters[0x15E]))
 	if made < 0:
@@ -2547,7 +2548,7 @@ func _gift(t: int) -> void:
 			(old as Node).queue_free()
 		slots.erase(made)
 	var c: KFCollision = player.coll
-	var yaw := (int(player.facing) - 0xC00) & 0xFFF
+	var yaw := (((int(player.view_angles()[1]) + 0x1000) & 0xFFF) - 0xC00) & 0xFFF
 	var tr: Dictionary = templates[t]["row"] if templates.has(t) else {}
 	var r := {"slot": made, "cls": 0x40, "type": t, "kind": int(tr.get("kind", 0)),
 		"count": int(counters[0x15E]), "reach": int(tr.get("reach", 0)), "top": int(tr.get("top", 0)),
