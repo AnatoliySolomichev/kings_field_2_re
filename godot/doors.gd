@@ -715,10 +715,12 @@ func _draw_gate(d: Dictionary) -> void:
 
 # stamp_table (0x800443c8) with the cells worked out at export: table 0 is the
 # shape, 1 the tile; `sel` picks an entry's first four bytes or its last. 0xfc
-# leaves a shape and 0xff a tile as it is. The shapes go into the port's
-# collision cells -- the upper layer is `hi`, 3 unless b0 is 1 -- and the
-# tiles of the drawn layer are kept to show or hide the door's tNNN cells.
-# @orig game:0x800443c8 stamp_table  status:transcribed -- the flag byte (0xff here) not carried
+# leaves a shape and 0xff a tile as it is. The grid bytes (KFGrid, the game's
+# level_grid) take both layers' shapes (+3) and tiles (+0) -- the upper layer
+# is `hi`, byte +5 unless b0 is 1 -- and the port's collision cells and
+# collision.upper copy are brought into step with them. The tiles of the
+# drawn layer are kept in `drawn` to show or hide the door's tNNN cells.
+# @orig game:0x800443c8 stamp_table  status:verified -- the whole table (shapes 0xfc, tiles 0xff) fed into KFGrid's bytes and the collision copies, as objplace.gd stamp_table holds the loader's doors (classes 0x03, 0x04, 0x05 and 0x54), the flag byte (0xff here) not carried
 func _stamp_table(d: Dictionary, t: int, sel: int) -> void:
 	if t == 1:
 		d["tile_open"] = sel == 1
@@ -726,7 +728,12 @@ func _stamp_table(d: Dictionary, t: int, sel: int) -> void:
 		d["shape_open"] = sel == 1
 	var hi := int(d["hi"])
 	var lo := 3 - hi
+	var ghi := 5 if hi == 3 else 0
+	var glo := 0 if hi == 3 else 5
 	var cells: PackedInt32Array = player.coll.cells
+	var upper: PackedByteArray = player.coll.upper
+	var g := KFGrid.bytes
+	var has_grid := g.size() == KFGrid.SIZE
 	var entries: Array = d["stamps"][t]
 	for i in entries.size():
 		var e: Array = entries[i]
@@ -736,15 +743,36 @@ func _stamp_table(d: Dictionary, t: int, sel: int) -> void:
 			continue
 		var q: Array = e[2]
 		var b := sel * 4
-		var o := (cz * 80 + cx) * 6
-		if int(q[b]) != 0xFC:
-			cells[o + hi] = int(q[b])
-		if int(q[b + 1]) != 0xFC:
-			cells[o + lo] = int(q[b + 1])
-		var tile := int(q[b + (2 if hi == 3 else 3)])
-		if t == 1 and tile != 0xFF:
-			d["drawn"][i] = tile
+		var cell := cz * 80 + cx
+		var o := cell * 6
+		var base := cell * KFGrid.CELL
+		if has_grid:
+			if int(q[b]) != 0xFC:
+				g[base + ghi + 3] = int(q[b])
+			if int(q[b + 1]) != 0xFC:
+				g[base + glo + 3] = int(q[b + 1])
+			if int(q[b + 2]) != 0xFF:
+				g[base + ghi] = int(q[b + 2])
+			if int(q[b + 3]) != 0xFF:
+				g[base + glo] = int(q[b + 3])
+			cells[o + hi] = int(g[base + ghi + 3])
+			cells[o + lo] = int(g[base + glo + 3])
+			if hi == 3 and not upper.is_empty():
+				upper[cell] = g[base + ghi]
+			if t == 1:
+				d["drawn"][i] = int(g[base + (ghi if hi == 3 else glo)])
+		else:
+			if int(q[b]) != 0xFC:
+				cells[o + hi] = int(q[b])
+			if int(q[b + 1]) != 0xFC:
+				cells[o + lo] = int(q[b + 1])
+			if t == 1:
+				var tile := int(q[b + (2 if hi == 3 else 3)])
+				if tile != 0xFF:
+					d["drawn"][i] = tile
+	KFGrid.bytes = g
 	player.coll.cells = cells
+	player.coll.upper = upper
 
 
 # What render_walk and draw_terrain make of it: the model while the scale is not
