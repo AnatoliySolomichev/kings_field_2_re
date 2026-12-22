@@ -3765,8 +3765,12 @@ bits, the difference, the product and the sum each wrapping (17 of the 420
 fail without), which a thing's flight from inside the grid never reaches.
 
 The row's `+0xe` -- the record's `+0xe` approaches `row[+0x10]` during the
-flight, and the big chest adds `0xc8` to it -- reaches `draw_model_plain` as
-its argument `0x30`; it is not read further, and the port leaves it.
+flight (by `approach` with the frame's `t >> 4`, and left at `row[+0x10]`
+when the spin starts), and the big chest adds `0xc8` to it -- reaches
+`draw_model_plain` as its argument `0x30`; in the port `loot.gd give_start`
+and `give_step` keep the approach (through `KFCreatureAI.approach`, in
+`KFObjRec`'s `bias` at `+0xe`) and `thing_mode` mode 4 adds the big chest's
+`0xc8`.
 
 **Keys.** A lock is a number, and the key that opens it is the item of that
 number. Seven keys share one arm of `use_item` (`0x8005d188`): royal (135),

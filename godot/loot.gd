@@ -1565,10 +1565,14 @@ func _mode(chest, mode: int, value: int) -> void:
 # straight through the verified objects.gd mode, which holds all four modes
 # for every class over the record's bytes (+0x3c for 0x09 and 0x15, +0x3e
 # for 0x0d, 0x14 and 0x53, +0x3a..+0x3c angles and +0x40 height for 0x40).
-# A scratch row the port has no record for (a thing with no model) keeps the
-# same modes on its own fields; it has no tail, so its angles stay.
+# Mode 4 is the big chest's own touch: +0xe += value (it feeds that to
+# draw_model_plain's light). A scratch row the port has no record for keeps
+# the same modes on its own fields; it has no tail, so its angles stay.
 # @port helper -- object_mode over a loot row, through objects.gd mode
 static func thing_mode(r, mode: int, value: int) -> void:
+	if mode == 4:
+		r["bias"] = (int(KFObjRec.val(r, "bias", 0)) + value) & 0xFFFF
+		return
 	if r is KFObjRec:
 		KFObjects.mode({"mem": {}, "calls": [], "objtable": true}, r.k, mode, value)
 		return
@@ -2548,7 +2552,7 @@ func _gift(t: int) -> void:
 	var r := {"slot": made, "cls": 0x40, "type": t, "kind": int(tr.get("kind", 0)),
 		"count": int(counters[0x15E]), "reach": int(tr.get("reach", 0)), "top": int(tr.get("top", 0)),
 		"c": int(tr.get("c", 0)), "e": int(tr.get("e", 0)), "lock": FREE, "b0": 2, "b1": 0x80,
-		"inside": 0, "op": 0xFF, "state": 0, "vel": 0, "rest": 0, "angles": [0, 0, 0],
+		"bias": 0, "inside": 0, "op": 0xFF, "state": 0, "vel": 0, "rest": 0, "angles": [0, 0, 0],
 		"skin": {}, "model": 0,
 		"pos": Vector3i(player.gx + ((c.game_cos(yaw) << 10) >> 12), player.gy - 0x400,
 			player.gz + ((c.game_sin(yaw) << 10) >> 12))}
@@ -3087,7 +3091,7 @@ func _lock(r) -> void:
 # object_give (0x8005db30) up to its own frames: not a thing whose +0x38 is
 # not 0xff; gold counted at once; anything else starts the flight. True when
 # the walk is to wait for it.
-# @orig game:0x8005db30 object_give  status:partial -- the gold, the start of the flight, the type 0x85 facing test on level 7 (.L4), and a key on a pedestal kept while its gate moves (.L3); not +0xe
+# @orig game:0x8005db30 object_give  status:transcribed -- whole: the lock, gold, the key on a pedestal kept while its gate moves (.L3), the type 0x85 facing test on level 7 (.L4), and the flight with +0xe approaching the type row's +0x10 and left at it (.L5); tools/chests.py give_frames holds the frames to the game's own
 func _give(r, at: int) -> bool:
 	if int(r["lock"]) != FREE:
 		return false
@@ -3146,7 +3150,8 @@ static func give_start(r, player: Vector3i, view_pitch: int, facing: int,
 		"front": eye_point(c, player, s3, facing, [0, 0x1F4 + int(r["c"]),
 			0x5DC + int(r["e"])], int(r["c"])),
 		"a1": [0, (facing + 0x800) & 0xFFF, 0],
-		"phase": 0, "t": 0, "pitch": s7, "taken": false}
+		"phase": 0, "t": 0, "pitch": s7, "taken": false,
+		"e0": int(KFObjRec.val(r, "bias", 0)), "e1": KFObjTable.type_u16(int(r["type"]), 0x10)}
 
 
 # fixed_madd (0x80017158).
@@ -3206,10 +3211,13 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 				if int(g["phase"]) == 0:
 					var t := int(g["t"])
 					object_lerp(r, g["start"], g["front"], g["a0"], g["a1"], t)   # 0x8005df28
+					r["bias"] = KFCreatureAI.approach(KFWeapon.s16(int(g["e0"])),
+						KFWeapon.s16(int(g["e1"])), t >> 4) & 0xFFFF   # 0x8005df40, into +0xe
 					g["pitch"] = angle_lerp(int(g["s7"]), int(g["s3"]), t)
 					g["t"] = t + FLIGHT
 					if t + FLIGHT > 0x1000:
 						g["phase"] = 1
+						r["bias"] = int(g["e1"]) & 0xFFFF
 				else:
 					var ang: Array = r["angles"]
 					ang[1] = (int(ang[1]) + SPIN) & 0xFFFF

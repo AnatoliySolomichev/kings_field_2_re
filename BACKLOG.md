@@ -814,8 +814,11 @@ on the lid's path. Left:
 * **the trap**: a lid whose `+0x3c` is not 0xff (level 0's slot 168) spawns
   effect `0x83`/`0x23` at the player every frame it opens, aimed by
   `0x80046dcc` -- neither is read;
-* **`+0xe`**, which the flight and the big chest move and `draw_model_plain`
-  takes as its argument `0x30` -- by its use, the model's light; not read;
+* **`+0xe`** -- in, 2026-12-22: the flight's approach to the type row's
+  `+0x10` (`loot.gd give_start`/`give_step` through `KFCreatureAI.approach`,
+  left at the type row's value when the spin starts) and the big chest's
+  `+0xc8` (`loot.gd thing_mode` mode 4, into `KFObjRec`'s `bias` at `+0xe`),
+  what `draw_model_plain` takes as its argument `0x30`;
 * **`object_give`'s special cases**: types `0x86`, `0x88` and `0x8d` with
   opcode `0x70` wait on another object's state (`+0x40`, then that one's
   `+0x3b`), and type `0x85` on level 7 on the facing; and a call with no
