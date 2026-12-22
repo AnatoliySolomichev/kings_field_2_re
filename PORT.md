@@ -608,7 +608,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | --- | --- | --- |
 | [`falloff`](godot/damage.gd#L52) | `game:0x8002b234` effect_hurt_player+0x120 | verified |
 | [`of_type`](godot/damage.gd#L67) | `game:0x8002a5f8` damage_of_type | verified |
-| [`hit`](godot/damage.gd#L83) | `game:0x8002ab18` player_take_hit | partial |
+| [`hit`](godot/damage.gd#L83) | `game:0x8002ab18` player_take_hit | transcribed |
 
 ### [`godot/deaths.gd`](godot/deaths.gd)
 
@@ -2590,7 +2590,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8002a6a0` hp_add | [`godot/player.gd:1264`](godot/player.gd#L1264) | `func _hp_add` | verified |
 | `game:0x8002a6f4` apply_damage | [`godot/player.gd:2956`](godot/player.gd#L2956) | `func _apply_damage` | verified |
 | `game:0x8002aa54` sub_8002aa54 | [`godot/effects.gd:3757`](godot/effects.gd#L3757) | `func cure` | verified |
-| `game:0x8002ab18` player_take_hit | [`godot/damage.gd:82`](godot/damage.gd#L82) | `func hit` | partial |
+| `game:0x8002ab18` player_take_hit | [`godot/damage.gd:82`](godot/damage.gd#L82) | `func hit` | transcribed |
 | `game:0x8002ab18` player_take_hit | [`godot/player.gd:2222`](godot/player.gd#L2222) | `func take_hit` | verified |
 | `game:0x8002abb4` player_take_hit+0x9c | [`godot/player.gd:2266`](godot/player.gd#L2266) | `func hit_durations` | verified |
 | `game:0x8002ad08` player_take_hit+0x1f0 | [`godot/player.gd:2314`](godot/player.gd#L2314) | `func hit_shield` | verified |

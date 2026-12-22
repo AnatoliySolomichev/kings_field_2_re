@@ -79,7 +79,7 @@ static func of_type(attack: int, defence: int, stat: int, k := K) -> int:
 # long; anything shorter is taken as zero, which is what the call site does
 # with the five types it never sets, and anything past the eighth -- the effect
 # damagecheck.json carries ninth -- is not an attack.
-# @orig game:0x8002ab18 player_take_hit  status:partial -- the arithmetic, 6 of 6 hits in out/lua_bp20.log; what the hit then does is player.gd's
+# @orig game:0x8002ab18 player_take_hit  status:transcribed -- whole: the arithmetic here and what the hit then does in player.gd (_hurt / player_take_hit's answer); 6 of 6 hits in out/lua_bp20.log
 static func hit(attacks: Array, defence: Array, stat: int,
 		k := K, arg9 := ARG9, arg10 := ARG10) -> Dictionary:
 	var base := 0
