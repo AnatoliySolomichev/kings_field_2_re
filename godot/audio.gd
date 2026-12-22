@@ -181,8 +181,8 @@ func weapon_bank(weapon: int) -> void:
 # b, and unless that slot holds a bank already -- in either region -- pair
 # slot + 0x5e into it at the region's address, the slot the region held
 # before closed (vab_load's arm for slots 3..0x32, 0x80015d40).
-# @orig game:0x8002b928 set_spell_a  status:partial -- the bank it loads; the slot and the hand are menu.gd's and player.gd's
-# @orig game:0x8002ba38 set_spell_b  status:partial -- the same, region B; the slot and the thing cleared are menu.gd's
+# @orig game:0x8002b928 set_spell_a  status:partial -- the bank it loads, held through save_loaded_fixup's 420 cases of the game's own (tools/against.py); the slot and the hand are menu.gd's and player.gd's
+# @orig game:0x8002ba38 set_spell_b  status:partial -- the same, region B, held likewise; the slot and the thing cleared are menu.gd's
 func spell_bank(which: int, spell: int) -> void:
 	if spell < 0 or spell >= spell_sound.size():
 		return
@@ -199,6 +199,8 @@ func spell_bank(which: int, spell: int) -> void:
 		slots[held] = -1
 		loaded.erase(held)
 	region[which] = slot
+	if hearing:
+		heard.append(["vab_load", 2, slot + 0x5E, slot])
 	load_pair(slot, slot + 0x5E, 0x44800 if which == 0 else 0x47800)
 
 

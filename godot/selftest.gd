@@ -1109,6 +1109,10 @@ func _against() -> bool:
 	var keep_block: Array = KFGame.block.duplicate()
 	var keep_minutes := KFGame.minutes
 	var keep_kept: Dictionary = KFCard.kept.duplicate()
+	var keep_binding: PackedInt32Array = KFPad.binding.duplicate()
+	var keep_move := KFPad.move_type
+	var keep_action := KFPad.action_type
+	var keep_menu: Array = KFPad.menu_buttons.duplicate()
 	for r in d["routines"]:
 		var name := str(r["routine"])
 		var ok := 0
@@ -1205,6 +1209,10 @@ func _against() -> bool:
 	KFGame.block = keep_block
 	KFGame.minutes = keep_minutes
 	KFCard.kept = keep_kept
+	KFPad.binding = keep_binding
+	KFPad.move_type = keep_move
+	KFPad.action_type = keep_action
+	KFPad.menu_buttons = keep_menu
 	print("against the game: %d of %d cases of the game's own code, byte for byte -- %s" % [
 		n - bad, n, ", ".join(per)])
 	if not unkept.is_empty():
@@ -2325,6 +2333,17 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 			pl.clear_movement()
 		"item_consume":
 			pl.item_consume(int(a[0]))
+		"save_loaded_fixup":
+			if not pl.equip.load_tables():
+				return false
+			var au := KFAudio.get_audio()
+			au.slots = {}
+			au.region = [-1, -1]
+			au.loaded = {}
+			au.chunk_of = {}
+			pl.save_loaded_fixup()
+			for q in pl.save_spawns:
+				au.heard.append(q)
 		"equip_armour", "equip_weapon", "new_character":
 			if not pl.equip.load_tables():
 				return false

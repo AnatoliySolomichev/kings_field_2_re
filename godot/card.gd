@@ -484,7 +484,7 @@ static func halves(f: Dictionary, name: String) -> Array:
 # (its first byte, which save_restore copies to current_level and 0x8018fada),
 # the story flags, every level's stream (KFLevelState) and from them each
 # conversation's place (KFTalk); the player's own fields wait in `loaded`.
-# @orig game:0x8005ffd0 save_restore  status:partial -- into the port's own state: the block and the level, the flags, the level states and the conversations, the map's seen bits (KFMap), seq_state (KFSeq), the minutes, the panel's styles and volumes, the four lists' cursors (KFGame); the player's fields are player.gd's (take_save); what nothing in the port reads -- 0x801b25fc, 0x801b2616, 0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present -- kept as it came, for a save written to carry again
+# @orig game:0x8005ffd0 save_restore  status:partial -- into the port's own state: the block and the level, the flags, the level states and the conversations, the map's seen bits (KFMap), seq_state (KFSeq), the minutes, the panel's styles and volumes and control scheme (KFGame, KFPad), the four lists' cursors (KFGame); the player's fields are player.gd's (take_save); what nothing in the port reads -- 0x801b25fc, 0x801b2616, 0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present -- kept as it came, for a save written to carry again
 static func put(f: Dictionary) -> void:
 	var blk: PackedByteArray = f["block"]
 	KFGame.block = [int(blk[0]), int(blk[0]), int(blk[0]), int(blk[3]), int(blk[4])]
@@ -506,6 +506,8 @@ static func put(f: Dictionary) -> void:
 	var pan: PackedByteArray = f["panel"]   # 0x801b25db..e4
 	KFGame.sound = [int(pan[0]), int(pan[1]), int(pan[6])]
 	KFGame.display = [int(pan[2]), int(pan[3]), int(pan[4]), int(pan[5]), int(pan[9])]
+	KFPad.action_type = int(pan[7])        # 0x801b25e2, the control scheme
+	KFPad.move_type = int(pan[8])          # 0x801b25e3
 	KFGame.cursors = (f["c22c"] as PackedByteArray).duplicate()   # gp+0x18..0x1b
 	kept = {}
 	for n in KEPT:

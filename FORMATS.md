@@ -5794,7 +5794,9 @@ the pulsing bar on the chosen row, the frame, and a legend of its own.
 the page **112 of 112 frames** -- every scheme, both rows, two pulses --
 the screen run whole with the pad scripted, **120 of 120 runs**; and
 `apply_control_scheme` for all **28 of 28** pairs of schemes fills the
-fourteen slots as `godot/pad.gd apply` does (the self-test). It also sets
+twelve slots the game writes as `godot/pad.gd apply` does -- the map and
+pause slots `0x80081880`, `0x80081882` are never written by it (SELECT and
+START, set on the first apply) (the self-test). It also sets
 **the menus' confirm and cancel** (`0x8001f858`): action schemes 0 and 1
 confirm with CIRCLE and cancel with CROSS -- the masks at `gp+0x38` and
 `gp+0x3c` 0x20 and 0x40, the icons at `+0x40` and `+0x44` 1 and 3 -- and
@@ -8024,6 +8026,20 @@ pair slot + 0x5e into it at SPU `0x44800` (A) or `0x47800` (B), `vab_load`
 first closing the slot the region held (`0x80015d40`). So a spell set in B
 whose bank A already holds plays from A, until A's next spell takes the
 region. `save_loaded_fixup` calls all three after a load.
+
+**`save_loaded_fixup` (`0x80028f90`) whole** (`tools/against.py`, 420 of 420
+runs over every snapshot): `equip_armour(0xff, 0xff)`, `equip_weapon` on the
+weapon in hand, `set_spell_a` and `set_spell_b` on the two in hand (the
+button's thing `0x801b25ad` cleared when B has a spell), `sub_80028e9c`'s
+clearing, the three bonus timers' effects spawned at the player's place --
+`effect_spawn(0xa, 0x40, 0x1a, ...)` twice for `0x801b256a` with the second
+stack word 0 and 1, `0x1b` once for `0x801b256c`, `0x1c` twice for
+`0x801b256e` the same way -- `player_recalc_stats` and
+`apply_control_scheme` from the two scheme bytes. In the port
+`player.gd save_loaded_fixup` does the same; `take_save` fills the restored
+fields (the weapon into `weapon_id`, the panel's scheme into `KFPad`) and
+calls it. Its spawns are `godot/effects.gd`'s, and the control scheme is
+held to the game's own twelve binding slots and the menus' four words.
 
 ```
 sound_play(sound, left, right, note):

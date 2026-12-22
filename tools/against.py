@@ -485,6 +485,39 @@ def make_equip_weapon(rng, cpu):
     return [rng.choice((0xFF, rng.randrange(34), rng.randrange(34)))]
 
 
+def make_save_fixup(rng, cpu):
+    """save_loaded_fixup over a snapshot: the equipment strewn as for
+    equip_weapon, the two spells in hand (a bank's, none, or anything), the
+    button's thing, the three bonus timers, the place, and the two control
+    schemes."""
+    make_equip_weapon(rng, cpu)
+    for a in (0x801B256C,):
+        put(cpu, a, 2, rng.choice((0, 0, rng.randrange(1, 0x400))))
+    # the two spells in hand: a bank's, none, or anything; not both in the
+    # same bank slot (vab_load is stood in for here, and the game's own would
+    # find the slot loaded when the second came to it)
+    banks = (0xFF, 0xFF, 4, 5, 8, 9, 11, 12, 15, 16, 17, 21)
+    bank_slot = {4: 3, 5: 4, 8: 5, 9: 5, 11: 7, 12: 8, 15: 9, 16: 10, 17: 11,
+                 21: 13}
+    a = rng.choice(banks + (rng.randrange(0x60),))
+    b = rng.choice(banks + (rng.randrange(0x60),))
+    if a in bank_slot and b in bank_slot and bank_slot[a] == bank_slot[b]:
+        b = 0xFF
+    put(cpu, 0x801B25AB, 1, a)
+    put(cpu, 0x801B25AC, 1, b)
+    put(cpu, 0x801B25AD, 1, rng.randrange(256))
+    # the facing under 0x800, as make_restore keeps it: the view's yaw is the
+    # same angle in -0x800..0x7ff, not one halfword from 0x800 up
+    put(cpu, 0x801B2612, 2, rng.randrange(0x800))
+    for i, v in enumerate((rng.randrange(-0x100000, 0x100000),
+                           rng.randrange(-0x10000, 0x10000),
+                           rng.randrange(-0x100000, 0x100000))):
+        put(cpu, POS + 4 * i, 4, v)
+    put(cpu, 0x801B25E2, 1, rng.randrange(4))
+    put(cpu, 0x801B25E3, 1, rng.randrange(7))
+    return []
+
+
 def make_new_character(rng, cpu):
     """The player strewn as for player_restore and the equipment as for
     equip_weapon, and everything else new_character writes: the character's
@@ -605,6 +638,16 @@ def _spawn_args(c):
             + [mipsrun.s32(c.rd(c.r[7] + 4 * i, 4)) for i in range(3)]
             + [_s16(c.rd(vp + 2 * i, 2)) for i in range(3)]
             + [c.rd(ap + 2 * i, 2) for i in range(3)])
+
+
+def _save_spawn(c):
+    """save_loaded_fixup's effect_spawn: a0, a1, the kind, the three words of
+    the place, and the 0 or 1 its second stack word gives the paired marks
+    (not the single 0x1b's stale word)."""
+    sp = c.r[29]
+    return ([c.r[4] & 0xFFFFFFFF, c.r[5] & 0xFFFFFFFF, c.r[6] & 0xFFFFFFFF]
+            + [mipsrun.s32(c.rd(c.r[7] + 4 * i, 4)) for i in range(3)]
+            + [c.rd(sp + 0x14, 4) if (c.r[6] & 0xFFFFFFFF) != 0x1B else 0])
 
 
 def make_lid(rng, cpu):
@@ -1985,6 +2028,12 @@ SPECS = {s.name: s for s in (
              0x801B09FC: "set_spell_a/b's region byte, which vab_load reads for the bank "
                          "it loads; KFAudio.spell_bank takes the region as its argument"}},
          context=lambda args: PLAYER_BLOCK + [(0x801B77EC, 24 * 0x60)]),
+    Spec("save_loaded_fixup", 0x80028F90, "player.gd", "save_loaded_fixup", make_save_fixup,
+         {**WEAPON_STANDS, EFFECT_SPAWN: ("effect_spawn", _save_spawn)},
+         allow={**PADS, **RESTORE_ALLOW, **EQUIP_ALLOW, **{
+             0x801B09FC: "set_spell_a/b's region byte, which vab_load reads for the bank "
+                         "it loads; KFAudio.spell_bank takes the region as its argument"}},
+         context=PLAYER_BLOCK),
     Spec("reset_story_flags", 0x8005EA64, "static", "levelstate.gd reset_story_flags",
          make_reset_story, per=1),
     Spec("object_lerp", 0x8005BEE0, "static", "loot.gd object_lerp", make_object_lerp,

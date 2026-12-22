@@ -67,8 +67,11 @@ finish, none of them blocking:
   block left is not run there (the new character it would act on). The
   music's pause around LOAD, SAVE and the title (`cue_sound`,
   `sub_80067acc`, `sub_80027310`) is not in. What the port keeps of a save without reading it
-  (`KFCard.kept`, six fields) goes back out as it came. `save_loaded_fixup`'s
-  bonus timers are read and not used. `seq_state` is
+  (`KFCard.kept`, six fields) goes back out as it came. `save_loaded_fixup`
+  is whole now (`player.gd save_loaded_fixup`, 420 of 420 against the game's
+  own): the three bonus timers' effects respawned at the player's place, the
+  scheme applied, the armour and weapon equipped, the two spell banks set and
+  the button's thing cleared. `seq_state` is
   kept in the game's layout now (`godot/seq.gd`: `build_seq_index`,
   `seq_lookup`, the save's block put back), and so are `map_seen_bits`
   (`godot/map.gd`) and the two 150-byte tables (`KFGame.shop0`,
@@ -773,10 +776,10 @@ Eating heals. Left, roughly in order:
   (FORMATS.md, "OPTION 2"), and OPTION 1 but for the sound it plays and
   the music's volume (the brightness reaches the menus' text, not yet the
   panel's sprites, which render_frame colours by it); OPTION 2's third switch, the lists' turning model, is
-  kept and does nothing until the model is ported. Neither the schemes nor
-  the five display bytes are carried by a save in the port: `save_restore`
-  writes `0x801b25dd..e0`, and `save_loaded_fixup`'s `apply_control_scheme`
-  is one of the things its marker says it leaves out;
+  kept and does nothing until the model is ported. The save's control scheme
+  (`0x801b25e2`, `e3`) is put into `KFPad` by `KFCard.put` and applied by
+  `save_loaded_fixup`'s `apply_control_scheme`; the five display bytes are
+  carried by `KFCard.put` as well;
 * the shops and the inn are in (FORMATS.md, "The shops", "The inn"), but
   for the inn's night the moves of player states 7 and 9 into and out of the
   scene's place, and the rest of `cutscene_step`'s machine (the scenes with

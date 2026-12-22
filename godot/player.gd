@@ -380,8 +380,14 @@ const MEM_WORKED := [[0x801B260A, 2, true],
 	[STORY_FLAGS + 39, 1, false], [STORY_FLAGS + 45, 1, false],
 	[STORY_FLAGS + 0x61, 1, false], [LEVEL_BLOCK, 1, false],
 	[CASTING_SPELL, 4, false], [0x801B2588, 4, false], [0x801B2522, 2, false],
-	[0x80081870, 2, false], [0x80081874, 2, false], [0x80081876, 2, false],
-	[0x80081880, 2, false],
+	[0x80081868, 2, false], [0x8008186A, 2, false], [0x8008186C, 2, false],
+	[0x8008186E, 2, false], [0x80081870, 2, false], [0x80081872, 2, false],
+	[0x80081874, 2, false], [0x80081876, 2, false], [0x80081878, 2, false],
+	[0x8008187A, 2, false], [0x8008187C, 2, false], [0x8008187E, 2, false],
+	[0x80081880, 2, false], [0x80081882, 2, false],
+	[0x801B25E2, 1, false], [0x801B25E3, 1, false],
+	[0x8009C24C, 4, false], [0x8009C250, 4, false], [0x8009C254, 4, false],
+	[0x8009C258, 4, false],
 	[SPELL_TABLE + 24 * 0x00, 1, false], [SPELL_TABLE + 24 * 0x01, 1, false], [SPELL_TABLE + 24 * 0x02, 1, false],
 	[SPELL_TABLE + 24 * 0x03, 1, false], [SPELL_TABLE + 24 * 0x04, 1, false], [SPELL_TABLE + 24 * 0x05, 1, false],
 	[SPELL_TABLE + 24 * 0x06, 1, false], [SPELL_TABLE + 24 * 0x07, 1, false], [SPELL_TABLE + 24 * 0x08, 1, false],
@@ -461,15 +467,16 @@ func mem_set(addr: int, v: int) -> void:
 		KFGame.minutes = v
 	elif addr == 0x801B2522:
 		KFCard.kept["b2522"] = PackedByteArray([v & 0xFF, (v >> 8) & 0xFF])
-	elif addr in [0x80081870, 0x80081874, 0x80081876, 0x80081880]:
+	elif addr >= 0x80081868 and addr <= 0x80081882 and (addr & 1) == 0:
 		if KFPad.binding.is_empty():
 			KFPad.apply()
-		KFPad.binding[_BIND_SLOT[addr]] = v
-
-
-# The four control slots clear_movement_state reads, as KFPad.binding has them.
-const _BIND_SLOT := {0x80081870: KFPad.ATTACK, 0x80081874: KFPad.ACTION,
-	0x80081876: KFPad.USE, 0x80081880: KFPad.MAP}
+		KFPad.binding[(addr - 0x80081868) >> 1] = v
+	elif addr == 0x801B25E2:
+		KFPad.action_type = v & 0xFF
+	elif addr == 0x801B25E3:
+		KFPad.move_type = v & 0xFF
+	elif addr >= 0x8009C24C and addr <= 0x8009C258 and (addr & 3) == 0:
+		KFPad.menu_buttons[(addr - 0x8009C24C) >> 2] = v
 
 
 # @port check -- the fields MEM_WORKED names, as the game's bytes would hold them
@@ -500,10 +507,16 @@ func mem_get(addr: int) -> int:
 	if addr == 0x801B2522:
 		var b := KFCard.kept_bytes("b2522", 2)
 		return int(b[0]) | int(b[1]) << 8
-	if addr in _BIND_SLOT:
+	if addr >= 0x80081868 and addr <= 0x80081882 and (addr & 1) == 0:
 		if KFPad.binding.is_empty():
 			KFPad.apply()
-		return int(KFPad.binding[_BIND_SLOT[addr]])
+		return int(KFPad.binding[(addr - 0x80081868) >> 1])
+	if addr == 0x801B25E2:
+		return KFPad.action_type
+	if addr == 0x801B25E3:
+		return KFPad.move_type
+	if addr >= 0x8009C24C and addr <= 0x8009C258 and (addr & 3) == 0:
+		return int(KFPad.menu_buttons[(addr - 0x8009C24C) >> 2])
 	return 0
 var fade := 0
 var inventory := KFItems.new()
@@ -536,6 +549,7 @@ var light := [0, 0]
 var guard := 0
 var shielded := 0
 var bonus := [0, 0, 0]
+var save_spawns: Array = []         # save_loaded_fixup's effect_spawn calls, for tools/against.py
 # Casting (tools/magic.py): the action pending (0x801b25e9, 0xff none), the
 # shots it has left (0x801b25ea), the frames between them (0x801b25eb) and
 # to the next (0x801b25ec); the cast's offset from the eye (0x801b2630,
@@ -653,7 +667,6 @@ func _arrive(d: Dictionary) -> void:
 # stats; and the magic meter is game_main's block_zero of the player block,
 # which nothing restores.
 # @orig game:0x8005ffd0 save_restore  status:partial -- the player's fields the port keeps, the curse and the timers among them; what it keeps without reading (0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present) is KFCard.kept, the panel's bytes and the minutes KFCard.put's
-# @orig game:0x80028f90 save_loaded_fixup  status:partial -- the clearing (sub_80028e9c), equip_weapon, the stats and the control scheme (apply_control_scheme, KFPad.apply); not equip_armour(0xff, 0xff) or the three bonus timers' effects respawned (effect_spawn); set_spell_a/b's banks through KFAudio.spell_bank
 func take_save(f: Dictionary) -> void:
 	flying = false
 	gx = KFCard.num(f, "x", true)
@@ -709,15 +722,58 @@ func take_save(f: Dictionary) -> void:
 	mp_hold = int(tm[12])
 	practice = KFCard.halves(f, "b250a")
 	guard = 0
-	equip_weapon(KFCard.num(f, "weapon"))       # the meter 0, the pause, the stats
-	KFAudio.get_audio().spell_bank(0, spell_a)  # set_spell_a's and set_spell_b's banks
-	KFAudio.get_audio().spell_bank(1, spell_b)
-	var pan: PackedByteArray = f["panel"]         # apply_control_scheme, 0x801b25e3 and e2
-	KFPad.apply(int(pan[8]), int(pan[7]))
+	weapon_id = KFCard.num(f, "weapon")         # save_restore's 0x801b25af, before the fixup
+	save_loaded_fixup()
 	rotation.y = float(facing) * TAU / 4096.0
 	_to_godot()
 	KFInfo.note("save: level %d at (%d, %d, %d), facing 0x%x; %d exp, %d gold" % [
 		_level(), gx, gy, gz, facing, int(character["exp"]), gold])
+
+
+# save_loaded_fixup (0x80028f90): equip_armour(0xff, 0xff), equip_weapon on
+# the weapon in hand, set_spell_a and set_spell_b on the two in hand (the
+# button's thing cleared when a spell is there), sub_80028e9c's clearing, the
+# three bonus timers' effects spawned -- 0x1a twice for 0x801b256a, 0x1b once
+# for 0x801b256c, 0x1c twice for 0x801b256e -- player_recalc_stats and
+# apply_control_scheme.
+# @orig game:0x80028f90 save_loaded_fixup  status:verified -- tools/against.py, 420 of 420 cases of the game's own: equip_armour(0xff, 0xff), equip_weapon, set_spell_a/b's banks, item_b cleared, sub_80028e9c, the three bonus timers' effects, recalc_stats and apply_control_scheme
+func save_loaded_fixup() -> void:
+	equip_armour(0xFF, 0xFF)
+	equip_weapon(weapon_id)
+	var au := KFAudio.get_audio()
+	au.spell_bank(0, spell_a)
+	if spell_b != 0xFF:
+		item_b = 0xFF
+	au.spell_bank(1, spell_b)
+	_clear_motion()
+	save_spawns = []
+	if int(bonus[0]) != 0:
+		_save_effects(0x1A)
+	if int(shielded) != 0:
+		_save_effects(0x1B)
+	if int(bonus[1]) != 0:
+		_save_effects(0x1C)
+	recalc_stats()
+	KFPad.apply(KFPad.move_type, KFPad.action_type)
+
+
+# What save_loaded_fixup spawns at the player's place: the protecting marks'
+# 0x1a and 0x1c twice each, with the second stack word 0 and 1, the refusal's
+# 0x1b once. The spawns are recorded for tools/against.py's case.
+# @port helper -- save_loaded_fixup's effect_spawn calls
+func _save_effects(kind: int) -> void:
+	var pt := PackedByteArray()
+	pt.resize(16)
+	pt.encode_s32(0, gx)
+	pt.encode_s32(4, gy)
+	pt.encode_s32(8, gz)
+	var n := 2 if kind != 0x1B else 1
+	var fx := get_node_or_null("../Effects")
+	for i in n:
+		var second := i if kind != 0x1B else 0
+		save_spawns.append(["effect_spawn", 0xA, 0x40, kind, gx, gy, gz, second])
+		if fx != null and fx.has_method("spawn"):
+			fx.spawn(0xA, 0x40, kind, pt, [null, second])
 
 
 # What save_serialise reads of the player, out of the port: take_save the

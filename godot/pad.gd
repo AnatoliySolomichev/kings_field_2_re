@@ -134,10 +134,15 @@ const PADS := {
 
 # 0x8001f4c0, the schemes into the slots. See START_MOVE for what the port
 # starts with.
-# @orig game:0x8001f4c0 apply_control_scheme  status:verified -- 28 of 28 schemes fill the fourteen slots and the menus' four words (gp+0x38..0x44) as the game's own run over menu1 does (the self-test, from tools/ui.py export_cases)
+# @orig game:0x8001f4c0 apply_control_scheme  status:verified -- 28 of 28 schemes fill the twelve slots the game's own writes and the menus' four words (gp+0x38..0x44) as the game's own run over menu1 does (the self-test, from tools/ui.py export_cases); the map and pause slots 0x80081880, 0x80081882 are never written by the game's own, SELECT and START as the first apply leaves them
 static func apply(move := START_MOVE, action := START_ACTION) -> void:
 	move_type = move
 	action_type = action
+	var old_map := SELECT
+	var old_pause := START
+	if binding.size() > PAUSE:
+		old_map = int(binding[MAP])
+		old_pause = int(binding[PAUSE])
 	binding = PackedInt32Array()
 	binding.resize(14)
 	var m: Array = MOVE_PRESETS[clampi(move_type, 0, MOVE_PRESETS.size() - 1)]
@@ -151,8 +156,8 @@ static func apply(move := START_MOVE, action := START_ACTION) -> void:
 	binding[ALT_D] = m[7]
 	for slot in ACTION_PRESETS[clampi(action_type, 0, ACTION_PRESETS.size() - 1)]:
 		binding[slot] = ACTION_PRESETS[action_type][slot]
-	binding[MAP] = SELECT
-	binding[PAUSE] = START
+	binding[MAP] = old_map
+	binding[PAUSE] = old_pause
 	# 0x8001f858: action schemes 0 and 1 confirm with CIRCLE and cancel with
 	# CROSS, 2 and 3 the other way round
 	menu_buttons = [0x20, 0x40, 1, 3] if action_type < 2 else [0x40, 0x20, 3, 1]
