@@ -334,6 +334,8 @@ func listen(eye: Array, view_yaw: int) -> void:
 # The menus' noises (ui_sound), as the game's 73 calls make them.
 # @port engine -- KFSound.ui_sound's calls acted out
 func ui(mode: int) -> void:
+	if hearing:
+		heard.append(["ui_sound", mode])
 	var w := world()
 	KFSound.ui_sound(w, mode)
 	run(w)

@@ -4360,11 +4360,19 @@ and system. "Use item" (`0x8001aa84`) lists the things 95..149 in inventory_a
 | earth herb | HP + 50 |
 | antidote | the poison gone, HP + 15 |
 | herbal liquid | HP to the full |
-| dragon crystal | HP and MP to the full |
-| blood stone | clears 0x801b2568, holds turn_slow_timer to 0x40 |
+| dragon crystal | HP and MP to the full; `sub_8001b4f8`: the poison, the paralysis and the slowing gone, the slowing held to 0x40, the curse and darkness timers held to 0x40 with their levels 0 |
+| blood stone | clears 0x801b2568, holds turn_slow_timer to 0x40, and `sub_8001b594`/`sub_8001b564` hold the curse and darkness timers to 0x40 with their levels 0 |
 | moon stone | MP + 40 |
 | blue potion | HP + 100, a crystal flask back |
-| gold potion | HP + 200, MP + 100, a crystal flask back |
+| gold potion | HP + 200, MP + 100, a crystal flask back, and the same cures as the dragon crystal (`sub_8001b4f8`) |
+
+Its own arm is held whole to the game's own (`tools/against.py
+item_consume`, 420 of 420 cases over the snapshots, 2026-12-22): the counts
+wrapped to 16 bits and held to HP and MP at their most, the three timer
+clamps signed as the game reads them, each thing one fewer, the flask back
+from either potion, and `ui_sound(9)` at the end; the port's
+`player.gd item_consume` and its three helpers `_cure_conditions`,
+`_curse_hold` and `_dark_hold`.
 
 and then `use_item` runs for it, whose last step is the level's own entry 2
 and, when nothing has answered, "Nothing Happens" (below, "A thing used").

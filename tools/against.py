@@ -519,6 +519,32 @@ def make_clear_movement(rng, cpu):
     return []
 
 
+def make_item_consume(rng, cpu):
+    """item_consume over a snapshot: the eight eaten things, the two fruits
+    and the flask strewn in inventory_a's counts; HP and MP and their most,
+    the poison, the paralysis, the slowing, the curse and the darkness with
+    their levels at random; an eaten thing, a fruit, the flask or one of the
+    ids that are left."""
+    for i in (0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6F, 0x70, 0x76, 0x77, 0x78):
+        put(cpu, 0x800C85E8 + i, 1, rng.choice((0, 0, 1, 1, 2, rng.randrange(3, 256))))
+    hp_max = rng.choice((1, 50, 120, 999, 0xFF00, 0xFFFF, rng.randrange(0x10000)))
+    put(cpu, 0x801B24FA, 2, hp_max)
+    put(cpu, 0x801B24FC, 2, rng.choice((0, hp_max, 0xFFFE, rng.randrange(0x10000))))
+    mp_max = rng.choice((0, 30, 120, 999, 0xFFFF, rng.randrange(0x10000)))
+    put(cpu, 0x801B24FE, 2, mp_max)
+    put(cpu, 0x801B2500, 2, rng.choice((0, mp_max, 0xFFFE, rng.randrange(0x10000))))
+    put(cpu, 0x801B255C, 2, rng.choice((0, 1, 0x384, rng.randrange(0x10000))))
+    for a in (0x801B2566, 0x801B2568):
+        put(cpu, a, 2, rng.choice((0, 1, 0x40, 0x41, 0x100, 0x8000, 0xFFFF,
+                                   rng.randrange(0x10000))))
+    for a in (0x801B255E, 0x801B2560, 0x801B2562, 0x801B2564):
+        put(cpu, a, 2, rng.choice((0, 0, 1, 0x40, 0x41, 0x100, 0x8000, 0xFFFF,
+                                   rng.randrange(0x10000))))
+    return [rng.choice((0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6F, 0x70, 0x77, 0x78,
+                        0x6E, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76,
+                        rng.choice(tuple(range(0x68, 0x79)))))]
+
+
 def make_reset_story(rng, cpu):
     """What reset_story_flags writes, strewn first so that a write of what
     was there is seen: the flags, level_state and its index, the pack."""
@@ -1947,6 +1973,9 @@ SPECS = {s.name: s for s in (
          allow={**PADS, **RESTORE_ALLOW}, context=PLAYER_BLOCK),
     Spec("clear_movement_state", 0x8002B6F0, "player.gd", "clear_movement",
          make_clear_movement, context=PLAYER_BLOCK),
+    Spec("item_consume", 0x8001B254, "player.gd", "item_consume", make_item_consume,
+         {mipsrun.UI_SOUND: ("ui_sound", 1)},
+         context=lambda args: PLAYER_BLOCK + [(0x800C85E8, 150)]),
     Spec("equip_armour", 0x8002BB84, "player.gd", "equip_armour", make_equip_armour,
          allow=EQUIP_ALLOW, context=PLAYER_BLOCK),
     Spec("equip_weapon", 0x8002BDC0, "player.gd", "equip_weapon", make_equip_weapon,

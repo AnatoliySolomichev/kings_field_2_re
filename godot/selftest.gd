@@ -1130,7 +1130,7 @@ func _against() -> bool:
 			KFGame.block = []
 			KFGame.minutes = 0
 			KFCard.kept = {}
-			var mem: Array = pl.MEM
+			var mem: Array = pl.mem_fields() if pl.has_method("mem_fields") else pl.MEM
 			var worked: Array = pl.MEM_WORKED
 			var inp := _runs(c["in"])
 			var rom := _runs(c["rom"])
@@ -2323,6 +2323,8 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 			pl._restore()
 		"clear_movement_state":
 			pl.clear_movement()
+		"item_consume":
+			pl.item_consume(int(a[0]))
 		"equip_armour", "equip_weapon", "new_character":
 			if not pl.equip.load_tables():
 				return false
@@ -2403,6 +2405,8 @@ static func _value(bytes: Dictionary, a: int, n: int, signed: bool, old: int) ->
 
 # @port check -- a MEM entry's field of the port's script
 static func _field(obj, e: Array) -> int:
+	if str(e[3]) == "inventory":
+		return int((obj.inventory.a as PackedByteArray)[int(e[4])])
 	var v = obj.get(str(e[3]))
 	if e[4] is String:
 		return int((v as Dictionary).get(str(e[4]), 0))
@@ -2411,7 +2415,11 @@ static func _field(obj, e: Array) -> int:
 
 # @port check -- a MEM entry's field of the port's script, set
 static func _set_field(obj, e: Array, v: int) -> void:
-	if e[4] is String:
+	if str(e[3]) == "inventory":
+		var a: PackedByteArray = (obj.inventory.a as PackedByteArray).duplicate()
+		a[int(e[4])] = v & 0xFF
+		obj.inventory.a = a
+	elif e[4] is String:
 		var d: Dictionary = (obj.get(str(e[3])) as Dictionary).duplicate()
 		d[str(e[4])] = v
 		obj.set(str(e[3]), d)

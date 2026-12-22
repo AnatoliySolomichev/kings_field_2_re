@@ -1041,6 +1041,20 @@
    "logic_game": 86.2,
    "logic_open": 60.4,
    "open": 49.8
+  },
+  {
+   "all": 72.9,
+   "boot": 43.5,
+   "date": "2026-12-22",
+   "end": 32.6,
+   "engine": 74.5,
+   "game": 74.1,
+   "logic": 85.1,
+   "logic_boot": 96.2,
+   "logic_end": 38.7,
+   "logic_game": 86.3,
+   "logic_open": 60.4,
+   "open": 49.8
   }
  ],
  "instructions": {
@@ -1049,11 +1063,11 @@
    "engine_done": 8662.0,
    "library": 46359,
    "logic": 69714,
-   "logic_done": 59259.5,
+   "logic_done": 59310.5,
    "own": 81346,
    "partial": 11381,
-   "transcribed": 12393,
-   "verified": 41176
+   "transcribed": 12224,
+   "verified": 41396
   },
   "boot": {
    "engine": 63,
@@ -1082,11 +1096,11 @@
    "engine_done": 8010.0,
    "library": 19807,
    "logic": 66835,
-   "logic_done": 57625.5,
+   "logic_done": 57676.5,
    "own": 77815,
    "partial": 10419,
-   "transcribed": 12004,
-   "verified": 40412
+   "transcribed": 11835,
+   "verified": 40632
   },
   "open": {
    "engine": 481,
@@ -1101,15 +1115,15 @@
   }
  },
  "now": {
-  "all": 72.8,
+  "all": 72.9,
   "boot": 43.5,
   "end": 32.6,
   "engine": 74.5,
   "game": 74.1,
-  "logic": 85.0,
+  "logic": 85.1,
   "logic_boot": 96.2,
   "logic_end": 38.7,
-  "logic_game": 86.2,
+  "logic_game": 86.3,
   "logic_open": 60.4,
   "open": 49.8
  }

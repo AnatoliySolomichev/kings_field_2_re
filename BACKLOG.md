@@ -104,10 +104,10 @@ finish, none of them blocking:
   on the screens whose pad the checks hold -- the lists' chrome and the
   prompt, the storage, the shops, the inn, BUTTON CONFIG, OPTIONs 1 and 2,
   QUIT GAME, and the main page as it opens (FORMATS.md, "The sounds
-  played") -- are wired; not yet the status pages, LOAD and SAVE or
-  `item_consume`'s 9 (use item, use magic, the equipment's page and lists,
-  the guide and the pages of lines -- main, records, storage, system, shop
-  -- are, 2026-12-18); what
+  played") -- are wired; not yet the status pages or LOAD and SAVE (use item,
+  use magic, the equipment's page and lists, the guide, the pages of lines
+  -- main, records, storage, system, shop -- and `item_consume`'s 9 are,
+  2026-12-18 and 2026-12-22); what
   PCSX-Redux's SPU does differs from the model (a decay at sustain level 15,
   the linear release's speed), and which is the console's is open. Missing
   from the chip: the reverb, the noise, the Gaussian interpolation, the main

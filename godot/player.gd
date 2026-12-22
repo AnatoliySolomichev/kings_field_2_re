@@ -418,6 +418,16 @@ const MEM_WORKED := [[0x801B260A, 2, true],
 var _held_given := 0
 
 
+# MEM and the pack's first array (0x800c85e8, 150 counts), for what holds the
+# port to the game's own code over item_consume (tools/against.py).
+# @port check -- MEM plus inventory_a's counts
+func mem_fields() -> Array:
+	var out := MEM.duplicate(true)
+	for i in KFItems.COUNT:
+		out.append([0x800C85E8 + i, 1, false, "inventory", i])
+	return out
+
+
 # The fields MEM_WORKED names, put as the game's bytes would leave them.
 # @port check -- MEM_WORKED's fields put back where the port keeps them, for tools/against.py's cases
 func mem_set(addr: int, v: int) -> void:
@@ -2019,41 +2029,82 @@ static func eats(thing: int) -> bool:
 # the paralysis off and the slowing held to 0x40, the moon stone MP +40, the
 # blue potion HP +100, the gold potion HP +200 and MP +100, each held to its
 # most; the fruits only counted down (use_item has their arms), a potion's
-# crystal flask back. Verdite, the crystals and a thing not held are left.
-# True when it ate.
-# @orig game:0x8001b254 item_consume  status:transcribed -- not ui_sound(9)
+# crystal flask back; the blood stone and sub_8001b4f8 hold the curse and the
+# darkness timers to 0x40, and sub_8001b4f8 (the dragon crystal and the gold
+# potion) clears the poison, the paralysis and the slowing first; the sound 9
+# as it is eaten. Verdite, the crystals and a thing not held are left. True
+# when it ate.
+# @orig game:0x8001b254 item_consume  status:verified -- tools/against.py, 420 of 420 cases of the game's own: every eaten thing's good and cure, the crystal flask, the clamp and the sound 9
 func item_consume(id: int) -> bool:
 	if id == 0x6E or (id >= 0x71 and id <= 0x76) or int(inventory.a[id]) == 0:
 		return false
 	match id:
 		0x68:
-			hp += 0x32
+			hp = (hp + 0x32) & 0xFFFF
 		0x69:
 			poison = 0
-			hp += 0xF
+			hp = (hp + 0xF) & 0xFFFF
 		0x6A:
 			hp = hp_max
 		0x6B:
 			hp = hp_max
 			mp = int(character.get("mp_max", mp))
+			_cure_conditions()                  # sub_8001b4f8 (0x8001b434)
 		0x6C:                                       # the blood stone (0x8001b350)
-			if int(caps["paralysis"]) > 0:
+			if coll._s16(int(caps["paralysis"])) > 0:
 				caps["paralysis"] = 0
-			if int(caps["slow"]) >= 0x41:
+			if coll._s16(int(caps["slow"])) >= 0x41:
 				caps["slow"] = 0x40
+			_curse_hold()
+			_dark_hold()
 		0x6D:
-			mp += 0x28
-			mp = mini(mp, int(character.get("mp_max", mp)))
+			mp = (mp + 0x28) & 0xFFFF
 		0x77:
-			hp += 0x64
+			hp = (hp + 0x64) & 0xFFFF
 		0x78:
-			hp += 0xC8
-			mp = mini(mp + 0x64, int(character.get("mp_max", mp + 0x64)))
-	hp = mini(hp, hp_max)
+			hp = (hp + 0xC8) & 0xFFFF
+			mp = (mp + 0x64) & 0xFFFF
+			_cure_conditions()
+	if hp > hp_max:
+		hp = hp_max
+	if mp > int(character.get("mp_max", mp)):
+		mp = int(character.get("mp_max", mp))
 	inventory.a[id] = int(inventory.a[id]) - 1
 	if id == 0x77 or id == 0x78:
-		inventory.a[0x76] = int(inventory.a[0x76]) + 1       # the crystal flask back
+		inventory.a[0x76] = (int(inventory.a[0x76]) + 1) & 0xFF   # the crystal flask back
+	KFAudio.get_audio().ui(9)
 	return true
+
+
+# sub_8001b4f8 (0x8001b4f8): the paralysis let go, the slowing held to 0x40,
+# the poison gone, and the curse and darkness timers held down (below).
+# @orig game:0x8001b4f8 sub_8001b4f8  status:verified -- through item_consume, tools/against.py, 420 of 420 cases of the game's own, the dragon crystal's and the gold potion's
+func _cure_conditions() -> void:
+	if coll._s16(int(caps["paralysis"])) > 0:
+		caps["paralysis"] = 0
+	if coll._s16(int(caps["slow"])) >= 0x41:
+		caps["slow"] = 0x40
+	poison = 0
+	_curse_hold()
+	_dark_hold()
+
+
+# sub_8001b594 (0x8001b594): the curse's timer held down to 0x40 and its
+# level cleared when it was above.
+# @orig game:0x8001b594 sub_8001b594  status:verified -- through item_consume, tools/against.py, 420 of 420 cases of the game's own
+func _curse_hold() -> void:
+	if coll._s16(int(curse[0])) >= 0x41:
+		curse[0] = 0x40
+		curse[1] = 0
+
+
+# sub_8001b564 (0x8001b564): the darkness's timer held down to 0x40 and its
+# level cleared when it was above.
+# @orig game:0x8001b564 sub_8001b564  status:verified -- through item_consume, tools/against.py, 420 of 420 cases of the game's own
+func _dark_hold() -> void:
+	if coll._s16(int(dark[0])) >= 0x41:
+		dark[0] = 0x40
+		dark[1] = 0
 
 
 # pause_menu's end (0x8001a978): what "use magic" handed back, with 0x1000
