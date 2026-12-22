@@ -3061,10 +3061,15 @@ func _lock(r) -> void:
 # object_give (0x8005db30) up to its own frames: not a thing whose +0x38 is
 # not 0xff; gold counted at once; anything else starts the flight. True when
 # the walk is to wait for it.
-# @orig game:0x8005db30 object_give  status:partial -- the gold, the start of the flight, and a key on a pedestal kept while its gate moves (.L3); not type 0x85 on level 7, nor +0xe
+# @orig game:0x8005db30 object_give  status:partial -- the gold, the start of the flight, the type 0x85 facing test on level 7 (.L4), and a key on a pedestal kept while its gate moves (.L3); not +0xe
 func _give(r, at: int) -> bool:
 	if int(r["lock"]) != FREE:
 		return false
+	# .L4: on level 7 a type 0x85 is taken only when the player faces it
+	# within 0x100 of the angle opposite its own
+	if int(r["type"]) == 0x85 and KFGame.level == 7:
+		if not _facing(player.facing, (int(r["angles"][1]) + 0x800) & 0xFFF, 0x100):
+			return false
 	# a key standing on a pedestal (opcode 0x70) stays while the object the
 	# pedestal serves is a gate on the move
 	if int(r["op"]) == KEY_OP and int(r["type"]) in PEDESTAL_KEYS:
