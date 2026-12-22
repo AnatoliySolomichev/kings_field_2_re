@@ -76,7 +76,7 @@ func _ready() -> void:
 
 # load_entry's start: the page, and load_wait_screen(0, 0xc). A sign's page is
 # ITEM.T 0x96 + n, read/N.png; a conversation's line TALK.T n, talk/N.png.
-# @orig game:0x800441d4 load_entry  status:partial -- the page and the frames; the page comes ready-made from tools/readables.py rather than through VRAM
+# @orig game:0x800441d4 load_entry  status:transcribed -- whole: the page and its frames; the page comes ready-made from tools/readables.py (read/N.png, talk/N.png) rather than through VRAM, and load_wait_screen is the port's document node
 func open(n: int) -> bool:
 	return open_path("res://read/%d.png" % n)
 

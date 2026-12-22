@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **75.0%** | 481 | 100.0% | 61.8% | 17266 |
-| game | 77815 | 66835 | **88.6%** | 10980 | 73.0% | 76.1% | 19807 |
+| game | 77815 | 66835 | **88.7%** | 10980 | 73.0% | 76.2% | 19807 |
 | end | 680 | 572 | **65.2%** | 108 | 100.0% | 54.9% | 9286 |
-| **all** | 81346 | 69714 | **88.0%** | 11632 | 74.5% | 75.4% | 46359 |
+| **all** | 81346 | 69714 | **88.1%** | 11632 | 74.5% | 75.5% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%), 2026-12-22 75.5% (logic 88.1%).
 
 ## The engine, routine by routine
 
@@ -626,7 +626,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | function | in the game | status |
 | --- | --- | --- |
 | [`_ready`](godot/document.gd#L56) | — port's own, *engine*: the darkening and the two passes of the page, as nodes | |
-| [`open`](godot/document.gd#L80) | `game:0x800441d4` load_entry | partial |
+| [`open`](godot/document.gd#L80) | `game:0x800441d4` load_entry | transcribed |
 | [`page_path`](godot/document.gd#L89) | — port's own, *helper*: load_entry's (archive, entry) as the port's page | |
 | [`follow`](godot/document.gd#L102) | — port's own, *check*: the game's shown entry laid over the port's world | |
 | [`open_path`](godot/document.gd#L127) | — port's own, *helper*: load_entry on a page tools/readables.py or tools/talk.py wrote | |
@@ -2795,7 +2795,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80043a08` level_props_init | [`godot/props.gd:100`](godot/props.gd#L100) | `func init_record` | verified |
 | `game:0x80043bb8` load_wait_screen | [`godot/document.gd:149`](godot/document.gd#L149) | `func step` | transcribed |
 | `game:0x80043bb8` load_wait_screen | [`godot/document.gd:200`](godot/document.gd#L200) | `func _show` | transcribed |
-| `game:0x800441d4` load_entry | [`godot/document.gd:79`](godot/document.gd#L79) | `func open` | partial |
+| `game:0x800441d4` load_entry | [`godot/document.gd:79`](godot/document.gd#L79) | `func open` | transcribed |
 | `game:0x800442c8` load_entry+0xf4 | [`godot/document.gd:150`](godot/document.gd#L150) | `func step` | transcribed |
 | `game:0x800443c8` stamp_table | [`godot/doors.gd:723`](godot/doors.gd#L723) | `func _stamp_table` | verified |
 | `game:0x800443c8` stamp_table | [`godot/objplace.gd:180`](godot/objplace.gd#L180) | `func stamp_table` | verified |
