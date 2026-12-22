@@ -2894,7 +2894,7 @@ static func pedestal_step(p, key, gate, c: KFCollision) -> bool:
 # up and the key stands at the pedestal plus fixed_madd from `from` to `to`,
 # both turned by the pedestal's angles, count / 20 of the way. At 20 the
 # key's +0x38 is 0xff, free to take, the state 0x63, and the answer true.
-# @orig game:0x80046914 object_use_state  status:partial -- with the pedestals' arguments: 72 frames of the game's own code with Silviera's, and silv2's end; 3240 with Orladin's (tools/seals.py); its sound (0x12) as the key comes to rest (heard). Not in the record: the pedestal's slot at the key's +0x40 (kept beside it as `link`), init_object_record's scale, +0xa and +0x10, the keys 0x85's and 0x88's +0xe, the sound's level-change rule; pedestals.gd use_state has them all
+# @orig game:0x80046914 object_use_state  status:transcribed -- with the pedestals' arguments: 72 frames of the game's own code with Silviera's, and silv2's end; 3240 with Orladin's (tools/seals.py), the compared fields held; init_object_record's scale (+0x2c..+0x30 0x1000), +0xa (counter) and +0x10 (fade), +0xe for the key types 0x85 (-0xdc) and 0x88 (0x64), the pedestal's slot at the key's +0x40 (spring, beside extra `link`), and the sound's level-change rule (KFGame.level_change_busy 0 here) are in; vab/the rule's busy state is the port's
 static func use_state(p, key, c: KFCollision,
 		from: Array = KEY_START, to: Array = KEY_END) -> bool:
 	if int(p["state"]) == 0:
@@ -2902,11 +2902,22 @@ static func use_state(p, key, c: KFCollision,
 			return false
 		p["n"] = KEY_FRAMES - 1 if int(key["lock"]) != 0 else 0
 		p["state"] = 1
+		var kt := int(key["type"])
 		key["op"] = KEY_OP
 		key["b0"] = int(p["b0"])
 		key["b1"] = 0x80
+		key["sx"] = 0x1000
+		key["sy"] = 0x1000
+		key["sz"] = 0x1000
+		key["counter"] = 0
+		key["spring"] = int(p["slot"])
 		key["link"] = int(p["slot"])
-		key["angles"] = [0x400 if int(key["type"]) == ORLADIN_KEY else 0, int(p["angles"][1]), 0]
+		key["bias"] = 0
+		if kt == 0x85:
+			key["bias"] = -0xDC & 0xFFFF
+		elif kt == ORLADIN_KEY:
+			key["bias"] = 0x64
+		key["angles"] = [0x400 if kt == ORLADIN_KEY else 0, int(p["angles"][1]), 0]
 		key["b2"] = 0
 		key["b5"] = 0xFF
 		key["fade"] = 0
@@ -2923,7 +2934,8 @@ static func use_state(p, key, c: KFCollision,
 		lerp_i(int(a[2]), int(b[2]), t) + at.z)
 	if int(p["n"]) < KEY_FRAMES:
 		return false
-	heard.append([int(KFObjRec.val(key, "slot", -1)), 0x12])     # object_sound(the key, 0x12): no level change here
+	if int(KFGame.level_change_busy) == 0:
+		heard.append([int(KFObjRec.val(key, "slot", -1)), 0x12])
 	key["lock"] = FREE
 	p["state"] = AT_REST
 	return true

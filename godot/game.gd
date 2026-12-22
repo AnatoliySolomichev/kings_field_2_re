@@ -69,6 +69,11 @@ static var sound := [0x80, 0x50, 0x80]
 # (vblank_tick); game_main's block_zero and new_character zero it, a save
 # carries it
 static var minutes := 0
+# 0x8018fad4 and 0x8018fad6: level-load's busy counter and phase, which the
+# port's levels change at once (0 at rest); object_use_state's sound waits for
+# the counter to be 0
+static var level_change_busy := 0
+static var level_change_phase := 0
 # 0x801c12ec, one up every vertical blank with vblank_count (vblank_tick),
 # and 0x801c12f0, one up with them too; frame_limit reads the first, nothing
 # the port has reads the second
