@@ -282,7 +282,11 @@ which opens, writes and erases `bu00:BASLUS-00255TEMP`) followed by
 5. The shell reads `next_exe`, loads `GAME.EXE` and `Exec`s it.
 
 **In the port:** [godot/opening.gd](godot/opening.gd) runs that state machine
-over the images `tools/opening.py` extracts, at the coordinates above.
+over the images `tools/opening.py` extracts, at the coordinates above. The
+`Program Loading` screen is the two quads `open_main+0x3e4` files off the card
+at VRAM (960, 0): its top-left 120x120 at (100, 30) and its bottom 160x24 strip
+at (80, 160) (the strip's v is 120..144, the top's 0..120), CLUTs 0x323c and
+0x327c.
 
 ---
 

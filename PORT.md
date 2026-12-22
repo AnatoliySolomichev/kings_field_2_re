@@ -1681,8 +1681,8 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_tint`](godot/opening.gd#L506) | — port's own, *helper*: a colour less the fade, as Godot's tint (0x80 is 1) | |
 | [`_draw_added`](godot/opening.gd#L512) | — port's own, *engine*: the layers' added primitives: KING'S and FIELD II out of their pictures, b's strips out of the text page | |
 | [`_draw_entries`](godot/opening.gd#L530) | — port's own, *engine*: title_layer_c's quads, drawn added (GetTPage's abr 1) on the node `lit` | |
-| [`_draw_loading`](godot/opening.gd#L545) | `open:0x800121f8` open_main+0x3e4 | partial |
-| [`_caption`](godot/opening.gd#L551) | — port's own, *check*: the readout line | |
+| [`_draw_loading`](godot/opening.gd#L545) | `open:0x800121f8` open_main+0x3e4 | verified |
+| [`_caption`](godot/opening.gd#L552) | — port's own, *check*: the readout line | |
 
 ### [`godot/pad.gd`](godot/pad.gd)
 
@@ -3203,7 +3203,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `open:0x80011e14` open_main | [`godot/opening.gd:167`](godot/opening.gd#L167) | `func _tick` | partial |
 | `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:97`](godot/opening.gd#L97) | `func _ready` | transcribed |
 | `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:245`](godot/opening.gd#L245) | `func _movie_tick` | transcribed |
-| `open:0x800121f8` open_main+0x3e4 | [`godot/opening.gd:544`](godot/opening.gd#L544) | `func _draw_loading` | partial |
+| `open:0x800121f8` open_main+0x3e4 | [`godot/opening.gd:544`](godot/opening.gd#L544) | `func _draw_loading` | verified |
 | `open:0x800123cc` title_confirm_fade | [`godot/opening.gd:342`](godot/opening.gd#L342) | `func confirm_plan` | verified |
 | `open:0x80012500` init_graphics | [`godot/boot.gd:59`](godot/boot.gd#L59) | `func _fit` | transcribed |
 | `open:0x8001273c` play_title_music | [`godot/opening.gd:233`](godot/opening.gd#L233) | `func _start_title_music` | transcribed |

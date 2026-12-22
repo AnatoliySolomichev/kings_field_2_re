@@ -541,10 +541,11 @@ func _draw_entries() -> void:
 	lit.draw_texture_rect_region(text, Rect2(272, 202, 96, 8), Rect2(96, 16, 96, 8), c[1])
 
 
-# @orig open:0x800121f8 open_main+0x3e4  status:partial -- the "Program Loading" card off the 4-bit page at (960, 0); the rectangle is not checked against the primitive
+# @orig open:0x800121f8 open_main+0x3e4  status:verified -- the two POLY_FT4s off the 4-bit page at (960, 0) and its two CLUTs: the top-left 120x120 of the card at (100, 30), and its bottom 160x24 strip at (80, 160), each pixel for pixel
 func _draw_loading() -> void:
 	if loading:
-		draw_texture_rect(loading, Rect2(240, 48, 160, 144), false)
+		draw_texture_rect_region(loading, Rect2(100, 30, 120, 120), Rect2(0, 0, 120, 120))
+		draw_texture_rect_region(loading, Rect2(80, 160, 160, 24), Rect2(0, 120, 160, 144))
 
 
 # @port check -- the readout line
