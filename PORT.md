@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **75.0%** | 481 | 100.0% | 61.8% | 17266 |
-| game | 77815 | 66835 | **88.3%** | 10980 | 73.0% | 75.8% | 19807 |
+| game | 77815 | 66835 | **88.6%** | 10980 | 73.0% | 76.1% | 19807 |
 | end | 680 | 572 | **65.2%** | 108 | 100.0% | 54.9% | 9286 |
-| **all** | 81346 | 69714 | **87.6%** | 11632 | 74.5% | 75.1% | 46359 |
+| **all** | 81346 | 69714 | **88.0%** | 11632 | 74.5% | 75.4% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%).
 
 ## The engine, routine by routine
 
@@ -597,8 +597,8 @@ and to the markers -- a routine is the logic's or the engine's.
 | function | in the game | status |
 | --- | --- | --- |
 | [`_ready`](godot/cutscene.gd#L50) | `game:0x80014e4c` game_main+0x278 | transcribed |
-|  | `game:0x8003c9dc` load_data_screen | partial |
-|  | `game:0x80060d20` str_play | partial |
+|  | `game:0x8003c9dc` load_data_screen | transcribed |
+|  | `game:0x80060d20` str_play | transcribed |
 | [`_process`](godot/cutscene.gd#L108) | — port's own, *engine*: the card's 90 frames, then the movie to its end; the skip is | |
 | [`_finish`](godot/cutscene.gd#L135) | — port's own, *engine*: gives the player back its _process and goes | |
 
@@ -2735,7 +2735,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:191`](godot/scroll.gd#L191) | `func _swap` | transcribed |
 | `game:0x8003c1b8` draw_terrain+0x1e8 | [`godot/doors.gd:782`](godot/doors.gd#L782) | `func _draw_lift` | transcribed |
 | `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:146`](godot/compass.gd#L146) | `func _draw` | transcribed |
-| `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:48`](godot/cutscene.gd#L48) | `func _ready` | partial |
+| `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:48`](godot/cutscene.gd#L48) | `func _ready` | transcribed |
 | `game:0x8003d280` overlay_plane_18 | [`godot/game.gd:242`](godot/game.gd#L242) | `func plane_quads` | verified |
 | `game:0x8003d38c` overlay_plane_19 | [`godot/game.gd:243`](godot/game.gd#L243) | `func plane_quads` | verified |
 | `game:0x8003d41c` overlay_plane_17 | [`godot/game.gd:244`](godot/game.gd#L244) | `func plane_quads` | verified |
@@ -3173,7 +3173,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80060b0c` records_talkers | [`godot/seq.gd:182`](godot/seq.gd#L182) | `func talkers` | verified |
 | `game:0x80060c54` records_talker | [`godot/seq.gd:204`](godot/seq.gd#L204) | `func talker` | verified |
 | `game:0x80060cd0` seq_record_of | [`godot/seq.gd:219`](godot/seq.gd#L219) | `func record_of` | verified |
-| `game:0x80060d20` str_play | [`godot/cutscene.gd:49`](godot/cutscene.gd#L49) | `func _ready` | partial |
+| `game:0x80060d20` str_play | [`godot/cutscene.gd:49`](godot/cutscene.gd#L49) | `func _ready` | transcribed |
 | `game:0x80060fd4` str_play+0x2b4 | [`godot/crossing.gd:272`](godot/crossing.gd#L272) | `func movie_path` | transcribed |
 | `game:0x80061918` cutscene_reset | [`godot/scenes.gd:61`](godot/scenes.gd#L61) | `func reset` | transcribed |
 | `game:0x80061940` cutscene_step | [`godot/scenes.gd:99`](godot/scenes.gd#L99) | `func step` | verified |

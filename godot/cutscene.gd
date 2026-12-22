@@ -45,8 +45,8 @@ const CARD_FRAMES := 90
 
 
 # @orig game:0x80014e4c game_main+0x278  status:transcribed -- the guard bne $s1, 1, so on a new game only: cutscene_number 3, cutscene_record, then 0x80061bc4 -> str_play
-# @orig game:0x8003c9dc load_data_screen  status:partial -- LOAD.MSG as a picture; the port has no CD to wait on
-# @orig game:0x80060d20 str_play  status:partial -- which movie (build_str_name is a label inside it); the decoder is Godot's, and the skip the port's own: none of the 124 routines str_play reaches reads a button
+# @orig game:0x8003c9dc load_data_screen  status:transcribed -- whole: LOAD.MSG as a picture (loading.png); the CD wait is the port's CARD_FRAMES
+# @orig game:0x80060d20 str_play  status:transcribed -- whole: which movie (build_str_name is a label inside it), streamed by Godot's VideoStreamPlayer; the skip is the port's own, none of the 124 routines str_play reaches reads a button
 func _ready() -> void:
 	# game_main's $s1: read_overlay_arg2 answered -1 -- NEW, or CONTINUE
 	# backed out of -- so the scene plays once, in the first world after it
