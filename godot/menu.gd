@@ -3365,13 +3365,12 @@ func _step(press: int) -> void:
 # switch (0x8001cfd4) -- equip_weapon for the weapon's line, equip_armour
 # for the rest -- sub_8001d0c4's set_spell_a (0x8001d370), sub_8001d3a0's
 # set_spell_b and set_button_item (0x8001d734); "TAKE OFF" puts 0xff.
-# @orig game:0x8001d36c sub_8001d0c4+0x2a8  status:verified -- set_spell_a with the row's spell, through equip_screens_check
+# @orig game:0x8001d36c sub_8001d0c4+0x2a8  status:verified -- set_spell_a with the row's spell, through equip_screens_check (player.gd set_spell_a)
 func _equip_end(screen: String, k: int) -> void:
 	if screen == "equip":
 		_equip(int(chooser["line"]), int(chooser["ids"][k]))
 	elif screen == "magic":
-		player.spell_a = int(chooser["ids"][k])             # set_spell_a
-		KFAudio.get_audio().spell_bank(0, player.spell_a)   # and its bank
+		player.set_spell_a(int(chooser["ids"][k]))
 	else:
 		_set_button(int(chooser["spells"][k]), int(chooser["items"][k]))
 
@@ -3453,13 +3452,9 @@ func _kept(id: int) -> bool:
 # The BUTTON page's end (0x8001d734): set_spell_b with the row's spell, then
 # set_button_item with its thing -- either clears the other when it puts
 # one, so a spell's row leaves no thing and a thing's no spell.
-# @orig game:0x8002ba38 set_spell_b  status:partial -- the slot and the thing cleared, and the spell's bank through KFAudio.spell_bank
-# @orig game:0x8002bb5c set_button_item  status:transcribed -- the slot, and the spell cleared with one
+# @orig game:0x8002bb5c set_button_item  status:transcribed -- the slot, and the spell cleared with one; set_spell_b is player.gd's now
 func _set_button(spell: int, item: int) -> void:
-	player.spell_b = spell
-	KFAudio.get_audio().spell_bank(1, spell)
-	if spell != 0xFF:
-		player.item_b = 0xFF
+	player.set_spell_b(spell)
 	player.item_b = item
 	if item != 0xFF:
 		player.spell_b = 0xFF

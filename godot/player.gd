@@ -740,11 +740,8 @@ func take_save(f: Dictionary) -> void:
 func save_loaded_fixup() -> void:
 	equip_armour(0xFF, 0xFF)
 	equip_weapon(weapon_id)
-	var au := KFAudio.get_audio()
-	au.spell_bank(0, spell_a)
-	if spell_b != 0xFF:
-		item_b = 0xFF
-	au.spell_bank(1, spell_b)
+	set_spell_a(spell_a)
+	set_spell_b(spell_b)
 	_clear_motion()
 	save_spawns = []
 	if int(bonus[0]) != 0:
@@ -755,6 +752,24 @@ func save_loaded_fixup() -> void:
 		_save_effects(0x1C)
 	recalc_stats()
 	KFPad.apply(KFPad.move_type, KFPad.action_type)
+
+
+# set_spell_a (0x8002b928): the spell in A, and its bank unless none -- or
+# the slot is in a region's bank already -- loaded by KFAudio.spell_bank.
+# @orig game:0x8002b928 set_spell_a  status:verified -- through save_loaded_fixup's 420 cases of the game's own (tools/against.py), new_character's, and the equipment screens' set_spell_a (tools/ui.py equip_screens_check)
+func set_spell_a(spell: int) -> void:
+	spell_a = spell & 0xFF
+	KFAudio.get_audio().spell_bank(0, spell_a)
+
+
+# set_spell_b (0x8002ba38): the spell in B, its bank, and the button's thing
+# cleared when B holds a spell.
+# @orig game:0x8002ba38 set_spell_b  status:verified -- through save_loaded_fixup's 420 cases of the game's own (tools/against.py), new_character's, and the BUTTON page's set_spell_b (tools/ui.py equip_screens_check)
+func set_spell_b(spell: int) -> void:
+	spell_b = spell & 0xFF
+	KFAudio.get_audio().spell_bank(1, spell_b)
+	if spell_b != 0xFF:
+		item_b = 0xFF
 
 
 # What save_loaded_fixup spawns at the player's place: the protecting marks'
@@ -928,10 +943,10 @@ func new_character() -> void:
 	worn = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
 	equip_armour(0xFF, 0xFF)
 	casting = -1
-	spell_a = 0xFF                    # set_spell_a(0xff)
+	set_spell_a(0xFF)                 # set_spell_a(0xff)
 	equip_weapon(0)
 	equip_armour(0x2A, 1)
-	spell_b = 0xFF                    # set_spell_b(0xff); set_button_item(0xff)
+	set_spell_b(0xFF)                 # set_spell_b(0xff); set_button_item(0xff)
 	item_b = 0xFF
 	gy = -0x3C00
 	gz = 0x4000
