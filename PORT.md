@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1602 functions in 75 files: **794 reproduce
-code of the game** and 808 are the port's own
-(203 check, 47 data, 179 engine, 379 helper). 890 markers, 1691 addresses cited in
+1604 functions in 75 files: **794 reproduce
+code of the game** and 810 are the port's own
+(203 check, 47 data, 179 engine, 381 helper). 890 markers, 1691 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -1096,23 +1096,25 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_fresh`](godot/levelstate.gd#L120) | — port's own, *helper*: level_state as reset_story_flags leaves it | |
 | [`reset_story_flags`](godot/levelstate.gd#L136) | `game:0x8005ea64` reset_story_flags | verified |
 | [`clear`](godot/levelstate.gd#L148) | — port's own, *helper*: reset_story_flags' level_state, and the port's tables of it | |
-| [`stream`](godot/levelstate.gd#L160) | `game:0x8005ee58` level_state_unpack | partial |
-| [`_u16`](godot/levelstate.gd#L170) | — port's own, *helper*: a halfword of `mem` | |
-| [`flush`](godot/levelstate.gd#L177) | — port's own, *engine*: the scene's leaving, done, as the game's level_state_write is done when the level is left | |
-| [`rebase`](godot/levelstate.gd#L190) | `game:0x8005eea8` level_state_rebase_up | verified |
+| [`unpacked_from`](godot/levelstate.gd#L161) | — port's own, *helper*: level_state_unpack over an arbitrary level_state window | |
+| [`unpacked`](godot/levelstate.gd#L174) | `game:0x8005ee58` level_state_unpack | verified |
+| [`stream`](godot/levelstate.gd#L180) | — port's own, *helper*: level_state_unpack's pointer for one level, its bytes as far as decode reads | |
+| [`_u16`](godot/levelstate.gd#L193) | — port's own, *helper*: a halfword of `mem` | |
+| [`flush`](godot/levelstate.gd#L200) | — port's own, *engine*: the scene's leaving, done, as the game's level_state_write is done when the level is left | |
+| [`rebase`](godot/levelstate.gd#L213) | `game:0x8005eea8` level_state_rebase_up | verified |
 |  | `game:0x8005ef64` level_state_rebase_down | verified |
-| [`store`](godot/levelstate.gd#L213) | `game:0x8005f3a4` level_state_write+0x3d0 | verified |
+| [`store`](godot/levelstate.gd#L236) | `game:0x8005f3a4` level_state_write+0x3d0 | verified |
 |  | `game:0x8005ef18` level_state_pack | verified |
-| [`_store`](godot/levelstate.gd#L223) | — port's own, *helper*: store's work, the pointers in the allocator's side window | |
-| [`decode`](godot/levelstate.gd#L250) | `game:0x8005f444` apply_level_state | verified |
-| [`decoded`](godot/levelstate.gd#L278) | — port's own, *helper*: the two together | |
-| [`made`](godot/levelstate.gd#L289) | `game:0x8005f580` apply_level_state+0x13c | verified |
-| [`fresh_table`](godot/levelstate.gd#L317) | — port's own, *data*: the find rows, as the writer's table | |
-| [`apply_table`](godot/levelstate.gd#L336) | `game:0x8005f520` apply_level_state+0xdc | verified |
-| [`encode`](godot/levelstate.gd#L378) | `game:0x8005efd4` level_state_write | verified |
-| [`talks_of`](godot/levelstate.gd#L433) | — port's own, *helper*: level_state_write's second section, out of KFTalk | |
-| [`write`](godot/levelstate.gd#L447) | — port's own, *helper*: encode over what the scene left | |
-| [`_at`](godot/levelstate.gd#L456) | — port's own, *helper*: a byte of the stream, 0 past its end | |
+| [`_store`](godot/levelstate.gd#L246) | — port's own, *helper*: store's work, the pointers in the allocator's side window | |
+| [`decode`](godot/levelstate.gd#L273) | `game:0x8005f444` apply_level_state | verified |
+| [`decoded`](godot/levelstate.gd#L301) | — port's own, *helper*: the two together | |
+| [`made`](godot/levelstate.gd#L312) | `game:0x8005f580` apply_level_state+0x13c | verified |
+| [`fresh_table`](godot/levelstate.gd#L340) | — port's own, *data*: the find rows, as the writer's table | |
+| [`apply_table`](godot/levelstate.gd#L359) | `game:0x8005f520` apply_level_state+0xdc | verified |
+| [`encode`](godot/levelstate.gd#L401) | `game:0x8005efd4` level_state_write | verified |
+| [`talks_of`](godot/levelstate.gd#L456) | — port's own, *helper*: level_state_write's second section, out of KFTalk | |
+| [`write`](godot/levelstate.gd#L470) | — port's own, *helper*: encode over what the scene left | |
+| [`_at`](godot/levelstate.gd#L479) | — port's own, *helper*: a byte of the stream, 0 past its end | |
 
 ### [`godot/levelup.gd`](godot/levelup.gd)
 
@@ -3141,18 +3143,18 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8005eb20` level_overlay_tick | [`godot/ticks.gd:221`](godot/ticks.gd#L221) | `func overlay_tick` | verified |
 | `game:0x8005eb38` level_overlay_tick+0x18 | [`godot/ticks.gd:86`](godot/ticks.gd#L86) | `func entry1` | verified |
 | `game:0x8005eb48` level_overlay_tick+0x28 | [`godot/ticks.gd:179`](godot/ticks.gd#L179) | `func finale` | verified |
-| `game:0x8005ee58` level_state_unpack | [`godot/levelstate.gd:159`](godot/levelstate.gd#L159) | `func stream` | partial |
-| `game:0x8005eea8` level_state_rebase_up | [`godot/levelstate.gd:188`](godot/levelstate.gd#L188) | `func rebase` | verified |
-| `game:0x8005ef18` level_state_pack | [`godot/levelstate.gd:212`](godot/levelstate.gd#L212) | `func store` | verified |
-| `game:0x8005ef64` level_state_rebase_down | [`godot/levelstate.gd:189`](godot/levelstate.gd#L189) | `func rebase` | verified |
-| `game:0x8005efd4` level_state_write | [`godot/levelstate.gd:377`](godot/levelstate.gd#L377) | `func encode` | verified |
+| `game:0x8005ee58` level_state_unpack | [`godot/levelstate.gd:173`](godot/levelstate.gd#L173) | `func unpacked` | verified |
+| `game:0x8005eea8` level_state_rebase_up | [`godot/levelstate.gd:211`](godot/levelstate.gd#L211) | `func rebase` | verified |
+| `game:0x8005ef18` level_state_pack | [`godot/levelstate.gd:235`](godot/levelstate.gd#L235) | `func store` | verified |
+| `game:0x8005ef64` level_state_rebase_down | [`godot/levelstate.gd:212`](godot/levelstate.gd#L212) | `func rebase` | verified |
+| `game:0x8005efd4` level_state_write | [`godot/levelstate.gd:400`](godot/levelstate.gd#L400) | `func encode` | verified |
 | `game:0x8005f00c` level_state_write+0x38 | [`godot/actors.gd:162`](godot/actors.gd#L162) | `func _exit_tree` | transcribed |
-| `game:0x8005f3a4` level_state_write+0x3d0 | [`godot/levelstate.gd:211`](godot/levelstate.gd#L211) | `func store` | verified |
+| `game:0x8005f3a4` level_state_write+0x3d0 | [`godot/levelstate.gd:234`](godot/levelstate.gd#L234) | `func store` | verified |
 | `game:0x8005f444` apply_level_state | [`godot/actors.gd:70`](godot/actors.gd#L70) | `func _ready` | partial |
-| `game:0x8005f444` apply_level_state | [`godot/levelstate.gd:249`](godot/levelstate.gd#L249) | `func decode` | verified |
-| `game:0x8005f520` apply_level_state+0xdc | [`godot/levelstate.gd:335`](godot/levelstate.gd#L335) | `func apply_table` | verified |
+| `game:0x8005f444` apply_level_state | [`godot/levelstate.gd:272`](godot/levelstate.gd#L272) | `func decode` | verified |
+| `game:0x8005f520` apply_level_state+0xdc | [`godot/levelstate.gd:358`](godot/levelstate.gd#L358) | `func apply_table` | verified |
 | `game:0x8005f520` apply_level_state+0xdc | [`godot/loot.gd:980`](godot/loot.gd#L980) | `func take_stream` | partial |
-| `game:0x8005f580` apply_level_state+0x13c | [`godot/levelstate.gd:288`](godot/levelstate.gd#L288) | `func made` | verified |
+| `game:0x8005f580` apply_level_state+0x13c | [`godot/levelstate.gd:311`](godot/levelstate.gd#L311) | `func made` | verified |
 | `game:0x8005f5fc` apply_level_state+0x1b8 | [`godot/loot.gd:1019`](godot/loot.gd#L1019) | `func _made` | transcribed |
 | `game:0x8005f770` apply_level_state+0x32c | [`godot/doors.gd:212`](godot/doors.gd#L212) | `func take_stream` | partial |
 | `game:0x8005f7bc` save_serialise | [`godot/card.gd:528`](godot/card.gd#L528) | `func serialise` | verified |

@@ -153,14 +153,37 @@ static func clear() -> void:
 	epoch += 1
 
 
+# level_state_unpack's 32 pointers, read off `m`'s index at `at`: each
+# offset into level_state made a pointer, 0 for 0xffff. level_state_write
+# unpacks them onto its stack before it writes a level; store below does the
+# same through this.
+# @port helper -- level_state_unpack over an arbitrary level_state window
+static func unpacked_from(m: PackedByteArray, at: int) -> PackedInt64Array:
+	var out := PackedInt64Array()
+	out.resize(LEVELS)
+	for k in LEVELS:
+		var off := KFHeap.r8(m, at, INDEX + 2 * k) | (KFHeap.r8(m, at, INDEX + 2 * k + 1) << 8)
+		out[k] = 0 if off == NONE else AREA + off
+	return out
+
+
 # level_state_unpack (0x8005ee58) turns each of the 32 offsets into a pointer,
 # or null for 0xffff, and apply_level_state takes the level's: the bytes from
 # its offset, as far as the reader goes. A table left is written first.
-# @orig game:0x8005ee58 level_state_unpack  status:partial -- one level's offset into its bytes; store has all 32 as the game unpacks them
+# @orig game:0x8005ee58 level_state_unpack  status:verified -- through level_state_write, the game's own over 84 snapshot states (tools/against.py), 84 of 84: all 32 offsets into pointers, 0 for 0xffff
+static func unpacked() -> PackedInt64Array:
+	_ready_mem()
+	return unpacked_from(mem, AREA)
+
+
+# @port helper -- level_state_unpack's pointer for one level, its bytes as far as decode reads
 static func stream(lv: int) -> PackedByteArray:
 	flush()
-	var off := _u16(INDEX - AREA + 2 * lv)
-	if off == NONE or off >= AREA_SIZE:
+	var p := int(unpacked()[lv])
+	if p == 0:
+		return PackedByteArray()
+	var off := p - AREA
+	if off >= AREA_SIZE:
 		return PackedByteArray()
 	var b := mem.slice(off, AREA_SIZE)
 	return b.slice(0, int(decode(b)["used"]))
@@ -221,9 +244,9 @@ static func store(m: PackedByteArray, at: int, ptrs: int, lv: int, s: PackedByte
 
 # @port helper -- store's work, the pointers in the allocator's side window
 static func _store(m: PackedByteArray, at: int, ptrs: int, lv: int, s: PackedByteArray) -> void:
+	var unpacked := unpacked_from(m, at)
 	for k in LEVELS:
-		var off := KFHeap.r8(m, at, INDEX + 2 * k) | (KFHeap.r8(m, at, INDEX + 2 * k + 1) << 8)
-		KFHeap.w32(m, at, ptrs + 4 * k, 0 if off == NONE else AREA + off)
+		KFHeap.w32(m, at, ptrs + 4 * k, int(unpacked[k]))
 	rebase(m, at, ptrs)
 	var slot := ptrs + 4 * lv
 	if KFHeap.r32(m, at, slot) != 0:
