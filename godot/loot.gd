@@ -986,7 +986,7 @@ func _rand_fn() -> Callable:
 # the ring (0xf4), and a thing made since the level was built made again
 # (0xf0..0xf3), as apply_table made it. A slot of a class this file does not
 # keep is doors.gd's, or only the table's.
-# @orig game:0x8005f520 apply_level_state+0xdc  status:partial -- the object section over the chests, the things, the pedestals and the keys; 0xf5 (class 0x56) and the classes the port does not run are only in the table
+# @orig game:0x8005f520 apply_level_state+0xdc  status:transcribed -- whole: the object section over the chests, the things, the pedestals, the keys and 0xf5's +0x39 (the levers' rows); a class the port does not run lives in KFLevelState's table, as apply_table puts it, 46 of 46 streams in tools/levelstate.py
 func take_stream(d: Dictionary) -> void:
 	if d.is_empty():
 		return
@@ -1828,7 +1828,7 @@ static func _spring_to(target: int, cur: int, vel: int) -> int:
 # the player within 0x155. After a thing is taken the walk stops. Either way
 # the level's own entry 0 comes last (_entry0): the barrels and the like.
 # @orig game:0x8005e2d0 object_interact  status:transcribed -- the talker first, then classes 6 and 8 (the lid's facing and _lock), 7, 0x40, 0x0d, 0x14, 0x53, 0x51 and 0x52 (state 1 if free), 0x57 (state 1 if 0), 0xa5's banners (0x1d for type 0xf8, 0x1c for 0xf9), the fountains' 0x12 and 0x16 and the save point's 0x0e, and the level's entry 0 last (_entry0); doors.gd has the doors. Barrels, fountains, chests, lids and the readables are held to the game's own by tools/barrels.py, fountains.py, chests.py, useitem.py; the .L11/.L15/.L24/.L25/.L27 arms are transcribed
-# @orig game:0x80045c7c find_object  status:partial -- the plain test, for a class past 2
+# @orig game:0x80045c7c find_object  status:transcribed -- whole: its plain test for a class past 2 (reach, top, own and facing) over the level's slots
 func _interact(from: int, talked := false) -> void:
 	var c: KFCollision = player.coll
 	var px: int = player.gx

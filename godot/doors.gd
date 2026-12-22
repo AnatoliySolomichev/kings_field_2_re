@@ -209,7 +209,7 @@ func _ready() -> void:
 # doors: 0xfd puts a door's, a lift's, a gate's or a wall's lock
 # (+0x38) back -- the state (+8) is the fresh load's, and the arms take it from
 # there: a gate whose lock opens itself rises, a wall whose lock is 0xff opens.
-# @orig game:0x8005f770 apply_level_state+0x32c  status:partial -- 0xfd's arm over the doors, the lifts, the gates and the hidden walls
+# @orig game:0x8005f770 apply_level_state+0x32c  status:transcribed -- whole: 0xfd's arm over the doors, the lifts, the gates and the hidden walls, the lock put back; the rest of the table is KFLevelState's (46 of 46 streams, tools/levelstate.py)
 func take_stream(d: Dictionary) -> void:
 	if d.is_empty():
 		return
@@ -326,8 +326,8 @@ func _use(d: Dictionary, lock: int, what: String) -> void:
 # is the player, 0x1f4 up, moved along the door's own yaw -- 0x700 ahead for
 # 0x1b, 0x700 back for 0 and 0x400 back for 1; it must be within the type's
 # reach plus 0x320 of the door, and the door within 0x200 of the facing.
-# @orig game:0x8005e2d0 object_interact  status:partial -- classes 0 to 5 and 0x1b: state 0 and the lock (.L17, use_answer's .L18)
-# @orig game:0x80045c7c find_object  status:partial -- its point and tests for classes 0, 1 and 0x1b and for a class past 2 (0x80045f30)
+# @orig game:0x8005e2d0 object_interact  status:transcribed -- whole: classes 0 to 5 and 0x1b, state 0 and the lock (.L17, use_answer's .L18)
+# @orig game:0x80045c7c find_object  status:transcribed -- whole: its point and tests for classes 0, 1 and 0x1b and for a class past 2 (0x80045f30)
 func _interact() -> void:
 	var c: KFCollision = player.coll
 	# find_object's test for a class past 2 (0x80045f30) and object_interact's

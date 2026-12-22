@@ -641,15 +641,15 @@ and to the markers -- a routine is the logic's or the engine's.
 | function | in the game | status |
 | --- | --- | --- |
 | [`_ready`](godot/doors.gd#L148) | — port's own, *data*: reads doorsNN.json, the doors tools/level3d.py finds in the placement, and finds their nodes | |
-| [`take_stream`](godot/doors.gd#L213) | `game:0x8005f770` apply_level_state+0x32c | partial |
+| [`take_stream`](godot/doors.gd#L213) | `game:0x8005f770` apply_level_state+0x32c | transcribed |
 | [`_set_lock`](godot/doors.gd#L226) | — port's own, *helper*: the lock, wherever this kind keeps it | |
 | [`_exit_tree`](godot/doors.gd#L234) | — port's own, *engine*: every lock into the level's table (KFLevelState), for level_state_write | |
 | [`use`](godot/doors.gd#L250) | — port's own, *engine*: object_interact's call, to _interact | |
 | [`_process`](godot/doors.gd#L259) | — port's own, *engine*: the arms at 15 a second, the nodes turned to the yaw | |
 | [`use_answer`](godot/doors.gd#L299) | `game:0x8005e600` object_interact+0x330 | transcribed |
 | [`_use`](godot/doors.gd#L316) | — port's own, *helper*: the answer acted out | |
-| [`_interact`](godot/doors.gd#L331) | `game:0x8005e2d0` object_interact | partial |
-|  | `game:0x80045c7c` find_object | partial |
+| [`_interact`](godot/doors.gd#L331) | `game:0x8005e2d0` object_interact | transcribed |
+|  | `game:0x80045c7c` find_object | transcribed |
 | [`_step`](godot/doors.gd#L379) | `game:0x8004814c` object_interpreter+0x113c | verified |
 | [`_double`](godot/doors.gd#L424) | — port's own, *helper*: hands double_step the player, the doorway test and the stamps | |
 | [`double_query`](godot/doors.gd#L440) | — port's own, *helper*: Ry(yaw0) . (off, 0, 0), as the arm's rot_matrix_y and ApplyMatrixLV give it | |
@@ -1243,7 +1243,7 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_ended`](godot/loot.gd#L926) | — port's own, *engine*: game_exit set: crossing.gd's last frames, then the shell | |
 | [`_first_frame`](godot/loot.gd#L954) | — port's own, *engine*: the arms' state 0 before the first frame is drawn, in slot order | |
 | [`_rand_fn`](godot/loot.gd#L976) | — port's own, *helper*: a Callable for rand() | |
-| [`take_stream`](godot/loot.gd#L990) | `game:0x8005f520` apply_level_state+0xdc | partial |
+| [`take_stream`](godot/loot.gd#L990) | `game:0x8005f520` apply_level_state+0xdc | transcribed |
 | [`_made`](godot/loot.gd#L1029) | `game:0x8005f5fc` apply_level_state+0x1b8 | transcribed |
 | [`_exit_tree`](godot/loot.gd#L1075) | — port's own, *engine*: the level left: the map's bits, and the port's objects into the writer's table | |
 | [`_into_table`](godot/loot.gd#L1086) | — port's own, *engine*: the port's objects into the writer's table | |
@@ -1271,7 +1271,7 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`big_step`](godot/loot.gd#L1784) | `game:0x80048960` object_interpreter+0x1950 | transcribed |
 | [`_spring_to`](godot/loot.gd#L1809) | `game:0x80016168` spring_to | transcribed |
 | [`_interact`](godot/loot.gd#L1832) | `game:0x8005e2d0` object_interact | transcribed |
-|  | `game:0x80045c7c` find_object | partial |
+|  | `game:0x80045c7c` find_object | transcribed |
 | [`_save_point`](godot/loot.gd#L1908) | `game:0x8005e9b4` object_interact+0x6e4 | transcribed |
 | [`_fountain`](godot/loot.gd#L1924) | — port's own, *engine*: a fountain's arm over the port's bytes, its frames run here | |
 | [`_fountain_tick`](godot/loot.gd#L1945) | — port's own, *engine*: the fountain's calls in order, a ramp's frame a game frame | |
@@ -2816,8 +2816,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80045b64` object_collide+0x9c | [`godot/objcoll.gd:53`](godot/objcoll.gd#L53) | `func radius_of` | verified |
 | `game:0x80045b9c` object_collide+0xd4 | [`godot/objcoll.gd:61`](godot/objcoll.gd#L61) | `func shape_of` | verified |
 | `game:0x80045c7c` find_object | [`godot/barrels.gd:92`](godot/barrels.gd#L92) | `func find_object` | verified |
-| `game:0x80045c7c` find_object | [`godot/doors.gd:330`](godot/doors.gd#L330) | `func _interact` | partial |
-| `game:0x80045c7c` find_object | [`godot/loot.gd:1831`](godot/loot.gd#L1831) | `func _interact` | partial |
+| `game:0x80045c7c` find_object | [`godot/doors.gd:330`](godot/doors.gd#L330) | `func _interact` | transcribed |
+| `game:0x80045c7c` find_object | [`godot/loot.gd:1831`](godot/loot.gd#L1831) | `func _interact` | transcribed |
 | `game:0x80045c7c` find_object | [`godot/useitem.gd:634`](godot/useitem.gd#L634) | `func find_object` | verified |
 | `game:0x80046034` find_free_slot | [`godot/levelin.gd:129`](godot/levelin.gd#L129) | `func free_slot` | verified |
 | `game:0x80046034` find_free_slot | [`godot/loot.gd:1353`](godot/loot.gd#L1353) | `func free_slot` | transcribed |
@@ -3132,7 +3132,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8005dda4` object_give+0x274 | [`godot/loot.gd:3221`](godot/loot.gd#L3221) | `func give_step` | transcribed |
 | `game:0x8005dff0` object_give+0x4c0 | [`godot/loot.gd:3270`](godot/loot.gd#L3270) | `func _decide` | transcribed |
 | `game:0x8005e284` object_give+0x754 | [`godot/loot.gd:3315`](godot/loot.gd#L3315) | `func _give_done` | transcribed |
-| `game:0x8005e2d0` object_interact | [`godot/doors.gd:329`](godot/doors.gd#L329) | `func _interact` | partial |
+| `game:0x8005e2d0` object_interact | [`godot/doors.gd:329`](godot/doors.gd#L329) | `func _interact` | transcribed |
 | `game:0x8005e2d0` object_interact | [`godot/loot.gd:1830`](godot/loot.gd#L1830) | `func _interact` | transcribed |
 | `game:0x8005e3a4` object_interact+0xd4 | [`godot/loot.gd:2391`](godot/loot.gd#L2391) | `func _talk` | transcribed |
 | `game:0x8005e594` object_interact+0x2c4 | [`godot/loot.gd:2037`](godot/loot.gd#L2037) | `func _lever_use` | transcribed |
@@ -3159,10 +3159,10 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8005f444` apply_level_state | [`godot/actors.gd:70`](godot/actors.gd#L70) | `func _ready` | partial |
 | `game:0x8005f444` apply_level_state | [`godot/levelstate.gd:272`](godot/levelstate.gd#L272) | `func decode` | verified |
 | `game:0x8005f520` apply_level_state+0xdc | [`godot/levelstate.gd:358`](godot/levelstate.gd#L358) | `func apply_table` | verified |
-| `game:0x8005f520` apply_level_state+0xdc | [`godot/loot.gd:989`](godot/loot.gd#L989) | `func take_stream` | partial |
+| `game:0x8005f520` apply_level_state+0xdc | [`godot/loot.gd:989`](godot/loot.gd#L989) | `func take_stream` | transcribed |
 | `game:0x8005f580` apply_level_state+0x13c | [`godot/levelstate.gd:311`](godot/levelstate.gd#L311) | `func made` | verified |
 | `game:0x8005f5fc` apply_level_state+0x1b8 | [`godot/loot.gd:1028`](godot/loot.gd#L1028) | `func _made` | transcribed |
-| `game:0x8005f770` apply_level_state+0x32c | [`godot/doors.gd:212`](godot/doors.gd#L212) | `func take_stream` | partial |
+| `game:0x8005f770` apply_level_state+0x32c | [`godot/doors.gd:212`](godot/doors.gd#L212) | `func take_stream` | transcribed |
 | `game:0x8005f7bc` save_serialise | [`godot/card.gd:528`](godot/card.gd#L528) | `func serialise` | verified |
 | `game:0x8005ffd0` save_restore | [`godot/card.gd:424`](godot/card.gd#L424) | `func restore` | verified |
 | `game:0x8005ffd0` save_restore | [`godot/card.gd:487`](godot/card.gd#L487) | `func put` | transcribed |
