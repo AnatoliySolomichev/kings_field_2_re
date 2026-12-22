@@ -1592,24 +1592,42 @@ func _flash_grow(s: int, kind: int) -> void:
 # creature sub_8004d3c4 finds along them (0x5dc0, the cones, no noise) -- its
 # middle -- by `turn` each (angle_approach), and is steered along them
 # (effect_steer: `accel`, `near_accel` once the creature is within `near`; at
-# most `most`). -1 when the move met something.
-# @orig game:0x80055db0 effect_seek  status:partial -- the player's effects', through flash and the second moonlight sword's, tools/effects.py spell_hit_check against the game's own; the others' (sub_8002b80c, the player in sight) not read: they seek nothing here
+# most `most`). Any other effect asks sub_8002b80c after the player: in_range
+# from the player at the effect's point (x, -1, z), reach 0x5dc0, the
+# player's height 0x6a4 and mode 0; and the player within `cone` of its yaw
+# (vec_angle to the player's place); then turns towards the player's middle
+# (0x640 up). -1 when the move met something.
+# @orig game:0x80055db0 effect_seek  status:transcribed -- whole: both the player's effects' (through flash and the second moonlight sword's, tools/effects.py spell_hit_check) and the others' sub_8002b80c after the player
 func seek(most: int, accel: int, turn: int, radius: int, height: int, near: int,
 		near_accel: int, cone: int) -> int:
 	var s := current
 	out_words([height, near, near_accel, cone])
+	var p := [s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)]
 	var dist := -1
+	var target: Array = []
 	if u8(s) & 0x40:
-		var p := [s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)]
 		var r: Array = world.sight(p, s16(s + 0x2A), s16(s + 0x28), 0x5DC0, cone, cone, 0)
 		dist = int(r[1])
 		if int(r[0]) != -1:
-			var t: Array = world.actor_mid(int(r[0]))
-			var ang := vec_to_angles(s32v(int(t[0]) - int(p[0])), s32v(int(t[1]) - int(p[1])),
-				s32v(int(t[2]) - int(p[2])))
-			turn = s16v(turn)
-			w16(s + 0x28, LOOT.approach_angle(s16(s + 0x28), s16v(int(ang[0])), turn))
-			w16(s + 0x2A, LOOT.approach_angle(s16(s + 0x2A), s16v(int(ang[1])), turn))
+			target = world.actor_mid(int(r[0]))
+	elif player != null:
+		var px := int(player.get("gx"))
+		var py := int(player.get("gy"))
+		var pz := int(player.get("gz"))
+		var d: int = coll.in_range(px, py, pz, int(p[0]), -1, int(p[2]), 0x5DC0, 0x6A4, 0)
+		if d != -1:
+			var diff := (coll.vec_angle(px - int(p[0]), pz - int(p[2])) - s16(s + 0x2A)) & 0xFFF
+			if diff >= 0x801:
+				diff = 0x1000 - diff
+			if diff < cone:
+				dist = d
+				target = [px, s32v(py - 0x640), pz]
+	if not target.is_empty():
+		var ang := vec_to_angles(s32v(int(target[0]) - int(p[0])), s32v(int(target[1]) - int(p[1])),
+			s32v(int(target[2]) - int(p[2])))
+		turn = s16v(turn)
+		w16(s + 0x28, LOOT.approach_angle(s16(s + 0x28), s16v(int(ang[0])), turn))
+		w16(s + 0x2A, LOOT.approach_angle(s16(s + 0x2A), s16v(int(ang[1])), turn))
 	var d := coll.direction_from_angles(s16(s + 0x28), s16(s + 0x2A))
 	if dist >= 0 and not near < dist:
 		accel = near_accel
