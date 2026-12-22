@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **75.0%** | 481 | 100.0% | 61.8% | 17266 |
-| game | 77815 | 66835 | **88.9%** | 10980 | 73.0% | 76.4% | 19807 |
+| game | 77815 | 66835 | **89.0%** | 10980 | 73.0% | 76.4% | 19807 |
 | end | 680 | 572 | **65.2%** | 108 | 100.0% | 54.9% | 9286 |
 | **all** | 81346 | 69714 | **88.3%** | 11632 | 74.5% | 75.7% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%), 2026-12-22 75.5% (logic 88.1%), 2026-12-22 75.7% (logic 88.3%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%), 2026-12-22 75.5% (logic 88.1%), 2026-12-22 75.7% (logic 88.3%), 2026-12-22 75.7% (logic 88.3%).
 
 ## The engine, routine by routine
 
@@ -923,7 +923,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`vblank_tick`](godot/game.gd#L165) | `game:0x80019570` vblank_tick | verified |
 | [`screen_fade`](godot/game.gd#L173) | `game:0x8003d624` screen_fade | verified |
 | [`render_flags_reset`](godot/game.gd#L183) | `game:0x80034180` render_flags_reset | verified |
-| [`fade_frames`](godot/game.gd#L200) | `game:0x80046c00` fade_frames | partial |
+| [`fade_frames`](godot/game.gd#L200) | `game:0x80046c00` fade_frames | verified |
 | [`fade_quad`](godot/game.gd#L220) | `game:0x8003d568` screen_fade_draw | verified |
 | [`plane_quads`](godot/game.gd#L245) | `game:0x8003d280` overlay_plane_18 | verified |
 |  | `game:0x8003d38c` overlay_plane_19 | verified |
@@ -2832,7 +2832,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80046884` player_in_rect | [`godot/triggers.gd:52`](godot/triggers.gd#L52) | `func in_rect` | verified |
 | `game:0x80046914` object_use_state | [`godot/loot.gd:2935`](godot/loot.gd#L2935) | `func use_state` | transcribed |
 | `game:0x80046914` object_use_state | [`godot/pedestals.gd:42`](godot/pedestals.gd#L42) | `func use_state` | verified |
-| `game:0x80046c00` fade_frames | [`godot/game.gd:199`](godot/game.gd#L199) | `func fade_frames` | partial |
+| `game:0x80046c00` fade_frames | [`godot/game.gd:199`](godot/game.gd#L199) | `func fade_frames` | verified |
 | `game:0x80046cb0` world_slide | [`godot/loot.gd:2306`](godot/loot.gd#L2306) | `func _slide` | verified |
 | `game:0x80046dcc` sub_80046dcc | [`godot/loot.gd:1450`](godot/loot.gd#L1450) | `func object_aim` | verified |
 | `game:0x80047010` object_interpreter | [`godot/objects.gd:119`](godot/objects.gd#L119) | `func tick` | partial |
