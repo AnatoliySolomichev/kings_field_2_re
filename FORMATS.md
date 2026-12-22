@@ -12021,7 +12021,9 @@ snapshots' creatures: 126 of 126 runs each, 12 of 42 a creature taken and
 circled to the end. Every snapshot's creature has `+0x28 & 3` of 0, so
 `sub_8004eee0`'s other arms have not been run; nor has the trails' round of
 four (each run casts one). In the port (`effects.gd`), the self-test holding
-it to the Python, and `actors.gd` taking the hold.
+it to the Python, and `actors.gd` taking the hold; mode 2 now turns the mark
+by the creature's pitch, yaw and roll (`+0x40..+0x44`), and `charger` hands
+kind 0x55 the creature's pitch too.
 
 ### The player's death
 

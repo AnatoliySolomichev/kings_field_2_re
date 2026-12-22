@@ -3410,7 +3410,7 @@ func actor_size(t: int) -> Array:
 # its place; 1 its place plus its kind's mark (entity +0xc..+0x10); 2 that
 # mark turned by its angles plus its place -- written at `off`, whose fourth
 # word is the frame's; 3 the 16 bytes at address 2, here nothing.
-# @orig game:0x8004eee0 sub_8004eee0  status:partial -- 0 and 1 as the game's; 2 turned by the yaw alone (the port keeps no pitch or roll for a creature); 3 answers zeros; through freeze and thedek, tools/effects.py spell_hit_check (every snapshot's creature is a 0)
+# @orig game:0x8004eee0 sub_8004eee0  status:transcribed -- whole: mode 2 turns the mark by pitch, yaw and roll at +0x40..44 (actors.gd keeps pitch and roll), mode 3 answers zeros; modes 0 and 1 held through freeze and thedek, tools/effects.py spell_hit_check (every snapshot's creature is a 0)
 func actor_target(t: int, off: int) -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(16)
@@ -3430,7 +3430,8 @@ func actor_target(t: int, off: int) -> PackedByteArray:
 	var mark: Array = kd.get("mark", [0, 0, 0])
 	var v := [int(mark[0]), int(mark[1]), int(mark[2])]
 	if mode == 2:
-		var r := KFWeapon.vec_rotate(coll, 0, int(a["ry"]) & 0xFFF, 0, v)
+		var r := KFWeapon.vec_rotate(coll, int(a.get("pitch", 0)) & 0xFFFF,
+			int(a["ry"]) & 0xFFFF, int(a.get("roll", 0)) & 0xFFFF, v)
 		v = [int(r[0]), int(r[1]), int(r[2])]
 	tick_frame.encode_s32(off, s32v(v[0] + int(a["px"])))
 	tick_frame.encode_s32(off + 4, s32v(v[1] + int(a["py"])))
@@ -3442,14 +3443,16 @@ func actor_target(t: int, off: int) -> PackedByteArray:
 # it is awake and in its volley (op 0x19); else its vertex's point off it, as
 # actors.gd puts a volley's (actor_vertex_point), its clock and its angles --
 # [x, y, z, clock, pitch, yaw].
-# @port helper -- a creature's charge, from actors.gd
+# @port helper -- a creature's charge, from actors.gd: its vertex's point, its
+# clock and its angles (+0x40 pitch, +0x42 yaw)
 func charger(t: int, vertex: int) -> Array:
 	var a = _actor(t)
 	var an := get_node_or_null("../Actors")
 	if a == null or an == null or int(a.get("st", 0)) != 1 or int(a.get("op", 0)) != 0x19:
 		return []
 	var w: Array = an.call("vertex_offset", a, vertex)
-	return [int(w[0]), int(w[1]), int(w[2]), int(a["clock"]) & 0xFFFF, 0, int(a["ry"])]
+	return [int(w[0]), int(w[1]), int(w[2]), int(a["clock"]) & 0xFFFF,
+		int(a.get("pitch", 0)) & 0xFFFF, int(a["ry"]) & 0xFFFF]
 
 
 # An effect holding creature c (+0x28 bit 0x800, 0x8005a810).
