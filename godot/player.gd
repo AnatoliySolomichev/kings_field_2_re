@@ -3422,8 +3422,13 @@ func _status() -> void:
 # record (sub_8003d8ec, mode 1, 0x800) -- which sums with status_tick's own,
 # the order not mattering -- and status_tick (0x80030e14), drawn; the world
 # itself stands still meanwhile (KFGame.modal).
-# @orig game:0x8005d9b0 sub_8005d948+0x68  status:transcribed -- a frame's colour through sub_8003d8ec and status_tick; light_table_reset, render_flags_reset and light_table_step not kept
+# @orig game:0x8005d9b0 sub_8005d948+0x68  status:transcribed -- a frame's colour through sub_8003d8ec and status_tick, with light_table_reset, render_flags_reset and light_table_step kept through KFLightTable and KFGame; render_frame is the port's own
 func flash_frame(rgb: Array) -> void:
+	if not KFLightTable.source.is_empty():
+		coll.look = KFLightTable.reset(coll.look)
+	KFGame.render_flags_reset()
+	if not KFLightTable.source.is_empty():
+		coll.look = KFLightTable.step(coll.look)
 	flash_rgb = rgb
 	_status()
 	flash_rgb = []
