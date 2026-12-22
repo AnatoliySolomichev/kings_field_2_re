@@ -2411,21 +2411,63 @@ func _tick_shot2e(s: int) -> void:
 		w16(s + 0x3A, u16(s + 0x3A) + 0xA)
 
 
-# effect_puff (0x800562f0) with no vertex (a1 -1): a puff where the effect is, 0x1e back
-# along its angles plus its velocity times k (>> 12) -- effect_spawn(10, 0,
-# 0x6f) of `model` at `size`, rising 0x12c, a life of `life`, mode 1. Its
-# point's fourth word and its velocity's fourth halfword are its stack's.
-# @orig game:0x800562f0 effect_puff  status:partial -- a1 -1 and a2 neither -1, -2 nor -3 (the head's vertex, the random spread and the still puff not here); through kind 0x55, foe_check
-func _puffs(s: int, k: int, size: int, life: int, model: int) -> void:
-	var d := coll.direction_from_angles(s16(s + 0x28), s16(s + 0x2A))
-	var v := PackedByteArray()
-	v.resize(8)
+# effect_puff (0x800562f0): one puff (effect_spawn(10, 0, 0x6f, ...)) at
+# the effect's place, or offset to vertex `vertex` of its head model when
+# vertex is not -1. Its velocity by `mode`: -1 a second vertex (more[1] the
+# effect-velocity scale, more[2] the vertex, more[3] its three scales) plus
+# the effect's velocity times more[1] >> 12; -2 random within more[1..6]'s
+# three ranges and bases; -3 zero plus the effect's velocity times more[1]
+# >> 12; else 0x1e back along the effect's angles plus its velocity times
+# `mode` >> 12. Spawned with `size`, `rise`, `life`, `model`, more[0], 1, 0.
+# The point's fourth word and the velocity's fourth halfword are the stack's.
+# @orig game:0x800562f0 effect_puff  status:transcribed -- every mode; mode -1, -2 and -3 read from the listing and not called by the port's arms yet, the normal mode held through kind 0x55's foe_check (tools/effects.py)
+func puff(s: int, vertex: int, mode: int, size: int, rise: int, life: int, model: int,
+		more: Array = []) -> void:
+	var pt := [0, 0, 0]
+	if vertex != -1:
+		var ho := head(s, vertex)
+		pt = [s32v(int(ho[0]) - s32(s + 0x18)), s32v(int(ho[1]) - s32(s + 0x1C)),
+			s32v(int(ho[2]) - s32(s + 0x20))]
+	var vel := [0, 0, 0]
+	var k := 0
+	if mode == -2:
+		for i in 3:
+			var rng: int = int(more[1 + 2 * i])
+			var base: int = int(more[2 + 2 * i]) & 0xFFFF
+			vel[i] = s16v(((int(world.rand()) * rng) >> 15) + base)
+	elif mode == -3:
+		k = int(more[1])
+	elif mode == -1:
+		var sc: Array = more[3] if more.size() > 3 else [s16(s + 0x30), s16(s + 0x32), s16(s + 0x34)]
+		var vo := _vertex_offset(s, int(more[2]), sc)
+		for i in 3:
+			vel[i] = s16v(int(vo[i]) & 0xFFFF)
+		k = int(more[1])
+	else:
+		var d := coll.direction_from_angles(s16(s + 0x28), s16(s + 0x2A))
+		for i in 3:
+			vel[i] = s16v(-((int(d[i]) * 0x1E) >> 12))
+		k = mode
+	if mode != -2:
+		for i in 3:
+			vel[i] = s16v((int(vel[i]) & 0xFFFF) + ((s16(s + 0x38 + 2 * i) * k) >> 12))
+	var vb := PackedByteArray()
+	vb.resize(8)
 	for i in 3:
-		var c := s16v(-((int(d[i]) * 0x1E) >> 12))
-		v.encode_s16(2 * i, s16v(c + ((s16(s + 0x38 + 2 * i) * k) >> 12)))
-	var pt := m.slice(s + 0x18, s + 0x24)
-	pt.resize(16)
-	spawn(0xA, 0, TRAIL, pt, [v, size, -0x12C, life, model, 0, 1, 0])
+		vb.encode_s16(2 * i, int(vel[i]))
+	var ptb := PackedByteArray()
+	ptb.resize(16)
+	for i in 3:
+		ptb.encode_s32(4 * i, s32v(int(pt[i]) + s32(s + 0x18 + 4 * i)))
+	spawn(0xA, 0, TRAIL, ptb, [vb, size, rise, life, model,
+		int(more[0]) if more.size() > 0 else 0, 1, 0])
+
+
+# effect_puff with no vertex (a1 -1), the effect's angles and its velocity
+# times k: kind 0x55's puffs (rise -0x12c, more 0).
+# @port helper -- effect_puff for the arms that ask it at the effect itself
+func _puffs(s: int, k: int, size: int, life: int, model: int) -> void:
+	puff(s, -1, k, size, -0x12C, life, model)
 
 
 # A fire ball a creature charges (0x800572d0, kind 0x55). Held (+7 9): gone
@@ -3136,19 +3178,25 @@ func sight(point: Array, yaw: int, pitch: int, reach: int, ycone: int, pcone: in
 # @orig game:0x80053af4 sub_80053af4  status:verified -- through flame's fire balls, tools/effects.py spell_hit_check against the game's own
 # @orig game:0x80053a0c sub_80053a0c  status:verified -- the same
 func head(s: int, vertex: int) -> Array:
+	var r := _vertex_offset(s, vertex, [s16(s + 0x30), s16(s + 0x32), s16(s + 0x34)])
+	return [s32v(int(r[0]) + s32(s + 0x18)), s32v(int(r[1]) + s32(s + 0x1C)),
+		s32v(int(r[2]) + s32(s + 0x20))]
+
+
+# @port helper -- sub_80053a0c's own result: the model vertex by `scale`,
+# turned by the effect's angles, from the effect (without its point)
+func _vertex_offset(s: int, vertex: int, scale: Array) -> Array:
 	var key := BANK_KEY + u8(s + 3) + 0x28
 	if not KFAnim.models.has(key):
 		KFAnim.load_from("res://anim%02d.json" % (int(player.call("_level")) if player and
 			player.has_method("_level") else 0))
 	var vs := KFAnim.vertices(key, u8(s + 4), u16(s + 0x14)) if KFAnim.models.has(key) else []
 	var v := [0, 0, 0]
-	if vertex < vs.size():
+	if vertex >= 0 and vertex < vs.size():
 		var w: Vector3i = vs[vertex]
-		v = [s16v((w.x * s16(s + 0x30)) >> 12), s16v((w.y * s16(s + 0x32)) >> 12),
-			s16v((w.z * s16(s + 0x34)) >> 12)]
-	var r := KFWeapon.vec_rotate(coll, s16(s + 0x28), s16v(u16(s + 0x2A) + 0x800), s16(s + 0x2C), v)
-	return [s32v(int(r[0]) + s32(s + 0x18)), s32v(int(r[1]) + s32(s + 0x1C)),
-		s32v(int(r[2]) + s32(s + 0x20))]
+		v = [s16v((w.x * int(scale[0])) >> 12), s16v((w.y * int(scale[1])) >> 12),
+			s16v((w.z * int(scale[2])) >> 12)]
+	return KFWeapon.vec_rotate(coll, s16(s + 0x28), s16v(u16(s + 0x2A) + 0x800), s16(s + 0x2C), v)
 
 
 # sub_800561d8: from vertex `vertex` of the head, the yaw jittered by
