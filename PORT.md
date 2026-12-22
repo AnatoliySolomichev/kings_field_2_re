@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1600 functions in 75 files: **795 reproduce
+1599 functions in 75 files: **794 reproduce
 code of the game** and 805 are the port's own
-(203 check, 47 data, 179 engine, 376 helper). 893 markers, 1660 addresses cited in
+(203 check, 47 data, 179 engine, 376 helper). 892 markers, 1660 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -79,9 +79,9 @@ counted. In instructions:
 | open | 2736 | 2255 | **60.4%** | 481 | 100.0% | 49.8% | 17266 |
 | game | 77815 | 66835 | **86.4%** | 10980 | 73.0% | 74.2% | 19807 |
 | end | 680 | 572 | **38.7%** | 108 | 100.0% | 32.6% | 9286 |
-| **all** | 81346 | 69714 | **85.1%** | 11632 | 74.5% | 73.0% | 46359 |
+| **all** | 81346 | 69714 | **85.2%** | 11632 | 74.5% | 73.0% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-17 70.5% (logic 82.2%), 2026-12-17 70.5% (logic 82.2%), 2026-12-17 71.6% (logic 83.5%), 2026-12-18 71.9% (logic 83.9%), 2026-12-18 72.0% (logic 84.0%), 2026-12-18 72.1% (logic 84.2%), 2026-12-18 72.3% (logic 84.3%), 2026-12-18 72.5% (logic 84.5%), 2026-12-18 72.8% (logic 85.0%), 2026-12-22 72.8% (logic 85.0%), 2026-12-22 72.9% (logic 85.1%), 2026-12-22 73.0% (logic 85.1%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-17 70.5% (logic 82.2%), 2026-12-17 71.6% (logic 83.5%), 2026-12-18 71.9% (logic 83.9%), 2026-12-18 72.0% (logic 84.0%), 2026-12-18 72.1% (logic 84.2%), 2026-12-18 72.3% (logic 84.3%), 2026-12-18 72.5% (logic 84.5%), 2026-12-18 72.8% (logic 85.0%), 2026-12-22 72.8% (logic 85.0%), 2026-12-22 72.9% (logic 85.1%), 2026-12-22 73.0% (logic 85.1%), 2026-12-22 73.0% (logic 85.2%).
 
 ## The engine, routine by routine
 
@@ -1556,12 +1556,11 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | function | in the game | status |
 | --- | --- | --- |
 | [`announce`](godot/messages.gd#L66) | `game:0x80041eec` announce | transcribed |
-| [`digits`](godot/messages.gd#L78) | `game:0x800277c0` number_digits | partial |
-| [`tick`](godot/messages.gd#L93) | `game:0x80041f9c` message_tick | transcribed |
-| [`_ready`](godot/messages.gd#L134) | — port's own, *data*: the page and the six records, and a pair of rects for each | |
-| [`_process`](godot/messages.gd#L166) | — port's own, *engine*: message_tick at the game's 15 frames a second, whatever else is stopped; beside the emulator, the game's own banner instead | |
-| [`follow`](godot/messages.gd#L183) | — port's own, *check*: the game's banner laid over the port's | |
-| [`_show`](godot/messages.gd#L196) | `game:0x80041d9c` message_draw | partial |
+| [`tick`](godot/messages.gd#L77) | `game:0x80041f9c` message_tick | transcribed |
+| [`_ready`](godot/messages.gd#L118) | — port's own, *data*: the page and the six records, and three rects for each: subtract, add and the quarter subtract | |
+| [`_process`](godot/messages.gd#L151) | — port's own, *engine*: message_tick at the game's 15 frames a second, whatever else is stopped; beside the emulator, the game's own banner instead | |
+| [`follow`](godot/messages.gd#L168) | — port's own, *check*: the game's banner laid over the port's | |
+| [`_show`](godot/messages.gd#L182) | `game:0x80041d9c` message_draw | transcribed |
 
 ### [`godot/objcoll.gd`](godot/objcoll.gd)
 
@@ -2548,7 +2547,6 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80027688` ui_menu_label | [`godot/menu.gd:562`](godot/menu.gd#L562) | `func use_item_list` | verified |
 | `game:0x80027728` list_place | [`godot/menu.gd:563`](godot/menu.gd#L563) | `func use_item_list` | transcribed |
 | `game:0x800277c0` number_digits | [`godot/menu.gd:260`](godot/menu.gd#L260) | `func number_digits` | verified |
-| `game:0x800277c0` number_digits | [`godot/messages.gd:77`](godot/messages.gd#L77) | `func digits` | partial |
 | `game:0x8002792c` ui_sound | [`godot/sound.gd:158`](godot/sound.gd#L158) | `func ui_sound` | verified |
 | `game:0x80027a40` pad_wait_release | [`godot/pad.gd:208`](godot/pad.gd#L208) | `func wait_release` | transcribed |
 | `game:0x80027a9c` menu_model_pick | [`godot/menumodel.gd:76`](godot/menumodel.gd#L76) | `func pick` | verified |
@@ -2771,10 +2769,10 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800418e4` render_walk+0xe00 | [`godot/props.gd:116`](godot/props.gd#L116) | `func tick` | verified |
 | `game:0x80041988` render_walk+0xea4 | [`godot/props.gd:150`](godot/props.gd#L150) | `func _draw_all` | verified |
 | `game:0x80041ad4` hud_sprite | [`godot/hud.gd:61`](godot/hud.gd#L61) | `func _switch` | transcribed |
-| `game:0x80041d9c` message_draw | [`godot/messages.gd:195`](godot/messages.gd#L195) | `func _show` | partial |
+| `game:0x80041d9c` message_draw | [`godot/messages.gd:181`](godot/messages.gd#L181) | `func _show` | transcribed |
 | `game:0x80041e68` hud_draw | [`godot/hud.gd:60`](godot/hud.gd#L60) | `func _switch` | transcribed |
 | `game:0x80041eec` announce | [`godot/messages.gd:65`](godot/messages.gd#L65) | `func announce` | transcribed |
-| `game:0x80041f9c` message_tick | [`godot/messages.gd:92`](godot/messages.gd#L92) | `func tick` | transcribed |
+| `game:0x80041f9c` message_tick | [`godot/messages.gd:76`](godot/messages.gd#L76) | `func tick` | transcribed |
 | `game:0x800422f0` render_frame+0x38 | [`godot/player.gd:976`](godot/player.gd#L976) | `func _see` | transcribed |
 | `game:0x80042330` render_frame+0x78 | [`godot/hud.gd:59`](godot/hud.gd#L59) | `func _switch` | transcribed |
 | `game:0x8004233c` render_frame+0x84 | [`godot/compass.gd:59`](godot/compass.gd#L59) | `func _pick` | transcribed |

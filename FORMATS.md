@@ -6315,9 +6315,12 @@ and `0x17`, an empty chest 26, the broken shovel and sword (types `0xf8`,
 `0xf9`) 29 and 28. The gold puts "Gold" in sprite 1 at (160, 203) and the
 amount -- `number_digits(amount, 4, 0, 0)`, right-aligned, blanks 10 -- in
 sprites 2 to 5. `message_draw` (`0x80041d9c`) draws the six records at
-`0x80081928` that are on, each twice, additive and subtractive, coloured by
-the brightness; every texel of the page has STP set, so both blend, and
-what is left is the brighter of the scene and the word.
+`0x80081928` that are on: bit 1 additive and bit 2 subtractive, coloured by
+the brightness, bit 4 subtractive at a quarter of it (its colour bytes
+`bright >> 2`); every texel of the page has STP set, so both blend, and
+what is left is the brighter of the scene and the word. In the port
+`messages.gd` uses the verified `menu.gd number_digits` for the gold and
+draws all three bits, and its marker is transcribed rather than partial.
 
 In the port: `godot/loot.gd` (the arms, the locks, object_give's frames and
 `KFGame.modal` to stop the world while they run) and `godot/messages.gd`; the

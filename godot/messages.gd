@@ -21,9 +21,10 @@ extends Control
 #
 # `message_draw` (0x80041d9c) draws the six sprites at 0x80081928 that are on: bit 1 of a
 # record's +0 as an additive SPRT, bit 2 as a subtractive one, both coloured
-# by the brightness. Every texel of the page has STP set, so both blend, and
-# the subtraction goes in second -- drawn first, the ordering table being a
-# stack: what is left is the brighter of the scene and the text.
+# by the brightness, and bit 4 as a subtractive one at a quarter of it. Every
+# texel of the page has STP set, so both blend, and the subtraction goes in
+# second -- drawn first, the ordering table being a stack: what is left is
+# the brighter of the scene and the text.
 #
 # tools/hud.py writes the page (msgpage.png) and the six records
 # (messages.json) out of GAME.EXE.
@@ -39,7 +40,6 @@ const FULL := 0x64
 const PER_COLUMN := 18
 const LINE := 14
 const DIGIT_ROW := 238             # the digits' strip, v
-const BLANK := 0xA                 # the digit number_digits fills with
 const SCREEN_W := 320.0
 const SCREEN_H := 240.0
 const TICK_HZ := 15.0
@@ -73,22 +73,6 @@ static func announce(code: int, value := 0) -> void:
 	KFInfo.note("banner: %d%s" % [code, (" (%d)" % value) if code == GOLD else ""])
 
 
-# number_digits(value, 4, 0, 0): four digits, right-aligned, the rest 0xa.
-# @orig game:0x800277c0 number_digits  status:partial -- the plain form, mode 0, that the gold's banner asks for; not the prefixes of modes 1 to 5
-static func digits(value: int, n := 4) -> Array:
-	var out := []
-	out.resize(n)
-	out.fill(BLANK)
-	var i := n - 1
-	while i >= 0:
-		out[i] = (value % 10) & 0xFF        # towards 0, as the CPU divides
-		value /= 10
-		if value == 0:
-			break
-		i -= 1
-	return out
-
-
 # @orig game:0x80041f9c message_tick  status:transcribed
 static func tick() -> void:
 	match state:
@@ -102,7 +86,7 @@ static func tick() -> void:
 			if code == GOLD:
 				on = PackedInt32Array([0, 3, 3, 3, 3, 3])
 				uv[1] = Vector2i(0x80, 0x62)
-				var d := digits(amounts[take])
+				var d: Array = KFMenu.number_digits(int(amounts[take]), 4, 0, 0)
 				for k in 4:                # sprite 2 the ones, 5 the thousands
 					uv[2 + k] = Vector2i(int(d[3 - k]) << 3, DIGIT_ROW)
 			else:
@@ -130,7 +114,7 @@ static func tick() -> void:
 			state = 0
 
 
-# @port data -- the page and the six records, and a pair of rects for each
+# @port data -- the page and the six records, and three rects for each: subtract, add and the quarter subtract
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -145,7 +129,8 @@ func _ready() -> void:
 	sprites = d["sprites"]
 	for _s in sprites:
 		var pair := []
-		for mode in [CanvasItemMaterial.BLEND_MODE_SUB, CanvasItemMaterial.BLEND_MODE_ADD]:
+		for mode in [CanvasItemMaterial.BLEND_MODE_SUB, CanvasItemMaterial.BLEND_MODE_ADD,
+				CanvasItemMaterial.BLEND_MODE_SUB]:
 			var r := TextureRect.new()
 			var at := AtlasTexture.new()
 			at.atlas = page
@@ -189,26 +174,27 @@ static func follow(rows: Array) -> void:
 		uv[i] = Vector2i(int(r[1]), int(r[2]))
 
 
-# What message_draw draws: each sprite that is on, its two blends coloured by
-# the brightness (0x80 leaves a texel as it is). The game's 320 x 240 screen
-# is centred in the port's window, scaled to its height.
-# @orig game:0x80041d9c message_draw  status:partial -- bits 1 and 2 of +0; bit 4, a subtraction at a quarter, only ever comes with the brightness at 0
+# What message_draw draws: each sprite that is on, its blends coloured by the
+# brightness (0x80 leaves a texel as it is), the quarter one with the
+# brightness over four. The game's 320 x 240 screen is centred in the port's
+# window, scaled to its height.
+# @orig game:0x80041d9c message_draw  status:transcribed -- bits 1, 2 and 4 of +0: bit 1 additive, bit 2 subtractive, bit 4 subtractive at a quarter of the brightness (its colour bytes bright >> 2); the blend in Godot's materials, the ordering subtract first
 func _show() -> void:
 	if rects.is_empty():
 		return
 	var vs := get_viewport_rect().size
 	var k := vs.y / SCREEN_H
 	var left := (vs.x - SCREEN_W * k) * 0.5
-	var c := float(bright) / 128.0
 	for i in rects.size():
 		var s: Dictionary = sprites[i]
-		var shown := bright != 0 and (on[i] & 3) != 0
 		var region := Rect2(uv[i].x, uv[i].y, int(s["w"]), int(s["h"]))
-		for j in 2:
+		for j in 3:
 			var r: TextureRect = rects[i][j]
-			r.visible = shown and (on[i] & (2 if j == 0 else 1)) != 0
+			var amount := (bright >> 2) if j == 2 else bright
+			r.visible = amount != 0 and (on[i] & int([2, 1, 4][j])) != 0
 			if not r.visible:
 				continue
+			var c := float(amount) / 128.0
 			(r.texture as AtlasTexture).region = region
 			r.position = Vector2(left + int(s["x"]) * k, int(s["y"]) * k)
 			r.size = Vector2(int(s["w"]), int(s["h"])) * k
