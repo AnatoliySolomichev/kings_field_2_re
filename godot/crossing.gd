@@ -126,7 +126,7 @@ func _process(dt: float) -> void:
 # The arm over the level's crossings, in slot order: the first the player
 # stands in whose block is not the one in hand -- {trigger, block} -- or {}.
 # @orig game:0x8004a7f8 object_interpreter+0x37e8  status:verified -- opcode 0xe0's arm, through object_trigger_args; tools/crossing.py fires on the two frames bp16 crossed on and nowhere else
-# @orig game:0x80017c78 object_trigger  status:partial -- a change starts when nothing is under way and the block is not the one in hand; not the level_state written for the level left, the story flag, or the map's marks. The port takes the block's byte 1 for the level and loads none of bytes 2..4 (RTIM.T, the sound bank, the music: FORMATS.md, "What the level block's five bytes load"), so level 12's slots 143 and 144, which change the textures alone, reload level 12
+# @orig game:0x80017c78 object_trigger  status:partial -- a change starts when nothing is under way and the block is not the one in hand; the map's marks and the level_state of the level left are loot.gd _exit_tree's and KFLevelState's, the story flags 0 (highest level block) and 0x86 + block are written in _cross, and bytes 3 and 4 (the sound bank and the music) go to audio.level_bank in _ready; not byte 2 (RTIM.T textures), so level 12's slots 143 and 144, which change the textures alone, reload level 12
 static func fire(ts: Array, p: Vector3i, current: Array) -> Dictionary:
 	for t in ts:
 		if not KFObjects.player_in_rect(p.x, p.z, int(t["cx"]), int(t["cz"]),
@@ -166,6 +166,13 @@ func _cross(hit: Dictionary) -> void:
 	KFInfo.note("crossing: level %d's slot %d into level %d, block %s, shift %s" % [
 		player._level(), int(t["slot"]), lv, str(want), str(t["shift"])])
 	player.carry_over(p)
+	# story_flags[0] the highest level block and 0x86 + block the level visited
+	var blk := int(want[0]) & 0xFF
+	if KFTalk.flags.size() < 0x100:
+		KFTalk.flags.resize(0x100)
+	if int(KFTalk.flags[0]) < blk:
+		KFTalk.flags[0] = blk
+	KFTalk.flags[0x86 + (blk & 0x7F)] = 1
 	KFGame.block = want
 	KFGame.level = lv
 	get_tree().change_scene_to_file(scene)

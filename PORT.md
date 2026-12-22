@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **75.0%** | 481 | 100.0% | 61.8% | 17266 |
-| game | 77815 | 66835 | **88.2%** | 10980 | 73.0% | 75.8% | 19807 |
+| game | 77815 | 66835 | **88.3%** | 10980 | 73.0% | 75.8% | 19807 |
 | end | 680 | 572 | **38.7%** | 108 | 100.0% | 32.6% | 9286 |
 | **all** | 81346 | 69714 | **87.4%** | 11632 | 74.5% | 74.9% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.6% (logic 85.8%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%).
 
 ## The engine, routine by routine
 
@@ -393,7 +393,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`_burrowed`](godot/ai.gd#L1940) | `game:0x8005205c` actor_tick+0x1fb4 | transcribed |
 | [`_word`](godot/ai.gd#L1984) | — port's own, *helper*: a halfword of a volley's list, 0 past the record's end | |
 | [`volley`](godot/ai.gd#L1997) | `game:0x80052484` actor_tick+0x23dc | transcribed |
-| [`wake`](godot/ai.gd#L2031) | `game:0x8004b698` actor_wake | partial |
+| [`wake`](godot/ai.gd#L2031) | `game:0x8004b698` actor_wake | verified |
 |  | `game:0x8004c3f8` actor_activate+0x208 | transcribed |
 
 ### [`godot/ambient.gd`](godot/ambient.gd)
@@ -579,18 +579,18 @@ and to the markers -- a routine is the logic's or the engine's.
 |  | `game:0x80017c78` object_trigger | partial |
 | [`shifted`](godot/crossing.gd#L147) | `game:0x80017aa4` world_shift | transcribed |
 | [`_cross`](godot/crossing.gd#L155) | — port's own, *engine*: the other level's world loaded, the player carried over and shifted | |
-| [`enter_anew`](godot/crossing.gd#L188) | `game:0x80029188` level_enter_anew | partial |
-| [`warp`](godot/crossing.gd#L210) | — port's own, *engine*: warp_to's fades, then its change of place or level, as _cross makes one | |
-| [`leave`](godot/crossing.gd#L235) | — port's own, *engine*: a level's last frames, then the shell | |
-| [`scene_fade`](godot/crossing.gd#L247) | — port's own, *engine*: a scene's fade, then nothing | |
-| [`scene_movie`](godot/crossing.gd#L254) | — port's own, *engine*: the scene's movie, then its fade back | |
-| [`movie_path`](godot/crossing.gd#L266) | `game:0x80060fd4` str_play+0x2b4 | transcribed |
-| [`_movie`](godot/crossing.gd#L281) | — port's own, *engine*: the scene's movie over the held world, then what follows | |
-| [`_movie_tick`](godot/crossing.gd#L308) | — port's own, *engine*: the movie to its end, or skipped: the skip is the port's own, GAME.EXE's str_play reads no button (BACKLOG.md §12) | |
-| [`_movie_done`](godot/crossing.gd#L317) | — port's own, *engine*: the movie gone, and what was to follow it | |
-| [`_fade`](godot/crossing.gd#L338) | — port's own, *engine*: warp_to's fades started: the frames to show and what follows | |
-| [`_fading`](godot/crossing.gd#L348) | — port's own, *engine*: a fade's frames at 15 a second, and what follows them | |
-| [`_jump`](godot/crossing.gd#L378) | — port's own, *engine*: the player put down where warp_to's plan says, and its fades back | |
+| [`enter_anew`](godot/crossing.gd#L195) | `game:0x80029188` level_enter_anew | partial |
+| [`warp`](godot/crossing.gd#L217) | — port's own, *engine*: warp_to's fades, then its change of place or level, as _cross makes one | |
+| [`leave`](godot/crossing.gd#L242) | — port's own, *engine*: a level's last frames, then the shell | |
+| [`scene_fade`](godot/crossing.gd#L254) | — port's own, *engine*: a scene's fade, then nothing | |
+| [`scene_movie`](godot/crossing.gd#L261) | — port's own, *engine*: the scene's movie, then its fade back | |
+| [`movie_path`](godot/crossing.gd#L273) | `game:0x80060fd4` str_play+0x2b4 | transcribed |
+| [`_movie`](godot/crossing.gd#L288) | — port's own, *engine*: the scene's movie over the held world, then what follows | |
+| [`_movie_tick`](godot/crossing.gd#L315) | — port's own, *engine*: the movie to its end, or skipped: the skip is the port's own, GAME.EXE's str_play reads no button (BACKLOG.md §12) | |
+| [`_movie_done`](godot/crossing.gd#L324) | — port's own, *engine*: the movie gone, and what was to follow it | |
+| [`_fade`](godot/crossing.gd#L345) | — port's own, *engine*: warp_to's fades started: the frames to show and what follows | |
+| [`_fading`](godot/crossing.gd#L355) | — port's own, *engine*: a fade's frames at 15 a second, and what follows them | |
+| [`_jump`](godot/crossing.gd#L385) | — port's own, *engine*: the player put down where warp_to's plan says, and its fades back | |
 
 ### [`godot/cutscene.gd`](godot/cutscene.gd)
 
@@ -2577,7 +2577,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80028e48` player_in_range | [`godot/doors.gd:585`](godot/doors.gd#L585) | `func _lift_clear, line 585` | transcribed |
 | `game:0x80028e9c` sub_80028e9c | [`godot/player.gd:3140`](godot/player.gd#L3140) | `func _clear_motion` | verified |
 | `game:0x80028f90` save_loaded_fixup | [`godot/player.gd:742`](godot/player.gd#L742) | `func save_loaded_fixup` | verified |
-| `game:0x80029188` level_enter_anew | [`godot/crossing.gd:187`](godot/crossing.gd#L187) | `func enter_anew` | partial |
+| `game:0x80029188` level_enter_anew | [`godot/crossing.gd:194`](godot/crossing.gd#L194) | `func enter_anew` | partial |
 | `game:0x80029390` meter_gain | [`godot/weapon.gd:67`](godot/weapon.gd#L67) | `func gain` | transcribed |
 | `game:0x800293e4` add_armour_ratings | [`godot/equip.gd:86`](godot/equip.gd#L86) | `func add_armour` | verified |
 | `game:0x80029500` player_recalc_stats | [`godot/equip.gd:101`](godot/equip.gd#L101) | `func recalc` | verified |
@@ -2886,7 +2886,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004b4b4` object_interpreter+0x44a4 | [`godot/lake.gd:73`](godot/lake.gd#L73) | `func entry9` | verified |
 | `game:0x8004b560` actor_stand_at_home | [`godot/actortable.gd:198`](godot/actortable.gd#L198) | `func stand_at_home` | verified |
 | `game:0x8004b624` actor_copy_kind | [`godot/actortable.gd:179`](godot/actortable.gd#L179) | `func copy_kind` | verified |
-| `game:0x8004b698` actor_wake | [`godot/ai.gd:2029`](godot/ai.gd#L2029) | `func wake` | partial |
+| `game:0x8004b698` actor_wake | [`godot/ai.gd:2029`](godot/ai.gd#L2029) | `func wake` | verified |
 | `game:0x8004b770` actor_retire | [`godot/actors.gd:1007`](godot/actors.gd#L1007) | `func _retire` | verified |
 | `game:0x8004b794` actors_retire_marked | [`godot/actors.gd:992`](godot/actors.gd#L992) | `func retire_marked` | verified |
 | `game:0x8004b868` actor_spawn | [`godot/actors.gd:901`](godot/actors.gd#L901) | `func _spawn` | transcribed |
@@ -3174,7 +3174,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80060c54` records_talker | [`godot/seq.gd:204`](godot/seq.gd#L204) | `func talker` | verified |
 | `game:0x80060cd0` seq_record_of | [`godot/seq.gd:219`](godot/seq.gd#L219) | `func record_of` | verified |
 | `game:0x80060d20` str_play | [`godot/cutscene.gd:49`](godot/cutscene.gd#L49) | `func _ready` | partial |
-| `game:0x80060fd4` str_play+0x2b4 | [`godot/crossing.gd:265`](godot/crossing.gd#L265) | `func movie_path` | transcribed |
+| `game:0x80060fd4` str_play+0x2b4 | [`godot/crossing.gd:272`](godot/crossing.gd#L272) | `func movie_path` | transcribed |
 | `game:0x80061918` cutscene_reset | [`godot/scenes.gd:61`](godot/scenes.gd#L61) | `func reset` | transcribed |
 | `game:0x80061940` cutscene_step | [`godot/scenes.gd:99`](godot/scenes.gd#L99) | `func step` | verified |
 | `game:0x80061a74` cutscene_step+0x134 | [`godot/scenes.gd:185`](godot/scenes.gd#L185) | `func entry10` | verified |
