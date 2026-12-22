@@ -1809,7 +1809,7 @@ static func _spring_to(target: int, cur: int, vel: int) -> int:
 # among them (_fountain). A lid must also face
 # the player within 0x155. After a thing is taken the walk stops. Either way
 # the level's own entry 0 comes last (_entry0): the barrels and the like.
-# @orig game:0x8005e2d0 object_interact  status:partial -- the talker first, then classes 6, 7, 0x40, 0x0d, 0x14, 0x53, the fountains' 0x12 and 0x16 and the save point's 0x0e (.L13, .L14, .L26, .L28, .L38, .L40, .L41, .L44), and the level's entry 0 last (_entry0); doors.gd has the doors; not 0x57 (.L15), 0x51 and 0x52 (.L24), 8 (.L27), 0xa5's banners (.L11)
+# @orig game:0x8005e2d0 object_interact  status:transcribed -- the talker first, then classes 6 and 8 (the lid's facing and _lock), 7, 0x40, 0x0d, 0x14, 0x53, 0x51 and 0x52 (state 1 if free), 0x57 (state 1 if 0), 0xa5's banners (0x1d for type 0xf8, 0x1c for 0xf9), the fountains' 0x12 and 0x16 and the save point's 0x0e, and the level's entry 0 last (_entry0); doors.gd has the doors. Barrels, fountains, chests, lids and the readables are held to the game's own by tools/barrels.py, fountains.py, chests.py, useitem.py; the .L11/.L15/.L24/.L25/.L27 arms are transcribed
 # @orig game:0x80045c7c find_object  status:partial -- the plain test, for a class past 2
 func _interact(from: int, talked := false) -> void:
 	var c: KFCollision = player.coll
@@ -1851,7 +1851,7 @@ func _interact(from: int, talked := false) -> void:
 				c.vec_angle(p.x - px, p.z - pz), USE_FACING):
 			continue
 		match int(r["cls"]):
-			6:
+			6, 8:
 				if _facing(player.facing, (int(r["angles"][1]) + 0x800) & 0xFFF, LID_FACING):
 					_lock(r)
 			7:
@@ -1859,6 +1859,17 @@ func _interact(from: int, talked := false) -> void:
 			0x40:
 				if _give(r, k):
 					return
+			0x51, 0x52:
+				if int(r["state"]) == 0 and int(r["lock"]) == FREE:
+					r["state"] = 1
+			0x57:
+				if int(r["state"]) == 0:
+					r["state"] = 1
+			0xA5:
+				if int(r["type"]) == 0xF8:
+					KFMessages.announce(0x1D)
+				elif int(r["type"]) == 0xF9:
+					KFMessages.announce(0x1C)
 			0x0D, 0x14:
 				if _read(r, k):
 					return
