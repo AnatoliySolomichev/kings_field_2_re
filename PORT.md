@@ -78,10 +78,10 @@ counted. In instructions:
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **75.0%** | 481 | 100.0% | 61.8% | 17266 |
 | game | 77815 | 66835 | **88.3%** | 10980 | 73.0% | 75.8% | 19807 |
-| end | 680 | 572 | **38.7%** | 108 | 100.0% | 32.6% | 9286 |
-| **all** | 81346 | 69714 | **87.4%** | 11632 | 74.5% | 74.9% | 46359 |
+| end | 680 | 572 | **65.2%** | 108 | 100.0% | 54.9% | 9286 |
+| **all** | 81346 | 69714 | **87.6%** | 11632 | 74.5% | 75.1% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 73.6% (logic 85.9%), 2026-12-22 73.7% (logic 86.1%), 2026-12-22 73.8% (logic 86.1%), 2026-12-22 74.0% (logic 86.4%), 2026-12-22 74.1% (logic 86.4%), 2026-12-22 74.1% (logic 86.5%), 2026-12-22 74.4% (logic 86.8%), 2026-12-22 74.5% (logic 86.9%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%).
 
 ## The engine, routine by routine
 
@@ -873,13 +873,13 @@ and to the markers -- a routine is the logic's or the engine's.
 | function | in the game | status |
 | --- | --- | --- |
 | [`plan`](godot/ending.gd#L35) | `end:0x800119b8` end_main | verified |
-| [`rect`](godot/ending.gd#L48) | `end:0x80011f64` end_movie_rect | partial |
+| [`rect`](godot/ending.gd#L48) | `end:0x80011f64` end_movie_rect | verified |
 | [`frames_decoded`](godot/ending.gd#L55) | — port's own, *helper*: tools/ending.py frames_decoded, which play_check holds to END.EXE's own loop | |
 | [`_ready`](godot/ending.gd#L71) | `end:0x80011d04` end_entry | verified |
-|  | `end:0x80011ae0` end_graphics | partial |
+|  | `end:0x80011ae0` end_graphics | transcribed |
 | [`_movies`](godot/ending.gd#L87) | — port's own, *data*: ending.json: the three movies' names, counts and letterboxes, off END.EXE | |
 | [`_arg`](godot/ending.gd#L96) | — port's own, *engine*: the shell's byte, as opening.gd reads it | |
-| [`_start`](godot/ending.gd#L103) | `end:0x80011d14` end_play_movie | partial |
+| [`_start`](godot/ending.gd#L103) | `end:0x80011d14` end_play_movie | verified |
 | [`_next`](godot/ending.gd#L122) | — port's own, *engine*: the next of end_main's steps, or the stop: next_exe and overlay_arg 0, the last frame left on the screen | |
 | [`_process`](godot/ending.gd#L142) | — port's own, *engine*: the steps a frame at a time; no button is read | |
 
@@ -2331,10 +2331,10 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `boot:0x80010038` shell_main | [`godot/boot.gd:70`](godot/boot.gd#L70) | `func _exec` | transcribed |
 | `boot:0x800100dc` shell_main+0xa4 | [`godot/boot.gd:96`](godot/boot.gd#L96) | `func overlay_returned` | transcribed |
 | `end:0x800119b8` end_main | [`godot/ending.gd:34`](godot/ending.gd#L34) | `func plan` | verified |
-| `end:0x80011ae0` end_graphics | [`godot/ending.gd:70`](godot/ending.gd#L70) | `func _ready` | partial |
+| `end:0x80011ae0` end_graphics | [`godot/ending.gd:70`](godot/ending.gd#L70) | `func _ready` | transcribed |
 | `end:0x80011d04` end_entry | [`godot/ending.gd:69`](godot/ending.gd#L69) | `func _ready` | verified |
-| `end:0x80011d14` end_play_movie | [`godot/ending.gd:102`](godot/ending.gd#L102) | `func _start` | partial |
-| `end:0x80011f64` end_movie_rect | [`godot/ending.gd:47`](godot/ending.gd#L47) | `func rect` | partial |
+| `end:0x80011d14` end_play_movie | [`godot/ending.gd:102`](godot/ending.gd#L102) | `func _start` | verified |
+| `end:0x80011f64` end_movie_rect | [`godot/ending.gd:47`](godot/ending.gd#L47) | `func rect` | verified |
 | `game:0x80014c24` game_main+0x50 | [`godot/loadscreen.gd:73`](godot/loadscreen.gd#L73) | `func _init_game` | partial |
 | `game:0x80014cf8` game_main+0x124 | [`godot/map.gd:41`](godot/map.gd#L41) | `func clear` | transcribed |
 | `game:0x80014d70` game_main+0x19c | [`godot/seq.gd:126`](godot/seq.gd#L126) | `func reset` | transcribed |

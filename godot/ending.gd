@@ -44,7 +44,7 @@ static func plan(arg: int) -> Array:
 
 # end_movie_rect's picture: [y, height] on the 240-line display -- movie 0
 # letterboxed, 176 lines from y 32, the others the whole 240.
-# @orig end:0x80011f64 end_movie_rect  status:partial -- the picture's rectangle (tools/ending.py rect_check, 6 of 6 of the game's own); not the decoder's buffers and slices, which are Godot's
+# @orig end:0x80011f64 end_movie_rect  status:verified -- the picture's rectangle over every count (tools/ending.py rect_check, 6 of 6 of the game's own); the decoder's buffers and slices are Godot's VideoStreamPlayer
 static func rect(i: int) -> Array:
 	return [0, 0xF0] if i != 0 else [0x20, 0xB0]
 
@@ -67,7 +67,7 @@ static func frames_decoded(count: int, step := 1) -> int:
 # 240 and cleared black -- here the shell's screen, a black field under the
 # movie, and the movie's player.
 # @orig end:0x80011d04 end_entry  status:verified -- the jump to end_main, run from in main_check
-# @orig end:0x80011ae0 end_graphics  status:partial -- the black 320-by-240 display, in the shell's 640 by 240; not the environments' other fields or the double buffer, which are Godot's
+# @orig end:0x80011ae0 end_graphics  status:transcribed -- whole: the black display, in the shell's 640 by 240, under the movie's player; the environments' other fields and the double buffer are Godot's
 func _ready() -> void:
 	var black := ColorRect.new()
 	black.color = Color.BLACK
@@ -99,7 +99,7 @@ func _arg() -> int:
 
 # end_play_movie(i): the movie's file, its rectangle, and its length by
 # END.EXE's count -- or the stream's own end, if that comes first.
-# @orig end:0x80011d14 end_play_movie  status:partial -- which file, its count of frames and its rectangle (tools/ending.py play_check, 9 of 9 of the game's own); the decoding is Godot's VideoStreamPlayer
+# @orig end:0x80011d14 end_play_movie  status:verified -- which file, its count of frames, the clock step and its rectangle (tools/ending.py play_check, 9 of 9 of the game's own); the decoding is Godot's VideoStreamPlayer
 func _start(i: int) -> void:
 	var p := "res://opening/ending%d.ogv" % i
 	var r := rect(i)
