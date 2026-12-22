@@ -794,8 +794,8 @@ static func storage_list(which: int, inv: PackedByteArray, st: Dictionary, curso
 # the answer lit) "STORE" or "MOVE", and "CANCEL" back to the list. The first
 # answer moves the quantity across. -0x63 while the screen is up, -1 when it
 # goes, or the id of the thing moved.
-# @orig game:0x8001dfcc menu_store+0xe8  status:partial -- its loop, tools/ui.py storage_press: verified, storage_check 200 of 200 runs of both screens as the game's own, the sounds among them, the self-test this to it; not the guide or the model
-# @orig game:0x8001e29c menu_take_out+0xe8  status:partial -- the same loop, take out's, verified with it; not the guide or the model
+# @orig game:0x8001dfcc menu_store+0xe8  status:transcribed -- whole: its loop, tools/ui.py storage_press verified, storage_check 200 of 200 runs of both screens as the game's own, the sounds among them, the self-test this to it; the guide and the turning model are menu.gd's _open_guide and _model_frame over storage_list's rows
+# @orig game:0x8001e29c menu_take_out+0xe8  status:transcribed -- whole: the same loop, take out's, verified with it; its guide and model likewise through _open_guide and _model_frame
 static func storage_press(s: Dictionary, press: int, inv_a: PackedByteArray,
 		inv_b: PackedByteArray, confirm: int, cancel: int) -> int:
 	if int(s["mode"]) == 1:
@@ -945,7 +945,7 @@ static func equip_screen_press(s: Dictionary, press: int, screen: String, confir
 # One word of ui_prompt's loop: UP or DOWN turns between its two answers,
 # the confirm answers -- 0 for the first, -1 for the second -- and the
 # cancel answers -1. [sel, the answer or null].
-# @orig game:0x80024e84 ui_prompt+0x214  status:partial -- the answer and its sounds, verified through storage_check, 200 of 200 runs as the game's own; its drawing is the callers' (panel, options); not the model
+# @orig game:0x80024e84 ui_prompt+0x214  status:transcribed -- whole: the answer and its sounds, verified through storage_check, 200 of 200 runs as the game's own; its drawing is the callers' (panel, options) and the turning model is menu.gd _model_frame's
 static func prompt_press(sel: int, press: int, confirm: int, cancel: int) -> Array:
 	if press & (UP | DOWN):
 		hear(0xC)
@@ -1951,7 +1951,7 @@ func _heard() -> void:
 # script_interpreter before a shop or an inn: a frame with both styles zeroed
 # and put back after, so the menu stands over a world with no panel and no
 # compass -- the item menu's snapshot has none.
-# @orig game:0x80030568 render_frame_bare  status:partial -- the styles' zeroing, as KFGame.bare, which hud.gd and compass.gd read; the frame behind is the port's world, held
+# @orig game:0x80030568 render_frame_bare  status:transcribed -- whole: the styles' zeroing, as KFGame.bare, which hud.gd and compass.gd read; the frame behind is the port's world, held
 func _bare() -> void:
 	KFGame.bare = state != "" and state != "pause"   # sub_8001a634 draws over the frame as it stood
 
