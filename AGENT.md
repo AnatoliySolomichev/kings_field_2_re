@@ -317,10 +317,10 @@ how much of the game the port has (portmap progress)   the logic 89.0% (game
                                                        65.2%); the engine 74.5% of
                                                        11 632 instructions; all as
                                                        first counted 76.3%
-the port against the game, function by function        1610 of 1610 placed: 782
-                                                       reproduce the game, 828 the
-                                                       port's own; 875 markers and
-                                                       1698 cited addresses, every
+the port against the game, function by function        1619 of 1619 placed: 783
+                                                       reproduce the game, 836 the
+                                                       port's own; 876 markers and
+                                                       1702 cited addresses, every
                                                        one resolving
 actor_start_anim's +2, which nothing turns on          4 reads of 0x80199148 and
 (tools/ai.py --anim-flag)                              0x80199150, no store or
@@ -511,6 +511,16 @@ the game's own use_item (tools/useitem.py --statues)   stood in: calls, answer,
                                                        the creature's bytes and
                                                        behaviour, the frames
                                                        ticked and drawn
+the levels' own entry 2 where the runs above seldom   120 of 120 runs each of
+go, out of their overlays (tools/useitem.py --own)     levels 4, 8 and 17: level
+                                                       4's 64 calls of frames in
+                                                       order, level 17's made
+                                                       object byte for byte --
+                                                       every level's entry 2 read
+the levels' damage hook, entry 18, out of their       120 of 120 hits each of
+overlays (tools/levelin.py --hits)                     levels 0, 12 and 26: the
+                                                       damage, the calls and all
+                                                       of RAM but the stack
 what a conversation's 0xf4 runs, against every        2400 of 2400 runs: calls,
 level's own entry 4 (tools/hooks.py)                   flags, pack, categories,
                                                        skills, spells and 396
@@ -812,7 +822,7 @@ effects 1542 of 1542 runs, 28442 of 28442 frames · aims 300 of 300 · volleys 3
 the run 150129 of 150129 frames
 player_take_hit 300 of 300 · the status 40 of 40 runs, 6312 of 6312 frames
 casting 1200 of 1200 · what is worn 210 of 210 · props 9 of 9 heights, 40 of 40 runs · the attacking arms 240 of 240 · creature hits 400 of 400, 43 spells with no point among them
-the object table 455 of 455 · use_item 648 of 648, 24 on block 6 · statue scenes 40 of 40 · conversation hooks 360 of 360 · entry 5 168 of 168 · triggers 200 of 200 · give and take 224 of 224 · entry 1 120 of 120 · level_overlay_tick 48 of 48 · entry 19 208 of 208 · the scenes 448 of 448 · levers 754 of 754 · traps 5700 of 5700 · warps 628 of 628 · teleports 72 of 72 · the lake 168 of 168 · barrels 140 of 140 · fountains 60 of 60, 4 of 4 ramps · the ending 31 of 31 · the title's menu 60 of 60, 4 of 4, its layers a and b 40 of 40 · warp_to 55 of 55 · seals 975 of 975 · fades 177 of 177, the planes' tints among them · sounds 400 of 400 · libsnd 252 of 252 · the chip 160 of 160 envelopes (against tools/spu.py's reference, not the game)
+the object table 455 of 455 · use_item 828 of 828 (block 6's statues and levels 4's, 8's and 17's entry 2 among them) · statue scenes 40 of 40 · looks 120 of 120 (the levels' look routine against level 4's own) · entry 18 72 of 72 · conversation hooks 360 of 360 · entry 5 168 of 168 · triggers 200 of 200 · give and take 224 of 224 · entry 1 120 of 120 · level_overlay_tick 48 of 48 · entry 19 208 of 208 · the scenes 448 of 448 · levers 754 of 754 · traps 5700 of 5700 · warps 628 of 628 · teleports 72 of 72 · the lake 168 of 168 · barrels 140 of 140 · fountains 60 of 60, 4 of 4 ramps · the ending 31 of 31 · the title's menu 60 of 60, 4 of 4, its layers a and b 40 of 40 · warp_to 55 of 55 · seals 975 of 975 · fades 177 of 177, the planes' tints among them · sounds 400 of 400 · libsnd 252 of 252 · the chip 160 of 160 envelopes (against tools/spu.py's reference, not the game)
 carry-over 62 of 62 fields and the place
 ```
 
