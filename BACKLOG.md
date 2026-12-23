@@ -691,8 +691,11 @@ Eating heals. Left, roughly in order:
   port now, FORMATS.md "The trigger rectangles"). Block 6's two statues
   are in since 2026-12-23 (FORMATS.md, "Block 6's statues": the needle's
   scene, its frames stood in against the game's own, 120 of 120; actors.gd
-  runs it, the world held). Left of it: the level's own entry 2 of levels
-  4, 8 and 17 (scenes)
+  runs it, the world held). Level 8's own entry 2 is in too (FORMATS.md,
+  "The levels' own use of a thing": the dragon fountain's thing at object
+  0x34, its flashes, the flag that puts creature 1 up; 120 of 120 against
+  the overlay's own). Left of it: the level's own entry 2 of levels 4 and
+  17 (scenes)
   -- 1, 2, 5, 7, 20, 23, 25 and 27's are in (FORMATS.md, "The levels' own
   use of a thing", 2800 of 2800; levels 1 and 2 hand a thing to a creature,
   which then talks, and level 2's opens its gate through `object_signal`),

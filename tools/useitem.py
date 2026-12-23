@@ -587,7 +587,12 @@ def use_item(w, item):
     return calls
 
 
-LEVEL_USE = (1, 2, 5, 7, 20, 23, 25, 27)   # the levels whose entry 2 is read here
+LEVEL_USE = (1, 2, 5, 7, 8, 20, 23, 25, 27)   # the levels whose entry 2 is read here
+# Level 8's: the thing out of the dragon fountain (0x81) at object 0x34, while
+# story flag 0x2c (0x801ba9b4) is 0 -- two flashes, the tint, the flag 1
+LEVEL8_THING, LEVEL8_SLOT, LEVEL8_FLAG = 0x81, 0x34, 0x2C
+LEVEL8_FLASHES = ((0x200, 0, 0, 0, 0x80, 0x80, 0xC8), (0x200, 0x80, 0x80, 0xC8, 0, 0, 0))
+FLASH, TINT = 0x8005D948, 0x8003DA10   # sub_8005d948's frames, sub_8003da10 the tint set
 HAND_KEY = 0x85                        # the levels' own keys on their own pedestals
 STONE_KEY = 0x86
 NO_USE = 0x23                          # the banner levels 7, 25 and 27 raise for 0x85
@@ -748,6 +753,20 @@ def level_use(w, item, calls):
         if o["clk"] == 0 or o["clk"] >= 0xFFF:
             o["state"] = 1
             answer()
+    elif lv == 8:
+        # find_object's walk on to object 0x34, and on past it to the end
+        if item != LEVEL8_THING or flags[LEVEL8_FLAG] != 0:
+            return
+        k = first()
+        while k != -1:
+            if k == LEVEL8_SLOT:
+                for f in LEVEL8_FLASHES:
+                    calls.append(("flash",) + f)
+                calls.append(("tint", 0, 0, 0, 0, 1))
+                flags[LEVEL8_FLAG] = 1        # in take_item's delay slot
+                take_item(w, calls, item)
+                answer()
+            k = find_object(w, k + 1, 0x320, 0x6A4, 0x200)
     elif lv in (7, 23):
         key, typ = (HAND_KEY, 0x140) if lv == 7 else (STONE_KEY, 0x13F)
         if item != key:
@@ -824,6 +843,14 @@ def game_run(cpu, item, extra=None):
         calls.append(("warp", i))
         if warp_answers(i):
             c.wr(ANSWER, 4, 1)
+
+    def flash(c):                         # sub_8005d948: its frames stood in
+        sp = c.r[29]
+        calls.append(("flash", c.r[4], c.r[5], c.r[6], c.r[7], c.rd(sp + 0x10, 4),
+                      c.rd(sp + 0x14, 4), c.rd(sp + 0x18, 4)))
+
+    def tint(c):                          # sub_8003da10: render_frame's record set
+        calls.append(("tint", c.r[4], c.r[5], c.r[6], c.r[7], c.rd(c.r[29] + 0x10, 4)))
     cpu.hooks = {
         ANNOUNCE: lambda c: calls.append(("announce", c.r[4])),
         LOAD_ENTRY: lambda c: calls.append(("load_entry", c.r[4], c.r[5])),
@@ -833,6 +860,8 @@ def game_run(cpu, item, extra=None):
         CLEAR_MOVEMENT: lambda c: calls.append(("clear",)),
         WARP: warp,
         SCRIPT: lambda c: calls.append(("talk", (c.r[4] - ACTORS) // ACTOR_STRIDE)),
+        FLASH: flash,
+        TINT: tint,
     }
     for n in (2, 6, 11):
         if n == 2 and getattr(cpu, "level", None) in LEVEL_USE:
@@ -1131,6 +1160,9 @@ def outcome(item, calls, w):
         talk = [c[1] for c in calls if c[0] == "talk"]
         return (f"entry 2 of level {lv}, {item:#x}: given to slot {talk[0]}" if talk else
                 f"entry 2 of level {lv}, {item:#x}: not given")
+    if lv == 8 and item == LEVEL8_THING:
+        return ("entry 2 of level 8, 0x81: the flashes, flag 0x2c" if any(c[0] == "flash" for c in calls)
+                else "entry 2 of level 8, 0x81: nothing")
     if lv in LEVEL_USE and item in (HAND_KEY, STONE_KEY, 0x66, 0x7E):
         took = ("hook", "take") in calls
         said = [c[1] for c in calls if c[0] == "announce"]
@@ -1201,6 +1233,90 @@ def check(out=sys.stdout, per_level=100, seed=7, levels=range(28), verbose=False
           f"{ok} of {n} runs agree -- calls, answer, pack, figures, categories and all "
           f"396 object records", file=out)
     return ok == n
+
+
+# --- the levels' own entry 2, asked where it answers --------------------------------
+
+# Each level whose entry 2 the cases of check() seldom reach: the object it
+# asks for, the thing, and the story flags it reads.
+OWN_USE = {8: (LEVEL8_SLOT, LEVEL8_THING, (LEVEL8_FLAG,))}
+
+
+def own_use_cases(lv, n, rng, snap="a1"):
+    """`n` uses on level `lv` (OWN_USE): [(the machine, the thing)] -- the
+    player round the object its entry 2 asks for or anywhere, facing it or
+    not, its thing or another, held or not, its flags 0, 1 or 2."""
+    import mipsrun
+    import movement
+    slot, thing, flags = OWN_USE[lv]
+    base = mipsrun.level_cpu(lv, snap)
+    ram0 = bytes(base.ram)
+    w0 = world_of(ram0)
+    o = w0["objects"][slot]
+    out = []
+    for _ in range(n):
+        cpu = mipsrun.CPU(ram0)
+        cpu.level = lv
+        if rng.random() < 0.8:
+            d = rng.randrange(0x100, 0xA00)
+            a = rng.randrange(0x1000)
+            x = o["x"] + ((movement.game_cos(a) * d) >> 12)
+            z = o["z"] + ((movement.game_sin(a) * d) >> 12)
+            y = o["y"] + rng.randrange(-0x400, 0x400)
+            fac = (movement.vec_angle(s32(o["x"] - x), s32(o["z"] - z))
+                   + rng.choice((0, rng.randrange(-0x100, 0x100), 0x800))) & 0xFFF
+        else:
+            x, y, z = w0["pos"]
+            x += rng.randrange(-0x4000, 0x4000)
+            z += rng.randrange(-0x4000, 0x4000)
+            fac = rng.randrange(0x1000)
+        for off, v in ((0, x), (4, y), (8, z)):
+            _put(cpu, PLAYER_POS + off, 4, v)
+        _put(cpu, PLAYER_ANGLES, 2, rng.randrange(-0x100, 0x100))
+        _put(cpu, PLAYER_ANGLES + 2, 2, s16(fac))
+        _put(cpu, BLOCK, 1, lv)
+        item = thing if rng.random() < 0.85 else rng.choice(ARMS)
+        if item < 0x96:
+            _put(cpu, INV_A + item, 1, rng.choice((1, 1, 2, 0)))
+            _put(cpu, INV_B + item, 1, rng.choice((0, 0, 1)))
+        for f in flags:
+            _put(cpu, FLAGS + f, 1, rng.choice((0, 0, 0, 1, 2)))
+        out.append((cpu, item))
+    return out
+
+
+def own_use_check(out=sys.stdout, n=120, seed=31):
+    """The levels' own entry 2 where check()'s cases seldom go (OWN_USE),
+    against the game's own use_item with the overlay's entry 2 run out of
+    it, its frames stood in and logged (sub_8005d948's flashes, the tint):
+    the calls, answer, pack, figures, flags, categories and all 396 object
+    records."""
+    rng = random.Random(seed)
+    good = True
+    for lv in sorted(OWN_USE):
+        try:
+            runs = own_use_cases(lv, n, rng)
+        except Exception as e:                                     # noqa: BLE001
+            print(f"  level {lv}: no machine ({e})", file=out)
+            continue
+        ok = 0
+        seen = {}
+        told = False
+        for cpu, item in runs:
+            what, why = compare(cpu, item)
+            if why is None:
+                ok += 1
+                seen[what] = seen.get(what, 0) + 1
+            elif not told:
+                told = True
+                print(f"  level {lv}, item {item:#x}: {why}", file=out)
+        for what in sorted(seen):
+            print(f"  {seen[what]:4d}  {what}", file=out)
+        print(f"level {lv}'s own entry 2, against the game's own use_item, its frames stood in: "
+              f"{ok} of {len(runs)} runs agree -- calls, answer, pack, flags, categories and the "
+              f"396 objects", file=out)
+        good = good and ok == len(runs)
+    return good
 
 
 # --- block 6's statues ----------------------------------------------------------
@@ -1753,18 +1869,24 @@ def export(out_dir, lv=0, per_level=12, seed=11):
                 if after[f] != row["world"][f]:
                     row["want"][f] = after[f]
             rows.append(row)
-    # the thing 0x80 on block 6, on a generator of its own so the runs above
-    # stay as they were: the walk to a statue and its scene's call, which
-    # loot.gd hands to actors.gd
+    # the thing 0x80 on block 6, and the levels' own entry 2 where it
+    # answers (OWN_USE), on generators of their own so the runs above stay as
+    # they were: the walk to a statue and its scene's call, which loot.gd
+    # hands to actors.gd; level 8's flashes and flag
+    extra = []
     try:
-        statues = statue_cases(24, random.Random(seed + 1))
+        extra += [(STATUE_BLOCK, cpu, STATUE_THING)
+                  for cpu, _wake in statue_cases(24, random.Random(seed + 1))]
+        rgo = random.Random(seed + 3)
+        for lv_ in sorted(OWN_USE):
+            extra += [(lv_, cpu, item) for cpu, item in own_use_cases(lv_, 24, rgo)]
     except Exception:                                              # noqa: BLE001
-        statues = []
-    for cpu, _wake in statues:
+        pass
+    for level, cpu, item in extra:
         w = world_of(bytes(cpu.ram))
-        w["overlay"] = STATUE_BLOCK
-        row = {"level": STATUE_BLOCK, "item": STATUE_THING, "world": compact(w)}
-        calls = use_item(w, STATUE_THING)
+        w["overlay"] = level
+        row = {"level": level, "item": item, "world": compact(w)}
+        calls = use_item(w, item)
         after = compact(w)
         row["want"] = {"calls": [list(c) for c in calls], "answer": w["answer"]}
         for f in ("inv_a", "inv_b", "skills", "stat36", "wis", "b578", "drops",
@@ -1816,9 +1938,12 @@ def main():
         return
     if "--statues" in a:
         sys.exit(0 if statue_check() else 1)
+    if "--own" in a:
+        sys.exit(0 if own_use_check() else 1)
     if "--check" in a or not a:
         good = check(verbose="-v" in a)
         good = statue_check() and good
+        good = own_use_check() and good
         good = signal_check() and good
         good = warp_check() and good
         sys.exit(0 if good else 1)

@@ -1909,7 +1909,8 @@ func _fountain(k: int) -> bool:
 # A frame of the fountain's: the next of a ramp's frames (player.gd
 # flash_frame), or the calls between -- the HP and MP written once the light
 # is up, sub_8002aa54's cures, clear_movement_state -- and at the end the walk
-# on from the slot after.
+# on from the slot after. A level's own entry 2 that flashes (level 8's,
+# from use_item) runs the same way, with no walk after.
 # @port engine -- the fountain's calls in order, a ramp's frame a game frame
 func _fountain_tick() -> void:
 	while true:
@@ -1925,7 +1926,8 @@ func _fountain_tick() -> void:
 			var resume := int(fountain["resume"])
 			fountain = {}
 			KFGame.modal = false
-			_interact(resume, true)
+			if resume >= 0:                 # a fountain's: the walk goes on; use_item's not
+				_interact(resume, true)
 			return
 		var call: Array = queue.pop_front()
 		match str(call[0]):
@@ -1937,6 +1939,11 @@ func _fountain_tick() -> void:
 				var fx := get_node_or_null("../Effects")
 				if fx != null and fx.has_method("cure"):
 					fx.cure(fx, int(call[1]))
+			"tint":
+				# sub_8003da10 (r, g, b, k, mode): render_frame's record of the
+				# mode set to the colour times k >> 12 for the frame -- level
+				# 8's (0, 0, 0, 0, 1) draws nothing
+				KFInfo.note("tint: %s" % str(call.slice(1)))
 			"clear":
 				player.clear_movement()
 
@@ -2596,8 +2603,11 @@ func use_item(id: int) -> void:
 				break
 	var recalc := false
 	var warp := {}
+	var frames := []
 	for call in calls:
 		match str(call[0]):
+			"flash", "tint":
+				frames.append(call)
 			"sound_key_fits":
 				KFAudio.get_audio().play_2d(0x10, 0x64)
 			"announce":
@@ -2636,6 +2646,10 @@ func use_item(id: int) -> void:
 				player.clear_movement()
 	if recalc:
 		player.recalc_stats()
+	if not frames.is_empty():           # a level's own entry 2's flashes (level 8's)
+		fountain = {"w": {}, "queue": frames, "frames": [], "flashes": 0, "healed": true,
+			"resume": -1}
+		KFGame.modal = true
 	KFInfo.note("use: item %d, %s" % [id, "answered" if int(w["answer"]) else "nothing happens"])
 	if not warp.is_empty():
 		var cr := get_node_or_null("../Crossing")

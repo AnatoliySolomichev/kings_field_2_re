@@ -83,7 +83,14 @@ const NEW_SPELL := 3
 
 const OBJECT_FIELDS := ["slot", "type", "cls", "b0", "op", "state", "x", "y", "z", "yaw",
 	"height", "reach", "top", "lock", "b39", "h3a", "h3c", "b40", "b3d", "b3f", "clk"]
-const LEVEL_USE := [1, 2, 5, 7, 20, 23, 25, 27]   # the levels whose entry 2 is read
+const LEVEL_USE := [1, 2, 5, 7, 8, 20, 23, 25, 27]   # the levels whose entry 2 is read
+# Level 8's: the thing out of the dragon fountain at object 0x34 while story
+# flag 0x2c (0x801ba9b4) is 0: sub_8005d948's two flashes, sub_8003da10's
+# tint, the flag 1 -- which its entry 5 reads to put creature 1 up
+const LEVEL8_THING := 0x81
+const LEVEL8_SLOT := 0x34
+const LEVEL8_FLAG := 0x2C
+const LEVEL8_FLASHES := [[0x200, 0, 0, 0, 0x80, 0x80, 0xC8], [0x200, 0x80, 0x80, 0xC8, 0, 0, 0]]
 const HAND_KEY := 0x85                        # levels 7's and 23's own keys, for their own pedestals
 const STONE_KEY := 0x86
 const NO_USE := 0x23                          # the banner levels 7, 25 and 27 raise for 0x85
@@ -163,6 +170,9 @@ static func run(w: Dictionary, item: int, c: KFCollision) -> Array:
 #   23  0x86 as 7's 0x85, on a type-0x13f pedestal, no facing asked, and with
 #       nothing found nothing said
 #   25, 27  0x85: answered, banner 0x23
+#   8   0x81 while flag 0x2c is 0: find_object's walk on to object 0x34 --
+#       two flashes up to (0x80, 0x80, 0xc8) and down, the tint set to
+#       nothing, the flag 1, taken, answered -- and on past it
 #   1   0x7f to the creature actor_spot_taken finds from the feet (0x578 by
 #       0x6a4), when it is slot 20 and flag 0xa is 0: taken, the flag 1,
 #       its conversation, door 71's lock 0xc8 to 0xff, slot 22's category
@@ -170,7 +180,7 @@ static func run(w: Dictionary, item: int, c: KFCollision) -> Array:
 #   2   0x68, 0x6c, 0x6d or 0x6b while story byte 0x10 names it, to slot 4
 #       the same way: the byte 1, 2, 3 or 4, taken, its conversation,
 #       object_signal(0x9a) -- gate 44's lock turned over -- answered
-# @orig game:0x8005d75c use_item+0xb7c  status:verified -- the call of the level's entry 2 (level_hooks + 8); levels 1, 2, 5, 7, 20, 23, 25 and 27's own entries, out of their overlays, written out here as tools/useitem.py level_use, which the overlays' own code holds inside 2800 of 2800 runs of the game's use_item; the other levels' logged
+# @orig game:0x8005d75c use_item+0xb7c  status:verified -- the call of the level's entry 2 (level_hooks + 8); levels 1, 2, 5, 7, 8, 20, 23, 25 and 27's own entries, out of their overlays, written out here as tools/useitem.py level_use, which the overlays' own code holds inside 2800 of 2800 runs of the game's use_item, and level 8's apart, 120 of 120 before its object (own_use_check, the flashes stood in); the other levels' logged
 static func level_use(w: Dictionary, item: int, c: KFCollision, calls: Array) -> void:
 	var lv := int(w.get("overlay", w["block"]))
 	if not (lv in LEVEL_USE):
@@ -206,6 +216,19 @@ static func level_use(w: Dictionary, item: int, c: KFCollision, calls: Array) ->
 			if item == HAND_KEY:
 				w["answer"] = 1
 				calls.append(["announce", NO_USE])
+		8:
+			if item != LEVEL8_THING or int(flags[LEVEL8_FLAG]) != 0:
+				return
+			var k := find_object(w, 0, c)
+			while k != -1:
+				if k == LEVEL8_SLOT:
+					for f in LEVEL8_FLASHES:
+						calls.append(["flash"] + f)
+					calls.append(["tint", 0, 0, 0, 0, 1])
+					flags[LEVEL8_FLAG] = 1        # in take_item's delay slot
+					_take(w, item, calls)
+					w["answer"] = 1
+				k = find_object(w, k + 1, c)
 		20:
 			if item != 0x7E or not KFObjects.player_in_rect(int(w["pos"][0]), int(w["pos"][2]), 0x26, 0x10, 3, 2):
 				return

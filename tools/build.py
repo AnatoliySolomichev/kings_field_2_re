@@ -492,7 +492,8 @@ def main(quick=False, only_check=False, since=None):
               "game's own pedestal arm"]))
     steps.append((["tools/useitem.py", "--check"],
         "a thing used and the warp, against the game's own use_item and warp_to",
-        ["use_item, against", "  level ", "the statues of block 6", "object_signal, against",
+        ["use_item, against", "  level ", "the statues of block 6", "own entry 2, against",
+         "object_signal, against",
          "the warp, against", "  record "]))
     steps.append((["tools/hooks.py", "--check"],
         "what a conversation's 0xf4 runs, against every level's own entry 4",
