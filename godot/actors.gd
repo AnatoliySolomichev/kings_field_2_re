@@ -1408,19 +1408,7 @@ func _light(k: int) -> void:
 		return
 	have[1] = key
 	var l: Array = KFLight.model_light(coll.look, cls, tint & 0xFF, fade & 0xFFFF, rot)
-	var lm: Array = l[0]
-	var cm: Array = l[1]
-	for m in have[0]:
-		var mi := m as GeometryInstance3D
-		mi.set_instance_shader_parameter("live", true)
-		mi.set_instance_shader_parameter("lm0", Vector3(lm[0], lm[1], lm[2]))
-		mi.set_instance_shader_parameter("lm1", Vector3(lm[3], lm[4], lm[5]))
-		mi.set_instance_shader_parameter("lm2", Vector3(lm[6], lm[7], lm[8]))
-		mi.set_instance_shader_parameter("cm0", Vector3(cm[0], cm[1], cm[2]))
-		mi.set_instance_shader_parameter("cm1", Vector3(cm[3], cm[4], cm[5]))
-		mi.set_instance_shader_parameter("cm2", Vector3(cm[6], cm[7], cm[8]))
-		mi.set_instance_shader_parameter("bkl", Vector3(l[2][0], l[2][1], l[2][2]))
-		mi.set_instance_shader_parameter("fogl", Vector2(l[3][0], l[3][1]))
+	KFLight.apply(have[0], l)
 
 
 # render_walk's marks for the banks (0x80040d2c): every creature it draws

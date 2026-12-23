@@ -1419,23 +1419,25 @@ each one is also in its function's marker, as `partial` and what differs:
   every level (`tools/against.py`). (Its pitch is drawn too: `_draw_basis`
   by +0x40, +0x42 + 0x800 and +0x44, FORMATS.md "The turn it is drawn
   with".)
-* **The objects' own light is baked -- now as the game lights it, but
-  still baked.** A creature's is drawn as the game draws it -- its cell's
-  class, the second class, the semi-transparency (`light.gd`, FORMATS.md
-  "The light it is drawn with"). An object's is baked by `tools/level3d.py
-  object_shade` from `lighting.py object_light`, which the game's own
-  render_walk object loop holds (`--objects`, FORMATS.md "An object's
-  light"): its cell's class, its light matrix turned by its own angles, a
-  tree's not turned. Baked, it is the first frame's: the second class and
-  how far (`+5`, `+0x10`: level 15's dissolve, the seals and pedestals
-  loot.gd fades, level 0's flicker on object 158) and the draw flags (`+2`)
-  do not reach the drawing, and a thing that turns -- a door swinging, a
-  lid, a lever -- keeps the light of its first frame, where the game's
-  turns with it. The things made at runtime (the drops, the pedestals'
-  keys) are baked by class 0 at no place. A creature drawn
-  semi-transparent blends whole, where the console leaves the few colours
-  without STP solid (28 of 12383 on level 0); the near walker (`+0x13`
-  0x40) is drawn as the plain one.
+* **The objects' light is worked out at the draw -- in, 2026-12-23; the
+  things made at run time, the traps and the props are still baked.** A
+  creature's is drawn as the game draws it -- its cell's class, the second
+  class, the semi-transparency (`light.gd`, FORMATS.md "The light it is
+  drawn with"). So now is every object node the build makes -- the ones that
+  stand, the doors, the trees, the levers, the things lying about, the
+  freed: `walk.gd light` runs `KFLight.object_light` over its record as the
+  table holds it (its cell's class, `+3`, the second class `+5`, how far
+  `+0x10`, its angles) whenever one of them or the light table changes, and
+  the shader sums the light over the raw normal (FORMATS.md "An object's
+  light"). `worldcheck.gd` holds it to the build's bake for every record that
+  has taken no second class: 87807 of 87807 vertices on level 0. Still
+  baked: the things made at run time (loot.gd's copies of `tNNN` and `qNNN`:
+  the drops, the pedestals' keys -- by class 0 at no place; walk.gd takes in
+  only the nodes the build names), the traps (`tNNN` by slot), the props
+  (class 54). The draw flags (`+2`) do not reach an object's drawing. A
+  creature drawn semi-transparent blends whole, where the console leaves
+  the few colours without STP solid (28 of 12383 on level 0); the near
+  walker (`+0x13` 0x40) is drawn as the plain one.
 * **A thing falling into the water makes its splash, in, 2026-12-22.**
   Opcode 0x62's arm calls `sub_80056268` every frame it falls; `loot.gd
   fall_step` now takes the arm's splash callback (from `loot.gd _tick` into

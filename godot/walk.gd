@@ -40,6 +40,9 @@ var meshes := {}                # slot -> its node's meshes
 var shown := {}                 # slot -> whether it was drawn this frame
 var ambient: KFAmbient
 var acc := 0.0
+var coll: KFCollision           # the player's: the grid's classes and tile_look
+var lit := {}                   # slot -> what its meshes were last lit by
+var lit_acc := 0.0
 
 const SKIPPED := [0xE9, 0xE5, 0x1F, 0xF0, 0xF2]   # no view test of render_walk's own
 
@@ -49,6 +52,8 @@ func _ready() -> void:
 	var player := get_node_or_null("../Player")
 	var lv: int = int(player.call("_level")) if player and player.has_method("_level") else 0
 	ambient = get_node_or_null("../Ambient") as KFAmbient
+	if player != null and player.get("coll") is KFCollision:
+		coll = player.get("coll")
 	KFObjTable.ensure(lv)
 	var path := "res://walk%02d.json" % lv
 	if FileAccess.file_exists(path):
@@ -103,6 +108,33 @@ func cull() -> void:
 			(m as VisualInstance3D).layers = 1 if on else 0
 
 
+# render_walk's object loop's light, worked out at the draw as the game works
+# it (KFLight.object_light past the cell's class): each object node's from
+# its record as the table holds it -- its floor (+0), +3, second class (+5),
+# how far (+0x10) and angles -- into its meshes (KFLight.apply), whenever any
+# of those, its cell's class or the light table changes: a door's turn, a
+# fade, a second class. tools/level3d.py gives the nodes the models' raw
+# normals; what it bakes into the vertices is left for no light table.
+# @port engine -- the objects' nodes lit as render_walk lights them, a frame of the game at a time
+func light() -> void:
+	if coll == null or coll.look.is_empty():
+		return
+	for k in meshes:
+		if KFObjTable.u16(int(k), 6) == 0xFF:
+			continue
+		var cls := KFLight.cell_class(coll, KFObjTable.s32(int(k), 0x14), KFObjTable.s32(int(k), 0x1C),
+			KFObjTable.u8(int(k), 0))
+		var key := [KFLightTable.gen, cls, KFObjTable.u8(int(k), 3), KFObjTable.u8(int(k), 5),
+			KFObjTable.s16(int(k), 0x10), KFObjTable.u16(int(k), 0x24), KFObjTable.u16(int(k), 0x26),
+			KFObjTable.u16(int(k), 0x28)]
+		if lit.get(k) == key:
+			continue
+		lit[k] = key
+		var l: Array = KFLight.object_light(coll.look, coll, cls, int(key[2]), int(key[3]),
+			int(key[4]), [key[5], key[6], key[7]])
+		KFLight.apply(meshes[k], l[1])
+
+
 # The marks after the loop: the drawn objects' banks and the zones', then
 # sound_banks_keep over the level models' pool.
 # @orig game:0x800415b8 render_walk+0xad4  status:transcribed -- sound_banks_keep(2, 0xf1, 0x93, 0x20) over the drawn objects' type +2 and the zones' marks (render_walk+0x84c, 0x80041330)
@@ -122,6 +154,10 @@ func step() -> void:
 
 # @port engine -- the view every rendered frame, the marks at the game's 15 a second
 func _process(dt: float) -> void:
+	lit_acc = minf(lit_acc + dt, 0.25)
+	if lit_acc >= 1.0 / TICK_HZ:      # a scene's frames too: what they fade shows
+		lit_acc = 0.0
+		light()
 	if KFGame.modal:
 		return
 	cull()

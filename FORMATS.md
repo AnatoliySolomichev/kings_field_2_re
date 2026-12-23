@@ -2513,8 +2513,9 @@ in the game the trees turn after the hero, and in the port, which placed
 them by their own yaw, they went flat when walked round. `tools/level3d.py`
 builds each as a node of its own (`bNNN`), its vertices scaled about its
 place and not turned, and `godot/props.gd` turns it to the camera's yaw. Its
-light is baked as from yaw 0; the game's, worked out each frame against the
-turned model, changes with the eye.
+light is the class's own matrix, not turned (`matrix_from_angles(0, 0, 0)`,
+"An object's light"), on the model's raw normal, so the colour does not
+change as it turns to the eye; `walk.gd` works it out at the draw.
 
 ### The compass: a model drawn flat
 
@@ -11401,8 +11402,39 @@ its cell's orientation (`+7 & 3`, which only `draw_tile` picks a matrix by)
 on the model's raw normal, and never turned it -- the first 25-of-334 rule.
 It bakes by `object_light` now (`object_shade`): 2589 of the 3626 objects
 the game draws change colour, 144 285 of 345 546 faces by more than a tenth.
-What is baked is the first frame's: a second class that moves, and a thing
-that turns, keep their first light in the port (BACKLOG.md §12).
+What is baked is the first frame's.
+
+**In the port** the light is worked out at the draw, as the game works it:
+`walk.gd light` takes every object node the build makes -- the ones that
+stand (`sNNN`), the doors (`dNNN`), the trees (`bNNN`), the levers (`lNNN`),
+the things lying about (`kNNN`), the ones freed (`fNNN`) -- and, a frame of
+the game at a time, runs `KFLight.object_light` (held to `object_light_cls`,
+200 cases in the self-test) over its record as the table holds it: the
+cell's class by its floor, `+3`, `+5`, `+0x10` and the three angles. When
+any of those or the light table changes (a look blended in, `lighttable.gd
+gen`), the answer goes into the world shader's live parameters
+(`KFLight.apply`, the same ones a creature's go into), and the shader sums
+the GTE's light over the model's **raw** normal, which the build now leaves
+unturned in the vertices. So a second class that moves (level 0's flicker on
+object 158, level 4's charm fading object 141) and a door as it swings are
+lit as the game lights them. The colour the build bakes stays in the
+vertices, for no light table. `worldcheck.gd` holds the one to the other:
+on level 0 every object node lit, and every vertex of the 283 records that
+have taken no second class the baked colour, 87807 of 87807 (swap two
+angles and 36234). Still baked: the traps (`tNNN` by slot), the hidden
+templates and loot.gd's copies of them (the drops and the pedestals' keys,
+class 0 at no place), and the props (class 54).
+
+Two things Godot does stood between the bake and the shader. It imports a
+scene again only when the `.gltf`'s md5 changes, never the `.bin`'s beside
+it. So a rebuild that moved only vertex data left the old mesh in
+`.godot/imported/`, and the port showed it: level 0's objects were last
+imported on 2026-11-16, through every relighting since. `tools/gltf.py` now
+writes the buffer's md5 into the document. And compressed, its default
+since 4.2, the importer packs a normal with its tangent and gives some back
+wrong: (-0.707, 0, 0.707) came back (0, 0, -1), and 2076 of level 0's object
+vertices were lit wrong by it. The project imports every scene uncompressed
+(`level3d.py PROJECT`, `project()`).
 
 **The draw flags** (`+0x13` of a creature, `+2` of an object, bit 0x80
 masked off) choose `draw_model_plain`'s primitive walker at `0x8003eec4`:

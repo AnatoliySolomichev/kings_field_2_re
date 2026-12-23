@@ -77,6 +77,28 @@ static func object_light(look: PackedByteArray, c: KFCollision, cls: int, flags3
 	return ["plain", model_light(look, cls, tint, fade, rot)]
 
 
+# model_light's answer into meshes' instance parameters, which scroll.gd's
+# shader lights each face by off the model's raw normal: a creature's
+# (actors.gd) or an object's (walk.gd), worked out at the draw.
+# @port engine -- a light into the world shader's instance parameters
+static func apply(meshes: Array, l: Array) -> void:
+	var lm: Array = l[0]
+	var cm: Array = l[1]
+	for m in meshes:
+		var mi := m as GeometryInstance3D
+		if mi == null:
+			continue
+		mi.set_instance_shader_parameter("live", true)
+		mi.set_instance_shader_parameter("lm0", Vector3(lm[0], lm[1], lm[2]))
+		mi.set_instance_shader_parameter("lm1", Vector3(lm[3], lm[4], lm[5]))
+		mi.set_instance_shader_parameter("lm2", Vector3(lm[6], lm[7], lm[8]))
+		mi.set_instance_shader_parameter("cm0", Vector3(cm[0], cm[1], cm[2]))
+		mi.set_instance_shader_parameter("cm1", Vector3(cm[3], cm[4], cm[5]))
+		mi.set_instance_shader_parameter("cm2", Vector3(cm[6], cm[7], cm[8]))
+		mi.set_instance_shader_parameter("bkl", Vector3(l[2][0], l[2][1], l[2][2]))
+		mi.set_instance_shader_parameter("fogl", Vector2(l[3][0], l[3][1]))
+
+
 # Nine halfwords, each a + ((b - a) * t >> 12), as halfwords.
 # @orig game:0x800171b0 sub_800171b0  status:verified -- through model_light, which the game's own draw_model_plain holds
 static func blend(a: Array, b: Array, t: int) -> Array:

@@ -6,7 +6,11 @@ extends SceneTree
 #   the object table (objtable.gd) as loot.gd's views() has every object;
 #   walk.gd's choice of what is drawn, slot for slot, as the table says;
 #   the first frame's rule and the table's alike on every record it had;
-#   a thing a chest hides left out, and drawn once it is out at the feet.
+#   a thing a chest hides left out, and drawn once it is out at the feet;
+#   every object node lit at the draw (walk.gd light), and the colour the
+#   world's shader works out from its normals the one tools/level3d.py
+#   baked from the first frame's record, wherever the record has taken no
+#   second class since.
 #
 #   godot-4 --headless --path out/godot --script res://worldcheck.gd
 #
@@ -32,7 +36,8 @@ func _process(_dt: float) -> bool:
 				n.call("_finish")
 	if frames < 240:
 		return false
-	var ok := _objects()
+	var ok := _object_light()
+	ok = _objects() and ok
 	ok = _levels_code() and ok
 	ok = _trapped_chest() and ok
 	ok = _map() and ok
@@ -260,6 +265,82 @@ func _objects() -> bool:
 	if first != "":
 		print("  first difference: " + first)
 	return bad == 0 and otherwise == 0 and differ == 0 and out_ok
+
+
+# walk.gd's light against the build's. Every object node of the level is
+# lit at the draw from its record as the table holds it; the build baked into
+# the same vertices the light of the loader's first frame, through
+# tools/lighting.py object_light, which the game's own render_walk holds. So
+# for a record that has taken no second class since (+5 0xff, +0x10 0 -- level
+# 0's code gives object 158 one) the colour the shader works out from the
+# normals has to be the baked one, every vertex: the normals as Godot gives
+# them back (compressed, it gave (-0.707, 0, 0.707) back as (0, 0, -1)), the
+# record's angles, the cell's class, the parameters, all at once.
+# @port check -- the objects' live light, the shader's sum over the meshes' own normals, against the colour baked
+func _object_light() -> bool:
+	var walk = world.get_node_or_null("Walk")
+	if walk == null:
+		print("the objects' light: no Walk node")
+		return false
+	var nodes := 0
+	var lit := 0
+	var none := 0
+	var moved := 0
+	var verts := 0
+	var same := 0
+	var worst := 0.0
+	var first := ""
+	for k in walk.meshes:
+		nodes += 1
+		if KFObjTable.u16(int(k), 6) == 0xFF:
+			none += 1                   # no type: render_walk draws nothing of it
+			continue
+		if not walk.lit.has(k):
+			continue
+		lit += 1
+		var key: Array = walk.lit[k]
+		if int(key[3]) != 0xFF or int(key[4]) != 0:
+			moved += 1
+			continue
+		for m in walk.meshes[k]:
+			var g := m as MeshInstance3D
+			if g == null or g.mesh == null:
+				continue
+			for s in g.mesh.get_surface_count():
+				var arr := g.mesh.surface_get_arrays(s)
+				var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				var cs: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+				for i in ns.size():
+					var c := _shade(g, ns[i])
+					var d := maxf(maxf(absf(c.x - cs[i].r), absf(c.y - cs[i].g)), absf(c.z - cs[i].b))
+					verts += 1
+					worst = maxf(worst, d)
+					if d <= 1.5 / 255.0:
+						same += 1
+					elif first == "":
+						first = "slot %d, vertex %d: normal %s, baked %s, lit %s" % [int(k), i, str(ns[i]), str(cs[i]), str(c)]
+	print("the objects' light: %d of %d object nodes lit at the draw (%d of no type); %d of %d vertices of the %d with no second class since the colour baked from the first frame (worst %.4f)" % [
+		lit, nodes - none, none, same, verts, lit - moved, worst])
+	if first != "":
+		print("  first difference: " + first)
+	return lit + none == nodes and verts > 0 and same == verts
+
+
+# scroll.gd's live colour, the GTE's sum: the light matrix on the raw normal,
+# clamped, the colour matrix on that, the background under it.
+# @port check -- the world shader's live sum, on the CPU
+func _shade(g: GeometryInstance3D, n: Vector3) -> Vector3:
+	var nv := Vector3(n.x, -n.y, -n.z) * 4096.0
+	var ir := Vector3(
+		clampf(floorf((g.get_instance_shader_parameter("lm0") as Vector3).dot(nv) / 4096.0), 0.0, 32767.0),
+		clampf(floorf((g.get_instance_shader_parameter("lm1") as Vector3).dot(nv) / 4096.0), 0.0, 32767.0),
+		clampf(floorf((g.get_instance_shader_parameter("lm2") as Vector3).dot(nv) / 4096.0), 0.0, 32767.0))
+	var bk: Vector3 = g.get_instance_shader_parameter("bkl")
+	var out := Vector3()
+	for r in 3:
+		var cm: Vector3 = g.get_instance_shader_parameter("cm%d" % r)
+		out[r] = clampf(floorf((bk[r] * 4096.0 + cm.dot(ir)) / 4096.0) / 4096.0, 0.0, 1.0)
+	return out
 
 
 # The levels' code over the table: what it writes of a record the modules

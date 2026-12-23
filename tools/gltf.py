@@ -19,6 +19,7 @@ Vertices are not shared. Faces are flat-shaded with a colour of their own, so
 sharing them would mean averaging colours across a corner, which is exactly the
 softening this is trying to avoid.
 """
+import hashlib
 import json
 import os
 import struct
@@ -157,9 +158,16 @@ class Gltf:
         base = os.path.basename(path).rsplit(".", 1)[0] + ".bin"
         if not nodes:
             nodes = [{"name": os.path.basename(path).rsplit(".", 1)[0]}]
+        # The buffer's hash in the document itself. Godot decides whether to
+        # import a scene again by the md5 of the .gltf alone, never of the
+        # .bin beside it, so a rebuild that changed only vertex data -- the
+        # colours, the normals, a position -- left the old mesh in
+        # `.godot/imported/` and the port showed it: level 0's objects were
+        # last imported on 2026-11-16, through every relighting since.
         doc = {
             "asset": {"version": "2.0",
-                      "generator": "kings_field_2 tools/gltf.py"},
+                      "generator": "kings_field_2 tools/gltf.py",
+                      "extras": {"bin_md5": hashlib.md5(bytes(self.buf)).hexdigest()}},
             "extensionsUsed": ["KHR_materials_unlit"],
             "scene": 0,
             "scenes": [{"nodes": list(range(len(nodes)))}],

@@ -953,14 +953,10 @@ def build_objects_gltf(lv, out="out/godot"):
             az = m[2][0] * x + m[2][1] * y + m[2][2] * z
             return ((ox + ax) / UNIT, -(oy + ay) / UNIT, -(oz + az) / UNIT)
 
-        def spin_normal(n, m=m):
-            # The same matrix the vertices go through, so a tilted object is
-            # lit the way it is turned. Only the axis flip is applied after.
-            nx, ny, nz = n
-            ax = m[0][0] * nx + m[0][1] * ny + m[0][2] * nz
-            ay = m[1][0] * nx + m[1][1] * ny + m[1][2] * nz
-            az = m[2][0] * nx + m[2][1] * ny + m[2][2] * nz
-            return (ax / 4096.0, -ay / 4096.0, -az / 4096.0)
+        # The normals stay the model's own, not turned with the vertices:
+        # godot/walk.gd lights each node at the draw as render_walk does,
+        # the light matrix turned by the record's angles as they stand
+        # (KFLight.object_light) and put on the raw normal, as the GTE does.
 
         freed = o["slot"] in FREED.get(lv, ())
         # A type whose +3 has 0x40 -- the trees, types 324..330, 858 of them
@@ -976,12 +972,11 @@ def build_objects_gltf(lv, out="out/godot"):
         if bill:
             def place(v, sx=sx, sy=sy, sz=sz):
                 return (v[0] * sx / UNIT, -v[1] * sy / UNIT, -v[2] * sz / UNIT)
-            spin_normal = None
         # Every object a node of its own -- sNNN for one that only stands --
         # so godot/walk.gd can leave it out as render_walk does when the view
         # does not reach its cell.
         own = {}
-        emit_object(objs, place, colour, own, spin_normal, fog=fog)
+        emit_object(objs, place, colour, own, None, fog=fog)
         if door:
             doors.append((o, own))
         elif freed:
@@ -1612,6 +1607,9 @@ texture={{
 "mipmaps/generate": false,
 "process/fix_alpha_border": false
 }}
+scene={{
+"meshes/force_disable_compression": true
+}}
 """
 
 # The camera sees what the game's does. The GTE's projection distance is H = 200
@@ -1911,10 +1909,25 @@ def project(lv, out="out/godot", start=(57, 4)):
     py = 128 * h / UNIT                          # the feet; the camera sits 1.6 up
     os.makedirs(out, exist_ok=True)
     open(f"{out}/project.godot", "w").write(PROJECT.format(lv=lv))
+    # Every mesh imported uncompressed: the importer_defaults above for a
+    # scene imported the first time, and here for the .import files Godot
+    # has already written. Compressed, Godot packs a normal with its tangent
+    # and gives some back wrong -- (-0.707, 0, 0.707) written came out
+    # (0, 0, -1), and 2076 vertices of level 0's objects were lit wrong by
+    # it -- and godot/walk.gd and actors.gd light by that normal as the GTE
+    # does. Uncompressed, every object the game has not changed since the
+    # first frame is lit live to its baked colour, all 89310 vertices but
+    # those of the one whose tint the level's code moved.
+    import glob
+    for imp in glob.glob(f"{out}/*.gltf.import"):
+        text = open(imp).read()
+        fixed = text.replace("meshes/force_disable_compression=false",
+                             "meshes/force_disable_compression=true")
+        if fixed != text:
+            open(imp, "w").write(fixed)
     # The gallery decides how many pieces there are -- Godot takes at most 256
     # surfaces in a mesh -- so it is built before the scene that names them.
     import gallery
-    import glob
     gallery.build(out=out)
     gallery.world_labels(lv, out)
     pieces = sorted(glob.glob(f"{out}/gallery*.gltf"))
@@ -2375,7 +2388,7 @@ def verify(out="out/godot"):
                            capture_output=True, text=True, timeout=900)
         errors = 0
         for line in (r.stdout + r.stderr).splitlines():
-            if line.startswith(("the world:", "the levels' code", "the trapped chest", "the map:", "the save point:", "the save point, unformatted:", "the traps to USE:", "the stamps in step:",
+            if line.startswith(("the world:", "the objects' light:", "the levels' code", "the trapped chest", "the map:", "the save point:", "the save point, unformatted:", "the traps to USE:", "the stamps in step:",
                                 "  first")) or "SCRIPT ERROR" in line:
                 print("   " + line.strip())
             errors += "SCRIPT ERROR" in line

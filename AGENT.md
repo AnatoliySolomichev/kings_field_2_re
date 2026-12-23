@@ -1067,6 +1067,16 @@ Do not rediscover these.
   looked at meshes three quarters of an hour older than the files and reported
   no change. Always run `--import` after writing geometry; `tools/level3d.py`
   and `tools/gallery.py` now do it themselves.
+* **`--import` alone is not enough, and Godot's mesh compression changes
+  normals.** Godot imports a scene again only when the `.gltf`'s md5
+  changes, never the `.bin`'s beside it. So a rebuild that moved only vertex
+  data (colours, normals) kept the old mesh: level 0's objects stayed as
+  imported on 2026-11-16 for five weeks of relighting. `tools/gltf.py`
+  writes the buffer's md5 into the `.gltf` now. Compressed (Godot's default
+  since 4.2), some normals come back wrong, (-0.707, 0, 0.707) as
+  (0, 0, -1). The project imports uncompressed (`level3d.py project`).
+  A check that reads the mesh back (`worldcheck.gd _object_light`) catches
+  both.
 * **Godot needs `--import` before the first run** after the cache is cleared,
   or `class_name` is unregistered and every script fails to parse. Verify
   headless: `godot-4 --headless --path out/godot --import` then `--quit-after 60`.

@@ -32,6 +32,7 @@ const REC := 108
 static var source := PackedByteArray()  # light_table_source, 64 x 48
 static var pending := 0                 # the word at 0x801aeef8
 static var looks := {}                  # the levels' look records, {level: {address: bytes}}
+static var gen := 0                     # one up whenever the source changes: the objects' lights go again
 
 
 # @port data -- lightsrc.bin: light_table_source as game_main leaves it, as tools/level3d.py writes it (tools/lighting.py source)
@@ -41,6 +42,7 @@ static func load_source() -> bool:
 	if not FileAccess.file_exists("res://lightsrc.bin"):
 		return false
 	source = FileAccess.get_file_as_bytes("res://lightsrc.bin")
+	gen += 1
 	return source.size() == RECORDS * SRC
 
 
@@ -122,6 +124,7 @@ static func look_call(lv: int, call: Array) -> bool:
 	if a == null or b == null or source.is_empty():
 		return false
 	look(PackedByteArray(a), PackedByteArray(b), int(call[4]), int(call[5]))
+	gen += 1
 	return true
 
 

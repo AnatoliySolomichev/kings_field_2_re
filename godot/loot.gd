@@ -2003,7 +2003,7 @@ func _fountain_tick() -> void:
 			"scene":
 				# level 4's: object 141's light (+0x10) from 0xfff down 0x100
 				# a frame, never under 0, for sixteen frames, its +2 5 -- the
-				# bytes kept in the table; the port's light is baked
+				# bytes kept in the table, walk.gd lights it by them
 				var k := int(call[1])
 				fountain["obj"] = k
 				KFObjTable.put(k, 2, 1, 5)

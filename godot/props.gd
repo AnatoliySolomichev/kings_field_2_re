@@ -154,7 +154,7 @@ func _process(dt: float) -> void:
 # angles zeroed (render_walk, 0x800413c4).
 # A prop that is not lit is drawn only while the frame's view_table byte at
 # its place has a bit of its +2 (KFView.frame; everything without one).
-# @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object and a tree at their places, turned to the eye's yaw (hand_matrix); not the light worked out at the draw (baked: class 54 for a prop, the cell's class as from yaw 0 for a tree)
+# @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object and a tree at their places, turned to the eye's yaw (hand_matrix); a tree's light walk.gd works out at the draw, a prop's is baked (class 54)
 # @orig game:0x800413c4 render_walk+0x8e0  status:transcribed -- a type with +3 bit 0x40: the angles zeroed and hand_matrix the matrix
 # @orig game:0x80041988 render_walk+0xea4  status:verified -- the view's test, view_bits_at & +2: tools/props.py walk_check, the game's own loop with the view's answer at random; the table is view.gd's
 func _draw_all() -> void:
