@@ -1947,8 +1947,9 @@ class Machine:
         no noise) -- its middle -- by `turn` each (angle_approach), and is
         steered along them (effect_steer: `accel`, `near_accel` once the
         creature is within `near`; at most `most`). -1 when the move met
-        something. The other effects look for the player (sub_8002b80c), not
-        read."""
+        something. The other effects look for the player (sub_8002b80c), which
+        godot/effects.gd player_near has, held to the game's own by
+        tools/against.py; not modelled here, so a case that reaches it stops."""
         s = self.u32(CURRENT)
         self.out_words([height, near, near_accel, cone])
         if not self.u8(s) & 0x40:

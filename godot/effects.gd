@@ -111,6 +111,9 @@ const SINK := 0x55
 const TURN := 0x21
 const OWN := 0x320
 const BODY := 0x6A4
+const EYE_UP := 0x640               # the player's eye above their feet, what is aimed at
+const SEEK_REACH := 0x5DC0          # effect_seek's reach, both halves
+const SEEK_CONE := 0x1000           # the cone it hands sub_8002b80c: any bearing
 const EDGE := 0x400
 const MODEL_BASE := 0x28           # model_table[+3 + 0x28]: the resident bank
 const LOOT := preload("res://loot.gd")   # game_basis, the game's turn in Godot's axes
@@ -1592,12 +1595,11 @@ func _flash_grow(s: int, kind: int) -> void:
 # creature sub_8004d3c4 finds along them (0x5dc0, the cones, no noise) -- its
 # middle -- by `turn` each (angle_approach), and is steered along them
 # (effect_steer: `accel`, `near_accel` once the creature is within `near`; at
-# most `most`). Any other effect asks sub_8002b80c after the player: in_range
-# from the player at the effect's point (x, -1, z), reach 0x5dc0, the
-# player's height 0x6a4 and mode 0; and the player within `cone` of its yaw
-# (vec_angle to the player's place); then turns towards the player's middle
-# (0x640 up). -1 when the move met something.
-# @orig game:0x80055db0 effect_seek  status:transcribed -- whole: both the player's effects' (through flash and the second moonlight sword's, tools/effects.py spell_hit_check) and the others' sub_8002b80c after the player
+# most `most`). Any other effect asks sub_8002b80c (player_near) for the
+# player within 0x5dc0 of it, along the ground, at any bearing -- the cone it
+# hands is 0x1000, not `cone`, which is the creature's search alone -- and
+# turns towards the player's eye (0x640 up). -1 when the move met something.
+# @orig game:0x80055db0 effect_seek  status:transcribed -- both halves: the player's effects' through flash and the second moonlight sword's (tools/effects.py spell_hit_check against the game's own); the others' through player_near, held to the game's own, whose own run no check reaches
 func seek(most: int, accel: int, turn: int, radius: int, height: int, near: int,
 		near_accel: int, cone: int) -> int:
 	var s := current
@@ -1606,22 +1608,15 @@ func seek(most: int, accel: int, turn: int, radius: int, height: int, near: int,
 	var dist := -1
 	var target: Array = []
 	if u8(s) & 0x40:
-		var r: Array = world.sight(p, s16(s + 0x2A), s16(s + 0x28), 0x5DC0, cone, cone, 0)
+		var r: Array = world.sight(p, s16(s + 0x2A), s16(s + 0x28), SEEK_REACH, cone, cone, 0)
 		dist = int(r[1])
 		if int(r[0]) != -1:
 			target = world.actor_mid(int(r[0]))
 	elif player != null:
-		var px := int(player.get("gx"))
-		var py := int(player.get("gy"))
-		var pz := int(player.get("gz"))
-		var d: int = coll.in_range(px, py, pz, int(p[0]), -1, int(p[2]), 0x5DC0, 0x6A4, 0)
-		if d != -1:
-			var diff := (coll.vec_angle(px - int(p[0]), pz - int(p[2])) - s16(s + 0x2A)) & 0xFFF
-			if diff >= 0x801:
-				diff = 0x1000 - diff
-			if diff < cone:
-				dist = d
-				target = [px, s32v(py - 0x640), pz]
+		var at := Vector3i(int(player.get("gx")), int(player.get("gy")), int(player.get("gz")))
+		dist = player_near(coll, at, p, s16(s + 0x2A), SEEK_REACH, SEEK_CONE)
+		if dist != -1:
+			target = [at.x, s32v(at.y - EYE_UP), at.z]
 	if not target.is_empty():
 		var ang := vec_to_angles(s32v(int(target[0]) - int(p[0])), s32v(int(target[1]) - int(p[1])),
 			s32v(int(target[2]) - int(p[2])))
@@ -1632,6 +1627,23 @@ func seek(most: int, accel: int, turn: int, radius: int, height: int, near: int,
 	if dist >= 0 and not near < dist:
 		accel = near_accel
 	return steer(accel, most, radius, height, [s16v(d[0]), s16v(d[1]), s16v(d[2])])
+
+
+# sub_8002b80c: the player `at` within `radius` of point `p` along the
+# ground -- in_range from the player with the height 0xffff, not asked, the
+# player's own 0x6a4 and mode 0 (sub_8002b8d8) -- and seen from `p` within
+# `cone` of `yaw`, either side; the distance, or -1. effect_seek asks it with
+# 0x5dc0 and 0x1000, so for it any bearing will do.
+# @orig game:0x8002b80c sub_8002b80c  status:verified -- 420 of 420 against the game's own (tools/against.py), sub_8002b8d8 and in_range among it
+static func player_near(c: KFCollision, at: Vector3i, p: Array, yaw: int, radius: int,
+		cone: int) -> int:
+	var d: int = c.in_range(at.x, at.y, at.z, int(p[0]), 0xFFFF, int(p[2]), radius, BODY, 0)
+	if d == -1:
+		return -1
+	var diff := (c.vec_angle(at.x - int(p[0]), at.z - int(p[2])) - yaw) & 0xFFF
+	if diff >= 0x801:
+		diff = 0x1000 - diff
+	return -1 if cone < diff else d
 
 
 # The second moonlight sword's second (0x80056c7c): aimed along its velocity,

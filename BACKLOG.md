@@ -1457,8 +1457,14 @@ each one is also in its function's marker, as `partial` and what differs:
   frame (FORMATS.md, "Tornado", "Fire wall"), and flash's second burst,
   whose life is one (FORMATS.md, "The weapons' spells") -- the port keeps
   the words the effects leave, not what the rest of the game's frame writes
-  there; `effect_seek`'s other half, `sub_8002b80c` (an effect not the
-  player's looking for the player), not read; creatures a model's vertex
+  there; `effect_seek`'s other half -- in, 2026-12-23: `sub_8002b80c`
+  (`effects.gd player_near`, 420 of 420 against the game's own) asks
+  in_range with the height 0xffff, not asked, and effect_seek hands it the
+  cone 0x1000, any bearing; a creature's flash (volley arms 0x12 and 0x14,
+  `+0` 0x83) homes on the player within 0x5dc0. The port of 2026-12-22 asked
+  the height -1 and the effect's own cone, and found the player never; no
+  check runs a creature's flash end to end yet (`FOES_SENT` has not 0x12 or
+  0x14, and tools/effects.py does not model the half); creatures a model's vertex
   places (flag 0x400000) in `actor_spot_taken`; in the port's
   `actor_take_hit`, a part passing its hit to its actor and a follower's
   push handed to its leader (the healing and protecting six are in), the

@@ -6928,7 +6928,14 @@ The rest, read and held to the game's own the same way (`spell_hit_check`,
   `0x80`, `0x8c`, `0xa0`. A phase in `+7` counts the frames: under `0x64` it
   homes -- **`effect_seek`** (`0x80055db0`): `sub_8004d3c4` along its own
   angles (`0x5dc0`, cones `0x800`) finds a creature, the angles turn towards
-  its middle by `+0x48` each, and `effect_steer` pulls it along them by
+  its middle by `+0x48` each -- or, for an effect whose `+0 & 0x40` is clear,
+  a creature's flash (volley arms `0x12` and `0x14`, `+0` `0x83`),
+  `sub_8002b80c` finds the player: within `0x5dc0` along the ground (in_range
+  from the player with the height `0xffff`, which it does not ask, the
+  player's `0x6a4` and mode 0, through `sub_8002b8d8`) and within a cone of
+  the effect's yaw that effect_seek hands as `0x1000`, so at any bearing; the
+  angles turn towards the player's eye, `0x640` up --
+  and `effect_steer` pulls it along them by
   `+0x46` (`+0x4a` within `0x1770`), at most `+0x44` a frame, radius `0xa0`
   -- with a splash on water under it and a still puff behind. Meeting
   something, or at `0x64`, it bursts: model `0x15`, `+7` `0x6e`, `+0 | 3` --

@@ -18,6 +18,7 @@ extends SceneTree
 # @exe game
 
 const LOOT_GD := preload("res://loot.gd")   # game_basis, against the game's matrix_from_angles
+const EFFECTS_GD := preload("res://effects.gd")   # player_near (sub_8002b80c), static
 
 var coll: KFCollision
 
@@ -2018,6 +2019,13 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				outmem[op + 2 * i] = v & 0xFF
 				outmem[op + 2 * i + 1] = (v >> 8) & 0xFF
 			return int(res[1])
+		"sub_8002b80c":
+			var pp := int(a[0])
+			var at := Vector3i(_value(inp, 0x801B25F0, 4, true, 0), _value(inp, 0x801B25F4, 4, true, 0),
+				_value(inp, 0x801B25F8, 4, true, 0))
+			var pt := [_value(inp, pp, 4, true, 0), _value(inp, pp + 4, 4, true, 0),
+				_value(inp, pp + 8, 4, true, 0)]
+			return EFFECTS_GD.player_near(coll, at, pt, int(a[1]), int(a[2]), int(a[3]))
 		"render_flags_reset":
 			KFGame.render_flags_reset()
 			var rf_addrs := [0x801AEAFA, 0x801AEAFA + 4, 0x801AEAFA + 5]

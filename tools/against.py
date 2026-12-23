@@ -732,6 +732,23 @@ def _out_aim(args):
     return [(ARGS + 0x20, 6)]
 
 
+def make_player_near(rng, cpu):
+    """sub_8002b80c over random asks: the player's place strewn, a point about
+    it -- within the radius and past it, at any height, since the routine
+    asks none -- the yaw a halfword as effect_seek hands it, the radius
+    0x5dc0 as effect_seek asks or another, and the cone 0x1000 as it asks or
+    a narrower one, so the bearing's test is run both ways."""
+    px, py, pz = _player(rng, cpu)
+    r = rng.choice((0x5DC0, 0x5DC0, rng.randrange(0x100, 0x8000)))
+    far = r + 0x1000
+    for i, v in enumerate((px + rng.randrange(-far, far), py + rng.randrange(-0x8000, 0x8000),
+                           pz + rng.randrange(-far, far))):
+        put(cpu, ARGS + 4 * i, 4, v)
+    yaw = mipsrun.s32(rng.randrange(0x10000) << 16) >> 16
+    cone = rng.choice((0x1000, 0x1000, rng.randrange(0x900)))
+    return [ARGS, yaw & 0xFFFFFFFF, r, cone]
+
+
 def make_hide(rng, cpu):
     """Opcode 9 over level 0's records of class 9 and 0x15, the slot its
     +0x3a names at random: its own, any of the 396, one of the 46 a level
@@ -2058,6 +2075,8 @@ SPECS = {s.name: s for s in (
          ram=lambda: level_ram(0), per=420),
     Spec("sub_80046dcc", 0x80046DCC, "static", "loot.gd object_aim", make_aim,
          ram=lambda: level_ram(0), per=300, ret=True),
+    Spec("sub_8002b80c", 0x8002B80C, "static", "effects.gd player_near", make_player_near,
+         ret=True),
     Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,
          {EFFECT_SPAWN: ("effect_spawn", _spawn_args), OBJECT_SOUND: ("object_sound", 2)},
          arm=True, ram=lambda: level_ram(0), context=_record, per=300),
