@@ -1484,9 +1484,10 @@ each one is also in its function's marker, as `partial` and what differs:
   in_range with the height 0xffff, not asked, and effect_seek hands it the
   cone 0x1000, any bearing; a creature's flash (volley arms 0x12 and 0x14,
   `+0` 0x83) homes on the player within 0x5dc0. The port of 2026-12-22 asked
-  the height -1 and the effect's own cone, and found the player never; no
-  check runs a creature's flash end to end yet (`FOES_SENT` has not 0x12 or
-  0x14, and tools/effects.py does not model the half); creatures a model's vertex
+  the height -1 and the effect's own cone, and found the player never. A
+  creature's flash is held end to end now (tools/effects.py `foe-0x12` and
+  `foe-0x14`: 63 of 63 runs each, the player found 1314 and 1191 times
+  along them), the self-test holding the port to 24 runs of each; creatures a model's vertex
   places (flag 0x400000) in `actor_spot_taken`; in the port's
   `actor_take_hit`, a part passing its hit to its actor and a follower's
   push handed to its leader (the healing and protecting six are in), the

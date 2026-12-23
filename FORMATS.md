@@ -6941,7 +6941,8 @@ The rest, read and held to the game's own the same way (`spell_hit_check`,
   from the player with the height `0xffff`, which it does not ask, the
   player's `0x6a4` and mode 0, through `sub_8002b8d8`) and within a cone of
   the effect's yaw that effect_seek hands as `0x1000`, so at any bearing; the
-  angles turn towards the player's eye, `0x640` up --
+  angles turn towards the player's eye, `0x640` up (held end to end,
+  `tools/effects.py` `foe-0x12` and `foe-0x14`, 63 of 63 runs each) --
   and `effect_steer` pulls it along them by
   `+0x46` (`+0x4a` within `0x1770`), at most `+0x44` a frame, radius `0xa0`
   -- with a splash on water under it and a still puff behind. Meeting

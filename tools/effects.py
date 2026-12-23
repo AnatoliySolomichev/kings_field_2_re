@@ -1947,19 +1947,22 @@ class Machine:
         no noise) -- its middle -- by `turn` each (angle_approach), and is
         steered along them (effect_steer: `accel`, `near_accel` once the
         creature is within `near`; at most `most`). -1 when the move met
-        something. The other effects look for the player (sub_8002b80c), which
-        godot/effects.gd player_near has, held to the game's own by
-        tools/against.py; not modelled here, so a case that reaches it stops."""
+        something. The other effects -- a creature's flash, volley arms 0x12
+        and 0x14 -- look for the player: sub_8002b80c (player_near), with the
+        cone 0x1000, so at any bearing, and turn towards the eye, 0x640 up."""
         s = self.u32(CURRENT)
         self.out_words([height, near, near_accel, cone])
-        if not self.u8(s) & 0x40:
-            raise NotImplementedError("sub_80055db0's other half, sub_8002b80c")
         import chests
         point = (self.s32(s + 0x18), self.s32(s + 0x1C), self.s32(s + 0x20))
-        a, dist = self.w.sight(point, self.s16(s + 0x2A), self.s16(s + 0x28), 0x5DC0, cone, cone,
-                               0, self.rand)
-        if a:
-            t = self.w.actor_mid((a - ACTORS) // ACTOR_STRIDE)
+        if self.u8(s) & 0x40:
+            a, dist = self.w.sight(point, self.s16(s + 0x2A), self.s16(s + 0x28), 0x5DC0, cone,
+                                   cone, 0, self.rand)
+            t = self.w.actor_mid((a - ACTORS) // ACTOR_STRIDE) if a else None
+        else:
+            pp = (self.s32(PLAYER_POS), self.s32(PLAYER_POS + 4), self.s32(PLAYER_POS + 8))
+            dist = player_near(pp, point, self.s16(s + 0x2A), 0x5DC0, 0x1000)
+            t = (pp[0], _s32(pp[1] - 0x640), pp[2]) if dist != -1 else None
+        if t is not None:
             ang = vec_to_angles(_s32(t[0] - point[0]), _s32(t[1] - point[1]), _s32(t[2] - point[2]))
             turn = _s16_(turn)
             self.w16(s + 0x28, chests.approach_angle(self.s16(s + 0x28), _s16_(ang[0]), turn))
@@ -3982,6 +3985,21 @@ def cure(mach, mask):
         mach.w16(PARALYSIS, 0)
 
 
+def player_near(player, point, yaw, radius, cone):
+    """`0x8002b80c`: the player within `radius` of `point` along the ground --
+    in_range from the player with the height 0xffff, which it does not ask,
+    the player's 0x6a4 and mode 0 (sub_8002b8d8) -- and seen from `point`
+    within `cone` of `yaw` either side; the distance, or -1. effect_seek's
+    other half asks it with 0x5dc0 and 0x1000."""
+    d = movement.in_range(player, point[0], 0xFFFF, point[2], radius, BODY, 0)
+    if d == -1:
+        return -1
+    diff = (movement.vec_angle(player[0] - point[0], player[2] - point[2]) - yaw) & 0xFFF
+    if diff >= 0x801:
+        diff = 0x1000 - diff
+    return -1 if cone < diff else d
+
+
 def vec_to_angles(dx, dy, dz):
     """0x80016c90: [pitch, yaw, 0] of a vector."""
     yaw = movement.vec_angle(dx, dz) & 0xFFFF
@@ -5080,7 +5098,9 @@ KIDS = {MARK: PILLAR, MARK2: PILLAR2}
 FOES_SENT = tuple((arm, 0, f"a creature's {arm:#x}", ("foe",), 60)
                   for arm in (0x20, 0x21, 0x25, 0x27, 0x28, 0x2A, 0x2C, 0x2E, 0x2F, 0x30, 0x31,
                               0x32, 0x33, 0x34, 0x35, 0x56, 0x66, 0x50, 0x53)) + \
-    ((0x55, 0, "a creature's 0x55", ("foe", "charge"), 60),)
+    ((0x55, 0, "a creature's 0x55", ("foe", "charge"), 60),
+     (0x12, 0, "a creature's flash, 0x12", ("foe",), 60),
+     (0x14, 0, "a creature's flash, 0x14", ("foe",), 60))
 """The creatures' own kinds sent end to end: each arm thrown by a snapshot's
 creature through the game's own actor_animation_effects and the machine's
 volley_fire, at the player, and flown."""

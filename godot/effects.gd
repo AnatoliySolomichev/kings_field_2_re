@@ -1599,7 +1599,7 @@ func _flash_grow(s: int, kind: int) -> void:
 # player within 0x5dc0 of it, along the ground, at any bearing -- the cone it
 # hands is 0x1000, not `cone`, which is the creature's search alone -- and
 # turns towards the player's eye (0x640 up). -1 when the move met something.
-# @orig game:0x80055db0 effect_seek  status:transcribed -- both halves: the player's effects' through flash and the second moonlight sword's (tools/effects.py spell_hit_check against the game's own); the others' through player_near, held to the game's own, whose own run no check reaches
+# @orig game:0x80055db0 effect_seek  status:verified -- both halves end to end against the game's own (tools/effects.py): the player's effects' through flash and the second moonlight sword's (spell_hit_check), the others' through a creature's flash, volley arms 0x12 and 0x14, 63 of 63 runs each (foe-0x12, foe-0x14), the player found 1314 and 1191 times; the self-test this to it
 func seek(most: int, accel: int, turn: int, radius: int, height: int, near: int,
 		near_accel: int, cone: int) -> int:
 	var s := current
@@ -1612,8 +1612,9 @@ func seek(most: int, accel: int, turn: int, radius: int, height: int, near: int,
 		dist = int(r[1])
 		if int(r[0]) != -1:
 			target = world.actor_mid(int(r[0]))
-	elif player != null:
-		var at := Vector3i(int(player.get("gx")), int(player.get("gy")), int(player.get("gz")))
+	else:
+		# the player's place as the world gives it: player.gd's, or a run's
+		var at := Vector3i(int(world.field("px")), int(world.field("py")), int(world.field("pz")))
 		dist = player_near(coll, at, p, s16(s + 0x2A), SEEK_REACH, SEEK_CONE)
 		if dist != -1:
 			target = [at.x, s32v(at.y - EYE_UP), at.z]
