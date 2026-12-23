@@ -3374,7 +3374,8 @@ func _lifts() -> bool:
 # (tools/routines.py), against the port's copies one call at a time: the sine
 # and cosine, the bearings, the square roots, the range tests, facing_test,
 # approach, fixed_madd, angle_approach, spring_to, angle_lerp, the lengths
-# and vec_to_angles, player_in_rect and the creatures' lob, lob_solve --
+# and vec_to_angles, has_item (KFLevelIn's and KFItems'), the kinds'
+# kind_behaviour_with_op, player_in_rect and the creatures' lob, lob_solve --
 # its answer, and the frames and the pitch it wrote when it threw -- and
 # matrix_from_angles, the turn every model is drawn by, against loot.gd's
 # game_basis within 0.002.
@@ -3439,6 +3440,22 @@ func _routines() -> bool:
 					got = coll.vec_length_2d(c[0], c[1])
 				"vec_length_3d":
 					got = coll.vec_length_3d(c[0], c[1], c[2])
+				"has_item":
+					var m := {"mem": {}, "calls": []}
+					KFLevelIn.wr(m, KFLevelIn.INV_A + c[0], c[1])
+					KFLevelIn.wr(m, KFLevelIn.INV_B + c[0], c[2])
+					var inv := KFItems.new()
+					inv.a[c[0]] = c[1]
+					inv.b[c[0]] = c[2]
+					got = KFLevelIn.has_item(m, c[0])
+					if (1 if inv.has_item(c[0]) else 0) != got:
+						got = -1
+				"kind_behaviour_with_op":
+					var beh := []
+					for i in c[16]:
+						beh.append([c[i]])
+					var rec = KFCreatureAI.with_op({"behaviours": beh}, c[17])
+					got = -1 if rec == null else beh.find(rec)
 				"vec_to_angles":
 					var va: Array = coll.vec_to_angles(c[0], c[1], c[2])
 					var mine := [int(va[0]) & 0xFFFF, int(va[1]) & 0xFFFF, int(va[2]) & 0xFFFF]

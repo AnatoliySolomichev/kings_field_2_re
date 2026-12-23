@@ -78,10 +78,13 @@ static func f(m: Dictionary, k: int) -> int:
 	return rd(m, F(k))
 
 
-# has_item (0x8005d7bc): both arrays' counts.
-# @orig game:0x8005d7bc has_item  status:transcribed
+# has_item (0x8005d7bc): 1 when the first array holds the thing, else
+# whether the second does -- 0 or 1, never a count.
+# @orig game:0x8005d7bc has_item  status:verified -- 300 of 300 calls of the game's own (tools/routines.py), both counts at random; KFItems.has_item the same
 static func has_item(m: Dictionary, item: int) -> int:
-	return rd(m, INV_A + item) + rd(m, INV_B + item)
+	if rd(m, INV_A + item) != 0:
+		return 1
+	return 1 if rd(m, INV_B + item) > 0 else 0
 
 
 # @port helper -- categories, [slot, value] pairs

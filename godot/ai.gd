@@ -1433,7 +1433,7 @@ func move_3d(a: Dictionary, others: Array, player: Vector3i) -> int:
 	return r
 
 
-# @orig game:0x8004c068 kind_behaviour_with_op  status:transcribed
+# @orig game:0x8004c068 kind_behaviour_with_op  status:verified -- 300 of 300 calls of the game's own (tools/routines.py), sixteen slots at random with an empty one among them or none
 static func with_op(kind: Dictionary, op: int) -> Variant:
 	for rec in kind["behaviours"]:
 		if int(rec[0]) == op:
@@ -1526,8 +1526,7 @@ func entry17(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -
 # of 0x15 only in its sub 2. Then the flash of flag 0x200000 while the kind
 # has a hit (op 2): +0x84 steps it, +0x16 up by 0x200 to 0xfff and down,
 # then the tint taken off and the flag cleared.
-# @orig game:0x80050114 actor_tick+0x6c  status:transcribed -- the sound's three modes and the flash; tools/ai.py _head, which the game's own holds (arm_check)
-# @orig game:0x8004ffa0 actor_step_note  status:transcribed -- the note's roll, as KFSound.step_note draws it
+# @orig game:0x80050114 actor_tick+0x6c  status:transcribed -- the sound's three modes and the flash; tools/ai.py _head, which the game's own holds (arm_check); the note's roll is KFSound.step_note's
 func _head(a: Dictionary, kind: Dictionary, raw: Array) -> void:
 	if int(raw[4]) != 0xFF and not (int(raw[0]) == 0x15 and s16(int(a["sub"])) != 2):
 		var t := u16f(raw, 0xA) & 0x3FFF
@@ -1541,8 +1540,8 @@ func _head(a: Dictionary, kind: Dictionary, raw: Array) -> void:
 			fire = (int(rand.call()) >> 3) < t
 		if fire:
 			var sc: Array = a.get("scale3", [int(kind.get("scale", 0x1000))])
-			var n := clampi(0x10 - (s16(int(sc[1] if sc.size() > 1 else sc[0])) >> 8), -12, 12)
-			var note := n - 2 + ((int(rand.call()) * 5) >> 15)
+			var note := KFSound.step_note({"rand": rand, "calls": []},
+				int(sc[1] if sc.size() > 1 else sc[0]))
 			if not a.has("heard"):
 				a["heard"] = []
 			a["heard"].append([int(raw[4]), note])

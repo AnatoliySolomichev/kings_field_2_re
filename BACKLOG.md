@@ -1472,16 +1472,20 @@ each one is also in its function's marker, as `partial` and what differs:
   `vec_angle`. And each is held to the game's own whole (`tools/routines.py`:
   `angle_approach`, `spring_to` and `angle_lerp` 300 of 300, the two lengths
   and `vec_to_angles` 600 of 600), where only `facing_test` and `fixed_madd`
-  were; `spring_to` and `angle_approach` had been transcribed. `in_range`'s
+  were; `spring_to` and `angle_approach` had been transcribed. Then
+  `kind_behaviour_with_op` too, 300 of 300 over sixteen slots with an empty
+  one among them, and `actor_step_note`'s arithmetic, which `ai.gd _head`
+  drew itself, is `sound.gd step_note`'s, held to the game's own. `in_range`'s
   copies had gone to `KFCollision`'s before. `tools/portmap.py` still finds
   routines claimed by more than one function: mostly the pieces of one
   routine split by its callers (`collide_query`'s modes, `draw_model_plain`'s
   draws, `actor_spot_taken`'s questions); copies over another layout -- the
   rows and the bytes: `object_use_state` (`loot.gd`, `pedestals.gd`),
   `find_free_slot` (`loot.gd`; `levelin.gd`, `useitem.gd`), `has_item`
-  (`items.gd`, `levelin.gd`) -- which go when the rows become views of the
-  table; `actor_step_note`'s arithmetic, which `ai.gd _head` draws itself
-  where `sound.gd step_note` is held to the game's own; and `rand`: every
+  (`items.gd`, `levelin.gd`, both held to the game's own since, 300 of 300;
+  `levelin.gd`'s answered the sum of the two counts where the game answers
+  0 or 1, which every caller only tested above 0) -- which go when the rows
+  become views of the table; and `rand`: every
   module keeps its own generator (`actors.gd`, `audio.gd`, `effects.gd`,
   `player.gd`), where the game has one sequence -- which the port's seed,
   not the game's, keeps from showing.

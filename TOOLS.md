@@ -1925,17 +1925,21 @@ python3 tools/mipsrun.py --check
 `in_range_3d`, `in_oriented_rect`, `facing_test`, `approach`, `fixed_madd`,
 `angle_approach`, `spring_to`, `angle_lerp`, `vec_length_2d`,
 `vec_length_3d`, `vec_to_angles` (the three halfwords it writes),
-`player_in_rect`, `game_sqrt12` and the creatures' lob, `lob_solve` (its
+`has_item` (`KFLevelIn`'s over the bytes and `KFItems`' both),
+`kind_behaviour_with_op` (sixteen slots of records, an empty one among them
+now and then with records after it), `player_in_rect`, `game_sqrt12` and
+the creatures' lob, `lob_solve` (its
 answer and the two words it writes, primed so that a call with no throw
-shows it wrote nothing) -- 18 363 calls over `a1`, corners and all, and writes
+shows it wrote nothing) -- 18 963 calls over `a1`, corners and all, and writes
 the game's answers to `routinecheck.json`; `godot/selftest.gd` puts each to
 the port's copy (`routines:`). It found the port's height test ignoring the
 `0xffff` that tells `in_range` to skip it; `in_range_3d` went in after orladin
 found it answering less than 0 within the target's own radius, where the game
-answers 0. The six after `fixed_madd` came in on 2026-12-23, when the port's
-two and three copies of each were folded into one (BACKLOG.md, "One routine,
-one copy"), on a generator of their own so that the older cases stayed as
-they were.
+answers 0. The eight after `fixed_madd` came in on 2026-12-23 -- six when the
+port's two and three copies of each were folded into one (BACKLOG.md, "One
+routine, one copy") -- on a generator of their own so that the older cases
+stayed as they were. `has_item` found `KFLevelIn`'s answering the sum of the
+two counts, where the game answers 0 or 1.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

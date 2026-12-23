@@ -60,7 +60,7 @@ static func _empty() -> PackedByteArray:
 	return p
 
 
-# @orig game:0x8005d7bc has_item  status:transcribed
+# @orig game:0x8005d7bc has_item  status:verified -- 300 of 300 calls of the game's own (tools/routines.py), both counts at random; KFLevelIn.has_item the same over the bytes
 func has_item(id: int) -> bool:
 	if id < 0 or id >= COUNT:
 		return false

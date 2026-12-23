@@ -39,6 +39,8 @@ IN_RANGE, IN_ORIENTED_RECT, IN_RANGE_3D = 0x80016EC8, 0x80016D3C, 0x80016FB4
 FACING_TEST, APPROACH, FIXED_MADD = 0x80016A2C, 0x80015FDC, 0x80017158
 ANGLE_APPROACH, SPRING_TO, ANGLE_LERP = 0x80015F18, 0x80016168, 0x80017170
 VEC_LENGTH_2D, VEC_LENGTH_3D, VEC_TO_ANGLES = 0x80016C08, 0x80016C44, 0x80016C90
+HAS_ITEM, KIND_WITH_OP = 0x8005D7BC, 0x8004C068
+INV_A, INV_B = 0x800C85E8, 0x800C867E        # the pack's two arrays, a byte a thing
 PLAYER_IN_RECT = 0x80046884
 LOB_SOLVE, GAME_SQRT12 = 0x80017210, 0x8007458C
 MATRIX_FROM_ANGLES = 0x800166F4
@@ -248,6 +250,32 @@ def cases(n=300, snap=SNAP):
         call(VEC_TO_ANGLES, x, y, z, SCRATCH)
         rows.append([x, y, z] + [cpu.rd(SCRATCH + 2 * i, 2) for i in range(3)] + [1])
     out["vec_to_angles"] = rows
+
+    # has_item: a thing's two counts at random, none among them; and the
+    # kind's first behaviour with an opcode, over sixteen slots of records
+    # whose opcodes are drawn from the few the kinds hold, an empty slot
+    # among them now and then with records after it the walk must not reach
+    rows = []
+    for _ in range(n):
+        item = rg.randrange(0x96)
+        a = rg.choice((0, 0, 1, rg.randrange(1, 100)))
+        b = rg.choice((0, 0, 1, rg.randrange(1, 100)))
+        cpu.wr(INV_A + item, 1, a)
+        cpu.wr(INV_B + item, 1, b)
+        rows.append([item, a, b, call(HAS_ITEM, item)])
+    out["has_item"] = rows
+    rows = []
+    kind, recs = SCRATCH + 0x200, SCRATCH + 0x300
+    for _ in range(n):
+        ops = [rg.choice((0, 1, 2, 3, 5, 6, 0x15, 0x1A, 0x70)) for _ in range(16)]
+        empty = rg.choice((16, 16, rg.randrange(16)))
+        want = rg.choice(ops + [rg.randrange(0x100)])
+        for i in range(16):
+            cpu.wr(recs + 0x20 * i, 1, ops[i])
+            cpu.wr(kind + 0x38 + 4 * i, 4, 0 if i == empty else recs + 0x20 * i)
+        got = call(KIND_WITH_OP, kind, want) & 0xFFFFFFFF
+        rows.append(ops + [empty, want, -1 if got == 0 else (got - recs) // 0x20])
+    out["kind_behaviour_with_op"] = rows
     return out
 
 
