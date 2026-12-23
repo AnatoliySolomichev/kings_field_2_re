@@ -844,10 +844,11 @@ DOOR_OPS = (0x01, 0x00, 0x1B)
 # the level's one mesh: the shrines' entry 7 and level 20's (tools/scenes.py),
 # level 13's entry 10 and level 15's entry 19 (tools/deaths.py), and level
 # 6's two statues, which use_item's statue scene frees and the level's entry
-# 5 switches off by +0 once it has run (tools/useitem.py statue_scene). Each
+# 5 switches off by +0 once it has run (tools/useitem.py statue_scene), and
+# level 4's object 141, which its entry 2 frees at the charm's scene. Each
 # is a node of its own, `fNNN`, which godot/loot.gd hides once its type is
 # 0xff or its +0 is 0.
-FREED = {2: (70, 91), 4: (55, 148), 6: (0x53, 0x5B), 13: (15, 86, 20),
+FREED = {2: (70, 91), 4: (55, 141, 148), 6: (0x53, 0x5B), 13: (15, 86, 20),
          15: (0x73, 0x74, 0x75, 0x76), 20: (2,), 26: (6, 87)}
 
 

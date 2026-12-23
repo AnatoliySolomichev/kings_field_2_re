@@ -83,7 +83,21 @@ const NEW_SPELL := 3
 
 const OBJECT_FIELDS := ["slot", "type", "cls", "b0", "op", "state", "x", "y", "z", "yaw",
 	"height", "reach", "top", "lock", "b39", "h3a", "h3c", "b40", "b3d", "b3f", "clk"]
-const LEVEL_USE := [1, 2, 5, 7, 8, 17, 20, 23, 25, 27]   # the levels whose entry 2 is read
+const LEVEL_USE := [1, 2, 4, 5, 7, 8, 17, 20, 23, 25, 27]   # the levels whose entry 2 is read
+# Level 4's: the charm (0x7b) at object 141 while story flag 0x19
+# (0x801ba9a1) is not 1 -- taken, creatures 7 and 26 to categories 8 and 1,
+# the object's light faded out over sixteen frames and the level's light
+# blended over sixteen more (["scene"], ["look", n], loot.gd's frames), then
+# objects 141 and 159 gone, door 74's lock 0xff and banner 0x18 when it was
+# under 0xfd, the flag 1
+const LEVEL4_THING := 0x7B
+const LEVEL4_SLOT := 141
+const LEVEL4_FLAG := 0x19
+const LEVEL4_GONE := 159
+const LEVEL4_DOOR := 74
+const LEVEL4_BANNER := 0x18
+const LEVEL4_CATS := {7: 8, 26: 1}
+const LEVEL4_FRAMES := 16
 # Level 17's: the thing 0x8f at slot 11, Orladin's portrait, while story flag
 # 0x53 (0x801ba9db) is 0 -- an object of its type made in the gold ring and
 # flown from the player to 0x32 above the portrait's place by object_lerp at
@@ -178,6 +192,12 @@ static func run(w: Dictionary, item: int, c: KFCollision) -> Array:
 #   23  0x86 as 7's 0x85, on a type-0x13f pedestal, no facing asked, and with
 #       nothing found nothing said
 #   25, 27  0x85: answered, banner 0x23
+#   4   0x7b while flag 0x19 is not 1: find_object's walk on to object 141
+#       -- taken, creatures 7 and 26 to categories 8 and 1, the scene's
+#       frames (the object's light out, the level's look blended 1..16 with
+#       light_table_reset, _step and sub_80030e14 a frame), objects 141 and
+#       159 gone, door 74's lock 0xff and banner 0x18 when under 0xfd, the
+#       flag 1, answered -- and on past it
 #   17  0x8f while flag 0x53 is 0: find_object's walk on to slot 11 -- an
 #       object of its type made in the gold ring, flown from the feet to the
 #       portrait (["fly"], loot.gd's frames), flags 0x53 1 and 0x54 0, taken,
@@ -192,7 +212,7 @@ static func run(w: Dictionary, item: int, c: KFCollision) -> Array:
 #   2   0x68, 0x6c, 0x6d or 0x6b while story byte 0x10 names it, to slot 4
 #       the same way: the byte 1, 2, 3 or 4, taken, its conversation,
 #       object_signal(0x9a) -- gate 44's lock turned over -- answered
-# @orig game:0x8005d75c use_item+0xb7c  status:verified -- the call of the level's entry 2 (level_hooks + 8); levels 1, 2, 5, 7, 8, 17, 20, 23, 25 and 27's own entries, out of their overlays, written out here as tools/useitem.py level_use, which the overlays' own code holds inside 2800 of 2800 runs of the game's use_item, and levels 8's and 17's apart, 120 of 120 each before their objects (own_use_check, the frames stood in); the other levels' logged
+# @orig game:0x8005d75c use_item+0xb7c  status:verified -- the call of the level's entry 2 (level_hooks + 8); levels 1, 2, 4, 5, 7, 8, 17, 20, 23, 25 and 27's own entries, out of their overlays, written out here as tools/useitem.py level_use, which the overlays' own code holds inside 2800 of 2800 runs of the game's use_item, and levels 4's, 8's and 17's apart, 120 of 120 each before their objects (own_use_check, the frames stood in); the other levels' logged -- every level's that has one is read now
 static func level_use(w: Dictionary, item: int, c: KFCollision, calls: Array) -> void:
 	var lv := int(w.get("overlay", w["block"]))
 	if not (lv in LEVEL_USE):
@@ -228,6 +248,14 @@ static func level_use(w: Dictionary, item: int, c: KFCollision, calls: Array) ->
 			if item == HAND_KEY:
 				w["answer"] = 1
 				calls.append(["announce", NO_USE])
+		4:
+			if item != LEVEL4_THING or int(flags[LEVEL4_FLAG]) == 1:
+				return
+			var k := find_object(w, 0, c)
+			while k != -1:
+				if k == LEVEL4_SLOT:
+					_level4_scene(w, item, calls)
+				k = find_object(w, k + 1, c)
 		17:
 			if item != LEVEL17_THING or int(flags[LEVEL17_FLAG]) != 0:
 				return
@@ -574,6 +602,41 @@ static func _orladin(w: Dictionary, item: int, c: KFCollision, calls: Array) -> 
 			calls.append(["announce", WRONG_KEY])
 			w["answer"] = 1
 		k += 1
+
+
+# Level 4's charm at object 141: taken; creature 7's category 8 and 26's 1;
+# ["scene", 141] -- sixteen frames of its light fading out, which loot.gd
+# runs -- then sixteen of the level's look routine at n / 16 with
+# light_table_reset, light_table_step and sub_80030e14 (["look", n] and the
+# three); then objects 141 and 159 gone (["gone", k] once the frames have
+# run), 141's +4 0xff and +0 0, door 74's lock 0xff and banner 0x18 when it
+# was under 0xfd, flag 0x19 1, answered.
+# @port helper -- level 4's entry 2, split out of level_use (whose marker it is under): the overlay's own code holds tools/useitem.py's (own_use_check, 120 of 120, the 64 calls of its frames in order and the object's every byte among them), the self-test this to it
+static func _level4_scene(w: Dictionary, item: int, calls: Array) -> void:
+	_take(w, item, calls)
+	for slot in LEVEL4_CATS:
+		w["cats"][slot] = LEVEL4_CATS[slot]
+	calls.append(["scene", LEVEL4_SLOT])
+	for n in range(1, LEVEL4_FRAMES + 1):
+		calls.append(["look", n])
+		calls.append(["light_reset"])
+		calls.append(["light_step"])
+		calls.append(["frame_e14"])
+	var o = w["objects"][LEVEL4_SLOT]
+	if o != null:
+		o["type"] = 0xFF
+		o["op"] = 0xFF
+		o["b0"] = 0
+	if w["objects"][LEVEL4_GONE] != null:
+		w["objects"][LEVEL4_GONE]["type"] = 0xFF
+	calls.append(["gone", LEVEL4_SLOT])
+	calls.append(["gone", LEVEL4_GONE])
+	var door = w["objects"][LEVEL4_DOOR]
+	if door != null and int(door["lock"]) < 0xFD:
+		door["lock"] = 0xFF
+		calls.append(["announce", LEVEL4_BANNER])
+	w["flags"][LEVEL4_FLAG] = 1
+	w["answer"] = 1
 
 
 # Level 17's thing at the portrait: find_free_slot in the gold ring by

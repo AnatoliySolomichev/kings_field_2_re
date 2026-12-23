@@ -556,15 +556,15 @@ func _find_node(k: int) -> Node3D:
 	return objs.find_child("f%03d" % k, true, false) if objs else null
 
 
-# The end of use_item's statue scene (actors.gd statue_frame): the statue's
-# type 0xff -- find_object passes it by, nothing draws it, object_collide
-# skips it.
-# @port engine -- a statue's +6 0xff where the port keeps it: its find row, its node, its circle
-func statue_gone(k: int) -> void:
+# An object a scene of the game's frees at its end -- a statue on block 6
+# (actors.gd statue_frame), level 4's charm's two (["gone"]): its type 0xff
+# -- find_object passes it by, nothing draws it, object_collide skips it.
+# @port engine -- an object's +6 0xff where the port keeps it: its find row, its node, its circle
+func object_gone(k: int) -> void:
 	if finds.has(k):
 		finds[k][2] = 0xFF
 	_free_find(k)
-	KFInfo.note("statue %d gone" % k)
+	KFInfo.note("object %d gone" % k)
 
 
 # An object's x moved by the levels' own code (level 4's gate 115, which its
@@ -1934,7 +1934,9 @@ func _fountain_tick() -> void:
 		var frames: Array = fountain["frames"]
 		if not frames.is_empty():
 			var f = frames.pop_front()
-			if f is Dictionary:                 # a flight's frame: the thing where it is
+			if f is Dictionary and f.has("h10"):   # a scene's frame: the object's light byte
+				KFObjTable.put(int(f["slot"]), 0x10, 2, int(f["h10"]))
+			elif f is Dictionary:               # a flight's frame: the thing where it is
 				if rows.has(int(f["slot"])):
 					rows[int(f["slot"])]["pos"] = f["pos"]
 			else:
@@ -1961,6 +1963,35 @@ func _fountain_tick() -> void:
 				var fx := get_node_or_null("../Effects")
 				if fx != null and fx.has_method("cure"):
 					fx.cure(fx, int(call[1]))
+			"scene":
+				# level 4's: object 141's light (+0x10) from 0xfff down 0x100
+				# a frame, never under 0, for sixteen frames, its +2 5 -- the
+				# bytes kept in the table; the port's light is baked
+				var k := int(call[1])
+				fountain["obj"] = k
+				KFObjTable.put(k, 2, 1, 5)
+				var fade := 0xFFF
+				for i in KFUseItem.LEVEL4_FRAMES:
+					fade = (fade + 0xFF00) & 0xFFFF
+					if fade & 0x8000:
+						fade = 0
+					fountain["frames"].append({"slot": k, "h10": fade})
+			"look":
+				# a frame of the level's look routine at n / 16 (recorded, not
+				# run: the levels' look routines are the overlays'), the
+				# object's light up 0x100 to 0xfff, its +5 0x32
+				var k := int(fountain.get("obj", -1))
+				if k >= 0:
+					KFObjTable.put(k, 5, 1, 0x32)
+					var up := KFObjTable.u16(k, 0x10) + 0x100
+					fountain["frames"].append({"slot": k, "h10": mini(up, 0xFFF)})
+				KFInfo.note("look: level %d's at %d / 16" % [player._level(), int(call[1])])
+			"light_reset", "light_step", "frame_e14":
+				pass                            # the port's light table and view run every frame
+			"gone":
+				object_gone(int(call[1]))
+			"announce":
+				KFMessages.announce(int(call[1]))
 			"fly":
 				# level 17's: object_lerp from the feet to the portrait at t
 				# 0, 0x40 .. 0xfc0, a frame drawn after each
@@ -2642,9 +2673,14 @@ func use_item(id: int) -> void:
 	var warp := {}
 	var frames := []
 	for call in calls:
+		# a level's own entry 2 that draws frames (levels 4, 8 and 17): its
+		# calls from the first such on -- the banner and clear_movement_state
+		# after them among them -- wait for those frames, as in the game
+		if str(call[0]) in ["flash", "tint", "fly", "scene", "look", "light_reset",
+				"light_step", "frame_e14", "gone"] or not frames.is_empty():
+			frames.append(call)
+			continue
 		match str(call[0]):
-			"flash", "tint", "fly":
-				frames.append(call)
 			"sound_key_fits":
 				KFAudio.get_audio().play_2d(0x10, 0x64)
 			"announce":
@@ -2683,7 +2719,7 @@ func use_item(id: int) -> void:
 				player.clear_movement()
 	if recalc:
 		player.recalc_stats()
-	if not frames.is_empty():           # a level's own entry 2's flashes or flight (8's, 17's)
+	if not frames.is_empty():           # a level's own entry 2's frames (4's, 8's, 17's)
 		fountain = {"w": {}, "queue": frames, "frames": [], "flashes": 0, "healed": true,
 			"resume": -1}
 		KFGame.modal = true

@@ -213,7 +213,7 @@ func statue_scene(obj: int) -> void:
 
 
 # A frame of the scene (statue_frame, actor_tick_driver's pass its tick) and
-# at its end the statue gone where the port keeps it (loot.gd statue_gone)
+# at its end the statue gone where the port keeps it (loot.gd object_gone)
 # and the world let go.
 # @port engine -- the scene's frame at the game's 15 a second; its end acted out
 func _statue_tick() -> void:
@@ -231,8 +231,8 @@ func _statue_tick() -> void:
 		changes += 1
 	if done:
 		var lt := get_node_or_null("../Loot")
-		if lt != null and lt.has_method("statue_gone"):
-			lt.statue_gone(int(statue["obj"]))
+		if lt != null and lt.has_method("object_gone"):
+			lt.object_gone(int(statue["obj"]))
 		KFInfo.note("statue %d: the scene over in %d frames, creature %d up" % [
 			int(statue["obj"]), int(statue["draws"]), k])
 		statue = {}
