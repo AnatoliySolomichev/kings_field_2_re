@@ -612,7 +612,7 @@ const KILL_COUNT := 0x7A
 # else the first behaviour of op 2 the damage reaches and its chance allows,
 # bit 0x200000 and +0x84 0 for one it does not reach; then the push and
 # vertical state 0x10. {damage, exp, strong, practice, special, hp}.
-# @orig game:0x8004c668 actor_take_hit  status:verified -- tools/hit.py, 1260 of 1260 hits of the game's own on the snapshots' creatures, every flag path; the self-test this to it; a part passing it to its leader (hit_slot) and a follower's push handed to its leader transcribed from tools/hit.py, no snapshot having one; F3's test (KFGame.test, the port's) gives the player's hit all of the HP and no way round it
+# @orig game:0x8004c668 actor_take_hit  status:verified -- tools/hit.py, 1260 of 1260 hits of the game's own on the snapshots' creatures, every flag path, a spell with no point among them (its point read from address 0, 0 in every snapshot); the self-test this to it; a part passing it to its leader (hit_slot) and a follower's push handed to its leader transcribed from tools/hit.py, no snapshot having one; F3's test (KFGame.test, the port's) gives the player's hit all of the HP and no way round it
 func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point) -> Dictionary:
 	var a: Dictionary = actors[k]
 	if int(a.get("model", 0)) in UNHIT:
@@ -659,8 +659,12 @@ func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point) -> Dicti
 			skip = true
 		else:
 			var rec = KFCreatureAI.with_op(kind, 0x16)
-			if rec != null and point != null:
-				var b := coll.vec_angle(int(a["px"]) - point.x, int(a["pz"]) - point.z)
+			if rec != null:
+				# With no point (bortecth's: a scale with bit 0x8000) the game
+				# reads it from address 0, whose words every snapshot holds 0 --
+				# the bearing from the world's origin.
+				var at: Vector3i = point if point != null else Vector3i.ZERO
+				var b := coll.vec_angle(int(a["px"]) - at.x, int(a["pz"]) - at.z)
 				if KFCreatureAI.facing_test(int(a["ry"]), KFCreatureAI.s16(b), 0x200):
 					KFCreatureAI.switch_to(a, rec)
 					skip = true

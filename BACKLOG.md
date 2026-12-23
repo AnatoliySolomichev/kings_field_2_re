@@ -1442,11 +1442,19 @@ each one is also in its function's marker, as `partial` and what differs:
   160 x 24 from v 120, at (80, 160) under its second, both at colour 0x60, on
   the 320 x 240 display (BOOT.md). Transcribed: no snapshot has the card,
   which stands only while OPEN.EXE loads GAME.EXE.
-* **A hit with no point on a kind with behaviour 0x16.** Bortecth hands
-  `actor_attack_player` no point, and `actor_take_hit`'s spell path then
-  reads the bearing from address 0 for a kind that has a behaviour 0x16;
-  `actors.gd take_hit_flags` skips the test with no point. No kind in the
-  snapshots has one.
+* **A hit with no point on a kind with behaviour 0x16 -- as the game, 2026-12-23.**
+  Bortecth hands `actor_attack_player` no point (a scale with bit 0x8000),
+  which skips the back arc's test itself (`if point == 0`), and
+  `actor_take_hit`'s spell path then reads the point from address 0 and 8
+  for a kind that has a behaviour 0x16 -- words every snapshot holds 0, so
+  the bearing is from the world's origin. `actors.gd take_hit_flags`
+  skipped the test with no point; it bears from the origin now, and
+  `tools/hit.py export` no longer leaves such spells out of the self-test's
+  cases: 43 of its 400 are spells with no point, 16 of them on a kind with
+  0x16, 8 of those turned to it and taking nothing. No kind on any of the
+  28 levels lists a behaviour 0x16 (`tools/ai.py`'s kinds, to the first empty
+  slot as the game walks them), so in the game the branch never runs; the
+  cases lay one in.
 * **One routine, one copy -- the game's arithmetic folded, 2026-12-23.**
   `facing_test` was written three times (`ai.gd`, `doors.gd`, `loot.gd`),
   `kind_behaviour_with_op` three (`actors.gd`, `ai.gd` twice), and so were

@@ -420,8 +420,8 @@ def export(out_dir, n=400):
         r = Ram(ram)
         if r.u8(a) == 3 or r.u32(a + 0x28) & 0x10 or r.u8(a + 9) != 1:
             continue
-        if c["flags"] & 0x20 and not c["point"]:
-            continue                    # a spell always has its point; with none the game reads address 0
+        # a spell with no point (bortecth's) is kept: the game reads the point
+        # from address 0, whose words every snapshot holds 0, and so does this
         if c["hp"] is not None:
             r.w16(a + 0x1A, c["hp"])
         kind = ENTITY + 120 * r.u8(a + 2)
