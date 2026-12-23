@@ -1420,7 +1420,7 @@ each one is also in its function's marker, as `partial` and what differs:
   by +0x40, +0x42 + 0x800 and +0x44, FORMATS.md "The turn it is drawn
   with".)
 * **The objects' light is worked out at the draw -- in, 2026-12-23; the
-  things made at run time, the traps and the props are still baked.** A
+  props' is still baked.** A
   creature's is drawn as the game draws it -- its cell's class, the second
   class, the semi-transparency (`light.gd`, FORMATS.md "The light it is
   drawn with"). So now is every object node the build makes -- the ones that
@@ -1430,11 +1430,12 @@ each one is also in its function's marker, as `partial` and what differs:
   `+0x10`, its angles) whenever one of them or the light table changes, and
   the shader sums the light over the raw normal (FORMATS.md "An object's
   light"). `worldcheck.gd` holds it to the build's bake for every record that
-  has taken no second class: 87807 of 87807 vertices on level 0. Still
-  baked: the things made at run time (loot.gd's copies of `tNNN` and `qNNN`:
-  the drops, the pedestals' keys -- by class 0 at no place; walk.gd takes in
-  only the nodes the build names), the traps (`tNNN` by slot), the props
-  (class 54). The draw flags (`+2`) do not reach an object's drawing. A
+  has taken no second class: 87807 of 87807 vertices on level 0. The things
+  made at run time (loot.gd's copies of `tNNN` and `qNNN`: the drops, the
+  pedestals' keys) walk.gd takes in as their nodes enter the tree, asks of
+  the view and lights as it does the rest (`worldcheck.gd _made_node`).
+  The traps are `lNNN` nodes and lit with the levers. Still baked: the
+  props (class 54). The draw flags (`+2`) do not reach an object's drawing. A
   creature drawn semi-transparent blends whole, where the console leaves
   the few colours without STP solid (28 of 12383 on level 0); the near
   walker (`+0x13` 0x40) is drawn as the plain one.

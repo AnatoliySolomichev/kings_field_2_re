@@ -9,7 +9,11 @@ extends Node
 # the eye (0xf2) -- is a node of its own under Objects (tools/level3d.py):
 # sNNN standing, dNNN a door, bNNN a tree, fNNN one the level's code frees,
 # kNNN a chest or a thing to take or read, lNNN a lift door, a gate or a
-# lever. Each rendered frame each is left out of the picture -- its meshes'
+# lever -- and a node loot.gd makes for a slot as the game runs, a copy of a
+# template named for the slot (a drop, a pedestal's key, a thing a level's
+# code makes), taken in as it enters the tree (_added): render_walk draws
+# every record of the table by the same loop. Each rendered frame each is
+# left out of the picture -- its meshes'
 # render layers 0, so what shows or hides it besides (doors.gd, loot.gd,
 # props.gd) goes on as before -- while the view does not reach it: its +0
 # against the byte of its cell, or of the cells about it for +3 & 0xa of 2
@@ -43,6 +47,8 @@ var acc := 0.0
 var coll: KFCollision           # the player's: the grid's classes and tile_look
 var lit := {}                   # slot -> what its meshes were last lit by
 var lit_acc := 0.0
+var objs: Node                  # ../Objects, under which every object node stands
+var made := {}                  # slot -> true for a node made as the game runs
 
 const SKIPPED := [0xE9, 0xE5, 0x1F, 0xF0, 0xF2]   # no view test of render_walk's own
 
@@ -61,9 +67,10 @@ func _ready() -> void:
 		if typeof(d) == TYPE_DICTIONARY:
 			for t in d.get("types", []):
 				types.append([int(t[0]), int(t[1])])
-	var objs := get_node_or_null("../Objects")
+	objs = get_node_or_null("../Objects")
 	if objs != null:
 		_find(objs)
+	get_tree().node_added.connect(_added)
 
 
 # Every node named for its slot -- a letter of NAMES and three digits -- and
@@ -81,6 +88,63 @@ func _find(n: Node) -> void:
 			meshes[k] = found
 		else:
 			_find(c)
+
+
+# A node made for a slot after the level came up -- loot.gd duplicates a
+# template and names the copy for its slot -- in place of whatever of that
+# slot's has gone or is going (_prune), and drawn and lit afresh.
+# @port engine -- the objects' nodes made at run time, by their names
+func _added(n: Node) -> void:
+	if objs == null or not objs.is_ancestor_of(n):
+		return
+	var nm := str(n.name)
+	if nm.length() != 4 or not (nm[0] in NAMES) or not nm.substr(1).is_valid_int():
+		return
+	var k := nm.substr(1).to_int()
+	var found: Array = []
+	for m in meshes.get(k, []):
+		if _alive(m):
+			found.append(m)
+	if n is MeshInstance3D:
+		found.append(n)
+	found.append_array(n.find_children("*", "MeshInstance3D", true, false))
+	meshes[k] = found
+	made[k] = true
+	shown.erase(k)
+	lit.erase(k)
+
+
+# Whether a mesh is still there and not on its way out: freed, or under a
+# node queue_free has marked (loot.gd frees a slot's node when it makes its
+# next).
+# @port helper -- a node's life, by Godot's
+func _alive(m) -> bool:
+	if not is_instance_valid(m):
+		return false
+	var p: Node = m
+	while p != null:
+		if p.is_queued_for_deletion():
+			return false
+		p = p.get_parent()
+	return true
+
+
+# The meshes of the nodes gone, out of the lists; a slot with none left goes.
+# @port engine -- the objects' nodes freed as the game runs
+func _prune() -> void:
+	var gone := []
+	for k in meshes:
+		var keep: Array = (meshes[k] as Array).filter(func(m): return _alive(m))
+		if keep.size() != (meshes[k] as Array).size():
+			if keep.is_empty():
+				gone.append(k)
+			else:
+				meshes[k] = keep
+	for k in gone:
+		meshes.erase(k)
+		shown.erase(k)
+		lit.erase(k)
+		made.erase(k)
 
 
 # Whether render_walk would draw record k by the view, as the table holds it.
@@ -154,6 +218,7 @@ func step() -> void:
 
 # @port engine -- the view every rendered frame, the marks at the game's 15 a second
 func _process(dt: float) -> void:
+	_prune()
 	lit_acc = minf(lit_acc + dt, 0.25)
 	if lit_acc >= 1.0 / TICK_HZ:      # a scene's frames too: what they fade shows
 		lit_acc = 0.0

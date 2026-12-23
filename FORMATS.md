@@ -11421,9 +11421,15 @@ lit as the game lights them. The colour the build bakes stays in the
 vertices, for no light table. `worldcheck.gd` holds the one to the other:
 on level 0 every object node lit, and every vertex of the 283 records that
 have taken no second class the baked colour, 87807 of 87807 (swap two
-angles and 36234). Still baked: the traps (`tNNN` by slot), the hidden
-templates and loot.gd's copies of them (the drops and the pedestals' keys,
-class 0 at no place), and the props (class 54).
+angles and 36234). The nodes loot.gd makes as the game runs -- a copy of a
+hidden template named for its slot: a drop, a pedestal's key, a thing a
+level's code makes -- walk.gd takes in as they enter the tree (`_added`) and
+lets go with them (`_prune`), so they are asked of the view and lit where
+they lie like every record, not by the class 0 at no place their template
+is baked by (`worldcheck.gd _made_node`: a drop, taken in, drawn, lit, let
+go). The lift doors, the gates, the levers and the traps are `lNNN` and lit
+the same; the cells they draw over while away (`tNNN` in the level's mesh)
+are tiles. Still baked: the props (class 54).
 
 Two things Godot does stood between the bake and the shader. It imports a
 scene again only when the `.gltf`'s md5 changes, never the `.bin`'s beside

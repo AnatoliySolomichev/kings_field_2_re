@@ -10,7 +10,9 @@ extends SceneTree
 #   every object node lit at the draw (walk.gd light), and the colour the
 #   world's shader works out from its normals the one tools/level3d.py
 #   baked from the first frame's record, wherever the record has taken no
-#   second class since.
+#   second class since;
+#   a thing a creature drops, its node made as the game runs, taken in by
+#   walk.gd, drawn by the view and lit at the draw, and let go with its node.
 #
 #   godot-4 --headless --path out/godot --script res://worldcheck.gd
 #
@@ -45,6 +47,7 @@ func _process(_dt: float) -> bool:
 	ok = _save_unformatted() and ok
 	ok = _trap_use() and ok
 	ok = _stamps_in_step() and ok
+	ok = _made_node() and ok            # last: it takes a slot of the ring
 	if not ok:
 		quit(1)
 	return ok
@@ -299,6 +302,9 @@ func _object_light() -> bool:
 			continue
 		lit += 1
 		var key: Array = walk.lit[k]
+		if walk.made.has(k):
+			moved += 1                  # baked by class 0 at no place
+			continue
 		if int(key[3]) != 0xFF or int(key[4]) != 0:
 			moved += 1
 			continue
@@ -324,6 +330,72 @@ func _object_light() -> bool:
 	if first != "":
 		print("  first difference: " + first)
 	return lit + none == nodes and verts > 0 and same == verts
+
+
+# A drop as ai.gd's creatures leave one (loot.gd spawn: a copy of its type's
+# hidden tNNN template, named for its slot in the ring from 350) where an
+# object on the floor the view reaches lies (the checks before move the
+# player, and the frame's view stays where it was): walk.gd takes the node
+# in as it enters the tree, asks the
+# view of it as of every record, and lights it at the draw -- the light of
+# its record where it lies, not the class 0 the template is baked by. Then
+# the thing gone and its node with it, and the slot leaves walk.gd's lists.
+# @port check -- a node made as the game runs, through walk.gd's view and light
+func _made_node() -> bool:
+	var loot = world.get_node_or_null("Loot")
+	var walk = world.get_node_or_null("Walk")
+	if loot == null or walk == null or loot.templates.is_empty():
+		print("a node made as the game runs: no Loot, Walk or template")
+		return false
+	var typ := -1
+	for t in loot.templates:
+		if loot.templates[t]["node"] != null:
+			typ = int(t)
+			break
+	var at := -1
+	for k in walk.meshes:
+		if KFObjTable.u8(int(k), 0) == 2 and walk.seen(int(k), KFView.frame):
+			at = int(k)
+			break
+	if at < 0:
+		print("a node made as the game runs: no object on floor 2 in the view")
+		return false
+	var before: Dictionary = loot.rows.duplicate()
+	loot.spawn({"type": typ, "amount": 0, "yaw": 0x400, "pos": [KFObjTable.s32(at, 0x14),
+		KFObjTable.s32(at, 0x18), KFObjTable.s32(at, 0x1C)]})
+	var made := -1
+	for k in loot.rows:
+		if not before.has(k) or loot.rows[k] != before[k]:
+			made = int(k)
+	if made < 0:
+		print("a node made as the game runs: spawn made nothing")
+		return false
+	var taken: bool = walk.meshes.has(made) and walk.made.has(made) and (walk.meshes[made] as Array).size() > 0
+	loot.table_sync()
+	walk.cull()
+	walk.light()
+	var drawn := bool(walk.shown.get(made, false))
+	var cls := KFLight.cell_class(walk.coll, KFObjTable.s32(made, 0x14), KFObjTable.s32(made, 0x1C), KFObjTable.u8(made, 0))
+	var want: Array = KFLight.object_light(walk.coll.look, walk.coll, cls, KFObjTable.u8(made, 3),
+		KFObjTable.u8(made, 5), KFObjTable.s16(made, 0x10),
+		[KFObjTable.u16(made, 0x24), KFObjTable.u16(made, 0x26), KFObjTable.u16(made, 0x28)])[1]
+	var lm: Array = want[0]
+	var lit_ok := taken
+	for m in walk.meshes.get(made, []):
+		var g := m as GeometryInstance3D
+		lit_ok = lit_ok and bool(g.get_instance_shader_parameter("live")) \
+			and g.get_instance_shader_parameter("lm0") == Vector3(lm[0], lm[1], lm[2]) \
+			and g.get_instance_shader_parameter("bkl") == Vector3(want[2][0], want[2][1], want[2][2])
+	var nd: Node = loot.rows[made]["node"]
+	loot.rows.erase(made)
+	loot.slots.erase(made)
+	nd.queue_free()
+	walk._prune()
+	var let_go: bool = not walk.meshes.has(made) and not walk.lit.has(made) and not walk.made.has(made)
+	print("a node made as the game runs: type %d dropped in slot %d where object %d lies, taken in by walk.gd %s, drawn by the view %s, lit at the draw by its cell's class %d %s; gone, let go %s" % [
+		typ, made, at, "yes" if taken else "NO", "yes" if drawn else "NO", cls, "yes" if lit_ok else "NO",
+		"yes" if let_go else "NO"])
+	return taken and drawn and lit_ok and let_go
 
 
 # scroll.gd's live colour, the GTE's sum: the light matrix on the raw normal,
