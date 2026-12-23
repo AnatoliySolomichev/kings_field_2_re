@@ -94,6 +94,15 @@ func _ready() -> void:
 	_draw_all()
 
 
+# A prop's view mask (+2) as a level's code writes it -- level 26's flames,
+# lit by its entry 5 and its damage hook: drawn while the view's bits at its
+# place meet it.
+# @port engine -- the levels' code's +2 into the port's table of props
+func set_mask(i: int, v: int) -> void:
+	if i >= 0 and i < table.size():
+		table[i]["mask"] = v & 0xFF
+
+
 # level_props_init's unpack of one record: the place, the height
 # collide_at_cell finds on the layer +2 names and the record's +14, and the
 # first frame, `rnd` * +3 >> 15 -- rand(), here Godot's.

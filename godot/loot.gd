@@ -477,6 +477,12 @@ func _bytes_back(w: Dictionary) -> int:
 			player.character["grow"] = grow
 		elif a == KFScenes.HP or a == KFScenes.HP + 1:
 			player.hp = KFLevelIn.rd(m, KFScenes.HP, 2)
+		elif a >= KFLevelIn.PROPS and a < KFLevelIn.PROPS + 128 * 0x18 \
+				and (a - KFLevelIn.PROPS) % 0x18 == 2:
+			# a prop's view mask, as level 26's entries 5 and 18 light its flames
+			var pn := get_node_or_null("../Props")
+			if pn != null and pn.has_method("set_mask"):
+				pn.set_mask((a - KFLevelIn.PROPS) / 0x18, int(mem[a]))
 		elif a == KFScenes.MP or a == KFScenes.MP + 1:
 			player.mp = KFLevelIn.rd(m, KFScenes.MP, 2)
 	for k in touched:
@@ -652,6 +658,16 @@ func _act(calls: Array) -> void:
 			"look":                     # a level's look routine at its fraction (4, 6, 26)
 				if KFLightTable.look_call(player._level(), call):
 					KFInfo.note("look: %s" % str(call.slice(2)))
+			"light_reset":              # level 26's hook: the table at once, as the game's
+				if not KFLightTable.source.is_empty():
+					player.coll.look = KFLightTable.reset(player.coll.look)
+			"light_step":
+				if not KFLightTable.source.is_empty():
+					player.coll.look = KFLightTable.step(player.coll.look)
+			"frame_e14":
+				pass                    # sub_80030e14's own work is player.gd's every frame
+			"sound_key_fits":
+				KFAudio.get_audio().play_2d(0x10, 0x64)
 			"light":
 				_light(call)
 			"sound":                    # object_sound(record, tone): levers, the lake

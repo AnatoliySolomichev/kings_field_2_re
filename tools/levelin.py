@@ -793,11 +793,186 @@ def export(out_dir, per_level=6, seed=37):
             rows.append({"level": lv, "read": [[a, v] for a, v in sorted(m.read.items())],
                          "calls": [list(c) for c in m.calls],
                          "wrote": [[a, m.ram[a & MASK]] for a in sorted(m.written)]})
+    # the damage hook's hits, on a generator of their own (hit_cases)
+    hits = []
+    rgh = random.Random(seed + 1)
+    for lv in HIT_LEVELS:
+        try:
+            runs = hit_cases(lv, 24, rgh)
+        except Exception:                                          # noqa: BLE001
+            continue
+        for cpu, slot, dmg, att in runs:
+            m = Mem(bytes(cpu.ram))
+            got = entry18(lv, m, slot, dmg, att)
+            hits.append({"level": lv, "slot": slot, "dmg": dmg, "att": att, "after": got,
+                         "read": [[a, v] for a, v in sorted(m.read.items())],
+                         "calls": [list(c) for c in m.calls],
+                         "wrote": [[a, m.ram[a & MASK]] for a in sorted(m.written)]})
     path = os.path.join(out_dir, "levelincheck.json")
     with open(path, "w") as fh:
-        json.dump({"cases": rows}, fh, separators=(",", ":"))
+        json.dump({"cases": rows, "hits": hits}, fh, separators=(",", ":"))
     looks_export(out_dir)
     return path
+
+
+# --- the levels' damage hook: entry 18 ------------------------------------------
+
+# actor_take_hit hands level_hooks + 0x48 the creature, the damage's word and
+# the hit's eight attacks (0x8004c998: a2, a3 and six on the stack) once the
+# damage is reckoned against its kind, before it takes any HP; three levels
+# have one.
+HIT_ENTRY = 18
+HIT_LEVELS = (0, 12, 26)
+PROPS = 0x80182968                 # level_props, 0x18 bytes each: +2 the view mask
+LIGHT_RESET, LIGHT_STEP, FRAME_E14 = 0x800341E8, 0x80034300, 0x80030E14
+SOUND_KEY_FITS = 0x8005BD34
+HIT_DMG = 0x801FF000               # the damage's word in the cases, above mipsrun's stack
+
+
+def entry18(lv, m, slot, dmg, att):
+    """The level's own damage hook over `m`: [the damage it leaves].
+
+    Level 0: creature 0x20 takes no blow that would not kill it. Level 12:
+    creatures 0x32, 0x33 and 0x34 take a hit with none of the attacks 4 to 7
+    as all their HP, and any other as nothing. Level 26: each of the twelve
+    creatures 0x28..0x33 a hit marks (story flags 0x62 and 0x63, a bit
+    each) takes nothing, and a hit with attack 4 lights the flames of the
+    marked (level_props' +2 2, the others 0) and the level's look 0x140 for
+    each (0x801e86c4), the light table reset and stepped; then, and on a hit
+    on any other creature, all twelve marked puts story flag 0x64 to 1 -- the
+    key's sound the first time -- and key_test_all(0xf1)."""
+    hp = m.rd(A(slot, 0x1A), 2)
+    if lv == 0:
+        if slot == 0x20 and dmg < hp:
+            dmg = 0
+    elif lv == 12:
+        if slot in (0x32, 0x33, 0x34):
+            dmg = hp if not any(att[4:8]) else 0
+    elif lv == 26:
+        i = slot - 0x28
+        if 0 <= i < 12:
+            bit = 1 << i
+            m.wr(F(0x62), m.rd(F(0x62)) | (bit & 0xFF))
+            m.wr(F(0x63), m.rd(F(0x63)) | (bit >> 8))
+            dmg = 0
+            if not att[4]:
+                return dmg
+            bits = m.rd(F(0x62)) | (m.rd(F(0x63)) << 8)
+            n = 0
+            for j in range(12):
+                m.wr(PROPS + 2 + 0x18 * j, 2 if bits & 1 else 0)
+                n += bits & 1
+                bits >>= 1
+            m.look(0x801E8390, 0x801E8BB8, 0x801E8BE8, 0x8008243C, 0x140 * n)
+            m.calls += [("light_reset",), ("light_step",), ("frame_e14",)]
+        if m.rd(F(0x60), 4) & 0xFFFF0000 == 0x0FFF0000:
+            if m.rd(F(0x64)) == 0:
+                m.wr(F(0x64), 1)
+                m.calls.append(("sound_key_fits",))
+            key_test_all(m, 0xF1)
+    return dmg
+
+
+def hit_cases(lv, n, rng, snap="a1"):
+    """`n` hits on level `lv`: [(the machine, slot, damage, attacks)] -- the
+    slots its hook asks for and others, the creature's HP, the damage under it,
+    over it and 0, the attacks at random with many 0, flags 0x60..0x64 with
+    the twelve bits all set now and then, the objects' locks strewn."""
+    import mipsrun
+    base = mipsrun.level_cpu(lv, snap)
+    ram0 = bytes(base.ram)
+    put = useitem._put
+    near = {0: (0x20,), 12: (0x32, 0x33, 0x34), 26: tuple(range(0x28, 0x34))}[lv]
+    out = []
+    for _ in range(n):
+        cpu = mipsrun.CPU(ram0)
+        cpu.hooks.update(base.hooks)
+        slot = rng.choice(near) if rng.random() < 0.8 else rng.randrange(200)
+        hp = rng.choice((0, 1, rng.randrange(1, 400), 1000))
+        put(cpu, A(slot, 0x1A), 2, hp)
+        dmg = rng.choice((0, 1, hp, hp + 1, max(hp - 1, 0), rng.randrange(0, 2000)))
+        att = [rng.choice((0, 0, 0, rng.randrange(1, 100))) for _ in range(8)]
+        for k in range(0x60, 0x65):
+            put(cpu, F(k), 1, rng.choice((0, 0, rng.randrange(0x100))))
+        if rng.random() < 0.4:
+            put(cpu, F(0x62), 1, 0xFF)
+            put(cpu, F(0x63), 1, rng.choice((0x0F, 0x0F, 0x07, 0x0E)))
+        for k in range(COUNT):
+            if rng.random() < 0.05:
+                put(cpu, O(k, 0x38), 1, rng.choice(LOCKS + (0xF1, 0xF2, 0xF3)))
+        out.append((cpu, slot, dmg, att))
+    return out
+
+
+def hit_game_run(cpu, lv, slot, dmg, att):
+    """The overlay's own entry 18 over the machine: ([the calls the model
+    logs], the damage it leaves)."""
+    calls = []
+    hooks = struct.unpack_from("<I", cpu.ram, useitem.LEVEL_HOOKS & MASK)[0]
+    at = struct.unpack_from("<I", cpu.ram, (hooks + 4 * HIT_ENTRY) & MASK)[0]
+    cpu.hooks = dict(cpu.hooks)
+    for look in LOOKS.get(lv, ()):
+        cpu.hooks[look] = lambda c, look=look: calls.append(("look", look) + tuple(c.r[4:8]))
+    cpu.hooks[LIGHT_RESET] = lambda c: calls.append(("light_reset",))
+    cpu.hooks[LIGHT_STEP] = lambda c: calls.append(("light_step",))
+    cpu.hooks[FRAME_E14] = lambda c: calls.append(("frame_e14",))
+    cpu.hooks[SOUND_KEY_FITS] = lambda c: calls.append(("sound_key_fits",))
+    cpu.wr(HIT_DMG, 4, dmg & 0xFFFFFFFF)
+    cpu.call(at, A(slot), HIT_DMG, *[a & 0xFFFF for a in att])
+    got = cpu.rd(HIT_DMG, 4)
+    return calls, got - 0x100000000 if got & 0x80000000 else got
+
+
+def hit_check(out=sys.stdout, n=120, seed=43):
+    """entry18 against the three levels' own, each hit both ways: the calls,
+    the damage and all of RAM but the stack and the damage's word."""
+    rng = random.Random(seed)
+    good = True
+    for lv in HIT_LEVELS:
+        try:
+            runs = hit_cases(lv, n, rng)
+        except Exception as e:                                     # noqa: BLE001
+            print(f"  level {lv}: no machine ({e})", file=out)
+            continue
+        ok = 0
+        seen = {}
+        told = False
+        for cpu, slot, dmg, att in runs:
+            m = Mem(bytes(cpu.ram))
+            want = entry18(lv, m, slot, dmg, att)
+            got_calls, got = hit_game_run(cpu, lv, slot, dmg, att)
+            why = None
+            if m.calls != got_calls:
+                why = f"calls: model {m.calls}, game {got_calls}"
+            elif want != got:
+                why = f"damage: model {want}, game {got}"
+            else:
+                a, b = m.ram, cpu.ram
+                d = HIT_DMG & MASK
+                for lo, hi in ((0, STACK_LO), (STACK_HI, len(a))):
+                    for i in range(lo, hi):
+                        if a[i] != b[i] and not d <= i < d + 4:
+                            why = f"{0x80000000 | i:#x}: model {a[i]:#x}, game {b[i]:#x}"
+                            break
+                    if why:
+                        break
+            if why is None:
+                ok += 1
+                what = ("spared" if want == 0 and dmg else "killed" if want and want != dmg
+                        else "as it was")
+                if m.calls:
+                    what += ", " + "+".join(sorted({c[0] for c in m.calls}))
+                seen[what] = seen.get(what, 0) + 1
+            elif not told:
+                told = True
+                print(f"  level {lv}, slot {slot:#x}: {why}", file=out)
+        for what in sorted(seen):
+            print(f"  {seen[what]:4d}  level {lv}: {what}", file=out)
+        print(f"level {lv}'s own entry 18, the damage hook, against the game's own: {ok} of "
+              f"{len(runs)} hits agree -- the damage, the calls and all of RAM but the stack",
+              file=out)
+        good = good and ok == len(runs)
+    return good
 
 
 # --- the levels' look routine -----------------------------------------------------
@@ -873,9 +1048,12 @@ def main():
         print(export(a[a.index("--export") + 1] if len(a) > a.index("--export") + 1
                      else os.path.join(useitem.ROOT, "out", "godot")))
         return
+    if "--hits" in a:
+        sys.exit(0 if hit_check() else 1)
     if "--check" in a:
         good = check(verbose="-v" in a)
         good = snapshot_check() and good
+        good = hit_check() and good
         sys.exit(0 if good else 1)
     print(__doc__.split("**How it is held")[0])
 

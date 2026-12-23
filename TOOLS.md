@@ -482,7 +482,10 @@ reproduces the model on **360 of 360** of its runs (`hookcheck.json`).
 
 ```
 python3 tools/levelin.py --check     the model against the overlays' own entry 5,
-                                     and the categories against every snapshot
+                                     and the categories against every snapshot;
+                                     and --hits
+python3 tools/levelin.py --hits      levels 0's, 12's and 26's own entry 18, the
+                                     damage hook, 120 of 120 hits each
 python3 tools/levelin.py --export D  levelincheck.json into D, for the self-test;
                                      looks.json and lookcheck.json beside it
 ```

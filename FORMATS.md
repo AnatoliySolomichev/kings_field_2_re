@@ -11647,6 +11647,36 @@ all 200 creatures alike, 15 frames a creature struck, 11 killed
 (`tools/effects.py fire_hit_check`). In the port a fire ball now hurts,
 flinches and kills, practises the caster's fire and gives the experience.
 
+### The levels' damage hook: entry 18
+
+Once the damage is reckoned against the kind, `actor_take_hit` hands it to
+the level's own code (`0x8004c990`: `level_hooks + 0x48`) with the creature,
+the damage's word and the hit's eight attacks -- slash, blow and stab, then
+the five magic types -- in `a2`, `a3` and six words on the stack. Three
+levels have one:
+
+| level | what it does |
+|---|---|
+| 0 | creature `0x20` takes no blow that would not kill it (the damage under its HP is 0) |
+| 12 | creatures `0x32`, `0x33` and `0x34` take a hit with none of the attacks 4 to 7 as all their HP, any other as nothing |
+| 26 | each of the twelve creatures `0x28`..`0x33` a hit marks -- story flags `0x62` and `0x63`, a bit each -- and takes nothing; a hit with attack 4 also lights the flames of the marked ones (`level_props`' `+2`, the view mask, 2; the unmarked 0) and the level's look at `0x140` for each lit (`0x801e86c4`, the look routine of "Withdrawn: the 108-byte records ..."), the light table reset and stepped and `sub_80030e14`. Then, and on a hit on any other creature, all twelve marked sets story flag `0x64` -- `sound_key_fits` the first time -- and runs `key_test_all(0xf1)`. Its entry 5 lights the same flames and look by the flags as the level comes in |
+
+**Checked against the game's own.** `tools/levelin.py --hits` runs each
+level's own entry 18 out of its overlay (`tools/mipsrun.py`, the look
+routine, the light table, `sub_80030e14` and the sound stood in and logged)
+over its creatures' slots and others, the HP, the damage under, at and over
+it, the attacks with many 0, flags `0x60`..`0x64` with the twelve bits all
+set now and then and the objects' locks strewn: **120 of 120** hits on each
+level give the model's damage, calls and all of RAM but the stack (level
+12's asking attacks 0 to 3, or level 26's attack 1, planted, fail). **In the
+port** `KFLevelIn.entry18` is it, over `loot.gd`'s bytes with the creature's
+HP put in (`actors.gd _level_hit`, from `take_hit_flags`, which the three
+hits -- the blow, a spell, an area's strike -- hand their attacks now); the
+flames' masks reach `props.gd` (`set_mask`), the locks `key_test_all` opens
+the objects, the look the light table. The self-test holds it to the model's
+hits (entry 18, 72 of 72). Level 0's was `KFWeapon.guard` before, which no
+longer takes part.
+
 ### Stone and wind cutter
 
 Two more of the attacking spells' effects, each held to the game's own code

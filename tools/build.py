@@ -500,7 +500,7 @@ def main(quick=False, only_check=False, since=None):
         ["entry 4, against", ": model "]))
     steps.append((["tools/levelin.py", "--check"],
         "what a level does as it comes in, against every level's own entry 5 and the snapshots",
-        ["entry 5, against", ": model ", "] differ"]))
+        ["entry 5, against", ": model ", "] differ", "own entry 18"]))
     steps.append((["tools/triggers.py", "--check"],
         "the trigger rectangles, against the game's own opcode 0xe1 and every level's entry 3",
         ["opcode 0xe1 and entry 3, against", ": calls:", "(actor", "(object", "(flag"]))

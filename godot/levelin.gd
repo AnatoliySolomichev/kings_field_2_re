@@ -22,6 +22,7 @@ const OBJECTS := 0x80191A5C
 const OSTRIDE := 0x44
 const COUNT := 0x18C
 const FLAGS := 0x801BA988
+const PROPS := 0x80182968               # level_props, 0x18 bytes each: +2 the view mask
 const INV_A := 0x800C85E8
 const INV_B := 0x800C867E
 const STAT36 := 0x801B2516
@@ -540,6 +541,61 @@ static func _level17(m: Dictionary) -> void:
 			wr(m, O(k, 0x1C), rd(m, O(11, 0x1C), 4), 4)
 	wr(m, F(0x54), 1)
 	wr(m, F(LAST_LEVEL), 0x11)
+
+
+# The level's own damage hook, entry 18 (level_hooks + 0x48), which
+# actor_take_hit hands the creature, the damage's word and the hit's eight
+# attacks once the damage is reckoned against its kind: the damage it
+# leaves. Level 0: creature 0x20 takes no blow that would not kill it.
+# Level 12: creatures 0x32, 0x33 and 0x34 take a hit with none of the
+# attacks 4 to 7 as all their HP, any other as nothing. Level 26: each of
+# the twelve creatures 0x28..0x33 a hit marks (story flags 0x62, 0x63, a bit
+# each) takes nothing, and a hit with attack 4 lights the marked ones'
+# flames (level_props' +2 2, the rest 0) and the level's look 0x140 for each,
+# the light table reset and stepped (["look"], ["light_reset"] ...); then,
+# and on a hit on any other creature, all twelve marked puts story flag 0x64
+# to 1 -- the key's sound the first time -- and key_test_all(0xf1). The HP
+# the hook reads is the creature's +0x1a in `m`.
+# @orig game:0x8004c990 actor_take_hit+0x328  status:verified -- the call of the level's entry 18 (level_hooks + 0x48); levels 0's, 12's and 26's own, out of their overlays, written out here as tools/levelin.py entry18, which the overlays' own code holds (hit_check: 120 of 120 hits each, the damage, the calls and all of RAM but the stack); the self-test this to it; jr $ra on the rest
+static func entry18(lv: int, m: Dictionary, slot: int, dmg: int, att: Array) -> int:
+	var hp := rd(m, A(slot, 0x1A), 2)
+	match lv:
+		0:
+			if slot == 0x20 and dmg < hp:
+				dmg = 0
+		12:
+			if slot == 0x32 or slot == 0x33 or slot == 0x34:
+				var none := true
+				for i in range(4, 8):
+					if i < att.size() and int(att[i]) != 0:
+						none = false
+				dmg = hp if none else 0
+		26:
+			var i := slot - 0x28
+			if i >= 0 and i < 12:
+				var bit := 1 << i
+				wr(m, F(0x62), rd(m, F(0x62)) | (bit & 0xFF))
+				wr(m, F(0x63), rd(m, F(0x63)) | (bit >> 8))
+				dmg = 0
+				if att.size() <= 4 or int(att[4]) == 0:
+					return dmg
+				var bits := rd(m, F(0x62)) | (rd(m, F(0x63)) << 8)
+				var n := 0
+				for j in 12:
+					wr(m, PROPS + 2 + 0x18 * j, 2 if bits & 1 else 0)
+					n += bits & 1
+					bits >>= 1
+				var calls: Array = m["calls"]
+				calls.append(["look", 0x801E8390, 0x801E8BB8, 0x801E8BE8, 0x8008243C, 0x140 * n])
+				calls.append(["light_reset"])
+				calls.append(["light_step"])
+				calls.append(["frame_e14"])
+			if rd(m, F(0x60), 4) & 0xFFFF0000 == 0x0FFF0000:
+				if rd(m, F(0x64)) == 0:
+					wr(m, F(0x64), 1)
+					m["calls"].append(["sound_key_fits"])
+				key_test_all(m, 0xF1)
+	return dmg
 
 
 # The level's entry 6, which give_item calls once a thing is in the pack: on

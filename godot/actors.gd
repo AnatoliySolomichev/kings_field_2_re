@@ -677,7 +677,7 @@ func strike(p: Vector3i, step: Array, view_yaw: int, stat: int,
 		var dmg := KFWeapon.creature_damage(stat, attacks,
 			kinds[int(actors[hit_slot(k)]["kind"])]["defence"], strength)
 		var point := Vector3i(p.x, p.y - KFWeapon.EYE_DROP, p.z)
-		var out := _take_hit(k, dmg, strength, point if push else null)
+		var out := _take_hit(k, dmg, strength, point if push else null, attacks)
 		out["slot"] = k
 		return out
 	return {}
@@ -709,11 +709,32 @@ func hit_slot(k: int) -> int:
 	return k
 
 
+# The level's own damage hook (KFLevelIn.entry18) over the port's bytes
+# (loot.gd's, the creature's HP put in), the eight attacks of the hit: the
+# damage it leaves, its writes back where the port keeps them -- level 26's
+# flags and flames, the locks key_test_all opens -- and its calls acted
+# out; with no loot.gd (the self-test's actors alone) the damage as it was.
+# @port engine -- KFLevelIn.entry18 over loot.gd's bytes, its writes and calls acted out
+func _level_hit(k: int, dmg: int, attacks: Array) -> int:
+	var lt := get_node_or_null("../Loot")
+	if lt == null or not lt.has_method("_bytes") or not (level in [0, 12, 26]):
+		return dmg
+	var w: Dictionary = lt._bytes()
+	var m: Dictionary = w["m"]
+	KFLevelIn.wr(m, KFLevelIn.A(k, 0x1A), int(actors[k].get("hp", 0)), 2)
+	var got := KFLevelIn.entry18(level, m, k, dmg, attacks)
+	lt._bytes_back(w)
+	lt._act(m["calls"])
+	if got != dmg:
+		KFInfo.note("hit: level %d's hook leaves creature %d %d of %d" % [level, k, got, dmg])
+	return got
+
+
 # actor_take_hit (0x8004c668) after the damage, for the player's blow: flags
 # 0x50 through take_hit_flags.
 # @port helper -- the blow's actor_take_hit, flags 0x50
-func _take_hit(k: int, dmg: int, strength: int, point) -> Dictionary:
-	return take_hit_flags(k, dmg, strength, 0x50, point)
+func _take_hit(k: int, dmg: int, strength: int, point, attacks := []) -> Dictionary:
+	return take_hit_flags(k, dmg, strength, 0x50, point, attacks)
 
 
 const UNHIT := [0x6E, 1, 2, 0x1D, 0x16]           # models nothing hurts
@@ -736,7 +757,7 @@ const KILL_COUNT := 0x7A
 # bit 0x200000 and +0x84 0 for one it does not reach; then the push and
 # vertical state 0x10. {damage, exp, strong, practice, special, hp}.
 # @orig game:0x8004c668 actor_take_hit  status:verified -- tools/hit.py, 1260 of 1260 hits of the game's own on the snapshots' creatures, every flag path, a spell with no point among them (its point read from address 0, 0 in every snapshot); the self-test this to it; a part passing it to its leader (hit_slot) and a follower's push handed to its leader transcribed from tools/hit.py, no snapshot having one; F3's test (KFGame.test, the port's) gives the player's hit all of the HP and no way round it
-func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point) -> Dictionary:
+func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point, attacks := []) -> Dictionary:
 	var a: Dictionary = actors[k]
 	if int(a.get("model", 0)) in UNHIT:
 		return {"damage": 0, "exp": 0, "strong": false, "practice": false, "special": 0,
@@ -762,9 +783,7 @@ func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point) -> Dicti
 		dmg = maxi(dmg, int(a["hp"]))
 	if s7 == 0x80 and int(a.get("eflags", 0)) & 0x100000:
 		return out
-	KFWeapon.load_from()
-	if KFWeapon.guard.get(level, -1) == k and dmg < int(a["hp"]):
-		dmg = 0
+	dmg = _level_hit(k, dmg, attacks)
 	if dmg == 0:
 		return out
 	out["damage"] = dmg
@@ -868,7 +887,7 @@ func take_spell(k: int, stat: int, attacks: Array, strength: int, flags: int, po
 	var f := (flags & 0xC0) | (0x10 if hi & 0x20000 else 0x20)
 	var dmg := KFWeapon.creature_damage(stat, attacks,
 		kinds[int(actors[hit_slot(k)]["kind"])]["defence"], strength)
-	var out := take_hit_flags(k, dmg, strength, f, point)
+	var out := take_hit_flags(k, dmg, strength, f, point, attacks)
 	if hi & 0x10000:
 		a["eflags"] = int(a.get("eflags", 0)) | 0x800
 	return out
@@ -916,7 +935,7 @@ func strike_area(p: Array, near: int, radius: int, mode: int, edge: int, stat: i
 			continue
 		var dmg := KFWeapon.creature_damage(stat, attacks,
 			kinds[int(actors[hit_slot(k)]["kind"])]["defence"], s & 0xFFFF)
-		outs.append(take_hit_flags(k, dmg, s & 0xFFFF, flags, pt))
+		outs.append(take_hit_flags(k, dmg, s & 0xFFFF, flags, pt, attacks))
 	return outs
 
 

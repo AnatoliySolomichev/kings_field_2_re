@@ -5816,7 +5816,42 @@ func _level_ins() -> bool:
 			print("  first difference: level %d: %s" % [int(c["level"]), why])
 	print("entry 5: %d of %d runs of the levels' own entry 5 match tools/levelin.py -- the calls and every byte written" % [
 		ok, cases.size()])
-	return ok == cases.size()
+	# the damage hook, entry 18 of levels 0, 12 and 26, the same way, and the
+	# damage it leaves
+	var hok := 0
+	var hits: Array = doc.get("hits", [])
+	for c in hits:
+		var m := {"mem": {}, "calls": []}
+		for p in c["read"]:
+			m["mem"][int(p[0])] = int(p[1])
+		var before: Dictionary = (m["mem"] as Dictionary).duplicate()
+		var att := (c["att"] as Array).map(func(v): return int(v))
+		var got := KFLevelIn.entry18(int(c["level"]), m, int(c["slot"]), int(c["dmg"]), att)
+		var why := ""
+		if got != int(c["after"]):
+			why = "the damage %d, python %d" % [got, int(c["after"])]
+		elif JSON.stringify(_norm(m["calls"])) != JSON.stringify(_norm(c["calls"])):
+			why = "calls %s, python %s" % [str(m["calls"]), str(c["calls"])]
+		else:
+			var want := {}
+			for p in c["wrote"]:
+				want[int(p[0])] = int(p[1])
+			for a in want:
+				if int(m["mem"].get(a, -1)) != int(want[a]):
+					why = "0x%x: %d, python %d" % [a, int(m["mem"].get(a, -1)), int(want[a])]
+					break
+			if why == "":
+				for a in m["mem"]:
+					if not want.has(a) and int(m["mem"][a]) != int(before.get(a, -1)):
+						why = "0x%x written, python did not" % int(a)
+						break
+		if why == "":
+			hok += 1
+		elif hok == 0:
+			print("  first difference: level %d, slot 0x%x: %s" % [int(c["level"]), int(c["slot"]), why])
+	print("entry 18: %d of %d hits of the levels' own damage hook match tools/levelin.py -- the damage, the calls and every byte written" % [
+		hok, hits.size()])
+	return ok == cases.size() and hok == hits.size()
 
 
 # The title's menu: godot/opening.gd's layer_c and confirm_plan against

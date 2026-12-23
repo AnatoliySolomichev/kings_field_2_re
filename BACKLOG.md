@@ -1463,6 +1463,17 @@ each one is also in its function's marker, as `partial` and what differs:
   160 x 24 from v 120, at (80, 160) under its second, both at colour 0x60, on
   the 320 x 240 display (BOOT.md). Transcribed: no snapshot has the card,
   which stands only while OPEN.EXE loads GAME.EXE.
+* **The levels' damage hook (entry 18) -- in, 2026-12-23.** `actor_take_hit`
+  hands the level's own code the creature, the damage and the hit's eight
+  attacks; level 0's spares creature 0x20 a blow that would not kill it
+  (the port had that one as `KFWeapon.guard`), level 12's kills creatures
+  0x32..0x34 outright with a hit that has none of the attacks 4..7 and
+  spares them any other, level 26's marks its twelve creatures 0x28..0x33,
+  lights their flames with attack 4 and opens what key 0xf1 opens once all
+  twelve are marked (FORMATS.md, "The levels' damage hook: entry 18"; 120
+  of 120 hits each against the overlays' own). The flames are level 26's
+  props: their view mask, which its entry 5 writes too, reaches `props.gd`
+  now -- before, every flame showed whatever the flags said.
 * **A hit with no point on a kind with behaviour 0x16 -- as the game, 2026-12-23.**
   Bortecth hands `actor_attack_player` no point (a scale with bit 0x8000),
   which skips the back arc's test itself (`if point == 0`), and
