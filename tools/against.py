@@ -749,6 +749,102 @@ def make_player_near(rng, cpu):
     return [ARGS, yaw & 0xFFFFFFFF, r, cone]
 
 
+# object_interact's walk, the arms with frames of their own stood in for
+INTERACT_STAND = {
+    0x80041EEC: ("announce", 1),
+    0x8005DB30: ("object_give", 1),
+    0x800441D4: ("load_entry", 2),
+    0x8005D948: ("flash", lambda c: [c.r[4], c.r[5], c.r[6], c.r[7], c.rd(c.r[29] + 0x10, 4),
+                                     c.rd(c.r[29] + 0x14, 4), c.rd(c.r[29] + 0x18, 4)]),
+    0x8002AA54: ("cure", 1),
+    0x8002B6F0: ("clear", 0),                  # clear_movement_state
+    0x80019AB4: ("res_wait", 0),
+    0x8001BEA8: ("map_mark_seen", 0),
+    0x80018FBC: ("block_zero", 3),
+    0x8005EFD4: ("level_state_write", 1),
+    0x80030568: ("render_frame_bare", 0),
+    0x8002008C: ("menu_save", 0),
+    0x8005C308: ("script_interpreter", 1),
+}
+INTERACT_SPOT = 0x8004D644                     # actor_spot_taken: no one to talk to
+# the classes object_interact has an arm for, which the cases put the player before
+INTERACT_CLASSES = (0, 1, 2, 3, 4, 5, 6, 7, 8, 0x0D, 0x0E, 0x12, 0x14, 0x16, 0x17, 0x1B, 0x40,
+                    0x51, 0x52, 0x53, 0x57, 0xA5, 0xFF)
+INTERACT_LOCKS = (0xFF, 0xFF, 0xFF, 0xFF, 0xFE, 0xFE, 0xF1, 0xF0, 0x96, 0x98, 0x9A, 0xF2, 0xFD,
+                  0x88, 0x00)
+
+
+def make_interact(rng, cpu):
+    """object_interact over a level's table as its loader leaves it: the
+    player put before one of its objects of a class object_interact answers
+    -- a door, a lift, a lid, a chest, a seal, a thing, a page, the save
+    point, a fountain, a trap, a lever, a banner -- or now and then any, near
+    it, at the edge of its reach or past it, facing it or not quite; its
+    state, lock, +0x3d and +0x3e strewn, the fountains' yaw, and
+    level_change_busy now and then. No one to talk to (actor_spot_taken
+    answers -1); the level's entry 0 stood in for, as the arms' calls."""
+    import barrels
+    import movement
+    objs = []
+    for k in range(396):
+        rec = mipsrun.OBJECT_TABLE + mipsrun.OBJECT_STRIDE * k
+        t = cpu.rd(rec + 6, 2)
+        if t != 0xFF:
+            objs.append((k, t, cpu.rd(mipsrun.OBJECT_TYPES + 24 * t, 1)))
+    answering = [o for o in objs if o[2] in INTERACT_CLASSES and o[2] != 0xFF
+                 or o[1] in (0xF8, 0xF9)]
+    if not objs:                                # a level that places nothing: the walk ends at once
+        for i, v in enumerate((rng.randrange(80 << 11), -rng.randrange(0x4000), rng.randrange(80 << 11))):
+            put(cpu, ARGS + 4 * i, 4, v)
+        put(cpu, ARGS + 0x12, 2, rng.randrange(0x1000))
+        cpu.hooks[INTERACT_SPOT] = lambda c: 0xFFFFFFFF
+        cpu.hooks[barrels.overlay_entry(cpu)] = lambda c: c.calls.append(["entry0"])
+        return [ARGS, ARGS + 0x10]
+    by_class = {}
+    for o in answering:
+        by_class.setdefault(0xF8 if o[1] in (0xF8, 0xF9) else o[2], []).append(o)
+    if by_class and rng.randrange(8):           # a class at random, then one of its objects
+        k, t, cls = rng.choice(by_class[rng.choice(sorted(by_class))])
+    else:
+        k, t, cls = rng.choice(objs)
+    rec = mipsrun.OBJECT_TABLE + mipsrun.OBJECT_STRIDE * k
+    ox, oy, oz = (mipsrun.s32(cpu.rd(rec + 0x14 + 4 * i, 4)) for i in range(3))
+    reach = cpu.rd(mipsrun.OBJECT_TYPES + 24 * t + 6, 2) + barrels.ADD
+    # where find_object asks from: the player's point, but for a door (classes
+    # 1, 0 and 0x1b) that point moved along the door's own yaw
+    yaw = mipsrun.s32(cpu.rd(rec + 0x26, 2) << 16) >> 16
+    a = rng.randrange(0x1000)
+    if cls in (6, 8, 0x0D, 0x14) and rng.randrange(4):     # before it, as a lid or a page asks
+        a = (yaw + 0x800 + rng.randrange(-0x100, 0x101)) & 0xFFF
+    d = rng.choice((rng.randrange(reach // 2 + 1), rng.randrange(reach // 2 + 1),
+                    rng.randrange(reach + 1), rng.randrange(reach + 0x400)))
+    qx = ox - ((movement.game_sin(a) * d) >> 12)
+    qz = oz - ((movement.game_cos(a) * d) >> 12)
+    off = {0x1B: 0x700, 0: -0x700, 1: -0x400}.get(cls, 0)
+    px = qx - ((movement.game_cos(yaw) * off) >> 12)
+    pz = qz - ((movement.game_sin(yaw) * off) >> 12)
+    py = oy - barrels.USE_UP + rng.choice((0, 0, 0, -0x200, rng.randrange(-0x800, 0x800)))
+    face = movement.vec_angle(mipsrun.s32(ox - qx), mipsrun.s32(oz - qz))
+    facing = (face + rng.choice((0, 0, rng.randrange(-0x1C0, 0x1C1), rng.randrange(-0x280, 0x281),
+                                 rng.randrange(-0x800, 0x800)))) & 0xFFFF
+    put(cpu, rec + 8, 2, rng.choice((0, 0, 0, 0, 0, 1, 2, cpu.rd(rec + 8, 2))))
+    put(cpu, rec + 0x38, 1, rng.choice(INTERACT_LOCKS + (cpu.rd(rec + 0x38, 1),) * 4))
+    put(cpu, rec + 0x3D, 1, rng.choice((0, 0xFF, 0xFF, cpu.rd(rec + 0x3D, 1))))
+    put(cpu, rec + 0x3E, 1, rng.choice((0, 1, 1, cpu.rd(rec + 0x3E, 1))))
+    if cls in (0x12, 0x16):                     # its yaw about the way that faces the player
+        put(cpu, rec + 0x26, 2, (facing + 0x400 + rng.choice((0, rng.randrange(-0x500, 0x501),
+                                                              rng.randrange(0x1000)))) & 0xFFFF)
+    put(cpu, 0x8018FAD4, 2, rng.choice((0, 0, 0, 1, 2)))      # level_change_busy
+    for i, v in enumerate((px, py, pz)):
+        put(cpu, ARGS + 4 * i, 4, v)
+    put(cpu, ARGS + 0x10, 2, rng.randrange(0x1000))           # the angles: the pitch, the facing
+    put(cpu, ARGS + 0x12, 2, facing)
+    cpu.extra = {"slot": k, "class": cls}
+    cpu.hooks[INTERACT_SPOT] = lambda c: 0xFFFFFFFF
+    cpu.hooks[barrels.overlay_entry(cpu)] = lambda c: c.calls.append(["entry0"])
+    return [ARGS, ARGS + 0x10]
+
+
 def make_hide(rng, cpu):
     """Opcode 9 over level 0's records of class 9 and 0x15, the slot its
     +0x3a names at random: its own, any of the 396, one of the 46 a level
@@ -2077,6 +2173,8 @@ SPECS = {s.name: s for s in (
          ram=lambda: level_ram(0), per=300, ret=True),
     Spec("sub_8002b80c", 0x8002B80C, "static", "effects.gd player_near", make_player_near,
          ret=True),
+    Spec("object_interact", 0x8005E2D0, "static", "interact.gd check_walk", make_interact,
+         stand_ins=INTERACT_STAND, ram=lambda: [level_ram(lv) for lv in range(28)], per=30),
     Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,
          {EFFECT_SPAWN: ("effect_spawn", _spawn_args), OBJECT_SOUND: ("object_sound", 2)},
          arm=True, ram=lambda: level_ram(0), context=_record, per=300),

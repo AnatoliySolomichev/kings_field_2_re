@@ -1164,9 +1164,13 @@ each one is also in its function's marker, as `partial` and what differs:
   went on after a page or a gift. Now `loot.gd _interact` asks
   `doors.gd use_slot` and `_held_use` in slot order. Level 0's four traps
   that start no other way spring to USE (`worldcheck.gd _trap_use`, 4 of 4,
-  a reading's check). Open: the walk against the game's own
-  `object_interact` -- no recording has USE before a trap, a lever, a seal
-  or the broken sword; PLAYTEST.md asks for a look.
+  a reading's check). Held to the game's own since (the same day):
+  `godot/interact.gd` is the walk over the bytes, `tools/against.py
+  object_interact` 840 of 840 over all 28 levels, the arms with frames
+  stood in for; gold taken ends the walk now, as in the game. What is left
+  is the port's: the frames of a gift, a page, the save screen or a
+  fountain, which the game runs inside its one call, are suspensions of the
+  walk here. PLAYTEST.md A92 still asks for a look.
 * **`player_recalc_stats` reads everything it reads now** -- the story byte
   `0x801ba9e9` is story flag `0x61`, held against the level block's byte 0;
   `player.gd` passed 0 and byte 1 until 2026-12-11 (FORMATS.md, "equip_weapon").

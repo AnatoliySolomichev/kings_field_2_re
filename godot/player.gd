@@ -4011,9 +4011,9 @@ static func menu_answered(answer: int, b0: int, b3: int, b4: int) -> Array:
 
 # sub_800305d8 in the port's frame: the bits newly pressed since the last
 # tick as this frame's word (none as last frame's), use_and_menu's calls made
-# on the port's nodes -- object_interact is doors.gd's and loot.gd's, in the
-# tree's order, and the menu menu.gd's (pause, which runs pause_calls and,
-# once the menu answers, menu_answered).
+# on the port's nodes -- object_interact is loot.gd's (its walk KFInteract's,
+# the doors among the rest), and the menu menu.gd's (pause, which runs
+# pause_calls and, once the menu answers, menu_answered).
 # @port engine -- use_and_menu's calls acted out on the port's nodes
 func _use_and_menu() -> void:
 	var w := edge_latch
@@ -4024,10 +4024,9 @@ func _use_and_menu() -> void:
 			int(KFPad.binding[KFPad.MENU_SLOT]), int(wstate["clock"])):
 		match str(c[0]):
 			"object_interact":
-				for path in ["../Doors", "../Loot"]:
-					var n := get_node_or_null(path)
-					if n != null and n.has_method("use"):
-						n.use()
+				var n := get_node_or_null("../Loot")
+				if n != null and n.has_method("use"):
+					n.use()
 			"pause":
 				var m := get_node_or_null("../UI/Menu")
 				if m != null and m.has_method("pause"):

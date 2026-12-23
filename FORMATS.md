@@ -3935,11 +3935,18 @@ The port had this as two walks -- `doors.gd`'s, then `loot.gd`'s -- and
 the traps', the banners' and the seals' arms never ran (the first two
 written in on 2026-12-22 under `match` cases its rows never have), and the
 levers were asked before the walk and not at all when it went on after a
-page or a gift. `loot.gd _interact` is the one walk now: `doors.gd use_slot`
-for a door in its turn, `_held_use` for a trap, a lever, class `0x57` and
-the banners, `_lock` for a seal. `godot/worldcheck.gd _trap_use` has level
-0's four traps spring to USE, 4 of 4 -- the listing's reading run, not a
-recording.
+page or a gift. The walk is `godot/interact.gd` (`KFInteract.next_arm`) now,
+over the object table's bytes, every class's arm in it, and `loot.gd
+_interact` acts out what has frames of its own between its calls -- the
+doors' walk in `doors.gd` is gone. `tools/against.py object_interact` holds
+it to the game's own over all 28 levels' tables as the loader leaves them,
+the player put before an object of every class it answers, state, lock,
+`+0x3d` and `+0x3e` strewn, the arms with frames stood in for: 840 of 840,
+every call in order and every byte written (a bug put back once: 792 of
+840). One thing it showed besides: gold taken ends the walk as any thing
+taken does (its type `0xff`, `.L13`), where `loot.gd` went on to the next
+object. `godot/worldcheck.gd _trap_use` has level 0's four traps spring to
+USE in the running world, 4 of 4.
 
 ### What a dying creature leaves
 

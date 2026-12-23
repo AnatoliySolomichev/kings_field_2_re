@@ -1752,6 +1752,13 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 	if name == "object_interpreter 0x11":
 		return _against_bytes_arm(c, inp, outmem, func(m: Dictionary) -> void:
 			KFPedestals.arm(m, coll, int(a[0])))
+	if name == "object_interact":
+		var pp := int(a[0])
+		var pt := [_value(inp, pp, 4, true, 0), _value(inp, pp + 4, 4, true, 0) + KFBarrels.USE_UP,
+			_value(inp, pp + 8, 4, true, 0)]
+		var facing := _value(inp, int(a[1]) + 2, 2, true, 0)
+		return _against_bytes_arm(c, inp, outmem, func(m: Dictionary) -> void:
+			KFInteract.check_walk(m, pt, facing, coll))
 	if CARD_BUILDERS.has(name):
 		if KFMenu.data.is_empty() and not KFMenu.load_data():
 			return null
