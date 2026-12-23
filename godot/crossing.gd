@@ -126,7 +126,7 @@ func _process(dt: float) -> void:
 # The arm over the level's crossings, in slot order: the first the player
 # stands in whose block is not the one in hand -- {trigger, block} -- or {}.
 # @orig game:0x8004a7f8 object_interpreter+0x37e8  status:verified -- opcode 0xe0's arm, through object_trigger_args; tools/crossing.py fires on the two frames bp16 crossed on and nowhere else
-# @orig game:0x80017c78 object_trigger  status:partial -- a change starts when nothing is under way and the block is not the one in hand; the map's marks and the level_state of the level left are loot.gd _exit_tree's and KFLevelState's, the story flags 0 (highest level block) and 0x86 + block are written in _cross, and bytes 3 and 4 (the sound bank and the music) go to audio.level_bank in _ready; not byte 2 (RTIM.T textures), so level 12's slots 143 and 144, which change the textures alone, reload level 12
+# @orig game:0x80017c78 object_trigger  status:partial -- a change starts when nothing is under way and the block is not the one in hand; the map's marks and the level_state of the level left are loot.gd _exit_tree's and KFLevelState's, the story flags 0 (highest level block) and 0x86 + block are written in _cross, and bytes 3 and 4 (the sound bank and the music) go to audio.level_bank in _ready, or at once when the level stays; not byte 2 (RTIM.T textures): level 12's slots 143 and 144, which change the textures alone, keep the world and swap nothing
 static func fire(ts: Array, p: Vector3i, current: Array) -> Dictionary:
 	for t in ts:
 		if not KFObjects.player_in_rect(p.x, p.z, int(t["cx"]), int(t["cz"]),
@@ -151,9 +151,22 @@ static func shifted(p: Vector3i, shift) -> Vector3i:
 		p.z + (int(shift[1]) << 11))
 
 
-# @port engine -- the other level's world loaded, the player carried over and shifted
+# A block whose first two bytes are the ones in hand -- level 12's slots 143
+# and 144, (ff, ff, 40, ff, ff) and (ff, ff, 41, ff, ff) -- changes no level:
+# object_trigger keeps current_level_block and current_level for their 0xff
+# and level_load loads only what the other bytes name, the textures here, the
+# level, its objects and its creatures left as they stand. So the world stays
+# and the block is recorded (the textures are not swapped: the port builds a
+# level with one set), where this loaded level 12 again.
+# @port engine -- the other level's world loaded, the player carried over and shifted; the world kept for a block of the same level
 func _cross(hit: Dictionary) -> void:
 	var want: Array = hit["block"]
+	if int(want[0]) == int(KFGame.block[0]) and int(want[1]) == int(KFGame.block[1]):
+		KFInfo.note("crossing: level %d's slot %d, block %s: the same level, kept (RTIM.T %d not loaded)" % [
+			player._level(), int(hit["trigger"]["slot"]), str(want), int(want[2])])
+		KFGame.block = want
+		KFAudio.get_audio().level_bank(want)
+		return
 	var lv := int(want[1])
 	var scene := "res://world%02d.tscn" % lv
 	if not ResourceLoader.exists(scene):

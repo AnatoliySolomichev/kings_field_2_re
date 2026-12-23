@@ -160,7 +160,8 @@ level block's five bytes load"): 0 the `FDAT.T` triple, 1 the `RTMD.T` entry,
 2 `RTIM.T`, 3 the sound bank, 4 the music. The port takes byte 1 for the
 level and loads none of 2..4, and of the game's 33 blocks only level 12's
 slots 143 and 144 tell the two apart: they change the textures alone, to
-`RTIM.T` 40 and 41, where the port reloads level 12 (PLAYTEST.md). The pads,
+`RTIM.T` 40 and 41; the port keeps level 12 as it stands there, as the game
+does, but swaps no textures (PLAYTEST.md). The pads,
 opcode 0xeb, which call `level_load` themselves, are in (FORMATS.md, "The
 pads that carry the player").
 
@@ -1387,8 +1388,13 @@ each one is also in its function's marker, as `partial` and what differs:
   the whole and strewn records among them). `levelin.gd`'s calls run it as
   the level comes in, and the charm's scene sixteen times (FORMATS.md,
   "Withdrawn: the 108-byte records are the lighting table, not keyframes").
-* **A crossing that changes only the textures reloads the level** in the
-  port: level 12's slots 143 and 144 (§1).
+* **A crossing that changes only the textures keeps the world -- 2026-12-24;
+  the textures are not swapped.** Level 12's slots 143 and 144 (§1):
+  `crossing.gd _cross` records the block and keeps the world when its first
+  two bytes are the ones in hand, where it loaded level 12 again (checked
+  headless on level 12's world: slot 143 fired, the same world after, the
+  block's byte 2 40). The port builds a level with one set of textures, so
+  RTIM.T 40 and 41 are not shown.
 * **`actor_start_anim`'s +2 -- settled, 2026-12-23: nothing turns it on.**
   It adds 2 to the animation while `0x80199150` is set for the actor at
   `0x80199148`, and so does `set_anim` (`0x8004c184`). No instruction of the

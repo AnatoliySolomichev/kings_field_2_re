@@ -8014,10 +8014,12 @@ reads the entry `k << 1` for its `k` (`0x80015ee8`), so n + 1 is a pair of
 entries, 2n + 2 and 2n + 3 ("The sounds", below); read as an entry, n + 1
 would name a bank's samples for every even n.
 
-**In the port** (`godot/crossing.gd`) byte 1 is the level and any change
-loads that level's world. The other 31 blocks come out the same; level 12's
-two reload level 12 where the game swaps its textures, and nothing of bytes
-2..4 is loaded (BACKLOG.md §1).
+**In the port** (`godot/crossing.gd`) byte 1 is the level and a change of
+byte 0 or 1 loads that level's world. The other 31 blocks come out the
+same. Level 12's two keep the world as it stands, as the game does, and
+record the block; the textures are not swapped (the port builds a level with
+one set), and of bytes 3 and 4 only what `audio.gd level_bank` takes is
+loaded (BACKLOG.md §1). Until 2026-12-24 they loaded level 12 again.
 
 ### The sounds: `VAB.T`'s banks and sequences
 
