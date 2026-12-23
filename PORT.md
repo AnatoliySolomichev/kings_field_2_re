@@ -45,7 +45,7 @@ and `@port` says which kind of the port's own code a function is:
 
 1614 functions in 75 files: **798 reproduce
 code of the game** and 816 are the port's own
-(204 check, 47 data, 179 engine, 386 helper). 897 markers, 1695 addresses cited in
+(204 check, 47 data, 179 engine, 386 helper). 897 markers, 1694 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -586,7 +586,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`scene_movie`](godot/crossing.gd#L261) | — port's own, *engine*: the scene's movie, then its fade back | |
 | [`movie_path`](godot/crossing.gd#L273) | `game:0x80060fd4` str_play+0x2b4 | transcribed |
 | [`_movie`](godot/crossing.gd#L288) | — port's own, *engine*: the scene's movie over the held world, then what follows | |
-| [`_movie_tick`](godot/crossing.gd#L315) | — port's own, *engine*: the movie to its end, or skipped: the skip is the port's own, GAME.EXE's str_play reads no button (BACKLOG.md §12) | |
+| [`_movie_tick`](godot/crossing.gd#L315) | — port's own, *engine*: the movie to its end, as GAME.EXE's str_play plays it, reading no button (BACKLOG.md §12); skipped only with F4 on (KFGame.enhanced, IMPROVEMENTS.md 2) | |
 | [`_movie_done`](godot/crossing.gd#L324) | — port's own, *engine*: the movie gone, and what was to follow it | |
 | [`_fade`](godot/crossing.gd#L345) | — port's own, *engine*: warp_to's fades started: the frames to show and what follows | |
 | [`_fading`](godot/crossing.gd#L355) | — port's own, *engine*: a fade's frames at 15 a second, and what follows them | |
@@ -599,9 +599,9 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`_ready`](godot/cutscene.gd#L53) | `game:0x80014e4c` game_main+0x278 | transcribed |
 |  | `game:0x8003c9dc` load_data_screen | transcribed |
 |  | `game:0x80060d20` str_play | transcribed |
-| [`_process`](godot/cutscene.gd#L113) | — port's own, *engine*: the card's 90 frames, then the movie to its end; the skip is | |
-| [`_draw_card`](godot/cutscene.gd#L146) | `game:0x8003cacc` load_data_screen+0xf0 | transcribed |
-| [`_finish`](godot/cutscene.gd#L159) | — port's own, *engine*: gives the player back its _process and goes | |
+| [`_process`](godot/cutscene.gd#L114) | — port's own, *engine*: the card's 90 frames, then the movie to its end. GAME.EXE's | |
+| [`_draw_card`](godot/cutscene.gd#L147) | `game:0x8003cacc` load_data_screen+0xf0 | transcribed |
+| [`_finish`](godot/cutscene.gd#L160) | — port's own, *engine*: gives the player back its _process and goes | |
 
 ### [`godot/damage.gd`](godot/damage.gd)
 
@@ -2745,7 +2745,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003c1b8` draw_terrain+0x1e8 | [`godot/doors.gd:811`](godot/doors.gd#L811) | `func _draw_lift` | transcribed |
 | `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:146`](godot/compass.gd#L146) | `func _draw` | transcribed |
 | `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:51`](godot/cutscene.gd#L51) | `func _ready` | transcribed |
-| `game:0x8003cacc` load_data_screen+0xf0 | [`godot/cutscene.gd:145`](godot/cutscene.gd#L145) | `func _draw_card` | transcribed |
+| `game:0x8003cacc` load_data_screen+0xf0 | [`godot/cutscene.gd:146`](godot/cutscene.gd#L146) | `func _draw_card` | transcribed |
 | `game:0x8003d280` overlay_plane_18 | [`godot/game.gd:242`](godot/game.gd#L242) | `func plane_quads` | verified |
 | `game:0x8003d38c` overlay_plane_19 | [`godot/game.gd:243`](godot/game.gd#L243) | `func plane_quads` | verified |
 | `game:0x8003d41c` overlay_plane_17 | [`godot/game.gd:244`](godot/game.gd#L244) | `func plane_quads` | verified |

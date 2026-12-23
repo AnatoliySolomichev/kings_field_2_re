@@ -281,9 +281,9 @@ static func movie_path(n: int) -> String:
 # movie_path names -- the record's first byte, the scene's own number for
 # 3..15 and a dream for the inns' -- over the world, which stands; then
 # `then`: "exit" game_main's test of the word (KFGame.leave), "back" the
-# fades back the warp left, "fadeback" the player's state 8's. START or a
-# face button ends it, as the opening's does -- the port's; what str_play's
-# own loop reads is not read.
+# fades back the warp left, "fadeback" the player's state 8's. It plays to
+# its end, as str_play's own loop reads no button; with F4 on, START or a
+# face button ends it, as the opening's does (IMPROVEMENTS.md 2).
 # @port engine -- the scene's movie over the held world, then what follows
 func _movie(n: int, then: String) -> void:
 	var path := movie_path(n)
@@ -311,11 +311,11 @@ func _movie(n: int, then: String) -> void:
 	movie.play()
 
 
-# @port engine -- the movie to its end, or skipped: the skip is the port's own, GAME.EXE's str_play reads no button (BACKLOG.md §12)
+# @port engine -- the movie to its end, as GAME.EXE's str_play plays it, reading no button (BACKLOG.md §12); skipped only with F4 on (KFGame.enhanced, IMPROVEMENTS.md 2)
 func _movie_tick() -> void:
 	KFPad.poll()
-	var skip := KFPad.hit_mask(KFPad.START | KFPad.TRIANGLE | KFPad.SQUARE
-		| KFPad.CIRCLE | KFPad.CROSS) or Input.is_key_pressed(KEY_ESCAPE)
+	var skip := KFGame.enhanced and (KFPad.hit_mask(KFPad.START | KFPad.TRIANGLE
+		| KFPad.SQUARE | KFPad.CIRCLE | KFPad.CROSS) or Input.is_key_pressed(KEY_ESCAPE))
 	if skip or not movie.is_playing():
 		_movie_done()
 

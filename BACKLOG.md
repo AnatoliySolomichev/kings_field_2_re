@@ -1186,15 +1186,16 @@ each one is also in its function's marker, as `partial` and what differs:
   held to `OPEN.EXE`'s own (`tools/title.py ab_check`). Godot clamps a
   colour above `0x80` (the logos' peak at `0x90`), where the GPU would
   brighten past the picture; the port's 2D has no HDR.
-* **The movie's skip is the port's own.** GAME.EXE's `str_play` has no pad
-  test: of the 124 routines it reaches only `clear_movement_state` touches
-  `buttons`, to mask it, none calls `PadRead`, and the MDEC callback it hands
-  on (`0x80061550`, which the walk misses: TOOLS.md, "Disassembly") does
-  `LoadImage` alone -- so a movie in the game plays to its end.
-  `godot/cutscene.gd` and `crossing.gd` keep `OPEN.EXE`'s rule; and
-  `play_movie` (`open:0x80013960`) tests START and the face buttons *held*,
-  which `opening.gd` now does through `KFPad.now`; `cutscene.gd` still waits
-  for a new press. A look in the emulator settles it (PLAYTEST.md).
+* **The movie's skip is behind F4 -- 2026-12-23.** GAME.EXE's `str_play`
+  has no pad test: of the 124 routines it reaches only `clear_movement_state`
+  touches `buttons`, to mask it, none calls `PadRead`, and the MDEC callback
+  it hands on (`0x80061550`, which the walk misses: TOOLS.md, "Disassembly")
+  does `LoadImage` alone -- so a movie in the game plays to its end, and so
+  it does in the port now. `godot/cutscene.gd` and `crossing.gd` let
+  `OPEN.EXE`'s rule skip one -- START or a face button, and Escape -- only
+  with F4 on (IMPROVEMENTS.md 2). `play_movie` (`open:0x80013960`) tests
+  START and the face buttons *held*, which `opening.gd` does through
+  `KFPad.now`. A look in the emulator settles it (PLAYTEST.md B15).
 * **The three planes, the falls and their tints are in.**
   `plane_depth_check` runs where the game runs it (`player.gd _plane_depth`,
   420 of 420 against the game's own) on the planes the port's last query

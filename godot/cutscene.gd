@@ -49,7 +49,7 @@ const CARD_COLOUR := 0x58          # the colour load_data_screen hands sub_8003c
 
 # @orig game:0x80014e4c game_main+0x278  status:transcribed -- the guard bne $s1, 1, so on a new game only: cutscene_number 3, cutscene_record, then 0x80061bc4 -> str_play
 # @orig game:0x8003c9dc load_data_screen  status:transcribed -- LOAD.MSG read and drawn as its two quads (_draw_card); the read itself is Godot's, and how long the card stands -- in the game as long as the CD takes -- the port's CARD_FRAMES
-# @orig game:0x80060d20 str_play  status:transcribed -- whole: which movie (build_str_name is a label inside it), streamed by Godot's VideoStreamPlayer; the skip is the port's own, none of the 124 routines str_play reaches reads a button
+# @orig game:0x80060d20 str_play  status:transcribed -- which movie (build_str_name is a label inside it), streamed to its end by Godot's VideoStreamPlayer, no button read; the skip only with F4 (IMPROVEMENTS.md 2)
 func _ready() -> void:
 	# game_main's $s1: read_overlay_arg2 answered -1 -- NEW, or CONTINUE
 	# backed out of -- so the scene plays once, in the first world after it
@@ -80,7 +80,7 @@ func _ready() -> void:
 	video.anchor_bottom = 1.0
 	add_child(video)
 	var hint := Label.new()
-	hint.text = "  \\STR\\S03.S — START or a face button skips it"
+	hint.text = "  \\STR\\S03.S — it plays out, as the game's do; with F4 on, START or a face button skips it"
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_top = -22
@@ -106,10 +106,11 @@ func _ready() -> void:
 		p.set_process(false)
 
 
-# @port engine -- the card's 90 frames, then the movie to its end; the skip is
-# OPEN.EXE's play_movie rule (open:0x800136d8). GAME.EXE's str_play has none:
-# of the 124 routines it reaches only clear_movement_state touches `buttons`,
-# to mask it, and none calls PadRead, so the game's movies play out
+# @port engine -- the card's 90 frames, then the movie to its end. GAME.EXE's
+# str_play reads no button -- of the 124 routines it reaches only
+# clear_movement_state touches `buttons`, to mask it, and none calls PadRead --
+# so the game's movies play out; with F4 on (KFGame.enhanced, IMPROVEMENTS.md
+# 2) START, a face button or Escape skips it, OPEN.EXE's play_movie rule
 func _process(_dt: float) -> void:
 	KFPad.poll()
 	if card_frames > 0:
@@ -128,10 +129,10 @@ func _process(_dt: float) -> void:
 		return
 	if not started:
 		return
-	# play_movie's own rules: START ends it, and so does any of the four face
-	# buttons. Escape is this port's, for a keyboard with no pad.
-	var skip := KFPad.hit_mask(KFPad.START | KFPad.TRIANGLE | KFPad.SQUARE
-		| KFPad.CIRCLE | KFPad.CROSS) or Input.is_key_pressed(KEY_ESCAPE)
+	# the port's improvement 2, behind F4: OPEN.EXE's play_movie rule -- START
+	# or any of the four face buttons -- and Escape for a keyboard with no pad
+	var skip := KFGame.enhanced and (KFPad.hit_mask(KFPad.START | KFPad.TRIANGLE
+		| KFPad.SQUARE | KFPad.CIRCLE | KFPad.CROSS) or Input.is_key_pressed(KEY_ESCAPE))
 	if skip or not video.is_playing():
 		_finish()
 
