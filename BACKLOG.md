@@ -1300,7 +1300,8 @@ each one is also in its function's marker, as `partial` and what differs:
   back on the next frame -- level 0's entry 5 hides objects 214, 111, 62,
   195 and 172 at a new game (`+0` 0), and the table showed them 2 again --
   and an object with a node of its own (FREED) is seen again when the code
-  puts its `+0` back.
+  puts its `+0` back. Seen headless with the view built: beside objects 214
+  and 111 `walk.gd` leaves them undrawn now, where it drew them before.
 * **The port makes its table as the game does -- the grid not yet.** As a
   level comes in, `loot.gd` has `godot/objplace.gd level_in` clear the table
   as `level_load` does (`KFObjTable.cleared`) and run the game's loader over

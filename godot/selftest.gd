@@ -394,6 +394,17 @@ func _light() -> bool:
 			ok += 1
 		elif first == "":
 			first = "case %d: godot %s, python %s" % [ok + 1, str(got), str(want)]
+	# an object's: object_light past its cell
+	var ook := 0
+	var objs: Array = d.get("objects", [])
+	for c in objs:
+		var got: Array = KFLight.object_light(coll.look, coll, int(c["cls"]), int(c["flags3"]),
+			int(c["tint"]), int(c["fade"]), _ints(c["angles"]))
+		var want := [str(c["how"]), [_ints(c["light"]), _ints(c["colour"]), _ints(c["bk"]), _ints(c["fog"])]]
+		if str(got) == str(want):
+			ook += 1
+		elif first == "":
+			first = "object case %d: godot %s, python %s" % [ook + 1, str(got), str(want)]
 	var rates: Array = _ints(d.get("rates", []))
 	var rok := 0
 	for fl in rates.size():
@@ -401,10 +412,10 @@ func _light() -> bool:
 			rok += 1
 		elif first == "":
 			first = "flags 0x%x: godot rate %d, python %d" % [fl, KFLight.semi_rate(fl), int(rates[fl])]
-	print("the light: %d of %d as tools/lighting.py model_light makes them (whose the game's own draw_model_plain holds) -- the light and colour matrices, the background, the fog; %d of %d draw flags to the walker's rate" % [ok, d["cases"].size(), rok, rates.size()])
+	print("the light: %d of %d as tools/lighting.py model_light makes them (whose the game's own draw_model_plain holds) -- the light and colour matrices, the background, the fog; %d of %d objects as its object_light (whose the game's own object loop holds); %d of %d draw flags to the walker's rate" % [ok, d["cases"].size(), ook, objs.size(), rok, rates.size()])
 	if first != "":
 		print("  first difference: " + first)
-	return ok == d["cases"].size() and rok == rates.size()
+	return ok == d["cases"].size() and ook == objs.size() and rok == rates.size()
 
 
 # @port check -- a kind of aicheck.json as ai.gd takes one

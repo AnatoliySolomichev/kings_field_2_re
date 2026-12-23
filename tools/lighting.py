@@ -323,12 +323,17 @@ def object_light(look, grid, b0, flags3, tint, fade, angles, x, z):
     0 (0x8003f458, 0x8003f600: tile_look itself, never the cell's); any other to
     draw_model_plain, by its cell's class (cell_class). ("plain" | "lit",
     model_light's answer)."""
+    return object_light_cls(look, cell_class(grid, x, z, b0), flags3, tint, fade, angles)
+
+
+def object_light_cls(look, cls, flags3, tint, fade, angles):
+    """object_light past the cell: `cls` its cell's class (cell_class)."""
     if flags3 & 0x40:
-        return "plain", model_light(look, cell_class(grid, x, z, b0), tint, fade, IDENTITY)
+        return "plain", model_light(look, cls, tint, fade, IDENTITY)
     rot = matrix_from_angles(angles[0] & 0xFFFF, (angles[1] + 0x800) & 0xFFFF, angles[2] & 0xFFFF)
     if flags3 & 8:
         return "lit", model_light(look, 0, tint, fade, rot)
-    return "plain", model_light(look, cell_class(grid, x, z, b0), tint, fade, rot)
+    return "plain", model_light(look, cls, tint, fade, rot)
 
 
 def object_light_of(look, grid, rec):
@@ -474,12 +479,24 @@ def export(out_dir, n=200, seed=0x6D):
         lm, lcm, bk, nf = model_light(look, cls, tint, fade, rot)
         cases.append({"cls": cls, "tint": tint, "fade": fade, "angles": ang, "rot": rot,
                       "light": lm, "colour": lcm, "bk": bk, "fog": list(nf)})
+    # an object's, by object_light past its cell: the tree, the draw-regardless
+    # bit and the rest, its second class, how far (signed) and its angles
+    objects = []
+    for _ in range(n):
+        cls = rng.randrange(64)
+        flags3 = rng.choice((0, 0, 0x40, 8, 0x48, 1, rng.randrange(256)))
+        tint = rng.choice((NONE, NONE, 0x3B, 0x32, 0x37, rng.randrange(64)))
+        fade = rng.choice((0, 0x800, 0x1000, 0xFFF, rng.randrange(-0x8000, 0x8000)))
+        ang = [rng.choice((0, rng.randrange(0x1000), rng.randrange(0x10000))) for _ in range(3)]
+        how, (lm, lcm, bk, nf) = object_light_cls(look, cls, flags3, tint, fade, ang)
+        objects.append({"cls": cls, "flags3": flags3, "tint": tint, "fade": fade, "angles": ang,
+                        "how": how, "light": lm, "colour": lcm, "bk": bk, "fog": list(nf)})
     path = os.path.join(out_dir, "lightcheck.json")
     with open(path, "w") as f:
         rates = [walker(f)[1] if walker(f)[0] == "semi" else -1 for f in range(256)]
         json.dump({"_note": "tools/lighting.py model_light, which the game's own "
                             "draw_model_plain holds (light_check)", "cases": cases,
-                   "rates": rates},
+                   "rates": rates, "objects": objects},
                   f, separators=(",", ":"))
     return path
 

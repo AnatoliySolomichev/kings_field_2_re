@@ -58,6 +58,25 @@ static func madd(a: int, b: int, t: int) -> int:
 	return a + (((b - a) * t) >> 12)
 
 
+# What render_walk's object loop (0x80041360..0x800414a4) draws an object
+# with, past its cell's class `cls` (cell_class over its place and its +0):
+# a type whose +3 has 0x40 -- a tree -- by draw_model_plain with no turn; one
+# with 8 by draw_model_lit, whose first class is always record 0; any other
+# by draw_model_plain, by its cell's class -- the light matrix turned by
+# matrix_from_angles(+0x24, +0x26 + 0x800, +0x28), its second class +5 and
+# how far +0x10 (signed). ["plain" or "lit", model_light's answer].
+# @orig game:0x80041360 render_walk+0x87c  status:verified -- tools/lighting.py object_light, which the game's own object loop and the draw it calls hold (object_check, 1757 of 1757 draws); the self-test this to it past the cell
+static func object_light(look: PackedByteArray, c: KFCollision, cls: int, flags3: int, tint: int,
+		fade: int, angles: Array) -> Array:
+	if flags3 & 0x40:
+		return ["plain", model_light(look, cls, tint, fade, [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000])]
+	var rot := matrix_from_angles(c, int(angles[0]) & 0xFFFF, (int(angles[1]) + 0x800) & 0xFFFF,
+		int(angles[2]) & 0xFFFF)
+	if flags3 & 8:
+		return ["lit", model_light(look, 0, tint, fade, rot)]
+	return ["plain", model_light(look, cls, tint, fade, rot)]
+
+
 # Nine halfwords, each a + ((b - a) * t >> 12), as halfwords.
 # @orig game:0x800171b0 sub_800171b0  status:verified -- through model_light, which the game's own draw_model_plain holds
 static func blend(a: Array, b: Array, t: int) -> Array:
