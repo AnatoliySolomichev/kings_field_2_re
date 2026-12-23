@@ -2508,7 +2508,17 @@ python3 tools/portmap.py --next             what to port next, and why that
 python3 tools/portmap.py --doc              regenerate PORT.md, record the progress
 python3 tools/portmap.py --progress         how much of the game the port has, by
                                             executable, and what moved since the record
+python3 tools/portmap.py --rises REF [TO]   every marker whose status rose since REF
+                                            (to TO, or the tree), and whether its
+                                            function's code changed
 ```
+
+`--rises` is for reading someone else's run, or one's own, before believing
+the figure it moved: a status that rose with its function's code unchanged is
+a claim made on a reading or on a check the marker names, and each wants
+reading against the listing (AGENT.md, "Traps already paid for"). `--rises
+d224758 1d73fa8`, the run of 2026-12-22, lists 65 rises, 26 of them with the
+code as it was.
 
 Every form that reports (the summary, `--check`, `--doc`, `--progress`) ends
 with the `progress:` line, of each executable's own code -- everything below

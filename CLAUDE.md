@@ -43,7 +43,13 @@ python3 tools/rdis.py game 0x8004e928         the listing, with the port's lines
 python3 tools/portmap.py --progress           how much of the game's logic the port has,
                                               the engine apart, and what moved since
                                               data/progress.json
+python3 tools/portmap.py --rises REF          every status that rose since REF, and
+                                              whether its function's code changed
 ```
+
+A status rises only in the commit that adds the code or the check that earns
+it, and `verified` names that check and its count (AGENT.md, "Traps already
+paid for").
 
 `portmap.py` prints a `progress:` line every run -- the game's logic, and apart
 from it the engine, what Godot does instead (`data/engine.json`); when a commit

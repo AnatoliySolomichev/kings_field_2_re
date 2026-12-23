@@ -1041,6 +1041,25 @@ Do not rediscover these.
 * **capstone does not decode the GTE**, which is most of the renderer. Use
   `tools/fdis.py`, which names the coprocessor registers — `ctc2 $t5, L11L12`
   says "light matrix" where the raw form says nothing.
+* **A marker's status moves with its evidence, never ahead of it.** In one
+  handover (2026-12-22, 46 commits by another agent) the logic's figure rose
+  3.3 points, and 26 of the 65 statuses that rose did so with their
+  function's code unchanged. Most of those followed this project's own
+  precedent -- the disc's read, the decoder, the CD's wait are Godot's --
+  but `verified` went onto copies of verified routines and onto readings no
+  check ran, and code that did nothing or the wrong thing carried
+  `transcribed` or `verified`: USE's arms for the traps and the banners
+  under `match` cases no row ever has, a creature's flash asking the
+  player's height as -1 where the game asks none, both loading cards drawn
+  at the wrong size and in the wrong palette, the movies' skip the game
+  does not have. Each was found by reading the listing against the port,
+  not by a check. So: `verified` names the check that holds the function,
+  with its count; a status rises only in the commit that adds the code or
+  the check, and that commit says which; what a reading cannot settle stays
+  `partial` and goes to PLAYTEST.md. `python3 tools/portmap.py --rises REF`
+  lists every marker whose status rose since REF and whether its
+  function's code changed with it -- read it before believing a handover's
+  figure.
 
 ---
 

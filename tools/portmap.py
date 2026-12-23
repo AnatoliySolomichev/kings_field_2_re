@@ -10,6 +10,10 @@
                                                 engine.json), and what changed
                                                 since the record
     python3 tools/portmap.py --next             what to port next, and why that
+    python3 tools/portmap.py --rises REF [TO]   every status that rose since REF, a
+                                                git revision (to TO, or the tree),
+                                                and whether its function's code
+                                                changed with it
     python3 tools/portmap.py game:0x8002ed60    the game's side: what the port
                                                 does with that routine, and every
                                                 line of the port that cites it
@@ -1091,6 +1095,65 @@ def summary(out=sys.stdout):
     return len(bad)
 
 
+RANK = {"": 0, "guessed": 1, "partial": 2, "transcribed": 3, "verified": 4}
+
+
+def _bodies(fs):
+    """Each function's own code -- its lines but the comments -- and the
+    markers on it: {(file, func): (code, {(exe, addr): (name, status)})}."""
+    out = {}
+    for f in fs:
+        for it in f["items"]:
+            if it["kind"] != "func":
+                continue
+            code = "\n".join(s for s in f["lines"][it["line"]:it["end"]]
+                             if s.strip() and not s.lstrip().startswith("#"))
+            out[(f["file"], it["name"])] = (code, {(mk["exe"], mk["addr"]): (mk["name"], mk["status"])
+                                                   for mk in it["orig"]})
+    return out
+
+
+def rises(ref, to=None, out=sys.stdout):
+    """Every marker on a function whose status is higher now -- or at `to`,
+    another revision -- than at `ref`, a git revision, or which was not there
+    and is now, and whether the function's own code changed with it. A status
+    that rose with the code as it was is a claim a commit made on a reading or
+    on a check it names: read each before believing a figure that moved
+    (AGENT.md, "Traps already paid for"). The number of rises with the code
+    unchanged."""
+    import subprocess
+    import tempfile
+    def at(rev):
+        with tempfile.TemporaryDirectory() as tmp:
+            arc = subprocess.run(["git", "-C", ROOT, "archive", rev, "godot"],
+                                 capture_output=True, check=True).stdout
+            subprocess.run(["tar", "-x", "-C", tmp], input=arc, check=True)
+            return _bodies(files(os.path.join(tmp, "godot")))
+    old = at(ref)
+    new = at(to) if to else _bodies(files())
+    rose = same = 0
+    for key in sorted(new):
+        code, marks = new[key]
+        was_code, was_marks = old.get(key, (None, {}))
+        for (exe, addr), (name, st) in sorted(marks.items()):
+            was = was_marks.get((exe, addr), ("", ""))[1]
+            if RANK.get(st, 0) <= RANK.get(was, 0):
+                continue
+            rose += 1
+            if was_code is None:
+                how = "a new function"
+            elif was_code == code:
+                how = "its code UNCHANGED"
+                same += 1
+            else:
+                how = "its code changed"
+            print(f"  {key[0]}:{key[1]}  {exe}:{addr:#x} {name}  {was or 'none'} -> {st}, {how}",
+                  file=out)
+    print(f"{rose} statuses rose from {ref} to {to or 'the tree'}, {same} of them with the "
+          "function's code as it was", file=out)
+    return same
+
+
 if __name__ == "__main__":
     argv = sys.argv[1:]
     if not argv:
@@ -1112,6 +1175,11 @@ if __name__ == "__main__":
             print(line)
     elif argv[0] == "--next":
         nxt()
+    elif argv[0] == "--rises":
+        if len(argv) < 2:
+            print("--rises REF: the revision to compare with, e.g. a handover's first commit's parent")
+            sys.exit(1)
+        rises(argv[1], argv[2] if len(argv) > 2 else None)
     elif argv[0].endswith(".gd") or ".gd:" in argv[0]:
         sys.exit(report_port(argv[0]))
     else:
