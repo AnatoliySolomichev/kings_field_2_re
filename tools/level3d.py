@@ -1300,6 +1300,10 @@ PEDESTAL_OPS = (0x18, 0xA7)
 # 23's own entry 2 puts 0x86 on its type 0x13f, level 7's Ichrius' key 0x85
 # on its type 0x140, opcode 0xa7 (tools/useitem.py level_use, tools/teleports.py)
 PEDESTAL_KEYS = {0x101: 141, 0x102: 0x88, 0x13F: 0x86, 0x140: 0x85}
+# The things a level's own code makes in the gold ring, which need the same
+# kind of template: level 17's 0x8f, which its entry 2 flies to Orladin's
+# portrait and its entry 5 puts there again (tools/useitem.py level_use)
+LEVEL_THINGS = {17: (0x8F,)}
 
 
 def build_pedestals(lv, load, look, prims_of, rows, keys):
@@ -1323,6 +1327,7 @@ def build_pedestals(lv, load, look, prims_of, rows, keys):
                      "top": struct.unpack_from("<H", tr, 8)[0]})
         if o["type"] in PEDESTAL_KEYS:
             wanted.add(PEDESTAL_KEYS[o["type"]])
+    wanted |= set(LEVEL_THINGS.get(lv, ()))
     llm, lcm, bk = light_class(look, 0, 0)
     for t in sorted(wanted):
         try:

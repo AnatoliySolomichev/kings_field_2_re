@@ -225,6 +225,7 @@ def world_of(ram):
          "spells": [u8(SPELL_TABLE + 24 * i) for i in range(96)],
          "flags": list(ram[FLAGS & MASK:(FLAGS & MASK) + 0x100]),
          "skip_mask": u8(SKIP_MASK), "cur_index": i32(CUR_INDEX),
+         "pos4": i32(PLAYER_POS + 0xC),
          "cats": [u8(ACTORS + ACTOR_STRIDE * k) for k in range(ACTOR_N)],
          "objects": [], "creatures": []}
     for k in range(COUNT):
@@ -367,6 +368,11 @@ def free_slot(w, start, count, counter):
         if age < d:
             chosen, age = o, d
     return chosen
+
+
+def madd32(a, b, t):
+    """fixed_madd (0x80017158) in the CPU's 32 bits, as object_lerp runs it."""
+    return s32((s32(s32(b - a) * t) >> 12) + a)
 
 
 def init_record(o):
@@ -587,12 +593,20 @@ def use_item(w, item):
     return calls
 
 
-LEVEL_USE = (1, 2, 5, 7, 8, 20, 23, 25, 27)   # the levels whose entry 2 is read here
+LEVEL_USE = (1, 2, 5, 7, 8, 17, 20, 23, 25, 27)   # the levels whose entry 2 is read here
 # Level 8's: the thing out of the dragon fountain (0x81) at object 0x34, while
 # story flag 0x2c (0x801ba9b4) is 0 -- two flashes, the tint, the flag 1
 LEVEL8_THING, LEVEL8_SLOT, LEVEL8_FLAG = 0x81, 0x34, 0x2C
 LEVEL8_FLASHES = ((0x200, 0, 0, 0, 0x80, 0x80, 0xC8), (0x200, 0x80, 0x80, 0xC8, 0, 0, 0))
 FLASH, TINT = 0x8005D948, 0x8003DA10   # sub_8005d948's frames, sub_8003da10 the tint set
+# Level 17's: the thing 0x8f at slot 11, Orladin's portrait, while story flag
+# 0x53 (0x801ba9db) is 0 -- an object of its type made in the gold ring and
+# flown from the player to the portrait, 0x32 above its place, by
+# object_lerp at t 0, 0x40 .. 0xfc0 (so it stops 63/64 of the way), a frame
+# drawn after each; flags 0x53 1 and 0x54 0, taken, answered
+LEVEL17_THING, LEVEL17_SLOT, LEVEL17_FLAG = 0x8F, 0xB, 0x53
+LEVEL17_STEP = 0x40
+MODEL_ONLY = ("statue", "fly")         # the model's calls for what the game does in frames
 HAND_KEY = 0x85                        # the levels' own keys on their own pedestals
 STONE_KEY = 0x86
 NO_USE = 0x23                          # the banner levels 7, 25 and 27 raise for 0x85
@@ -767,6 +781,32 @@ def level_use(w, item, calls):
                 take_item(w, calls, item)
                 answer()
             k = find_object(w, k + 1, 0x320, 0x6A4, 0x200)
+    elif lv == 17:
+        if item != LEVEL17_THING or flags[LEVEL17_FLAG] != 0:
+            return
+        k = first()
+        while k != -1:
+            if k == LEVEL17_SLOT:
+                count = w["drops"]
+                o = free_slot(w, RING, RING_SIZE, count)
+                init_record(o)
+                w["drops"] = (count + 1) & 0xFFFF
+                p = w["objects"][LEVEL17_SLOT]
+                frm = list(w["pos"])
+                to = [p["x"], s32(p["y"] - 0x32), p["z"]]
+                last = 0x1000 - LEVEL17_STEP
+                o.update({"b0": 2, "type": LEVEL17_THING, "op": 0xFF, "h3c": count, "b38": 0,
+                          "h0e": -0x64 & 0xFFFF, "h24": 0, "h28": 0, "h26": p["yaw"] & 0xFFFF,
+                          "yaw": p["yaw"],
+                          "w20": w["pos4"],
+                          "x": madd32(frm[0], to[0], last), "y": madd32(frm[1], to[1], last),
+                          "z": madd32(frm[2], to[2], last)})
+                calls.append(("fly", o["slot"], frm, to))
+                flags[LEVEL17_FLAG] = 1           # before take_item,
+                flags[LEVEL17_FLAG + 1] = 0       # and in its delay slot
+                take_item(w, calls, item)
+                answer()
+            k = find_object(w, k + 1, 0x320, 0x6A4, 0x200)
     elif lv in (7, 23):
         key, typ = (HAND_KEY, 0x140) if lv == 7 else (STONE_KEY, 0x13F)
         if item != key:
@@ -812,6 +852,11 @@ def write_back(ram, w):
         ram[r] = o["b0"]
         ram[r + 4] = o["op"]
         struct.pack_into("<H", ram, r + 6, o["type"])
+        if "h0e" in o:                    # level 17's thing, as its entry 2 makes it
+            for off in (0xE, 0x24, 0x26, 0x28):
+                struct.pack_into("<H", ram, r + off, o[f"h{off:02x}"])
+            struct.pack_into("<3i", ram, r + 0x14, o["x"], o["y"], o["z"])
+            struct.pack_into("<i", ram, r + 0x20, o["w20"])
         if "b2" in o:                     # a statue's scene: its draw flags and fade
             ram[r + 2] = o["b2"]
             for off in (0x10, 0x2C, 0x30):
@@ -852,6 +897,9 @@ def game_run(cpu, item, extra=None):
     def tint(c):                          # sub_8003da10: render_frame's record set
         calls.append(("tint", c.r[4], c.r[5], c.r[6], c.r[7], c.rd(c.r[29] + 0x10, 4)))
     cpu.hooks = {
+        RENDER_FRAME: lambda c: 0,        # level 17's flight draws frames; nothing here
+        RES_UPLOAD_SPU: lambda c: 0,
+        RES_UPLOAD_VRAM: lambda c: 0,
         ANNOUNCE: lambda c: calls.append(("announce", c.r[4])),
         LOAD_ENTRY: lambda c: calls.append(("load_entry", c.r[4], c.r[5])),
         SOUND_KEY_FITS: lambda c: calls.append(("sound_key_fits",)),
@@ -1160,6 +1208,9 @@ def outcome(item, calls, w):
         talk = [c[1] for c in calls if c[0] == "talk"]
         return (f"entry 2 of level {lv}, {item:#x}: given to slot {talk[0]}" if talk else
                 f"entry 2 of level {lv}, {item:#x}: not given")
+    if lv == 17 and item == LEVEL17_THING:
+        return ("entry 2 of level 17, 0x8f: flown to the portrait" if any(c[0] == "fly" for c in calls)
+                else "entry 2 of level 17, 0x8f: nothing")
     if lv == 8 and item == LEVEL8_THING:
         return ("entry 2 of level 8, 0x81: the flashes, flag 0x2c" if any(c[0] == "flash" for c in calls)
                 else "entry 2 of level 8, 0x81: nothing")
@@ -1189,6 +1240,7 @@ def compare(cpu, item):
     after = world_of(bytes(cpu.ram))
     after["answer"] = cpu.rd(ANSWER, 4)
     what = outcome(item, want, w)
+    want = [c for c in want if c[0] not in MODEL_ONLY]
     if want != got:
         return what, f"calls: model {want}, game {got}"
     for f in FIELDS:
@@ -1239,7 +1291,8 @@ def check(out=sys.stdout, per_level=100, seed=7, levels=range(28), verbose=False
 
 # Each level whose entry 2 the cases of check() seldom reach: the object it
 # asks for, the thing, and the story flags it reads.
-OWN_USE = {8: (LEVEL8_SLOT, LEVEL8_THING, (LEVEL8_FLAG,))}
+OWN_USE = {8: (LEVEL8_SLOT, LEVEL8_THING, (LEVEL8_FLAG,)),
+           17: (LEVEL17_SLOT, LEVEL17_THING, (LEVEL17_FLAG, LEVEL17_FLAG + 1))}
 
 
 def own_use_cases(lv, n, rng, snap="a1"):

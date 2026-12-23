@@ -4912,7 +4912,7 @@ and `loot.gd` runs the first frame itself after the level's record.
 
 Whatever its arm did, use_item ends by handing the level's own code -- entry
 2, `level_hooks + 8` -- `player_pos`, `player_pitch` and the thing
-(`0x8005d75c`). Levels 1, 2, 4, 5, 7, 8, 17, 20, 23, 25 and 27 have one; nine
+(`0x8005d75c`). Levels 1, 2, 4, 5, 7, 8, 17, 20, 23, 25 and 27 have one; ten
 of them are read:
 
 | level | the thing | what its entry 2 does |
@@ -4922,6 +4922,7 @@ of them are read:
 | 20 | fairy fossil (`0x7e`) | in cells `0x26..0x28` by `0x10..0x11`: with the moonlight sword (`0x7d`) held and story flag `0x56` 0 -- the flag 1, `0x57` 0, the fossil taken, answered; without the sword and the flag 0 -- banner `0x10`, answered |
 | 23 | key of the corridor (`0x86`) | as level 7's, on a type-`0x13f` pedestal (slots 88, 89, 92, 93, opcode `0x18`, Silviera's kind -- two pairs, gates of type `0xae` that want both), no facing asked, and nothing said when nothing is found |
 | 25, 27 | ichrius' key (`0x85`) | answered, banner `0x23` |
+| 17 | `0x8f` | while story flag `0x53` (`0x801ba9db`) is 0, find_object's walk on to slot 11, Orladin's portrait: find_free_slot in the gold ring by drop_count_gold, init_object_record, the count one up; the new object's type `0x8f`, `+0` 2, `+0x38` 0, `+0x3c` the count, `+0xe` -100, the portrait's `+0x26`, and the player's place -- then `object_lerp` from the player's place to the portrait's, `0x32` higher, at t 0, `0x40` .. `0xfc0`, a frame drawn after each: 64 frames, and it stops 63/64 of the way (on cell (69, 44) 20 units short). Flags `0x53` 1 and `0x54` 0, the thing taken, answered -- and the walk on past it. The level's entry 5 makes the same object at the portrait's place exactly, `0x32` higher, on every later visit, and with the flag switches objects 50..61, a stamp and creature 56 |
 | 8 | the thing out of the dragon fountain (`0x81`) | while story flag `0x2c` (`0x801ba9b4`) is 0, find_object's walk on to object `0x34` (type `0x136`, cell (44, 27)) -- `sub_8005d948`'s flash up to (`0x80`, `0x80`, `0xc8`) at `0x200` and down again, `sub_8003da10(0, 0, 0, 0, 1)` (render_frame's additive record set to nothing), the flag 1, taken, answered -- and on past it. The level's entry 1 then, every frame flags `0x2c` and `0x2e` read 1 and 0 and creature 1 (model 42, home (46, 26)) is not up, puts it to category 2 and state 0 the moment the player looks away from its place (`facing_test` 0x258): it appears behind them. Its entry 5 keeps it up (category 1) on later visits, and its entry 19 turns the flag to 2 when it dies |
 | 1 | blood herb (`0x7f`) | to the creature `actor_spot_taken` finds from the feet -- `0x578` past its radius, `0x6a4` as the point's height -- when it is slot 20 and story flag `0xa` (`0x801ba992`) is 0: taken, the flag 1, `script_interpreter` for the creature (one call of its conversation, which now starts at its label 0, "With this medicine, my son will certainly recover!"), door 71's lock (cell (35,43)) `0xc8` to `0xff`, slot 22's category (`+0`) 8 and slot 39's 1, answered |
 | 2 | earth herb (`0x68`), blood stone (`0x6c`), moon stone (`0x6d`), dragon crystal (`0x6b`) | each while story byte `0x10` (`0x801ba998`) names it, to slot 4 the same way: the byte 1, 2, 3 or 4, the thing taken, `script_interpreter`, **`object_signal(0x9a)`**, answered |
@@ -4976,10 +4977,13 @@ banners, the herb given 23 times and level 2's four things 24 times; and
 `signal_check` runs the game's `object_signal` over every level, a fifth of
 the records given a listening opcode and fields of the id, its neighbour or
 anything: **280 of 280** runs, all 396 records (4094 of them changed).
-Level 8's, which those cases seldom reach, is asked apart
-(`tools/useitem.py --own`): the player round object `0x34` or anywhere, the
-thing or another, flag `0x2c` 0, 1 or 2, the flashes and the tint stood in
-and logged -- **120 of 120** (a colour or the flag wrong, planted, fail). The
+Levels 8's and 17's, which those cases seldom reach, are asked apart
+(`tools/useitem.py --own`): the player round object `0x34` or slot 11 or
+anywhere, the thing or another, the flags 0, 1 or 2, the flashes and the tint
+stood in and logged, the flight's frames stood in -- **120 of 120** each,
+level 17's made object byte for byte, its place after the 64 frames among
+them (a colour or a flag wrong, the flight run all the way, or no answer,
+planted, fail). The
 port's `useitem.gd level_use` holds to the model in the self-test. What follows the record's change is not all in the port: level 5's
 objects are opcode `0x53`, which it now runs too ("Levers"); level 7's pedestal,
 opcode `0xa7`, it does ("Level 7's teleports"). Level 2's own entry 4, which names the next thing, is

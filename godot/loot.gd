@@ -338,9 +338,10 @@ func table_sync(objs := []) -> void:
 # bytes _bytes takes out of the port, and what it wrote put back (_bytes_back)
 # and its stamp_rect acted out. Not acted: the levels' routines that change
 # their look (4, 6 and 26), the bytes the port does not keep (+2, +5,
-# +0x10, the scale, +0x3c..+0x3e of the markers), an object switched by +0
-# among the static ones (the level's one mesh), and the thing level 17 makes
-# in the ring.
+# +0x10, the scale, +0x3c..+0x3e of the markers), and an object switched by
+# +0 among the static ones (the level's one mesh) -- but for those with a node
+# of their own. A thing it makes in the ring (level 17's at the portrait) is
+# made a row of the port's from its key template.
 # @port engine -- the bytes handed to KFLevelIn.entry5 and its writes put back
 func _level_in() -> void:
 	var lv: int = player._level()
@@ -481,7 +482,23 @@ func _bytes_back(w: Dictionary) -> int:
 	for k in touched:
 		var o = objs[k]
 		if o == null:
-			KFInfo.note("bytes: slot %d made, not in the port" % k)
+			var made := KFLevelIn.rd(m, KFLevelIn.O(k, 6), 2)
+			if key_templates.has(made):     # level 17's thing, as its entry 5 makes it
+				# its bytes first: the row _new_key makes is a view of the table
+				var b0k := KFLevelIn.rd(m, KFLevelIn.O(k))
+				var at := Vector3i(KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x14), 4)),
+					KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x18), 4)),
+					KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x1C), 4)))
+				var ang := [KFLevelIn.rd(m, KFLevelIn.O(k, 0x24), 2),
+					KFLevelIn.rd(m, KFLevelIn.O(k, 0x26), 2), KFLevelIn.rd(m, KFLevelIn.O(k, 0x28), 2)]
+				_new_key(k, made, KFLevelIn.rd(m, KFLevelIn.O(k, 0x38)),
+					KFLevelIn.rd(m, KFLevelIn.O(k, 0x3C), 2))
+				rows[k]["b0"] = b0k
+				rows[k]["pos"] = at
+				rows[k]["angles"] = ang
+				KFInfo.note("bytes: slot %d made, a thing of type 0x%x" % [k, made])
+			else:
+				KFInfo.note("bytes: slot %d made, not in the port" % k)
 			continue
 		var typ: int = KFLevelIn.rd(m, KFLevelIn.O(k, 6), 2)
 		var b0: int = KFLevelIn.rd(m, KFLevelIn.O(k))
@@ -1916,7 +1933,12 @@ func _fountain_tick() -> void:
 	while true:
 		var frames: Array = fountain["frames"]
 		if not frames.is_empty():
-			player.flash_frame(frames.pop_front())
+			var f = frames.pop_front()
+			if f is Dictionary:                 # a flight's frame: the thing where it is
+				if rows.has(int(f["slot"])):
+					rows[int(f["slot"])]["pos"] = f["pos"]
+			else:
+				player.flash_frame(f)
 			return
 		var queue: Array = fountain["queue"]
 		if int(fountain["flashes"]) >= 1 and not bool(fountain["healed"]):
@@ -1939,6 +1961,17 @@ func _fountain_tick() -> void:
 				var fx := get_node_or_null("../Effects")
 				if fx != null and fx.has_method("cure"):
 					fx.cure(fx, int(call[1]))
+			"fly":
+				# level 17's: object_lerp from the feet to the portrait at t
+				# 0, 0x40 .. 0xfc0, a frame drawn after each
+				var a: Array = call[2]
+				var b: Array = call[3]
+				var t := 0
+				while t < 0x1000:
+					fountain["frames"].append({"slot": int(call[1]), "pos": Vector3i(
+						madd32(int(a[0]), int(b[0]), t), madd32(int(a[1]), int(b[1]), t),
+						madd32(int(a[2]), int(b[2]), t))})
+					t += KFUseItem.LEVEL17_STEP
 			"tint":
 				# sub_8003da10 (r, g, b, k, mode): render_frame's record of the
 				# mode set to the colour times k >> 12 for the frame -- level
@@ -2593,7 +2626,11 @@ func use_item(id: int) -> void:
 			continue
 		if o.get("made", false):
 			_new_key(k, int(o["type"]), int(o["lock"]), int(o["h3c"]))
-			KFInfo.note("use: Orladin's key's own object made in slot %d" % k)
+			if int(o["b0"]) != 0 and rows.has(k):   # level 17's thing: up, at its place
+				rows[k]["b0"] = int(o["b0"])
+				rows[k]["pos"] = Vector3i(int(o["x"]), int(o["y"]), int(o["z"]))
+				rows[k]["angles"] = [0, int(o["yaw"]) & 0xFFFF, 0]
+			KFInfo.note("use: an object made in slot %d, type 0x%x" % [k, int(o["type"])])
 			continue
 		if before[k] == null:
 			continue
@@ -2606,7 +2643,7 @@ func use_item(id: int) -> void:
 	var frames := []
 	for call in calls:
 		match str(call[0]):
-			"flash", "tint":
+			"flash", "tint", "fly":
 				frames.append(call)
 			"sound_key_fits":
 				KFAudio.get_audio().play_2d(0x10, 0x64)
@@ -2646,7 +2683,7 @@ func use_item(id: int) -> void:
 				player.clear_movement()
 	if recalc:
 		player.recalc_stats()
-	if not frames.is_empty():           # a level's own entry 2's flashes (level 8's)
+	if not frames.is_empty():           # a level's own entry 2's flashes or flight (8's, 17's)
 		fountain = {"w": {}, "queue": frames, "frames": [], "flashes": 0, "healed": true,
 			"resume": -1}
 		KFGame.modal = true
