@@ -4481,7 +4481,7 @@ drawn by a transcription of the same routines -- 17 of 17 screens give
 frames. "Equipment" is there too (below); "use magic", "status/records",
 "storage" and "system", the chosen thing's model turning in "use item"
 (`0x80025be8`) are not yet. What a thing does once chosen is `use_item`,
-whole but for block 6's two statues (`godot/useitem.gd`, the next section).
+whole (`godot/useitem.gd`, the next section).
 
 **USE and the menu's button: `sub_800305d8`.** Both are one routine, which
 `player_controller` calls at `0x80031c04` -- the end of the arms for the
@@ -4569,7 +4569,7 @@ find_object is always asked from the feet, `0x320` past the type's reach,
 | the power fruit (`0x6f`) | stat 36 + 1, three times -- **not taken here** (item_consume has) |
 | the wise fruit (`0x70`) | `0x801b2530` + 1 up to 4 -- not taken here either; at 4 "Nothing happens" |
 | crystal flask (`0x76`) | find_object's first object: a fountain of **type `0xfe` fills it with a blue potion** (`0x77`), one of **type `0xfb` with a gold one** (`0x78`); given, announce `0xc` and the flask taken; the pack full, give_item's own "can't carry" (`0xb`) and the flask kept. Fountains: `0xfe` on levels 2, 3, 4, 5, 7, 10, 11, `0xfb` on 1, 6, 9 |
-| `0x80` | on block 6 the two statues (slots `0x5b` and `0x53`: a scene of the game's frames with their creatures, story bytes `0x801ba9ab`, `0x801ba9b0`); else taken, and **`bonus_skills_timer` (`0x801b2578`) 900 frames** -- five on every working skill, which player_recalc_stats reads |
+| `0x80` | on block 6 find_object's walk on to one of the two statues (slots `0x5b` and `0x53`): the needle taken and the statue's scene run -- the creature it stands for woken, the statue gone, story byte `0x801ba9ab` or `0x801ba9b0` (below, "Block 6's statues"); else taken, and **`bonus_skills_timer` (`0x801b2578`) 900 frames** -- five on every working skill, which player_recalc_stats reads |
 | Ichrius' eye, wings, crown (`0x82..0x84`) | **`warp_to`** (`0x8005c864`) with record 1, 6, 9 -- a warp to a fixed place of a level (below, "The warp") -- not on blocks `0x19` and `0x1b`, nor while a change to one is under way; ids `0x96..0xa1`, which nothing holds, the same with `item - 0x96` |
 | the seven keys | each object find_object finds in turn has the key tried on it (`key_test`): 1 the sound (`sound_key_fits`), 3 or 4 "Wrong key!" (7), else the next |
 | Orladin's key (`0x88`) | every object found: a type-`0xa2` lock that asks for it (`+0x38` `0x88`) becomes `0xfe` and the key is taken; a free type-`0x102` pedestal (`+0x38` `0xff`) holds the key's number, state 0, the key taken and **the key's own object made in the gold ring** (find_free_slot(`0x15e`, 10, drop_count_gold), init_object_record, its type `0x88`, `+0x3c` the count), the pedestal's `+0x39` its place; anything else a 3 from key_test "Wrong key!". Seals on levels 14, 16, 17 (opcode `0x17`), pedestals there too (opcode `0x1a`): below, "What Orladin's key opens" |
@@ -4610,7 +4610,8 @@ sub_8004d3c4, player_in_rect, take_item, give_item, skill_unlock,
 find_free_slot and init_object_record running. Every arm's ways are among
 them: 151 creatures', 76 slot 11's and 553 areas' pages, 77 flasks filled and
 8 refused, 47 keys that fit and 27 that did not, Orladin's on its locks and
-pedestals, 26 figures that brought a spell. Not run: `0x80` on block 6.
+pedestals, 26 figures that brought a spell. `0x80` on block 6 is run apart
+(below, "Block 6's statues").
 
 **In the port**: `godot/useitem.gd` is the routine over a world loot.gd hands
 it (`use_item`, `views`): the self-test holds it to 336 of the model's runs
@@ -4618,11 +4619,71 @@ it (`use_item`, `views`): the self-test holds it to 336 of the model's runs
 entry less `0x96`, as a sign's), which `tools/useitem.py` writes for the
 level's creatures, rectangles and slot 11. `player.gd` keeps the floor
 (`layer`), `actors.gd` and `ai.gd` a creature's (`floor`). Not in the port:
-entry 2 of levels 4, 8 and 17, and the statues; the levels' entries 6 and 11,
-which give_item and take_item call, are in KFItems (below, "A thing into the
+entry 2 of levels 4, 8 and 17; the levels' entries 6 and 11, which
+give_item and take_item call, are in KFItems (below, "A thing into the
 pack"). What Orladin's key
 leaves -- the seals, the pedestals and the key's own object -- is the next
 section but one.
+
+### Block 6's statues
+
+The needle (`0x80`) used on block 6 sends find_object on, object by object
+(the next from the slot after each it finds), until it finds slot `0x5b` or
+`0x53` -- two statues of types `0x12c` and `0x12d`, each standing exactly
+where a creature of the level's has its home: slot 3 (kind 10, model 27,
+its radius and height the type's 100 and 1800) and slot 58 (kind 12,
+model 52, 1000 and 2125). The answer is 1 and the needle taken, and
+`use_item` runs the statue's scene itself, inside the call
+(`use_item+0x2f0` for `0x5b`, `+0x42c` for `0x53`):
+
+1. The creature's category (+0) 2 and state (+9) 0 -- category 2 wakes on
+   its chance alone, with no "too near" -- and `0x53`'s switched to its
+   kind's entrance (`actor_switch_op` 0x15, the kind's first behaviour).
+2. Frames of the game: `actor_tick_driver`, the uploads and `render_frame`,
+   until +9 is not 0 -- `0x5b`'s asking after the first, `0x53`'s before it
+   and zeroing the creature's clock (+0x18) after every pass.
+3. `res_wait`; the creature's +0x15 -1, +0x16 0x1000 (its light) and +0x13
+   5 (its semi-transparency); the statue's +0x10 0x400 and +2 5.
+4. Sixteen frames drawn (no `actor_tick_driver`), each meant to step
+   +0x15 down by 8 and the statue's +0x10 up by 0x100 and its scale
+   (+0x2c, +0x30) by 8, the creature's +0x16 down by 0x100, while +0x15 is
+   above 100 (`0x5b`) or 0 (`0x53`) -- and else to put it there. +0x15 is
+   read signed and starts at -1, so every frame puts it there and nothing
+   steps: the statue stands at 0x400 and the creature at 0x1000 throughout.
+5. The creature's +0x16 0x800, +0x13 0, category 1 -- the one
+   level_state_write keeps -- the statue's type `0xff`, and story byte
+   `0x801ba9ab` (flag `0x23`) or `0x801ba9b0` (flag `0x28`) 1.
+
+The level's entry 5 reads the two flags as the level comes in
+(`levelin.gd`): unset, the creature's category 8 (`0x5b`'s slot 3 with
+categories 1 and 8 for slots 0 and 1, `0x53`'s slot 58), which nothing
+wakes; set, the statue's +0 0 (object 91 or 83), which neither the view nor
+object_collide takes.
+
+**Checked against the game's own.** `tools/useitem.py --statues` runs
+GAME.EXE's `use_item` on level 6's objects with the scene's frames stood in
+-- `actor_tick_driver` waking the creature on a frame the case picks,
+`render_frame`, the uploads and `res_wait` counted -- the player round a
+statue or anywhere, facing it or not, on block 6 or another, holding the
+needle or not: **120 of 120 runs** give the model's calls, answer, pack,
+story bytes, all 396 object records, the creature's state, +0x13, +0x15,
++0x16, clock and behaviour (+0xe, +0xf, +0x10, +0x60) and the frames
+ticked and drawn. Planted: sixteen frames made fifteen, `0x53`'s clock left
+alone, or the wrong story byte each fail.
+
+**In the port**: `useitem.gd _statues` is the walk and hands
+`["statue", slot]` on; `loot.gd` passes it to `actors.gd statue_scene`,
+which holds the world (`KFGame.modal`) while `_process` runs the scene's
+frames (`statue_begin`, `statue_frame`: `_pass` for `actor_tick_driver`),
+and at the end `loot.gd statue_gone` writes the type where the port keeps
+it -- the find row, the statue's node of its own (`fNNN`: level 6 is in
+`tools/level3d.py`'s FREED) hidden, its circle out of `object_collide`. A
+statue's +0 put to 0 as the level comes in hides it the same way. The
+self-test holds `statue_begin` and `statue_frame` to the model's scene
+(`statue scenes`) and `_statues` to its walk. The game runs the tail
+(the level's entry 2, `clear_movement_state`) after the scene; the port
+before its frames. The statue's fade does not show: the objects' light is
+baked (BACKLOG.md).
 
 ### The warp: warp_to
 

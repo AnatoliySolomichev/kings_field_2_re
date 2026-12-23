@@ -842,10 +842,13 @@ DOOR_OPS = (0x01, 0x00, 0x1B)
 
 # The objects the levels' own code frees (+6 0xff) that would otherwise be in
 # the level's one mesh: the shrines' entry 7 and level 20's (tools/scenes.py),
-# level 13's entry 10 and level 15's entry 19 (tools/deaths.py). Each is a
-# node of its own, `fNNN`, which godot/loot.gd hides once its type is 0xff.
-FREED = {2: (70, 91), 4: (55, 148), 13: (15, 86, 20), 15: (0x73, 0x74, 0x75, 0x76),
-         20: (2,), 26: (6, 87)}
+# level 13's entry 10 and level 15's entry 19 (tools/deaths.py), and level
+# 6's two statues, which use_item's statue scene frees and the level's entry
+# 5 switches off by +0 once it has run (tools/useitem.py statue_scene). Each
+# is a node of its own, `fNNN`, which godot/loot.gd hides once its type is
+# 0xff or its +0 is 0.
+FREED = {2: (70, 91), 4: (55, 148), 6: (0x53, 0x5B), 13: (15, 86, 20),
+         15: (0x73, 0x74, 0x75, 0x76), 20: (2,), 26: (6, 87)}
 
 
 def build_objects_gltf(lv, out="out/godot"):
@@ -2347,7 +2350,7 @@ def verify(out="out/godot"):
         if line.startswith(("loaded:", "movement:", "steps:", "creature steps:",
                             "fences:",
                             "creature run:",
-                            "levels:", "use_item:", "warp_to:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "barrels:", "fountains:", "the ending:", "angles:",
+                            "levels:", "use_item:", "warp_to:", "statue scenes:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "barrels:", "fountains:", "the ending:", "angles:",
                             "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "against the game:", "  state it reads", "the object table:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "creature falls:", "creature throws:", "the title's menu:", "the view:", "sound banks:", "the zones' sounds:", "the light:", "the light table:", "the level coming in:", "the map view:", "the card's question:", "the title's screen:", "the sage:", "the records:", "the smith:", "the PAUSE screen:", "FAIL", "  first",
                             "  level case", "  angle (", "  script level",
                             "  hit ")):

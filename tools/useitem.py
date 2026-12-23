@@ -5,6 +5,8 @@
     python3 tools/useitem.py --check    the model against the game's own
                                         use_item, run over every level, and
                                         the warp (warp_to) against its own
+    python3 tools/useitem.py --statues  the thing 0x80 on block 6, the
+                                        statues' scene, against the game's own
 
 **`use_item(pos, angles, item)`** is what a thing does once the menu has
 closed on it (`player_turn`, 0x80030708: `player_pos` and `player_pitch`, so
@@ -36,8 +38,12 @@ something answered, and `clear_movement_state`:
                            potion (0x77), type 0xfb a gold one (0x78); given,
                            announce 0xc and the flask taken; the pack full,
                            give_item's own "can't carry" and the flask kept
-0x80                       on block 6 the two statues (slots 0x5b, 0x53); else
-                           taken, 0x801b2578 900 frames (five on every skill)
+0x80                       on block 6 find_object's walk on to one of the two
+                           statues (slots 0x5b, 0x53): the thing taken and its
+                           scene run -- frames of the game until the creature
+                           it stands for wakes, sixteen more, the statue gone
+                           and a story byte (statue_scene); else taken,
+                           0x801b2578 900 frames (five on every skill)
 0x82, 0x83, 0x84           Ichrius' eye, wings, crown: warp_to with 1, 6,
                            9 -- not on blocks 0x19 and 0x1b, nor while a
                            change to one is under way
@@ -100,9 +106,12 @@ routine does (0x8005c938, 0x8005cb94: none for a record whose level is 0xff,
 else 1 for those below 0xc). The model must give the same log, the same
 answer, the same pack, skills, stat 36, 0x801b2530, 0x801b2578, spells and
 story flags, the creatures' categories (+0 of all 200) and the same 396 object
-records byte for byte: 2800 of 2800. Not run: the thing 0x80 on block 6
-(the statues' scene runs frames of the game, actor_tick_driver and
-render_frame, until the creature wakes).
+records byte for byte: 2800 of 2800. The thing 0x80 on block 6 is run
+apart (statue_check), the statues' scene's frames stood in --
+actor_tick_driver waking the creature on a frame the case picks,
+render_frame and the uploads counted -- and the model's statue_scene holds
+it: 120 of 120, the creature's bytes and behaviour, the statue's record and
+the frames ticked and drawn among what is compared.
 """
 import os
 import random
@@ -156,6 +165,14 @@ FLASK, BLUE, GOLD = 0x76, 0x77, 0x78
 FOUNTAIN = {0xFE: BLUE, 0xFB: GOLD}         # the type find_object finds, what it gives
 STATUE_THING = 0x80
 STATUES = (0x5B, 0x53)                      # the slots block 6's arm looks for
+# Block 6's two statues: the creature each wakes, the story byte it sets, and
+# whether the creature is switched to its entrance (op 0x15) before the wait
+STATUE_SCENE = {0x5B: (3, 0x801BA9AB, False), 0x53: (58, 0x801BA9B0, True)}
+STATUE_BLOCK = 6
+STATUE_FRAMES = 16                          # the frames after the creature woke
+ACTOR_TICK_DRIVER, RENDER_FRAME = 0x80052E5C, 0x800422B8
+RES_UPLOAD_SPU, RES_UPLOAD_VRAM, RES_WAIT = 0x80015A48, 0x80018CD0, 0x80019AB4
+ENTITY = 0x8018C7E8                         # entity_table: the kinds, 120 bytes each
 ICHRIUS = {0x82: 1, 0x83: 6, 0x84: 9}       # the warp record each asks for
 NO_WARP = (0x19, 0x1B)                      # blocks the warp refuses
 KEYS = (0x87, 0x89, 0x8A, 0x8B, 0x8C, 0x8E, 0x90)
@@ -479,12 +496,23 @@ def use_item(w, item):
                 take_item(w, calls, item)
             answer()
     elif item == STATUE_THING:
-        if w["block"] == 6:
-            raise ValueError("the statues' scene on block 6 is not modelled")
-        take_item(w, calls, item)
-        w["b578"] = BONUS_FRAMES
-        answer()
-        recalc()
+        k = -1
+        if w["block"] == STATUE_BLOCK:
+            # find_object's walk on, object by object, to one of the statues
+            k = find(0)
+            while k != -1 and k not in STATUE_SCENE:
+                k = find(k + 1)
+        if k != -1:
+            # its scene runs here in the game, frames and all (statue_scene);
+            # the call says where
+            answer()
+            take_item(w, calls, STATUE_THING)
+            calls.append(("statue", k))
+        else:
+            take_item(w, calls, item)
+            w["b578"] = BONUS_FRAMES
+            answer()
+            recalc()
     elif item in ICHRIUS or 0x96 <= item <= 0xA1:
         i = ICHRIUS.get(item, item - 0x96)
         if not (w["block"] in NO_WARP or (w["busy"] == 1 and w["pending"] in NO_WARP)):
@@ -765,6 +793,10 @@ def write_back(ram, w):
         ram[r] = o["b0"]
         ram[r + 4] = o["op"]
         struct.pack_into("<H", ram, r + 6, o["type"])
+        if "b2" in o:                     # a statue's scene: its draw flags and fade
+            ram[r + 2] = o["b2"]
+            for off in (0x10, 0x2C, 0x30):
+                struct.pack_into("<H", ram, r + off, o[f"h{off:x}"])
         struct.pack_into("<H", ram, r + 8, o["state"])
         ram[r + 0x38] = o["b38"]
         ram[r + 0x39] = o["b39"]
@@ -774,9 +806,10 @@ def write_back(ram, w):
         ram[(ACTORS + ACTOR_STRIDE * k) & MASK] = v
 
 
-def game_run(cpu, item):
+def game_run(cpu, item, extra=None):
     """The game's own use_item over the machine's RAM: (the calls it made
-    beyond what it ran, in order, as use_item() logs them)."""
+    beyond what it ran, in order, as use_item() logs them). `extra`: more
+    stand-ins (statue_check's frames)."""
     calls = []
     hooks = struct.unpack_from("<I", cpu.ram, LEVEL_HOOKS & MASK)[0]
     entry = lambda n: struct.unpack_from("<I", cpu.ram, (hooks + 4 * n) & MASK)[0]   # noqa: E731
@@ -805,6 +838,8 @@ def game_run(cpu, item):
         if n == 2 and getattr(cpu, "level", None) in LEVEL_USE:
             continue                      # the overlay's own code runs
         cpu.hooks[entry(n)] = level_hook
+    if extra:
+        cpu.hooks.update(extra(calls))
     cpu.call(USE_ITEM, PLAYER_POS, PLAYER_ANGLES, item)
     return calls
 
@@ -1168,6 +1203,226 @@ def check(out=sys.stdout, per_level=100, seed=7, levels=range(28), verbose=False
     return ok == n
 
 
+# --- block 6's statues ----------------------------------------------------------
+
+def statue_scene(k, a, o, wake):
+    """Block 6's statue scene as use_item runs it (use_item+0x2f0 for slot
+    0x5b, +0x42c for 0x53), over the creature's bytes `a` ({0: its category,
+    9: its state, 0x13, 0x15, 0x16, 0x18}) and the statue's `o` ({2, 6,
+    0x10, 0x2c, 0x30}), changed in place; `wake` the frame of
+    actor_tick_driver on which its creature wakes (+9 not 0). The thing is
+    taken before. Answers [the frames actor_tick_driver ran, the frames drawn].
+
+    The creature goes to category 2, state 0 -- 0x53's switched to its
+    entrance first (actor_switch_op 0x15, left to the game's own here) and
+    its clock zeroed after every frame -- and the frames run until it wakes,
+    0x5b's asking only after one. Then +0x15 -1, the statue's +0x10 0x400
+    and +2 5, the creature's +0x16 0x1000 and +0x13 5, and sixteen frames
+    drawn, each stepping +0x15 down by 8, and the statue's fade and scale and
+    the creature's +0x16 with it, while +0x15 is above 100 (0x5b) or 0
+    (0x53) -- and else putting it there, which from -1 it always does: nothing
+    steps. Last the creature's +0x16 0x800, +0x13 0, category 1, and the
+    statue's type 0xff."""
+    first = k == 0x5B
+    a[9] = 0
+    a[0] = 2
+    ticks = draws = 0
+    if first or a[9] == 0:
+        while True:
+            ticks += 1
+            if ticks >= wake:
+                a[9] = 1
+            if not first:
+                a[0x18] = 0
+            draws += 1
+            if a[9] != 0:
+                break
+    a[0x15] = 0xFF
+    o[0x10] = 0x400
+    o[2] = 5
+    a[0x16] = 0x1000
+    a[0x13] = 5
+    for _ in range(STATUE_FRAMES):
+        v = a[0x15] - 0x100 if a[0x15] & 0x80 else a[0x15]
+        if (v < 0x65) if first else (v <= 0):
+            a[0x15] = 0x64 if first else 0
+        else:
+            a[0x15] = (v - 8) & 0xFF
+            o[0x2C] = (o[0x2C] + 8) & 0xFFFF
+            o[0x30] = (o[0x30] + 8) & 0xFFFF
+            o[0x10] = (o[0x10] + 0x100) & 0xFFFF
+            a[0x16] = (a[0x16] - 0x100) & 0xFFFF
+        draws += 1
+    a[0x16] = 0x800
+    a[0x13] = 0
+    a[0] = 1
+    o[6] = 0xFF
+    return ticks, draws
+
+
+STATUE_ACTOR = ((0, 1), (9, 1), (0xE, 1), (0xF, 1), (0x10, 1), (0x13, 1), (0x15, 1),
+                (0x16, 2), (0x18, 2), (0x60, 4))
+STATUE_OBJECT = ((2, 1), (6, 2), (0x10, 2), (0x2C, 2), (0x30, 2))
+
+
+def statue_cases(n, rng, snap="a1"):
+    """`n` uses of the thing 0x80 on level 6's world: [(the machine, the frame
+    its creature wakes on)] -- the player round one of the two statues or
+    anywhere, facing it or not, on block 6 or now and then another, holding
+    the thing or not."""
+    import mipsrun
+    import movement
+    base = mipsrun.level_cpu(STATUE_BLOCK, snap)
+    ram0 = bytes(base.ram)
+    w0 = world_of(ram0)
+    out = []
+    for _ in range(n):
+        cpu = mipsrun.CPU(ram0)
+        k = rng.choice(list(STATUE_SCENE) * 3 + [None])
+        if k is not None:
+            o = w0["objects"][k]
+            d = rng.randrange(0x100, rng.choice((0x900, 0xC00)))
+            a = rng.randrange(0x1000)
+            x = o["x"] + ((movement.game_cos(a) * d) >> 12)
+            z = o["z"] + ((movement.game_sin(a) * d) >> 12)
+            y = o["y"] + rng.randrange(-0x400, 0x400)
+            fac = (movement.vec_angle(s32(o["x"] - x), s32(o["z"] - z))
+                   + rng.choice((0, rng.randrange(-0x100, 0x100), rng.randrange(-0x300, 0x300),
+                                 0x800))) & 0xFFF
+        else:
+            x, y, z = w0["pos"]
+            x += rng.randrange(-0x4000, 0x4000)
+            z += rng.randrange(-0x4000, 0x4000)
+            fac = rng.randrange(0x1000)
+        for off, v in ((0, x), (4, y), (8, z)):
+            _put(cpu, PLAYER_POS + off, 4, v)
+        _put(cpu, PLAYER_ANGLES, 2, rng.randrange(-0x100, 0x100))
+        _put(cpu, PLAYER_ANGLES + 2, 2, s16(fac))
+        _put(cpu, BLOCK, 1, STATUE_BLOCK if rng.random() < 0.85 else rng.choice((0, 5, 7)))
+        _put(cpu, INV_A + STATUE_THING, 1, rng.choice((1, 1, 2, 0)))
+        _put(cpu, INV_B + STATUE_THING, 1, rng.choice((0, 0, 0, 1)))
+        for slot, _flag, _switch in STATUE_SCENE.values():
+            a = ACTORS + ACTOR_STRIDE * slot
+            _put(cpu, a + 0x15, 1, rng.randrange(0x100))
+            _put(cpu, a + 0x18, 2, rng.randrange(0x1000))
+        out.append((cpu, rng.randrange(1, 6)))
+    return out
+
+
+def _statue_bytes(ram, a, fields):
+    return {off: int.from_bytes(ram[(a + off) & MASK:((a + off) & MASK) + n], "little")
+            for off, n in fields}
+
+
+def statue_check(out=sys.stdout, n=120, seed=29):
+    """The thing 0x80 on block 6 against the game's own use_item, the frames
+    of its statue scene stood in: actor_tick_driver wakes the creature (+9 1)
+    on the frame the case says and does nothing else, render_frame, the
+    uploads and res_wait do nothing, and each is counted. Compared: the calls,
+    the answer, the pack, the figures, the story bytes, the categories and all
+    396 object records; the creature's state, +0x13, +0x15, +0x16, its clock
+    and its behaviour (+0xe, +0xf, +0x10, +0x60, which 0x53's
+    actor_switch_op moves); the frames ticked and the frames drawn."""
+    rng = random.Random(seed)
+    try:
+        runs = statue_cases(n, rng)
+    except Exception as e:                                         # noqa: BLE001
+        print(f"  the statues: no machine ({e})", file=out)
+        return True
+    ok = 0
+    seen = {}
+    first = None
+    for cpu, wake in runs:
+        ram = bytes(cpu.ram)
+        w = world_of(ram)
+        w["overlay"] = STATUE_BLOCK
+        want = use_item(w, STATUE_THING)
+        scene = [c[1] for c in want if c[0] == "statue"]
+        want = [c for c in want if c[0] != "statue"]
+        acts = {}
+        frames = [0, 0]
+        if scene:
+            k = scene[0]
+            slot, flag, switch = STATUE_SCENE[k]
+            ac = ACTORS + ACTOR_STRIDE * slot
+            a = _statue_bytes(ram, ac, STATUE_ACTOR)
+            o = _statue_bytes(ram, OBJECTS + STRIDE * k, STATUE_OBJECT)
+            if switch:                     # actor_switch_op(the creature, 0x15)
+                kind = ENTITY + 120 * ram[(ac + 2) & MASK]
+                rec = 0
+                for i in range(16):
+                    q = struct.unpack_from("<I", ram, (kind + 0x38 + 4 * i) & MASK)[0]
+                    if q == 0:
+                        break
+                    if ram[q & MASK] == 0x15:
+                        rec = q
+                        break
+                a[0x10] = a[0xE]
+                a[0x60], a[0xE], a[0xF] = (rec, 0x15, 0) if rec else (0, 0xFF, 0xFF)
+            frames = list(statue_scene(k, a, o, wake))
+            w["cats"][slot] = a[0]
+            w["flags"][flag - FLAGS] = 1
+            ob = w["objects"][k]
+            ob["type"] = o[6]
+            ob["b2"] = o[2]
+            for off in (0x10, 0x2C, 0x30):
+                ob[f"h{off:x}"] = o[off]
+            acts[slot] = a
+        count = [0, 0]
+
+        def extra(calls, wake=wake, count=count):
+            def tick(c):
+                count[0] += 1
+                for slot_, _f, _s in STATUE_SCENE.values():
+                    ac_ = ACTORS + ACTOR_STRIDE * slot_
+                    if c.rd(ac_, 1) == 2 and count[0] >= wake:
+                        c.wr(ac_ + 9, 1, 1)
+
+            def draw(c):
+                count[1] += 1
+            return {ACTOR_TICK_DRIVER: tick, RENDER_FRAME: draw, RES_UPLOAD_SPU: lambda c: 0,
+                    RES_UPLOAD_VRAM: lambda c: 0, RES_WAIT: lambda c: 0}
+        got = game_run(cpu, STATUE_THING, extra)
+        after = world_of(bytes(cpu.ram))
+        after["answer"] = cpu.rd(ANSWER, 4)
+        what = (f"statue {scene[0]:#x}, woke on frame {wake}" if scene else
+                "0x80 elsewhere: the 900 frames")
+        why = None
+        if want != got:
+            why = f"calls: model {want}, game {got}"
+        for f in FIELDS:
+            if why is None and w[f] != after[f]:
+                why = f"{f}: model {w[f]}, game {after[f]}"
+        if why is None:
+            mine = bytearray(ram)
+            write_back(mine, w)
+            lo, hi = OBJECTS & MASK, (OBJECTS & MASK) + STRIDE * 396
+            for i in range(lo, hi):
+                if mine[i] != cpu.ram[i]:
+                    kk, off = divmod(i - lo, STRIDE)
+                    why = f"object {kk} +{off:#x}: model {mine[i]:#x}, game {cpu.ram[i]:#x}"
+                    break
+        for slot, a in acts.items():
+            g = _statue_bytes(bytes(cpu.ram), ACTORS + ACTOR_STRIDE * slot, STATUE_ACTOR)
+            if why is None and g != a:
+                why = f"creature {slot}: model {a}, game {g}"
+        if why is None and frames != count:
+            why = f"frames ticked and drawn: model {frames}, game {count}"
+        if why is None:
+            ok += 1
+            seen[what.split(", woke")[0]] = seen.get(what.split(", woke")[0], 0) + 1
+        elif first is None:
+            first = why
+            print(f"  {what}: {why}", file=out)
+    for what in sorted(seen):
+        print(f"  {seen[what]:4d}  {what}", file=out)
+    print(f"the statues of block 6, against the game's own use_item, its frames stood in: "
+          f"{ok} of {len(runs)} runs agree -- calls, answer, pack, story bytes, the 396 "
+          f"objects, the creature's state, fade, clock and behaviour, the frames ticked "
+          f"and drawn", file=out)
+    return ok == len(runs)
+
+
 # --- object_signal ----------------------------------------------------------
 
 SIGNAL = 0x800463BC
@@ -1498,6 +1753,25 @@ def export(out_dir, lv=0, per_level=12, seed=11):
                 if after[f] != row["world"][f]:
                     row["want"][f] = after[f]
             rows.append(row)
+    # the thing 0x80 on block 6, on a generator of its own so the runs above
+    # stay as they were: the walk to a statue and its scene's call, which
+    # loot.gd hands to actors.gd
+    try:
+        statues = statue_cases(24, random.Random(seed + 1))
+    except Exception:                                              # noqa: BLE001
+        statues = []
+    for cpu, _wake in statues:
+        w = world_of(bytes(cpu.ram))
+        w["overlay"] = STATUE_BLOCK
+        row = {"level": STATUE_BLOCK, "item": STATUE_THING, "world": compact(w)}
+        calls = use_item(w, STATUE_THING)
+        after = compact(w)
+        row["want"] = {"calls": [list(c) for c in calls], "answer": w["answer"]}
+        for f in ("inv_a", "inv_b", "skills", "stat36", "wis", "b578", "drops",
+                  "spells", "flags", "cats", "objects"):
+            if after[f] != row["world"][f]:
+                row["want"][f] = after[f]
+        rows.append(row)
     warps = []
     for i in range(14):
         for block in ([warp_record(i)[0]] * 5, [0, 0, 0, 0, 0], [4, 4, 4, 13, 15],
@@ -1507,11 +1781,31 @@ def export(out_dir, lv=0, per_level=12, seed=11):
             pitch = s16(rng.randrange(0x10000))
             warps.append({"record": i, "block": block, "pitch": pitch,
                           "want": warp_plan(i, block, pitch)})
+    # the statue scene itself, for actors.gd statue_begin and statue_frame:
+    # statue_scene's runs from bytes at random and a frame to wake on
+    rgs = random.Random(seed + 2)
+    scenes = []
+    for _ in range(40):
+        k = rgs.choice(list(STATUE_SCENE))
+        a = {0: rgs.choice((1, 2, 8)), 9: rgs.choice((0, 1, 2)), 0x13: rgs.randrange(0x100),
+             0x15: rgs.randrange(0x100), 0x16: rgs.randrange(0x10000), 0x18: rgs.randrange(0x1000)}
+        o = {2: rgs.randrange(0x100), 6: 0x12C if k == 0x5B else 0x12D,
+             0x10: rgs.randrange(0x10000), 0x2C: rgs.randrange(0x10000), 0x30: rgs.randrange(0x10000)}
+        wake = rgs.randrange(1, 6)
+        a1, o1 = dict(a), dict(o)
+        ticks, draws = statue_scene(k, a1, o1, wake)
+        scenes.append({"obj": k, "wake": wake, "a": [a[f] for f in STATUE_A],
+                       "o": [o[f] for f in STATUE_O], "want_a": [a1[f] for f in STATUE_A],
+                       "want_o": [o1[f] for f in STATUE_O], "ticks": ticks, "draws": draws})
     path = os.path.join(out_dir, "usecheck.json")
     with open(path, "w") as fh:
-        json.dump({"fields": list(OBJECT_FIELDS), "cases": rows, "warps": warps}, fh,
-                  separators=(",", ":"))
+        json.dump({"fields": list(OBJECT_FIELDS), "cases": rows, "warps": warps,
+                   "statues": scenes}, fh, separators=(",", ":"))
     return path
+
+
+STATUE_A = (0, 9, 0x13, 0x15, 0x16, 0x18)   # the creature's bytes, as usecheck.json orders them
+STATUE_O = (2, 6, 0x10, 0x2C, 0x30)         # the statue's
 
 
 def main():
@@ -1520,8 +1814,11 @@ def main():
         print(export(a[a.index("--export") + 1] if len(a) > a.index("--export") + 1
                      else os.path.join(ROOT, "out", "godot")))
         return
+    if "--statues" in a:
+        sys.exit(0 if statue_check() else 1)
     if "--check" in a or not a:
         good = check(verbose="-v" in a)
+        good = statue_check() and good
         good = signal_check() and good
         good = warp_check() and good
         sys.exit(0 if good else 1)

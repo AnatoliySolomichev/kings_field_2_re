@@ -423,6 +423,8 @@ of its 61 (FORMATS.md, "A thing used").
 
 ```
 python3 tools/useitem.py --check     the model against the game's own use_item
+python3 tools/useitem.py --statues   the needle on block 6: the statues' scene,
+                                     its frames stood in, 120 of 120
 python3 tools/useitem.py --export D  useitem.json, usecheck.json and the truth
                                      glass's pages (read/N.png) into D
 ```

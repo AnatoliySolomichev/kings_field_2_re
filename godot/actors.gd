@@ -30,6 +30,7 @@ extends Node
 # @exe game
 
 const TICK_HZ := 15.0          # the game's frame, four blanks: see player.gd
+const STATUE_FRAMES := 16       # a statue's scene's frames once its creature is up
 const SLOTS := 200
 const DORMANT := 0
 const ACTIVE := 1
@@ -53,6 +54,9 @@ var rand_next := 1             # not `seed`, which is a global function
 var show_all := false
 var acc := 0.0
 var changes := 0
+# use_item's scene for one of block 6's statues while it runs (statue_begin),
+# else {}: the world held, this file's frames go on
+var statue := {}
 var shown := -1
 var last := PackedStringArray()
 var player: Node3D
@@ -175,17 +179,136 @@ func _exit_tree() -> void:
 func _process(dt: float) -> void:
 	if player == null or nodes.is_empty():
 		return
-	if KFGame.modal:                  # object_give's frames: they stand still
+	if KFGame.modal and statue.is_empty():   # object_give's frames: they stand still
 		return
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / TICK_HZ:
 		acc -= 1.0 / TICK_HZ
-		if not KFGame.follow:         # following the emulator, they are the game's
+		if not statue.is_empty():     # a statue's scene: its frames, the world held
+			_statue_tick()
+		elif not KFGame.follow:       # following the emulator, they are the game's
 			_pass(int(player.get("gx")), int(player.get("gz")))
 		_banks()
 	if changes != shown:
 		refresh()
 	_cull()
+
+
+# use_item's scene for the statue in slot `obj` (KFUseItem.STATUES), which
+# the thing 0x80 starts on block 6: begun here, its frames run by _process
+# while the world holds still (KFGame.modal), as the game runs them inside
+# use_item.
+# @port engine -- the scene begun and the world held while it runs
+func statue_scene(obj: int) -> void:
+	var rec: Array = KFUseItem.STATUES[obj]
+	var k := int(rec[0])
+	if k >= actors.size() or actors[k] == null:
+		KFInfo.note("statue %d: no creature in slot %d" % [obj, k])
+		return
+	var a: Dictionary = actors[k]
+	statue = statue_begin(obj, a, kinds.get(int(a["kind"]), {}))
+	changes += 1
+	KFGame.modal = true
+	KFInfo.note("statue %d: its scene, creature %d to category 2" % [obj, k])
+
+
+# A frame of the scene (statue_frame, actor_tick_driver's pass its tick) and
+# at its end the statue gone where the port keeps it (loot.gd statue_gone)
+# and the world let go.
+# @port engine -- the scene's frame at the game's 15 a second; its end acted out
+func _statue_tick() -> void:
+	var k := int(statue["k"])
+	var a = actors[k] if k < actors.size() else null
+	if a == null:
+		statue = {}
+		KFGame.modal = false
+		return
+	var px := int(player.get("gx"))
+	var pz := int(player.get("gz"))
+	var was := int(a["st"])
+	var done := statue_frame(statue, a, func(): _pass(px, pz))
+	if int(a["st"]) != was:
+		changes += 1
+	if done:
+		var lt := get_node_or_null("../Loot")
+		if lt != null and lt.has_method("statue_gone"):
+			lt.statue_gone(int(statue["obj"]))
+		KFInfo.note("statue %d: the scene over in %d frames, creature %d up" % [
+			int(statue["obj"]), int(statue["draws"]), k])
+		statue = {}
+		changes += 1
+		KFGame.modal = false
+
+
+# The scene's start: the creature category 2 and state 0 -- the statue in
+# slot 0x53's switched first to its kind's entrance (actor_switch_op 0x15) --
+# and what statue_frame keeps of the scene.
+# @orig game:0x8005ced0 use_item+0x2f0  status:verified -- slot 0x5b's scene, statue_begin and statue_frame: the self-test holds them to tools/useitem.py statue_scene, which statue_check holds to the game's own use_item with the frames stood in (120 of 120)
+# @orig game:0x8005d00c use_item+0x42c  status:verified -- slot 0x53's, the same; actor_switch_op 0x15 through KFCreatureAI
+static func statue_begin(obj: int, a: Dictionary, kind: Dictionary) -> Dictionary:
+	var rec: Array = KFUseItem.STATUES[obj]
+	a["st"] = DORMANT
+	a["cat"] = 2
+	if bool(rec[2]):
+		if not a.has("op"):
+			a["op"] = 0                # +0xe as actor_table_build leaves a slot never woken
+		KFCreatureAI.switch_to(a, KFCreatureAI.with_op(kind, 0x15))
+	return {"obj": obj, "k": int(rec[0]), "flag": int(rec[1]), "first": obj == 0x5B,
+		"wait": true, "n": STATUE_FRAMES, "ticks": 0, "draws": 0}
+
+
+# One frame of the scene; true on the last. First the frames until the
+# creature wakes: actor_tick_driver (`tick`) -- 0x53's clock (+0x18) zeroed
+# after it -- the frame drawn, and +9 asked after. Once it is awake: +0x15
+# -1, the statue's +0x10 0x400 and +2 5 (its fade and draw flags, which the
+# port's baked light does not show), the creature's +0x16 0x1000 and +0x13 5
+# (its light and semi-transparency), and sixteen frames, each stepping +0x15
+# down by 8, and the statue's fade and scale and the creature's +0x16 with
+# it, while +0x15 is above 100 (0x5b) or 0 (0x53) -- and else putting it
+# there, which from -1 it always does, so nothing steps. At the sixteenth:
+# the creature's +0x16 0x800, +0x13 0, category 1; the statue's type 0xff;
+# the story flag.
+# @port engine -- use_item+0x2f0's and +0x42c's frames, one a call (statue_begin marks them)
+static func statue_frame(s: Dictionary, a: Dictionary, tick: Callable) -> bool:
+	var obj := int(s["obj"])
+	var first := bool(s["first"])
+	if bool(s["wait"]):
+		tick.call()
+		s["ticks"] = int(s["ticks"]) + 1
+		if not first:
+			a["clock"] = 0
+		s["draws"] = int(s["draws"]) + 1
+		if int(a["st"]) == DORMANT:
+			return false
+		s["wait"] = false
+		a["b15"] = 0xFF
+		KFObjTable.put(obj, 0x10, 2, 0x400)
+		KFObjTable.put(obj, 2, 1, 5)
+		a["fade"] = 0x1000
+		a["b13"] = 5
+		return false
+	var v := int(a.get("b15", 0)) & 0xFF
+	if v & 0x80:
+		v -= 0x100
+	if (v < 0x65) if first else (v <= 0):
+		a["b15"] = 0x64 if first else 0
+	else:
+		a["b15"] = (v - 8) & 0xFF
+		KFObjTable.put(obj, 0x2C, 2, (KFObjTable.u16(obj, 0x2C) + 8) & 0xFFFF)
+		KFObjTable.put(obj, 0x30, 2, (KFObjTable.u16(obj, 0x30) + 8) & 0xFFFF)
+		KFObjTable.put(obj, 0x10, 2, (KFObjTable.u16(obj, 0x10) + 0x100) & 0xFFFF)
+		a["fade"] = (int(a["fade"]) - 0x100) & 0xFFFF
+	s["draws"] = int(s["draws"]) + 1
+	s["n"] = int(s["n"]) - 1
+	if int(s["n"]) > 0:
+		return false
+	a["fade"] = 0x800
+	a["b13"] = 0
+	a["cat"] = 1
+	KFObjTable.put(obj, 6, 2, 0xFF)
+	if int(s["flag"]) < KFTalk.flags.size():
+		KFTalk.flags[int(s["flag"])] = 1
+	return true
 
 
 # @port check -- F10 kills the nearest awake creature, the level's entry 19 first, as a death in play

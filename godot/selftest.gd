@@ -5576,7 +5576,67 @@ func _use_items() -> bool:
 			print("  first difference: warp record %d from %s: %s, python %s" % [int(c["record"]),
 				str(c["block"]), str(got), str(c["want"])])
 	print("warp_to: %d of %d plans match tools/useitem.py" % [wok, ws.size()])
-	return ok == cases.size() and wok == ws.size()
+	# block 6's statue scene: actors.gd statue_begin and statue_frame against
+	# tools/useitem.py statue_scene, which statue_check holds to the game's
+	# own -- a stand-in tick waking the creature on the case's frame
+	var sok := 0
+	var ss: Array = doc.get("statues", [])
+	var AN = load("res://actors.gd")
+	var keys := ["cat", "st", "b13", "b15", "fade", "clock"]
+	var offs := [[2, 1], [6, 2], [0x10, 2], [0x2C, 2], [0x30, 2]]
+	var size_was := KFObjTable.bytes.size()
+	if size_was < KFObjTable.STRIDE * KFObjTable.COUNT:
+		KFObjTable.bytes.resize(KFObjTable.STRIDE * KFObjTable.COUNT)
+	for c in ss:
+		var obj := int(c["obj"])
+		var at := obj * KFObjTable.STRIDE
+		var keep := KFObjTable.bytes.slice(at, at + KFObjTable.STRIDE)
+		var flag := int(KFUseItem.STATUES[obj][1])
+		while KFTalk.flags.size() <= flag:
+			KFTalk.flags.append(0)
+		var keep_flag := int(KFTalk.flags[flag])
+		KFTalk.flags[flag] = 0
+		var a := {"op": 0, "phase": 0, "prev": 0, "rec": null}
+		for i in keys.size():
+			a[keys[i]] = int(c["a"][i])
+		for i in offs.size():
+			KFObjTable.put(obj, int(offs[i][0]), int(offs[i][1]), int(c["o"][i]))
+		var sc: Dictionary = AN.statue_begin(obj, a, {"behaviours": []})
+		var n := [0]
+		var wake := int(c["wake"])
+		var tick := func():
+			n[0] += 1
+			if n[0] >= wake:
+				a["st"] = 1
+		var guard := 0
+		while not AN.statue_frame(sc, a, tick) and guard < 64:
+			guard += 1
+		var got_a := keys.map(func(kk): return int(a[kk]))
+		var got_o := []
+		for f in offs:
+			got_o.append(KFObjTable.u8(obj, 2) if int(f[0]) == 2 else KFObjTable.u16(obj, int(f[0])))
+		var why := ""
+		if str(got_a) != str((c["want_a"] as Array).map(func(v): return int(v))):
+			why = "the creature %s, python %s" % [str(got_a), str(c["want_a"])]
+		elif str(got_o) != str((c["want_o"] as Array).map(func(v): return int(v))):
+			why = "the statue %s, python %s" % [str(got_o), str(c["want_o"])]
+		elif int(sc["ticks"]) != int(c["ticks"]) or int(sc["draws"]) != int(c["draws"]):
+			why = "frames %d, %d, python %d, %d" % [int(sc["ticks"]), int(sc["draws"]),
+				int(c["ticks"]), int(c["draws"])]
+		elif int(KFTalk.flags[flag]) != 1:
+			why = "story flag 0x%x not set" % flag
+		for i in keep.size():
+			KFObjTable.bytes[at + i] = keep[i]
+		KFTalk.flags[flag] = keep_flag
+		if why == "":
+			sok += 1
+		elif sok == 0:
+			print("  first difference: statue 0x%x, waking on frame %d: %s" % [obj, wake, why])
+	if size_was < KFObjTable.STRIDE * KFObjTable.COUNT:
+		KFObjTable.bytes.resize(size_was)
+	print("statue scenes: %d of %d runs match tools/useitem.py statue_scene -- the creature's bytes, the statue's record, the story flag, the frames ticked and drawn" % [
+		sok, ss.size()])
+	return ok == cases.size() and wok == ws.size() and sok == ss.size()
 
 
 # The levels' own entry 4, godot/talk.gd's hook against the runs

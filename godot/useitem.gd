@@ -49,6 +49,11 @@ const FIRST_CRYSTAL := 0x71
 const FLASK := 0x76
 const FOUNTAINS := {0xFE: 0x77, 0xFB: 0x78}   # the type found, the potion it gives
 const STATUE_THING := 0x80
+# Block 6's two statues, by their slots: the creature each wakes, the story
+# flag it sets (0x801ba9ab, 0x801ba9b0) and whether the creature is switched
+# to its entrance (op 0x15) first -- actors.gd statue_scene runs the scene
+const STATUES := {0x5B: [3, 0x23, false], 0x53: [58, 0x28, true]}
+const STATUE_BLOCK := 6
 const ICHRIUS := {0x82: 1, 0x83: 6, 0x84: 9}  # Ichrius' eye, wings, crown: the warp records
 const NO_WARP := [0x19, 0x1B]                 # blocks the warp refuses
 const KEYS := [0x87, 0x89, 0x8A, 0x8B, 0x8C, 0x8E, 0x90]
@@ -109,7 +114,7 @@ static func load_from(path := "res://useitem.json") -> bool:
 
 
 # The routine: the arm, then the level's entry 2 (level_use), the banner, the stop.
-# @orig game:0x8005cbe0 use_item  status:partial -- every arm but block 6's two statues (their scene runs frames of the game until the creature wakes; here the thing goes on as when none is found); tools/useitem.py 2800 of 2800 runs of the game's own over every level, the self-test this to it; the level's own entry 2 is in for levels 1, 2, 5, 7, 20, 23, 25 and 27 (level_use), and logged for the rest, as entries 6 and 11 are
+# @orig game:0x8005cbe0 use_item  status:verified -- every arm: tools/useitem.py 2800 of 2800 runs of the game's own over every level, and block 6's statues apart, 120 of 120 with their scene's frames stood in (statue_check; the scene's frames are actors.gd statue_scene's, run after the tail here); the self-test this to it; the level's own entry 2 is in for levels 1, 2, 5, 7, 20, 23, 25 and 27 (level_use), and logged for the rest, as entries 6 and 11 are
 # @orig game:0x8005d60c use_item+0xa2c  status:verified -- the eaten things' arm: answered, item_consume has eaten them
 # @orig game:0x8005d748 use_item+0xb68  status:verified -- the tail: the level's entry 2, "Nothing happens", clear_movement_state
 static func run(w: Dictionary, item: int, c: KFCollision) -> Array:
@@ -125,7 +130,7 @@ static func run(w: Dictionary, item: int, c: KFCollision) -> Array:
 	elif item == FLASK:
 		_flask(w, c, calls)
 	elif item == STATUE_THING:
-		_statues(w, item, calls)
+		_statues(w, item, c, calls)
 	elif ICHRIUS.has(item) or (item >= 0x96 and item <= 0xA1):
 		_warp(w, item, calls)
 	elif item in KEYS:
@@ -356,10 +361,23 @@ static func _flask(w: Dictionary, c: KFCollision, calls: Array) -> void:
 	w["answer"] = 1
 
 
-# The thing 0x80: off block 6, taken and 0x801b2578 900 frames -- five on
-# every skill, as player_recalc_stats reads it -- and the stats.
-# @orig game:0x8005ce7c use_item+0x29c  status:partial -- off block 6; on it, the two statues (slots 0x5b and 0x53: their creatures' scenes, story bytes 0x801ba9ab and 0x801ba9b0) are not run, and the thing goes on as when none is found
-static func _statues(w: Dictionary, item: int, calls: Array) -> void:
+# The thing 0x80: on block 6, find_object's walk on, object by object, to
+# one of the two statues -- the answer, the thing taken, and its scene, which
+# the game runs here, frames and all, and the port as actors.gd's
+# (["statue", slot], loot.gd). Anywhere else, or with no statue in front:
+# taken and 0x801b2578 900 frames -- five on every skill, as
+# player_recalc_stats reads it -- and the stats.
+# @orig game:0x8005ce7c use_item+0x29c  status:verified -- tools/useitem.py statue_check, 120 of 120 runs of the game's own on block 6 with its scene's frames stood in, the model holding the walk, the thing taken and the call; the self-test this to it
+static func _statues(w: Dictionary, item: int, c: KFCollision, calls: Array) -> void:
+	if int(w["block"]) == STATUE_BLOCK:
+		var k := find_object(w, 0, c)
+		while k != -1 and not STATUES.has(k):
+			k = find_object(w, k + 1, c)
+		if k != -1:
+			w["answer"] = 1
+			_take(w, STATUE_THING, calls)
+			calls.append(["statue", k])
+			return
 	_take(w, item, calls)
 	w["b578"] = BONUS_FRAMES
 	w["answer"] = 1

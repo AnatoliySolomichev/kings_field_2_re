@@ -505,7 +505,7 @@ func _bytes_back(w: Dictionary) -> int:
 			finds[k][2] = typ
 			if (finds[k] as Array).size() > 13:
 				finds[k][13] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3A), 2)
-			if typ == 0xFF:
+			if typ == 0xFF or (b0 == 0 and _find_node(k) != null):
 				_free_find(k)
 		if rows.has(k):
 			if typ == 0xFF:
@@ -519,13 +519,35 @@ func _bytes_back(w: Dictionary) -> int:
 
 # An object the levels' own code freed (+6 0xff) out of sight: its node,
 # fNNN, which tools/level3d.py gives the ones it frees (FREED) instead of
-# putting them in the level's one mesh.
-# @port engine -- a freed object's model hidden
+# putting them in the level's one mesh -- and one of those switched off by
+# its +0 (level 6's statues, once their scene has run): object_collide
+# passes both by, so its circle goes too.
+# @port engine -- a freed object's model hidden, and its circle
 func _free_find(k: int) -> void:
-	var objs := get_node_or_null("../Objects")
-	var nd: Node3D = objs.find_child("f%03d" % k, true, false) if objs else null
+	var nd := _find_node(k)
 	if nd:
 		nd.visible = false
+	for o in player.coll.objects:
+		if int(o[0]) == k:
+			player.coll.object_moved(k, false, int(o[2]))
+			break
+
+
+# @port helper -- an object's node of its own, fNNN, or null
+func _find_node(k: int) -> Node3D:
+	var objs := get_node_or_null("../Objects")
+	return objs.find_child("f%03d" % k, true, false) if objs else null
+
+
+# The end of use_item's statue scene (actors.gd statue_frame): the statue's
+# type 0xff -- find_object passes it by, nothing draws it, object_collide
+# skips it.
+# @port engine -- a statue's +6 0xff where the port keeps it: its find row, its node, its circle
+func statue_gone(k: int) -> void:
+	if finds.has(k):
+		finds[k][2] = 0xFF
+	_free_find(k)
+	KFInfo.note("statue %d gone" % k)
 
 
 # An object's x moved by the levels' own code (level 4's gate 115, which its
@@ -2606,6 +2628,10 @@ func use_item(id: int) -> void:
 				if k < list.size() and list[k] != null:
 					_talk(list[k], false)
 				KFInfo.note("use: item %d handed to creature %d" % [id, k])
+			"statue":
+				if an != null and an.has_method("statue_scene"):
+					an.statue_scene(int(call[1]))
+				KFInfo.note("use: item %d wakes the statue in slot %d" % [id, int(call[1])])
 			"clear":
 				player.clear_movement()
 	if recalc:
