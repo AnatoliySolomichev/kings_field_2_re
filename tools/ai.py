@@ -10,6 +10,8 @@
                                      every level's creatures a frame at a time
     python3 tools/ai.py --vertical   actor_move_vertical against the game's own,
                                      its two queries answered from a script
+    python3 tools/ai.py --anim-flag  why start_anim leaves the game's +2 out:
+                                     nothing writes the switch it reads
 
 ## Where the behaviours are
 
@@ -181,7 +183,8 @@ def clock_passed(a, t):
 
 
 def start_anim(a, anim):
-    """actor_start_anim (0x8004c130), without the 0x80199148 case."""
+    """actor_start_anim (0x8004c130); its +2 for the actor at 0x80199148 is
+    one nothing turns on (anim_flag_check)."""
     if anim != 0xFF:
         a["anim"], a["clock"] = anim, 0
 
@@ -1527,7 +1530,7 @@ def s32w(v):
 
 def set_anim(a, anim):
     """0x8004c184: actor_start_anim unless it is the animation already playing
-    (without the 0x80199148 case)."""
+    (the +2 left out with it: anim_flag_check)."""
     if anim != 0xFF and a["anim"] != anim:
         a["anim"], a["clock"] = anim, 0
 
@@ -4102,10 +4105,89 @@ def vertical_export(per_level=8, seed=0x30F):
     return out
 
 
+# -- actor_start_anim's +2, which nothing turns on --------------------------------
+
+ANIM_ACTOR, ANIM_FLAG = 0x80199148, 0x80199150
+ANIM_READERS = ((0x8004C130, 0x54), (0x8004C184, 0x6C))   # actor_start_anim, sub_8004c184
+
+
+def anim_flag_check(out=sys.stdout):
+    """Why start_anim and set_anim leave out the game's +2.
+
+    actor_start_anim (0x8004c130) and sub_8004c184 add 2 to the animation they
+    start while the byte at 0x80199150 is set and the word at 0x80199148 is the
+    actor. Every instruction of the four executables and the 28 overlays whose
+    immediate, over `lui 0x801a`, lands on 0x80199148..0x80199153 -- with any
+    base register, so it can count too many and miss none built that way -- is
+    one of those two routines' four loads: none stores there or makes the
+    address, no word of them points there, and every snapshot holds 0 in both.
+    A switch for debugging, which nothing but a debugger turns on."""
+    import mips
+    import overlay
+    loads = (0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26)
+    lo, hi = ANIM_ACTOR, ANIM_FLAG + 4
+    reads, other, images = [], [], 0
+
+    def scan(tag, base, text):
+        for off in range(0, len(text) - 3, 4):
+            w = struct.unpack_from("<I", text, off)[0]
+            if lo <= w < hi:
+                other.append(f"{tag} {base + off:#010x} the word {w:#010x}")
+            op = w >> 26
+            if op not in loads + (0x28, 0x29, 0x2A, 0x2B, 0x2E, 0x09, 0x0D):
+                continue
+            imm = w & 0xFFFF
+            at = (0x801A0000 + (imm - 0x10000 if imm & 0x8000 else imm)) & 0xFFFFFFFF
+            if lo <= at < hi:
+                if op in loads:
+                    reads.append((tag, base + off))
+                else:
+                    other.append(f"{tag} {base + off:#010x} {w:#010x}, {at:#010x}")
+
+    for nick in ("boot", "open", "game", "end"):
+        try:
+            e = mips.load(nick)
+        except Exception:                                          # noqa: BLE001
+            continue
+        images += 1
+        scan(nick, e.base, e.text)
+    overlays = 0
+    for lv in range(28):
+        try:
+            raw = overlay.overlay(lv)[0]
+        except Exception:                                          # noqa: BLE001
+            raw = None
+        if raw is not None:
+            overlays += 1
+            scan(f"level {lv}", overlay.BASE, raw)
+    snaps = sorted(glob.glob(os.path.join(ROOT, "out", "snap", "*.ram")))
+    zero = 0
+    for p in snaps:
+        b = open(p, "rb").read()
+        zero += (b[ANIM_FLAG & 0x1FFFFF] == 0
+                 and struct.unpack_from("<I", b, ANIM_ACTOR & 0x1FFFFF)[0] == 0)
+    if not images:
+        print("actor_start_anim's +2: no executables to read", file=out)
+        return True
+    inside = sum(1 for tag, at in reads
+                 if tag == "game" and any(r <= at < r + n for r, n in ANIM_READERS))
+    ok = not other and inside == len(reads) and zero == len(snaps)
+    print(f"actor_start_anim's +2 (the byte 0x80199150, the actor 0x80199148): "
+          f"{len(reads)} reads, {inside} of them in actor_start_anim and "
+          f"sub_8004c184; {len(other)} stores, addresses made or words pointing "
+          f"there over {images} executables and {overlays} overlays; 0 in "
+          f"{zero} of {len(snaps)} snapshots", file=out)
+    for o in other:
+        print(f"  {o}", file=out)
+    return ok
+
+
 def main():
     a = sys.argv[1] if len(sys.argv) > 1 else "0"
     if a == "--vertical":
         sys.exit(0 if vertical_check() else 1)
+    if a == "--anim-flag":
+        sys.exit(0 if anim_flag_check() else 1)
     if a == "--arms":
         ok = arm_check(verbose="-v" in sys.argv)
         ok = lob_check() and ok
@@ -4118,6 +4200,7 @@ def main():
         sys.exit(0 if check_locked(verbose=True) else 1)
     if a == "--check":
         ok = check()
+        ok = anim_flag_check() and ok
         ok = hold_check() and ok
         ok = score_check() and ok
         ok = arm_check() and ok

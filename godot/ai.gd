@@ -93,7 +93,7 @@ static func clock_passed(a: Dictionary, t: int) -> bool:
 	return t < int(a["clock"]) and not t < int(a["clock"]) - int(a["step"])
 
 
-# @orig game:0x8004c130 actor_start_anim  status:partial -- not the +2 it adds while 0x80199150 is set for the actor at 0x80199148
+# @orig game:0x8004c130 actor_start_anim  status:verified -- inside actor_tick's arm_check, the animation (+0xc) and its clock (+0x18) every frame, 52 861 of 52 861; its +2 while the byte 0x80199150 is set for the actor the word 0x80199148 names is left out: nothing writes either (tools/ai.py anim_flag_check: their 4 reads, in this routine and sub_8004c184, and no store, address made or word pointing there in the 4 executables and 28 overlays; 0 in 22 of 22 snapshots)
 static func start_anim(a: Dictionary, anim: int) -> void:
 	if anim != 0xFF:
 		a["anim"] = anim
@@ -1297,7 +1297,7 @@ var index := 0
 var object_at: Callable
 
 
-# @orig game:0x8004c184 sub_8004c184  status:transcribed -- actor_start_anim unless the animation is the one playing; not the +2 it adds while 0x80199150 is set for the actor at 0x80199148
+# @orig game:0x8004c184 sub_8004c184  status:verified -- actor_start_anim unless the animation is the one playing; inside actor_tick's arm_check, the animation and its clock every frame, 52 861 of 52 861; the +2 left out as start_anim's is (tools/ai.py anim_flag_check)
 static func set_anim(a: Dictionary, anim: int) -> void:
 	if anim != 0xFF and int(a["anim"]) != anim:
 		a["anim"] = anim

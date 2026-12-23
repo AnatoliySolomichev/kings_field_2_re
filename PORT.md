@@ -45,7 +45,7 @@ and `@port` says which kind of the port's own code a function is:
 
 1614 functions in 76 files: **793 reproduce
 code of the game** and 821 are the port's own
-(206 check, 47 data, 183 engine, 385 helper). 887 markers, 1706 addresses cited in
+(206 check, 47 data, 183 engine, 385 helper). 887 markers, 1704 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -333,7 +333,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`clock`](godot/ai.gd#L74) | `game:0x8004db3c` actor_clock | transcribed |
 | [`clock_loop`](godot/ai.gd#L83) | `game:0x8004db08` sub_8004db08 | transcribed |
 | [`clock_passed`](godot/ai.gd#L91) | `game:0x8004db98` actor_clock_passed | transcribed |
-| [`start_anim`](godot/ai.gd#L97) | `game:0x8004c130` actor_start_anim | partial |
+| [`start_anim`](godot/ai.gd#L97) | `game:0x8004c130` actor_start_anim | verified |
 | [`switch_to`](godot/ai.gd#L104) | `game:0x8004b94c` actor_switch | transcribed |
 | [`entrance`](godot/ai.gd#L119) | `game:0x8004c3bc` actor_activate+0x1cc | transcribed |
 |  | `game:0x8004c068` kind_behaviour_with_op | transcribed |
@@ -357,7 +357,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`v_query`](godot/ai.gd#L573) | `game:0x80033f38` collide_query | partial |
 | [`move_vertical`](godot/ai.gd#L605) | `game:0x8004e330` actor_move_vertical | verified |
 | [`tick`](godot/ai.gd#L691) | `game:0x800500a8` actor_tick | verified |
-| [`set_anim`](godot/ai.gd#L1301) | `game:0x8004c184` sub_8004c184 | transcribed |
+| [`set_anim`](godot/ai.gd#L1301) | `game:0x8004c184` sub_8004c184 | verified |
 | [`blow_args`](godot/ai.gd#L1313) | — port's own, *helper*: the arguments the arms load for actor_blow (0x8004d254), kept as the game passes them | |
 | [`fly_state`](godot/ai.gd#L1323) | `game:0x8004e31c` sub_8004e31c | transcribed |
 | [`_struck`](godot/ai.gd#L1331) | — port's own, *helper*: the arguments the arms load for player_take_hit (0x8002ab18), kept as the game passes them | |
@@ -2905,8 +2905,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004c068` kind_behaviour_with_op | [`godot/ai.gd:1414`](godot/ai.gd#L1414) | `func with_op` | transcribed |
 | `game:0x8004c0b0` actor_switch_op | [`godot/ai.gd:1876`](godot/ai.gd#L1876) | `func switch_op` | transcribed |
 | `game:0x8004c104` actor_finish | [`godot/ai.gd:279`](godot/ai.gd#L279) | `func finish` | transcribed |
-| `game:0x8004c130` actor_start_anim | [`godot/ai.gd:96`](godot/ai.gd#L96) | `func start_anim` | partial |
-| `game:0x8004c184` sub_8004c184 | [`godot/ai.gd:1300`](godot/ai.gd#L1300) | `func set_anim` | transcribed |
+| `game:0x8004c130` actor_start_anim | [`godot/ai.gd:96`](godot/ai.gd#L96) | `func start_anim` | verified |
+| `game:0x8004c184` sub_8004c184 | [`godot/ai.gd:1300`](godot/ai.gd#L1300) | `func set_anim` | verified |
 | `game:0x8004c1f0` actor_activate | [`godot/actors.gd:834`](godot/actors.gd#L834) | `func _activate` | transcribed |
 | `game:0x8004c380` actor_activate+0x190 | [`godot/actors.gd:884`](godot/actors.gd#L884) | `func _try` | transcribed |
 | `game:0x8004c3bc` actor_activate+0x1cc | [`godot/ai.gd:117`](godot/ai.gd#L117) | `func entrance` | transcribed |

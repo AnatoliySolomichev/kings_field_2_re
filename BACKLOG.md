@@ -1361,9 +1361,13 @@ each one is also in its function's marker, as `partial` and what differs:
   routines themselves are the overlays' and are not ported.
 * **A crossing that changes only the textures reloads the level** in the
   port: level 12's slots 143 and 144 (§1).
-* **`actor_start_anim` adds 2** to the animation while `0x80199150` is set for
-  the actor at `0x80199148`; `ai.gd start_anim` does not, nor `set_anim`
-  (`0x8004c184`), which has the same case.
+* **`actor_start_anim`'s +2 -- settled, 2026-12-23: nothing turns it on.**
+  It adds 2 to the animation while `0x80199150` is set for the actor at
+  `0x80199148`, and so does `set_anim` (`0x8004c184`). No instruction of the
+  four executables or the 28 overlays writes either word or makes its
+  address; the two routines' four loads are all that reach them, and every
+  snapshot holds 0 (`tools/ai.py --anim-flag`, FORMATS.md). The port leaves
+  it out, and both routines are held inside `actor_tick`'s `arm_check`.
 * **The creature machine: what is left of `actor_tick`.** Every arm a record
   on the disc reaches is in and held to the game's own (`tools/ai.py
   --arms`, FORMATS.md "The rest of the arms"), the fliers' among them, and

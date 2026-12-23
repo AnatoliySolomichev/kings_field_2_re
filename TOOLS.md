@@ -1715,6 +1715,10 @@ python3 tools/ai.py --tail        actor_tick's tail for a part and its leader,
 python3 tools/ai.py --vertical    actor_move_vertical against the game's own:
                                   1680 of 1680 over every level's kinds, its
                                   two queries answered from a script
+python3 tools/ai.py --anim-flag   why start_anim leaves the game's +2 out: the
+                                  4 loads of 0x80199148 and 0x80199150, no
+                                  store in any executable or overlay, 0 in 22
+                                  of 22 snapshots
 ```
 
 `--vertical` (2026-12-11) is the first check `actor_move_vertical` has had:

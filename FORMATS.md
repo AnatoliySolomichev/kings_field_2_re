@@ -10310,6 +10310,15 @@ opcode, +0xf = 0. The animation clock is +0x18, 0 to 0xfff: `actor_clock`
 (`0x8004db98`) says whether a time was crossed this frame, and
 `actor_start_anim` (`0x8004c130`) sets the animation at +0xc and the clock to 0.
 
+Both it and `sub_8004c184` (the same, unless the animation is the one
+playing) add 2 to the animation while the byte at `0x80199150` is set and
+the word at `0x80199148` is the actor -- a switch nothing turns on. No
+instruction of the four executables or the 28 overlays stores there or makes
+either address, and no word of them points there: the only four that reach
+them are the two routines' loads. Every snapshot holds 0 in both
+(`tools/ai.py --anim-flag`, run by `--check`). It is a debugging leftover,
+reachable only from a debugger, and the port leaves it out.
+
 Moving is a velocity at +0x50 and +0x54 eased towards a target, a turn of the
 yaw at +0x42, and `actor_move_horizontal`; opcode 5 walks towards the player or
 away by a flag at +0x70, which it sets from the distance against the
