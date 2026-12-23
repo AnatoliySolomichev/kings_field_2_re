@@ -1451,11 +1451,15 @@ def build_lifts(lv, load, grid, look, prims_of, rows):
             # and which layer of the port's collision cells (0 or 3) is the
             # upper one the entry's first and third bytes go to
             "stamps": [[[x, z, list(q)] for x, z, q in t] for t in (shape, tile)],
-            "hi": 3 if o["b0"] != 1 else 0}
+            "hi": 3 if o["b0"] != 1 else 0,
+            # the two tables' addresses and the +0 stamp_table is handed,
+            # for objplace.gd stamp_table at run time (doors.gd _stamp_table)
+            "tables": list(doors.lift_tables(load, o)), "stamp_b0": o["b0"]}
         if o["op"] in doors.WALL_OPS:
             # a hidden wall: one table for both, laid with the +0 the loader
             # kept at +0x40; the rectangle the player opens it from
             row["hi"] = 3 if o["tail"][8] != 1 else 0
+            row["stamp_b0"] = o["tail"][8]
             row["rect"] = list(doors.wall_rect(o["tail"]))
             row["stay"] = bool(o["tail"][6] & 2)
         rows.append(row)
@@ -2362,7 +2366,7 @@ def verify(out="out/godot"):
                            capture_output=True, text=True, timeout=900)
         errors = 0
         for line in (r.stdout + r.stderr).splitlines():
-            if line.startswith(("the world:", "the levels' code", "the trapped chest", "the map:", "the save point:", "the save point, unformatted:", "the traps to USE:",
+            if line.startswith(("the world:", "the levels' code", "the trapped chest", "the map:", "the save point:", "the save point, unformatted:", "the traps to USE:", "the stamps in step:",
                                 "  first")) or "SCRIPT ERROR" in line:
                 print("   " + line.strip())
             errors += "SCRIPT ERROR" in line

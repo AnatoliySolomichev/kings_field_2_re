@@ -114,6 +114,15 @@ LIFT_WAIT = 0x14          # the state it counts up to while standing open
 LIFT_CLEAR = (0x700, 0xC80)   # collide_query's radius and height, flags 0xc0
 
 
+def lift_tables(ld, r):
+    """The addresses of a lift door's two stamp tables in GAME.EXE, the shape
+    one and the tile one; a hidden wall's one table, twice."""
+    import objload
+    if r["op"] in WALL_OPS:
+        return (wall_table(ld, r),) * 2
+    return objload.DOOR_TABLES[r["op"]]
+
+
 def lift_stamps(ld, r):
     """(shape table, tile table), each [(cx, cz, the entry's 8 bytes)], for a
     lift door -- stamp_table's cells worked out once, as objload does them. A
@@ -121,10 +130,7 @@ def lift_stamps(ld, r):
     import objload
     c, s = movement.game_cos(r["angles"][1]), movement.game_sin(r["angles"][1])
     out = []
-    if r["op"] in WALL_OPS:
-        tables = (wall_table(ld, r),) * 2
-    else:
-        tables = objload.DOOR_TABLES[r["op"]]
+    tables = lift_tables(ld, r)
     for tb in tables:
         rows, e = [], tb
         while ld.exe.bytes(e, 1)[0] != 0xFF:

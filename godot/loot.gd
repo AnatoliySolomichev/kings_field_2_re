@@ -2151,17 +2151,22 @@ func _trap_world() -> void:
 			return int(KFGame.block[0]) if not KFGame.block.is_empty() else player._level()}
 
 
-# object_set_present: the scale, and the cell's tile by its node (tNNN), which
-# shows the row's +0x17 while the trap is away and 0xfc, nothing, while it is
-# here. The tile goes into KFGrid.bytes at the layer the record's +0 picks
-# (b0 1 the lower, else the upper) and its upper copy into collision.upper;
-# the row's +0x2c..+0x30 (sx, sy, sz) take the same 0x1000/0 as d["scale"].
-# objects_forced_present is only ever cleared, so its branch is not here.
-# @orig game:0x80044b40 object_set_present  status:transcribed -- over the trap's held record, as objplace.gd object_set_present (verified through the loader's classes 0x07, 0x51 and 0x52) over the table: the tile into KFGrid's bytes and the scale; this copy itself no check runs (BACKLOG.md §12)
+# object_set_present for a trap: objplace.gd's, held to the game's own by
+# the loader's cases, over the trap's record in the object table -- the
+# cell's tile into KFGrid at the layer the record's +0 picks, 0xfc (not
+# drawn) while the trap is here, the row's +0x17 while it is away, and the
+# scale 0x1000 or 0 -- then what the port keeps of it brought into step: the
+# trap's held scale, a row's sx, sy and sz, and the collision's upper copy of
+# the tile. objects_forced_present is only ever cleared: 0.
+# @port engine -- KFObjPlace.object_set_present on the trap's record, its held scale and the collision's copy kept with it
 func _trap_present(d: Dictionary, on: int, tile: int) -> void:
-	var v := 0x1000 if on != 0 else 0
-	d["scale"] = v
 	var k := int(d["slot"])
+	KFObjTable.put(k, 0x14, 4, int(d["x"]))     # the record as the trap stands now
+	KFObjTable.put(k, 0x1C, 4, int(d["z"]))
+	KFObjTable.put(k, 0, 1, int(d["b0"]))
+	KFObjPlace.object_set_present(k, on, tile, 0)
+	var v := KFObjTable.u16(k, 0x2C)
+	d["scale"] = v
 	if rows.has(k):
 		var r = rows[k]
 		r["sx"] = v
@@ -2170,12 +2175,8 @@ func _trap_present(d: Dictionary, on: int, tile: int) -> void:
 	var cx := int(d["x"]) >> 11
 	var cz := int(d["z"]) >> 11
 	var goff := KFGrid.layer_at(cx, cz, int(d["b0"]))
-	if goff >= 0 and goff < KFGrid.SIZE:
-		var g := KFGrid.bytes
-		g[goff] = 0xFC if on != 0 else tile & 0xFF
-		KFGrid.bytes = g
-		if int(d["b0"]) != 1 and not player.coll.upper.is_empty():
-			player.coll.upper[cz * KFGrid.W + cx] = g[goff]
+	if goff >= 0 and goff < KFGrid.SIZE and int(d["b0"]) != 1 and not player.coll.upper.is_empty():
+		player.coll.upper[cz * KFGrid.W + cx] = KFGrid.bytes[goff]
 
 
 # The game's objects while the port follows the emulator (ghost.gd), as

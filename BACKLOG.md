@@ -1138,22 +1138,26 @@ and the game, one to one"; PORT.md the table). The pass that put the markers on
 read each function against the code it names, and this is what it left open --
 each one is also in its function's marker, as `partial` and what differs:
 
-* **Copies of verified routines, and the markers of 2026-12-22 set back
-  (2026-12-23).** `doors.gd stamp_rect` and `_stamp_table` and `loot.gd
-  _trap_present` are copies of `objplace.gd`'s `stamp_rect`, `stamp_table`
-  and `object_set_present`, which the loader's cases hold to the game's own:
-  the doors' copy keeps the collision copies in step, `_stamp_table` works
-  over cells tools/level3d.py worked out at export, and the traps' runs over
-  the trap's held record, not the object table. They had been marked
-  verified "through the shared routine" on 2026-12-22 -- no check runs them
-  -- and are transcribed now. Wanted: one routine each, `KFObjPlace`'s,
-  with the copies' syncing after it; the traps' held records into
-  `KFObjTable` first. `actor_wake`'s `grid_mark(+1)` (also 2026-12-22) is
-  out again: the port works the creatures' marks out where they are asked
-  (`actors.gd marks_cell`) and keeps no unmarking as a creature moves, so a
-  mark written at the wake only piled up in `KFGrid`. `damage.gd hit` and
+* **Copies of verified routines folded, and the markers of 2026-12-22 set
+  back (2026-12-23).** `doors.gd stamp_rect` and `_stamp_table` and `loot.gd
+  _trap_present` were copies of `objplace.gd`'s `stamp_rect`, `stamp_table`
+  and `object_set_present` -- which the loader's cases hold to the game's own
+  -- marked verified "through the shared routine" on 2026-12-22 with no
+  check running them. They call `KFObjPlace`'s now and keep only what is the
+  port's: the collision's copies of the grid synced after (cells, the upper
+  tile, the lighting, the fence), a lift's drawn tiles, a trap's held scale;
+  `_stamp_table` is handed each door's table addresses and stamping `+0`
+  (`tools/level3d.py`, `tools/doors.py lift_tables`). Against the copies they
+  replaced, on level 0: 400 of 400 random `stamp_rect`s and 24 of 24 tables
+  alike, every field; and `worldcheck.gd _stamps_in_step` keeps the copies
+  in step with the grid after them, 19 200 of 19 200 (a sync dropped: 19 192).
+  `actor_wake`'s `grid_mark(+1)` (also 2026-12-22) is out again: the port
+  works the creatures' marks out where they are asked (`actors.gd
+  marks_cell`) and keeps no unmarking as a creature moves, so a mark
+  written at the wake only piled up in `KFGrid`. `damage.gd hit` and
   `level_load+0x7e0` are partial again, as their notes say; `tools/portmap.py
-  --rises d224758` lists every rise of that day and whether its code moved.
+  --rises d224758 1d73fa8` lists every rise of that day and whether its code
+  moved.
 * **USE's walk is the game's one walk -- in, 2026-12-23** (FORMATS.md, "What
   USE answers"). The port walked twice, `doors.gd`'s then `loot.gd`'s, and
   `loot.gd`'s reached only its rows and the fountains: the traps' arm

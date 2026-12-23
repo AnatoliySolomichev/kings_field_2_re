@@ -39,6 +39,7 @@ func _process(_dt: float) -> bool:
 	ok = _save_point() and ok
 	ok = _save_unformatted() and ok
 	ok = _trap_use() and ok
+	ok = _stamps_in_step() and ok
 	if not ok:
 		quit(1)
 	return ok
@@ -380,3 +381,60 @@ func _trap_use() -> bool:
 	print("the traps to USE: %d of %d of level 0's traps at rest sprung by USE (slots %s), %d swinging two frames on" % [
 		sprung, ks.size(), str(ks), swung])
 	return ks.size() == 4 and sprung == ks.size() and swung == ks.size()
+
+
+# Every lift door's and hidden wall's two tables laid open and shut again
+# (doors.gd _stamp_table) and a stamp_rect of each mask a level's code or an
+# arm hands it -- the grid through objplace.gd's own stamp_table and
+# stamp_rect, the collision's copies synced after -- then every cell's
+# collision fields and upper tile as the grid holds them, which the
+# self-test's _coming_in asks of the level as it comes in. Put back after.
+# @port check -- the collision's copies in step with the grid after the doors' stamps
+func _stamps_in_step() -> bool:
+	var dn = world.get_node_or_null("Doors")
+	var pl = world.get_node_or_null("Player")
+	if dn == null or pl == null or KFGrid.bytes.size() != KFGrid.SIZE:
+		print("the stamps in step: no doors, player or grid")
+		return false
+	var keep_g: PackedByteArray = KFGrid.bytes.duplicate()
+	var keep_c: PackedInt32Array = pl.coll.cells.duplicate()
+	var keep_u: PackedByteArray = pl.coll.upper.duplicate()
+	var keep_f: PackedByteArray = pl.coll.fence.duplicate()
+	var keep_l: PackedByteArray = pl.coll.light.duplicate()
+	var keep_d := []
+	var laid := 0
+	for d in dn.lifts + dn.walls:
+		keep_d.append([d, (d["drawn"] as Array).duplicate(), d.get("tile_open"), d.get("shape_open")])
+		for sel in [1, 0]:
+			for t in 2:
+				dn._stamp_table(d, t, sel)
+				laid += 1
+	var rects := 0
+	for mask in [0x2D, 0x2F, 0x7F, 0x01, 0x10, 0x20]:
+		for ang in [0, 0x400, 0x800, 0xC00]:
+			dn.stamp_rect(2, 12, 12, 40, 44, 3, 2, ang, mask)
+			rects += 1
+	var bad := 0
+	for c in KFGrid.W * KFGrid.W:
+		var o := c * KFGrid.CELL
+		for layer in 2:
+			var l := o + 5 * layer
+			var at := c * 6 + 3 * layer
+			if [int(KFGrid.bytes[l + 3]), int(KFGrid.bytes[l + 2]) & 3, int(KFGrid.bytes[l + 1])] \
+					!= [pl.coll.cells[at], pl.coll.cells[at + 1], pl.coll.cells[at + 2]]:
+				bad += 1
+		if int(KFGrid.bytes[o + 5]) != int(pl.coll.upper[c]):
+			bad += 1
+	KFGrid.bytes = keep_g
+	pl.coll.cells = keep_c
+	pl.coll.upper = keep_u
+	pl.coll.fence = keep_f
+	pl.coll.light = keep_l
+	for e in keep_d:
+		e[0]["drawn"] = e[1]
+		e[0]["tile_open"] = e[2]
+		e[0]["shape_open"] = e[3]
+	var n := KFGrid.W * KFGrid.W * 3
+	print("the stamps in step: %d tables of level 0's %d lifts and walls and %d stamp_rects laid, %d of %d cells' collision fields and upper tiles as the grid holds them" % [
+		laid, keep_d.size(), rects, n - bad, n])
+	return laid > 0 and bad == 0

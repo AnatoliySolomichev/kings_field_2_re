@@ -619,14 +619,16 @@ func _draw_gate(d: Dictionary) -> void:
 		KFAnim.animate(d["skin"], int(d["anim"]), int(d["counter"]))
 
 
-# stamp_table (0x800443c8) with the cells worked out at export: table 0 is the
-# shape, 1 the tile; `sel` picks an entry's first four bytes or its last. 0xfc
-# leaves a shape and 0xff a tile as it is. The grid bytes (KFGrid, the game's
-# level_grid) take both layers' shapes (+3) and tiles (+0) -- the upper layer
-# is `hi`, byte +5 unless b0 is 1 -- and the port's collision cells and
-# collision.upper copy are brought into step with them. The tiles of the
-# drawn layer are kept in `drawn` to show or hide the door's tNNN cells.
-# @orig game:0x800443c8 stamp_table  status:transcribed -- the whole table (shapes 0xfc, tiles 0xff) over the cells tools/level3d.py worked out at export, into KFGrid's bytes and the collision copies: objplace.gd stamp_table's arithmetic (verified through the loader's cases) in a copy no check runs itself (BACKLOG.md §12); the flag byte (0xff here) not carried
+# stamp_table (0x800443c8) for a lift door or a hidden wall, its table `t`
+# (0 the shapes, 1 the tiles) at `sel` (an entry's first four bytes or its
+# last): the grid (KFGrid, the game's level_grid) through objplace.gd's
+# stamp_table, held to the game's own by the loader's cases, over the table's
+# address and the +0 tools/level3d.py exports for the door; then the port's
+# collision cells and its upper copy brought into step over the cells the
+# table names -- worked out at export as objplace.gd works them -- and the
+# tiles of the drawn layer kept in `drawn` to show or hide the door's tNNN
+# cells. Without a grid in hand the cells take the table's bytes as they are.
+# @port engine -- KFObjPlace.stamp_table, then the collision's copies and the drawn tiles kept with the grid
 func _stamp_table(d: Dictionary, t: int, sel: int) -> void:
 	if t == 1:
 		d["tile_open"] = sel == 1
@@ -638,29 +640,22 @@ func _stamp_table(d: Dictionary, t: int, sel: int) -> void:
 	var glo := 0 if hi == 3 else 5
 	var cells: PackedInt32Array = player.coll.cells
 	var upper: PackedByteArray = player.coll.upper
+	var has_grid := KFGrid.bytes.size() == KFGrid.SIZE and d.has("tables") and KFObjPlace.load_stamps()
+	if has_grid:
+		KFObjPlace.stamp_table(player.coll, int(d["stamp_b0"]), int(d["x"]), int(d["z"]),
+			int(d["yaw"]), int(d["tables"][t]), sel, 0xFF)
 	var g := KFGrid.bytes
-	var has_grid := g.size() == KFGrid.SIZE
 	var entries: Array = d["stamps"][t]
 	for i in entries.size():
 		var e: Array = entries[i]
-		var cx := int(e[0])
-		var cz := int(e[1])
-		if cx < 0 or cx >= 80 or cz < 0 or cz >= 80:
-			continue
 		var q: Array = e[2]
 		var b := sel * 4
-		var cell := cz * 80 + cx
+		var base := KFGrid.at(int(e[0]), int(e[1]))
+		if base < 0 or base + KFGrid.CELL > KFGrid.SIZE:
+			continue
+		var cell := base / KFGrid.CELL
 		var o := cell * 6
-		var base := cell * KFGrid.CELL
 		if has_grid:
-			if int(q[b]) != 0xFC:
-				g[base + ghi + 3] = int(q[b])
-			if int(q[b + 1]) != 0xFC:
-				g[base + glo + 3] = int(q[b + 1])
-			if int(q[b + 2]) != 0xFF:
-				g[base + ghi] = int(q[b + 2])
-			if int(q[b + 3]) != 0xFF:
-				g[base + glo] = int(q[b + 3])
 			cells[o + hi] = int(g[base + ghi + 3])
 			cells[o + lo] = int(g[base + glo + 3])
 			if hi == 3 and not upper.is_empty():
@@ -676,7 +671,6 @@ func _stamp_table(d: Dictionary, t: int, sel: int) -> void:
 				var tile := int(q[b + (2 if hi == 3 else 3)])
 				if tile != 0xFF:
 					d["drawn"][i] = tile
-	KFGrid.bytes = g
 	player.coll.cells = cells
 	player.coll.upper = upper
 
@@ -812,20 +806,60 @@ func _stamp(d: Dictionary, shift: int) -> void:
 	player.coll.fence = fence
 
 
-# stamp_rect (0x800445b8) as a level's own code asks it, any mask: a w x h
-# block of layer-1 cells from (sx, sz) to (dx, dz), turned by (-(angle >> 10))
-# & 3 quarter turns, the fields the mask picks of those the port's cells keep
-# -- 2 the height, 4 the rotation (added to by the turn), 8 the shape, 0x10
-# +0x9's lighting class (low six bits), 0x20 its fence, 0x40 its top bit;
-# nothing unless b0 & 2, or when sx, dx or w is 0xff. The level grid
-# (KFGrid, the game's level_grid) takes every field; the collision cells and
-# its upper tile, lighting and fence copies are brought into step with it.
-# @orig game:0x800445b8 stamp_rect  status:transcribed -- the whole mask over KFGrid's bytes, the collision copies kept in step: a copy of objplace.gd stamp_rect (verified through the loader's cases) that no check runs itself (BACKLOG.md §12); tools/doors.py's runtime stamps are mask 0x2d
+# stamp_rect (0x800445b8) as a level's own code or an arm asks it, any mask:
+# the grid (KFGrid, the game's level_grid) through objplace.gd's stamp_rect,
+# held to the game's own by the loader's cases; then the port's collision
+# cells and their upper tile, lighting and fence copies brought into step
+# over the block it wrote -- w x h at (dx, dz), h x w when turned an odd
+# quarter. Nothing unless b0 & 2, or when sx, dx or w is 0xff. Without a grid
+# in hand the cells are copied among themselves (_stamp_cells).
+# @port engine -- KFObjPlace.stamp_rect, then the collision's copies of the grid kept in step
 func stamp_rect(b0: int, sx: int, sz: int, dx: int, dz: int, w: int, h: int, ang: int,
 		mask: int) -> void:
 	if sx == 0xFF or dx == 0xFF or w == 0xFF or not (b0 & 2):
 		return
 	var rot := (-(KFWeapon.s16(ang) >> 10)) & 3
+	if KFGrid.bytes.size() != KFGrid.SIZE:
+		_stamp_cells(sx, sz, dx, dz, w, h, rot, mask)
+		return
+	KFObjPlace.stamp_rect(b0, sx, sz, dx, dz, w, h, KFWeapon.s16(ang), mask)
+	var cells: PackedInt32Array = player.coll.cells
+	var fence: PackedByteArray = player.coll.fence
+	var upper: PackedByteArray = player.coll.upper
+	var light: PackedByteArray = player.coll.light
+	var grid := KFGrid.bytes
+	var across := w if rot % 2 == 0 else h
+	var down := h if rot % 2 == 0 else w
+	for cz in range(dz, dz + down):
+		for cx in range(dx, dx + across):
+			var base := KFGrid.at(cx, cz)
+			if base < 0 or base + KFGrid.CELL > KFGrid.SIZE:
+				continue
+			var o := base / KFGrid.CELL
+			var di := base + 5
+			if mask & 2:
+				cells[o * 6 + 5] = int(grid[di + 1])
+			if mask & 4:
+				cells[o * 6 + 4] = int(grid[di + 2]) & 3
+			if mask & 8:
+				cells[o * 6 + 3] = int(grid[di + 3])
+			if mask & 1 and not upper.is_empty():
+				upper[o] = grid[di]
+			if (mask & 0x10) and light.size() >= 2 * 80 * 80:
+				light[o * 2 + 1] = int(grid[di + 4]) & 0x3F
+			if mask & 0x20 and not fence.is_empty():
+				fence[o] = (int(fence[o]) & 1) | (2 if grid[di + 4] & 0x40 else 0)
+	player.coll.cells = cells
+	player.coll.fence = fence
+	player.coll.upper = upper
+	player.coll.light = light
+
+
+# stamp_rect's walk over the port's collision cells alone, for a scene with no
+# grid in hand: the height, the rotation (with the turn added), the shape and
+# the fence bit copied from the source block's cells.
+# @port engine -- the cells copied among themselves where KFGrid is not loaded
+func _stamp_cells(sx: int, sz: int, dx: int, dz: int, w: int, h: int, rot: int, mask: int) -> void:
 	var step := 1
 	var row := 80
 	if rot == 1:
@@ -843,47 +877,20 @@ func stamp_rect(b0: int, sx: int, sz: int, dx: int, dz: int, w: int, h: int, ang
 		dx += h - 1
 	var cells: PackedInt32Array = player.coll.cells
 	var fence: PackedByteArray = player.coll.fence
-	var upper: PackedByteArray = player.coll.upper
-	var light: PackedByteArray = player.coll.light
-	var grid := KFGrid.bytes
-	var has_grid := grid.size() == KFGrid.SIZE
 	var src := sz * 80 + sx
 	var dst := dz * 80 + dx
 	for _r in h:
 		var s := src
 		var o := dst
 		for _c in w:
-			var si := s * KFGrid.CELL + 5
-			var di := o * KFGrid.CELL + 5
-			if has_grid:
-				if mask & 1:
-					grid[di] = grid[si]
+			if s >= 0 and s < 80 * 80 and o >= 0 and o < 80 * 80:
 				if mask & 2:
-					grid[di + 1] = grid[si + 1]
+					cells[o * 6 + 5] = cells[s * 6 + 5]
 				if mask & 4:
-					grid[di + 2] = (int(grid[di + 2]) & 0xFC) | (((int(grid[si + 2]) & 3) + rot) & 3)
+					cells[o * 6 + 4] = (cells[s * 6 + 4] + rot) & 3
 				if mask & 8:
-					grid[di + 3] = grid[si + 3]
-				if mask & 0x10:
-					grid[di + 4] = (int(grid[di + 4]) & 0xC0) | (int(grid[si + 4]) & 0x3F)
-				if mask & 0x20:
-					grid[di + 4] = (int(grid[di + 4]) & 0xBF) | (int(grid[si + 4]) & 0x40)
-				if mask & 0x40:
-					grid[di + 4] = (int(grid[di + 4]) & 0x7F) | (int(grid[si + 4]) & 0x80)
-			if mask & 2:
-				cells[o * 6 + 5] = (int(grid[di + 1]) if has_grid else cells[s * 6 + 5])
-			if mask & 4:
-				cells[o * 6 + 4] = (((int(grid[di + 2]) & 3) if has_grid else (cells[s * 6 + 4] + rot) & 3))
-			if mask & 8:
-				cells[o * 6 + 3] = (int(grid[di + 3]) if has_grid else cells[s * 6 + 3])
-			if mask & 1 and not upper.is_empty() and has_grid:
-				upper[o] = grid[di]
-			if (mask & 0x10) and has_grid and light.size() >= 2 * 80 * 80:
-				light[o * 2 + 1] = int(grid[di + 4]) & 0x3F
-			if mask & 0x20 and not fence.is_empty():
-				if has_grid:
-					fence[o] = (int(fence[o]) & 1) | (2 if grid[di + 4] & 0x40 else 0)
-				else:
+					cells[o * 6 + 3] = cells[s * 6 + 3]
+				if mask & 0x20 and not fence.is_empty():
 					fence[o] = (int(fence[o]) & 1) | (int(fence[s]) & 2)
 			s += 1
 			o += step
@@ -891,9 +898,6 @@ func stamp_rect(b0: int, sx: int, sz: int, dx: int, dz: int, w: int, h: int, ang
 		dst += row
 	player.coll.cells = cells
 	player.coll.fence = fence
-	player.coll.upper = upper
-	player.coll.light = light
-	KFGrid.bytes = grid
 
 
 # facing_test (0x80016a2c): is `b` within `tol` of `a`, either way round.
