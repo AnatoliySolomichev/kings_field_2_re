@@ -343,7 +343,12 @@ the running world: level 0's scene played headless     347 of 347 objects in the
                                                        question both ways; USE
                                                        before each of its four
                                                        traps at rest, 4 of 4
-                                                       sprung and swinging
+                                                       sprung and swinging;
+                                                       every lift's and wall's
+                                                       tables and 24 rects
+                                                       stamped, the collision
+                                                       19 200 of 19 200 in step
+                                                       with the grid
 the lighting table, against every snapshot             89 856 of 89 856 bytes
 the panel's sprite table, against every snapshot       520 of 520 fields
 the compass's records, against every snapshot          105 of 105 fields
@@ -455,8 +460,11 @@ actor_attack_player and actor_take_hit                 frames, 15 struck, 11 dea
 what a creature's volley throws, against the game's   3687 of 3687 volleys, every
 own actor_animation_effects, and the kinds only        slot and creature, 915
 creatures throw, end to end                            along a limb; the
-                                                       twenty creatures' kinds,
-                                                       the lob and the charge
+                                                       twenty-two creatures'
+                                                       kinds, the lob, the
+                                                       charge and the flash
+                                                       (arms 0x12 and 0x14,
+                                                       homing on the player)
                                                        among them, 63 of 63 each
 the fire ball, against the game's own effect_spawn    168 of 168 runs, 914 of
 and effect_driver (its world stood in for)             914 frames, queries, hits;
@@ -578,7 +586,7 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   20493 of 20493 cases:
+the port against the game's own code, byte for byte   21333 of 21333 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard,
@@ -599,6 +607,10 @@ the port against the game's own code, byte for byte   20493 of 20493 cases:
                                                        sub_8002b80c, the
                                                        player a creature's
                                                        flash looks for;
+                                                       object_interact's walk
+                                                       and every class's arm
+                                                       over all 28 levels'
+                                                       tables (KFInteract);
                                                        reset_story_flags;
                                                        object_lerp; the aim
                                                        sub_80046dcc; the lid's and
@@ -784,7 +796,7 @@ directions 400 of 400
 routines 15663 of 15663
 saves 107 of 107, the 5 on the cards read into the port and written again byte for byte, 40 of 40 strewn copies, and 15 of 15 files and card writes as save_write_slot writes them · level states 77 of 77 streams, 963 of 963 things made,
 42 of 42 states written, 77 of 77 tables read and written again
-effects 1494 of 1494 runs, 27656 of 27656 frames · aims 300 of 300 · volleys 352 of 352, 88 along a limb
+effects 1542 of 1542 runs, 28442 of 28442 frames · aims 300 of 300 · volleys 352 of 352, 88 along a limb
 the run 150129 of 150129 frames
 player_take_hit 300 of 300 · the status 40 of 40 runs, 6312 of 6312 frames
 casting 1200 of 1200 · what is worn 210 of 210 · props 9 of 9 heights, 40 of 40 runs · the attacking arms 240 of 240 · creature hits 400 of 400
