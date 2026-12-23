@@ -245,12 +245,17 @@ func _exit_tree() -> void:
 
 # USE, as player.gd's sub_800305d8 (use_and_menu) hands it on: object_interact
 # for the doors -- not while the port follows the emulator, whose doors are
-# the game's, nor while the world is held.
-# @port engine -- object_interact's call, to _interact
+# the game's, nor while the world is held; nor where loot.gd walks the level's
+# objects, which asks use_slot of each door in its slot order, as the game's
+# one walk does.
+# @port engine -- object_interact's call, to _interact where loot.gd does not walk
 func use() -> void:
 	if KFGame.follow or KFGame.modal:
 		return
 	if doors.is_empty() and lifts.is_empty() and gates.is_empty() and walls.is_empty():
+		return
+	var lo := get_node_or_null("../Loot")
+	if lo != null and bool(lo.get("loaded")):
 		return
 	_interact()
 
@@ -322,57 +327,81 @@ func _use(d: Dictionary, lock: int, what: String) -> void:
 	KFInfo.note("door: the %s in slot %d opens" % [what, int(d["slot"])])
 
 
-# object_interact for the doors: find_object's point for classes 0, 1 and 0x1b
-# is the player, 0x1f4 up, moved along the door's own yaw -- 0x700 ahead for
-# 0x1b, 0x700 back for 0 and 0x400 back for 1; it must be within the type's
-# reach plus 0x320 of the door, and the door within 0x200 of the facing.
-# @orig game:0x8005e2d0 object_interact  status:transcribed -- whole: classes 0 to 5 and 0x1b, state 0 and the lock (.L17, use_answer's .L18)
-# @orig game:0x80045c7c find_object  status:transcribed -- whole: its point and tests for classes 0, 1 and 0x1b and for a class past 2 (0x80045f30)
+# object_interact for the doors alone, where loot.gd does not walk the level's
+# objects: every door, lift and gate in slot order (use_slot).
+# @orig game:0x8005e2d0 object_interact  status:partial -- the doors' walk alone, classes 0 to 5 and 0x1b (use_slot), for a scene loot.gd does not walk; loot.gd _interact is the whole walk
 func _interact() -> void:
+	var ks := []
+	for d in doors + lifts + gates:
+		ks.append(int(d["slot"]))
+	ks.sort()
+	for k in ks:
+		use_slot(k)
+
+
+# object_interact for slot `k` if it is a door, a lift or a gate: true if it
+# is, answered or not. find_object's test first -- for a swinging or a double
+# door (classes 1, 0 and 0x1b) the player's point 0x1f4 up moved along the
+# door's own yaw, 0x700 ahead for 0x1b, 0x700 back for 0 and 0x400 back for 1,
+# within the type's reach plus 0x320 of the door, the record's +0xc as its
+# top, and the door within 0x200 of the facing from that point; for a gate
+# and a lift (2 to 5) the plain test, the type's +8 as its top. Then a lift
+# (3 to 5, .L17) at state 0 opens on a lock of 0xff and says "Locked" to any
+# other; a door or a gate (0 to 2, .L18) at state 0 answers by use_answer.
+# @orig game:0x8005e5d8 object_interact+0x308  status:transcribed -- .L17, classes 3 to 5; .L18 is use_answer's
+# @orig game:0x80045c7c find_object  status:partial -- its points and tests for classes 0, 1 and 0x1b and the plain test for 2 to 5; barrels.gd find_object is the whole
+func use_slot(k: int) -> bool:
 	var c: KFCollision = player.coll
-	# find_object's test for a class past 2 (0x80045f30) and object_interact's
-	# arm for classes 3 to 5 (0x8005e2d0, .L17): state 0 and the lock 0xff
 	for d in lifts:
-		if int(d["state"]) != 0:
+		if int(d["slot"]) != k:
 			continue
+		if int(d["state"]) != 0:
+			return true
 		var py: int = player.gy + USE_UP
 		if _in_range(int(d["x"]), int(d["y"]), int(d["z"]), player.gx, py, player.gz,
 				int(d["reach"]) + USE_REACH, int(d["top"]), USE_OWN) < 0:
-			continue
+			return true
 		if not _facing(player.facing,
 				c.vec_angle(int(d["x"]) - player.gx, int(d["z"]) - player.gz), USE_FACING):
-			continue
+			return true
 		if int(d["tail"][0]) != 0xFF:
 			KFMessages.announce(LOCKED)
-			continue
+			return true
 		d["state"] = 1
-		KFInfo.note("door: the lift door in slot %d opens" % int(d["slot"]))
-	# classes 0 to 2 by use_answer; a gate (class 2) through find_object's plain test
+		KFInfo.note("door: the lift door in slot %d opens" % k)
+		return true
 	for d in gates:
-		if int(d["state"]) != 0:
+		if int(d["slot"]) != k:
 			continue
+		if int(d["state"]) != 0:
+			return true
 		if _in_range(int(d["x"]), int(d["y"]), int(d["z"]), player.gx, player.gy + USE_UP, player.gz,
 				int(d["reach"]) + USE_REACH, int(d["top"]), USE_OWN) < 0:
-			continue
+			return true
 		if not _facing(player.facing,
 				c.vec_angle(int(d["x"]) - player.gx, int(d["z"]) - player.gz), USE_FACING):
-			continue
+			return true
 		_use(d, int(d["lock"]), "gate")
+		return true
 	for d in doors:
-		if int(d["state"]) != 0:
+		if int(d["slot"]) != k:
 			continue
+		if int(d["state"]) != 0:
+			return true
 		var yaw := int(d["yaw"])
 		var along: int = USE_POINT[int(d["op"])]
 		# Ry(yaw) . (along, 0, 0) = (cos * along, 0, sin * along)
 		var px: int = player.gx + ((c.game_cos(yaw) * along) >> 12)
 		var pz: int = player.gz + ((c.game_sin(yaw) * along) >> 12)
-		if _in_range(int(d["x"]), int(d["y"]), int(d["z"]), px, player.gy + 0x1f4, pz,
-				int(d["reach"]) + 0x320, int(d["height"]), 0x9c4) < 0:
-			continue
+		if _in_range(int(d["x"]), int(d["y"]), int(d["z"]), px, player.gy + USE_UP, pz,
+				int(d["reach"]) + USE_REACH, int(d["height"]), USE_OWN) < 0:
+			return true
 		var ang := c.vec_angle(int(d["x"]) - px, int(d["z"]) - pz)
-		if not _facing(player.facing, ang, 0x200):
-			continue
+		if not _facing(player.facing, ang, USE_FACING):
+			return true
 		_use(d, int(d["tail"][0]), "door")
+		return true
+	return false
 
 
 # @orig game:0x8004814c object_interpreter+0x113c  status:verified -- opcode 1's arm: the swing, the shove, the stamps and the wait; 226 of 226 recorded steps (emu/bp24.lua, tools/doors.py); its sounds as it starts (0x800481e4) and as it shuts (0x80048448) transcribed

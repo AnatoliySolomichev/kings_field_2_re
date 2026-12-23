@@ -1133,6 +1133,19 @@ and the game, one to one"; PORT.md the table). The pass that put the markers on
 read each function against the code it names, and this is what it left open --
 each one is also in its function's marker, as `partial` and what differs:
 
+* **USE's walk is the game's one walk -- in, 2026-12-23** (FORMATS.md, "What
+  USE answers"). The port walked twice, `doors.gd`'s then `loot.gd`'s, and
+  `loot.gd`'s reached only its rows and the fountains: the traps' arm
+  (classes `0x51`, `0x52`), class `0x57`'s and the banners' (the broken
+  shovel and sword, class `0xff`) were written in on 2026-12-22 under
+  `match` cases no row has, and never ran; Orladin's seals (class `0x17`)
+  had no arm; the levers were asked before the walk, and not at all when it
+  went on after a page or a gift. Now `loot.gd _interact` asks
+  `doors.gd use_slot` and `_held_use` in slot order. Level 0's four traps
+  that start no other way spring to USE (`worldcheck.gd _trap_use`, 4 of 4,
+  a reading's check). Open: the walk against the game's own
+  `object_interact` -- no recording has USE before a trap, a lever, a seal
+  or the broken sword; PLAYTEST.md asks for a look.
 * **`player_recalc_stats` reads everything it reads now** -- the story byte
   `0x801ba9e9` is story flag `0x61`, held against the level block's byte 0;
   `player.gd` passed 0 and byte 1 until 2026-12-11 (FORMATS.md, "equip_weapon").

@@ -3895,6 +3895,52 @@ Eleven of level 12's and 22's twelve class-0 doors take the jail key, level
 3's three opcode-2 doors the dwarves', and level 14's, 16's and 17's
 type-`0xa2` locks Orladin's.
 
+### What USE answers: `object_interact`'s walk, class by class
+
+USE (`use_and_menu`, `0x800305d8`) runs `object_interact` (`0x8005e2d0`):
+the creature in front first (`actor_spot_taken`, then `facing_test` within
+`0x12c`), whose conversation runs inside the call; then **one walk over
+every object `find_object` offers, in slot order** -- type `0xff` never,
+the plain test for any class but a door's -- each answered by its type's
+class, the type row's `+0`:
+
+| class | arm | what USE does |
+|---|---|---|
+| 0, 1, 2, `0x1b` | `.L18` | a door or a gate at state 0, by its lock (`use_answer`) |
+| 3, 4, 5 | `.L17` | a lift at state 0: lock `0xff` state 1, else "Locked" |
+| 6, 8 | `.L26`, `.L27` | a lid facing the player within `0x155`, then `.L28` |
+| 7, `0x17` | `.L28` | the lock: a big chest; Orladin's seal |
+| `0x0d`, `0x14` | `.L38` | something to read, `load_entry(6, 0x96 + its +0x38)` |
+| `0x0e` | `.L44` | the save point, unless a level change is going on |
+| `0x12`, `0x16` | `.L40`, `.L41` | a fountain |
+| `0x40` | `.L13` | `object_give`; a thing taken ends the walk |
+| `0x51`, `0x52` | `.L24` | a trap at state 0 whose lock is `0xff`: state 1 |
+| `0x53` | `.L14` | a lever at state 0, `+0x3e` not 0, `+0x3d` `0xff`: state 1 |
+| `0x57` | `.L15` | at state 0: state 1 |
+| `0xa5`, `0xff` | `.L11` | type `0xf8` "Broken Shovel" (`0x1d`), `0xf9` "Broken Sword" (`0x1c`) |
+
+Any other class is passed over, and none of the arms but `object_give`'s
+ends the walk; the level's own entry 0 comes last either way (`.L46`). What
+follows from the placements: **all 94 traps lie with lock `0xff` at state
+0, so USE before one sets it off**, and level 0's four and 25 of level 18's
+(class `0x51`, `+0x3b` `0xfe`) start no other way -- such a one swings
+once and comes back to rest (`traps.gd swing`). Orladin's nineteen seals
+(class `0x17`, lock `0x88`) say "Locked" until the key opens them (`0xfe`),
+then "Empty" once their thing is taken. The broken shovel lies on levels 3
+and 5 and the broken sword on 1, 4, 6, 12, 19, 22 and 23, fourteen in all.
+No type has class `0xa5` or `0x57`, and no class-8 object is placed.
+
+The port had this as two walks -- `doors.gd`'s, then `loot.gd`'s -- and
+`loot.gd`'s reached only its rows and the fountains, so until 2026-12-23
+the traps', the banners' and the seals' arms never ran (the first two
+written in on 2026-12-22 under `match` cases its rows never have), and the
+levers were asked before the walk and not at all when it went on after a
+page or a gift. `loot.gd _interact` is the one walk now: `doors.gd use_slot`
+for a door in its turn, `_held_use` for a trap, a lever, class `0x57` and
+the banners, `_lock` for a seal. `godot/worldcheck.gd _trap_use` has level
+0's four traps spring to USE, 4 of 4 -- the listing's reading run, not a
+recording.
+
 ### What a dying creature leaves
 
 A creature dying is its kind's opcode-3 behaviour; in its first part, the

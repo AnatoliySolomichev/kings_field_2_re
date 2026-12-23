@@ -28,6 +28,14 @@ extends Node
 # keys, in the main -- "Locked". The keys themselves are use_item's
 # (godot/useitem.gd), which use_item here hands the world to.
 #
+# USE walks every object in front in slot order (_interact), as the game's
+# one walk does: the doors are asked of doors.gd, and what this file keeps
+# no row of answers too -- a trap at rest springs (classes 0x51 and 0x52), a
+# lever turns (0x53), and the broken shovel and the broken sword lying about
+# say so (types 0xf8 and 0xf9). Orladin's seal (class 0x17) answers by its
+# lock, as a big chest does: "Locked" (+0x38 0x88) until the key opens it
+# (0xfe), then "Empty" once its thing is taken.
+#
 # A pedestal (opcode 0x18, level 4's type 0x101) holds a gate's bits: the key
 # put on it is an object of its own in the ring of slots 380..395, which
 # object_use_state moves down onto it over twenty frames; then the pedestal ORs
@@ -111,6 +119,10 @@ const LOCKED := 6
 const SPELL := 0x17
 const EMPTY := 0x1A
 const GOLD := 0x19
+const SAYS_SWORD := 0x1C            # "Broken Sword": USE on type 0xf9 (.L12)
+const SAYS_SHOVEL := 0x1D           # "Broken Shovel": USE on type 0xf8 (.L11)
+const BROKEN_SHOVEL := 0xF8         # class 0xff, lying about on levels 3 and 5
+const BROKEN_SWORD := 0xF9          # class 0xff, on levels 1, 4, 6, 12, 19, 22 and 23
 
 var after_service := false         # a service a conversation ended in is up
 var choosing := []                  # [level, arm] whose hook waits on smith_choose
@@ -1820,15 +1832,26 @@ static func _spring_to(target: int, cur: int, vel: int) -> int:
 	return vel
 
 
-# object_interact (0x8005e2d0) for the chests and the things: every object
-# find_object offers in front -- in_range of the player's point 0x1f4 up at the
-# type's +6 plus 0x320, the type's +8 as its top and 0x9c4 as the point's, and
-# within 0x200 of the facing -- in slot order from slot `from`, the fountains
-# among them (_fountain). A lid must also face
-# the player within 0x155. After a thing is taken the walk stops. Either way
-# the level's own entry 0 comes last (_entry0): the barrels and the like.
-# @orig game:0x8005e2d0 object_interact  status:transcribed -- the talker first, then classes 6 and 8 (the lid's facing and _lock), 7, 0x40, 0x0d, 0x14, 0x53, 0x51 and 0x52 (state 1 if free), 0x57 (state 1 if 0), 0xa5's banners (0x1d for type 0xf8, 0x1c for 0xf9), the fountains' 0x12 and 0x16 and the save point's 0x0e, and the level's entry 0 last (_entry0); doors.gd has the doors. Barrels, fountains, chests, lids and the readables are held to the game's own by tools/barrels.py, fountains.py, chests.py, useitem.py; the .L11/.L15/.L24/.L25/.L27 arms are transcribed
-# @orig game:0x80045c7c find_object  status:transcribed -- whole: its plain test for a class past 2 (reach, top, own and facing) over the level's slots
+# object_interact (0x8005e2d0): the creature in front first, within 0x12c of
+# the facing (_talk); then every object find_object offers in front, in slot
+# order from slot `from` -- in_range of the player's point 0x1f4 up at the
+# type's +6 plus 0x320, the type's +8 as its top and 0x9c4 as the point's,
+# and within 0x200 of the facing but for type 0x95 (a door's point moved along
+# its yaw: doors.gd use_slot) -- each answered by its class:
+#
+#   0 to 5, 0x1b   a door, a lift or a gate (doors.gd use_slot)
+#   6, 8           a chest's lid, which must also face the player within
+#                  0x155, then its lock (_lock)
+#   7, 0x17        the lock (_lock): a chest, Orladin's seal
+#   0x40           a thing (_give); after a thing is taken the walk stops
+#   0x0d, 0x14     something to read (_read)
+#   0x0e           the save point (_save_point)
+#   0x12, 0x16     a fountain (_fountain)
+#   0x51, 0x52, 0x53, 0x57, and 0xa5's and 0xff's banners  (_held_use)
+#
+# Either way the level's own entry 0 comes last (_entry0): the barrels and the like.
+# @orig game:0x8005e2d0 object_interact  status:transcribed -- the talker, the walk in slot order with every class's arm (doors.gd use_slot, _lock, _give, _read, _save_point, _fountain, _held_use) and the level's entry 0 last (_entry0). Barrels, fountains, chests, lids and the readables are held to the game's own by tools/barrels.py, fountains.py, chests.py, useitem.py; the walk itself by no recording
+# @orig game:0x80045c7c find_object  status:partial -- its plain test for a class past 2 (reach, top, own and facing); doors.gd use_slot has the doors' points, barrels.gd find_object the whole
 func _interact(from: int, talked := false) -> void:
 	var c: KFCollision = player.coll
 	var px: int = player.gx
@@ -1843,20 +1866,31 @@ func _interact(from: int, talked := false) -> void:
 					c.vec_angle(int(a["px"]) - px, int(a["pz"]) - pz), TALK_FACING):
 				if _talk(a):
 					return
-	if from == 0:
-		_lever_use(px, py, pz)
-	# in slot order, the fountains among the rows
+	# in slot order: the rows, the fountains, the doors and what keeps no row
+	var objs := views()
+	var dn := get_node_or_null("../Doors")
+	var door_slots := {}
+	if dn != null and dn.has_method("use_slot"):
+		for d in dn.doors + dn.lifts + dn.gates:
+			door_slots[int(d["slot"])] = true
 	var order: Array = slots.duplicate()
-	for k in fountains:
-		if not rows.has(k):
+	for k in objs.size():
+		if rows.has(k) or objs[k] == null:
+			continue
+		if fountains.has(k) or door_slots.has(k) or _answers_use(objs[k]):
 			order.append(k)
 	order.sort()
 	for k in order:
 		if k < from:
 			continue
 		if not rows.has(k):
-			if _fountain(k):
-				return
+			if fountains.has(k):
+				if _fountain(k):
+					return
+			elif door_slots.has(k):
+				dn.use_slot(k)
+			else:
+				_held_use(objs[k], px, py, pz)
 			continue
 		var r = rows[k]
 		if int(r["type"]) == GONE:
@@ -1872,22 +1906,11 @@ func _interact(from: int, talked := false) -> void:
 			6, 8:
 				if _facing(player.facing, (int(r["angles"][1]) + 0x800) & 0xFFF, LID_FACING):
 					_lock(r)
-			7:
+			7, 0x17:
 				_lock(r)
 			0x40:
 				if _give(r, k):
 					return
-			0x51, 0x52:
-				if int(r["state"]) == 0 and int(r["lock"]) == FREE:
-					r["state"] = 1
-			0x57:
-				if int(r["state"]) == 0:
-					r["state"] = 1
-			0xA5:
-				if int(r["type"]) == 0xF8:
-					KFMessages.announce(0x1D)
-				elif int(r["type"]) == 0xF9:
-					KFMessages.announce(0x1C)
 			0x0D, 0x14:
 				if _read(r, k):
 					return
@@ -2031,24 +2054,63 @@ func _given(k: int) -> void:
 	_bytes_back(w)
 
 
-# object_interact's .L14: a lever in front at state 0, its +0x3e not 0 and its
-# +0x3d 0xff, goes to state 1. One whose +0x3d names a thing -- level 5's seven
-# ask Varde's key -- is worked by the level's own entry 2 instead.
-# @orig game:0x8005e594 object_interact+0x2c4  status:transcribed
-func _lever_use(px: int, py: int, pz: int) -> void:
+# Whether object_interact has an arm for an object this file keeps no row of
+# (_held_use): a trap, a lever, class 0x57, or a banner -- class 0xa5 or 0xff
+# of type 0xf8 or 0xf9; .L11 passes over any other type of those two classes.
+# @port helper -- which of views() the walk asks _held_use of
+static func _answers_use(o: Dictionary) -> bool:
+	var cls := int(o["cls"])
+	if cls in [0x51, 0x52, 0x53, 0x57]:
+		return true
+	return cls in [0xA5, 0xFF] and int(o["type"]) in [BROKEN_SHOVEL, BROKEN_SWORD]
+
+
+# object_interact's arms for what this file keeps no row of, once
+# find_object offers it (the plain test, as for a row; type 0xff never):
+#
+#   .L24  a trap (classes 0x51 and 0x52) at state 0 whose +0x38 is 0xff:
+#         state 1 -- it springs, as its rectangle would have it (traps.gd)
+#   .L14  a lever (0x53) at state 0, its +0x3e not 0 and its +0x3d 0xff:
+#         state 1. One whose +0x3d names a thing -- level 5's seven ask
+#         Varde's key -- is worked by the level's own entry 2 instead.
+#   .L15  class 0x57 at state 0: state 1 (no level places one)
+#   .L11  classes 0xa5 and 0xff: banner 0x1d for type 0xf8, 0x1c for 0xf9
+#         (no type has class 0xa5; types 0xf8 and 0xf9 are class 0xff)
+#
+# The state goes where the port keeps the object's (_gate_of: held_locks).
+# @orig game:0x8005e6b8 object_interact+0x3e8  status:transcribed -- .L24 and .L25, classes 0x51 and 0x52
+# @orig game:0x8005e594 object_interact+0x2c4  status:transcribed -- .L14, class 0x53
+# @orig game:0x8005e5c0 object_interact+0x2f0  status:transcribed -- .L15 and .L16, class 0x57
+# @orig game:0x8005e53c object_interact+0x26c  status:transcribed -- .L11 and .L12, the banners
+func _held_use(o: Dictionary, px: int, py: int, pz: int) -> void:
 	var c: KFCollision = player.coll
-	for k in levers:
-		var f: Array = finds[k]
-		if int(f[10]) != KFLevers.LEVER_OP or int(held_locks[k]["op"]) != KFLevers.LEVER_OP:
-			continue
-		if int(f[20]) == 0 or int(held_locks[k]["state"]) != 0 or int(f[16]) != 0xFF:
-			continue
-		if c.in_range(int(f[3]), int(f[4]), int(f[5]), px, py, pz, int(f[8]) + USE_REACH,
-				int(f[9]), USE_OWN) < 0:
-			continue
-		if _facing(player.facing, c.vec_angle(int(f[3]) - px, int(f[5]) - pz), USE_FACING):
-			held_locks[k]["state"] = 1
-			KFInfo.note("lever: slot %d" % k)
+	var t := int(o["type"])
+	if t == GONE:
+		return
+	if c.in_range(int(o["x"]), int(o["y"]), int(o["z"]), px, py, pz,
+			int(o["reach"]) + USE_REACH, int(o["top"]), USE_OWN) < 0:
+		return
+	if t != NO_FACING and not _facing(player.facing,
+			c.vec_angle(int(o["x"]) - px, int(o["z"]) - pz), USE_FACING):
+		return
+	var k := int(o["slot"])
+	match int(o["cls"]):
+		0x51, 0x52:
+			if int(o["state"]) == 0 and int(o["lock"]) == FREE:
+				_gate_of(k)["state"] = 1
+				KFInfo.note("trap: slot %d set off by USE" % k)
+		0x53:
+			if int(o["b3e"]) != 0 and int(o["state"]) == 0 and int(o["b3d"]) == FREE:
+				_gate_of(k)["state"] = 1
+				KFInfo.note("lever: slot %d" % k)
+		0x57:
+			if int(o["state"]) == 0:
+				_gate_of(k)["state"] = 1
+		0xA5, 0xFF:
+			if t == BROKEN_SHOVEL:
+				KFMessages.announce(SAYS_SHOVEL)
+			elif t == BROKEN_SWORD:
+				KFMessages.announce(SAYS_SWORD)
 
 
 # A lever's, a tree's or a slab's row: what the record starts with kept in

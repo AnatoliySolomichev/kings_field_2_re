@@ -38,6 +38,7 @@ func _process(_dt: float) -> bool:
 	ok = _map() and ok
 	ok = _save_point() and ok
 	ok = _save_unformatted() and ok
+	ok = _trap_use() and ok
 	if not ok:
 		quit(1)
 	return ok
@@ -329,3 +330,53 @@ func _shots(fx) -> int:
 			n += 1
 	return n
 
+
+# USE before each of level 0's four traps that never start of themselves
+# (class 0x51, +0x3b 0xfe), each at rest -- state 0, +0x38 0xff -- with the
+# player 0x300 before it and facing it: object_interact's .L24 sets its state
+# to 1 (loot.gd _held_use), and its own arm swings it from there (traps.gd
+# swing, the clock +0x0a). Each is put back at rest, its model away, after.
+# The listing's reading, not a recording: it says the arm is reached, which
+# loot.gd's walk did not do until 2026-12-23.
+# @port check -- USE springs each of level 0's traps at rest
+func _trap_use() -> bool:
+	var loot = world.get_node_or_null("Loot")
+	var pl = world.get_node_or_null("Player")
+	if loot == null or pl == null:
+		print("the traps to USE: no Loot or player")
+		return false
+	var keep := [int(pl.gx), int(pl.gy), int(pl.gz), int(pl.facing)]
+	var ks := []
+	for k in loot.traps:
+		if int(loot.finds[k][1]) == 0x51 and int(loot.held_locks[k]["b3b"]) == KFTraps.NEVER:
+			ks.append(k)
+	var sprung := 0
+	var swung := 0
+	for k in ks:
+		for j in ks:
+			var e: Dictionary = loot.held_locks[j]
+			e["state"] = 0
+			e["ha"] = 0
+		var d: Dictionary = loot.held_locks[k]
+		pl.flying = false
+		pl.gx = int(d["x"])
+		pl.gy = int(d["y"])
+		pl.gz = int(d["z"]) - 0x300
+		pl.facing = pl.coll.vec_angle(int(d["x"]) - pl.gx, int(d["z"]) - pl.gz) & 0xFFF
+		loot._interact(0)
+		if int(d["state"]) == 1:
+			sprung += 1
+		loot._traps()
+		loot._traps()
+		if int(d["state"]) == 1 and int(d["ha"]) != 0:
+			swung += 1
+		d["state"] = 0
+		d["ha"] = 0
+		loot._trap_present(d, 0, int(loot.trap_rows[k]["tile"]))
+	pl.gx = keep[0]
+	pl.gy = keep[1]
+	pl.gz = keep[2]
+	pl.facing = keep[3]
+	print("the traps to USE: %d of %d of level 0's traps at rest sprung by USE (slots %s), %d swinging two frames on" % [
+		sprung, ks.size(), str(ks), swung])
+	return ks.size() == 4 and sprung == ks.size() and swung == ks.size()
