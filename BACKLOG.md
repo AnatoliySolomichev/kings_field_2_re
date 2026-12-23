@@ -1556,6 +1556,14 @@ each one is also in its function's marker, as `partial` and what differs:
   and opcode back and dropped its `+0`, `+0x3f` and scale, so the pad showed
   only once the level was entered again (`+0` 2 and `+0x3f` 0xff in the
   table after the call, checked headless on level 17's world).
+* **Two more readers of a row as a Dictionary -- fixed, 2026-12-24.** A
+  headless run of level 0 with USE pressed before 43 of its objects in turn
+  found them: `loot.gd _heard` asked a KFObjRec `is_empty()` -- 157 script
+  errors, and no seal's or pedestal's sound was ever played -- and
+  `actors.gd _object_at` typed one a Dictionary, so a creature of opcode
+  0x1a, which waits on a chest's state and its lid, never got the chest.
+  Both untyped now; the same run gives no script error. All 28 levels' worlds
+  run 300 frames headless without one.
 * **The player's step the lob leads by** (`player.gd step`, 0x801b2600):
   read off `player_horizontal` and `player_vertical`, written where they
   write it, but no recording has the word -- the lob's checks draw it at

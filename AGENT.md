@@ -1087,8 +1087,10 @@ Do not rediscover these.
   reads the same, but a parameter or a variable typed `: Dictionary` that
   is handed one raises a script error and leaves the function. Two such
   types in object_give's path froze the world on every take for a month,
-  and no check took a thing through to the end. Leave a row untyped, and
-  have a check run the path end to end (`worldcheck.gd _given`).
+  and no check took a thing through to the end; two more (an object's
+  sounds, a creature waiting on a chest) were found only by pressing USE
+  before every object of a level headless. Leave a row untyped, and have a
+  check run the path end to end (`worldcheck.gd _given`).
 * **An address without an executable is not a fact.** Three of the four
   programs on the disc load at `0x80011000`, so `0x80013a20` names one routine
   in `OPEN.EXE` and a different one in `GAME.EXE`. Say which.

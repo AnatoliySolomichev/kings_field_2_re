@@ -437,9 +437,9 @@ func _object_at(slot: int) -> Dictionary:
 	var rows: Dictionary = lt.get("rows")
 	if not rows.has(slot):
 		return {}
-	var r: Dictionary = rows[slot]
-	var ang: Array = r.get("angles", [0, 0, 0])
-	return {"state": int(r.get("state", 0)), "lift": int(ang[0]), "yaw": int(ang[1])}
+	var r = rows[slot]                    # a KFObjRec over the table, not a Dictionary
+	var ang: Array = KFObjRec.val(r, "angles", [0, 0, 0])
+	return {"state": int(KFObjRec.val(r, "state", 0)), "lift": int(ang[0]), "yaw": int(ang[1])}
 
 
 # The game's creatures, while the port follows the emulator (ghost.gd, C):

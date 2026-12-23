@@ -1378,8 +1378,8 @@ func _process(dt: float) -> void:
 # @port engine -- heard handed to KFAudio
 func _heard() -> void:
 	for h in heard:
-		var r = rows.get(int(h[0]), {})
-		if r.is_empty():
+		var r = rows.get(int(h[0]))           # a KFObjRec, which has no is_empty
+		if r == null:
 			continue
 		var p: Vector3i = r["pos"] if r.has("pos") else Vector3i(int(KFObjRec.val(r, "x", 0)), int(KFObjRec.val(r, "y", 0)), int(KFObjRec.val(r, "z", 0)))
 		var au := KFAudio.get_audio()
