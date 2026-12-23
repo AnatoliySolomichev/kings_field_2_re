@@ -2534,11 +2534,12 @@ func _sage_page(doc: Node, page: int) -> void:
 # stamp_rect into the cells (doors.gd), the equipment, the stats, a banner,
 # and a thing given (object_give) once the call is over, where the game runs
 # its frames inside the call; smith_choose, which level 3's arm 1 asks for,
-# holds the call until it answers (talking's "wait", _choose_back). Not
-# acted: the light's frames (0x8005d948, 0x8003da10),
-# an object switched off or on by +0 (the port draws the
-# static objects as one mesh); the play clock, which the port does not keep,
-# is 0.
+# holds the call until it answers (talking's "wait", _choose_back). An
+# object's +0, +0x3f and scale go back with its lock and state (_write_view):
+# level 17's arm 0 puts the pad, object 63, on its floor (+0 2) as it sets
+# story flag 0x52, where only coming into the level again showed it. Not
+# acted: the light's frames (0x8005d948, 0x8003da10); the play clock, which
+# the port does not keep, is 0.
 # @port engine -- the world handed to KFTalk.hook and its calls acted out
 func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 	KFTalk.load_level(lv)                  # the story flags, sized
@@ -2576,8 +2577,8 @@ func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 		var o = objs[k]
 		if o == null or before[k] == null:
 			continue
-		for f in ["lock", "state", "b39", "op"]:
-			if int(o[f]) != int(before[k][f]):
+		for f in ["lock", "state", "b39", "op", "b0", "b3f", "scale"]:
+			if int(o.get(f, -1)) != int(before[k].get(f, -1)):
 				_write_view(k, o)
 				break
 	var recalc := false
@@ -3237,8 +3238,9 @@ static func give_start(r, player: Vector3i, view_pitch: int, facing: int,
 # the way from `from` to `to` (fixed_madd each axis, in the CPU's 32 bits)
 # and the three angles the short way round (angle_lerp), each part only when
 # its `from` is given -- the record's +0x14..+0x1c and +0x24, +0x26, +0x28.
+# `r` a row or a KFObjRec: a thing object_give makes is the table's.
 # @orig game:0x8005bee0 object_lerp  status:verified -- tools/against.py, 420 of 420 runs of the game's own over level 0: the place and the angles, either left out; the product not wrapped to 32 bits fails 17
-static func object_lerp(r: Dictionary, from, to, a_from, a_to, t: int) -> void:
+static func object_lerp(r, from, to, a_from, a_to, t: int) -> void:
 	if from != null:
 		r["pos"] = Vector3i(madd32(from.x, to.x, t), madd32(from.y, to.y, t),
 			madd32(from.z, to.z, t))
@@ -3358,7 +3360,7 @@ static func _out(g: Dictionary, frm: Vector3i, a_from: Array) -> void:
 # the container's end and the slots after.
 # @orig game:0x8005e284 object_give+0x754  status:transcribed
 func _give_done() -> void:
-	var r: Dictionary = give["row"]
+	var r = give["row"]                  # a row, or a KFObjRec over the table
 	var taken := bool(give["taken"])
 	var resume := int(give["resume"])
 	var entry0 := int(give.get("entry0", -1))

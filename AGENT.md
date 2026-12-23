@@ -1082,6 +1082,13 @@ Do not rediscover these.
   headless: `godot-4 --headless --path out/godot --import` then `--quit-after 60`.
   There is no display here; headless is the only way you can check your own work,
   and `tools/level3d.py` now runs it for you.
+* **A row of the object table is an Object, not a Dictionary.** Since
+  2026-11-23 loot.gd's rows are KFObjRec views over KFObjTable; `r["type"]`
+  reads the same, but a parameter or a variable typed `: Dictionary` that
+  is handed one raises a script error and leaves the function. Two such
+  types in object_give's path froze the world on every take for a month,
+  and no check took a thing through to the end. Leave a row untyped, and
+  have a check run the path end to end (`worldcheck.gd _given`).
 * **An address without an executable is not a fact.** Three of the four
   programs on the disc load at `0x80011000`, so `0x80013a20` names one routine
   in `OPEN.EXE` and a different one in `GAME.EXE`. Say which.

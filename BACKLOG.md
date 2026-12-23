@@ -1536,6 +1536,20 @@ each one is also in its function's marker, as `partial` and what differs:
   it; the port puts it at the place); `sub_800562f0`'s other modes (the
   head's vertex, a random spread, a still puff) are not in; and the port
   turns a creature's vertex by its yaw alone and one scale.
+* **object_give held the world from 2026-11-23 -- fixed, 2026-12-24.** Since
+  a773c15 every row of a chest's or a thing's is a KFObjRec over the object
+  table, an Object; `loot.gd object_lerp` and `_give_done` still took it as
+  a `Dictionary`, so the flight's first step raised a script error, the end
+  another, and `KFGame.modal` stayed set: every thing taken through
+  object_give -- off the floor, out of a chest, a conversation's gift --
+  froze the world after its flight began. Neither check ran a give through.
+  `worldcheck.gd _given` does now: a gift flown, taken with USE, in the pack,
+  its row gone, the world let go (600 script errors and not over with the
+  old code). And level 17's conversation arm 0 now shows the pad, object 63,
+  as it sets story flag 0x52: `_hook` sent an object's lock, state, `+0x39`
+  and opcode back and dropped its `+0`, `+0x3f` and scale, so the pad showed
+  only once the level was entered again (`+0` 2 and `+0x3f` 0xff in the
+  table after the call, checked headless on level 17's world).
 * **The player's step the lob leads by** (`player.gd step`, 0x801b2600):
   read off `player_horizontal` and `player_vertical`, written where they
   write it, but no recording has the word -- the lob's checks draw it at

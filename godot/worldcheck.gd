@@ -12,7 +12,9 @@ extends SceneTree
 #   baked from the first frame's record, wherever the record has taken no
 #   second class since;
 #   a thing a creature drops, its node made as the game runs, taken in by
-#   walk.gd, drawn by the view and lit at the draw, and let go with its node.
+#   walk.gd, drawn by the view and lit at the draw, and let go with its node;
+#   a thing given (object_give) flown to the eye, taken with USE, in the pack
+#   and the world let go.
 #
 #   godot-4 --headless --path out/godot --script res://worldcheck.gd
 #
@@ -47,6 +49,7 @@ func _process(_dt: float) -> bool:
 	ok = _save_unformatted() and ok
 	ok = _trap_use() and ok
 	ok = _stamps_in_step() and ok
+	ok = _given() and ok
 	ok = _made_node() and ok            # last: it takes a slot of the ring
 	if not ok:
 		quit(1)
@@ -330,6 +333,45 @@ func _object_light() -> bool:
 	if first != "":
 		print("  first difference: " + first)
 	return lit + none == nodes and verts > 0 and same == verts
+
+
+# object_give end to end on a thing a level's entry 4 gives (loot.gd _gift:
+# the row a KFObjRec over the table, as every thing's is): the flight to the
+# eye, USE, the thing in the pack, its row gone and the world let go. A row
+# over the table went into object_lerp and _give_done typed as a Dictionary
+# from 2026-11-23, and the first step of the flight raised a script error:
+# every thing taken through object_give held the world from then on.
+# @port check -- object_give over a row of the table, through to its end
+func _given() -> bool:
+	var loot = world.get_node_or_null("Loot")
+	var pl = world.get_node_or_null("Player")
+	if loot == null or pl == null:
+		print("a thing given: no Loot or Player")
+		return false
+	var typ := -1
+	for t in loot.templates:
+		if int(loot.templates[t]["row"].get("kind", 0)) != loot.GOLD_KIND and not pl.inventory.has_item(int(t)):
+			typ = int(t)
+			break
+	if typ < 0:
+		print("a thing given: no template to give")
+		return false
+	loot._gift(typ)
+	var started: bool = not loot.give.is_empty()
+	var r = loot.give.get("row")
+	var use: int = KFPad.binding[KFPad.USE] if not KFPad.binding.is_empty() else 0x20
+	var steps := 0
+	while not loot.give.is_empty() and steps < 600:
+		steps += 1
+		if not loot.give_step(loot.give, use, true):
+			loot._give_done()
+	var done: bool = loot.give.is_empty() and not KFGame.modal
+	var have: bool = pl.inventory.has_item(typ)
+	var gone: bool = r != null and int(r["type"]) == loot.GONE
+	print("a thing given: type %d, the flight started %s, over in %d frames %s, in the pack %s, its row gone %s" % [
+		typ, "yes" if started else "NO", steps, "yes" if done else "NO", "yes" if have else "NO",
+		"yes" if gone else "NO"])
+	return started and done and have and gone
 
 
 # A drop as ai.gd's creatures leave one (loot.gd spawn: a copy of its type's
