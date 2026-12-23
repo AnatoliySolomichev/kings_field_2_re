@@ -284,9 +284,16 @@ which opens, writes and erases `bu00:BASLUS-00255TEMP`) followed by
 **In the port:** [godot/opening.gd](godot/opening.gd) runs that state machine
 over the images `tools/opening.py` extracts, at the coordinates above. The
 `Program Loading` screen is the two quads `open_main+0x3e4` files off the card
-at VRAM (960, 0): its top-left 120x120 at (100, 30) and its bottom 160x24 strip
-at (80, 160) (the strip's v is 120..144, the top's 0..120), CLUTs 0x323c and
-0x327c.
+at VRAM (960, 0), on a display of 320 x 240 (`SetDefDispEnv(..., 0x140,
+0xf0)` just before): its top-left 120x120 at (100, 30) under the card's
+first CLUT (0x323c, VRAM row 200), and its bottom 160x24 strip -- the words,
+v 120..144 -- at (80, 160) under its second (0x327c, row 201), the gold the
+first does not have. Both are coloured 0x60 (`sub_800132f4`), three
+quarters of the texture's own. The port drew the whole card under the
+first CLUT until 2026-12-23, and from 2026-12-22 the strip with a source
+144 high and the 320-wide places on its 640-wide canvas; `opening.gd`
+doubles x now, and `tools/opening.py` writes the card under its second CLUT
+as `opd4_c1.png` for the strip.
 
 ---
 

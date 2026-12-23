@@ -15,7 +15,9 @@ What it writes:
 
 * `opd0..opd4.png` -- the five TIMs inside `OP.D`, at the VRAM coordinates the
   title screen's `GetTPage` calls name: the artwork, the two halves of the
-  logo, the menu text and the loading screen;
+  logo, the menu text and the loading screen; each under its first CLUT,
+  and a paletted one with more also under each other as `opdN_cK.png` --
+  the "Program Loading" strip is drawn under the card's second;
 * one frame out of each movie `play_movie` can be asked for, decoded with
   `tools/str.py`, so the logos in the port are the game's own;
 * `opening.json`, the sequence itself -- which movie each index is, and what
@@ -98,6 +100,12 @@ def opd(disc, out):
     for n, (pos, r) in enumerate(tim.scan(d)):
         w, h, px, _nxt, (dx, dy), cluts = r
         tim.write_png(f"{out}/opd{n}.png", w, h, px)
+        # and under each CLUT past the first, opdN_cK.png: open_main draws the
+        # loading card's strip under its second (clut 0x327c, VRAM row 201,
+        # open:0x800122e0), the card above it under its first (0x323c)
+        for k in range(1, len(cluts)):
+            rk = tim.parse(d, pos, clut=k)
+            tim.write_png(f"{out}/opd{n}_c{k}.png", rk[0], rk[1], rk[2])
         what = TIMS[n] if n < len(TIMS) else ("?", "?")
         got.append({"file": f"opd{n}.png", "w": w, "h": h, "vram": [dx, dy],
                     "cluts": len(cluts), "what": what[0], "where": what[1]})

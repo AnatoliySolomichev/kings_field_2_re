@@ -54,6 +54,7 @@ var kings: Texture2D
 var field: Texture2D
 var text: Texture2D
 var loading: Texture2D
+var loading_strip: Texture2D       # opd4 under its second CLUT, the strip's
 var stills := {}
 var hud: Label
 var video: VideoStreamPlayer
@@ -71,6 +72,7 @@ var held_off := false             # open_main's wait for the pad to be let go
 var lit: Node2D                   # the entries, added to the screen
 const DIM := 0x38
 const TOP := 0x80
+const LOADING_COLOUR := 0x60      # sub_800132f4's colour for the loading card's two quads
 # title_layer_a's level and hold (gp+4, gp+8) and title_layer_b's (gp+0xc,
 # gp+0x10); the fade-in's phase (open_main's $s1: 0 layer a alone, 1 b and c
 # with it); the primitives each drew this frame, and whether c drew
@@ -101,6 +103,7 @@ func _ready() -> void:
 	field = _tex("opd2")
 	text = _tex("opd3")
 	loading = _tex("opd4")
+	loading_strip = _tex("opd4_c1")
 	for i in range(5):
 		stills[i] = _tex("movie%d" % i)
 	video = VideoStreamPlayer.new()
@@ -164,7 +167,7 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
-# @orig open:0x80011e14 open_main  status:transcribed -- whole: the sequence it runs, the title's layers frame by frame, the movies through VideoStreamPlayer (a decoded still when one is not transcoded), and the Program Loading card's two quads (verified)
+# @orig open:0x80011e14 open_main  status:transcribed -- whole: the sequence it runs, the title's layers frame by frame, the movies through VideoStreamPlayer (a decoded still when one is not transcoded), and the Program Loading card's two quads (transcribed)
 func _tick() -> void:
 	frames += 1
 	match state:
@@ -541,11 +544,22 @@ func _draw_entries() -> void:
 	lit.draw_texture_rect_region(text, Rect2(272, 202, 96, 8), Rect2(96, 16, 96, 8), c[1])
 
 
-# @orig open:0x800121f8 open_main+0x3e4  status:verified -- the two POLY_FT4s off the 4-bit page at (960, 0) and its two CLUTs: the top-left 120x120 of the card at (100, 30), and its bottom 160x24 strip at (80, 160), each pixel for pixel
+# open_main's last screen, once the display is 320 x 240 (SetDefDispEnv
+# 0x140, 0xf0): two POLY_FT4s off the 4-bit page at (960, 0), both coloured
+# 0x60 (sub_800132f4; sub_8001333c takes off a fade that frame_begin has
+# cleared) -- the card's top-left 120 x 120 at (100, 30) under its first
+# CLUT (0x323c), and its "Program Loading" strip, 160 x 24 from v 120, at
+# (80, 160) under its second (0x327c), which tools/opening.py writes as
+# opd4_c1. This canvas is 640 wide, so x is doubled.
+# @orig open:0x800121f8 open_main+0x3e4  status:transcribed -- the two POLY_FT4s, their places, UVs, CLUTs and colour off the listing; drawn into both buffers there, every frame here
 func _draw_loading() -> void:
+	var f := float(LOADING_COLOUR) / TOP
+	var dim := Color(f, f, f)
 	if loading:
-		draw_texture_rect_region(loading, Rect2(100, 30, 120, 120), Rect2(0, 0, 120, 120))
-		draw_texture_rect_region(loading, Rect2(80, 160, 160, 24), Rect2(0, 120, 160, 144))
+		draw_texture_rect_region(loading, Rect2(200, 30, 240, 120), Rect2(0, 0, 120, 120), dim)
+	var strip := loading_strip if loading_strip else loading
+	if strip:
+		draw_texture_rect_region(strip, Rect2(160, 160, 320, 24), Rect2(0, 120, 160, 24), dim)
 
 
 # @port check -- the readout line

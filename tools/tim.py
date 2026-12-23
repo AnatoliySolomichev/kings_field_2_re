@@ -13,8 +13,11 @@ def _rgb(v):
     return (r | r >> 5, g | g >> 5, b | b >> 5, a)
 
 
-def parse(buf, pos=0):
-    """Parse one TIM at `pos`. Returns (width, height, pixels RGBA, nextpos) or None."""
+def parse(buf, pos=0, clut=0):
+    """Parse one TIM at `pos`. Returns (width, height, pixels RGBA, nextpos,
+    (VRAM x, y), the CLUTs) or None. A paletted image is coloured by its CLUT
+    number `clut` -- the first unless asked, as most of the game's are drawn;
+    the loading card's strip is drawn under its second (tools/opening.py)."""
     if pos + 8 > len(buf):
         return None
     ident, flags = struct.unpack_from("<II", buf, pos)
@@ -47,7 +50,7 @@ def parse(buf, pos=0):
 
     if pmode == 0:
         width = w * 4
-        pal = cluts[0] if cluts else [(i * 17,) * 3 + (255,) for i in range(16)]
+        pal = cluts[min(clut, len(cluts) - 1)] if cluts else [(i * 17,) * 3 + (255,) for i in range(16)]
         px = []
         for i in range(width * h // 2):
             if i >= len(data):
@@ -57,7 +60,7 @@ def parse(buf, pos=0):
             px.append(pal[b >> 4])
     elif pmode == 1:
         width = w * 2
-        pal = cluts[0] if cluts else [(i,) * 3 + (255,) for i in range(256)]
+        pal = cluts[min(clut, len(cluts) - 1)] if cluts else [(i,) * 3 + (255,) for i in range(256)]
         px = [pal[b] if b < len(pal) else (0, 0, 0, 0) for b in data[:width * h]]
     elif pmode == 2:
         width = w

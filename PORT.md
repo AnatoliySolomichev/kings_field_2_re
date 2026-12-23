@@ -1665,33 +1665,33 @@ The whole file is the port's own: **check** — labels for comparing the two win
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/opening.gd#L98) | `open:0x80011ee0` open_main+0xcc | transcribed |
-| [`_arg`](godot/opening.gd#L143) | — port's own, *engine*: the shell's byte, off the shell node | |
-| [`_tex`](godot/opening.gd#L148) | — port's own, *data*: one of the pictures tools/opening.py cuts out of OP.D | |
-| [`_process`](godot/opening.gd#L158) | — port's own, *engine*: runs _tick at the 60 frames a second open_main's loop runs at | |
-| [`_tick`](godot/opening.gd#L168) | `open:0x80011e14` open_main | transcribed |
-| [`_start_movie`](godot/opening.gd#L219) | `open:0x800136d8` play_movie | transcribed |
-| [`_start_title_music`](godot/opening.gd#L234) | `open:0x8001273c` play_title_music | transcribed |
-| [`_movie_tick`](godot/opening.gd#L246) | `open:0x80013960` play_movie+0x288 | transcribed |
+| [`_ready`](godot/opening.gd#L100) | `open:0x80011ee0` open_main+0xcc | transcribed |
+| [`_arg`](godot/opening.gd#L146) | — port's own, *engine*: the shell's byte, off the shell node | |
+| [`_tex`](godot/opening.gd#L151) | — port's own, *data*: one of the pictures tools/opening.py cuts out of OP.D | |
+| [`_process`](godot/opening.gd#L161) | — port's own, *engine*: runs _tick at the 60 frames a second open_main's loop runs at | |
+| [`_tick`](godot/opening.gd#L171) | `open:0x80011e14` open_main | transcribed |
+| [`_start_movie`](godot/opening.gd#L222) | `open:0x800136d8` play_movie | transcribed |
+| [`_start_title_music`](godot/opening.gd#L237) | `open:0x8001273c` play_title_music | transcribed |
+| [`_movie_tick`](godot/opening.gd#L249) | `open:0x80013960` play_movie+0x288 | transcribed |
 |  | `open:0x80011ee0` open_main+0xcc | transcribed |
-| [`_fade_in`](godot/opening.gd#L277) | — port's own, *engine*: into the title's fade-in, its clock and the music | |
-| [`_entries`](godot/opening.gd#L293) | — port's own, *helper*: layer_c on the title's own pulse, into `entries` | |
-| [`layer_c`](godot/opening.gd#L309) | `open:0x80012ea0` title_layer_c | verified |
-| [`faded`](godot/opening.gd#L333) | `open:0x8001333c` sub_8001333c | transcribed |
-| [`confirm_plan`](godot/opening.gd#L343) | `open:0x800123cc` title_confirm_fade | verified |
-| [`_confirm_tick`](godot/opening.gd#L361) | — port's own, *engine*: title_confirm_fade's frames, one a tick, the music's volume Godot's | |
-| [`_title_tick`](godot/opening.gd#L394) | `open:0x800131ac` title_menu | transcribed |
-| [`_draw`](godot/opening.gd#L428) | — port's own, *engine*: draws what the state shows | |
-| [`_draw_still`](godot/opening.gd#L441) | — port's own, *engine*: one decoded frame, in place of a movie that has not been converted | |
-| [`layer_ab`](godot/opening.gd#L464) | `open:0x8001279c` title_layer_a | verified |
+| [`_fade_in`](godot/opening.gd#L280) | — port's own, *engine*: into the title's fade-in, its clock and the music | |
+| [`_entries`](godot/opening.gd#L296) | — port's own, *helper*: layer_c on the title's own pulse, into `entries` | |
+| [`layer_c`](godot/opening.gd#L312) | `open:0x80012ea0` title_layer_c | verified |
+| [`faded`](godot/opening.gd#L336) | `open:0x8001333c` sub_8001333c | transcribed |
+| [`confirm_plan`](godot/opening.gd#L346) | `open:0x800123cc` title_confirm_fade | verified |
+| [`_confirm_tick`](godot/opening.gd#L364) | — port's own, *engine*: title_confirm_fade's frames, one a tick, the music's volume Godot's | |
+| [`_title_tick`](godot/opening.gd#L397) | `open:0x800131ac` title_menu | transcribed |
+| [`_draw`](godot/opening.gd#L431) | — port's own, *engine*: draws what the state shows | |
+| [`_draw_still`](godot/opening.gd#L444) | — port's own, *engine*: one decoded frame, in place of a movie that has not been converted | |
+| [`layer_ab`](godot/opening.gd#L467) | `open:0x8001279c` title_layer_a | verified |
 |  | `open:0x80012b0c` title_layer_b | verified |
-| [`_draw_title`](godot/opening.gd#L493) | — port's own, *engine*: title_layer_a's art drawn, at its colour less the fade | |
-| [`_prim_rect`](godot/opening.gd#L501) | — port's own, *helper*: a primitive's rectangle, x0, y0 to x3, y3 | |
-| [`_tint`](godot/opening.gd#L506) | — port's own, *helper*: a colour less the fade, as Godot's tint (0x80 is 1) | |
-| [`_draw_added`](godot/opening.gd#L512) | — port's own, *engine*: the layers' added primitives: KING'S and FIELD II out of their pictures, b's strips out of the text page | |
-| [`_draw_entries`](godot/opening.gd#L530) | — port's own, *engine*: title_layer_c's quads, drawn added (GetTPage's abr 1) on the node `lit` | |
-| [`_draw_loading`](godot/opening.gd#L545) | `open:0x800121f8` open_main+0x3e4 | verified |
-| [`_caption`](godot/opening.gd#L552) | — port's own, *check*: the readout line | |
+| [`_draw_title`](godot/opening.gd#L496) | — port's own, *engine*: title_layer_a's art drawn, at its colour less the fade | |
+| [`_prim_rect`](godot/opening.gd#L504) | — port's own, *helper*: a primitive's rectangle, x0, y0 to x3, y3 | |
+| [`_tint`](godot/opening.gd#L509) | — port's own, *helper*: a colour less the fade, as Godot's tint (0x80 is 1) | |
+| [`_draw_added`](godot/opening.gd#L515) | — port's own, *engine*: the layers' added primitives: KING'S and FIELD II out of their pictures, b's strips out of the text page | |
+| [`_draw_entries`](godot/opening.gd#L533) | — port's own, *engine*: title_layer_c's quads, drawn added (GetTPage's abr 1) on the node `lit` | |
+| [`_draw_loading`](godot/opening.gd#L555) | `open:0x800121f8` open_main+0x3e4 | transcribed |
+| [`_caption`](godot/opening.gd#L566) | — port's own, *check*: the readout line | |
 
 ### [`godot/pad.gd`](godot/pad.gd)
 
@@ -3216,20 +3216,20 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80077c9c` sub_80077c9c | [`godot/menumodel.gd:280`](godot/menumodel.gd#L280) | `func mul` | verified |
 | `game:0x800796c0` rand | [`godot/actors.gd:1129`](godot/actors.gd#L1129) | `func _rand` | transcribed |
 | `game:0x800796c0` rand | [`godot/audio.gd:311`](godot/audio.gd#L311) | `func _rand` | transcribed |
-| `open:0x80011e14` open_main | [`godot/opening.gd:167`](godot/opening.gd#L167) | `func _tick` | transcribed |
-| `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:97`](godot/opening.gd#L97) | `func _ready` | transcribed |
-| `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:245`](godot/opening.gd#L245) | `func _movie_tick` | transcribed |
-| `open:0x800121f8` open_main+0x3e4 | [`godot/opening.gd:544`](godot/opening.gd#L544) | `func _draw_loading` | verified |
-| `open:0x800123cc` title_confirm_fade | [`godot/opening.gd:342`](godot/opening.gd#L342) | `func confirm_plan` | verified |
+| `open:0x80011e14` open_main | [`godot/opening.gd:170`](godot/opening.gd#L170) | `func _tick` | transcribed |
+| `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:99`](godot/opening.gd#L99) | `func _ready` | transcribed |
+| `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:248`](godot/opening.gd#L248) | `func _movie_tick` | transcribed |
+| `open:0x800121f8` open_main+0x3e4 | [`godot/opening.gd:554`](godot/opening.gd#L554) | `func _draw_loading` | transcribed |
+| `open:0x800123cc` title_confirm_fade | [`godot/opening.gd:345`](godot/opening.gd#L345) | `func confirm_plan` | verified |
 | `open:0x80012500` init_graphics | [`godot/boot.gd:59`](godot/boot.gd#L59) | `func _fit` | transcribed |
-| `open:0x8001273c` play_title_music | [`godot/opening.gd:233`](godot/opening.gd#L233) | `func _start_title_music` | transcribed |
-| `open:0x8001279c` title_layer_a | [`godot/opening.gd:462`](godot/opening.gd#L462) | `func layer_ab` | verified |
-| `open:0x80012b0c` title_layer_b | [`godot/opening.gd:463`](godot/opening.gd#L463) | `func layer_ab` | verified |
-| `open:0x80012ea0` title_layer_c | [`godot/opening.gd:308`](godot/opening.gd#L308) | `func layer_c` | verified |
-| `open:0x800131ac` title_menu | [`godot/opening.gd:393`](godot/opening.gd#L393) | `func _title_tick` | transcribed |
-| `open:0x8001333c` sub_8001333c | [`godot/opening.gd:332`](godot/opening.gd#L332) | `func faded` | transcribed |
-| `open:0x800136d8` play_movie | [`godot/opening.gd:218`](godot/opening.gd#L218) | `func _start_movie` | transcribed |
-| `open:0x80013960` play_movie+0x288 | [`godot/opening.gd:244`](godot/opening.gd#L244) | `func _movie_tick` | transcribed |
+| `open:0x8001273c` play_title_music | [`godot/opening.gd:236`](godot/opening.gd#L236) | `func _start_title_music` | transcribed |
+| `open:0x8001279c` title_layer_a | [`godot/opening.gd:465`](godot/opening.gd#L465) | `func layer_ab` | verified |
+| `open:0x80012b0c` title_layer_b | [`godot/opening.gd:466`](godot/opening.gd#L466) | `func layer_ab` | verified |
+| `open:0x80012ea0` title_layer_c | [`godot/opening.gd:311`](godot/opening.gd#L311) | `func layer_c` | verified |
+| `open:0x800131ac` title_menu | [`godot/opening.gd:396`](godot/opening.gd#L396) | `func _title_tick` | transcribed |
+| `open:0x8001333c` sub_8001333c | [`godot/opening.gd:335`](godot/opening.gd#L335) | `func faded` | transcribed |
+| `open:0x800136d8` play_movie | [`godot/opening.gd:221`](godot/opening.gd#L221) | `func _start_movie` | transcribed |
+| `open:0x80013960` play_movie+0x288 | [`godot/opening.gd:247`](godot/opening.gd#L247) | `func _movie_tick` | transcribed |
 | `open:0x80014264` card_list_saves | [`godot/card.gd:356`](godot/card.gd#L356) | `func saves` | transcribed |
 
 ## What is not covered, in the order worth doing
