@@ -312,16 +312,22 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 88.4% (game
-                                                       89.1%, open 75.0%, end
+how much of the game the port has (portmap progress)   the logic 89.0% (game
+                                                       89.6%, open 75.0%, end
                                                        65.2%); the engine 74.5% of
                                                        11 632 instructions; all as
-                                                       first counted 75.8%
-the port against the game, function by function        1614 of 1614 placed: 798
-                                                       reproduce the game, 816 the
-                                                       port's own; 897 markers and
-                                                       1705 cited addresses, every
+                                                       first counted 76.3%
+the port against the game, function by function        1610 of 1610 placed: 782
+                                                       reproduce the game, 828 the
+                                                       port's own; 875 markers and
+                                                       1698 cited addresses, every
                                                        one resolving
+actor_start_anim's +2, which nothing turns on          4 reads of 0x80199148 and
+(tools/ai.py --anim-flag)                              0x80199150, no store or
+                                                       address made in the four
+                                                       executables and 28
+                                                       overlays; 0 in 22 of 22
+                                                       snapshots
 the object loader, against 13 snapshots                angles 4344/4352, scale and
                                                        position 4352/4352, opcode
                                                        4226/4226, grid exact on 7
@@ -499,6 +505,12 @@ every level (tools/useitem.py)                         answer, pack, figures,
                                                        things handed to levels
                                                        1's and 2's creatures;
                                                        object_signal 280 of 280
+the needle on block 6, the statues' scene, against    120 of 120 runs, its frames
+the game's own use_item (tools/useitem.py --statues)   stood in: calls, answer,
+                                                       story bytes, 396 objects,
+                                                       the creature's bytes and
+                                                       behaviour, the frames
+                                                       ticked and drawn
 what a conversation's 0xf4 runs, against every        2400 of 2400 runs: calls,
 level's own entry 4 (tools/hooks.py)                   flags, pack, categories,
                                                        skills, spells and 396
@@ -793,14 +805,14 @@ equipment 80 of 80 · menus 139 of 139 (ui_panel in every mode and ui_prompt in 
 BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel colours, 28 of 28 control schemes as the game's
 own apply_control_scheme
 directions 400 of 400
-routines 15663 of 15663
+routines 20163 of 20163
 saves 107 of 107, the 5 on the cards read into the port and written again byte for byte, 40 of 40 strewn copies, and 15 of 15 files and card writes as save_write_slot writes them · level states 77 of 77 streams, 963 of 963 things made,
 42 of 42 states written, 77 of 77 tables read and written again
 effects 1542 of 1542 runs, 28442 of 28442 frames · aims 300 of 300 · volleys 352 of 352, 88 along a limb
 the run 150129 of 150129 frames
 player_take_hit 300 of 300 · the status 40 of 40 runs, 6312 of 6312 frames
-casting 1200 of 1200 · what is worn 210 of 210 · props 9 of 9 heights, 40 of 40 runs · the attacking arms 240 of 240 · creature hits 400 of 400
-the object table 455 of 455 · use_item 624 of 624 · conversation hooks 360 of 360 · entry 5 168 of 168 · triggers 200 of 200 · give and take 224 of 224 · entry 1 120 of 120 · level_overlay_tick 48 of 48 · entry 19 208 of 208 · the scenes 448 of 448 · levers 754 of 754 · traps 5700 of 5700 · warps 628 of 628 · teleports 72 of 72 · the lake 168 of 168 · barrels 140 of 140 · fountains 60 of 60, 4 of 4 ramps · the ending 31 of 31 · the title's menu 60 of 60, 4 of 4, its layers a and b 40 of 40 · warp_to 55 of 55 · seals 975 of 975 · fades 177 of 177, the planes' tints among them · sounds 400 of 400 · libsnd 252 of 252 · the chip 160 of 160 envelopes (against tools/spu.py's reference, not the game)
+casting 1200 of 1200 · what is worn 210 of 210 · props 9 of 9 heights, 40 of 40 runs · the attacking arms 240 of 240 · creature hits 400 of 400, 43 spells with no point among them
+the object table 455 of 455 · use_item 648 of 648, 24 on block 6 · statue scenes 40 of 40 · conversation hooks 360 of 360 · entry 5 168 of 168 · triggers 200 of 200 · give and take 224 of 224 · entry 1 120 of 120 · level_overlay_tick 48 of 48 · entry 19 208 of 208 · the scenes 448 of 448 · levers 754 of 754 · traps 5700 of 5700 · warps 628 of 628 · teleports 72 of 72 · the lake 168 of 168 · barrels 140 of 140 · fountains 60 of 60, 4 of 4 ramps · the ending 31 of 31 · the title's menu 60 of 60, 4 of 4, its layers a and b 40 of 40 · warp_to 55 of 55 · seals 975 of 975 · fades 177 of 177, the planes' tints among them · sounds 400 of 400 · libsnd 252 of 252 · the chip 160 of 160 envelopes (against tools/spu.py's reference, not the game)
 carry-over 62 of 62 fields and the place
 ```
 
