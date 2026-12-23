@@ -312,15 +312,15 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 85.0% (game
-                                                       86.2%, open 60.4%, end
-                                                       38.7%); the engine 74.5% of
+how much of the game the port has (portmap progress)   the logic 88.4% (game
+                                                       89.1%, open 75.0%, end
+                                                       65.2%); the engine 74.5% of
                                                        11 632 instructions; all as
-                                                       first counted 72.8%
-the port against the game, function by function        1594 of 1594 placed: 791
-                                                       reproduce the game, 803 the
-                                                       port's own; 890 markers and
-                                                       1643 cited addresses, every
+                                                       first counted 75.8%
+the port against the game, function by function        1614 of 1614 placed: 798
+                                                       reproduce the game, 816 the
+                                                       port's own; 897 markers and
+                                                       1705 cited addresses, every
                                                        one resolving
 the object loader, against 13 snapshots                angles 4344/4352, scale and
                                                        position 4352/4352, opcode
@@ -340,7 +340,10 @@ the running world: level 0's scene played headless     347 of 347 objects in the
                                                        card, believed, the place
                                                        in it the player's; on a
                                                        card unformatted, the
-                                                       question both ways
+                                                       question both ways; USE
+                                                       before each of its four
+                                                       traps at rest, 4 of 4
+                                                       sprung and swinging
 the lighting table, against every snapshot             89 856 of 89 856 bytes
 the panel's sprite table, against every snapshot       520 of 520 fields
 the compass's records, against every snapshot          105 of 105 fields
@@ -575,17 +578,27 @@ own last stretch of player_controller (tools/worn.py)  snapshots, the fields, th
                                                        record pointers 167 of 167
 the knock-back, against the bp16 recording             171 of 171 frames, 7 of 7
                                                        lengths, 6 of 6 landings
-the port against the game's own code, byte for byte   18372 of 18372 cases:
+the port against the game's own code, byte for byte   20493 of 20493 cases:
 (tools/against.py, the self-test's against the game:)  apply_damage, hp_add,
                                                        player_throw, player_knock,
                                                        player_knock_hard,
                                                        plane_depth_check,
                                                        player_restore,
-                                                       equip_armour,
+                                                       clear_movement_state,
+                                                       item_consume (its
+                                                       cures and holds among
+                                                       it), equip_armour,
                                                        equip_weapon (with
-                                                       player_recalc_stats)
-                                                       and new_character
+                                                       player_recalc_stats),
+                                                       new_character and
+                                                       save_loaded_fixup (with
+                                                       set_spell_a and _b)
                                                        over every snapshot;
+                                                       vblank_tick and
+                                                       render_flags_reset;
+                                                       sub_8002b80c, the
+                                                       player a creature's
+                                                       flash looks for;
                                                        reset_story_flags;
                                                        object_lerp; the aim
                                                        sub_80046dcc; the lid's and
@@ -764,19 +777,19 @@ levels 60 of 60 · angles 400 of 400
 conversations 43 of 43, and 25 of 25 steps the emulator recorded
 damage 6 of 6 · knock-back 10114 of 10114 · weapon 12020 of 12020
 fences 600 of 600 · animation 599 of 599
-equipment 16 of 16 · menus 139 of 139 (ui_panel in every mode and ui_prompt in every kind among them), the turning model 10 of 10 buffers, 361 of 361 storage, equipment, USE MAGIC, guide, shop, inn,
+equipment 80 of 80 · menus 139 of 139 (ui_panel in every mode and ui_prompt in every kind among them), the turning model 10 of 10 buffers, 361 of 361 storage, equipment, USE MAGIC, guide, shop, inn,
 BUTTON CONFIG, OPTION and QUIT runs (their sounds among them), heals and panel colours, 28 of 28 control schemes as the game's
 own apply_control_scheme
 directions 400 of 400
-routines 15363 of 15363
-saves 107 of 107, the 5 on the cards read into the port and written again byte for byte, 40 of 40 strewn copies, and 15 of 15 files and card writes as save_write_slot writes them · level states 46 of 46 streams, 958 of 958 things made,
-42 of 42 states written, 46 of 46 tables read and written again
+routines 15663 of 15663
+saves 107 of 107, the 5 on the cards read into the port and written again byte for byte, 40 of 40 strewn copies, and 15 of 15 files and card writes as save_write_slot writes them · level states 77 of 77 streams, 963 of 963 things made,
+42 of 42 states written, 77 of 77 tables read and written again
 effects 1494 of 1494 runs, 27656 of 27656 frames · aims 300 of 300 · volleys 352 of 352, 88 along a limb
 the run 150129 of 150129 frames
 player_take_hit 300 of 300 · the status 40 of 40 runs, 6312 of 6312 frames
 casting 1200 of 1200 · what is worn 210 of 210 · props 9 of 9 heights, 40 of 40 runs · the attacking arms 240 of 240 · creature hits 400 of 400
 the object table 455 of 455 · use_item 624 of 624 · conversation hooks 360 of 360 · entry 5 168 of 168 · triggers 200 of 200 · give and take 224 of 224 · entry 1 120 of 120 · level_overlay_tick 48 of 48 · entry 19 208 of 208 · the scenes 448 of 448 · levers 754 of 754 · traps 5700 of 5700 · warps 628 of 628 · teleports 72 of 72 · the lake 168 of 168 · barrels 140 of 140 · fountains 60 of 60, 4 of 4 ramps · the ending 31 of 31 · the title's menu 60 of 60, 4 of 4, its layers a and b 40 of 40 · warp_to 55 of 55 · seals 975 of 975 · fades 177 of 177, the planes' tints among them · sounds 400 of 400 · libsnd 252 of 252 · the chip 160 of 160 envelopes (against tools/spu.py's reference, not the game)
-carry-over 61 of 61 fields and the place
+carry-over 62 of 62 fields and the place
 ```
 
 **Tell the two kinds apart.** Against a recording or a RAM snapshot — the
