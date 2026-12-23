@@ -119,7 +119,7 @@ func _init() -> void:
 # keeps the bank there, pair byte 3 + 1 -- the game reads it again even when
 # it is the one already there, which comes to the same bank under the same
 # vab id; the port keeps it.
-# @orig game:0x80018b38 level_load+0x7e0  status:transcribed -- the level block's byte 3 into slot 1 (vab_load(2, n + 1, 1)), even when the music follows; byte 4 kept as the music's cue and whether it plays (KFGame.sound[1] makes pause_music ask for it), its XA sequence, the fade and the sequence before them not here
+# @orig game:0x80018b38 level_load+0x7e0  status:partial -- the level block's byte 3 into slot 1 (vab_load(2, n + 1, 1)), even when the music follows; byte 4 kept as the music's cue and whether it plays (KFGame.sound[1] makes pause_music ask for it), its XA sequence, the fade and the sequence before them not here
 func level_bank(block: Array) -> void:
 	if block.size() < 5:
 		return

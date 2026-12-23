@@ -116,6 +116,7 @@ var save_slot := 0                  # menu_save's row's slot, handed to save_to_
 var save_box := ""                  # the answer save_to_slot shows: CARD_BOXES' "no_card", "failed", "unformatted" or "full"
 var load_slot := 0                  # menu_load's row's slot, handed to save_load_slot
 var music_paused := false           # menu_load's or menu_save's pause of the music is on
+var music_asked := -1               # what that pause asked: -1 the music byte, else gp+0x170's copy
 var format_sel := 1                 # card_format_question's answer lit: 0 "yes", 1 "no"
 var title := false                  # the title's screen (read_overlay_arg2), with no world under it
 var title_arg2 := 0                 # what the title menu chose: 0 NEW, 1 CONTINUE (overlay_arg2)
@@ -2188,6 +2189,7 @@ func pause_screen() -> void:
 	if data.is_empty() or player == null or state != "" or KFGame.follow or KFGame.modal:
 		return
 	KFGame.modal = true
+	KFGame.music_kept = int(KFGame.sound[1])   # sub_80027198 (0x800272a0)
 	state = "pause"
 	visible = true
 	acc = 0.0
@@ -2225,12 +2227,14 @@ static func pause_music(on: int, playing: int, cue: int, back: bool) -> Array:
 
 
 # pause_music over the port's state: the music on is OPTION 1's music byte
-# (0x801b25dc, KFGame.sound[1]), playing and the cue KFAudio's level_bank
+# (0x801b25dc, KFGame.sound[1]) unless `on` says otherwise -- menu_load's
+# gp+0x170, KFGame.music_kept; playing and the cue KFAudio's level_bank
 # keeps; a call it says is noted, the port having no music to play.
 # @port engine -- pause_music's calls; the cues said, not acted on
-func _pause_music(back: bool) -> void:
+func _pause_music(back: bool, on := -1) -> void:
 	var au := KFAudio.get_audio()
-	for c in pause_music(int(KFGame.sound[1]), au.music_playing, int(au.music_cue), back):
+	var music := int(KFGame.sound[1]) if on < 0 else on
+	for c in pause_music(music, au.music_playing, int(au.music_cue), back):
 		KFInfo.note("menu: the music: %s" % str(c))
 
 
@@ -2257,6 +2261,7 @@ static func cell_readout(o: Dictionary, lk: Dictionary, lv: int, x: int, z: int)
 # @orig game:0x8001a774 pause_menu  status:transcribed -- whole: the six lines, the status page behind them, its 0xc as it comes up (0x8001a7ec), the lines through sub_800221e8 with their sounds (_step's "main"), the six screens and what USE ITEM, USE MAGIC and SYSTEM answer, the spell cast; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns); the screen kept and put back (sub_80027198, sub_80027310) is the port's world held
 func _open() -> void:
 	KFGame.modal = true
+	KFGame.music_kept = int(KFGame.sound[1])   # sub_80027198 (0x800272a0)
 	readout = false                     # its first frames test nothing
 	state = "main"
 	visible = true
@@ -2275,6 +2280,7 @@ func _open() -> void:
 # @orig game:0x8001fa60 read_overlay_arg2  status:transcribed -- the box, the card's state, the two boxes and the list for CONTINUE, and the answer; not sub_80027310(0) at its end, which puts the music and the draw buffers back
 func open_title(arg2: int, answer: Callable) -> void:
 	title = true
+	KFGame.music_kept = int(KFGame.sound[1])   # sub_80027198 (0x800272a0)
 	title_arg2 = arg2
 	on_title = answer
 	state = "title_probe"
@@ -2629,7 +2635,7 @@ func open_sage(inv: PackedByteArray) -> void:
 # goes (loadscreen.gd): the save put back, its level loaded. Anything else
 # puts up sub_80020e6c's box for the answer until a button, and menu_load's
 # -1 has menu_system back on its page (0x8001e978..0x8001e9c4).
-# @orig game:0x8001e710 menu_load  status:transcribed -- the "checking" box, the list, the choice, the prompt, the "loading" box, the load and the failure's box until a button, and the music's pause and return through pause_music over KFGame.sound[1], KFAudio.music_playing and music_cue (_set_music_pause); the card's probe (sub_80028034, sub_800281c4 up to five times while it lists nothing) is answered at once by the port's card file
+# @orig game:0x8001e710 menu_load  status:transcribed -- the "checking" box, the list, the choice, the prompt, the "loading" box, the load and the failure's box until a button, and the music's pause and return through pause_music over gp+0x170 (KFGame.music_kept, sub_80027198's copy of the music byte as the pause menu came up), KFAudio.music_playing and music_cue (_set_music_pause); the card's probe (sub_80028034, sub_800281c4 up to five times while it lists nothing) is answered at once by the port's card file
 func _load(slot: int) -> void:
 	var r := KFCard.load_slot(slot)
 	if int(r[0]) != 0:
@@ -2863,13 +2869,18 @@ func _shop_stock(n: int) -> PackedByteArray:
 
 
 # The music's pause around menu_load and menu_save: pause_music's cue_sound
-# as it goes down and sub_80067acc as it comes back.
+# as it goes down and sub_80067acc as it comes back, both ends asking the
+# same byte -- menu_save the music byte itself (0x800200b8, 0x80020374),
+# menu_load gp+0x170 (0x8001e714, 0x8001e9d4), the copy sub_80027198 took as
+# the pause menu came up: `on`, kept for the return.
 # @port helper -- menu_load's and menu_save's music pause over the port's state
-func _set_music_pause(paused: bool) -> void:
+func _set_music_pause(paused: bool, on := -1) -> void:
 	if paused == music_paused:
 		return
 	music_paused = paused
-	_pause_music(not paused)
+	if paused:
+		music_asked = on
+	_pause_music(not paused, music_asked)
 
 
 # @port helper -- the menu closed, the world going again
@@ -3063,13 +3074,14 @@ func _step(press: int) -> void:
 					state = "quit"
 				elif system_sel == 0:
 					state = "load_probe"
-					_set_music_pause(true)
+					_set_music_pause(true, int(KFGame.music_kept))
 				elif system_sel == 1:
 					# menu_sound's start: the music's byte one on unless 0, the
 					# brightness's 0xc0 on
 					var b: Array = KFGame.sound
 					sound = {"values": [int(b[0]), 0 if int(b[1]) == 0 else int(b[1]) + 1,
-						(int(b[2]) + 0xC0) & 0xFF], "row": 0}
+						(int(b[2]) + 0xC0) & 0xFF], "row": 0,
+						"music_on": int(KFGame.music_kept) != 0}   # gp+0x170 (0x8001ee64)
 					state = "sound"
 			elif bool(c[2]):
 				state = "main"

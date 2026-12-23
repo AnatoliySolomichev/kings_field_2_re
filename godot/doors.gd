@@ -749,7 +749,7 @@ func _draw_gate(d: Dictionary) -> void:
 # is `hi`, byte +5 unless b0 is 1 -- and the port's collision cells and
 # collision.upper copy are brought into step with them. The tiles of the
 # drawn layer are kept in `drawn` to show or hide the door's tNNN cells.
-# @orig game:0x800443c8 stamp_table  status:verified -- the whole table (shapes 0xfc, tiles 0xff) fed into KFGrid's bytes and the collision copies, as objplace.gd stamp_table holds the loader's doors (classes 0x03, 0x04, 0x05 and 0x54), the flag byte (0xff here) not carried
+# @orig game:0x800443c8 stamp_table  status:transcribed -- the whole table (shapes 0xfc, tiles 0xff) over the cells tools/level3d.py worked out at export, into KFGrid's bytes and the collision copies: objplace.gd stamp_table's arithmetic (verified through the loader's cases) in a copy no check runs itself (BACKLOG.md §12); the flag byte (0xff here) not carried
 func _stamp_table(d: Dictionary, t: int, sel: int) -> void:
 	if t == 1:
 		d["tile_open"] = sel == 1
@@ -943,7 +943,7 @@ func _stamp(d: Dictionary, shift: int) -> void:
 # nothing unless b0 & 2, or when sx, dx or w is 0xff. The level grid
 # (KFGrid, the game's level_grid) takes every field; the collision cells and
 # its upper tile, lighting and fence copies are brought into step with it.
-# @orig game:0x800445b8 stamp_rect  status:verified -- the whole mask over KFGrid's bytes as objplace.gd stamp_rect holds it to the game's own (classes 0x00, 0x01, 0x02, 0x1b, 0x57, 0x5a), the collision copies kept in step; tools/doors.py's runtime stamps are mask 0x2d
+# @orig game:0x800445b8 stamp_rect  status:transcribed -- the whole mask over KFGrid's bytes, the collision copies kept in step: a copy of objplace.gd stamp_rect (verified through the loader's cases) that no check runs itself (BACKLOG.md §12); tools/doors.py's runtime stamps are mask 0x2d
 func stamp_rect(b0: int, sx: int, sz: int, dx: int, dz: int, w: int, h: int, ang: int,
 		mask: int) -> void:
 	if sx == 0xFF or dx == 0xFF or w == 0xFF or not (b0 & 2):

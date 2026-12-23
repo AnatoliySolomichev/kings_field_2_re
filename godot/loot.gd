@@ -2251,7 +2251,7 @@ func _trap_world() -> void:
 # (b0 1 the lower, else the upper) and its upper copy into collision.upper;
 # the row's +0x2c..+0x30 (sx, sy, sz) take the same 0x1000/0 as d["scale"].
 # objects_forced_present is only ever cleared, so its branch is not here.
-# @orig game:0x80044b40 object_set_present  status:verified -- the same routine objplace.gd holds to the game's own over the loader's classes 0x07, 0x51 and 0x52; the trap's tile and scale now over KFGrid's bytes
+# @orig game:0x80044b40 object_set_present  status:transcribed -- over the trap's held record, as objplace.gd object_set_present (verified through the loader's classes 0x07, 0x51 and 0x52) over the table: the tile into KFGrid's bytes and the scale; this copy itself no check runs (BACKLOG.md §12)
 func _trap_present(d: Dictionary, on: int, tile: int) -> void:
 	var v := 0x1000 if on != 0 else 0
 	d["scale"] = v

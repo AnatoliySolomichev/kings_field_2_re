@@ -2026,7 +2026,7 @@ static func volley(raw: Array, a: Dictionary) -> Array:
 # bytes cleared, and the light it is drawn with -- the second class (+0x14)
 # 0x3e for a model under 0x32, else 0x37, half of the way (+0x16 0x800),
 # +0x13 0 or, for flag 0x80, with 7 (0x8004b6f0).
-# @orig game:0x8004b698 actor_wake  status:verified -- the whole wake-up: the AI bytes cleared, the light's three bytes, the random yaw (actors.gd _spawn's rand) and the cells marked through KFObjPlace.grid_mark(x, z, radius, 1), the occupancy count collide_query asks
+# @orig game:0x8004b698 actor_wake  status:transcribed -- the AI bytes cleared and the light's three bytes; its random yaw is actors.gd _spawn's rand; the cells it marks (grid_mark +1) are worked out where they are asked, actors.gd marks_cell over where each awake creature stands, since the port keeps no unmarking as a creature moves -- not written into KFGrid
 # @orig game:0x8004c3f8 actor_activate+0x208  status:transcribed -- the entrance behaviour switched in
 static func wake(a: Dictionary, kind: Dictionary) -> void:
 	for k in ["vx", "vz", "vy", "vst", "turn", "op", "prev", "anim", "clock",
@@ -2042,5 +2042,3 @@ static func wake(a: Dictionary, kind: Dictionary) -> void:
 	var rec = entrance(kind)
 	if rec != null:
 		switch_to(a, rec)
-	if KFGrid.bytes.size() == KFGrid.SIZE:
-		KFObjPlace.grid_mark(int(a["px"]), int(a["pz"]), int(a["radius"]), 1)

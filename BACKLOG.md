@@ -65,8 +65,13 @@ finish, none of them blocking:
   (`menu.gd open_title`, FORMATS.md "The title's screen"), a load that fails
   there going on as the game's does; `save_loaded_fixup` over the state the
   block left is not run there (the new character it would act on). The
-  music's pause around LOAD, SAVE and the title (`cue_sound`,
-  `sub_80067acc`, `sub_80027310`) is not in. What the port keeps of a save without reading it
+  music's pause around LOAD and SAVE is in (`cue_sound`, `sub_80067acc`
+  through `menu.gd pause_music`, said rather than heard: the port plays no
+  music yet), menu_save asking the music byte itself and menu_load
+  `gp+0x170`, the copy `sub_80027198` took as the pause menu came up
+  (`KFGame.music_kept`, 2026-12-23), which OPTION 1's music slider asks
+  too; the title's (`sub_80027310(0)` at `read_overlay_arg2`'s end) is not.
+  What the port keeps of a save without reading it
   (`KFCard.kept`, six fields) goes back out as it came. `save_loaded_fixup`
   is whole now (`player.gd save_loaded_fixup`, 420 of 420 against the game's
   own): the three bonus timers' effects respawned at the player's place, the
@@ -1133,6 +1138,22 @@ and the game, one to one"; PORT.md the table). The pass that put the markers on
 read each function against the code it names, and this is what it left open --
 each one is also in its function's marker, as `partial` and what differs:
 
+* **Copies of verified routines, and the markers of 2026-12-22 set back
+  (2026-12-23).** `doors.gd stamp_rect` and `_stamp_table` and `loot.gd
+  _trap_present` are copies of `objplace.gd`'s `stamp_rect`, `stamp_table`
+  and `object_set_present`, which the loader's cases hold to the game's own:
+  the doors' copy keeps the collision copies in step, `_stamp_table` works
+  over cells tools/level3d.py worked out at export, and the traps' runs over
+  the trap's held record, not the object table. They had been marked
+  verified "through the shared routine" on 2026-12-22 -- no check runs them
+  -- and are transcribed now. Wanted: one routine each, `KFObjPlace`'s,
+  with the copies' syncing after it; the traps' held records into
+  `KFObjTable` first. `actor_wake`'s `grid_mark(+1)` (also 2026-12-22) is
+  out again: the port works the creatures' marks out where they are asked
+  (`actors.gd marks_cell`) and keeps no unmarking as a creature moves, so a
+  mark written at the wake only piled up in `KFGrid`. `damage.gd hit` and
+  `level_load+0x7e0` are partial again, as their notes say; `tools/portmap.py
+  --rises d224758` lists every rise of that day and whether its code moved.
 * **USE's walk is the game's one walk -- in, 2026-12-23** (FORMATS.md, "What
   USE answers"). The port walked twice, `doors.gd`'s then `loot.gd`'s, and
   `loot.gd`'s reached only its rows and the fountains: the traps' arm

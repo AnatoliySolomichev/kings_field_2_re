@@ -408,7 +408,7 @@ static func warp_answers(i: int) -> bool:
 # _jump also clears the view's tilt (0x801b2618) and view additions
 # (0x801b2620..24) as warp_to does, the view's angles following pitch, facing
 # and roll; the tilt_vel is the port's own reset.
-# @orig game:0x8005c864 warp_to  status:verified -- the place, the facing, the pitch, the block, the answer and the fades' arguments: tools/useitem.py warp_check, 280 of 280 runs of the game's own, the self-test this to it; actors_retire_marked after the fade out is crossing.gd's (_fading), 0x801b25ee too, from the answer; crossing.gd _jump clears the view's tilt (0x801b2618) and the view's additions (0x801b2620), and view_angles follows pitch, facing and roll
+# @orig game:0x8005c864 warp_to  status:verified -- the place, the facing, the pitch, the block, the answer and the fades' arguments: tools/useitem.py warp_check, 280 of 280 runs of the game's own, the self-test this to it; actors_retire_marked after the fade out is crossing.gd's (_fading), 0x801b25ee too, from the answer; crossing.gd _jump's clearing of the view's tilt (0x801b2618) and the view's additions (0x801b2620) read off the listing, outside the 280 runs; view_angles follows pitch, facing and roll
 static func warp_plan(i: int, block: Array, pitch: int) -> Dictionary:
 	if i < 0 or i >= warps.size():
 		return {}

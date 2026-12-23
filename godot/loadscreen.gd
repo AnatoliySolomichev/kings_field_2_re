@@ -84,6 +84,7 @@ func _init_game() -> void:
 	KFSeq.reset()                         # build_seq_index (0x80014d70)
 	KFGame.minutes = 0                    # the player block's block_zero (0x80014c4c)
 	KFGame.cursors = PackedByteArray([0, 0, 0, 0])   # gp+0x18..0x1b as GAME.EXE comes off the disc
+	KFGame.music_kept = 0                 # gp+0x170 likewise
 	KFGame.shop0 = PackedByteArray()      # the disc's, when the menu next wants it
 	KFGame.guide_require = PackedByteArray()
 	KFObjTable.objects_clear()            # sub_8004485c: object_table's 396 slots and the drop counters
