@@ -31,6 +31,7 @@ const REC := 108
 
 static var source := PackedByteArray()  # light_table_source, 64 x 48
 static var pending := 0                 # the word at 0x801aeef8
+static var looks := {}                  # the levels' look records, {level: {address: bytes}}
 
 
 # @port data -- lightsrc.bin: light_table_source as game_main leaves it, as tools/level3d.py writes it (tools/lighting.py source)
@@ -80,6 +81,48 @@ static func matrix_turn(m: PackedByteArray, src: int, dst: int, q: int) -> Packe
 			var v := _u16(m, src + 6 * row + 2 * int(e[0]))
 			_put16(m, dst + 6 * row + 2 * i, -v if bool(e[1]) else v)
 	return m
+
+
+# The levels' own look routine -- levels 4, 6 and 26 have it, the same code at
+# their own addresses (4's 0x801e83a4): record `a` towards record `b` by
+# t / 0x1000 into the source's record at `dest` -- the colour matrix (+0x14)
+# and the light matrix (+0) by sub_800171b0 (KFLight.blend), the colour's
+# three bytes (+0x28) and the two distances (+0x2c, +0x2e) by fixed_madd.
+# light_table_reset takes it into tile_look.
+# @port helper -- the overlays' look routine, held to level 4's own by the self-test (looks: tools/levelin.py look_cases)
+static func look(a: PackedByteArray, b: PackedByteArray, dest: int, t: int) -> void:
+	var d := dest - SOURCE
+	if d < 0 or d + SRC > source.size() or a.size() < SRC or b.size() < SRC:
+		return
+	for off in [0x14, 0]:
+		var ma := []
+		var mb := []
+		for i in 9:
+			ma.append(_u16(a, off + 2 * i))
+			mb.append(_u16(b, off + 2 * i))
+		var m := KFLight.blend(ma, mb, KFWeapon.s16(t))
+		for i in 9:
+			_put16(source, d + off + 2 * i, int(m[i]))
+	for i in 3:
+		source[d + 0x28 + i] = KFLight.madd(int(a[0x28 + i]), int(b[0x28 + i]), t) & 0xFF
+	for off in [0x2C, 0x2E]:
+		_put16(source, d + off, KFLight.madd(_u16(a, off), _u16(b, off), t))
+
+
+# A level's call of its look routine, ["look", routine, a, b, dest, t] as
+# levelin.gd records it: the two records out of looks.json, by their
+# addresses in the level's overlay.
+# @port data -- looks.json, the levels' look records as tools/levelin.py writes them
+static func look_call(lv: int, call: Array) -> bool:
+	if looks.is_empty() and FileAccess.file_exists("res://looks.json"):
+		looks = JSON.parse_string(FileAccess.get_file_as_string("res://looks.json"))
+	var recs: Dictionary = looks.get(str(lv), {})
+	var a = recs.get("%x" % int(call[2]))
+	var b = recs.get("%x" % int(call[3]))
+	if a == null or b == null or source.is_empty():
+		return false
+	look(PackedByteArray(a), PackedByteArray(b), int(call[4]), int(call[5]))
+	return true
 
 
 # light_table_reset: every source's light matrix and colour block into its

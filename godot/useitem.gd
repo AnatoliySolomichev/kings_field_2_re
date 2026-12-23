@@ -98,6 +98,7 @@ const LEVEL4_DOOR := 74
 const LEVEL4_BANNER := 0x18
 const LEVEL4_CATS := {7: 8, 26: 1}
 const LEVEL4_FRAMES := 16
+const LEVEL4_LOOK := [0x801E8E74, 0x801E8EA4, 0x8008255C]   # its look's two records and the source's 47th
 # Level 17's: the thing 0x8f at slot 11, Orladin's portrait, while story flag
 # 0x53 (0x801ba9db) is 0 -- an object of its type made in the gold ring and
 # flown from the player to 0x32 above the portrait's place by object_lerp at

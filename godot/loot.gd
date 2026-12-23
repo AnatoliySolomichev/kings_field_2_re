@@ -631,6 +631,9 @@ func _act(calls: Array) -> void:
 				KFSeq.heard(int(call[1]), int(call[2]))
 			"announce":
 				KFMessages.announce(int(call[1]))
+			"look":                     # a level's look routine at its fraction (4, 6, 26)
+				if KFLightTable.look_call(player._level(), call):
+					KFInfo.note("look: %s" % str(call.slice(2)))
 			"light":
 				_light(call)
 			"sound":                    # object_sound(record, tone): levers, the lake
@@ -1977,17 +1980,24 @@ func _fountain_tick() -> void:
 						fade = 0
 					fountain["frames"].append({"slot": k, "h10": fade})
 			"look":
-				# a frame of the level's look routine at n / 16 (recorded, not
-				# run: the levels' look routines are the overlays'), the
-				# object's light up 0x100 to 0xfff, its +5 0x32
+				# level 4's look routine at n / 16 into the source (KFLightTable)
+				var rec: Array = KFUseItem.LEVEL4_LOOK
+				KFLightTable.look_call(4, ["look", 0, rec[0], rec[1], rec[2], int(call[1]) << 8])
 				var k := int(fountain.get("obj", -1))
 				if k >= 0:
 					KFObjTable.put(k, 5, 1, 0x32)
-					var up := KFObjTable.u16(k, 0x10) + 0x100
-					fountain["frames"].append({"slot": k, "h10": mini(up, 0xFFF)})
-				KFInfo.note("look: level %d's at %d / 16" % [player._level(), int(call[1])])
-			"light_reset", "light_step", "frame_e14":
-				pass                            # the port's light table and view run every frame
+			"light_reset":                  # the world held, player.gd's frame does not
+				if not KFLightTable.source.is_empty():
+					player.coll.look = KFLightTable.reset(player.coll.look)
+			"light_step":
+				if not KFLightTable.source.is_empty():
+					player.coll.look = KFLightTable.step(player.coll.look)
+			"frame_e14":
+				# the frame: the object's light up 0x100 to 0xfff (sub_80030e14's
+				# own work is player.gd's every frame)
+				var k := int(fountain.get("obj", -1))
+				if k >= 0:
+					fountain["frames"].append({"slot": k, "h10": mini(KFObjTable.u16(k, 0x10) + 0x100, 0xFFF)})
 			"gone":
 				object_gone(int(call[1]))
 			"announce":

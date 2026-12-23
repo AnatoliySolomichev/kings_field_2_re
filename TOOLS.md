@@ -483,7 +483,8 @@ reproduces the model on **360 of 360** of its runs (`hookcheck.json`).
 ```
 python3 tools/levelin.py --check     the model against the overlays' own entry 5,
                                      and the categories against every snapshot
-python3 tools/levelin.py --export D  levelincheck.json into D, for the self-test
+python3 tools/levelin.py --export D  levelincheck.json into D, for the self-test;
+                                     looks.json and lookcheck.json beside it
 ```
 
 The model is the overlays' stores at the game's own addresses (`Mem.rd`,
@@ -495,6 +496,13 @@ entry 5 run over each snapshot's own flags and pack gives its categories,
 **21 of 21** snapshots. `godot/levelin.gd` reproduces the model on **168 of
 168** runs (`levelincheck.json`: the bytes read, the calls, the bytes
 written).
+
+The export writes two more: `looks.json`, the lighting records levels 4, 6
+and 26 hand their own look routine (the same 57 instructions in each
+overlay), which `KFLightTable.look_call` reads; and `lookcheck.json`
+(`look_cases`), level 4's own routine run over its records and strewn ones,
+any source record and the fraction past the whole -- the self-test's
+`looks`, 120 of 120.
 
 **`triggers.py`** — the trigger rectangles: opcode `0xe1` and every level's
 entry 3 (FORMATS.md, "The trigger rectangles").

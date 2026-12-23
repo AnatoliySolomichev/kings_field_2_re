@@ -700,8 +700,9 @@ Eating heals. Left, roughly in order:
   charm's scene: object 141's light out, the level's look blended, objects
   141 and 159 gone, door 74 opened with banner 0x18; 120 of 120 with its 64
   calls of frames in order) -- every level's own entry 2 is read now. The
-  port shows the scene's end, not its light: the object's light and the
-  levels' look routines are not drawn (below)
+  port shows the scene's end and the level's light changing (the look
+  routine runs since the next commit); the object's own light fading does
+  not show, the objects' light being baked (below)
   -- 1, 2, 5, 7, 20, 23, 25 and 27's are in (FORMATS.md, "The levels' own
   use of a thing", 2800 of 2800; levels 1 and 2 hand a thing to a creature,
   which then talks, and level 2's opens its gate through `object_signal`),
@@ -1370,13 +1371,15 @@ each one is also in its function's marker, as `partial` and what differs:
   at once). The map's picture is
   `map/<level>.png`, laid out as the game lays it in VRAM, not read off the
   disc as the view opens.
-* **The levels' look routines are recorded, not run.** Levels 4, 6 and 26
-  call routines of their own (`levelin.gd` entry 5's "look" calls: level
-  4's `0x801e83a4` with two records of its overlay, `0x8008255c` -- entry 47
-  of `light_table_source` -- and a fraction) that blend lighting records into
-  a source. The port now makes `tile_look` out of the source every frame
-  (`godot/lighttable.gd`), so what they write would reach the light; the
-  routines themselves are the overlays' and are not ported.
+* **The levels' look routines run -- 2026-12-23.** Levels 4, 6 and 26 call
+  the same routine of their own (level 4's `0x801e83a4`, 6's `0x801e83a8`,
+  26's `0x801e8390`) to blend two lighting records of their overlay into a
+  record of `light_table_source`; `KFLightTable.look` is it, on the records
+  `tools/levelin.py` writes to `looks.json`, held to level 4's own by the
+  self-test (`looks`, 120 of 120: the record's 48 bytes, the fraction past
+  the whole and strewn records among them). `levelin.gd`'s calls run it as
+  the level comes in, and the charm's scene sixteen times (FORMATS.md,
+  "Withdrawn: the 108-byte records are the lighting table, not keyframes").
 * **A crossing that changes only the textures reloads the level** in the
   port: level 12's slots 143 and 144 (§1).
 * **`actor_start_anim`'s +2 -- settled, 2026-12-23: nothing turns it on.**

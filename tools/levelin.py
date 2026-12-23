@@ -796,7 +796,75 @@ def export(out_dir, per_level=6, seed=37):
     path = os.path.join(out_dir, "levelincheck.json")
     with open(path, "w") as fh:
         json.dump({"cases": rows}, fh, separators=(",", ":"))
+    looks_export(out_dir)
     return path
+
+
+# --- the levels' look routine -----------------------------------------------------
+
+# Levels 4, 6 and 26 blend lighting records of their overlay into
+# light_table_source with a routine of their own -- the same 57 instructions
+# at 0x801e83a4, 0x801e83a8 and 0x801e8390 -- which entry 5 calls as the level
+# comes in, and level 4's entry 2 sixteen times in the charm's scene. The
+# records each level hands it, by their addresses in its overlay:
+LOOK_RECORDS = {4: (0x801E8E74, 0x801E8EA4),
+                6: (0x801E8CE8, 0x801E8D18, 0x801E8D48, 0x801E8D78),
+                26: (0x801E8BB8, 0x801E8BE8)}
+LOOK_ROUTINE = {4: 0x801E83A4, 6: 0x801E83A8, 26: 0x801E8390}
+LOOK_SOURCE, LOOK_SIZE = 0x80081C8C, 0x30
+
+
+def look_records(lv):
+    """{address: the record's 48 bytes} out of level `lv`'s overlay."""
+    import overlay
+    raw = overlay.overlay(lv)[0]
+    return {a: list(raw[a - overlay.BASE:a - overlay.BASE + LOOK_SIZE]) for a in LOOK_RECORDS[lv]}
+
+
+def look_cases(n=120, seed=41):
+    """Level 4's own look routine run by tools/mipsrun.py over its overlay:
+    [a, b, the source record before, t, after] -- the two records its own or
+    strewn, the fraction 0 to 0x1000 and past it, the record written any of
+    the 64. Levels 6's and 26's are the same code."""
+    import mipsrun
+    rng = random.Random(seed)
+    cpu0 = mipsrun.level_cpu(4, "a1")
+    own = look_records(4)
+    out = []
+    for _ in range(n):
+        cpu = mipsrun.CPU(bytes(cpu0.ram))
+        ra, rb = 0x801FF000, 0x801FF040            # above the stack mipsrun runs on
+        a = list(own[LOOK_RECORDS[4][0]]) if rng.random() < 0.5 else \
+            [rng.randrange(0x100) for _ in range(LOOK_SIZE)]
+        b = list(own[LOOK_RECORDS[4][1]]) if rng.random() < 0.5 else \
+            [rng.randrange(0x100) for _ in range(LOOK_SIZE)]
+        k = rng.choice((47, 47, rng.randrange(64)))
+        dest = LOOK_SOURCE + LOOK_SIZE * k
+        before = [rng.randrange(0x100) for _ in range(LOOK_SIZE)]
+        for i in range(LOOK_SIZE):
+            cpu.wr(ra + i, 1, a[i])
+            cpu.wr(rb + i, 1, b[i])
+            cpu.wr(dest + i, 1, before[i])
+        t = rng.choice((0, 0x100 * rng.randrange(1, 17), 0x1000, rng.randrange(0, 0x1400)))
+        cpu.call(LOOK_ROUTINE[4], ra, rb, dest, t)
+        out.append([a, b, k, before, t, [cpu.rd(dest + i, 1) for i in range(LOOK_SIZE)]])
+    return out
+
+
+def looks_export(out_dir):
+    """looks.json, the levels' look records the port's KFLightTable.look_call
+    reads, and lookcheck.json, look_cases for the self-test."""
+    import json
+    try:
+        looks = {str(lv): {f"{a:x}": v for a, v in look_records(lv).items()} for lv in LOOK_RECORDS}
+        cases = look_cases()
+    except Exception:                                              # noqa: BLE001
+        return None
+    with open(os.path.join(out_dir, "looks.json"), "w") as fh:
+        json.dump(looks, fh, separators=(",", ":"))
+    with open(os.path.join(out_dir, "lookcheck.json"), "w") as fh:
+        json.dump({"cases": cases}, fh, separators=(",", ":"))
+    return len(cases)
 
 
 def main():

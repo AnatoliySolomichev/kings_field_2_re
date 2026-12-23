@@ -1234,7 +1234,21 @@ order; `light_table_reset` 126 of 126 over the snapshots' sources strewn;
 so, the table is `coll00.json`'s byte for byte, and a second frame leaves it
 as it was. What changes it is the levels' own look routines (levels 4, 6 and
 26 blend two records into a source: level 4's into entry 47,
-`0x8008255c`), which the port records and does not run yet.
+`0x8008255c`). The three are the same 57 instructions at their own
+addresses (`0x801e83a4`, `0x801e83a8`, `0x801e8390`): record `a` towards
+record `b` by t / 0x1000 into the source record -- the colour matrix
+(`+0x14`) and the light matrix (`+0`) by `sub_800171b0`, the colour's three
+bytes (`+0x28`) and the two distances (`+0x2c`, `+0x2e`) by `fixed_madd` --
+which light_table_reset then takes into `tile_look`. Level 4's entry 5 calls
+it at the whole or at 0 by flag `0x19`, its entry 2 sixteen times through
+the charm's scene; level 6's three times at `0x100` by a count of its flags;
+level 26's at `0x140` times one. **In the port** `KFLightTable.look` runs
+them (`levelin.gd`'s calls through `loot.gd _act`, the charm's scene through
+its frames, light_table_reset and _step with them while the world is held),
+on the records `tools/levelin.py` writes to `looks.json`; the self-test holds
+it to level 4's own routine run by `tools/mipsrun.py` over its records and
+strewn ones, any source record, the fraction past the whole too
+(`lookcheck.json`, 120 of 120 of the record's 48 bytes).
 
 **So where the creature animation lives is open again.** `0x8003e34c` really
 does interpolate two records by a fraction — that part of the old reading is

@@ -1046,6 +1046,9 @@ func _init() -> void:
 	if not _routines():
 		quit(1)
 		return
+	if not _looks():
+		quit(1)
+		return
 	if not _saves():
 		quit(1)
 		return
@@ -3368,6 +3371,42 @@ func _lifts() -> bool:
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0
+
+
+# The levels' look routine -- levels 4, 6 and 26 have the same code --
+# KFLightTable.look against level 4's own, run by tools/mipsrun.py over its
+# records and strewn ones, any source record, the fraction 0 to 0x1000 and
+# past it (tools/levelin.py look_cases): the record's 48 bytes after.
+# @port check -- KFLightTable.look against the overlay's own look routine
+func _looks() -> bool:
+	if not FileAccess.file_exists("res://lookcheck.json"):
+		print("looks: no cases to check against")
+		return true
+	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://lookcheck.json"))
+	var keep := KFLightTable.source.duplicate()
+	if KFLightTable.source.size() < KFLightTable.RECORDS * KFLightTable.SRC:
+		KFLightTable.source.resize(KFLightTable.RECORDS * KFLightTable.SRC)
+	var ok := 0
+	var cases: Array = doc["cases"]
+	for c in cases:
+		var a := PackedByteArray((c[0] as Array).map(func(v): return int(v)))
+		var b := PackedByteArray((c[1] as Array).map(func(v): return int(v)))
+		var k := int(c[2])
+		var at := k * KFLightTable.SRC
+		for i in KFLightTable.SRC:
+			KFLightTable.source[at + i] = int(c[3][i])
+		KFLightTable.look(a, b, KFLightTable.SOURCE + at, int(c[4]))
+		var got := Array(KFLightTable.source.slice(at, at + KFLightTable.SRC))
+		var want := (c[5] as Array).map(func(v): return int(v))
+		if str(got) == str(want):
+			ok += 1
+		elif ok == 0:
+			print("  first difference: record %d at t 0x%x: godot %s, the game %s" % [k, int(c[4]),
+				str(got), str(want)])
+	KFLightTable.source = keep
+	print("looks: %d of %d runs of level 4's own look routine (6's and 26's the same code) answered alike, the source record's 48 bytes" % [
+		ok, cases.size()])
+	return ok == cases.size()
 
 
 # The game's own small routines, called by tools/mipsrun.py over a snapshot
