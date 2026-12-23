@@ -35,17 +35,20 @@ const LOADSCREEN := preload("res://loadscreen.gd")
 
 var video: VideoStreamPlayer
 var started := false
-var card: TextureRect
+var card: Control
+var card_top: Texture2D           # LOAD.MSG under its first CLUT
+var card_strip: Texture2D         # and under its second, the words'
 var card_frames := 0
 
 # The port has nothing to load, so the card would flash by. Ninety frames is
 # this port's, not the game's: there the card stays up for as long as the CD
 # takes.
 const CARD_FRAMES := 90
+const CARD_COLOUR := 0x58          # the colour load_data_screen hands sub_8003c868
 
 
 # @orig game:0x80014e4c game_main+0x278  status:transcribed -- the guard bne $s1, 1, so on a new game only: cutscene_number 3, cutscene_record, then 0x80061bc4 -> str_play
-# @orig game:0x8003c9dc load_data_screen  status:transcribed -- whole: LOAD.MSG as a picture (loading.png); the CD wait is the port's CARD_FRAMES
+# @orig game:0x8003c9dc load_data_screen  status:transcribed -- LOAD.MSG read and drawn as its two quads (_draw_card); the read itself is Godot's, and how long the card stands -- in the game as long as the CD takes -- the port's CARD_FRAMES
 # @orig game:0x80060d20 str_play  status:transcribed -- whole: which movie (build_str_name is a label inside it), streamed by Godot's VideoStreamPlayer; the skip is the port's own, none of the 124 routines str_play reaches reads a button
 func _ready() -> void:
 	# game_main's $s1: read_overlay_arg2 answered -1 -- NEW, or CONTINUE
@@ -83,11 +86,13 @@ func _ready() -> void:
 	hint.offset_top = -22
 	add_child(hint)
 	if has_card:
-		card = TextureRect.new()
-		card.texture = load("res://opening/loading.png")
-		card.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		card_top = load("res://opening/loading.png")
+		var c1 := "res://opening/loading_c1.png"
+		card_strip = load(c1) if ResourceLoader.exists(c1) else card_top
+		card = Control.new()
 		card.anchor_right = 1.0
 		card.anchor_bottom = 1.0
+		card.draw.connect(_draw_card)
 		add_child(card)
 		card_frames = CARD_FRAMES
 		video.visible = false
@@ -129,6 +134,25 @@ func _process(_dt: float) -> void:
 		| KFPad.CIRCLE | KFPad.CROSS) or Input.is_key_pressed(KEY_ESCAPE)
 	if skip or not video.is_playing():
 		_finish()
+
+
+# load_data_screen's two quads (0x8003cacc, 0x8003cb18), each sub_8003c868's
+# POLY_FT4 off LOAD.MSG at VRAM (960, 256), opaque, coloured 0x58: the
+# picture's 120 x 120 from (0, 0) at (100, 30) under the first CLUT
+# (0x723c), and the words' strip, 128 x 24 from v 120, at (96, 160) under the
+# second (0x727c) -- on the game's 320 x 240, stretched to the window as the
+# movie after it is. The rows below the strip are never drawn.
+# @orig game:0x8003cacc load_data_screen+0xf0  status:transcribed -- the two quads' corners, UVs, CLUTs and colour as load_data_screen hands them to sub_8003c868, whose drawing is the engine's (data/engine.json)
+func _draw_card() -> void:
+	var k := card.size / Vector2(320, 240)
+	var f := float(CARD_COLOUR) / 0x80
+	var dim := Color(f, f, f)
+	if card_top:
+		card.draw_texture_rect_region(card_top, Rect2(Vector2(100, 30) * k, Vector2(120, 120) * k),
+			Rect2(0, 0, 120, 120), dim)
+	if card_strip:
+		card.draw_texture_rect_region(card_strip, Rect2(Vector2(96, 160) * k, Vector2(128, 24) * k),
+			Rect2(0, 120, 128, 24), dim)
 
 
 # @port engine -- gives the player back its _process and goes

@@ -43,16 +43,16 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1613 functions in 75 files: **797 reproduce
+1614 functions in 75 files: **798 reproduce
 code of the game** and 816 are the port's own
-(204 check, 47 data, 179 engine, 386 helper). 896 markers, 1693 addresses cited in
+(204 check, 47 data, 179 engine, 386 helper). 897 markers, 1695 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
 | open | 293 | 11 | 3 | 20002 | 1692 (8%) |
-| game | 859 | 425 | 373 | 97622 | 65368 (66%) |
+| game | 859 | 425 | 374 | 97622 | 65368 (66%) |
 | end | 167 | 5 | 0 | 9966 | 373 (3%) |
 
 Those percentages are of *all* the code in the image, which includes
@@ -195,7 +195,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x8003bb04` draw_tile | 204 | drawing | partial | tools/level3d.py builds each cell's model: the object cell +5 names in the level's RTMD, turned by +7 & 3, lit by the class at +9 | the near and the far way by the view's byte 4 (draw_tmd_object or tile_prims): the port draws every tile one way |
 | `game:0x8003be50` draw_cell_walk | 96 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds for the level | the view's choice of cells, as draw_terrain's |
 | `game:0x8003bfd0` draw_terrain | 227 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds for the level; a cell drawn while its tile is under 0xf0 is doors.gd's (its stretch at +0x1e8) | the view's choice of cells (view_table): the port draws every cell of the terrain |
-| `game:0x8003c868` sub_8003c868 | 64 | drawing | done | cutscene.gd shows the loading screen as a picture (load_data_screen's marker) |  |
+| `game:0x8003c868` sub_8003c868 | 64 | drawing | done | cutscene.gd _draw_card draws load_data_screen's two quads, each a POLY_FT4 from its corners, UVs, CLUT and colour |  |
 | `game:0x8003ccfc` prim_ft4_rect | 114 | drawing | done | game.gd draws the screen fade's quad (screen_fade_draw's marker); the plane overlays that also call it are their own gap, in the logic |  |
 | `game:0x8003daec` screen_capture | 281 | drawing | none | nothing | the frame kept around level 7's teleports: opcode 0xe8's two calls, which teleports.gd records and nothing acts on |
 | `game:0x8003f304` draw_model_lit | 874 | drawing | unreached | nothing: no type in the table has +3 & 8, so render_walk never calls it; its light is tools/lighting.py object_light, which --objects holds to it with the bit set |  |
@@ -596,11 +596,12 @@ and to the markers -- a routine is the logic's or the engine's.
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/cutscene.gd#L50) | `game:0x80014e4c` game_main+0x278 | transcribed |
+| [`_ready`](godot/cutscene.gd#L53) | `game:0x80014e4c` game_main+0x278 | transcribed |
 |  | `game:0x8003c9dc` load_data_screen | transcribed |
 |  | `game:0x80060d20` str_play | transcribed |
-| [`_process`](godot/cutscene.gd#L108) | — port's own, *engine*: the card's 90 frames, then the movie to its end; the skip is | |
-| [`_finish`](godot/cutscene.gd#L135) | — port's own, *engine*: gives the player back its _process and goes | |
+| [`_process`](godot/cutscene.gd#L113) | — port's own, *engine*: the card's 90 frames, then the movie to its end; the skip is | |
+| [`_draw_card`](godot/cutscene.gd#L146) | `game:0x8003cacc` load_data_screen+0xf0 | transcribed |
+| [`_finish`](godot/cutscene.gd#L159) | — port's own, *engine*: gives the player back its _process and goes | |
 
 ### [`godot/damage.gd`](godot/damage.gd)
 
@@ -2346,7 +2347,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80014cf8` game_main+0x124 | [`godot/map.gd:41`](godot/map.gd#L41) | `func clear` | transcribed |
 | `game:0x80014d70` game_main+0x19c | [`godot/seq.gd:126`](godot/seq.gd#L126) | `func reset` | transcribed |
 | `game:0x80014db4` game_main+0x1e0 | [`godot/loadscreen.gd:101`](godot/loadscreen.gd#L101) | `func _enter` | transcribed |
-| `game:0x80014e4c` game_main+0x278 | [`godot/cutscene.gd:47`](godot/cutscene.gd#L47) | `func _ready` | transcribed |
+| `game:0x80014e4c` game_main+0x278 | [`godot/cutscene.gd:50`](godot/cutscene.gd#L50) | `func _ready` | transcribed |
 | `game:0x80014f24` game_main+0x350 | [`godot/game.gd:53`](godot/game.gd#L53) | `other static` | partial |
 | `game:0x80014f24` game_main+0x350 | [`godot/player.gd:1217`](godot/player.gd#L1217) | `func _tick, line 1217` | verified |
 | `game:0x80014f8c` game_main+0x3b8 | [`godot/player.gd:1238`](godot/player.gd#L1238) | `func _tick, line 1238` | verified |
@@ -2743,7 +2744,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:191`](godot/scroll.gd#L191) | `func _swap` | transcribed |
 | `game:0x8003c1b8` draw_terrain+0x1e8 | [`godot/doors.gd:811`](godot/doors.gd#L811) | `func _draw_lift` | transcribed |
 | `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:146`](godot/compass.gd#L146) | `func _draw` | transcribed |
-| `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:48`](godot/cutscene.gd#L48) | `func _ready` | transcribed |
+| `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:51`](godot/cutscene.gd#L51) | `func _ready` | transcribed |
+| `game:0x8003cacc` load_data_screen+0xf0 | [`godot/cutscene.gd:145`](godot/cutscene.gd#L145) | `func _draw_card` | transcribed |
 | `game:0x8003d280` overlay_plane_18 | [`godot/game.gd:242`](godot/game.gd#L242) | `func plane_quads` | verified |
 | `game:0x8003d38c` overlay_plane_19 | [`godot/game.gd:243`](godot/game.gd#L243) | `func plane_quads` | verified |
 | `game:0x8003d41c` overlay_plane_17 | [`godot/game.gd:244`](godot/game.gd#L244) | `func plane_quads` | verified |
@@ -3185,7 +3187,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80060b0c` records_talkers | [`godot/seq.gd:182`](godot/seq.gd#L182) | `func talkers` | verified |
 | `game:0x80060c54` records_talker | [`godot/seq.gd:204`](godot/seq.gd#L204) | `func talker` | verified |
 | `game:0x80060cd0` seq_record_of | [`godot/seq.gd:219`](godot/seq.gd#L219) | `func record_of` | verified |
-| `game:0x80060d20` str_play | [`godot/cutscene.gd:49`](godot/cutscene.gd#L49) | `func _ready` | transcribed |
+| `game:0x80060d20` str_play | [`godot/cutscene.gd:52`](godot/cutscene.gd#L52) | `func _ready` | transcribed |
 | `game:0x80060fd4` str_play+0x2b4 | [`godot/crossing.gd:272`](godot/crossing.gd#L272) | `func movie_path` | transcribed |
 | `game:0x80061918` cutscene_reset | [`godot/scenes.gd:61`](godot/scenes.gd#L61) | `func reset` | transcribed |
 | `game:0x80061940` cutscene_step | [`godot/scenes.gd:99`](godot/scenes.gd#L99) | `func step` | verified |

@@ -123,16 +123,22 @@ def loading_screen(disc, out):
     """`LOAD.MSG` -- the "Data Loading" card GAME.EXE puts up while it reads.
 
     A single TIM at the root of the disc, 128x160, four bits with three CLUTs,
-    bound for VRAM (960, 256). `game_main` reaches it through `0x8003c9dc`,
+    bound for VRAM (960, 256), written under each: `loading.png` the first,
+    `loading_c1.png` and `_c2` the others. `game_main` reaches it through `0x8003c9dc`,
     which is the only place `\\LOAD.MSG;1` is formed. It comes *after*
     OPEN.EXE's own "Program Loading", which is why a player saw one in both the
     emulator and the port and the other only in the emulator.
     """
     lba, size = strmod.find(disc, "/LOAD.MSG")
     d = disc.read(lba, size)
-    for _pos, r in tim.scan(d):
+    for pos, r in tim.scan(d):
         w, h, px, _nxt, (dx, dy), cluts = r
         tim.write_png(f"{out}/loading.png", w, h, px)
+        # load_data_screen draws the words' strip under the second CLUT
+        # (0x727c, VRAM row 457) and the picture under the first (0x723c)
+        for k in range(1, len(cluts)):
+            rk = tim.parse(d, pos, clut=k)
+            tim.write_png(f"{out}/loading_c{k}.png", rk[0], rk[1], rk[2])
         print(f"  loading.png  {w}x{h} at VRAM ({dx},{dy}), "
               f"{len(cluts)} CLUTs -- Data Loading")
         return {"file": "loading.png", "w": w, "h": h, "vram": [dx, dy],

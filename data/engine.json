@@ -434,7 +434,7 @@
    "name": "sub_8003c868",
    "kind": "drawing",
    "status": "done",
-   "port": "cutscene.gd shows the loading screen as a picture (load_data_screen's marker)"
+   "port": "cutscene.gd _draw_card draws load_data_screen's two quads, each a POLY_FT4 from its corners, UVs, CLUT and colour"
   },
   "0x8003ccfc": {
    "name": "prim_ft4_rect",

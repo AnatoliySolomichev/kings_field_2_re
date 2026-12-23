@@ -5974,7 +5974,14 @@ game's options: `0x801b25db` 0x80, `dc` 0x50, the panel's and the compass's
 styles 2, `df` and `e0` 1, the brightness `e1` 0x80, the schemes `e2` 3 and
 `e3` 0 into the pad (`apply_control_scheme`), `e4` 1, `spawn_anywhere` 0;
 and `load_data_screen` has put up the "Data Loading" card, which the screen
-stands over (`sub_80027198`). Then:
+stands over (`sub_80027198`). The card is `LOAD.MSG`, read off the disc into
+VRAM (960, 256) and drawn as two quads of `sub_8003c868` (a `POLY_FT4` from
+its corners, UVs, page, CLUT and colour, opaque unless asked), both
+coloured 0x58: the picture's 120 x 120 at (100, 30) under the TIM's first
+CLUT (0x723c, VRAM row 456), and the words' strip, 128 x 24 from v 120, at
+(96, 160) under its second (0x727c), gold; the TIM's last 16 rows are never
+drawn. The port showed the whole TIM, under the first CLUT, stretched to the
+window, until 2026-12-23 (`cutscene.gd _draw_card` now). Then:
 
 1. "checking memory card" with no title (`sub_8002090c`, `sub_8001eb3c(9,
    ...)`), the card started, `card_state` up to ten times while it answers
