@@ -1191,8 +1191,12 @@ each one is also in its function's marker, as `partial` and what differs:
   refusal spell's timer. The lighting's background colour moves now (the
   vertex colour's alpha carries the class's; FORMATS, "What a hit leaves
   behind") -- untested by eye: the port's shaders compile only in a window.
-* **`give_item` and `take_item` call the level's own hook** after the count
-  changes (`level_hooks+0x18`, `+0x2c`); `godot/items.gd` does not.
+* **`give_item` and `take_item` call the level's own hook -- in.** After the
+  count changes the game calls `level_hooks+0x18` (entry 6) and `+0x2c`
+  (entry 11); `items.gd give_item` runs the level's entry 6 over the pack as
+  the game's bytes (`_entry6`, `KFLevelIn.entry6`), and entry 11 is `jr $ra`
+  on all 28 levels, so `take_item` calls nothing (FORMATS.md, "A thing into
+  the pack"; `tools/givetake.py`, 1680 of 1680).
 * **The timers across a crossing -- fixed.** `player.gd carry_over` took the
   pack, the figures, HP and MP, the meters, the poison and the floor, and
   left the bonus timers, the curse, the dark and the light behind. The walk
@@ -1348,8 +1352,10 @@ each one is also in its function's marker, as `partial` and what differs:
   (`tools/mapview.py`: 100 of 100 frames, 200 of 200 runs of the key's
   choice, 200 of 200 of the map's and papers' views run whole), the model
   let go before (`0x80027b5c`) and picked again after (`0x80027a9c`).
-  Not yet: `pad_drain_press` before each of the key's words. The walked cell ignores `level_change_busy`'s
-  phase, which the port has no field for. The map's picture is
+  Not yet: `pad_drain_press` before each of the key's words. The walked
+  cell keeps the game's gate now (`map.gd walk`: `KFGame.level_change_busy`
+  and `level_change_phase`, both 0 at rest, the port's change of level being
+  at once). The map's picture is
   `map/<level>.png`, laid out as the game lays it in VRAM, not read off the
   disc as the view opens.
 * **The levels' look routines are recorded, not run.** Levels 4, 6 and 26
@@ -1385,8 +1391,10 @@ each one is also in its function's marker, as `partial` and what differs:
   game leaves as the last part's `actor_select` set it; the port asks
   `leader_of`, the slot the creature's own +0x22 names -- the same for a
   part, not for anything else.
-* **`collide_at_cell` at a flier's home** goes through `KFCollision.at_cell`,
-  which takes no radius or height. (Its pitch is drawn now: `_draw_basis`
+* **`collide_at_cell` at a flier's home -- in.** `ai.gd _cell_floor` hands
+  `KFCollision.at_cell` the radius and the height the flier gives, and
+  `at_cell` is held to the game's own through `actor_table_build`'s cases on
+  every level (`tools/against.py`). (Its pitch is drawn too: `_draw_basis`
   by +0x40, +0x42 + 0x800 and +0x44, FORMATS.md "The turn it is drawn
   with".)
 * **The objects' own light is baked -- now as the game lights it, but
@@ -1428,17 +1436,44 @@ each one is also in its function's marker, as `partial` and what differs:
   (slots 0x93..0xb2, `sound_banks_keep(2, 0xf1, 0x93, 0x20)` after the
   object loop) are marked by the zones of class 0x1f (`ambient.gd`) and the
   objects drawn (their type's `+2`, `walk.gd`).
-* **The "Program Loading" card's rectangle** in `opening.gd` was not checked
-  against the primitive `open_main+0x3e4` fills.
+* **The "Program Loading" card -- read off the listing, 2026-12-23.**
+  `opening.gd` draws the two POLY_FT4s `open_main+0x3e4` files: the card's
+  top-left 120 x 120 at (100, 30) under its first CLUT and the words' strip,
+  160 x 24 from v 120, at (80, 160) under its second, both at colour 0x60, on
+  the 320 x 240 display (BOOT.md). Transcribed: no snapshot has the card,
+  which stands only while OPEN.EXE loads GAME.EXE.
 * **A hit with no point on a kind with behaviour 0x16.** Bortecth hands
   `actor_attack_player` no point, and `actor_take_hit`'s spell path then
   reads the bearing from address 0 for a kind that has a behaviour 0x16;
   `actors.gd take_hit_flags` skips the test with no point. No kind in the
   snapshots has one.
-* **One routine, several copies.** `in_range` is written three times
-  (`collision.gd`, `doors.gd`, `actors.gd`), `facing_test` and
-  `kind_behaviour_with_op` twice. Each copy is marked, and the self-test would
-  show one drifting; folding them into one is a refactor nobody has needed yet.
+* **One routine, one copy -- the game's arithmetic folded, 2026-12-23.**
+  `facing_test` was written three times (`ai.gd`, `doors.gd`, `loot.gd`),
+  `kind_behaviour_with_op` three (`actors.gd`, `ai.gd` twice), and so were
+  the angles and lengths: `angle_approach` (`ai.gd`, `loot.gd`), `spring_to`
+  (`loot.gd`, `player.gd`), `fixed_madd` (`ai.gd`, `loot.gd`), `angle_lerp`
+  (`effects.gd`, `loot.gd`), `vec_length_2d` (`effects.gd`, `ai.gd`,
+  `player.gd`), `vec_length_3d` and `vec_to_angles` (`effects.gd`, `ai.gd`).
+  Every pair agreed -- two copies of `vec_length_2d` left out the word's
+  mask, which `isqrt` applies itself -- and each is one function now: the
+  table-free ones in `ai.gd` beside `facing_test` and `lerp_fixed`, the three
+  on the root and the arctangent in `collision.gd` beside `isqrt` and
+  `vec_angle`. And each is held to the game's own whole (`tools/routines.py`:
+  `angle_approach`, `spring_to` and `angle_lerp` 300 of 300, the two lengths
+  and `vec_to_angles` 600 of 600), where only `facing_test` and `fixed_madd`
+  were; `spring_to` and `angle_approach` had been transcribed. `in_range`'s
+  copies had gone to `KFCollision`'s before. `tools/portmap.py` still finds
+  routines claimed by more than one function: mostly the pieces of one
+  routine split by its callers (`collide_query`'s modes, `draw_model_plain`'s
+  draws, `actor_spot_taken`'s questions); copies over another layout -- the
+  rows and the bytes: `object_use_state` (`loot.gd`, `pedestals.gd`),
+  `find_free_slot` (`loot.gd`; `levelin.gd`, `useitem.gd`), `has_item`
+  (`items.gd`, `levelin.gd`) -- which go when the rows become views of the
+  table; `actor_step_note`'s arithmetic, which `ai.gd _head` draws itself
+  where `sound.gd step_note` is held to the game's own; and `rand`: every
+  module keeps its own generator (`actors.gd`, `audio.gd`, `effects.gd`,
+  `player.gd`), where the game has one sequence -- which the port's seed,
+  not the game's, keeps from showing.
 
 * **What creatures throw: in, but for one arm.** `actor_animation_effects`'
   arms and the kinds only creatures throw are read and in the port

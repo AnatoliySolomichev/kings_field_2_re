@@ -2581,19 +2581,19 @@ func _scene_frame() -> void:
 	var p0 := 0x24 if back else 0xC
 	var a0 := 0x1C if back else 4
 	if int(wd.call(p0)) != -1:
-		gx = LOOT.lerp_i(gx, int(wd.call(p0)), t)
-		gz = LOOT.lerp_i(gz, int(wd.call(p0 + 8)), t)
+		gx = KFCreatureAI.lerp_fixed(gx, int(wd.call(p0)), t)
+		gz = KFCreatureAI.lerp_fixed(gz, int(wd.call(p0 + 8)), t)
 	if int(wd.call(p0 + 4)) != -1:
-		gy = LOOT.lerp_i(gy, int(wd.call(p0 + 4)), t)
+		gy = KFCreatureAI.lerp_fixed(gy, int(wd.call(p0 + 4)), t)
 	if int(h.call(a0)) != -1:
-		scene_tilt[0] = LOOT.angle_lerp(0, int(h.call(a0)), t)
-		pitch = LOOT.angle_lerp(int(saved_view[0]), 0, t)
+		scene_tilt[0] = KFCreatureAI.angle_lerp(0, int(h.call(a0)), t)
+		pitch = KFCreatureAI.angle_lerp(int(saved_view[0]), 0, t)
 	if int(h.call(a0 + 2)) != -1:
 		scene_tilt[1] = 0
-		facing = LOOT.angle_lerp(int(saved_view[1]), int(h.call(a0 + 2)), t)
+		facing = KFCreatureAI.angle_lerp(int(saved_view[1]), int(h.call(a0 + 2)), t)
 	if int(h.call(a0 + 4)) != -1:
-		scene_tilt[2] = LOOT.angle_lerp(0, int(h.call(a0 + 4)), t)
-		roll = LOOT.angle_lerp(int(saved_view[2]), 0, t)
+		scene_tilt[2] = KFCreatureAI.angle_lerp(0, int(h.call(a0 + 4)), t)
+		roll = KFCreatureAI.angle_lerp(int(saved_view[2]), 0, t)
 	var was := walk
 	walk += 1
 	rotation.y = float(facing) * TAU / 4096.0
@@ -2970,7 +2970,7 @@ func _apply_damage(dmg: int, has_at: bool, at: Vector3i, effect: int, rnd := Cal
 		var dx := gx - at.x
 		var dz := gz - at.z
 		yaw = coll.vec_angle(dx, dz)
-		var pitch_to := (-coll.vec_angle(gy - (at.y + 0x352), _len2d(dx, dz))) & 0xFFF
+		var pitch_to := (-coll.vec_angle(gy - (at.y + 0x352), coll.vec_length_2d(dx, dz))) & 0xFFF
 		s1 = maxi(s1, 0x50)
 		s1 = mini(s1 * 5, 0x258) if effect & 0x40 else mini(s1, 0x1C2)
 		var d := coll.direction_from_angles(pitch_to, yaw)
@@ -3029,12 +3029,6 @@ const SHAKES := [[-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0], [1, -1], [0, -1],
 	[-1, -1]]
 
 
-# vec_length_2d (0x80016c08): the length to eight, through the game's root.
-# @orig game:0x80016c08 vec_length_2d  status:transcribed
-func _len2d(a: int, b: int) -> int:
-	return coll.isqrt((a >> 3) * (a >> 3) + (b >> 3) * (b >> 3)) << 3
-
-
 # player_move (0x8002f320), only ever run while thrown: the push whole if the
 # way is clear; else at the same height, the push 0x20 shorter after; else up a
 # step of at most 0x100 if nothing but floor and wall (0x205) is in the way,
@@ -3064,7 +3058,7 @@ func _push() -> bool:
 		else:
 			ny = int(q["floor"])
 			cut = 0x38
-		var ln := _len2d(int(push[0]), int(push[2]))
+		var ln := coll.vec_length_2d(int(push[0]), int(push[2]))
 		if not cut < ln:
 			push[0] = 0
 			push[2] = 0
@@ -3178,24 +3172,7 @@ func _tilt() -> void:
 
 # @port helper -- spring_to as player_tilt_spring calls it: target 0, accel 8, friction 4
 static func _spring(cur: int, vel: int) -> int:
-	return _spring_to(0, cur, vel, 8, 4)
-
-
-# spring_to (0x80016168): within accel/2 of the target and no faster than
-# accel, the velocity that lands on it; else accel towards it, friction off.
-# @orig game:0x80016168 spring_to  status:transcribed
-static func _spring_to(target: int, cur: int, vel: int, accel: int, friction: int) -> int:
-	var d := (target - cur) & 0xFFF
-	var tol := accel >> 1
-	if (d <= tol or d >= 0x1000 - tol) and vel >= -accel and vel <= accel:
-		return target - cur
-	if cur != target:
-		vel += -accel if ((cur - target) & 0xFFF) < 0x801 else accel
-	if vel > 0:
-		return vel - friction
-	if vel < 0:
-		return vel + friction
-	return vel
+	return KFCreatureAI.spring_to(0, cur, vel, 8, 4)
 
 
 # player_throw (0x80030a6c): state 0x11, sound 6 at 0x6e, the push that
@@ -3224,7 +3201,7 @@ func _throw(pv) -> void:
 # @orig game:0x80031c54 player_controller+0xc88  status:transcribed -- a label inside player_controller; the inventory and the gold kept across the revive's reload are the port's way of keeping them; the level 0 it loads either way (it reloaded the level in hand until this was read)
 func _dying() -> void:
 	hp = 0
-	tilt_vel[0] = coll._s16(_spring_to(-0x400, coll._s16(int(tilt[0])), int(tilt_vel[0]), 8, 4))
+	tilt_vel[0] = coll._s16(KFCreatureAI.spring_to(-0x400, coll._s16(int(tilt[0])), int(tilt_vel[0]), 8, 4))
 	tilt[0] = coll._s16(int(tilt[0]) + ((3 * int(tilt_vel[0])) >> 1))
 	if bob < 0x5DC:
 		bob += 0x1F4

@@ -237,6 +237,30 @@ func vec_angle(u: int, v: int) -> int:
 	return arctan_unit(_idiv(v << 12, u)) + 0xC00
 
 
+# vec_length_2d (0x80016c08): each >> 3, the squares summed in a word, the
+# game's root, << 3.
+# @orig game:0x80016c08 vec_length_2d  status:verified -- 600 of 600 calls of the game's own, sums past a word among them (tools/routines.py); through the lob's six passes, tools/effects.py volley_check
+func vec_length_2d(a: int, b: int) -> int:
+	return isqrt(((a >> 3) * (a >> 3) + (b >> 3) * (b >> 3)) & 0xFFFFFFFF) << 3
+
+
+# vec_length_3d (0x80016c44): the same in three.
+# @orig game:0x80016c44 vec_length_3d  status:verified -- 600 of 600 calls of the game's own (tools/routines.py); through fire storm's homing, tools/effects.py spell_hit_check
+func vec_length_3d(x: int, y: int, z: int) -> int:
+	return isqrt(((x >> 3) * (x >> 3) + (y >> 3) * (y >> 3) + (z >> 3) * (z >> 3))
+		& 0xFFFFFFFF) << 3
+
+
+# vec_to_angles (0x80016c90): [pitch, yaw, 0] of a vector, as
+# direction_from_angles takes them back -- the yaw its bearing on the ground,
+# the pitch the bearing of dy over the ground's length.
+# @orig game:0x80016c90 vec_to_angles  status:verified -- 600 of 600 calls of the game's own, the three halfwords it writes (tools/routines.py); through effect_aim, tools/effects.py aim
+func vec_to_angles(dx: int, dy: int, dz: int) -> Array:
+	var yaw := _s16(vec_angle(dx, dz))
+	var pitch := (-vec_angle(dy, vec_length_2d(dx, dz))) & 0xFFF
+	return [pitch, yaw, 0]
+
+
 # sub_80017210 (flag, d, h, g, v, &t, &angle): how to throw at speed v under
 # a fall of g a frame onto a point d away and h above. The two times the
 # quadratic gives, (v v / 4 - h g / 4 +- the root) * 2 / g g, the nearer not

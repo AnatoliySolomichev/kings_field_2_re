@@ -3373,7 +3373,8 @@ func _lifts() -> bool:
 # The game's own small routines, called by tools/mipsrun.py over a snapshot
 # (tools/routines.py), against the port's copies one call at a time: the sine
 # and cosine, the bearings, the square roots, the range tests, facing_test,
-# approach, fixed_madd, player_in_rect and the creatures' lob, lob_solve --
+# approach, fixed_madd, angle_approach, spring_to, angle_lerp, the lengths
+# and vec_to_angles, player_in_rect and the creatures' lob, lob_solve --
 # its answer, and the frames and the pitch it wrote when it threw -- and
 # matrix_from_angles, the turn every model is drawn by, against loot.gd's
 # game_basis within 0.002.
@@ -3428,6 +3429,23 @@ func _routines() -> bool:
 					got = KFCreatureAI.approach(c[0], c[1], c[2])
 				"fixed_madd":
 					got = KFCreatureAI.lerp_fixed(c[0], c[1], c[2])
+				"angle_approach":
+					got = KFCreatureAI.angle_approach(c[0], c[1], c[2])
+				"spring_to":
+					got = KFCreatureAI.spring_to(c[0], c[1], c[2], c[3], c[4])
+				"angle_lerp":
+					got = KFCreatureAI.angle_lerp(c[0], c[1], c[2])
+				"vec_length_2d":
+					got = coll.vec_length_2d(c[0], c[1])
+				"vec_length_3d":
+					got = coll.vec_length_3d(c[0], c[1], c[2])
+				"vec_to_angles":
+					var va: Array = coll.vec_to_angles(c[0], c[1], c[2])
+					var mine := [int(va[0]) & 0xFFFF, int(va[1]) & 0xFFFF, int(va[2]) & 0xFFFF]
+					got = 1 if str(mine) == str(c.slice(3, 6)) else 0
+					if got == 0 and first == "":
+						first = "vec_to_angles%s: godot %s, the game %s" % [str(c.slice(0, 3)),
+							str(mine), str(c.slice(3, 6))]
 				"player_in_rect":
 					got = 1 if KFObjects.player_in_rect(c[0], c[2], c[3], c[4], c[5], c[6],
 						c[1], c[7]) else 0

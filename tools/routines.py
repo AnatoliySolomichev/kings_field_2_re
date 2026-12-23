@@ -37,6 +37,8 @@ ARCTAN_UNIT, VEC_ANGLE, RATAN2 = 0x800742AC, 0x80016AB8, 0x80074380
 GAME_ISQRT = 0x80074508
 IN_RANGE, IN_ORIENTED_RECT, IN_RANGE_3D = 0x80016EC8, 0x80016D3C, 0x80016FB4
 FACING_TEST, APPROACH, FIXED_MADD = 0x80016A2C, 0x80015FDC, 0x80017158
+ANGLE_APPROACH, SPRING_TO, ANGLE_LERP = 0x80015F18, 0x80016168, 0x80017170
+VEC_LENGTH_2D, VEC_LENGTH_3D, VEC_TO_ANGLES = 0x80016C08, 0x80016C44, 0x80016C90
 PLAYER_IN_RECT = 0x80046884
 LOB_SOLVE, GAME_SQRT12 = 0x80017210, 0x8007458C
 MATRIX_FROM_ANGLES = 0x800166F4
@@ -192,6 +194,60 @@ def cases(n=300, snap=SNAP):
         m = [cpu.rd(SCRATCH + 0x10 + 2 * i, 2) for i in range(9)]
         rows.append(ang + [v - 0x10000 if v & 0x8000 else v for v in m] + [1])
     out["matrix_from_angles"] = rows
+
+    # Added on 2026-12-23 with a generator of its own, so that every case
+    # above stays what it was.
+    rg = random.Random(0x4B4633)
+
+    def pair2(lim):
+        k = rg.randrange(6)
+        if k == 0:
+            return 0, rg.randrange(-lim, lim)
+        if k == 1:
+            return rg.randrange(-lim, lim), 0
+        if k == 2:
+            v = rg.randrange(-lim, lim)
+            return v, v * rg.choice((1, -1))
+        return rg.randrange(-lim, lim), rg.randrange(-lim, lim)
+
+    # The angles' four, each of which the port had two copies of until
+    # 2026-12-23: a towards b by a step, the short way round (the steps the
+    # callers take among them); the spring a lid and the view's tilt swing on,
+    # landing within accel / 2 or pushed and slowed; a towards b by t / 0x1000.
+    out["angle_approach"] = [[a, b, st, call(ANGLE_APPROACH, a, b, st)] for a, b, st in
+                             ((rg.randrange(-0x2000, 0x2000), rg.randrange(-0x2000, 0x2000),
+                               rg.choice((0x32, 0xA0, rg.randrange(0, 0x800))))
+                              for _ in range(n))]
+    rows = []
+    for _ in range(n):
+        acc = rg.choice((8, rg.randrange(1, 0x40)))
+        fr = rg.choice((4, rg.randrange(0, 0x20)))
+        tg = rg.choice((0, -0x400, rg.randrange(-0x1000, 0x1000)))
+        k = rg.randrange(3)                            # near it, on it, anywhere
+        cur = (tg + rg.randrange(-acc, acc + 1), tg, rg.randrange(-0x1000, 0x1000))[k]
+        vel = rg.randrange(-2 * acc - 2, 2 * acc + 3) if k < 2 else rg.randrange(-0x100, 0x100)
+        rows.append([tg, cur, vel, acc, fr, call(SPRING_TO, tg, cur, vel, acc, fr)])
+    out["spring_to"] = rows
+    out["angle_lerp"] = [[a, b, t, call(ANGLE_LERP, a, b, t)] for a, b, t in
+                         ((rg.randrange(-0x2000, 0x2000), rg.randrange(-0x2000, 0x2000),
+                           rg.randrange(0, 0x1001)) for _ in range(n))]
+
+    # The lengths and the bearing of a vector, each axis >> 3 before it is
+    # squared: the whole of a level's width (and past it, where the sum
+    # overflows a word), and short ones
+    lens = [pair2(0x40000) for _ in range(n)] + [pair2(0x800) for _ in range(n)]
+    ys = [rg.choice((0, rg.randrange(-0x8000, 0x8000), rg.randrange(-0x400, 0x400)))
+          for _ in lens]
+    out["vec_length_2d"] = [[a, b, call(VEC_LENGTH_2D, a, b)] for a, b in lens]
+    out["vec_length_3d"] = [[x, y, z, call(VEC_LENGTH_3D, x, y, z)]
+                            for (x, z), y in zip(lens, ys)]
+    rows = []
+    for (x, z), y in zip(lens, ys):
+        for i in range(3):
+            cpu.wr(SCRATCH + 2 * i, 2, 0x5555)
+        call(VEC_TO_ANGLES, x, y, z, SCRATCH)
+        rows.append([x, y, z] + [cpu.rd(SCRATCH + 2 * i, 2) for i in range(3)] + [1])
+    out["vec_to_angles"] = rows
     return out
 
 

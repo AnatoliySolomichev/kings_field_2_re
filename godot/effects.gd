@@ -1619,11 +1619,11 @@ func seek(most: int, accel: int, turn: int, radius: int, height: int, near: int,
 		if dist != -1:
 			target = [at.x, s32v(at.y - EYE_UP), at.z]
 	if not target.is_empty():
-		var ang := vec_to_angles(s32v(int(target[0]) - int(p[0])), s32v(int(target[1]) - int(p[1])),
+		var ang := coll.vec_to_angles(s32v(int(target[0]) - int(p[0])), s32v(int(target[1]) - int(p[1])),
 			s32v(int(target[2]) - int(p[2])))
 		turn = s16v(turn)
-		w16(s + 0x28, LOOT.approach_angle(s16(s + 0x28), s16v(int(ang[0])), turn))
-		w16(s + 0x2A, LOOT.approach_angle(s16(s + 0x2A), s16v(int(ang[1])), turn))
+		w16(s + 0x28, KFCreatureAI.angle_approach(s16(s + 0x28), s16v(int(ang[0])), turn))
+		w16(s + 0x2A, KFCreatureAI.angle_approach(s16(s + 0x2A), s16v(int(ang[1])), turn))
 	var d := coll.direction_from_angles(s16(s + 0x28), s16(s + 0x2A))
 	if dist >= 0 and not near < dist:
 		accel = near_accel
@@ -1933,7 +1933,7 @@ func _tick_bolt_of(s: int) -> void:
 			true)
 	w8(s + 4, (ph & 1) - 0x80)
 	if u8(s + 7) < 9:
-		var d := vec_length_3d(s32v(int(world.field("px")) - s32(s + 0x18)),
+		var d := coll.vec_length_3d(s32v(int(world.field("px")) - s32(s + 0x18)),
 			s32v(int(world.field("py")) - s32(s + 0x1C)), s32v(int(world.field("pz")) - s32(s + 0x20)))
 		if d < 0x7D01:
 			var v := s32v(((coll.game_sin(u8(s + 7) << 8) >> 1) + 0x400) * (0x7D00 - d))
@@ -2619,7 +2619,7 @@ func _arrow_on(s: int, p: Vector3i, hit: int, y0: int) -> void:
 		w8(s, 0xFF)
 		return
 	w8(s + 0xA, 2 if world.layer_offset != 0 else 1)
-	var a := vec_to_angles(s16(s + 0x38), s32v(p.y - y0), s16(s + 0x3C))
+	var a := coll.vec_to_angles(s16(s + 0x38), s32v(p.y - y0), s16(s + 0x3C))
 	w16(s + 0x28, int(a[0]))
 	w16(s + 0x2A, int(a[1]))
 	w16(s + 0x2C, 0)
@@ -3033,7 +3033,7 @@ func home(target: Array, most: int, accel: int, near: int, reach: int, radius: i
 	var d := []
 	for i in 3:
 		d.append(s32v(int(target[i]) - s32(s + 0x18 + 4 * i)))
-	var ln := vec_length_3d(d[0], d[1], d[2])
+	var ln := coll.vec_length_3d(d[0], d[1], d[2])
 	if not reach < ln:
 		return -2
 	if not near < ln:
@@ -3056,7 +3056,7 @@ func steer(accel: int, most: int, radius: int, height: int, dirv: Array) -> int:
 		var o := s + 0x38 + 2 * i
 		w16(o, u16(o) + ((int(dirv[i]) * accel) >> 12))
 	var v := [s16(s + 0x38), s16(s + 0x3A), s16(s + 0x3C)]
-	var ln := vec_length_3d(v[0], v[1], v[2])
+	var ln := coll.vec_length_3d(v[0], v[1], v[2])
 	if most < ln:
 		for i in 3:
 			w16(s + 0x38 + 2 * i, _trunc(int(v[i]) * most, ln))
@@ -3066,19 +3066,6 @@ func steer(accel: int, most: int, radius: int, height: int, dirv: Array) -> int:
 		return 0
 	return -1 if collide(Vector3i(s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)), radius,
 		height) != 0 else 0
-
-
-# vec_length_2d: the same in two.
-# @orig game:0x80016c08 vec_length_2d  status:verified -- through the lob's six passes, tools/effects.py volley_check against the game's own
-func vec_length_2d(a: int, b: int) -> int:
-	return coll.isqrt(((a >> 3) * (a >> 3) + (b >> 3) * (b >> 3)) & 0xFFFFFFFF) << 3
-
-
-# vec_length_3d: each >> 3, the squares summed in a word, the game's root, << 3.
-# @orig game:0x80016c44 vec_length_3d  status:verified -- through fire storm's homing, tools/effects.py spell_hit_check against the game's own
-func vec_length_3d(x: int, y: int, z: int) -> int:
-	return coll.isqrt(((x >> 3) * (x >> 3) + (y >> 3) * (y >> 3) + (z >> 3) * (z >> 3))
-		& 0xFFFFFFFF) << 3
 
 
 # MIPS div, toward 0.
@@ -3255,7 +3242,7 @@ func vec_toward(a: Array, b: Array, speed: int) -> Array:
 	var d := []
 	for i in 3:
 		d.append(s32v(int(b[i]) - int(a[i])))
-	var ln := vec_length_3d(d[0], d[1], d[2])
+	var ln := coll.vec_length_3d(d[0], d[1], d[2])
 	var out := []
 	for i in 3:
 		out.append(s16v(_trunc(s32v(int(d[i]) * speed), ln)))
@@ -4151,19 +4138,19 @@ func aim(apitch: int, ayaw: int, target: Vector3i, speed: int, point: Vector3i,
 		spread := 0x400, pitch := -1, passes := 1) -> Array:
 	var tg := target
 	while true:
-		var ang := vec_to_angles(tg.x - point.x, tg.y - (point.y + 0x640), tg.z - point.z)
+		var ang := coll.vec_to_angles(tg.x - point.x, tg.y - (point.y + 0x640), tg.z - point.z)
 		var d: int = (int(ang[1]) - ayaw) & 0xFFF
 		if d >= 0x800:
 			d = 0x1000 - d
 		var t: int = (d << 12) / spread
 		if t > 0x1000:
 			t = 0x1000
-		ang[1] = s16v(angle_lerp(int(ang[1]), ayaw, t))
+		ang[1] = s16v(KFCreatureAI.angle_lerp(int(ang[1]), ayaw, t))
 		if pitch == -1:
 			d = (int(ang[0]) - apitch) & 0xFFF
 			if d >= 0x800:
 				d = 0x1000 - d
-			ang[0] = s16v(angle_lerp(int(ang[0]), apitch, d))
+			ang[0] = s16v(KFCreatureAI.angle_lerp(int(ang[0]), apitch, d))
 		else:
 			ang[0] = s16v(pitch)
 		var v := coll.direction_from_angles(int(ang[0]), int(ang[1]))
@@ -4171,27 +4158,11 @@ func aim(apitch: int, ayaw: int, target: Vector3i, speed: int, point: Vector3i,
 		passes -= 1
 		if passes == 0:
 			return [s16v((v[0] * sp) >> 12), s16v((v[1] * sp) >> 12), s16v((v[2] * sp) >> 12), ang[1]]
-		var k := _trunc(vec_length_3d(s32v(point.x - tg.x), s32v(point.y - tg.y),
+		var k := _trunc(coll.vec_length_3d(s32v(point.x - tg.x), s32v(point.y - tg.y),
 			s32v(point.z - tg.z)), speed)
 		tg = Vector3i(s32v(target.x + int(world.field("pvx")) * k),
 			s32v(target.y + int(world.field("pvy")) * k), s32v(target.z + int(world.field("pvz")) * k))
 	return []
-
-
-# @orig game:0x80016c90 vec_to_angles  status:verified -- through effect_aim, the 600
-func vec_to_angles(dx: int, dy: int, dz: int) -> Array:
-	var yaw := s16v(coll.vec_angle(dx, dz))
-	var ln := coll.isqrt(s32v((dx >> 3) * (dx >> 3) + (dz >> 3) * (dz >> 3)) & 0xFFFFFFFF) << 3
-	var pitch := (-coll.vec_angle(dy, ln)) & 0xFFF
-	return [pitch, yaw, 0]
-
-
-# @orig game:0x80017170 angle_lerp  status:verified -- through effect_aim, the 600
-static func angle_lerp(a: int, b: int, t: int) -> int:
-	var d := (s16v(b) - s16v(a)) & 0xFFF
-	if d > 0x800:
-		d -= 0x1000
-	return (a + ((d * t) >> 12)) & 0xFFF
 
 
 # @port helper -- sign-extended halfword
@@ -4277,7 +4248,7 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 		0x13, 0x29, 0x7D, 0x2D, 0x81:       # 0x8004f724: lightning, its level frames
 			var kind := LIGHTNING if arm == 0x13 else (0x7D if arm in [0x29, 0x7D] else 0x81)
 			var v: PackedByteArray = aim_at.call(0x258, -1)
-			var d := vec_length_3d(s32v(point.x - target.x), s32v(point.y - target.y),
+			var d := coll.vec_length_3d(s32v(point.x - target.x), s32v(point.y - target.y),
 				s32v(point.z - target.z))
 			spawn(pct & 0xFF, 0x83, kind, pt, [v, maxi(_trunc(s32v(d - 0x7D0), 600), 0)])
 		HAZE:                               # 0x8004f7f0: four, numbered
@@ -4287,7 +4258,7 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 			for _i in 4:
 				spawn(pct & 0xFF, 0x83, arm, pt, [aim_at.call(0xC8, -1)])
 		SEATHS, 0x12, 0x14:                 # 0x8004f9bc, 0x8004fc74: at the eye
-			var a := vec_to_angles(s32v(target.x - point.x), s32v(target.y - (point.y + 0x640)),
+			var a := coll.vec_to_angles(s32v(target.x - point.x), s32v(target.y - (point.y + 0x640)),
 				s32v(target.z - point.z))
 			var dv := coll.direction_from_angles(int(a[0]), int(a[1]))
 			var sc := 0x400 if arm == SEATHS else (0xC8 if arm == 0x12 else 0x14)
@@ -4321,7 +4292,7 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 			var lob_t := 0
 			var lob_a := 0
 			for n in range(5, -1, -1):
-				var dd := vec_length_2d(s32v(target.x - point.x), s32v(target.z - point.z))
+				var dd := coll.vec_length_2d(s32v(target.x - point.x), s32v(target.z - point.z))
 				var l := coll.lob_solve(0, dd, s32v(point.y + 0x578 - target.y), 0xA, 0x320)
 				if int(l[0]) == 0:
 					lob_t = int(l[1])

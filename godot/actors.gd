@@ -658,7 +658,7 @@ func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point) -> Dicti
 		if int(a.get("eflags", 0)) & 0x40000:
 			skip = true
 		else:
-			var rec = _with_op(kind, 0x16)
+			var rec = KFCreatureAI.with_op(kind, 0x16)
 			if rec != null and point != null:
 				var b := coll.vec_angle(int(a["px"]) - point.x, int(a["pz"]) - point.z)
 				if KFCreatureAI.facing_test(int(a["ry"]), KFCreatureAI.s16(b), 0x200):
@@ -685,7 +685,7 @@ func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point) -> Dicti
 				if int(KFTalk.flags[KILL_FLAG]) == 0:
 					KFTalk.flags[KILL_FLAG] = 1
 				KFTalk.flags[KILL_COUNT] = (int(KFTalk.flags[KILL_COUNT]) + 1) & 0xFF
-			KFCreatureAI.switch_to(a, _with_op(kind, 3))
+			KFCreatureAI.switch_to(a, KFCreatureAI.with_op(kind, 3))
 			a["hp"] = 0
 		else:
 			for rec in kind["behaviours"]:
@@ -715,7 +715,7 @@ func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point) -> Dicti
 				lead["vy"] = v[1]
 				lead["vz"] = v[2]
 				if int(lead.get("op", 0)) != 3 and kinds.has(int(lead["kind"])):
-					KFCreatureAI.switch_to(lead, _with_op(kinds[int(lead["kind"])], 2))
+					KFCreatureAI.switch_to(lead, KFCreatureAI.with_op(kinds[int(lead["kind"])], 2))
 	a["vst"] = 0x10
 	out["hp"] = int(a["hp"])
 	KFInfo.note("actors: f%d  slot %d  model %d  struck for %d, %d HP left%s" % [
@@ -818,16 +818,7 @@ func behaviour_of(slot: int, op: int):
 	var a = actors[slot] if slot < actors.size() else null
 	if a == null or not kinds.has(int(a["kind"])):
 		return null
-	return _with_op(kinds[int(a["kind"])], op)
-
-
-# 0x8004c068: the kind's first behaviour with that opcode.
-# @orig game:0x8004c068 kind_behaviour_with_op  status:transcribed
-func _with_op(kind: Dictionary, op: int):
-	for rec in kind["behaviours"]:
-		if int(rec[0]) == op:
-			return rec
-	return null
+	return KFCreatureAI.with_op(kinds[int(a["kind"])], op)
 
 
 # 0x8004c1f0

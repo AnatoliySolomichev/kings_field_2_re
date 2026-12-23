@@ -292,8 +292,8 @@ func _step(d: Dictionary) -> void:
 	var n := int(d["counter"])
 	d["counter"] = n + 1
 	if n < OPENING:
-		if n < SHOVE_UNTIL and _facing((int(d["push"]) + 0x800) & 0xFFF, int(d["yaw0"]), 0x384) \
-				and _facing(int(d["push"]),
+		if n < SHOVE_UNTIL and KFCreatureAI.facing_test((int(d["push"]) + 0x800) & 0xFFF, int(d["yaw0"]), 0x384) \
+				and KFCreatureAI.facing_test(int(d["push"]),
 					c.vec_angle(int(d["x"]) - player.gx, int(d["z"]) - player.gz), 0x400):
 			# Ry(a) . (0, 0, -0x4c) = (-sin * -0x4c, 0, cos * -0x4c)
 			var a := (int(d["yaw0"]) + 0x800) & 0xFFF
@@ -373,14 +373,14 @@ static func double_step(d: Dictionary, w: Dictionary, c: KFCollision, clear: Cal
 	d["counter"] = (int(d["counter"]) + 1) & 0xFFFF
 	var turn: int = DOUBLE_TURN[int(d["op"])]
 	if n < OPENING:
-		if n < SHOVE_UNTIL and _facing(KFWeapon.s16(int(w["saved"]) + 0x800), yaw0, 0x384):
+		if n < SHOVE_UNTIL and KFCreatureAI.facing_test(KFWeapon.s16(int(w["saved"]) + 0x800), yaw0, 0x384):
 			var push := false
 			if has:
-				push = _facing(KFWeapon.s16(int(w["saved"])), KFWeapon.s16(c.vec_angle(
+				push = KFCreatureAI.facing_test(KFWeapon.s16(int(w["saved"])), KFWeapon.s16(c.vec_angle(
 					int(d["px"]) - int(w["x"]),
 					int(d["pz"]) - int(w["z"]))), 0x400)
 			if not push:
-				push = _facing(KFWeapon.s16(int(w["view"])), KFWeapon.s16(c.vec_angle(
+				push = KFCreatureAI.facing_test(KFWeapon.s16(int(w["view"])), KFWeapon.s16(c.vec_angle(
 					int(d["x"]) - int(w["x"]),
 					int(d["z"]) - int(w["z"]))), 0x400)
 			if push:
@@ -898,13 +898,6 @@ func _stamp_cells(sx: int, sz: int, dx: int, dz: int, w: int, h: int, rot: int, 
 		dst += row
 	player.coll.cells = cells
 	player.coll.fence = fence
-
-
-# facing_test (0x80016a2c): is `b` within `tol` of `a`, either way round.
-# @orig game:0x80016a2c facing_test  status:transcribed
-static func _facing(a: int, b: int, tol: int) -> bool:
-	var d := (a - b) & 0xFFF
-	return d <= tol or d >= 0x1000 - tol
 
 
 # in_range (0x80016ec8): KFCollision's, which tools/routines.py holds to the

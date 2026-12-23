@@ -68,6 +68,33 @@ static func lerp_fixed(a: int, b: int, t: int) -> int:
 	return a + (((b - a) * t) >> 12)
 
 
+# angle_lerp (0x80017170): from a towards b the short way round, by t / 0x1000.
+# @orig game:0x80017170 angle_lerp  status:verified -- 300 of 300 calls of the game's own (tools/routines.py); through effect_aim, tools/effects.py aim
+static func angle_lerp(a: int, b: int, t: int) -> int:
+	var d := (s16(b) - s16(a)) & 0xFFF
+	if d > 0x800:
+		d -= 0x1000
+	return (a + ((d * t) >> 12)) & 0xFFF
+
+
+# spring_to (0x80016168): within accel / 2 of the target and no faster than
+# accel, the velocity that lands on it; else accel towards it (angle_past),
+# and the friction off. A chest's lid swings on it, and the view's tilt.
+# @orig game:0x80016168 spring_to  status:verified -- 300 of 300 calls of the game's own, the landings among them (tools/routines.py)
+static func spring_to(target: int, cur: int, vel: int, accel: int, friction: int) -> int:
+	var d := (target - cur) & 0xFFF
+	var tol := accel >> 1
+	if (d <= tol or d >= 0x1000 - tol) and vel >= -accel and vel <= accel:
+		return target - cur
+	if cur != target:
+		vel += -accel if ((cur - target) & 0xFFF) < 0x801 else accel
+	if vel > 0:
+		return vel - friction
+	if vel < 0:
+		return vel + friction
+	return vel
+
+
 # -- the clock ------------------------------------------------------------------
 
 # @orig game:0x8004db3c actor_clock  status:transcribed
@@ -114,14 +141,12 @@ static func switch_to(a: Dictionary, rec) -> void:
 		a["phase"] = 0
 
 
-# @orig game:0x8004c3bc actor_activate+0x1cc  status:transcribed -- asks for 0x15, then 6, then 0x1a
-# @orig game:0x8004c068 kind_behaviour_with_op  status:transcribed
+# @orig game:0x8004c3bc actor_activate+0x1cc  status:transcribed -- asks kind_behaviour_with_op (with_op) for 0x15, then 6, then 0x1a
 static func entrance(kind: Dictionary):
-	# 0x8004c068 as actor_activate asks it: 0x15, else 6, else 0x1a
 	for op in [0x15, 6, 0x1A]:
-		for rec in kind["behaviours"]:
-			if int(rec[0]) == op:
-				return rec
+		var rec: Variant = with_op(kind, op)
+		if rec != null:
+			return rec
 	return null
 
 
@@ -283,12 +308,9 @@ func finish(a: Dictionary, kind: Dictionary, player: Vector3i) -> void:
 	pick(a, kind, player)
 
 
-# @orig game:0x80016c08 vec_length_2d  status:transcribed -- of the player less the actor, as the arms take it
+# @port helper -- vec_length_2d (KFCollision's) of the player less the actor, as the arms take it
 func dist_to(a: Dictionary, player: Vector3i) -> int:
-	# vec_length_2d (0x80016c08)
-	var dx: int = (player.x - int(a["px"])) >> 3
-	var dz: int = (player.z - int(a["pz"])) >> 3
-	return coll.isqrt(dx * dx + dz * dz) << 3
+	return coll.vec_length_2d(player.x - int(a["px"]), player.z - int(a["pz"]))
 
 
 # What actor_choose hands actor_pick: vec_length_2d of the actor less the
@@ -848,8 +870,8 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 			var ddx := lo32(player.x - int(a["px"]))
 			var ddy := lo32(player.y - int(a["py"]) - 0x640)
 			var ddz := lo32(player.z - int(a["pz"]))
-			vec_length_3d(ddx, ddy, ddz)  # asked, its answer unused
-			var ang := vec_to_angles(ddx, ddy, ddz)
+			coll.vec_length_3d(ddx, ddy, ddz)  # asked, its answer unused
+			var ang := coll.vec_to_angles(ddx, ddy, ddz)
 			a["n72"] = s16(int(ang[0]))
 			a["c74"] = s16(int(ang[1]))
 			a["c76"] = s16(int(ang[2]))
@@ -905,7 +927,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 			if sb == 0:                 # the clock, then the way to the player's feet at +0x72..+0x76
 				clock(a, s16f(raw, 8))
 				if int(a["clock"]) >= 0xFFF:
-					var angb := vec_to_angles(lo32(player.x - int(a["px"])),
+					var angb := coll.vec_to_angles(lo32(player.x - int(a["px"])),
 						lo32(player.y - int(a["py"])), lo32(player.z - int(a["pz"])))
 					var db := coll.direction_from_angles(int(angb[0]), int(angb[1]))
 					a["n72"] = s16(db[0])
@@ -1555,7 +1577,7 @@ func _head(a: Dictionary, kind: Dictionary, raw: Array) -> void:
 var cell_floor: Callable
 
 
-# @orig game:0x80033b8c collide_at_cell  status:transcribed -- through KFCollision.at_cell, at the radius and height the flier hands it (it took the player's until actor_table_build was held to the game's)
+# @port helper -- collide_at_cell through KFCollision.at_cell (held to the game's own there), at the radius and height the flier hands it; the self-test stands it in
 func _cell_floor(layer: int, x: int, z: int, r: int, h: int) -> int:
 	if cell_floor.is_valid():
 		return int(cell_floor.call(layer, x, z, r, h))
@@ -1579,7 +1601,7 @@ static func vec_scale(k: int, v: Array) -> Array:
 		s16((s16(int(v[2])) * s16(k)) >> 12)]
 
 
-# @orig game:0x80015f18 angle_approach  status:transcribed -- the copy tools/chests.py approach_angle is; loot.gd has another. Held to the game's own toward 0xd44 by 0x32 only, under opcode 0x08's arm (objects.gd slide)
+# @orig game:0x80015f18 angle_approach  status:verified -- 300 of 300 calls of the game's own, the steps 0x32 and 0xa0 the callers take among them (tools/routines.py); the copy tools/chests.py approach_angle is
 static func angle_approach(a: int, b: int, step: int) -> int:
 	a &= 0xFFF
 	b &= 0xFFF
@@ -1600,19 +1622,6 @@ static func angle_approach(a: int, b: int, step: int) -> int:
 	if n4 >= 0x801:
 		return n4
 	return n4 if n4 < b else b
-
-
-# @orig game:0x80016c44 vec_length_3d  status:transcribed
-func vec_length_3d(x: int, y: int, z: int) -> int:
-	return coll.isqrt(((x >> 3) * (x >> 3) + (y >> 3) * (y >> 3) + (z >> 3) * (z >> 3))
-		& 0xFFFFFFFF) << 3
-
-
-# @orig game:0x80016c90 vec_to_angles  status:transcribed -- [pitch, yaw, 0]
-func vec_to_angles(dx: int, dy: int, dz: int) -> Array:
-	var yaw := s16(coll.vec_angle(dx, dz))
-	var ln := coll.isqrt(((dx >> 3) * (dx >> 3) + (dz >> 3) * (dz >> 3)) & 0xFFFFFFFF) << 3
-	return [(-coll.vec_angle(dy, ln)) & 0xFFF, yaw, 0]
 
 
 # The velocity, all three axes, towards `speed` along the direction of the
@@ -1745,8 +1754,8 @@ func _swoop(a: Dictionary, kind: Dictionary, raw: Array, player: Vector3i, other
 	var dx := lo32(player.x - int(a["px"]))
 	var dy := lo32(player.y - int(a["py"]) - 0x640)
 	var dz := lo32(player.z - int(a["pz"]))
-	var d := vec_length_3d(dx, dy, dz)
-	var ang := vec_to_angles(dx, dy, dz)
+	var d := coll.vec_length_3d(dx, dy, dz)
+	var ang := coll.vec_to_angles(dx, dy, dz)
 	a["n72"] = s16(int(ang[0]))
 	a["c74"] = s16(int(ang[1]))
 	a["c76"] = s16(int(ang[2]))

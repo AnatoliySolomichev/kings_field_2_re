@@ -372,7 +372,7 @@ static func bow(w: Dictionary, rec: PackedByteArray, weapon: int, attack_held: b
 		fx.w32(s + 0x20, int(p["pos"][2]) + int(a[2]))
 		fx.w32(s + 0x1C, int(p["pos"][1]) + int(a[1]) + int(p["bob"]) + int(p["crouch"]) - 0x640)
 		var b := bow_point(fx.coll, rec, vs, p["view"], s16(u16(rec, 0x42)))
-		var ang: Array = fx.vec_to_angles(int(a[0]) - int(b[0]), int(a[1]) - int(b[1]),
+		var ang: Array = fx.coll.vec_to_angles(int(a[0]) - int(b[0]), int(a[1]) - int(b[1]),
 			int(a[2]) - int(b[2]))
 		for i in 3:
 			fx.w16(s + 0x28 + 2 * i, int(ang[i]))

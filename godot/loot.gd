@@ -1438,7 +1438,7 @@ static func fall_step(o, floor_y: int, layer := -1, splash: Callable = Callable(
 					o["vel"] = -(v >> 1)
 					o["state"] = 1 if st == 0 else 0
 		elif st == 2:
-			ang[0] = approach_angle(int(ang[0]), int(o["rest"]), 0xA0) & 0xFFFF
+			ang[0] = KFCreatureAI.angle_approach(int(ang[0]), int(o["rest"]), 0xA0) & 0xFFFF
 			if KFWeapon.s16(int(ang[0])) == KFWeapon.s16(int(o["rest"])):
 				o["state"] = 0x63
 	o["angles"] = ang
@@ -1473,14 +1473,14 @@ static func object_aim(c: KFCollision, o_angles: Array, target: Vector3i, step: 
 		if turn >= 0x800:
 			turn = 0x1000 - turn
 		var k := mini(KFWeapon._trunc(turn << 12, KFWeapon.s16(limit)), 0x1000)
-		yaw = KFWeapon.s16(angle_lerp(aim_yaw, oy, k))
+		yaw = KFWeapon.s16(KFCreatureAI.angle_lerp(aim_yaw, oy, k))
 		var pt := KFWeapon.s16(pitch)
 		if pt == -1:
 			var ox := KFWeapon.s16(int(o_angles[0]))
 			var tp := (aim_pitch - ox) & 0xFFF
 			if tp >= 0x800:
 				tp = 0x1000 - tp
-			pt = KFWeapon.s16(angle_lerp(aim_pitch, ox, tp))
+			pt = KFWeapon.s16(KFCreatureAI.angle_lerp(aim_pitch, ox, tp))
 		var d := c.direction_from_angles(pt, yaw)
 		for i in 3:
 			vel[i] = KFWeapon.s16((int(d[i]) * KFWeapon.s16(speed)) >> 12)
@@ -1535,31 +1535,6 @@ func _chest_shot(d) -> void:
 		ang.encode_u16(2 * i, int(s[2][i]) & 0xFFFF)
 	ang.encode_u16(6, int(d["rest"]) & 0xFFFF if (d is KFObjRec) else 0)
 	fx.call("spawn", 0xA, 0x83, 0x23, pt, [vel, ang])
-
-
-# 0x80015f18: a towards b by step the short way round, onto b when the step
-# would pass it. tools/chests.py approach_angle.
-# @orig game:0x80015f18 angle_approach  status:transcribed
-static func approach_angle(a: int, b: int, step: int) -> int:
-	a &= 0xFFF
-	b &= 0xFFF
-	if a == b:
-		return b
-	if a < b:
-		if b - a < 0x801:
-			var n := KFWeapon.s16(a + step)
-			return b if b < n else n
-		var n2 := (a - step) & 0xFFF
-		if n2 < 0x800:
-			return n2
-		return n2 if b < n2 else b
-	if a - b < 0x801:
-		var n3 := KFWeapon.s16(a - step)
-		return b if n3 < b else n3
-	var n4 := (a + step) & 0xFFF
-	if n4 >= 0x801:
-		return n4
-	return n4 if n4 < b else b
 
 
 # @port helper -- object_mode on the thing a chest's +0x3a names
@@ -1660,8 +1635,8 @@ static func seal_step(s, a, b, c: KFCollision) -> void:
 		s["n"] = (int(s["n"]) + 1) & 0xFF
 		var t: int = (int(s["n"]) << 12) / SEAL_FRAMES
 		var p: Vector3i = s["pos"]
-		b["pos"] = Vector3i(lerp_i(int(v[0]), int(w[0]), t) + p.x,
-			lerp_i(int(v[1]), int(w[1]), t) + p.y, lerp_i(int(v[2]), int(w[2]), t) + p.z)
+		b["pos"] = Vector3i(KFCreatureAI.lerp_fixed(int(v[0]), int(w[0]), t) + p.x,
+			KFCreatureAI.lerp_fixed(int(v[1]), int(w[1]), t) + p.y, KFCreatureAI.lerp_fixed(int(v[2]), int(w[2]), t) + p.z)
 		KFObjRec.set_angle(b, 1, (int(b["angles"][1]) + SEAL_SPIN) & 0xFFFF)
 		if int(s["n"]) >= SEAL_FRAMES:
 			heard.append([int(KFObjRec.val(s, "slot", -1)), -1])  # object_sound(the seal, row +0xf)
@@ -1777,7 +1752,7 @@ static func lid_step(d, mode: Callable, fire := Callable()) -> void:
 		# springs (0x80048820): chest_shot
 		if int(KFObjRec.val(d, "trap", 0xFF)) != 0xFF and fire.is_valid():
 			fire.call(d)
-		var v := _spring_to(LID_OPEN, int(ang[0]), int(d["spring"]))
+		var v := KFCreatureAI.spring_to(LID_OPEN, int(ang[0]), int(d["spring"]), LID_ACCEL, LID_FRICTION)
 		d["spring"] = v
 		ang[0] = (int(ang[0]) + v) & 0xFFF
 		if int(ang[0]) < LID_FREE:
@@ -1812,22 +1787,6 @@ static func big_step(d, mode: Callable) -> void:
 			d["state"] = 3
 
 
-# spring_to (0x80016168), as player.gd has it.
-# @orig game:0x80016168 spring_to  status:transcribed
-static func _spring_to(target: int, cur: int, vel: int) -> int:
-	var d := (target - cur) & 0xFFF
-	var tol := LID_ACCEL >> 1
-	if (d <= tol or d >= 0x1000 - tol) and vel >= -LID_ACCEL and vel <= LID_ACCEL:
-		return target - cur
-	if cur != target:
-		vel += -LID_ACCEL if ((cur - target) & 0xFFF) < 0x801 else LID_ACCEL
-	if vel > 0:
-		return vel - LID_FRICTION
-	if vel < 0:
-		return vel + LID_FRICTION
-	return vel
-
-
 # object_interact (0x8005e2d0): the creature in front first, within 0x12c of
 # the facing (_talk); then the walk over the objects in slot order --
 # KFInteract.next_arm over the port's bytes (_bytes), what it wrote put back
@@ -1848,7 +1807,7 @@ func _interact(from: int, talked := false) -> void:
 		var an := get_node_or_null("../Actors")
 		if an and an.has_method("talker"):
 			var a: Dictionary = an.talker(px, py, pz)
-			if not a.is_empty() and _facing(player.facing,
+			if not a.is_empty() and KFCreatureAI.facing_test(player.facing,
 					c.vec_angle(int(a["px"]) - px, int(a["pz"]) - pz), TALK_FACING):
 				if _talk(a):
 					return
@@ -2930,9 +2889,9 @@ static func use_state(p, key, c: KFCollision,
 	var a: Array = KFWeapon.vec_rotate(c, int(ang[0]), int(ang[1]), int(ang[2]), from)
 	var b: Array = KFWeapon.vec_rotate(c, int(ang[0]), int(ang[1]), int(ang[2]), to)
 	var at: Vector3i = p["pos"] if p.has("pos") else Vector3i(int(p["x"]), int(p["y"]), int(p["z"]))
-	key["pos"] = Vector3i(lerp_i(int(a[0]), int(b[0]), t) + at.x,
-		lerp_i(int(a[1]), int(b[1]), t) + at.y,
-		lerp_i(int(a[2]), int(b[2]), t) + at.z)
+	key["pos"] = Vector3i(KFCreatureAI.lerp_fixed(int(a[0]), int(b[0]), t) + at.x,
+		KFCreatureAI.lerp_fixed(int(a[1]), int(b[1]), t) + at.y,
+		KFCreatureAI.lerp_fixed(int(a[2]), int(b[2]), t) + at.z)
 	if int(p["n"]) < KEY_FRAMES:
 		return false
 	if int(KFGame.level_change_busy) == 0:
@@ -3061,7 +3020,7 @@ func _give(r, at: int) -> bool:
 	# .L4: on level 7 a type 0x85 is taken only when the player faces it
 	# within 0x100 of the angle opposite its own
 	if int(r["type"]) == 0x85 and KFGame.level == 7:
-		if not _facing(player.facing, (int(r["angles"][1]) + 0x800) & 0xFFF, 0x100):
+		if not KFCreatureAI.facing_test(player.facing, (int(r["angles"][1]) + 0x800) & 0xFFF, 0x100):
 			return false
 	# a key standing on a pedestal (opcode 0x70) stays while the object the
 	# pedestal serves is a gate on the move
@@ -3117,21 +3076,6 @@ static func give_start(r, player: Vector3i, view_pitch: int, facing: int,
 		"e0": int(KFObjRec.val(r, "bias", 0)), "e1": KFObjTable.type_u16(int(r["type"]), 0x10)}
 
 
-# fixed_madd (0x80017158).
-# @orig game:0x80017158 fixed_madd  status:transcribed
-static func lerp_i(a: int, b: int, t: int) -> int:
-	return a + (((b - a) * t) >> 12)
-
-
-# 0x80017170: from a towards b the short way round, by t / 0x1000.
-# @orig game:0x80017170 angle_lerp  status:transcribed
-static func angle_lerp(a: int, b: int, t: int) -> int:
-	var d := (KFWeapon.s16(b) - KFWeapon.s16(a)) & 0xFFF
-	if d >= 0x801:
-		d -= 0x1000
-	return (a + ((d * t) >> 12)) & 0xFFF
-
-
 # object_lerp (0x8005bee0), object_give's flight: the place t / 0x1000 of
 # the way from `from` to `to` (fixed_madd each axis, in the CPU's 32 bits)
 # and the three angles the short way round (angle_lerp), each part only when
@@ -3142,8 +3086,8 @@ static func object_lerp(r: Dictionary, from, to, a_from, a_to, t: int) -> void:
 		r["pos"] = Vector3i(madd32(from.x, to.x, t), madd32(from.y, to.y, t),
 			madd32(from.z, to.z, t))
 	if a_from != null:
-		r["angles"] = [angle_lerp(int(a_from[0]), int(a_to[0]), t),
-			angle_lerp(int(a_from[1]), int(a_to[1]), t), angle_lerp(int(a_from[2]), int(a_to[2]), t)]
+		r["angles"] = [KFCreatureAI.angle_lerp(int(a_from[0]), int(a_to[0]), t),
+			KFCreatureAI.angle_lerp(int(a_from[1]), int(a_to[1]), t), KFCreatureAI.angle_lerp(int(a_from[2]), int(a_to[2]), t)]
 
 
 # fixed_madd (0x80017158) as the CPU does it: the difference, the product and
@@ -3176,7 +3120,7 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 					object_lerp(r, g["start"], g["front"], g["a0"], g["a1"], t)   # 0x8005df28
 					r["bias"] = KFCreatureAI.approach(KFWeapon.s16(int(g["e0"])),
 						KFWeapon.s16(int(g["e1"])), t >> 4) & 0xFFFF   # 0x8005df40, into +0xe
-					g["pitch"] = angle_lerp(int(g["s7"]), int(g["s3"]), t)
+					g["pitch"] = KFCreatureAI.angle_lerp(int(g["s7"]), int(g["s3"]), t)
 					g["t"] = t + FLIGHT
 					if t + FLIGHT > 0x1000:
 						g["phase"] = 1
@@ -3189,7 +3133,7 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 			2:                          # turning back to face the player
 				var ang: Array = r["angles"]
 				var want := (int(g["facing"]) + 0x800) & 0xFFF
-				if _facing(int(ang[1]), want, TURN_TOL):
+				if KFCreatureAI.facing_test(int(ang[1]), want, TURN_TOL):
 					ang[1] = want
 					r["angles"] = ang
 					_out(g, g["start"], g["a0"])
@@ -3202,7 +3146,7 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 				if t < 0:
 					return false
 				object_lerp(r, g["from"], g["to"], g["a_from"], g["a_to"], t)   # 0x8005e228
-				g["pitch"] = angle_lerp(int(g["s7"]), int(g["s3"]), t)
+				g["pitch"] = KFCreatureAI.angle_lerp(int(g["s7"]), int(g["s3"]), t)
 				g["t"] = t - FLIGHT
 				return true
 	return false
@@ -3333,10 +3277,3 @@ static func game_basis(rx: int, ry: int, rz: int) -> Basis:
 	var col := func(j: int) -> Vector3:
 		return Vector3(f[0] * f[j] * g[0][j], f[1] * f[j] * g[1][j], f[2] * f[j] * g[2][j])
 	return Basis(col.call(0), col.call(1), col.call(2))
-
-
-# facing_test (0x80016a2c).
-# @orig game:0x80016a2c facing_test  status:transcribed
-static func _facing(a: int, b: int, tol: int) -> bool:
-	var d := (a - b) & 0xFFF
-	return d <= tol or d >= 0x1000 - tol

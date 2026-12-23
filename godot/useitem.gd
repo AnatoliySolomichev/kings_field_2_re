@@ -237,7 +237,7 @@ static func level_use(w: Dictionary, item: int, c: KFCollision, calls: Array) ->
 				return
 			var o: Dictionary = w["objects"][k]
 			if int(o["type"]) == (0x140 if lv == 7 else 0x13F):
-				if lv == 7 and not LOOT._facing(KFWeapon.s16(int(w["facing"]) + 0x800),
+				if lv == 7 and not KFCreatureAI.facing_test(KFWeapon.s16(int(w["facing"]) + 0x800),
 						KFWeapon.s16(int(o["yaw"])), 0x100):
 					return
 				if int(o["lock"]) != 0xFF:
