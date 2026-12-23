@@ -368,7 +368,7 @@ func turn(a: Dictionary, target: int, most: int, accel: int) -> void:
 			a["ry"] = target
 
 
-# @orig game:0x80016a78 sub_80016a78  status:transcribed -- the angle difference; its callers' > 0 folded in
+# @orig game:0x80016a78 sub_80016a78  status:verified -- 300 of 300 calls of the game's own (tools/routines.py); the 0 or 1 it answers -- the angle difference's halfword above 0 -- is the bool here
 static func _gt(p: int, q: int) -> bool:
 	# 0x80016a78
 	return s16(((p + 0x800) & 0xFFF) - ((q + 0x800) & 0xFFF)) > 0
@@ -1594,7 +1594,7 @@ func fly_query(a: Dictionary, x: int, y: int, z: int, others: Array, player: Vec
 	return int(q["mask"])
 
 
-# @orig game:0x80016928 vec_scale  status:transcribed
+# @orig game:0x80016928 vec_scale  status:verified -- 300 of 300 calls of the game's own, the three halfwords it writes back in place (tools/routines.py)
 static func vec_scale(k: int, v: Array) -> Array:
 	return [s16((s16(int(v[0])) * s16(k)) >> 12), s16((s16(int(v[1])) * s16(k)) >> 12),
 		s16((s16(int(v[2])) * s16(k)) >> 12)]

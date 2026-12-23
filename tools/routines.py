@@ -40,6 +40,7 @@ FACING_TEST, APPROACH, FIXED_MADD = 0x80016A2C, 0x80015FDC, 0x80017158
 ANGLE_APPROACH, SPRING_TO, ANGLE_LERP = 0x80015F18, 0x80016168, 0x80017170
 VEC_LENGTH_2D, VEC_LENGTH_3D, VEC_TO_ANGLES = 0x80016C08, 0x80016C44, 0x80016C90
 HAS_ITEM, KIND_WITH_OP = 0x8005D7BC, 0x8004C068
+ANGLE_GT, VEC_SCALE, METER_GAIN, TYPE_DAMAGE = 0x80016A78, 0x80016928, 0x80029390, 0x8004C5EC
 INV_A, INV_B = 0x800C85E8, 0x800C867E        # the pack's two arrays, a byte a thing
 PLAYER_IN_RECT = 0x80046884
 LOB_SOLVE, GAME_SQRT12 = 0x80017210, 0x8007458C
@@ -276,6 +277,29 @@ def cases(n=300, snap=SNAP):
         got = call(KIND_WITH_OP, kind, want) & 0xFFFFFFFF
         rows.append(ops + [empty, want, -1 if got == 0 else (got - recs) // 0x20])
     out["kind_behaviour_with_op"] = rows
+
+    # Four more the port had transcribed: the creatures' angle test
+    # (sub_80016a78: 1 when p, half a turn on, lies past q), vec_scale on
+    # three halfwords in place, the meters' refill (meter_gain) and a blow's
+    # one type of damage against a creature (creature_type_damage)
+    out["angle_greater"] = [[p, q, call(ANGLE_GT, p, q)] for p, q in
+                            ((rg.randrange(-0x2000, 0x2000), rg.randrange(-0x2000, 0x2000))
+                             for _ in range(n))]
+    rows = []
+    for _ in range(n):
+        k = rg.choice((0x1000, 0x800, rg.randrange(-0x8000, 0x8000)))
+        v = [rg.randrange(-0x8000, 0x8000) for _ in range(3)]
+        for i in range(3):
+            cpu.wr(SCRATCH + 2 * i, 2, v[i] & 0xFFFF)
+        call(VEC_SCALE, k, SCRATCH)
+        rows.append([k] + v + [cpu.rd(SCRATCH + 2 * i, 2) for i in range(3)] + [1])
+    out["vec_scale"] = rows
+    out["meter_gain"] = [[st, r, call(METER_GAIN, st, r)] for st, r in
+                         ((rg.choice((0, 1, rg.randrange(0, 0x400))), rg.choice((0, rg.randrange(0, 0x100))))
+                          for _ in range(n))]
+    out["creature_type_damage"] = [[st, at, df, call(TYPE_DAMAGE, st, at, df)] for st, at, df in
+                                   ((rg.randrange(0, 0x3E8), rg.choice((0, rg.randrange(0, 0x100))),
+                                     rg.choice((0, rg.randrange(0, 0x400)))) for _ in range(n))]
     return out
 
 

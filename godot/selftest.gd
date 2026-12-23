@@ -3375,7 +3375,9 @@ func _lifts() -> bool:
 # and cosine, the bearings, the square roots, the range tests, facing_test,
 # approach, fixed_madd, angle_approach, spring_to, angle_lerp, the lengths
 # and vec_to_angles, has_item (KFLevelIn's and KFItems'), the kinds'
-# kind_behaviour_with_op, player_in_rect and the creatures' lob, lob_solve --
+# kind_behaviour_with_op, the creatures' angle test and vec_scale, the
+# meters' refill, a blow's one type against a creature, player_in_rect and
+# the creatures' lob, lob_solve --
 # its answer, and the frames and the pitch it wrote when it threw -- and
 # matrix_from_angles, the turn every model is drawn by, against loot.gd's
 # game_basis within 0.002.
@@ -3450,6 +3452,16 @@ func _routines() -> bool:
 					got = KFLevelIn.has_item(m, c[0])
 					if (1 if inv.has_item(c[0]) else 0) != got:
 						got = -1
+				"angle_greater":
+					got = 1 if KFCreatureAI._gt(c[0], c[1]) else 0
+				"vec_scale":
+					var vs: Array = KFCreatureAI.vec_scale(c[0], [c[1], c[2], c[3]])
+					got = 1 if (int(vs[0]) & 0xFFFF) == c[4] and (int(vs[1]) & 0xFFFF) == c[5] \
+						and (int(vs[2]) & 0xFFFF) == c[6] else 0
+				"meter_gain":
+					got = KFWeapon.gain(c[0], c[1])
+				"creature_type_damage":
+					got = KFWeapon.type_damage(c[0], c[1], c[2])
 				"kind_behaviour_with_op":
 					var beh := []
 					for i in c[16]:
