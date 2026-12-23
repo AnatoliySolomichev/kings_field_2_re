@@ -1294,7 +1294,13 @@ each one is also in its function's marker, as `partial` and what differs:
   in turn, and `views()` and `_bytes_back`'s object half going; the fields `views()` does not
   carry stay what the first frame or the levels' code left; the drops and the things the level's code makes
   have no node `walk.gd` finds; and the port's view is built every rendered
-  frame, the game's every one of its 15.
+  frame, the game's every one of its 15. The `+0` the levels' code writes
+  of an object with no row of its own is kept since 2026-12-23 (in its find
+  row, which `views()` reads): before, `table_sync` put the first frame's
+  back on the next frame -- level 0's entry 5 hides objects 214, 111, 62,
+  195 and 172 at a new game (`+0` 0), and the table showed them 2 again --
+  and an object with a node of its own (FREED) is seen again when the code
+  puts its `+0` back.
 * **The port makes its table as the game does -- the grid not yet.** As a
   level comes in, `loot.gd` has `godot/objplace.gd level_in` clear the table
   as `level_load` does (`KFObjTable.cleared`) and run the game's loader over

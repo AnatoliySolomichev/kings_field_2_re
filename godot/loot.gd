@@ -522,8 +522,12 @@ func _bytes_back(w: Dictionary) -> int:
 			finds[k][2] = typ
 			if (finds[k] as Array).size() > 13:
 				finds[k][13] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3A), 2)
+			if (finds[k] as Array).size() > 14:
+				finds[k][14] = b0           # kept, or views() hands the first frame's back
 			if typ == 0xFF or (b0 == 0 and _find_node(k) != null):
 				_free_find(k)
+			elif _find_node(k) != null:
+				_show_find(k)
 		if rows.has(k):
 			if typ == 0xFF:
 				rows[k]["type"] = GONE
@@ -547,6 +551,20 @@ func _free_find(k: int) -> void:
 	for o in player.coll.objects:
 		if int(o[0]) == k:
 			player.coll.object_moved(k, false, int(o[2]))
+			break
+
+
+# An object with a node of its own the levels' code switched back on (+0 not
+# 0, its type not 0xff): seen again, and its circle back in object_collide.
+# @port engine -- a freed object's model shown again, and its circle
+func _show_find(k: int) -> void:
+	var nd := _find_node(k)
+	if nd == null or nd.visible:
+		return
+	nd.visible = true
+	for o in player.coll.objects:
+		if int(o[0]) == k:
+			player.coll.object_moved(k, true, int(o[2]))
 			break
 
 
