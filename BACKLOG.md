@@ -879,9 +879,14 @@ FORMATS.md "A conversation, one USE at a time"). Left in them:
   scene (`0x40`, `sub_8002200c`, entity 7);
 * **the animation**: the first line starts the talker's (`+1`, `+8`), the end
   its end one (`+0x11`, `+0xe`), and `seq_lookup` the voice;
-* **level 0's entry 4 arms 2 and 4**, which read the play clock
-  (`0x801b2588` over 60, `0x801b24e4`), and arm 1's unequipping of the sword;
-  the other levels' hooks;
+* **level 0's entry 4 arms 2 and 4 -- in, 2026-12-24.** They read the play
+  clock (`play_minutes`, `0x801b2588`, over 60) and the experience
+  (`0x801b24e4`); `loot.gd _hook` handed the clock in as 0, so arm 4 never
+  saw ten minutes pass and the three men came to the house only after a
+  thousand experience. It hands `KFGame.minutes` now (checked headless on
+  level 0's world: at 125 minutes arm 2 keeps 5 in flag 4, eleven minutes
+  on arm 4 sets flag 6; 0 and 0 before). Arm 1's unequipping of the sword
+  is in (`equip_weapon`, 0xff);
 * **the speaker test**: an actor's `+1` is its model, so two talkers sharing
   a model would count as one; level 0 has none.
 

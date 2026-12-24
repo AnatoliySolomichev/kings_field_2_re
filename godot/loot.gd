@@ -2538,8 +2538,9 @@ func _sage_page(doc: Node, page: int) -> void:
 # object's +0, +0x3f and scale go back with its lock and state (_write_view):
 # level 17's arm 0 puts the pad, object 63, on its floor (+0 2) as it sets
 # story flag 0x52, where only coming into the level again showed it. Not
-# acted: the light's frames (0x8005d948, 0x8003da10); the play clock, which
-# the port does not keep, is 0.
+# acted: the light's frames (0x8005d948, 0x8003da10). The play clock is the
+# port's KFGame.minutes (play_minutes), which level 0's arms 2 and 4 read --
+# it went in as 0 until 2026-12-24, and arm 4 never saw ten minutes pass.
 # @port engine -- the world handed to KFTalk.hook and its calls acted out
 func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 	KFTalk.load_level(lv)                  # the story flags, sized
@@ -2559,7 +2560,7 @@ func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 	var w := {"flags": KFTalk.flags, "inv": player.inventory, "cats": cats.duplicate(),
 		"floors": floors.duplicate(), "objects": objs, "skills": ch.get("grow", [0, 0, 0, 0, 0]),
 		"spells": ch.get("spells", []), "answer": 0, "weapon": int(player.weapon_id),
-		"minutes": 0, "exp": int(ch.get("exp", 0)), "chosen": chosen, "buttons": 0, "bind_use": 0}
+		"minutes": KFGame.minutes, "exp": int(ch.get("exp", 0)), "chosen": chosen, "buttons": 0, "bind_use": 0}
 	var calls := KFTalk.hook(lv, a, w)
 	if not again and calls.has(["choose"]) and not talking.is_empty():
 		# smith_choose, asked in the middle of the arm: the call held (-2)
