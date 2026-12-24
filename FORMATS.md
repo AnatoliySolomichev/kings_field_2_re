@@ -8217,6 +8217,16 @@ program 0. `tools/libsnd.py vm2_check`: 1260 of 1260 runs of the library's
 own over every snapshot, both records byte for byte (433 changes reaching
 voices, 94 of the first quirk); `godot/libsnd.gd` the same (`libsnd:`).
 
+All of it together: `play_check` plays the 25 with the voice manager its
+own, each with the music's bank (the vab id at `0x801b0a38`) of a snapshot
+-- level 4's for sequence 15, its music, level 0's for the rest -- and after
+every tick the record, the voices, the registers, the masks and the call's
+record are the library's own byte for byte, every write to the chip in
+order: 25 of 25, 105 031 ticks, voices keyed on 17 125 of them in all 25.
+`godot/libsnd.gd`'s `tick` runs every sequence playing (+0x90 bit 1) after
+the voices, as `snd_tick` does; the stop, pause and fade arms at +0x90's
+other bits are not in yet.
+
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its
 kind's two sound bytes `+7` and `+8` (`0xff` none: every kind on the disc has

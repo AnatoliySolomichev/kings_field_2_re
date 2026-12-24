@@ -72,10 +72,9 @@ var tick_rate := 60                  # 0x801c12cc, SsSetTickMode's: the vertical
 var scores: Array = [PackedByteArray(), PackedByteArray()]
 var seq_data := PackedByteArray()
 var said: Array = []                 # the library's messages (printf), by their gist
-# The voice manager's calls the sequences' arms make -- [name, args...], each
-# a halfword: key_on (0x8006cad4), key_off (0x8006d034), set_vol (0x8006d770),
-# seq_off (0x8006d554), seq_vol (0x8006d2bc), chain (0x8007175c) -- kept here
-# until the voice manager plays them.
+# The one call of the sequences' arms not carried out -- the next sequence
+# (0x8007175c), which ff 2f starts only when the loops run out and +0x3c
+# names one, never in the game -- as [name, args...], each a halfword.
 var vm: Array = []
 
 
@@ -893,7 +892,7 @@ func sep_play(seq: int, sep: int, mode: int, loops: int) -> void:
 		r.encode_u32(0x90, r.decode_u32(0x90) | 1)
 		r.encode_u16(0x48, 0)
 		r[0x2B] = 1
-		_vm(["seq_vol", (sep << 8) | seq, r.decode_u16(0x74), r.decode_u16(0x76), 0])
+		vm_seq_vol((sep << 8) | seq, r.decode_u16(0x74), r.decode_u16(0x76), 0)
 	elif mode == 0:
 		r.encode_u32(0x90, r.decode_u32(0x90) | 2)
 
@@ -916,10 +915,10 @@ func note_arm(seq: int, sep: int, note: int, vel: int) -> void:
 	if (r.decode_s16(0xAA) >> ch) & 1 or r.decode_u16(0x74) == 0:
 		return
 	if vel != 0:
-		_vm(["key_on", (sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch], note, vel, pan])
+		vm_key_on((sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch], note & 0xFF, vel & 0xFF, pan)
 		r.encode_u16(0xA8, vel)
 	else:
-		_vm(["key_off", (sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch], note])
+		vm_key_off((sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch], note & 0xFF)
 
 
 # A program change (0x8006f9d8): the channel's program, the next delta time.
@@ -946,11 +945,11 @@ func control_arm(seq: int, sep: int, c: int) -> void:
 	if c == 0:
 		r.encode_u16(0x4C, val)
 	elif c == 7:
-		_vm(["set_vol", (sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch], val, r[0x17 + ch]])
+		vm_set_vol((sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch], val, r[0x17 + ch])
 		r.encode_u16(0x4E + 2 * ch, val)
 	elif c == 10:
-		_vm(["set_vol", (sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch],
-			r.decode_s16(0x4E + 2 * ch), val])
+		vm_set_vol((sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch],
+			r.decode_s16(0x4E + 2 * ch), val)
 		r[0x17 + ch] = val
 	r.encode_u32(0x88, read_delta(seq))
 
@@ -999,8 +998,8 @@ func meta_arm(seq: int, sep: int, k: int) -> void:
 		if r[0x3C] != 0xFF:
 			_vm(["chain", r[0x3C], r[0]])
 			r[0x2B] = 0
-			_vm(["seq_off", (sep << 8) | seq])
-		_vm(["seq_off", (sep << 8) | seq])
+			vm_seq_off((sep << 8) | seq)
+		vm_seq_off((sep << 8) | seq)
 		r.encode_u32(0x88, r.decode_s16(0x70) & 0xFFFFFFFF)
 	elif k == 0x51:
 		var q := r.decode_u32(4)
@@ -1109,13 +1108,15 @@ func snd_play(seq: int, sep: int) -> void:
 
 
 # The whole of libsnd's tick, on our disc every vertical blank: nothing while
-# a key-on is inside, else the voices -- and the sequences, whose player is
-# here (snd_play and its arms) but not run from the tick until the voice
-# manager plays what it asks.
-# @orig game:0x80071ff0 snd_tick  status:partial -- the busy test and the voices (0x8006c720); not the sequences (0x80072b44 -> snd_play, in libsnd.gd but not called from here yet, and the fades and stops at +0x90's other bits)
+# a key-on is inside, else the voices, then every sequence open whose +0x90
+# has bit 1, a tick of it (0x80072b44 -> snd_play).
+# @orig game:0x80071ff0 snd_tick  status:partial -- the busy test, the voices (0x8006c720) and the sequences playing (+0x90 bit 1: snd_play); not +0x90's other arms -- the fades (0x10 to 0x80), pause (2), 8, and stop (4: 0x80071e2c, the flags 0)
 func tick(envx: Array) -> void:
 	if busy == 1:
 		return
 	busy = 1
 	voice_tick(envx)
+	for seq in scores.size():
+		if seq_mask & (1 << seq) and (scores[seq] as PackedByteArray).decode_u32(0x90) & 1:
+			snd_play(seq, 0)
 	busy = 0

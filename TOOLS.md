@@ -3074,10 +3074,12 @@ banks; `SsSeqOpen` (`seq_open`, with `_SsInitSoundSeq` and
 `_SsReadDeltaValue`) over every snapshot with one of the 23 sequences, the
 header bent now and then, the open mask and the tick rate at random, 840 of
 840 with both records byte for byte; the sequences played (`play_check`:
-`SsSeqPlay`, `_SsSndPlay`, `_SsGetSeqData` and its arms) -- the 23 and two
-of its own with tempo events and with loops 2 and a pause, each past its end
-and round -- 25 of 25 against the library's own, the record after every
-tick and every call to the voice manager in order; a sequence's key-ons and
+`SsSeqPlay`, `_SsSndPlay`, `_SsGetSeqData`, its arms and the voice manager
+they call) -- the 23 and two of its own with tempo events and with loops 2
+and a pause, each past its end and round, with the music's bank of a
+snapshot -- 25 of 25 against the library's own, the record, the voices, the
+registers, the masks and the call's record after every tick, every write
+to the chip; a sequence's key-ons and
 key-offs (`vm_check`: `_SsVmKeyOn`, `_SsVmKeyOff`), 1260 of 1260 byte for
 byte, layered notes and no voice free among them; and a channel's volume and
 pan, a sequence's voices off and its volume (`vm2_check`: `0x8006d770`,

@@ -5049,13 +5049,21 @@ func _seqplay() -> bool:
 	if not d.has("plays"):
 		print("seqplay: no cases to check against")
 		return true
+	var pitch := PackedInt32Array(_ints(d["pitch"]))
 	var n := 0
 	var ok := 0
 	var ticks := 0
-	var calls := 0
 	var first := ""
 	for c in d["plays"]:
 		var l := KFLibSnd.new()
+		l.pitch_table = pitch
+		var bk: Dictionary = d["snaps"][c["snap"]]
+		for k in bk:
+			var b: Dictionary = bk[k]
+			l.banks[int(k)] = {"limit": 0x80, "hdr": String(b["hdr"]).hex_decode(),
+				"prog": String(b["prog"]).hex_decode(), "tone": String(b["tone"]).hex_decode()}
+			l.open[int(k)] = 1
+		_libsnd_load(l, c["state"])
 		l.scores = [String(c["before"]).hex_decode(), PackedByteArray()]
 		l.scores[1].resize(KFLibSnd.SEQ_REC)
 		l.seq_data = String(c["data"]).hex_decode()
@@ -5063,40 +5071,32 @@ func _seqplay() -> bool:
 		var seq := l.seq_open(KFLibSnd.SEQ_AT, int(c["vab"]))
 		l.seq_play(seq, 1, loops)
 		var r: PackedByteArray = l.scores[seq]
+		var writes := 0
 		for t in int(c["ticks"]):
 			if loops != 0 and t == 40:
 				l.seq_play(seq, 0, loops)
 			if r.decode_u32(0x90) & 1:
 				l.snd_play(seq, 0)
+			writes += l.spu.size()
+			l.spu.clear()
 		ticks += int(c["ticks"])
-		var want: Array = c["vm"]
-		calls += want.size()
-		var same: bool = r.hex_encode() == String(c["after"]) and l.vm.size() == want.size()
-		var at := -1
-		if same:
-			for i in want.size():
-				var w: Array = want[i]
-				var g: Array = l.vm[i]
-				if str(g[0]) != str(w[0]) or g.size() != w.size():
-					at = i
-					break
-				for j in range(1, w.size()):
-					if int(g[j]) != int(w[j]):
-						at = i
-						break
-				if at >= 0:
-					break
-			same = at < 0
+		var got := _libsnd_state(l)
+		var want := _libsnd_state_of(c["state_after"])
+		var same: bool = r.hex_encode() == String(c["after"]) and str(got) == str(want) \
+			and writes == int(c["spu"]) and str(l.vm) == str(c["vm"])
 		n += 1
 		if same:
 			ok += 1
 		elif first == "":
-			first = "run %d: record %s, %d calls of %d, first unlike %d: godot %s, python %s" % [n - 1,
-				"alike" if r.hex_encode() == String(c["after"]) else "UNLIKE", l.vm.size(), want.size(),
-				at, str(l.vm[at]) if at >= 0 and at < l.vm.size() else "-",
-				str(want[at]) if at >= 0 else "-"]
-	print("seqplay: %d of %d sequences played as tools/libsnd.py plays them (whose model the library's own holds byte for byte), %d ticks, %d calls to the voice manager in order%s" % [
-		ok, n, ticks, calls, "" if first == "" else "; first difference: " + first])
+			var which := ""
+			for key in want:
+				if str(got[key]) != str(want[key]):
+					which += " " + key
+			first = "run %d: record %s, differ:%s, chip writes %d / %d" % [n - 1,
+				"alike" if r.hex_encode() == String(c["after"]) else "UNLIKE", which, writes,
+				int(c["spu"])]
+	print("seqplay: %d of %d sequences played as tools/libsnd.py plays them (whose model the library's own holds byte for byte), the voice manager its own: %d ticks, the record and the voices, registers, masks and call record after%s" % [
+		ok, n, ticks, "" if first == "" else "; first difference: " + first])
 	return ok == n
 
 
