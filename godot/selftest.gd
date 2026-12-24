@@ -434,6 +434,17 @@ func _ai_kind(kd: Dictionary) -> Dictionary:
 # ai.gd with the world stood in for as tools/ai.py arm_check stands it in:
 # a step answers the case's script and moves nothing, the vertical move does
 # nothing, and both are counted.
+# A library that logs the music's calls sound_end makes, for its case.
+class SpyLib extends KFLibSnd:
+	var spy_log := []
+	func seq_set_vol(seq: int, left: int, right: int) -> void:
+		spy_log.append([2, seq, left, right])
+	func seq_stop(seq: int) -> void:
+		spy_log.append([3, seq, 0, 0])
+	func seq_close(seq: int) -> void:
+		spy_log.append([4, seq, 0, 0])
+
+
 class StubAI extends KFCreatureAI:
 	var steps := []
 	var mv := 0
@@ -3596,6 +3607,46 @@ func _routines() -> bool:
 				"vec_madd_s16":
 					var vm := KFCreatureAI.vec_madd_s16(Vector3i(c[0], c[1], c[2]), Vector3i(c[3], c[4], c[5]), c[6])
 					got = 1 if vm == Vector3i(c[7], c[8], c[9]) else 0
+				"sound_end":
+					# the game's slots and music into a KFAudio of its own, a spy for
+					# its library; the music's calls, the banks closed, the slots,
+					# the tick taken off
+					var au0 := KFAudio.new()
+					var spy := SpyLib.new()
+					spy.open.fill(1)
+					au0.lib = spy
+					au0.music_playing = c[0]
+					au0.music_seq = KFLibSnd.s16(c[1])
+					au0.slots = {}
+					for s in 0xB3:
+						if c[2 + s] != 0xFFFF:
+							au0.slots[s] = KFLibSnd.s16(c[2 + s])
+					au0.sound_end()
+					var nc: int = c[2 + 2 * 0xB3]
+					var calls: Array = []
+					for i in nc:
+						calls.append(c.slice(3 + 2 * 0xB3 + 4 * i, 3 + 2 * 0xB3 + 4 * i + 4))
+					var music_said := calls.filter(func(x): return int(x[0]) in [2, 3, 4])
+					var closed := {}
+					for x in calls:
+						if int(x[0]) == 5 and int(x[1]) >= 0 and int(x[1]) < 16:
+							closed[int(x[1])] = true
+					var ok_close := true
+					for id in 16:
+						if (spy.open[id] == 0) != closed.has(id):
+							ok_close = false
+					var ok_slots := true
+					for s in 0xB3:
+						var want_after: int = c[2 + 0xB3 + s]
+						var mine_after := int(au0.slots.get(s, -1)) & 0xFFFF
+						if mine_after != want_after:
+							ok_slots = false
+					var ended := calls.any(func(x): return int(x[0]) == 6)
+					got = 1 if str(spy.spy_log) == str(music_said) and ok_close and ok_slots \
+						and ended == (not au0.ticking) else 0
+					if got == 0 and first == "":
+						first = "sound_end playing %d seq %d: godot %s %s %s, the game %s" % [c[0], c[1], str(spy.spy_log), str(ok_close), str(ok_slots), str(music_said)]
+					au0.free()
 				"effect_slots_free":
 					# the slots strewn as the game's were, then effects.gd free_all over them
 					var fx = load("res://effects.gd").new()

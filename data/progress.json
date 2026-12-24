@@ -1598,8 +1598,8 @@
    "logic_done": 62848.0,
    "own": 81346,
    "partial": 5932,
-   "transcribed": 16225,
-   "verified": 43657
+   "transcribed": 16178,
+   "verified": 43704
   },
   "boot": {
    "engine": 63,
@@ -1631,8 +1631,8 @@
    "logic_done": 60620.5,
    "own": 77815,
    "partial": 5781,
-   "transcribed": 15178,
-   "verified": 42552
+   "transcribed": 15131,
+   "verified": 42599
   },
   "open": {
    "engine": 841,

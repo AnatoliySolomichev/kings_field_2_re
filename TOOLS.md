@@ -2054,6 +2054,11 @@ free_all`; put back, a byte more cleared fails all three. And `angle_diff`
 and `angle_past`, two angles of any size with the half turn between them a
 unit either side, 300 of 300 each against `KFCreatureAI`'s; the bound
 taken at 0x800 fails the creatures' runs before the routines are reached.
+And `sub_80015354` (`sound_end_cases`), the sound's end at game_main's
+exits, over the music's two words and the 0xb3 slots' bank ids strewn, the
+library stood in for and logged: 40 of 40 against `KFAudio.sound_end` on a
+spy library -- the music's three calls, the banks it closes, the slots it
+leaves at -1 and SsEnd; the music left open fails 15.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

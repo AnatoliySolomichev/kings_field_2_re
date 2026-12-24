@@ -173,7 +173,7 @@ func sound_init() -> void:
 # word that says the music plays is left: the next game's block_zero clears
 # it. The voices still sounding go on: the next executable's SsInit is what
 # stops them (chip_reset).
-# @orig game:0x80015354 sub_80015354  status:transcribed -- whole but the main volume (the chip takes it as whole)
+# @orig game:0x80015354 sub_80015354  status:verified -- tools/routines.py sound_end_cases, 40 of 40 runs of the game's own over the music's words and the 0xb3 slots strewn, the library logged: the music's calls, the banks closed, the slots left and SsEnd; the self-test this to it; the main volume not acted (the chip takes it as whole)
 func sound_end() -> void:
 	if music_playing == 1:
 		lib.seq_set_vol(music_seq, 0, 0)

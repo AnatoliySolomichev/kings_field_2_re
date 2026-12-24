@@ -385,6 +385,7 @@ def cases(n=300, snap=SNAP):
     out["actor_set_animation"] = rows
     out["screen_capture"] = capture_cases(open(path, "rb").read(), rg)
     out["effect_slots_free"] = effect_free_cases(cpu, rg)
+    out["sound_end"] = sound_end_cases(cpu, rg)
     out["collide_target"] = target_cases()
     return out
 
@@ -443,6 +444,43 @@ def effect_free_cases(cpu, rg, n=3):
         cpu.call(EFFECT_SLOTS_FREE)
         rows.append(before + [cpu.rd(EFFECT_SLOTS + i, 1) for i in range(EFFECT_BYTES)] + [1])
     return rows
+
+
+SOUND_END, MUSIC_PLAYING, MUSIC_SEQ, SOUND_BANKS = 0x80015354, 0x801B0A04, 0x801B0A08, 0x801B0A2C
+SOUND_END_CALLS = ((0x800699D8, 1, 2), (0x800677E8, 2, 3), (0x80071F9C, 3, 1), (0x80072CE8, 4, 1),
+                   (0x80072808, 5, 1), (0x80072A94, 6, 0))   # SsSetMVol, SsSeqSetVol, SsSeqStop, SsSeqClose, SsVabClose, SsEnd
+
+
+def sound_end_cases(cpu, rg, n=40):
+    """sub_80015354, the game's own, over the music's two words and the 0xb3
+    slots' bank ids strewn -- -1 mostly, an id now and then, a 0xfe on its
+    way -- the library stood in for and logged: each row the word that says
+    the music plays, its number, the slots' ids before and after, the count
+    of calls and each as [code, three arguments as signed halfwords], 1."""
+    log = []
+    for addr, code, nargs in SOUND_END_CALLS:
+        cpu.hooks[addr] = (lambda code, nargs: lambda c: log.append(
+            [code] + [s16(c.r[4 + i]) for i in range(nargs)] + [0] * (3 - nargs)) or 0)(code, nargs)
+    rows = []
+    for _ in range(n):
+        playing = rg.choice((0, 1, 1, 2))
+        seq = rg.choice((0, 1, rg.randrange(0x10000)))
+        ids = [rg.choice((0xFFFF,) * 6 + (rg.randrange(16), 0xFE)) for _ in range(0xB3)]
+        cpu.wr(MUSIC_PLAYING, 4, playing)
+        cpu.wr(MUSIC_SEQ, 2, seq)
+        for s, v in enumerate(ids):
+            cpu.wr(SOUND_BANKS + 8 * s + 4, 2, v)
+        del log[:]
+        call(cpu, SOUND_END)
+        after = [cpu.rd(SOUND_BANKS + 8 * s + 4, 2) for s in range(0xB3)]
+        rows.append([playing, seq] + ids + after + [len(log)] + [v for c in log for v in c] + [1])
+    for addr, _code, _n in SOUND_END_CALLS:
+        del cpu.hooks[addr]
+    return rows
+
+
+def call(cpu, addr, *args):
+    return s32(cpu.call(addr, *[a & 0xFFFFFFFF for a in args]))
 
 
 def capture_cases(ram, rg, n=40):
