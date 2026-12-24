@@ -878,7 +878,12 @@ FORMATS.md "A conversation, one USE at a time"). Left in them:
   is `0x00`, and `0x30` is level 1's entity 15, FORMATS.md "The sage"), a
   scene (`0x40`, `sub_8002200c`, entity 7);
 * **the animation**: the first line starts the talker's (`+1`, `+8`), the end
-  its end one (`+0x11`, `+0xe`), and `seq_lookup` the voice;
+  its end one (`+0x11`, `+0xe`), and `seq_lookup` the voice. The routine
+  that plays them, `actor_set_animation` (`0x8005c0d4`), is in and held:
+  `ai.gd set_animation`, 300 of 300 calls of the game's own with
+  `render_frame` stood in -- the animation, the clock after and every
+  frame's clock (`tools/routines.py`); script_interpreter's calls of it are
+  not yet made;
 * **level 0's entry 4 arms 2 and 4 -- in, 2026-12-24.** They read the play
   clock (`play_minutes`, `0x801b2588`, over 60) and the experience
   (`0x801b24e4`); `loot.gd _hook` handed the clock in as 0, so arm 4 never

@@ -127,6 +127,39 @@ static func start_anim(a: Dictionary, anim: int) -> void:
 		a["clock"] = 0
 
 
+# actor_set_animation (0x8005c0d4): with a step (its low halfword not 0),
+# the animation and the clock written (+0xc, +0x18 as a halfword), then the
+# clock on by the step, even, a frame drawn each time, until it is within
+# half a step of the target (facing_test on the halfwords as signed), and
+# last the target less half a step, a frame drawn. The clocks drawn at come
+# back; the game draws each frame (render_frame) inside the call.
+# @orig game:0x8005c0d4 actor_set_animation  status:verified -- tools/routines.py, 300 of 300 calls of the game's own with render_frame stood in: +0xc, +0x18 and every frame's clock; the self-test this to it
+static func set_animation(a: Dictionary, anim: int, clock: int, target: int, step: int) -> Array:
+	var out := []
+	if step & 0xFFFF == 0:
+		return out
+	var s1 := step & 0xFFFE
+	var last := target - (s1 >> 1)
+	var at := _s16(last)
+	var half := _s16(s1 >> 1)
+	a["anim"] = anim & 0xFF
+	a["clock"] = clock & 0xFFFF
+	var guard := 0
+	while not facing_test(_s16(int(a["clock"])), at, half) and guard < 0x10000:
+		a["clock"] = (s1 + int(a["clock"])) & 0xFFF
+		out.append(int(a["clock"]))
+		guard += 1
+	a["clock"] = last & 0xFFF
+	out.append(int(a["clock"]))
+	return out
+
+
+# @port helper -- a halfword as signed
+static func _s16(v: int) -> int:
+	v &= 0xFFFF
+	return v - 0x10000 if v & 0x8000 else v
+
+
 # @orig game:0x8004b94c actor_switch  status:transcribed
 static func switch_to(a: Dictionary, rec) -> void:
 	# actor_switch (0x8004b94c)

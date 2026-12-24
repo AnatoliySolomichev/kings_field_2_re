@@ -17,7 +17,8 @@ What takes a pointer is given one: the position or the angles are written to
 a scratch area of RAM first. `player_in_rect` reads the player's position from
 `player_pos`, so that is written too. `matrix_from_angles` answers nine
 halfwords, the matrix every model is drawn by, which the port's float
-`game_basis` is held to within 0.002.
+`game_basis` is held to within 0.002. `actor_set_animation` draws frames
+inside the call: `render_frame` is stood in and the clock it draws at logged.
 """
 import json
 import os
@@ -45,6 +46,7 @@ INV_A, INV_B = 0x800C85E8, 0x800C867E        # the pack's two arrays, a byte a t
 PLAYER_IN_RECT = 0x80046884
 LOB_SOLVE, GAME_SQRT12 = 0x80017210, 0x8007458C
 MATRIX_FROM_ANGLES = 0x800166F4
+ACTOR_SET_ANIMATION, RENDER_FRAME = 0x8005C0D4, 0x800422B8
 
 
 def s32(v):
@@ -300,6 +302,30 @@ def cases(n=300, snap=SNAP):
     out["creature_type_damage"] = [[st, at, df, call(TYPE_DAMAGE, st, at, df)] for st, at, df in
                                    ((rg.randrange(0, 0x3E8), rg.choice((0, rg.randrange(0, 0x100))),
                                      rg.choice((0, rg.randrange(0, 0x400)))) for _ in range(n))]
+
+    # actor_set_animation (0x8005c0d4), which script_interpreter plays the
+    # talker's animation with: +0xc and +0x18 written, the clock stepped to
+    # the target a frame at a time -- render_frame stood in and the clock it
+    # draws at logged. Flat, for the self-test: anim, clock, target, step,
+    # the actor's +0xc and +0x18 after, the frames and their clocks, 1.
+    actor = SCRATCH + 0x400
+    frames = []
+    cpu.hooks[RENDER_FRAME] = lambda c: frames.append(c.rd(actor + 0x18, 2))
+    rows = []
+    for _ in range(n):
+        anim = rg.randrange(0x100)
+        clock = rg.choice((0, 0, rg.randrange(0x1000), rg.randrange(0x10000)))
+        target = rg.choice((0, 0xFFF, 0xFFF, rg.randrange(0x1000)))
+        step = rg.choice((0, 0x40, 0x80, 0x100, 0x200, rg.randrange(0x20, 0x800),
+                          rg.randrange(0x10000)))
+        cpu.wr(actor + 0xC, 1, 0x55)
+        cpu.wr(actor + 0x18, 2, 0x1234)
+        del frames[:]
+        call(ACTOR_SET_ANIMATION, actor, anim, clock, target, step)
+        rows.append([anim, clock, target, step, cpu.rd(actor + 0xC, 1), cpu.rd(actor + 0x18, 2),
+                     len(frames)] + frames + [1])
+    del cpu.hooks[RENDER_FRAME]
+    out["actor_set_animation"] = rows
     return out
 
 

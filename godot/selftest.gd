@@ -3512,6 +3512,14 @@ func _routines() -> bool:
 					got = KFWeapon.gain(c[0], c[1])
 				"creature_type_damage":
 					got = KFWeapon.type_damage(c[0], c[1], c[2])
+				"actor_set_animation":
+					var an := {"anim": 0x55, "clock": 0x1234}
+					var fr: Array = KFCreatureAI.set_animation(an, c[0], c[1], c[2], c[3])
+					var mine := [int(an["anim"]), int(an["clock"]), fr.size()] + fr
+					got = 1 if str(mine) == str(c.slice(4, c.size() - 1)) else 0
+					if got == 0 and first == "":
+						first = "actor_set_animation%s: godot %s, the game %s" % [str(c.slice(0, 4)),
+							str(mine.slice(0, 8)), str(c.slice(4, mini(12, c.size() - 1)))]
 				"kind_behaviour_with_op":
 					var beh := []
 					for i in c[16]:

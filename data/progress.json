@@ -1,6 +1,6 @@
 {
  "_note": "tools/portmap.py --doc: of each executable's own code (below the Sony library), the share with a copy in the port -- `logic` the game's own decisions, by the markers in godot/, partial at half; `engine` what Godot does instead, by data/engine.json; `all` and each executable's name the whole own code by the markers alone, as first counted; `history` gains a line whenever a figure moves",
- "date": "2026-12-23",
+ "date": "2026-12-24",
  "history": [
   {
    "all": 46.0,
@@ -1405,6 +1405,20 @@
    "logic_game": 89.6,
    "logic_open": 75.0,
    "open": 61.8
+  },
+  {
+   "all": 76.3,
+   "boot": 43.5,
+   "date": "2026-12-24",
+   "end": 54.9,
+   "engine": 74.5,
+   "game": 77.1,
+   "logic": 89.0,
+   "logic_boot": 96.2,
+   "logic_end": 65.2,
+   "logic_game": 89.7,
+   "logic_open": 75.0,
+   "open": 61.8
   }
  ],
  "instructions": {
@@ -1413,11 +1427,11 @@
    "engine_done": 8662.0,
    "library": 46359,
    "logic": 69714,
-   "logic_done": 62032.0,
+   "logic_done": 62078.0,
    "own": 81346,
    "partial": 6086,
    "transcribed": 15607,
-   "verified": 43382
+   "verified": 43428
   },
   "boot": {
    "engine": 63,
@@ -1446,11 +1460,11 @@
    "engine_done": 8010.0,
    "library": 19807,
    "logic": 66835,
-   "logic_done": 59917.0,
+   "logic_done": 59963.0,
    "own": 77815,
    "partial": 6086,
    "transcribed": 14478,
-   "verified": 42396
+   "verified": 42442
   },
   "open": {
    "engine": 481,
@@ -1469,11 +1483,11 @@
   "boot": 43.5,
   "end": 54.9,
   "engine": 74.5,
-  "game": 77.0,
+  "game": 77.1,
   "logic": 89.0,
   "logic_boot": 96.2,
   "logic_end": 65.2,
-  "logic_game": 89.6,
+  "logic_game": 89.7,
   "logic_open": 75.0,
   "open": 61.8
  }
