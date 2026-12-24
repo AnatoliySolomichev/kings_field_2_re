@@ -4195,8 +4195,8 @@ func _move(dx: int, dz: int) -> void:
 		else:
 			# 0x8002f008: onto a creature or an object -- its top, one above,
 			# if the player fits there; else where the fall stopped
-			var oi := int(q40.get("object", -1))
-			var tg := collide_target(_creature_at(gx, fy, gz), int(coll.objects[oi][0]) if oi != -1 else -1)
+			var oi := int(q40.get("object", -1))    # the slot (object_collide)
+			var tg := collide_target(_creature_at(gx, fy, gz), oi)
 			if not tg.is_empty():
 				var ty := int(tg[1]) - int(tg[4]) - 1
 				if int(_query31(gx, ty, gz)["mask"]) == 0:
