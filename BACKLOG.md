@@ -882,8 +882,14 @@ FORMATS.md "A conversation, one USE at a time"). Left in them:
   that plays them, `actor_set_animation` (`0x8005c0d4`), is in and held:
   `ai.gd set_animation`, 300 of 300 calls of the game's own with
   `render_frame` stood in -- the animation, the clock after and every
-  frame's clock (`tools/routines.py`); script_interpreter's calls of it are
-  not yet made;
+  frame's clock (`tools/routines.py`). Script_interpreter's calls of it are
+  in, 2026-12-24 (`loot.gd _talk_begin_anim`, `_talk_end_anim`, the frames
+  drawn by `actors.gd play_talk` with the world held, the line held back
+  until they are): 42 of the 43 conversations name an animation, level 0's
+  1 by 160 before the first line and 2 by 160 at the end -- about 26 frames
+  each, near two seconds, which the port never played. Checked headless on
+  level 0's entity 8: 1 from 160 to 4000 and 4015 with the line held, the
+  line, 2 the same, then +0xc back to 128 and the world let go;
 * **level 0's entry 4 arms 2 and 4 -- in, 2026-12-24.** They read the play
   clock (`play_minutes`, `0x801b2588`, over 60) and the experience
   (`0x801b24e4`); `loot.gd _hook` handed the clock in as 0, so arm 4 never

@@ -121,6 +121,11 @@ const EMPTY := 0x1A
 const GOLD := 0x19
 
 var after_service := false         # a service a conversation ended in is up
+var talker = null                   # the creature a conversation's call is with
+var talk_header := {}               # its conversation's header, for the call's end
+var talk_saved := -1                # the talker's +0xc kept at the call's first line; -1 none started
+var talk_held := -1                 # the line held back while the talker's animation plays
+var talk_ending := false            # the end animation playing; the call ends after it
 var choosing := []                  # [level, arm] whose hook waits on smith_choose
 var after_save := -1               # the save screen is up: the slot the walk goes on from
 var player: Node3D
@@ -1213,7 +1218,8 @@ func use() -> void:
 		return
 	if (not loaded and reading == null) or after_save >= 0 or not choosing.is_empty() \
 			or after_service or not talking.is_empty() or reading != null \
-			or not fountain.is_empty() or not give.is_empty() or not gifts.is_empty():
+			or not fountain.is_empty() or not give.is_empty() or not gifts.is_empty() \
+			or talk_held >= 0 or talk_ending:
 		return
 	_interact(0)
 
@@ -1237,6 +1243,20 @@ func _process(dt: float) -> void:
 		if light.is_empty() and light_holds:
 			light_holds = false
 			KFGame.modal = false
+		return
+	# the talker's animation (actors.gd play_talk), then the line it held
+	# back, or the call's end
+	if talk_held >= 0 or talk_ending:
+		var an = get_node_or_null("../Actors")
+		if an != null and an.has_method("talk_playing") and an.talk_playing():
+			return
+		if talk_held >= 0:
+			var e := talk_held
+			talk_held = -1
+			_talk_line(e)
+		else:
+			talk_ending = false
+			_talk_release()
 		return
 	# a level with nothing to open -- 25 and 27 -- still has its frame: the
 	# triggers, the level's code (_tick), USE on a creature
@@ -1276,10 +1296,10 @@ func _process(dt: float) -> void:
 		if doc != null and doc.is_open():
 			return
 		after_service = false
-		KFGame.modal = false
-		player.clear_movement()
-		if talk_walks:
-			_interact(0, true)
+		if _talk_end_anim():               # the service first, then the end animation
+			talk_ending = true
+			return
+		_talk_release()
 		return
 	if not talking.is_empty():
 		var doc = get_node_or_null("../UI/Document")
@@ -2454,6 +2474,9 @@ func _talk(a: Dictionary, walks := true) -> bool:
 	if sc.is_empty():
 		return false
 	talking = KFTalk.begin(lv, int(a["kind"]), sc, int(a["model"]))
+	talker = a
+	talk_header = sc["header"]
+	talk_saved = -1
 	talk_walks = walks
 	KFGame.modal = true
 	_talk_next()
@@ -2478,6 +2501,8 @@ func _talk_next() -> void:
 			continue
 		if entry < 0:
 			break
+		if _talk_begin_anim(entry):
+			return
 		if doc != null and doc.open_path("res://talk/%d.png" % entry):
 			KFInfo.note("talk: TALK.T %d, pc %d" % [entry, int(talking["pc"])])
 			return
@@ -2498,6 +2523,84 @@ func _talk_next() -> void:
 				menu.open_inn(svc & 0xF)
 			after_service = true
 			return
+	if _talk_end_anim():
+		talk_ending = true
+		return
+	_talk_release()
+
+
+# The call's first line: the talker's animation, when the header names one
+# (+1 not 0xff) -- its +0xc kept; the animation it is in played to clock 0
+# by its own step (+0x66) when its clock is not 0, then the header's from 0
+# to 0xfff by +8 -- the line held back until they are drawn. True when it
+# holds the line.
+# @orig game:0x8005c568 script_interpreter+0x260  status:transcribed -- the two actor_set_animation calls before the first line (ai.gd set_animation, verified), their frames drawn by actors.gd play_talk with the world held
+func _talk_begin_anim(entry: int) -> bool:
+	if talk_saved >= 0 or talker == null or int(talk_header.get("anim", 0xFF)) == 0xFF:
+		return false
+	var a: Dictionary = talker
+	talk_saved = int(a.get("anim", 0x80)) & 0xFF
+	var frames := []
+	if int(a.get("clock", 0)) & 0xFFFF != 0:
+		frames += _anim_frames(a, talk_saved, int(a["clock"]), 0, int(a.get("step", 0)))
+	frames += _anim_frames(a, int(talk_header["anim"]), 0, 0xFFF, int(talk_header.get("anim_arg", 0)))
+	if frames.is_empty():
+		return false
+	var an = get_node_or_null("../Actors")
+	if an == null or not an.has_method("play_talk"):
+		return false
+	an.play_talk(a, frames)
+	talk_held = entry
+	return true
+
+
+# The call's end, once a first line started an animation: the header's end
+# animation (+0x11, unless 0xff) from 0 to 0xfff by +0xe, and then the
+# talker's +0xc put back as it was. True while its frames are to be drawn.
+# @orig game:0x8005c778 script_interpreter+0x470  status:transcribed -- the end's actor_set_animation and the +0xc put back (ai.gd set_animation, verified), the frames drawn by actors.gd play_talk
+func _talk_end_anim() -> bool:
+	var started := talk_saved >= 0
+	var saved := talk_saved
+	talk_saved = -1
+	if not started or talker == null or int(talk_header.get("end_anim", 0xFF)) == 0xFF:
+		return false
+	var a: Dictionary = talker
+	var frames := _anim_frames(a, int(talk_header["end_anim"]), 0, 0xFFF,
+		int(talk_header.get("end_arg", 0)))
+	var an = get_node_or_null("../Actors")
+	if frames.is_empty() or an == null or not an.has_method("play_talk"):
+		a["anim"] = saved
+		return false
+	an.play_talk(a, frames, saved)
+	return true
+
+
+# actor_set_animation over a creature, as the frames it draws: [anim, clock]
+# each, the creature left as the routine leaves it.
+# @port helper -- KFCreatureAI.set_animation's clocks as frames to play
+static func _anim_frames(a: Dictionary, anim: int, clock: int, target: int, step: int) -> Array:
+	var out := []
+	for c in KFCreatureAI.set_animation(a, anim, clock, target, step):
+		out.append([anim & 0xFF, int(c)])
+	return out
+
+
+# A line held back for the talker's animation, shown now; with no page, as
+# if closed without USE.
+# @port engine -- a held line through document.gd
+func _talk_line(entry: int) -> void:
+	var doc = get_node_or_null("../UI/Document")
+	if doc != null and doc.open_path("res://talk/%d.png" % entry):
+		KFInfo.note("talk: TALK.T %d, pc %d" % [entry, int(talking["pc"])])
+		return
+	KFTalk.closed(talking, false)
+	_talk_next()
+
+
+# The call over: the world let go and the object walk from the first
+# object, unless use_item made the call.
+# @port engine -- object_interact going on after the call
+func _talk_release() -> void:
 	KFGame.modal = false
 	player.clear_movement()
 	if talk_walks:

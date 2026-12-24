@@ -64,7 +64,7 @@ static func is_line(op: int) -> bool:
 
 
 # The start of a call: the speaker, script_prescan and the retry scan.
-# @orig game:0x8005c308 script_interpreter  status:verified -- the entry: 21 of 21 calls bp21 caught start at the game's pc (tools/talk.py); not the talking animation (+1, +8 and +0x11, +0xe), the voice (seq_lookup) or the services of +0x12
+# @orig game:0x8005c308 script_interpreter  status:verified -- the entry: 21 of 21 calls bp21 caught start at the game's pc (tools/talk.py); the talking animation (+1, +8 and +0x11, +0xe) is loot.gd's _talk_begin_anim and _talk_end_anim, the voice KFSeq's, the services of +0x12 loot.gd _talk_next's
 static func begin(level: int, entity: int, sc: Dictionary, model: int) -> Dictionary:
 	var key := "%d/%d" % [level, entity]
 	if not states.has(key):
@@ -189,7 +189,7 @@ static func _step(c: Dictionary) -> bool:
 
 
 # The end of a call: the pc kept, the speaker this actor.
-# @orig game:0x8005c654 script_interpreter+0x34c  status:partial -- the pc and the speaker; not +0x12's services (the inn, the shop, the scenes) nor the end animation
+# @orig game:0x8005c654 script_interpreter+0x34c  status:partial -- the pc and the speaker; +0x12's services and the end animation are loot.gd's (_talk_next, _talk_end_anim)
 static func _end(c: Dictionary, why: String) -> int:
 	c["done"] = true
 	c["why"] = why

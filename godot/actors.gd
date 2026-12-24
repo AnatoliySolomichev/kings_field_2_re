@@ -47,6 +47,9 @@ var made_epoch := -1
 
 var level := 0
 var actors := []               # a Dictionary per slot, null where empty
+var talk_frames := []          # a talker's frames to draw, [anim, clock] (play_talk)
+var talk_actor = null          # whose
+var talk_restore := -1         # its +0xc after the last, or -1
 var nodes := {}                # slot -> its node in the Creatures scene
 var frame := 0
 var spawn_anywhere := true     # 0x801b24f2
@@ -179,12 +182,14 @@ func _exit_tree() -> void:
 func _process(dt: float) -> void:
 	if player == null or nodes.is_empty():
 		return
-	if KFGame.modal and statue.is_empty():   # object_give's frames: they stand still
+	if KFGame.modal and statue.is_empty() and talk_frames.is_empty():   # object_give's frames: they stand still
 		return
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / TICK_HZ:
 		acc -= 1.0 / TICK_HZ
-		if not statue.is_empty():     # a statue's scene: its frames, the world held
+		if not talk_frames.is_empty():   # a talker's animation: its frames, the world held
+			_talk_tick()
+		elif not statue.is_empty():     # a statue's scene: its frames, the world held
 			_statue_tick()
 		elif not KFGame.follow:       # following the emulator, they are the game's
 			_pass(int(player.get("gx")), int(player.get("gz")))
@@ -192,6 +197,35 @@ func _process(dt: float) -> void:
 	if changes != shown:
 		refresh()
 	_cull()
+
+
+# script_interpreter's actor_set_animation calls for a talker, as frames to
+# draw one a frame of the game while the world holds still -- [anim, clock]
+# each -- and the +0xc to put back after the last (-1 none).
+# @port engine -- frames the game draws inside script_interpreter, played here
+func play_talk(a: Dictionary, frames: Array, restore := -1) -> void:
+	talk_actor = a
+	talk_frames = frames.duplicate()
+	talk_restore = restore
+
+
+# @port helper -- whether a talker's frames are still to be drawn
+func talk_playing() -> bool:
+	return not talk_frames.is_empty()
+
+
+# One of them: the creature posed at it; after the last, its +0xc put back.
+# @port engine -- a talker's frame at the game's 15 a second
+func _talk_tick() -> void:
+	var f: Array = talk_frames.pop_front()
+	var a: Dictionary = talk_actor
+	a["anim"] = int(f[0])
+	a["clock"] = int(f[1])
+	var k := actors.find(a)
+	if k >= 0 and nodes.has(k):
+		_animate(k)
+	if talk_frames.is_empty() and talk_restore >= 0:
+		a["anim"] = talk_restore
 
 
 # use_item's scene for the statue in slot `obj` (KFUseItem.STATUES), which
