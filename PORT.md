@@ -43,16 +43,16 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1704 functions in 79 files: **820 reproduce
+1705 functions in 79 files: **821 reproduce
 code of the game** and 884 are the port's own
-(221 check, 49 data, 212 engine, 402 helper). 917 markers, 1773 addresses cited in
+(221 check, 49 data, 212 engine, 402 helper). 918 markers, 1774 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
 | open | 293 | 11 | 3 | 20002 | 1692 (8%) |
-| game | 859 | 461 | 378 | 97622 | 68060 (69%) |
+| game | 859 | 462 | 378 | 97622 | 68125 (69%) |
 | end | 167 | 5 | 0 | 9966 | 373 (3%) |
 
 Those percentages are of *all* the code in the image, which includes
@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **75.0%** | 481 | 100.0% | 61.8% | 17266 |
-| game | 77815 | 66835 | **90.1%** | 10980 | 74.2% | 77.4% | 19807 |
+| game | 77815 | 66835 | **90.2%** | 10980 | 74.2% | 77.5% | 19807 |
 | end | 680 | 572 | **65.2%** | 108 | 100.0% | 54.9% | 9286 |
-| **all** | 81346 | 69714 | **89.4%** | 11632 | 75.7% | 76.7% | 46359 |
+| **all** | 81346 | 69714 | **89.5%** | 11632 | 75.7% | 76.7% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%), 2026-12-22 75.5% (logic 88.1%), 2026-12-22 75.7% (logic 88.3%), 2026-12-22 75.7% (logic 88.3%), 2026-12-23 75.8% (logic 88.4%), 2026-12-23 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.6% (logic 89.3%), 2026-12-24 76.7% (logic 89.4%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%), 2026-12-22 75.5% (logic 88.1%), 2026-12-22 75.7% (logic 88.3%), 2026-12-22 75.7% (logic 88.3%), 2026-12-23 75.8% (logic 88.4%), 2026-12-23 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.6% (logic 89.3%), 2026-12-24 76.7% (logic 89.4%), 2026-12-24 76.7% (logic 89.5%).
 
 ## The engine, routine by routine
 
@@ -1577,42 +1577,43 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_open_guide`](godot/menu.gd#L2821) | — port's own, *helper*: the lists' calls of sub_80024f88 (menu_use_item 0x8001abf8, menu_use_magic 0x8001c604, ui_equip_page 0x8001cf14, the MAGIC and BUTTON lists 0x8001d2e8 and 0x8001d68c, the storage 0x8001e050 and 0x8001e320, the shops 0x80021478 and 0x800218ac) | |
 | [`_shop_stock`](godot/menu.gd#L2870) | — port's own, *helper*: shop n's stock: shop 0's the live one, the others' as the disc has them | |
 | [`_set_music_pause`](godot/menu.gd#L2882) | — port's own, *helper*: menu_load's and menu_save's music pause over the port's state | |
-| [`_close`](godot/menu.gd#L2892) | — port's own, *helper*: the menu closed, the world going again | |
-| [`_step`](godot/menu.gd#L2907) | `game:0x8001d784` menu_records | transcribed |
+| [`_music_back`](godot/menu.gd#L2898) | `game:0x80027310` sub_80027310 | transcribed |
+| [`_close`](godot/menu.gd#L2912) | — port's own, *helper*: the menu closed, the world going again, the music as sub_80027310 leaves it | |
+| [`_step`](godot/menu.gd#L2928) | `game:0x8001d784` menu_records | transcribed |
 |  | `game:0x8001d8a4` menu_ratings | transcribed |
 |  | `game:0x8001dd94` item_menu | transcribed |
 |  | `game:0x8001e484` menu_system | transcribed |
-| [`_equip_end`](godot/menu.gd#L3405) | `game:0x8001d36c` sub_8001d0c4+0x2a8 | verified |
-| [`_open_map`](godot/menu.gd#L3419) | `game:0x8001babc` sub_8001babc | transcribed |
-| [`_open_paper`](godot/menu.gd#L3430) | `game:0x8001b5c4` sub_8001b5c4 | transcribed |
-| [`_key_chooses`](godot/menu.gd#L3443) | `game:0x8001acb4` menu_use_item+0x230 | transcribed |
-| [`_open_key`](godot/menu.gd#L3457) | `game:0x8001c030` sub_8001c030 | transcribed |
-| [`_use`](godot/menu.gd#L3471) | `game:0x8001adc0` menu_use_item+0x33c | transcribed |
-| [`_kept`](godot/menu.gd#L3480) | — port's own, *helper*: menu_use_item's level-2 test: the player's cell, rounded towards 0 as the sra after addiu 0x7ff does | |
-| [`_set_button`](godot/menu.gd#L3492) | `game:0x8002bb5c` set_button_item | transcribed |
-| [`_spell_table`](godot/menu.gd#L3500) | — port's own, *helper*: spell_table's 96 records as the lists read them: +0 the unlocked flag off the character | |
-| [`_equip_state`](godot/menu.gd#L3515) | — port's own, *helper*: the slots equip_names reads, out of the player | |
-| [`_equip`](godot/menu.gd#L3523) | `game:0x8001cfa0` ui_equip_page+0x3e8 | transcribed |
-| [`_status`](godot/menu.gd#L3531) | — port's own, *helper*: what ui_status_page reads, out of the player: the paralysis, the curse, the slowing and the dark are not in the port | |
-| [`_draw_page`](godot/menu.gd#L3541) | — port's own, *engine*: a quad drawn from an ITEM.T page the guide loaded (guide/<entry>.png), coloured as the GPU colours a texel | |
-| [`_model_draw`](godot/menu.gd#L3566) | — port's own, *engine*: sub_8004290c's packets filed with the screen's | |
-| [`_draw_poly`](godot/menu.gd#L3576) | — port's own, *engine*: the GPU's textured gouraud triangles, on Godot's canvas | |
-| [`_build`](godot/menu.gd#L3605) | — port's own, *engine*: the screen up now, as primitives | |
-| [`ui_draw_map`](godot/menu.gd#L3740) | `game:0x8001bd48` ui_draw_map | verified |
-| [`map_box`](godot/menu.gd#L3762) | `game:0x80026e4c` sub_80026e4c | verified |
-| [`_sra0`](godot/menu.gd#L3768) | — port's own, *helper*: an arithmetic shift right that rounds towards 0, as an addiu before the sra does for a negative | |
-| [`_h16`](godot/menu.gd#L3773) | — port's own, *helper*: a halfword's sign, as sll 16 and sra 16 leave it | |
-| [`map_view`](godot/menu.gd#L3786) | `game:0x8001bb7c` sub_8001babc+0xc0 | verified |
-| [`view_press`](godot/menu.gd#L3812) | `game:0x8001bd00` sub_8001babc+0x244 | verified |
+| [`_equip_end`](godot/menu.gd#L3427) | `game:0x8001d36c` sub_8001d0c4+0x2a8 | verified |
+| [`_open_map`](godot/menu.gd#L3441) | `game:0x8001babc` sub_8001babc | transcribed |
+| [`_open_paper`](godot/menu.gd#L3452) | `game:0x8001b5c4` sub_8001b5c4 | transcribed |
+| [`_key_chooses`](godot/menu.gd#L3465) | `game:0x8001acb4` menu_use_item+0x230 | transcribed |
+| [`_open_key`](godot/menu.gd#L3479) | `game:0x8001c030` sub_8001c030 | transcribed |
+| [`_use`](godot/menu.gd#L3493) | `game:0x8001adc0` menu_use_item+0x33c | transcribed |
+| [`_kept`](godot/menu.gd#L3502) | — port's own, *helper*: menu_use_item's level-2 test: the player's cell, rounded towards 0 as the sra after addiu 0x7ff does | |
+| [`_set_button`](godot/menu.gd#L3514) | `game:0x8002bb5c` set_button_item | transcribed |
+| [`_spell_table`](godot/menu.gd#L3522) | — port's own, *helper*: spell_table's 96 records as the lists read them: +0 the unlocked flag off the character | |
+| [`_equip_state`](godot/menu.gd#L3537) | — port's own, *helper*: the slots equip_names reads, out of the player | |
+| [`_equip`](godot/menu.gd#L3545) | `game:0x8001cfa0` ui_equip_page+0x3e8 | transcribed |
+| [`_status`](godot/menu.gd#L3553) | — port's own, *helper*: what ui_status_page reads, out of the player: the paralysis, the curse, the slowing and the dark are not in the port | |
+| [`_draw_page`](godot/menu.gd#L3563) | — port's own, *engine*: a quad drawn from an ITEM.T page the guide loaded (guide/<entry>.png), coloured as the GPU colours a texel | |
+| [`_model_draw`](godot/menu.gd#L3588) | — port's own, *engine*: sub_8004290c's packets filed with the screen's | |
+| [`_draw_poly`](godot/menu.gd#L3598) | — port's own, *engine*: the GPU's textured gouraud triangles, on Godot's canvas | |
+| [`_build`](godot/menu.gd#L3627) | — port's own, *engine*: the screen up now, as primitives | |
+| [`ui_draw_map`](godot/menu.gd#L3762) | `game:0x8001bd48` ui_draw_map | verified |
+| [`map_box`](godot/menu.gd#L3784) | `game:0x80026e4c` sub_80026e4c | verified |
+| [`_sra0`](godot/menu.gd#L3790) | — port's own, *helper*: an arithmetic shift right that rounds towards 0, as an addiu before the sra does for a negative | |
+| [`_h16`](godot/menu.gd#L3795) | — port's own, *helper*: a halfword's sign, as sll 16 and sra 16 leave it | |
+| [`map_view`](godot/menu.gd#L3808) | `game:0x8001bb7c` sub_8001babc+0xc0 | verified |
+| [`view_press`](godot/menu.gd#L3834) | `game:0x8001bd00` sub_8001babc+0x244 | verified |
 |  | `game:0x8001b840` sub_8001b5c4+0x27c | verified |
-| [`paper_entry`](godot/menu.gd#L3819) | `game:0x8001b5d0` sub_8001b5c4+0xc | verified |
-| [`paper_page`](godot/menu.gd#L3830) | `game:0x8001b88c` sub_8001b88c | verified |
-| [`_hi`](godot/menu.gd#L3848) | — port's own, *helper*: the high word of a signed product, as mult and mfhi leave it | |
-| [`paper_view`](godot/menu.gd#L3859) | `game:0x8001b6a0` sub_8001b5c4+0xdc | verified |
-| [`key_first`](godot/menu.gd#L3884) | — port's own, *helper*: sub_8001c030's first place | |
-| [`key_view`](godot/menu.gd#L3896) | `game:0x8001c180` sub_8001c030+0x150 | verified |
-| [`key_press`](godot/menu.gd#L3924) | `game:0x8001c320` sub_8001c030+0x2f0 | verified |
-| [`_draw`](godot/menu.gd#L3967) | — port's own, *engine*: the GPU's drawing of SPRT and POLY_FT4, on a 320 x 240 screen centred in the window | |
+| [`paper_entry`](godot/menu.gd#L3841) | `game:0x8001b5d0` sub_8001b5c4+0xc | verified |
+| [`paper_page`](godot/menu.gd#L3852) | `game:0x8001b88c` sub_8001b88c | verified |
+| [`_hi`](godot/menu.gd#L3870) | — port's own, *helper*: the high word of a signed product, as mult and mfhi leave it | |
+| [`paper_view`](godot/menu.gd#L3881) | `game:0x8001b6a0` sub_8001b5c4+0xdc | verified |
+| [`key_first`](godot/menu.gd#L3906) | — port's own, *helper*: sub_8001c030's first place | |
+| [`key_view`](godot/menu.gd#L3918) | `game:0x8001c180` sub_8001c030+0x150 | verified |
+| [`key_press`](godot/menu.gd#L3946) | `game:0x8001c320` sub_8001c030+0x2f0 | verified |
+| [`_draw`](godot/menu.gd#L3989) | — port's own, *engine*: the GPU's drawing of SPRT and POLY_FT4, on a 320 x 240 screen centred in the window | |
 
 ### [`godot/menumodel.gd`](godot/menumodel.gd)
 
@@ -2534,8 +2535,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8001a978` pause_menu+0x204 | [`godot/player.gd:2188`](godot/player.gd#L2188) | `func cast_from_menu` | transcribed |
 | `game:0x8001a9dc` sub_8001a9dc | [`godot/menu.gd:2258`](godot/menu.gd#L2258) | `func cell_readout` | verified |
 | `game:0x8001aa84` menu_use_item | [`godot/menu.gd:1263`](godot/menu.gd#L1263) | `func use_item_screen` | transcribed |
-| `game:0x8001acb4` menu_use_item+0x230 | [`godot/menu.gd:3442`](godot/menu.gd#L3442) | `func _key_chooses` | transcribed |
-| `game:0x8001adc0` menu_use_item+0x33c | [`godot/menu.gd:3470`](godot/menu.gd#L3470) | `func _use` | transcribed |
+| `game:0x8001acb4` menu_use_item+0x230 | [`godot/menu.gd:3464`](godot/menu.gd#L3464) | `func _key_chooses` | transcribed |
+| `game:0x8001adc0` menu_use_item+0x33c | [`godot/menu.gd:3492`](godot/menu.gd#L3492) | `func _use` | transcribed |
 | `game:0x8001aea4` item_list | [`godot/menu.gd:548`](godot/menu.gd#L548) | `func item_list` | transcribed |
 | `game:0x8001af88` item_list_unheld | [`godot/menu.gd:744`](godot/menu.gd#L744) | `func store_rows` | verified |
 | `game:0x8001b150` sage_rows | [`godot/menu.gd:2575`](godot/menu.gd#L2575) | `func sage_list` | verified |
@@ -2543,19 +2544,19 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8001b4f8` sub_8001b4f8 | [`godot/player.gd:2155`](godot/player.gd#L2155) | `func _cure_conditions` | verified |
 | `game:0x8001b564` sub_8001b564 | [`godot/player.gd:2177`](godot/player.gd#L2177) | `func _dark_hold` | verified |
 | `game:0x8001b594` sub_8001b594 | [`godot/player.gd:2168`](godot/player.gd#L2168) | `func _curse_hold` | verified |
-| `game:0x8001b5c4` sub_8001b5c4 | [`godot/menu.gd:3429`](godot/menu.gd#L3429) | `func _open_paper` | transcribed |
-| `game:0x8001b5d0` sub_8001b5c4+0xc | [`godot/menu.gd:3818`](godot/menu.gd#L3818) | `func paper_entry` | verified |
-| `game:0x8001b6a0` sub_8001b5c4+0xdc | [`godot/menu.gd:3858`](godot/menu.gd#L3858) | `func paper_view` | verified |
-| `game:0x8001b840` sub_8001b5c4+0x27c | [`godot/menu.gd:3811`](godot/menu.gd#L3811) | `func view_press` | verified |
-| `game:0x8001b88c` sub_8001b88c | [`godot/menu.gd:3829`](godot/menu.gd#L3829) | `func paper_page` | verified |
-| `game:0x8001babc` sub_8001babc | [`godot/menu.gd:3418`](godot/menu.gd#L3418) | `func _open_map` | transcribed |
-| `game:0x8001bb7c` sub_8001babc+0xc0 | [`godot/menu.gd:3785`](godot/menu.gd#L3785) | `func map_view` | verified |
-| `game:0x8001bd00` sub_8001babc+0x244 | [`godot/menu.gd:3810`](godot/menu.gd#L3810) | `func view_press` | verified |
-| `game:0x8001bd48` ui_draw_map | [`godot/menu.gd:3739`](godot/menu.gd#L3739) | `func ui_draw_map` | verified |
+| `game:0x8001b5c4` sub_8001b5c4 | [`godot/menu.gd:3451`](godot/menu.gd#L3451) | `func _open_paper` | transcribed |
+| `game:0x8001b5d0` sub_8001b5c4+0xc | [`godot/menu.gd:3840`](godot/menu.gd#L3840) | `func paper_entry` | verified |
+| `game:0x8001b6a0` sub_8001b5c4+0xdc | [`godot/menu.gd:3880`](godot/menu.gd#L3880) | `func paper_view` | verified |
+| `game:0x8001b840` sub_8001b5c4+0x27c | [`godot/menu.gd:3833`](godot/menu.gd#L3833) | `func view_press` | verified |
+| `game:0x8001b88c` sub_8001b88c | [`godot/menu.gd:3851`](godot/menu.gd#L3851) | `func paper_page` | verified |
+| `game:0x8001babc` sub_8001babc | [`godot/menu.gd:3440`](godot/menu.gd#L3440) | `func _open_map` | transcribed |
+| `game:0x8001bb7c` sub_8001babc+0xc0 | [`godot/menu.gd:3807`](godot/menu.gd#L3807) | `func map_view` | verified |
+| `game:0x8001bd00` sub_8001babc+0x244 | [`godot/menu.gd:3832`](godot/menu.gd#L3832) | `func view_press` | verified |
+| `game:0x8001bd48` ui_draw_map | [`godot/menu.gd:3761`](godot/menu.gd#L3761) | `func ui_draw_map` | verified |
 | `game:0x8001bea8` map_mark_seen | [`godot/map.gd:98`](godot/map.gd#L98) | `func mark_seen` | verified |
-| `game:0x8001c030` sub_8001c030 | [`godot/menu.gd:3456`](godot/menu.gd#L3456) | `func _open_key` | transcribed |
-| `game:0x8001c180` sub_8001c030+0x150 | [`godot/menu.gd:3895`](godot/menu.gd#L3895) | `func key_view` | verified |
-| `game:0x8001c320` sub_8001c030+0x2f0 | [`godot/menu.gd:3923`](godot/menu.gd#L3923) | `func key_press` | verified |
+| `game:0x8001c030` sub_8001c030 | [`godot/menu.gd:3478`](godot/menu.gd#L3478) | `func _open_key` | transcribed |
+| `game:0x8001c180` sub_8001c030+0x150 | [`godot/menu.gd:3917`](godot/menu.gd#L3917) | `func key_view` | verified |
+| `game:0x8001c320` sub_8001c030+0x2f0 | [`godot/menu.gd:3945`](godot/menu.gd#L3945) | `func key_press` | verified |
 | `game:0x8001c48c` menu_use_magic | [`godot/menu.gd:728`](godot/menu.gd#L728) | `func use_magic_list` | verified |
 | `game:0x8001c540` menu_use_magic+0xb4 | [`godot/menu.gd:906`](godot/menu.gd#L906) | `func equip_screen_press` | verified |
 | `game:0x8001c6c0` sub_8001c6c0 | [`godot/menu.gd:711`](godot/menu.gd#L711) | `func spell_rows` | verified |
@@ -2563,25 +2564,25 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8001c9c0` equip_names | [`godot/menu.gd:643`](godot/menu.gd#L643) | `func equip_names` | transcribed |
 | `game:0x8001cbb8` ui_equip_page | [`godot/menu.gd:679`](godot/menu.gd#L679) | `func equip_list` | verified |
 | `game:0x8001ce64` ui_equip_page+0x2ac | [`godot/menu.gd:903`](godot/menu.gd#L903) | `func equip_screen_press` | verified |
-| `game:0x8001cfa0` ui_equip_page+0x3e8 | [`godot/menu.gd:3522`](godot/menu.gd#L3522) | `func _equip` | transcribed |
+| `game:0x8001cfa0` ui_equip_page+0x3e8 | [`godot/menu.gd:3544`](godot/menu.gd#L3544) | `func _equip` | transcribed |
 | `game:0x8001d0c4` sub_8001d0c4 | [`godot/menu.gd:1194`](godot/menu.gd#L1194) | `func magic_list` | verified |
 | `game:0x8001d21c` sub_8001d0c4+0x158 | [`godot/menu.gd:904`](godot/menu.gd#L904) | `func equip_screen_press` | verified |
-| `game:0x8001d36c` sub_8001d0c4+0x2a8 | [`godot/menu.gd:3404`](godot/menu.gd#L3404) | `func _equip_end` | verified |
+| `game:0x8001d36c` sub_8001d0c4+0x2a8 | [`godot/menu.gd:3426`](godot/menu.gd#L3426) | `func _equip_end` | verified |
 | `game:0x8001d3a0` sub_8001d3a0 | [`godot/menu.gd:1220`](godot/menu.gd#L1220) | `func button_list` | verified |
 | `game:0x8001d5b8` sub_8001d3a0+0x218 | [`godot/menu.gd:905`](godot/menu.gd#L905) | `func equip_screen_press` | verified |
-| `game:0x8001d784` menu_records | [`godot/menu.gd:2903`](godot/menu.gd#L2903) | `func _step` | transcribed |
-| `game:0x8001d8a4` menu_ratings | [`godot/menu.gd:2904`](godot/menu.gd#L2904) | `func _step` | transcribed |
+| `game:0x8001d784` menu_records | [`godot/menu.gd:2924`](godot/menu.gd#L2924) | `func _step` | transcribed |
+| `game:0x8001d8a4` menu_ratings | [`godot/menu.gd:2925`](godot/menu.gd#L2925) | `func _step` | transcribed |
 | `game:0x8001d944` text_pager | [`godot/menu.gd:2459`](godot/menu.gd#L2459) | `func records_open` | verified |
 | `game:0x8001da4c` text_pager+0x108 | [`godot/menu.gd:2500`](godot/menu.gd#L2500) | `func records_press` | verified |
 | `game:0x8001dbc4` text_fetch_page | [`godot/menu.gd:2473`](godot/menu.gd#L2473) | `func _records_fetch` | verified |
 | `game:0x8001dc38` text_fetch_page+0x74 | [`godot/seq.gd:266`](godot/seq.gd#L266) | `func heard_lines` | verified |
 | `game:0x8001dcd0` text_draw_page | [`godot/menu.gd:2484`](godot/menu.gd#L2484) | `func _records_draw` | verified |
-| `game:0x8001dd94` item_menu | [`godot/menu.gd:2905`](godot/menu.gd#L2905) | `func _step` | transcribed |
+| `game:0x8001dd94` item_menu | [`godot/menu.gd:2926`](godot/menu.gd#L2926) | `func _step` | transcribed |
 | `game:0x8001dee4` menu_store | [`godot/menu.gd:772`](godot/menu.gd#L772) | `func storage_list` | transcribed |
 | `game:0x8001dfcc` menu_store+0xe8 | [`godot/menu.gd:798`](godot/menu.gd#L798) | `func storage_press` | transcribed |
 | `game:0x8001e1b4` menu_take_out | [`godot/menu.gd:773`](godot/menu.gd#L773) | `func storage_list` | transcribed |
 | `game:0x8001e29c` menu_take_out+0xe8 | [`godot/menu.gd:799`](godot/menu.gd#L799) | `func storage_press` | transcribed |
-| `game:0x8001e484` menu_system | [`godot/menu.gd:2906`](godot/menu.gd#L2906) | `func _step` | transcribed |
+| `game:0x8001e484` menu_system | [`godot/menu.gd:2927`](godot/menu.gd#L2927) | `func _step` | transcribed |
 | `game:0x8001e620` menu_system+0x19c | [`godot/menu.gd:2756`](godot/menu.gd#L2756) | `func _quit` | transcribed |
 | `game:0x8001e710` menu_load | [`godot/menu.gd:2643`](godot/menu.gd#L2643) | `func _load` | transcribed |
 | `game:0x8001ea34` load_rows | [`godot/menu.gd:1385`](godot/menu.gd#L1385) | `func load_list` | transcribed |
@@ -2660,8 +2661,9 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80026570` ui_small_text | [`godot/menu.gd:404`](godot/menu.gd#L404) | `func small_text` | verified |
 | `game:0x800269c0` ui_button | [`godot/menu.gd:393`](godot/menu.gd#L393) | `func button` | verified |
 | `game:0x80026acc` ui_frame | [`godot/menu.gd:331`](godot/menu.gd#L331) | `func frame` | verified |
-| `game:0x80026e4c` sub_80026e4c | [`godot/menu.gd:3761`](godot/menu.gd#L3761) | `func map_box` | verified |
+| `game:0x80026e4c` sub_80026e4c | [`godot/menu.gd:3783`](godot/menu.gd#L3783) | `func map_box` | verified |
 | `game:0x80027090` frame_begin+0xac | [`godot/menu.gd:2066`](godot/menu.gd#L2066) | `func pulse_step` | transcribed |
+| `game:0x80027310` sub_80027310 | [`godot/menu.gd:2897`](godot/menu.gd#L2897) | `func _music_back` | transcribed |
 | `game:0x80027494` ui_prim_quad | [`godot/menu.gd:220`](godot/menu.gd#L220) | `func quad` | verified |
 | `game:0x80027610` ui_set_tpage | [`godot/menu.gd:207`](godot/menu.gd#L207) | `func set_tpage` | transcribed |
 | `game:0x80027688` ui_menu_label | [`godot/menu.gd:564`](godot/menu.gd#L564) | `func use_item_list` | verified |
@@ -2721,7 +2723,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8002b8d8` sub_8002b8d8 | [`godot/effects.gd:4112`](godot/effects.gd#L4112) | `func strike_scale` | verified |
 | `game:0x8002b928` set_spell_a | [`godot/player.gd:762`](godot/player.gd#L762) | `func set_spell_a` | verified |
 | `game:0x8002ba38` set_spell_b | [`godot/player.gd:770`](godot/player.gd#L770) | `func set_spell_b` | verified |
-| `game:0x8002bb5c` set_button_item | [`godot/menu.gd:3491`](godot/menu.gd#L3491) | `func _set_button` | transcribed |
+| `game:0x8002bb5c` set_button_item | [`godot/menu.gd:3513`](godot/menu.gd#L3513) | `func _set_button` | transcribed |
 | `game:0x8002bb84` equip_armour | [`godot/player.gd:970`](godot/player.gd#L970) | `func equip_armour` | verified |
 | `game:0x8002bdc0` equip_weapon | [`godot/player.gd:897`](godot/player.gd#L897) | `func equip_weapon` | verified |
 | `game:0x8002bf00` equip_weapon+0x140 | [`godot/audio.gd:268`](godot/audio.gd#L268) | `func weapon_bank` | verified |
@@ -3380,7 +3382,6 @@ load-bearing whatever its size.
 | 9 | 575 | `0x80018358` | level_load |
 | 9 | 405 | `0x800422b8` | render_frame |
 | 8 | 94 | `0x80027198` | sub_80027198 |
-| 8 | 65 | `0x80027310` | sub_80027310 |
 | 8 | 63 | `0x80027c8c` | sub_80027c8c |
 | 8 | 54 | `0x80027bb4` | sub_80027bb4 |
 | 8 | 32 | `0x80043b38` | sub_80043b38 |
@@ -3401,4 +3402,5 @@ load-bearing whatever its size.
 | 5 | 13 | `0x8007c078` | sub_8007c078 |
 | 5 | 12 | `0x800275e0` | sub_800275e0 |
 | 4 | 117 | `0x800281c4` | sub_800281c4 |
+| 4 | 74 | `0x80079c0c` | sub_80079c0c |
 

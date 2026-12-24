@@ -1442,8 +1442,9 @@ each one is also in its function's marker, as `partial` and what differs:
   `music_start` (`sub_80015240`), `music_stop` (`sub_800152f8`), byte 4 as
   the crossing asked it, faded out first as `level_load` does (2026-12-24).
   The PAUSE screen's pause and replay are in (`cue_sound`, `sub_80067acc`
-  and `snd_tick`'s arms 2 and 8, 23 of 23). Left: the menus' stop and start
-  (`sub_80027310`), SsSetMVol; and a player's ear (PLAYTEST A.110). Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
+  and `snd_tick`'s arms 2 and 8, 23 of 23), and the menus' stop and start
+  as they go (`sub_80027310`). Left: SsSetMVol, the chip's main volume;
+  and a player's ear (PLAYTEST A.110). Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
   no sequence on the disc reaches; they are left out (`control_arm`'s and
   `get_seq_data`'s markers).
 * **What the level before leaves in VRAM -- settled, 2026-12-24.** A

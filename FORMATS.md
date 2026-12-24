@@ -8258,8 +8258,12 @@ voices go) and `sub_80067acc` (SsSeqReplay -> SsSepReplay, `0x80067a28`:
 unless +0x90 has 0x204 or 0x100, 2 off and 8 and 1 on -- the sequence goes
 on from where it stood, `0x800727a0` setting +0x2b on the next tick);
 `tick_seq_check` runs a pause and a replay in each of the 23 (23 of 23),
-and `menu.gd` carries them out. Not yet: the menus' stop and start
-(`sub_80027310`) and SsSetMVol, the chip's main volume.
+and `menu.gd` carries them out. And as a menu goes, `sub_80027310` --
+which every menu ends with, the pause menu with 1 for its answers -3 and
+-2 -- stops the music for 1 (`sub_800152f8`), and else holds the music byte
+against the one kept as the menu came up (gp+0x170): turned on in the
+menu, it starts (`sub_80015240`); turned off, it stops (`menu.gd
+_music_back`). Not yet: SsSetMVol, the chip's main volume.
 
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its

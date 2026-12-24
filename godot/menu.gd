@@ -2156,7 +2156,7 @@ func pause() -> void:
 # block the answer goes with: the loaded save's for -3, the one in hand else.
 # @port engine -- menu_answered's calls on the port's nodes
 func _answer(a: int, loaded := {}) -> void:
-	_close()
+	_close(1 if a == -3 or a == -2 else 0)    # pause_menu's sub_80027310 (0x8001a954)
 	var b = loaded["block"] if loaded.has("block") else KFGame.block   # PackedByteArray or Array
 	var bb := []
 	for i in 5:
@@ -2888,9 +2888,30 @@ func _set_music_pause(paused: bool, on := -1) -> void:
 	_pause_music(not paused, music_asked)
 
 
-# @port helper -- the menu closed, the world going again
-func _close() -> void:
+# The music as a menu goes, sub_80027310's part of it (the resource buffers'
+# pointers and both draw areas' isbg and dfe, which it puts back too, are
+# Godot's): `a0` 1 stops it (sub_800152f8) -- pause_menu's for its answers
+# -3 and -2; else the music byte now against the one kept as the menu came
+# up (gp+0x170, KFGame.music_kept): turned on, started (sub_80015240);
+# turned off, stopped; else left as it plays.
+# @orig game:0x80027310 sub_80027310  status:transcribed -- the music; the buffers' pointers and the draw areas' isbg and dfe are Godot's
+func _music_back(a0 := 0) -> void:
+	var au := KFAudio.get_audio()
+	if a0 == 1:
+		au.music_stop()
+		return
+	var on := int(KFGame.sound[1]) & 0xFF
+	var kept := int(KFGame.music_kept) & 0xFF
+	if on != 0 and kept == 0:
+		au.music_start()
+	elif on == 0 and kept != 0:
+		au.music_stop()
+
+
+# @port helper -- the menu closed, the world going again, the music as sub_80027310 leaves it
+func _close(music_a0 := 0) -> void:
 	_set_music_pause(false)
+	_music_back(music_a0)
 	KFMenuModel.close(KFMenuModel.m)
 	state = ""
 	visible = false
@@ -2925,6 +2946,7 @@ func _step(press: int) -> void:
 			if pause_press(press, int(KFPad.binding[KFPad.PAUSE])):
 				hear(0xC)
 				_pause_music(true)
+				_music_back(0)
 				KFPad.wait_release()
 				state = ""
 				visible = false
