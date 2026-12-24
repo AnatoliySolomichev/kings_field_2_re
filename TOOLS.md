@@ -2098,7 +2098,12 @@ strewn; the 28 tables and type rows go into `routinecheck.json` once
 rectangle turned by `+0x24` fails 19. And `object_in_view`
 (`in_view_cases`), a place, two extents and the eye's cell strewn, the
 bounds and a cell either side among them: 600 of 600 against `view.gd
-object_in_view`; a strict bound fails 142.
+object_in_view`; a strict bound fails 142. And two the port had inside
+others: `sub_80056840` (`half_back_cases`), the fire ball's step back by
+half its velocity, over strewn places and velocities, 300 of 300 against
+`effects.gd _half_back` (rounded down rather than toward zero, the
+effects' runs fail 62 first); and `sprite_digit` for every byte, 256 of
+256 against `messages.gd sprite_digit` (not kept to a byte fails 224).
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

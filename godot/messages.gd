@@ -73,6 +73,13 @@ static func announce(code: int, value := 0) -> void:
 	KFInfo.note("banner: %d%s" % [code, (" (%d)" % value) if code == GOLD else ""])
 
 
+# sprite_digit (0x80041f8c): a digit's glyph on the message page's strip,
+# u = digit << 3 as the sprite's byte +2 -- the digit taken as a byte.
+# @orig game:0x80041f8c sprite_digit  status:verified 256/256 -- tools/routines.py, the game's own for every byte; the self-test this to it
+static func sprite_digit(d: int) -> int:
+	return ((d & 0xFF) << 3) & 0xFF
+
+
 # @orig game:0x80041f9c message_tick  status:transcribed
 static func tick() -> void:
 	match state:
@@ -88,7 +95,7 @@ static func tick() -> void:
 				uv[1] = Vector2i(0x80, 0x62)
 				var d: Array = KFMenu.number_digits(int(amounts[take]), 4, 0, 0)
 				for k in 4:                # sprite 2 the ones, 5 the thousands
-					uv[2 + k] = Vector2i(int(d[3 - k]) << 3, DIGIT_ROW)
+					uv[2 + k] = Vector2i(sprite_digit(int(d[3 - k])), DIGIT_ROW)
 			else:
 				on = PackedInt32Array([3, 0, 0, 0, 0, 0])
 				uv[0] = Vector2i((code / PER_COLUMN) << 7, (code % PER_COLUMN) * LINE)

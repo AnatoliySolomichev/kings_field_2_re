@@ -391,7 +391,42 @@ def cases(n=300, snap=SNAP):
     out["step_distances"] = step_cases(cpu, rg)
     out["object_collide"] = object_cases(rg)
     out["object_in_view"] = in_view_cases(cpu, rg)
+    out["half_back"] = half_back_cases(cpu, rg)
+    out["sprite_digit"] = [[d, digit(cpu, d)] for d in range(256)]
     return out
+
+
+HALF_BACK, CURRENT_EFFECT, SPRITE_DIGIT = 0x80056840, 0x801BA6F0, 0x80041F8C
+
+
+def half_back_cases(cpu, rg, n=300):
+    """sub_80056840, the fire ball's step back, the game's own: an effect
+    record laid at scratch and named at 0x801ba6f0, its place (+0x18, +0x1c,
+    +0x20) and velocity (+0x38, +0x3a, +0x3c, halfwords: odd, even, either
+    sign, the limits) strewn. Each row: the place, the velocity as
+    halfwords, the place after, and 1."""
+    rec = SCRATCH + 0x800
+    rows = []
+    for _ in range(n):
+        place = [rg.choice((0, rg.randrange(-0x40000, 0x40000), rg.randrange(-(1 << 31), 1 << 31)))
+                 for _i in range(3)]
+        vel = [rg.choice((0, 1, -1, 3, -3, 0x7FFF, 0x8000, rg.randrange(0x10000))) & 0xFFFF
+               for _i in range(3)]
+        for i in range(3):
+            cpu.wr(rec + 0x18 + 4 * i, 4, place[i] & 0xFFFFFFFF)
+            cpu.wr(rec + 0x38 + 2 * i, 2, vel[i])
+        cpu.wr(CURRENT_EFFECT, 4, rec)
+        call(cpu, HALF_BACK)
+        rows.append(place + vel + [s32(cpu.rd(rec + 0x18 + 4 * i, 4)) for i in range(3)] + [1])
+    return rows
+
+
+def digit(cpu, d):
+    """sprite_digit (sprite, d), the game's own: the byte it leaves at the
+    sprite's +2."""
+    cpu.wr(SCRATCH + 0x900, 4, 0)
+    call(cpu, SPRITE_DIGIT, SCRATCH + 0x900, d)
+    return cpu.rd(SCRATCH + 0x902, 1)
 
 
 OBJECT_IN_VIEW, EYE_X, EYE_Z = 0x800407CC, 0x801AEC64, 0x801AEC68

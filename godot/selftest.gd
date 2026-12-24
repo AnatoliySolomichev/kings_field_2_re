@@ -3482,6 +3482,8 @@ func _music() -> bool:
 var target_pl = null
 # an actors.gd for actor_spot's cases, likewise
 var spot_an = null
+# an effects.gd for sub_80056840's cases
+var half_fx = null
 # the level object_collide's cases last read, its table and type rows
 var obj_level := -1
 var obj_table := PackedByteArray()
@@ -3656,6 +3658,23 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "sound_end playing %d seq %d: godot %s %s %s, the game %s" % [c[0], c[1], str(spy.spy_log), str(ok_close), str(ok_slots), str(music_said)]
 					au0.free()
+				"sprite_digit":
+					got = KFMessages.sprite_digit(c[0])
+				"half_back":
+					# the record into an effects.gd's slot 0, then _half_back over it
+					if half_fx == null:
+						half_fx = load("res://effects.gd").new()
+						half_fx.m = PackedByteArray()
+						half_fx.m.resize(0x4C * 128)
+					for i in 3:
+						half_fx.m.encode_s32(0x18 + 4 * i, c[i])
+						half_fx.m.encode_u16(0x38 + 2 * i, c[3 + i])
+					half_fx._half_back(0)
+					got = 1 if [half_fx.m.decode_s32(0x18), half_fx.m.decode_s32(0x1C), half_fx.m.decode_s32(0x20)] == [c[6], c[7], c[8]] else 0
+					if got == 0 and first == "":
+						first = "sub_80056840 place %s velocity %s: godot %s, the game %s" % [str(c.slice(0, 3)),
+							str(c.slice(3, 6)), str([half_fx.m.decode_s32(0x18), half_fx.m.decode_s32(0x1C),
+							half_fx.m.decode_s32(0x20)]), str(c.slice(6, 9))]
 				"object_in_view":
 					got = 1 if KFView.object_in_view(c[0], c[1], c[2], c[3], c[4], c[5]) else 0
 				"object_collide":
@@ -3830,6 +3849,9 @@ func _routines() -> bool:
 	if spot_an != null:
 		spot_an.free()
 		spot_an = null
+	if half_fx != null:
+		half_fx.free()
+		half_fx = null
 	return bad == 0
 
 

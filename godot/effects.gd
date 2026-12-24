@@ -1253,9 +1253,7 @@ func _tick_fire(s: int) -> void:
 		_splash(s + 0x18, 3, 0x190, 0x2000, 0x2000, 0x400)
 		var dx := (s32(s + 0x18) - int(world.field("px"))) & 0xFFFFFFFF
 		if coll.isqrt(dx ^ 2) < 0x400:
-			for i in 3:
-				var h := s16(s + 0x38 + 2 * i)
-				w32(s + 0x18 + 4 * i, s32(s + 0x18 + 4 * i) - (-((-h) >> 1) if h < 0 else h >> 1))
+			_half_back(s)
 		else:
 			undo(s)
 		_attack(s, hit)
@@ -1268,6 +1266,17 @@ func _tick_fire(s: int) -> void:
 	for o in [0x30, 0x32, 0x34]:
 		w16(s + o, sc)
 	w8(s + 7, u8(s + 7) + 1)
+
+
+# sub_80056840, the fire ball's step back on a hit near the player: its place
+# (+0x18, +0x1c, +0x20) less half its velocity (+0x38, +0x3a, +0x3c, signed
+# halfwords, halved toward zero) -- on the effect effect_tick is running
+# (0x801ba6f0).
+# @orig game:0x80056840 sub_80056840  status:verified 300/300 -- tools/routines.py half_back_cases, the game's own over strewn places and velocities; and inside _tick_fire, fire_world_check; the self-test this to it
+func _half_back(s: int) -> void:
+	for i in 3:
+		var h := s16(s + 0x38 + 2 * i)
+		w32(s + 0x18 + 4 * i, s32(s + 0x18 + 4 * i) - (-((-h) >> 1) if h < 0 else h >> 1))
 
 
 # Stone (0x800569e4): flying (+0x44 0) it spins its pitch 0xc8 a frame; its
