@@ -8224,8 +8224,28 @@ every tick the record, the voices, the registers, the masks and the call's
 record are the library's own byte for byte, every write to the chip in
 order: 25 of 25, 105 031 ticks, voices keyed on 17 125 of them in all 25.
 `godot/libsnd.gd`'s `tick` runs every sequence playing (+0x90 bit 1) after
-the voices, as `snd_tick` does; the stop, pause and fade arms at +0x90's
-other bits are not in yet.
+the voices, and SsSepStop and the flags 0 for one stopped (bit 4), as
+`snd_tick` does; its pause and fade arms (2, 8, 0x10 to 0x80) the game's
+music does not ask, and are not in. SsSeqStop (`0x80071f9c` -> SsSepStop,
+`0x80071e2c`: the flags, the voices off, the record back at its start),
+SsSeqClose (`0x80072ce8` -> `0x80072b70`: the voices at volume 0 and off,
+the open bit out, the record cleared) and SsSeqSetVol (`0x800677e8` ->
+`0x800677a4`) with them: `tools/libsnd.py tick_seq_check` runs the
+library's whole tick every tick against the model as the 23 play, with a
+volume, a stop and a close among the ticks -- 23 of 23, 18 676 ticks, the
+library's state, both records and the open mask byte for byte, every write
+to the chip -- and the self-test holds `libsnd.gd` to it (`seqtick:`).
+
+**In the port, the music plays.** `godot/audio.gd level_music` does
+`level_load`'s part for byte 4 (0xff keeps the music; any other n stops and
+closes it, reads `sound/seqNN.seq` for n % 100 and under 100 starts it --
+the same n again too, as the game does), `music_start` is `sub_80015240`
+(the music byte `KFGame.sound[1]`, slot 1's bank, SsSeqOpen, SsSeqSetVol,
+SsSeqPlay for ever) and `music_stop` `sub_800152f8`; `crossing.gd` hands
+byte 4 as the crossing asked it. Not yet: the fade out over frames before a
+change (`0x8018faf0` stepping down), the PAUSE screen's pause and replay of
+the sequence (`cue_sound`, `sub_80067acc`) and the menus' stop and start
+(`sub_80027310`), and SsSetMVol, the chip's main volume.
 
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its

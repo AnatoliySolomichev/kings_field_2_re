@@ -58,6 +58,10 @@ static var status_back := false
 # tools/level3d.py retextures); `vram_level` the level these are of,
 # `retex` the level's document, {} for the rest.
 static var came_from := -1
+# The level block's byte 4 as the crossing that brought the level asked it
+# -- 0xff keeps the music -- for _ready to hand KFAudio; -1 none (a level
+# entered anew, a warp: the block's own).
+static var music_asked := -1
 static var vram_level := -1
 static var vram_set := ""
 static var retex := {}
@@ -80,7 +84,8 @@ func _ready() -> void:
 			trig = d
 	if KFGame.block.is_empty() or int(KFGame.block[1]) != lv:
 		KFGame.block = own_block(lv, trig)
-	KFAudio.get_audio().level_bank(KFGame.block)
+	KFAudio.get_audio().level_bank(KFGame.block, music_asked)
+	music_asked = -1
 	_vram_in(lv)
 	if place_back:
 		place_back = false
@@ -214,7 +219,7 @@ func _cross(hit: Dictionary) -> void:
 			player._level(), int(hit["trigger"]["slot"]), str(want),
 			", RTIM.T %d into VRAM" % e if loads else ""])
 		KFGame.block = want
-		KFAudio.get_audio().level_bank(want)
+		KFAudio.get_audio().level_bank(want, int(hit["trigger"]["block"][4]))
 		if loads:
 			vram_set = str(e)
 			var sc := get_node_or_null("../Scroll")
@@ -242,6 +247,7 @@ func _cross(hit: Dictionary) -> void:
 	KFTalk.flags[0x86 + (blk & 0x7F)] = 1
 	KFGame.block = want
 	came_from = player._level()
+	music_asked = int(t["block"][4])
 	KFGame.level = lv
 	get_tree().change_scene_to_file(scene)
 

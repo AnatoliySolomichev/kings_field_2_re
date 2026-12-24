@@ -947,10 +947,46 @@ def export(out_dir, per=12, seed=0x5D):
                       "state_after": _regions(m),
                       "spu": len([x for x in m.io if isinstance(x[0], int)]),
                       "vm": [list(x[1:]) for x in m.io if x and x[0] == "vm"]})
+    # the whole tick as tick_seq_check runs it: open, play, the tick every
+    # tick with the events at their ticks; the state and records after
+    ticked = []
+    trng = random.Random(seed + 3)
+    for i, d in enumerate(seqs):
+        snap = "silv1" if i == 15 and "silv1" in paths else "a1"
+        m = Mem(open(paths[snap], "rb").read())
+        for j, b in enumerate(d):
+            m.ram[(SEQ_DATA & 0x1FFFFF) + j] = b
+        m.wr(SEQ_MASK, 4, 0)
+        m.wr(BUSY, 4, 0)
+        vab = m.h16(0x801B0A38)
+        recs = [bytes(m.ram[(_rec(m, k) & 0x1FFFFF):(_rec(m, k) & 0x1FFFFF) + SEQ_REC]).hex() for k in (0, 1)]
+        state = _regions(m)
+        snaps.setdefault(snap + ".ram", _banks(m))
+        seq = seq_open(m, SEQ_DATA, vab)
+        seq_play(m, seq, 1, 0)
+        vol_at, l, r = trng.randrange(50, 700), trng.choice((0x50, 0x7F, 0)), trng.choice((0x50, 0x7F))
+        events = [["vol", vol_at, l, r], ["stop", 800], ["close", 806]]
+        start = len(m.io)
+        for t in range(812):
+            if t == vol_at:
+                seq_set_vol(m, seq, l, r)
+            if t == 800:
+                seq_stop(m, seq)
+            if t == 806:
+                seq_close(m, seq)
+            snd_tick(m, [0] * 24)
+        base = m.u32(SPU_VOICES)
+        ticked.append({"data": bytes(d).hex(), "vab": vab, "snap": snap + ".ram", "state": state,
+                       "recs": recs, "events": events, "ticks": 812, "mask_after": m.u32(SEQ_MASK),
+                       "recs_after": [bytes(m.ram[(_rec(m, k) & 0x1FFFFF):(_rec(m, k) & 0x1FFFFF) + SEQ_REC]).hex()
+                                      for k in (0, 1)],
+                       "state_after": _regions(m),
+                       "spu": [[(a - base) & 0xFFFFFFFF, v] for a, _n, v in m.io[start:]
+                               if isinstance(a, int)]})
     path = os.path.join(out_dir, "libsndcheck.json")
     with open(path, "w") as fh:
         json.dump({"pitch": pitch_table(), "snaps": snaps, "cases": cases, "seqs": opens,
-                   "plays": plays}, fh, separators=(",", ":"))
+                   "plays": plays, "ticked": ticked}, fh, separators=(",", ":"))
     return path
 
 
@@ -1989,6 +2025,180 @@ def play_check(out=sys.stdout, ticks=None, seed=0x5EA):
     return ok == n
 
 
+SEP_STOP = 0x80071E2C
+SEQ_STOP = 0x80071F9C
+SEQ_CLOSE = 0x80072CE8
+SEQ_SET_VOL = 0x800677E8
+SND_TICK = 0x80071FF0
+SEQ_COUNT = 0x801E7578               # the numbers the table has (2)
+SEP_COUNT = 0x801E7580               # sub-sequences a number (1)
+
+
+def sep_stop(m, seq, sep):
+    """0x80071e2c (SsSepStop): +0x90's 1, 2 and 8 off and 4 on, the
+    sequence's voices let go, and the record back at the start -- the
+    state 0, the first delta (+0x7c into +0x88), the tempo (+0x84 into
+    +0x8c), the ticks a call (+0x72 into +0x70), the cursor at the track's
+    start, each channel's program its number, pan 0x40 and volume 0x7f,
+    +0x78 and +0x7a 0x7f."""
+    r = _rec(m, seq, sep)
+    m.wr(r + 0x90, 4, m.u32(r + 0x90) & 0xFFFFFFFE & 0xFFFFFFFD & 0xFFFFFFF7 | 4)
+    vm_seq_off(m, (sep << 8) | seq)
+    for o in (0x2B, 0x27, 0x13, 0x14, 0x29, 0x15, 0x16, 0x2A, 0x12, 0x28, 0x10, 0x11):
+        m.wr(r + o, 1, 0)
+    m.wr(r + 0x80, 4, 0)
+    m.wr(r + 0x48, 2, 0)
+    m.wr(r + 0x88, 4, m.u32(r + 0x7C))
+    m.wr(r + 0x8C, 4, m.u32(r + 0x84))
+    m.wr(r + 0x70, 2, m.u16(r + 0x72))
+    m.wr(r + 4, 4, m.u32(r + 8))
+    m.wr(r + 0xC, 4, m.u32(r + 8))
+    for c in range(16):
+        m.wr(r + 0x2C + c, 1, c)
+        m.wr(r + 0x17 + c, 1, 0x40)
+        m.wr(r + 0x4E + 2 * c, 2, 0x7F)
+    m.wr(r + 0x78, 2, 0x7F)
+    m.wr(r + 0x7A, 2, 0x7F)
+
+
+def seq_stop(m, seq):
+    """0x80071f9c (SsSeqStop): SsSepStop of sub-sequence 0."""
+    sep_stop(m, s16(seq & 0xFFFF), 0)
+
+
+def seq_close(m, seq):
+    """0x80072b70, through 0x80072ce8 (SsSeqClose): the sequence's voices at
+    volume 0 (0x8006d2bc, mode 1) and let go, its bit out of the open mask,
+    and each of its records' +0x90, +0, +0x3e, +0x40, +0x42, +0x44, +0x94,
+    +0x98, +0x9c, +0xa0 and +0xa4 0, +0x3c 0xff, +0x74 and +0x76 0x7f."""
+    seq = s16(seq & 0xFFFF)
+    vm_seq_vol(m, seq, 0, 0, 1)
+    vm_seq_off(m, seq)
+    m.wr(SEQ_MASK, 4, m.u32(SEQ_MASK) & ~(1 << seq))
+    for sep in range(max(0, m.h16(SEP_COUNT))):
+        r = _rec(m, seq, sep)
+        m.wr(r + 0x90, 4, 0)
+        m.wr(r + 0x3C, 1, 0xFF)
+        m.wr(r + 0, 1, 0)
+        for o in (0x3E, 0x40, 0x42, 0x44):
+            m.wr(r + o, 2, 0)
+        for o in (0x94, 0x98, 0xA4, 0xA0, 0x9C):
+            m.wr(r + o, 4, 0)
+        m.wr(r + 0x74, 2, 0x7F)
+        m.wr(r + 0x76, 2, 0x7F)
+
+
+def seq_set_vol(m, seq, left, right):
+    """0x800677e8 (SsSeqSetVol), through 0x800677a4 (SsSepSetVol): the
+    sequence's two volumes, mode 0 -- its voices left as they sound."""
+    vm_seq_vol(m, s16(seq & 0xFFFF), s16(left & 0xFFFF), s16(right & 0xFFFF), 0)
+
+
+def snd_tick(m, envx):
+    """0x80071ff0, libsnd's whole tick: nothing while a call is inside
+    (0x80185d68); the voices (voice_tick); then for every number open and
+    each of its sub-sequences, by +0x90 -- 1, a tick of it (snd_play);
+    4, SsSepStop and +0x90 0. Its other arms -- the fades after a tick
+    (0x10 to 0x80), the pause (2) and 8 -- are not read, and raise."""
+    if m.u32(BUSY) == 1:
+        return
+    m.wr(BUSY, 4, 1)
+    voice_tick(m, envx)
+    for seq in range(max(0, m.h16(SEQ_COUNT))):
+        if not m.u32(SEQ_MASK) & (1 << seq):
+            continue
+        for sep in range(max(0, m.h16(SEP_COUNT))):
+            r = _rec(m, seq, sep)
+            if m.u32(r + 0x90) & 1:
+                snd_play(m, seq, sep)
+                if m.u32(r + 0x90) & 0xF0:
+                    raise NotImplementedError("a fade")
+            if m.u32(r + 0x90) & 0xA:
+                raise NotImplementedError("the pause or arm 8")
+            if m.u32(r + 0x90) & 4:
+                sep_stop(m, seq, sep)
+                m.wr(r + 0x90, 4, 0)
+    m.wr(BUSY, 4, 0)
+
+
+def tick_seq_check(out=sys.stdout, seed=0x5ED):
+    """libsnd's whole tick, the library's own against the model, as the game
+    plays its music: each of the 23 sequences opened and played with the
+    music's bank of a snapshot (level 4's for 15, level 0's for the rest),
+    then snd_tick every tick -- the voices' tick with the chip's envelopes as
+    mipsrun reads them (0) and the sequence -- with SsSeqSetVol at random
+    once, and SsSeqStop and SsSeqClose before the end, a few ticks after
+    each: after every tick the library's state, the records and the open
+    mask byte for byte, every write to the chip in order."""
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    seqs = _seqs()
+    snaps = {os.path.basename(p)[:-4]: p for p in memcard._snapshots()}
+    rams = {k: open(snaps[k], "rb").read() for k in ("a1", "silv1") if k in snaps}
+    ok = n = ticks = 0
+    first = None
+    for i, d in enumerate(seqs):
+        ram = rams.get("silv1" if i == 15 else "a1") or next(iter(rams.values()))
+        m = Mem(ram)
+        for j, b in enumerate(d):
+            m.ram[(SEQ_DATA & 0x1FFFFF) + j] = b
+        m.wr(SEQ_MASK, 4, 0)
+        m.wr(BUSY, 4, 0)
+        vab = m.h16(0x801B0A38)
+        cpu = mipsrun.CPU(bytes(m.ram))
+        said, io = [], []
+        _hook_vm(cpu, said)
+        wr0 = cpu.wr
+
+        def wr(a, k, v, wr0=wr0, io=io):
+            if (a & 0x1FFFFFFF) >= 0x800000:
+                io.append((a, k, v & ((1 << (8 * k)) - 1)))
+            wr0(a, k, v)
+        cpu.wr = wr
+        seq = s32(cpu.call(SEQ_OPEN, SEQ_DATA, vab))
+        cpu.call(SEQ_PLAY, seq & 0xFFFFFFFF, 1, 0)
+        seq_open(m, SEQ_DATA, vab)
+        seq_play(m, seq, 1, 0)
+        span = [(_rec(m, k), SEQ_REC) for k in (0, 1)] + STATE + [(SEQ_MASK, 4)]
+        vol_at, stop_at, close_at, end = rng.randrange(50, 700), 800, 806, 812
+        bad = None
+        for t in range(end):
+            if t == vol_at:
+                l, r = rng.choice((0x50, 0x7F, 0, rng.randrange(0x80))), rng.choice((0x50, rng.randrange(0x80)))
+                cpu.call(SEQ_SET_VOL, seq, l, r)
+                seq_set_vol(m, seq, l, r)
+            if t == stop_at:
+                cpu.call(SEQ_STOP, seq)
+                seq_stop(m, seq)
+            if t == close_at:
+                cpu.call(SEQ_CLOSE, seq)
+                seq_close(m, seq)
+            cpu.call(SND_TICK)
+            snd_tick(m, [0] * 24)
+            mine_io = [x for x in m.io if isinstance(x[0], int)]
+            if io != mine_io or said != [x for x in m.io if not isinstance(x[0], int)] or any(
+                    cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k] != m.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k]
+                    for a, k in span):
+                bad = t
+                break
+        n += 1
+        ticks += end
+        if bad is None:
+            ok += 1
+        elif first is None:
+            diffs = [hex(a + o) for a, k in span for o in range(k)
+                     if cpu.ram[(a & 0x1FFFFF) + o] != m.ram[(a & 0x1FFFFF) + o]]
+            first = f"sequence {i} at tick {bad}: bytes {diffs[:8]}, chip {len(io)} / {len(m.io)}"
+    print(f"  snd_tick whole, the library's own against the model: {ok} of {n} sequences played "
+          f"{ticks} ticks in all -- the voices' tick and the sequence's, SsSeqSetVol, SsSeqStop "
+          f"and SsSeqClose among them -- the library's state, both records and the open mask "
+          f"byte for byte after every tick, every write to the chip", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
 def check(out=sys.stdout):
     a = game_check(out)
     b = tick_check(out)
@@ -1997,7 +2207,8 @@ def check(out=sys.stdout):
     e = play_check(out)
     f = vm_check(out)
     g = vm2_check(out)
-    return a and b and c and d and e and f and g
+    h = tick_seq_check(out)
+    return a and b and c and d and e and f and g and h
 
 
 if __name__ == "__main__":

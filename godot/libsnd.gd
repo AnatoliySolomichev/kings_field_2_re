@@ -87,8 +87,11 @@ func _init() -> void:
 	cur.resize(0x20)
 	open.resize(16)
 	banks.resize(16)
-	for r in scores:
-		(r as PackedByteArray).resize(SEQ_REC)
+	scores = []
+	for i in 2:                      # made here: a cast of a loop's element would resize a copy
+		var b := PackedByteArray()
+		b.resize(SEQ_REC)
+		scores.append(b)
 	for v in VOICES:
 		_w16(v, 0x2, 0x18)
 		_w16(v, 0x0, 0xFF)
@@ -1107,16 +1110,88 @@ func snd_play(seq: int, sep: int) -> void:
 		return
 
 
+# SsSepStop (0x80071e2c): +0x90's 1, 2 and 8 off and 4 on, the sequence's
+# voices let go, and the record back at the start -- the state 0, the first
+# delta, the tempo, the ticks a call, the cursor at the track's start, each
+# channel's program its number, pan 0x40 and volume 0x7f, +0x78 and +0x7a
+# 0x7f.
+# @orig game:0x80071e2c sub_80071e2c  status:verified -- whole: tools/libsnd.py sep_stop, through tick_seq_check, 23 of 23 sequences played, stopped and closed under the library's own whole tick; the self-test this to it
+func sep_stop(seq: int, sep: int) -> void:
+	var r: PackedByteArray = scores[seq]
+	r.encode_u32(0x90, (r.decode_u32(0x90) & 0xFFFFFFFE & 0xFFFFFFFD & 0xFFFFFFF7) | 4)
+	vm_seq_off((sep << 8) | seq)
+	for o in [0x2B, 0x27, 0x13, 0x14, 0x29, 0x15, 0x16, 0x2A, 0x12, 0x28, 0x10, 0x11]:
+		r[o] = 0
+	r.encode_u32(0x80, 0)
+	r.encode_u16(0x48, 0)
+	r.encode_u32(0x88, r.decode_u32(0x7C))
+	r.encode_u32(0x8C, r.decode_u32(0x84))
+	r.encode_u16(0x70, r.decode_u16(0x72))
+	r.encode_u32(4, r.decode_u32(8))
+	r.encode_u32(0xC, r.decode_u32(8))
+	for c in 16:
+		r[0x2C + c] = c
+		r[0x17 + c] = 0x40
+		r.encode_u16(0x4E + 2 * c, 0x7F)
+	r.encode_u16(0x78, 0x7F)
+	r.encode_u16(0x7A, 0x7F)
+
+
+# SsSeqStop (0x80071f9c): SsSepStop of sub-sequence 0.
+# @orig game:0x80071f9c sub_80071f9c  status:verified -- whole: tools/libsnd.py seq_stop, tick_seq_check's 23 of 23; the self-test this to it
+func seq_stop(seq: int) -> void:
+	sep_stop(s16(seq), 0)
+
+
+# SsSeqClose (0x80072ce8 -> 0x80072b70): the sequence's voices at volume 0
+# and let go, its bit out of the open mask, its record's +0x90, +0, +0x3e,
+# +0x40, +0x42, +0x44, +0x94, +0x98, +0x9c, +0xa0, +0xa4 0, +0x3c 0xff, the
+# two volumes 0x7f.
+# @orig game:0x80072b70 sub_80072b70  status:verified -- whole: tools/libsnd.py seq_close, tick_seq_check's 23 of 23; the self-test this to it
+# @orig game:0x80072ce8 sub_80072ce8  status:verified -- the wrapper, with it
+func seq_close(seq: int) -> void:
+	seq = s16(seq)
+	vm_seq_vol(seq, 0, 0, 1)
+	vm_seq_off(seq)
+	seq_mask &= ~(1 << seq) & 0xFFFFFFFF
+	if seq < 0 or seq >= scores.size():
+		return
+	var r: PackedByteArray = scores[seq]
+	r.encode_u32(0x90, 0)
+	r[0x3C] = 0xFF
+	r[0] = 0
+	for o in [0x3E, 0x40, 0x42, 0x44]:
+		r.encode_u16(o, 0)
+	for o in [0x94, 0x98, 0xA4, 0xA0, 0x9C]:
+		r.encode_u32(o, 0)
+	r.encode_u16(0x74, 0x7F)
+	r.encode_u16(0x76, 0x7F)
+
+
+# SsSeqSetVol (0x800677e8 -> SsSepSetVol, 0x800677a4): the sequence's two
+# volumes, mode 0 -- its voices left as they sound.
+# @orig game:0x800677e8 sub_800677e8  status:verified -- whole: tools/libsnd.py seq_set_vol, tick_seq_check's 23 of 23; the self-test this to it
+# @orig game:0x800677a4 sub_800677a4  status:verified -- with it
+func seq_set_vol(seq: int, left: int, right: int) -> void:
+	vm_seq_vol(s16(seq), s16(left), s16(right), 0)
+
+
 # The whole of libsnd's tick, on our disc every vertical blank: nothing while
-# a key-on is inside, else the voices, then every sequence open whose +0x90
-# has bit 1, a tick of it (0x80072b44 -> snd_play).
-# @orig game:0x80071ff0 snd_tick  status:partial -- the busy test, the voices (0x8006c720) and the sequences playing (+0x90 bit 1: snd_play); not +0x90's other arms -- the fades (0x10 to 0x80), pause (2), 8, and stop (4: 0x80071e2c, the flags 0)
+# a call is inside; the voices; then for every number open, by its +0x90 --
+# bit 1 a tick of it (0x80072b44 -> snd_play), bit 4 SsSepStop and +0x90 0.
+# @orig game:0x80071ff0 snd_tick  status:partial -- the busy test, the voices (0x8006c720), the sequences playing (bit 1) and stopped (bit 4); not the fades (0x10 to 0x80), the pause (2) and 8, which the game's music does not ask; tools/libsnd.py snd_tick, tick_seq_check's 23 of 23 under the library's own whole tick
 func tick(envx: Array) -> void:
 	if busy == 1:
 		return
 	busy = 1
 	voice_tick(envx)
 	for seq in scores.size():
-		if seq_mask & (1 << seq) and (scores[seq] as PackedByteArray).decode_u32(0x90) & 1:
+		if not seq_mask & (1 << seq):
+			continue
+		var r: PackedByteArray = scores[seq]
+		if r.decode_u32(0x90) & 1:
 			snd_play(seq, 0)
+		if r.decode_u32(0x90) & 4:
+			sep_stop(seq, 0)
+			r.encode_u32(0x90, 0)
 	busy = 0

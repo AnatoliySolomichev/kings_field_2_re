@@ -1436,10 +1436,14 @@ each one is also in its function's marker, as `partial` and what differs:
   manager the arms call is in (`0x8006d770`, `0x8006d554`, `0x8006d2bc`:
   1260 of 1260); the arms call it, the whole held to the library's own as
   the 25 play (play_check: every tick the voices, registers and masks byte
-  for byte, 25 of 25), and `snd_tick` runs the sequences playing. Next:
-  `sub_80015240`'s start and `sub_800152f8`'s stop for the level block's
-  byte 4 in `godot/audio.gd`, and `snd_tick`'s stop, pause and fade arms
-  (+0x90's 4, 2, 0x10 to 0x80) -- then a player's ear on it (PLAYTEST). Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
+  for byte, 25 of 25), and `snd_tick` runs the sequences playing and
+  stopped, SsSeqStop, SsSeqClose and SsSeqSetVol with it (23 of 23 under the
+  library's whole tick); and the port plays it -- `audio.gd level_music`,
+  `music_start` (`sub_80015240`), `music_stop` (`sub_800152f8`), byte 4 as
+  the crossing asked it (2026-12-24). Left: the fade out before a change
+  (`0x8018faf0`), the PAUSE screen's pause and replay (`cue_sound`,
+  `sub_80067acc`, which need `snd_tick`'s pause arm), the menus' stop and
+  start (`sub_80027310`), SsSetMVol; and a player's ear (PLAYTEST A.110). Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
   no sequence on the disc reaches; they are left out (`control_arm`'s and
   `get_seq_data`'s markers).
 * **What the level before leaves in VRAM -- settled, 2026-12-24.** A

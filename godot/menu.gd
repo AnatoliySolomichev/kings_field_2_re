@@ -2228,13 +2228,14 @@ static func pause_music(on: int, playing: int, cue: int, back: bool) -> Array:
 
 # pause_music over the port's state: the music on is OPTION 1's music byte
 # (0x801b25dc, KFGame.sound[1]) unless `on` says otherwise -- menu_load's
-# gp+0x170, KFGame.music_kept; playing and the cue KFAudio's level_bank
-# keeps; a call it says is noted, the port having no music to play.
-# @port engine -- pause_music's calls; the cues said, not acted on
+# gp+0x170, KFGame.music_kept; playing and the sequence's number KFAudio
+# keeps (0x801b0a08); a call it says is noted, not acted: the sequence's
+# pause and replay (cue_sound, sub_80067acc) are not in libsnd.gd yet.
+# @port engine -- pause_music's calls; the pause and replay said, not acted on
 func _pause_music(back: bool, on := -1) -> void:
 	var au := KFAudio.get_audio()
 	var music := int(KFGame.sound[1]) if on < 0 else on
-	for c in pause_music(music, au.music_playing, int(au.music_cue), back):
+	for c in pause_music(music, au.music_playing, int(au.music_seq), back):
 		KFInfo.note("menu: the music: %s" % str(c))
 
 
@@ -2635,7 +2636,7 @@ func open_sage(inv: PackedByteArray) -> void:
 # goes (loadscreen.gd): the save put back, its level loaded. Anything else
 # puts up sub_80020e6c's box for the answer until a button, and menu_load's
 # -1 has menu_system back on its page (0x8001e978..0x8001e9c4).
-# @orig game:0x8001e710 menu_load  status:transcribed -- the "checking" box, the list, the choice, the prompt, the "loading" box, the load and the failure's box until a button, and the music's pause and return through pause_music over gp+0x170 (KFGame.music_kept, sub_80027198's copy of the music byte as the pause menu came up), KFAudio.music_playing and music_cue (_set_music_pause); the card's probe (sub_80028034, sub_800281c4 up to five times while it lists nothing) is answered at once by the port's card file
+# @orig game:0x8001e710 menu_load  status:transcribed -- the "checking" box, the list, the choice, the prompt, the "loading" box, the load and the failure's box until a button, and the music's pause and return through pause_music over gp+0x170 (KFGame.music_kept, sub_80027198's copy of the music byte as the pause menu came up), KFAudio.music_playing and music_seq (_set_music_pause); the card's probe (sub_80028034, sub_800281c4 up to five times while it lists nothing) is answered at once by the port's card file
 func _load(slot: int) -> void:
 	var r := KFCard.load_slot(slot)
 	if int(r[0]) != 0:

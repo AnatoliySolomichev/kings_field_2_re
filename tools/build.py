@@ -563,7 +563,7 @@ def main(quick=False, only_check=False, since=None):
         "libsnd's voices, against the library's own SsUtKeyOn, its tick, the open banks and the sequences",
         ["SsUtKeyOn, the library's", "the voices' tick", "the banks open", "SsSeqOpen, the library's",
          "the sequences played", "_SsVmKeyOn and _SsVmKeyOff, the library's",
-         "0x8006d770, 0x8006d554 and 0x8006d2bc", "first difference"]))
+         "0x8006d770, 0x8006d554 and 0x8006d2bc", "snd_tick whole", "first difference"]))
     steps.append((["tools/weapon.py", "--check"],
         "the creatures' HP and the player's weapon, against snapshots and bp25",
         ["awake creatures", "frames of the weapon", "blows landed", "the weapons' magic",

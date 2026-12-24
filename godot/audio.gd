@@ -55,8 +55,10 @@ var listener := [0, 0, 0]             # audio_listener_set's 0x801b0a10..18 (x, 
 var listener_extra := 0               # 0x801b0a1c, camera_pose's unwritten fourth word
 var listener_layer := 0               # 0x801b0a20, select_cell_layer's offset (0 or 5)
 var listener_angles := [0, 0, 0, 0]   # 0x801b0a22..29: pitch, yaw, roll, and the byte pair after
-var music_playing := 0                # 0x801b0a04, level_bank's byte 4 makes it 1
-var music_cue := 0xFF                 # 0x801b0a08, what it plays (0xff none)
+var music_playing := 0                # 0x801b0a04: sub_80015240 makes it 1, the stops 0
+var music_cue := 0xFF                 # the level block's byte 4 the music was asked as (0xff none)
+var music_seq := -1                   # 0x801b0a08: the number SsSeqOpen gave the music
+var music_loaded := false             # 0x801b0a0c: a sequence read into the music's buffer
 var yaw := 0                          # 0x801b0a24, the yaw sound_play_3d reads
 var chunk_of := {}                    # slot -> the chunk its bank is in (sound_banks +0)
 var chunk_status := []                # the chunks' +4: 0 free, 1 wanted, 2 let go, 3 on its way
@@ -119,16 +121,72 @@ func _init() -> void:
 # keeps the bank there, pair byte 3 + 1 -- the game reads it again even when
 # it is the one already there, which comes to the same bank under the same
 # vab id; the port keeps it.
-# @orig game:0x80018b38 level_load+0x7e0  status:partial -- the level block's byte 3 into slot 1 (vab_load(2, n + 1, 1)), even when the music follows; byte 4 kept as the music's cue and whether it plays (KFGame.sound[1] makes pause_music ask for it), its XA sequence, the fade and the sequence before them not here
-func level_bank(block: Array) -> void:
+# Then the music (level_music), by byte 4 as the crossing asked it --
+# `music`, 0xff keeping what plays -- or the block's.
+# @orig game:0x80018b38 level_load+0x7e0  status:partial -- the level block's byte 3 into slot 1 (vab_load(2, n + 1, 1)), even when the music follows, then byte 4 (level_music); the fade before them not here
+func level_bank(block: Array, music := -1) -> void:
 	if block.size() < 5:
 		return
 	if int(block[3]) != 0xFF:
 		var pair := int(block[3]) + 1
 		if int(loaded.get(1, -1)) != pair:
 			load_pair(1, pair)
-	music_cue = int(block[4]) & 0xFF
-	music_playing = 1 if music_cue != 0xFF else 0
+	level_music(music if music >= 0 else int(block[4]))
+
+
+# level_load's music, the block's byte 4 = n: 0xff keeps the music in hand;
+# any other stops and closes it (0x80018b14: SsSeqStop, SsSeqClose, 0x801b0a04
+# 0 -- after a fade over frames, 0x8018faf0 stepping the volume down, which
+# is not here: it stops at once), reads VAB.T entry 0x222 + n % 100 into the
+# music's buffer (0x80018be0; the port's sound/seqNN.seq) and for n under 100
+# starts it (0x80018c0c: 0x801b0a0c 1, sub_80015240). The same n again is
+# stopped and started again, as the game does.
+# @orig game:0x80018b80 level_load+0x828  status:partial -- byte 4: the music stopped, read and started; not the fade out before it (0x8018faf0)
+func level_music(n: int) -> void:
+	n &= 0xFF
+	if n == 0xFF:
+		return
+	music_cue = n
+	music_stop()
+	music_loaded = false
+	var path := "res://sound/seq%02d.seq" % (n % 100)
+	if not FileAccess.file_exists(path):
+		return
+	lib.seq_data = FileAccess.get_file_as_bytes(path)
+	if n < 100:
+		music_loaded = true
+		music_start()
+
+
+# sub_80015240: with the music on (OPTION's music byte, 0x801b25dc --
+# KFGame.sound[1]), a sequence read (0x801b0a0c) and the level's bank open
+# (slot 1's vab id, 0x801b0a38): SsSeqOpen of the music's buffer with that
+# bank, SsSeqSetVol at the music byte both sides, SsSeqPlay for ever (loops
+# 0), 0x801b0a04 1, and SsSetMVol(0x7f, 0x7f) -- the chip's main volume,
+# which the port's KFSpu keeps at full.
+# @orig game:0x80015240 sub_80015240  status:transcribed -- whole but SsSetMVol (0x800699d8), the chip's main volume at full in the port
+func music_start() -> void:
+	var on := int(KFGame.sound[1]) & 0xFF
+	var vab := int(slots.get(1, -1))
+	if on == 0 or not music_loaded or vab == -1:
+		return
+	music_seq = lib.seq_open(KFLibSnd.SEQ_AT, vab)
+	if music_seq < 0:
+		return
+	lib.seq_set_vol(music_seq, on, on)
+	lib.seq_play(music_seq, 1, 0)
+	music_playing = 1
+
+
+# sub_800152f8: the music playing stopped (SsSeqStop) and closed
+# (SsSeqClose), 0x801b0a04 0.
+# @orig game:0x800152f8 sub_800152f8  status:transcribed -- whole
+func music_stop() -> void:
+	if music_playing != 1:
+		return
+	lib.seq_stop(music_seq)
+	lib.seq_close(music_seq)
+	music_playing = 0
 
 
 # Pair `pair` into `slot`: what the slot held closed, the header opened at

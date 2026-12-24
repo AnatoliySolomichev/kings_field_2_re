@@ -961,6 +961,9 @@ func _init() -> void:
 	if not _seqplay():
 		quit(1)
 		return
+	if not _seqtick():
+		quit(1)
+		return
 	if not _libsnd():
 		quit(1)
 		return
@@ -5096,6 +5099,82 @@ func _seqplay() -> bool:
 				"alike" if r.hex_encode() == String(c["after"]) else "UNLIKE", which, writes,
 				int(c["spu"])]
 	print("seqplay: %d of %d sequences played as tools/libsnd.py plays them (whose model the library's own holds byte for byte), the voice manager its own: %d ticks, the record and the voices, registers, masks and call record after%s" % [
+		ok, n, ticks, "" if first == "" else "; first difference: " + first])
+	return ok == n
+
+
+# libsnd's whole tick as the game plays its music, libsnd.gd's tick against
+# tools/libsnd.py's snd_tick (whose model the library's own whole tick holds
+# byte for byte): each of the 23 opened and played with its snapshot's
+# banks and voices, the tick every tick, SsSeqSetVol once, SsSeqStop and
+# SsSeqClose before the end -- the state, both records and the open mask
+# after, and every write to the chip.
+func _seqtick() -> bool:
+	if not FileAccess.file_exists("res://libsndcheck.json"):
+		print("seqtick: no cases to check against")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://libsndcheck.json"))
+	if not d.has("ticked"):
+		print("seqtick: no cases to check against")
+		return true
+	var pitch := PackedInt32Array(_ints(d["pitch"]))
+	var zeros := []
+	zeros.resize(24)
+	zeros.fill(0)
+	var n := 0
+	var ok := 0
+	var ticks := 0
+	var first := ""
+	for c in d["ticked"]:
+		var l := KFLibSnd.new()
+		l.pitch_table = pitch
+		var bk: Dictionary = d["snaps"][c["snap"]]
+		for k in bk:
+			var b: Dictionary = bk[k]
+			l.banks[int(k)] = {"limit": 0x80, "hdr": String(b["hdr"]).hex_decode(),
+				"prog": String(b["prog"]).hex_decode(), "tone": String(b["tone"]).hex_decode()}
+			l.open[int(k)] = 1
+		_libsnd_load(l, c["state"])
+		l.scores = [String(c["recs"][0]).hex_decode(), String(c["recs"][1]).hex_decode()]
+		l.seq_data = String(c["data"]).hex_decode()
+		l.busy = 0
+		var seq := l.seq_open(KFLibSnd.SEQ_AT, int(c["vab"]))
+		l.seq_play(seq, 1, 0)
+		var ev: Array = c["events"]
+		var writes := []
+		for t in int(c["ticks"]):
+			for e in ev:
+				if int(e[1]) != t:
+					continue
+				match String(e[0]):
+					"vol":
+						l.seq_set_vol(seq, int(e[2]), int(e[3]))
+					"stop":
+						l.seq_stop(seq)
+					"close":
+						l.seq_close(seq)
+			l.tick(zeros)
+			writes.append_array(l.spu)
+			l.spu.clear()
+		ticks += int(c["ticks"])
+		var got := _libsnd_state(l)
+		var want := _libsnd_state_of(c["state_after"])
+		var recs := [(l.scores[0] as PackedByteArray).hex_encode(), (l.scores[1] as PackedByteArray).hex_encode()]
+		var spu_want: Array = _ints(c["spu"])
+		var same: bool = str(got) == str(want) and str(recs) == str(c["recs_after"]) \
+			and l.seq_mask == int(c["mask_after"]) and str(writes) == str(spu_want)
+		n += 1
+		if same:
+			ok += 1
+		elif first == "":
+			var which := ""
+			for key in want:
+				if str(got[key]) != str(want[key]):
+					which += " " + key
+			first = "sequence %d: differ:%s, records %s, mask %d / %d, chip writes %d / %d" % [n - 1, which,
+				"alike" if str(recs) == str(c["recs_after"]) else "UNLIKE", l.seq_mask,
+				int(c["mask_after"]), writes.size(), spu_want.size()]
+	print("seqtick: %d of %d sequences ticked as tools/libsnd.py's snd_tick ticks them (whose model the library's own holds byte for byte): %d ticks, SsSeqSetVol, SsSeqStop and SsSeqClose among them, the state, records and mask after and every write to the chip%s" % [
 		ok, n, ticks, "" if first == "" else "; first difference: " + first])
 	return ok == n
 
