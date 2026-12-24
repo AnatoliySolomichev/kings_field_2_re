@@ -49,6 +49,8 @@ var lit := {}                   # slot -> what its meshes were last lit by
 var lit_acc := 0.0
 var objs: Node                  # ../Objects, under which every object node stands
 var made := {}                  # slot -> true for a node made as the game runs
+var rates := {}                 # slot -> the GPU's rate its meshes are drawn at, -1 opaque
+var bases := {}                 # slot -> [[mesh, surface, its own material]], kept once it goes semi
 
 const SKIPPED := [0xE9, 0xE5, 0x1F, 0xF0, 0xF2]   # no view test of render_walk's own
 
@@ -140,11 +142,15 @@ func _prune() -> void:
 				gone.append(k)
 			else:
 				meshes[k] = keep
+				bases.erase(k)                 # made again from the ones left, if it goes semi
+				rates.erase(k)
 	for k in gone:
 		meshes.erase(k)
 		shown.erase(k)
 		lit.erase(k)
 		made.erase(k)
+		rates.erase(k)
+		bases.erase(k)
 
 
 # Whether render_walk would draw record k by the view, as the table holds it.
@@ -199,6 +205,41 @@ func light() -> void:
 		KFLight.apply(meshes[k], l[1])
 
 
+# The objects drawn semi-transparent while their +2 asks for it: render_walk
+# hands +2 to draw_model_lit and draw_model_plain as the draw flags, whose
+# walker they pick by it (light.gd semi_rate: bit 4 every primitive at the
+# GPU's rate +2 & 3 -- a fade's 5 adds -- bit 0x40 the near one, else the
+# plain one); the meshes' materials their twins at that rate (scroll.gd
+# semi_of), or their own again. What a scene, a seal or a pedestal fades
+# out goes so (+2 5 with +5 0x32 and +0x10 climbing).
+# @orig game:0x800414a4 render_walk+0x9c0  status:transcribed -- an object's +2 as draw_model_lit's and draw_model_plain's draw flags, its walker by light.gd semi_rate (verified)
+func semi() -> void:
+	var scroll := get_node_or_null("../Scroll")
+	if scroll == null or not scroll.has_method("semi_of"):
+		return
+	for k in meshes:
+		if KFObjTable.u16(int(k), 6) == 0xFF:
+			continue
+		var rate := KFLight.semi_rate(KFObjTable.u8(int(k), 2))
+		if int(rates.get(k, -1)) == rate:
+			continue
+		rates[k] = rate
+		if not bases.has(k):
+			var b := []
+			for m in meshes[k]:
+				var mi := m as MeshInstance3D
+				if mi == null or mi.mesh == null:
+					continue
+				for i in mi.mesh.get_surface_count():
+					b.append([mi, i, mi.get_active_material(i)])
+			bases[k] = b
+		for b in bases[k]:
+			var bm = b[2]
+			if bm is ShaderMaterial and rate >= 0:
+				bm = scroll.call("semi_of", bm, rate)
+			(b[0] as MeshInstance3D).set_surface_override_material(int(b[1]), bm)
+
+
 # The marks after the loop: the drawn objects' banks and the zones', then
 # sound_banks_keep over the level models' pool.
 # @orig game:0x800415b8 render_walk+0xad4  status:transcribed -- sound_banks_keep(2, 0xf1, 0x93, 0x20) over the drawn objects' type +2 and the zones' marks (render_walk+0x84c, 0x80041330)
@@ -223,6 +264,7 @@ func _process(dt: float) -> void:
 	if lit_acc >= 1.0 / TICK_HZ:      # a scene's frames too: what they fade shows
 		lit_acc = 0.0
 		light()
+		semi()
 	if KFGame.modal:
 		return
 	cull()

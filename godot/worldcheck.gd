@@ -17,7 +17,9 @@ extends SceneTree
 #   and the world let go;
 #   a teleport's kept frame (KFCapture) over a picture of the check's own:
 #   the world held, the colour, the 0x0000 texel, the corners, the buffers
-#   never cleared, and the world let go after 66 frames.
+#   never cleared, and the world let go after 66 frames;
+#   an object whose +2 asks for it drawn semi-transparent at its rate, and
+#   its own materials back once +2 does not.
 #
 #   godot-4 --headless --path out/godot --script res://worldcheck.gd
 #
@@ -54,6 +56,7 @@ func _process(_dt: float) -> bool:
 	ok = _stamps_in_step() and ok
 	ok = _given() and ok
 	ok = _capture() and ok
+	ok = _semi_object() and ok
 	ok = _made_node() and ok            # last: it takes a slot of the ring
 	if not ok:
 		quit(1)
@@ -423,6 +426,60 @@ func _capture() -> bool:
 		"yes" if held else "NO", got, want, "left alone" if alone else "DRAWN",
 		"yes" if last_black else "NO", "yes" if around else "NO", ticks, "yes" if let_go else "NO"])
 	return held and first and last_black and around and let_go and ticks == 66
+
+
+# An object drawn as a fade draws it (walk.gd semi): +2 5 -- bit 4 and rate
+# 1, added -- puts every surface of its meshes on its material's added twin
+# (scroll.gd semi_of, blend_add); +2 back as it was, the very materials it
+# had.
+# @port check -- render_walk's +2 as the draw flags, through walk.gd's semi
+func _semi_object() -> bool:
+	var walk = world.get_node_or_null("Walk")
+	var scroll = world.get_node_or_null("Scroll")
+	if walk == null or scroll == null:
+		print("an object's +2: no Walk or Scroll")
+		return false
+	var k := -1
+	for s in walk.meshes:
+		if KFObjTable.u16(int(s), 6) != 0xFF and KFLight.semi_rate(KFObjTable.u8(int(s), 2)) < 0 \
+				and not (walk.meshes[s] as Array).is_empty():
+			k = int(s)
+			break
+	if k < 0:
+		print("an object's +2: no object to fade")
+		return false
+	var was := KFObjTable.u8(k, 2)
+	var own := []
+	var surfaces := 0
+	for m in walk.meshes[k]:
+		var mi := m as MeshInstance3D
+		for i in (mi.mesh.get_surface_count() if mi != null and mi.mesh != null else 0):
+			own.append(mi.get_active_material(i))
+			surfaces += 1
+	KFObjTable.put(k, 2, 1, 5)
+	walk.semi()
+	var added := 0
+	var j := 0
+	for m in walk.meshes[k]:
+		var mi := m as MeshInstance3D
+		for i in (mi.mesh.get_surface_count() if mi != null and mi.mesh != null else 0):
+			var got = mi.get_active_material(i)
+			if got is ShaderMaterial and scroll.semis.get([own[j], 1]) == got \
+					and "blend_add" in (got as ShaderMaterial).shader.code:
+				added += 1
+			j += 1
+	KFObjTable.put(k, 2, 1, was)
+	walk.semi()
+	var back := 0
+	j = 0
+	for m in walk.meshes[k]:
+		var mi := m as MeshInstance3D
+		for i in (mi.mesh.get_surface_count() if mi != null and mi.mesh != null else 0):
+			back += 1 if mi.get_active_material(i) == own[j] else 0
+			j += 1
+	print("an object's +2: slot %d, %d surfaces -- +2 5: %d on their added twins; +2 back: %d on their own" % [
+		k, surfaces, added, back])
+	return surfaces > 0 and added == surfaces and back == surfaces
 
 
 # A drop as ai.gd's creatures leave one (loot.gd spawn: a copy of its type's

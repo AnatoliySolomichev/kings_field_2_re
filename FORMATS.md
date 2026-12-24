@@ -4872,7 +4872,11 @@ matrix, `0x800171b0`; the fog range and the background colour by
 semi-transparent walker, with `+2 & 3` as the rate -- 1, adding. So the key
 rises into the seal turning for 0x28 frames, waits 0x15, the two fade
 towards class `0x32` for sixteen and are gone, and the thing lifts `0x5d0`
-in 31 frames.
+in 31 frames. Both of `render_walk`'s object draws, `draw_model_lit` and
+`draw_model_plain`, take `+2` as their draw flags (`0x800414a4`); the port
+lit the fade's class all along (`walk.gd light`) and since 2026-12-24
+draws such an object on its materials' added twins too (`walk.gd semi`,
+`worldcheck.gd _semi_object`).
 
 **Opcode `0x10`** (`0x8004b1d4`), which nothing places, is what the seal
 hands it: `+0x26` + `0x80` a frame and the height `+0x40` plus
