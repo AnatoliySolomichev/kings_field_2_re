@@ -41,8 +41,12 @@ extends Node
 # lists them under object_interpreter) -- and the small ones here: opcode 9,
 # the depth bias of 0xe6 and the fountains' clock of 0x12 and 0x16, which
 # loot.gd's frame runs, and 0x31, 0x59, 0x57 and 0x08, which no level places
-# (0x11, a pedestal no level places, is pedestals.gd's). `tick` below only tallies; the port has no single
-# walk in the game's slot order yet. `tools/objops.py 0x1f` prints an arm.
+# (0x11, a pedestal no level places, is pedestals.gd's). The switch is
+# `arm_of` and the walk `walk_plan`, both held to the game's own (236 of 236
+# opcodes, every level's first frame slot for slot); the arms themselves
+# still run group by group in their modules from player.gd's frame (doors.gd
+# game_frame, loot.gd objects_frame), not yet driven slot by slot from the
+# plan. `tools/objops.py 0x1f` prints an arm.
 #
 # The class bytes come off the disc, for every level: object_type_table is
 # FDAT.T entry 97 at offset 4, behind a length word of 7200 = 300 * 24, and all
@@ -111,6 +115,76 @@ static func player_in_rect(px: int, pz: int, cx: int, cz: int,
 	if y == 0x8000:
 		return true
 	return not (y + 0x800 < py) and not (py < y - 0xC80)
+
+
+# The arm object_interpreter's switch sends an opcode to, as its offset from
+# the routine's start: the switch at 0x800470bc through the table at
+# 0x8001209c, 236 entries to 44 arms. Every opcode with no arm of its own --
+# 191 of them -- goes to the level's entry 9 (+0x44a4, the code at the
+# end of its overlay: only levels 2's and 7's do anything there), and so
+# does an opcode past the table (the sltiu's way, .L334 is that arm); 0xe5
+# and 0xe9 straight on to the next slot (+0x44c0).
+# @orig game:0x800470bc object_interpreter+0xac  status:verified 236/236 -- tools/routines.py object_dispatch, the game's own table entry for every opcode; the self-test this to it
+static func arm_of(op: int) -> int:
+	match op:
+		0x00: return 0x0CAC        # the double door's leaf the other way (doors.gd double_step)
+		0x01: return 0x113C        # the swinging door (doors.gd _step)
+		0x02: return 0x05E8        # the gate (doors.gd gate_step)
+		0x03: return 0x00B4        # the lift (doors.gd lift_step)
+		0x04: return 0x0280
+		0x05: return 0x0434
+		0x06: return 0x1780        # the chest (loot.gd lid_step)
+		0x07: return 0x1950        # the big chest (loot.gd big_step)
+		0x08: return 0x1A7C        # the slide (slide)
+		0x09: return 0x1C24        # a thing hidden till brought (hide_named)
+		0x10: return 0x41C4        # the bob (loot.gd bob_step)
+		0x11: return 0x3E24        # the pedestal no level places (pedestals.gd)
+		0x12, 0x16: return 0x41F4  # the clock (clock)
+		0x17: return 0x146C        # the seal (loot.gd seal_step)
+		0x18: return 0x3EA8        # the key's pedestal (loot.gd pedestal_step)
+		0x1A: return 0x3FF0        # Orladin's pedestal (loot.gd orladin_step)
+		0x1B: return 0x0848        # the double door (doors.gd double_step)
+		0x31: return 0x4144        # the spin (spin)
+		0x32: return 0x4158        # traps.gd's
+		0x51: return 0x2178        # the traps (traps.gd)
+		0x52: return 0x2878
+		0x53: return 0x1C6C        # the lever (levers.gd lever)
+		0x54: return 0x1EBC        # the wall that opens (doors.gd wall_step)
+		0x55: return 0x2B30
+		0x56: return 0x2FBC        # the tree that falls (levers.gd tree)
+		0x57: return 0x2564        # the flash (flash)
+		0x58: return 0x3B30        # the slab (levers.gd slab)
+		0x59: return 0x3C80        # the block that goes and comes (vanish)
+		0x5A: return 0x26A8
+		0x5F: return 0x20A8        # the lake (lake.gd arm5f)
+		0x60: return 0x4218        # a thing falling (loot.gd fall_step)
+		0x61: return 0x42F0
+		0x62: return 0x4378
+		0xE0: return 0x37E8        # a crossing (crossing.gd fire)
+		0xE1: return 0x3858        # a trigger's rectangle (triggers.gd)
+		0xE3: return 0x3944        # the zone's sky (sky.gd)
+		0xE4: return 0x3998        # a scene's rectangle (scenes.gd)
+		0xE5, 0xE9: return 0x44C0  # on to the next slot
+		0xE6: return 0x3A50        # the depth bias (depth_bias)
+		0xE7: return 0x3110        # the teleport's fade (teleports.gd fade_arm)
+		0xE8: return 0x365C        # the teleport (teleports.gd arm)
+		0xEA: return 0x35A8        # the warp (warps.gd)
+		0xEB: return 0x32D0        # the warp's wrap (warps.gd)
+	return 0x44A4                  # the level's entry 9 (lake.gd entry9, loot.gd ichrius_step), past the table too
+
+
+# object_interpreter's walk over the table as it stands: every slot in turn
+# whose +4 is not 0xff, and the arm its opcode goes to (arm_of) -- [slot,
+# arm] pairs, the order the frame runs them in.
+# @orig game:0x80047054 object_interpreter+0x44  status:verified 28/28 -- tools/routines.py object_walk, the game's own walk over every level's table as its loader leaves it, the first arm each slot reaches, slot for slot; the self-test this to it
+static func walk_plan() -> Array:
+	var out := []
+	for k in KFObjTable.COUNT:
+		var op := KFObjTable.u8(k, 4)
+		if op == SKIP:
+			continue
+		out.append([k, arm_of(op)])
+	return out
 
 
 # One frame of the interpreter over whatever the port has placed. It finds each

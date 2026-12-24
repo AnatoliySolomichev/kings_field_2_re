@@ -3679,6 +3679,22 @@ func _routines() -> bool:
 						first = "effect_half_back place %s velocity %s: godot %s, the game %s" % [str(c.slice(0, 3)),
 							str(c.slice(3, 6)), str([half_fx.m.decode_s32(0x18), half_fx.m.decode_s32(0x1C),
 							half_fx.m.decode_s32(0x20)]), str(c.slice(6, 9))]
+				"object_dispatch":
+					got = KFObjects.arm_of(c[0])
+				"object_walk":
+					# the level's table as its loader leaves it, and the walk the
+					# game's own frame made over it, slot and arm
+					var lw: Dictionary = doc.get("object_levels", [])[c[0]]
+					KFObjTable.bytes = PackedByteArray(str(lw["table"]).hex_decode())
+					var plan: Array = KFObjects.walk_plan()
+					var game_walk: Array = (lw["walk"] as Array).map(func(p): return [int(p[0]), int(p[1])])
+					got = 1 if str(plan) == str(game_walk) else 0
+					if got == 0 and first == "":
+						var at := 0
+						while at < mini(plan.size(), game_walk.size()) and str(plan[at]) == str(game_walk[at]):
+							at += 1
+						first = "object_walk on level %d: from pair %d, godot %s, the game %s" % [int(lw["level"]), at,
+							str(plan.slice(at, at + 4)), str(game_walk.slice(at, at + 4))]
 				"object_in_view":
 					got = 1 if KFView.object_in_view(c[0], c[1], c[2], c[3], c[4], c[5]) else 0
 				"object_collide":

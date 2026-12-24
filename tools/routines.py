@@ -390,6 +390,8 @@ def cases(n=300, snap=SNAP):
     out["actor_spot"] = spot_cases(cpu, rg)
     out["step_distances"] = step_cases(cpu, rg)
     out["object_collide"] = object_cases(rg)
+    out["object_dispatch"] = dispatch_cases()
+    out["object_walk"] = [[li, len(lv["walk"]), 1] for li, lv in enumerate(_object_levels)]
     out["object_in_view"] = in_view_cases(cpu, rg)
     out["half_back"] = half_back_cases(cpu, rg)
     out["sprite_digit"] = [[d, digit(cpu, d)] for d in range(256)]
@@ -473,6 +475,51 @@ def in_view_cases(cpu, rg, n=600):
 
 
 OBJECT_COLLIDE, CURRENT_OBJECT, OBJECT_STRIDE = 0x80045AC8, 0x80198394, 0x44
+OBJECT_INTERPRETER = 0x80047010
+
+
+def walk_trace(cpu0):
+    """object_interpreter run for one frame, the game's own, over a copy of
+    the machine (the level's table as its loader leaves it), its arms
+    running as they do -- sound_play stood in -- and each slot's first arm
+    kept: [slot, the arm's offset from the routine] for every slot whose +4
+    is not 0xff, in the order the frame reaches them."""
+    import mipsrun
+    import objops
+    table, _info = objops.table()
+    arms = set(table.values())
+    cpu = mipsrun.CPU(bytearray(cpu0.ram))
+    cpu.hooks[mipsrun.SOUND_PLAY] = lambda c: 0
+    live = {k for k in range(396) if cpu.rd(OBJECT_TABLE + OBJECT_STRIDE * k + 4, 1) != 0xFF}
+    seen = set()
+    out = []
+    cpu.r[31] = mipsrun.RETURN
+    cpu.r[29] = mipsrun.STACK
+    cpu.pc = OBJECT_INTERPRETER
+    steps = 0
+    while cpu.pc != mipsrun.RETURN:
+        if cpu.pc in arms:
+            k = (cpu.r[21] - OBJECT_TABLE) // OBJECT_STRIDE
+            if k in live and k not in seen:
+                seen.add(k)
+                out.append([k, cpu.pc - OBJECT_INTERPRETER])
+        if cpu.pc in cpu.hooks:
+            cpu.r[2] = (cpu.hooks[cpu.pc](cpu) or 0) & 0xFFFFFFFF
+            cpu.pc = cpu.r[31]
+            continue
+        cpu.step()
+        steps += 1
+        if steps > 30_000_000:
+            raise RuntimeError("object_interpreter ran away")
+    return out
+
+
+def dispatch_cases():
+    """object_interpreter's switch table, the game's own: [opcode, the
+    arm's offset from the routine] for each of the 236."""
+    import objops
+    table, _info = objops.table()
+    return [[op, table[op] - OBJECT_INTERPRETER] for op in sorted(table)]
 _object_levels = []      # each level's table and type rows, which object_cases' rows name
 
 
@@ -498,7 +545,8 @@ def object_cases(rg, per=50):
         table = bytes(cpu.rd(OBJECT_TABLE + i, 1) for i in range(OBJECT_STRIDE * 396))
         types = bytes(cpu.rd(OBJECT_TYPES + i, 1) for i in range(24 * 332))
         li = len(_object_levels)
-        _object_levels.append({"level": lv, "table": table.hex(), "types": types.hex()})
+        _object_levels.append({"level": lv, "table": table.hex(), "types": types.hex(),
+                               "walk": walk_trace(cpu)})
 
         def u16(b, o):
             return b[o] | (b[o + 1] << 8)

@@ -2107,6 +2107,13 @@ effects' runs fail 62 first); and `sprite_digit` for every byte, 256 of
 And `rot_matrix_z`, matrix_from_angles' third, over strewn angles: 600 of
 600 against `collision.gd rot_matrix_z` (the sine's sign flipped, the
 self-test's light fails on its object cases first).
+And object_interpreter's switch and walk (`dispatch_cases`, `walk_trace`):
+the game's table entry for every opcode, 236 of 236 against `objects.gd
+arm_of`; and the game's own walk for one frame over every level's table
+as its loader leaves it, the arms running as they do (sound_play stood
+in), the first arm each live slot reaches -- 28 of 28 levels slot for slot
+against `objects.gd walk_plan`. Put back, opcode 9 sent to the level's
+entry fails 1 and 23.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
