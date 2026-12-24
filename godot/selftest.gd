@@ -6311,11 +6311,21 @@ func _title_menu() -> bool:
 			"as OPEN.EXE's own leaves it" if left == head else "NOT as OPEN.EXE's own leaves it"]
 		if not bank_ok and first == "":
 			first = "the menu's bank: " + bank_said
-	print("the title's menu: %d of %d runs of OPEN.EXE's own title_layer_c, the colours less the fade, the answer and the pulse; %d of %d choices of its title_confirm_fade, frame for frame; %d of %d runs of its title_layer_a and _b, every primitive; %d of %d calls of its title_menu and %d of %d of its play_sound; the menu's bank %s" % [ok, n, cok, (d["confirm"] as Array).size(), abok, abn, mok, mn, pok, pn, bank_said])
+	# the movies' picture: sub_80013b6c's first rectangle, x 0 and 320 wide
+	var rn := 0
+	var rok := 0
+	for r in d.get("movie_rects", []):
+		rn += 1
+		var c: Array = _ints_deep(r)
+		if int(c[1]) == 0 and int(c[3]) == 0x140 and op.movie_rect(int(c[0])) == [int(c[2]), int(c[4])]:
+			rok += 1
+		elif first == "":
+			first = "movie_rect %d: godot %s, OPEN.EXE %s" % [int(c[0]), str(op.movie_rect(int(c[0]))), str(c.slice(1, 5))]
+	print("the title's menu: %d of %d runs of OPEN.EXE's own title_layer_c, the colours less the fade, the answer and the pulse; %d of %d choices of its title_confirm_fade, frame for frame; %d of %d runs of its title_layer_a and _b, every primitive; %d of %d calls of its title_menu and %d of %d of its play_sound; the menu's bank %s; %d of %d of its movies' pictures" % [ok, n, cok, (d["confirm"] as Array).size(), abok, abn, mok, mn, pok, pn, bank_said, rok, rn])
 	if first != "":
 		print("  first difference: " + first)
 	return ok == n and cok == (d["confirm"] as Array).size() and abok == abn and mok == mn \
-		and pok == pn and bank_ok
+		and pok == pn and bank_ok and rok == rn
 
 
 # The ending, godot/ending.gd against tools/ending.py's model, which END.EXE's

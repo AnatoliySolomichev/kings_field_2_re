@@ -161,8 +161,15 @@ argument:
 | 3 | `\OP\L0.S` | the ASCII Entertainment logo |
 | 4 | `\OP\L1.S` | the FromSoftware logo |
 
-Its frame loop is `frame_begin`, an MDEC decode into the back buffer, a
-`LoadImage`, `frame_end`, and then `PadRead(1)`:
+Before the stream it hands its index to `sub_80013b6c`, which lays out the
+decoder's buffers and the picture's rectangle: movie 0, `M0.S`, whose frames
+are 320 by 176, letterboxed -- 176 lines from y 32 (the second buffer's from
+272) -- and every other index the whole 320 by 240 (`tools/title.py
+movie_rect_check`, OPEN.EXE's own for every index; END.EXE's
+`end_movie_rect` does the same for its own movie 0). The port had stretched
+`M0.S` over the whole screen; `godot/opening.gd movie_rect` places it as the
+game does since 2026-12-24. Its frame loop is `frame_begin`, an MDEC decode
+into the back buffer, a `LoadImage`, `frame_end`, and then `PadRead(1)`:
 
 * **START** (`0x0800`) returns **1** — skip everything and go to the title;
 * any of **TRIANGLE, SQUARE, CIRCLE, CROSS** (`0x10`, `0x80`, `0x20`, `0x40`)

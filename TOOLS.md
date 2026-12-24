@@ -690,7 +690,10 @@ for; and the bank as `init_sound` and `sub_800126ac` open it over the disc's
 OP.D, the BIOS, the critical sections, VSync, DrawSync, the TIMs' upload and
 the body's DMA stood in for (vab 0, the header at `+0x1f240`, laid out from
 SPU `0x1010`). Put back, the buttons tested as one mask fails `title_menu`,
-and so does the choice flipped with no save. `export` writes `title.json`
+and so does the choice flipped with no save. And the movies' picture
+(`movie_rect_check`): OPEN.EXE's own `sub_80013b6c` for the five indices and
+two past them, 7 of 7 -- movie 0 letterboxed, 176 lines from y 32, the rest
+whole; every movie given the whole screen fails 1. `export` writes `title.json`
 from the game's own runs, which the self-test holds `godot/opening.gd`'s
 `layer_c`, `confirm_plan`, `title_menu`, `play_sound` and the bank's header
 to ("the title's menu").

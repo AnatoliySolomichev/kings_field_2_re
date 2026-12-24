@@ -312,6 +312,9 @@ func _start_movie(idx: int) -> void:
 	movie = idx
 	frames = 0
 	playing = false
+	var r := movie_rect(idx)          # 0x80013854: sub_80013b6c(idx)
+	video.position = Vector2(0, int(r[0]))
+	video.size = Vector2(640, int(r[1]))
 	var p := "res://opening/movie%d.ogv" % idx
 	if ResourceLoader.exists(p):
 		video.stream = load(p)
@@ -320,6 +323,16 @@ func _start_movie(idx: int) -> void:
 		playing = true
 	else:
 		video.visible = false
+
+
+# sub_80013b6c(idx), which play_movie calls before the stream: the decoder's
+# buffers and slices, and the picture's rectangle on the 240-line screen --
+# movie 0 (M0.S, 320 by 176) letterboxed, 176 lines from y 32 (and the
+# second buffer's from 272), any other the whole 240, as END.EXE's
+# end_movie_rect does for its own movie 0. [y, height].
+# @orig open:0x80013b6c sub_80013b6c  status:partial -- the picture's rectangle, held to OPEN.EXE's own (tools/title.py movie_rect_check, every index); the decoder's buffers, the second buffer's place and the slices are Godot's VideoStreamPlayer
+static func movie_rect(i: int) -> Array:
+	return [0, 0xF0] if i != 0 else [0x20, 0xB0]
 
 
 # @orig open:0x8001273c play_title_music  status:transcribed

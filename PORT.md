@@ -43,15 +43,15 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1730 functions in 79 files: **835 reproduce
+1731 functions in 79 files: **836 reproduce
 code of the game** and 895 are the port's own
-(222 check, 49 data, 217 engine, 407 helper). 932 markers, 1832 addresses cited in
+(222 check, 49 data, 217 engine, 407 helper). 933 markers, 1833 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
-| open | 293 | 14 | 4 | 20002 | 1791 (8%) |
+| open | 293 | 15 | 4 | 20002 | 1865 (9%) |
 | game | 859 | 469 | 380 | 97622 | 68464 (70%) |
 | end | 167 | 6 | 0 | 9966 | 388 (3%) |
 
@@ -76,12 +76,12 @@ counted. In instructions:
 | executable | own code | the logic | of it done | the engine | of it done | all, as first counted | the library |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
-| open | 2736 | 1895 | **92.9%** | 841 | 100.0% | 64.3% | 17266 |
+| open | 2736 | 1895 | **94.8%** | 841 | 100.0% | 65.7% | 17266 |
 | game | 77815 | 66592 | **91.0%** | 11223 | 74.8% | 77.9% | 19807 |
 | end | 680 | 400 | **95.1%** | 280 | 100.0% | 56.0% | 9286 |
 | **all** | 81346 | 68939 | **91.1%** | 12407 | 77.2% | 77.2% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-23 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.6% (logic 89.3%), 2026-12-24 76.7% (logic 89.4%), 2026-12-24 76.7% (logic 89.5%), 2026-12-24 76.8% (logic 89.6%), 2026-12-24 76.9% (logic 89.7%), 2026-12-24 77.0% (logic 89.8%), 2026-12-24 77.0% (logic 89.9%), 2026-12-24 77.2% (logic 90.1%), 2026-12-24 77.2% (logic 91.1%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.6% (logic 89.3%), 2026-12-24 76.7% (logic 89.4%), 2026-12-24 76.7% (logic 89.5%), 2026-12-24 76.8% (logic 89.6%), 2026-12-24 76.9% (logic 89.7%), 2026-12-24 77.0% (logic 89.8%), 2026-12-24 77.0% (logic 89.9%), 2026-12-24 77.2% (logic 90.1%), 2026-12-24 77.2% (logic 91.1%), 2026-12-24 77.2% (logic 91.1%).
 
 ## The engine, routine by routine
 
@@ -1794,29 +1794,30 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`play_sound`](godot/opening.gd#L242) | `open:0x8001362c` play_sound | verified |
 | [`_tick`](godot/opening.gd#L260) | `open:0x80011e14` open_main | transcribed |
 | [`_start_movie`](godot/opening.gd#L311) | `open:0x800136d8` play_movie | transcribed |
-| [`_start_title_music`](godot/opening.gd#L326) | `open:0x8001273c` play_title_music | transcribed |
-| [`_movie_tick`](godot/opening.gd#L338) | `open:0x80013960` play_movie+0x288 | transcribed |
+| [`movie_rect`](godot/opening.gd#L334) | `open:0x80013b6c` sub_80013b6c | partial |
+| [`_start_title_music`](godot/opening.gd#L339) | `open:0x8001273c` play_title_music | transcribed |
+| [`_movie_tick`](godot/opening.gd#L351) | `open:0x80013960` play_movie+0x288 | transcribed |
 |  | `open:0x80011ee0` open_main+0xcc | transcribed |
-| [`_fade_in`](godot/opening.gd#L369) | — port's own, *engine*: into the title's fade-in, its clock and the music | |
-| [`_entries`](godot/opening.gd#L388) | — port's own, *helper*: layer_c on the title's own pulse, into `entries` | |
-| [`layer_c`](godot/opening.gd#L404) | `open:0x80012ea0` title_layer_c | verified |
-| [`faded`](godot/opening.gd#L428) | `open:0x8001333c` sub_8001333c | transcribed |
-| [`confirm_plan`](godot/opening.gd#L438) | `open:0x800123cc` title_confirm_fade | verified |
-| [`_confirm_tick`](godot/opening.gd#L456) | — port's own, *engine*: title_confirm_fade's frames, one a tick, the music's volume Godot's | |
-| [`_title_tick`](godot/opening.gd#L490) | `open:0x80012044` open_main+0x230 | transcribed |
-| [`title_menu`](godot/opening.gd#L532) | `open:0x800131ac` title_menu | verified |
-| [`_fresh`](godot/opening.gd#L549) | — port's own, *helper*: a button down in `now` and not in `prev` | |
-| [`_draw`](godot/opening.gd#L554) | — port's own, *engine*: draws what the state shows | |
-| [`_draw_still`](godot/opening.gd#L567) | — port's own, *engine*: one decoded frame, in place of a movie that has not been converted | |
-| [`layer_ab`](godot/opening.gd#L590) | `open:0x8001279c` title_layer_a | verified |
+| [`_fade_in`](godot/opening.gd#L382) | — port's own, *engine*: into the title's fade-in, its clock and the music | |
+| [`_entries`](godot/opening.gd#L401) | — port's own, *helper*: layer_c on the title's own pulse, into `entries` | |
+| [`layer_c`](godot/opening.gd#L417) | `open:0x80012ea0` title_layer_c | verified |
+| [`faded`](godot/opening.gd#L441) | `open:0x8001333c` sub_8001333c | transcribed |
+| [`confirm_plan`](godot/opening.gd#L451) | `open:0x800123cc` title_confirm_fade | verified |
+| [`_confirm_tick`](godot/opening.gd#L469) | — port's own, *engine*: title_confirm_fade's frames, one a tick, the music's volume Godot's | |
+| [`_title_tick`](godot/opening.gd#L503) | `open:0x80012044` open_main+0x230 | transcribed |
+| [`title_menu`](godot/opening.gd#L545) | `open:0x800131ac` title_menu | verified |
+| [`_fresh`](godot/opening.gd#L562) | — port's own, *helper*: a button down in `now` and not in `prev` | |
+| [`_draw`](godot/opening.gd#L567) | — port's own, *engine*: draws what the state shows | |
+| [`_draw_still`](godot/opening.gd#L580) | — port's own, *engine*: one decoded frame, in place of a movie that has not been converted | |
+| [`layer_ab`](godot/opening.gd#L603) | `open:0x8001279c` title_layer_a | verified |
 |  | `open:0x80012b0c` title_layer_b | verified |
-| [`_draw_title`](godot/opening.gd#L619) | — port's own, *engine*: title_layer_a's art drawn, at its colour less the fade | |
-| [`_prim_rect`](godot/opening.gd#L627) | — port's own, *helper*: a primitive's rectangle, x0, y0 to x3, y3 | |
-| [`_tint`](godot/opening.gd#L632) | — port's own, *helper*: a colour less the fade, as Godot's tint (0x80 is 1) | |
-| [`_draw_added`](godot/opening.gd#L638) | — port's own, *engine*: the layers' added primitives: KING'S and FIELD II out of their pictures, b's strips out of the text page | |
-| [`_draw_entries`](godot/opening.gd#L656) | — port's own, *engine*: title_layer_c's quads, drawn added (GetTPage's abr 1) on the node `lit` | |
-| [`_draw_loading`](godot/opening.gd#L678) | `open:0x800121f8` open_main+0x3e4 | transcribed |
-| [`_caption`](godot/opening.gd#L689) | — port's own, *check*: the readout line | |
+| [`_draw_title`](godot/opening.gd#L632) | — port's own, *engine*: title_layer_a's art drawn, at its colour less the fade | |
+| [`_prim_rect`](godot/opening.gd#L640) | — port's own, *helper*: a primitive's rectangle, x0, y0 to x3, y3 | |
+| [`_tint`](godot/opening.gd#L645) | — port's own, *helper*: a colour less the fade, as Godot's tint (0x80 is 1) | |
+| [`_draw_added`](godot/opening.gd#L651) | — port's own, *engine*: the layers' added primitives: KING'S and FIELD II out of their pictures, b's strips out of the text page | |
+| [`_draw_entries`](godot/opening.gd#L669) | — port's own, *engine*: title_layer_c's quads, drawn added (GetTPage's abr 1) on the node `lit` | |
+| [`_draw_loading`](godot/opening.gd#L691) | `open:0x800121f8` open_main+0x3e4 | transcribed |
+| [`_caption`](godot/opening.gd#L702) | — port's own, *check*: the readout line | |
 
 ### [`godot/pad.gd`](godot/pad.gd)
 
@@ -2157,37 +2158,37 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 | [`_hooks`](godot/selftest.gd#L6042) | — port's own, *check* | |
 | [`_level_ins`](godot/selftest.gd#L6109) | — port's own, *check* | |
 | [`_title_menu`](godot/selftest.gd#L6191) | — port's own, *check*: opening.gd's title_layer_c and title_confirm_fade against OPEN.EXE's own | |
-| [`_ending`](godot/selftest.gd#L6324) | — port's own, *check* | |
-| [`_lake_runs`](godot/selftest.gd#L6372) | — port's own, *check* | |
-| [`_barrels`](godot/selftest.gd#L6416) | — port's own, *check* | |
-| [`_fountains`](godot/selftest.gd#L6461) | — port's own, *check* | |
-| [`_ticks`](godot/selftest.gd#L6514) | — port's own, *check* | |
-| [`_ticks_whole`](godot/selftest.gd#L6562) | — port's own, *check* | |
-| [`_scenes`](godot/selftest.gd#L6617) | — port's own, *check* | |
-| [`_traps`](godot/selftest.gd#L6671) | — port's own, *check* | |
-| [`_warps`](godot/selftest.gd#L6781) | — port's own, *check* | |
-| [`_levers`](godot/selftest.gd#L6873) | — port's own, *check* | |
-| [`_teleports`](godot/selftest.gd#L6920) | — port's own, *check* | |
-| [`_deaths`](godot/selftest.gd#L6964) | — port's own, *check* | |
-| [`_give_takes`](godot/selftest.gd#L7007) | — port's own, *check* | |
-| [`_trigger_runs`](godot/selftest.gd#L7064) | — port's own, *check* | |
-| [`_use_world`](godot/selftest.gd#L7105) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
-| [`_map_view`](godot/selftest.gd#L7136) | — port's own, *check* | |
-| [`_card_question`](godot/selftest.gd#L7261) | — port's own, *check* | |
-| [`_sage`](godot/selftest.gd#L7367) | — port's own, *check* | |
-| [`_pause_screen`](godot/selftest.gd#L7442) | — port's own, *check*: the PAUSE screen against the game's own | |
-| [`_smith`](godot/selftest.gd#L7520) | — port's own, *check* | |
-| [`_records_run`](godot/selftest.gd#L7651) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
-| [`_records`](godot/selftest.gd#L7668) | — port's own, *check* | |
-| [`_norm`](godot/selftest.gd#L7739) | — port's own, *check* | |
-| [`_inscriptions`](godot/selftest.gd#L7759) | — port's own, *check* | |
-| [`_damage`](godot/selftest.gd#L7804) | — port's own, *check* | |
-| [`_scripts`](godot/selftest.gd#L7847) | — port's own, *check* | |
-| [`_equip`](godot/selftest.gd#L7916) | — port's own, *check* | |
-| [`_objects`](godot/selftest.gd#L7949) | — port's own, *check* | |
-| [`_directions`](godot/selftest.gd#L7984) | — port's own, *check* | |
-| [`_angles`](godot/selftest.gd#L8015) | — port's own, *check* | |
-| [`_levels`](godot/selftest.gd#L8044) | — port's own, *check* | |
+| [`_ending`](godot/selftest.gd#L6334) | — port's own, *check* | |
+| [`_lake_runs`](godot/selftest.gd#L6382) | — port's own, *check* | |
+| [`_barrels`](godot/selftest.gd#L6426) | — port's own, *check* | |
+| [`_fountains`](godot/selftest.gd#L6471) | — port's own, *check* | |
+| [`_ticks`](godot/selftest.gd#L6524) | — port's own, *check* | |
+| [`_ticks_whole`](godot/selftest.gd#L6572) | — port's own, *check* | |
+| [`_scenes`](godot/selftest.gd#L6627) | — port's own, *check* | |
+| [`_traps`](godot/selftest.gd#L6681) | — port's own, *check* | |
+| [`_warps`](godot/selftest.gd#L6791) | — port's own, *check* | |
+| [`_levers`](godot/selftest.gd#L6883) | — port's own, *check* | |
+| [`_teleports`](godot/selftest.gd#L6930) | — port's own, *check* | |
+| [`_deaths`](godot/selftest.gd#L6974) | — port's own, *check* | |
+| [`_give_takes`](godot/selftest.gd#L7017) | — port's own, *check* | |
+| [`_trigger_runs`](godot/selftest.gd#L7074) | — port's own, *check* | |
+| [`_use_world`](godot/selftest.gd#L7115) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
+| [`_map_view`](godot/selftest.gd#L7146) | — port's own, *check* | |
+| [`_card_question`](godot/selftest.gd#L7271) | — port's own, *check* | |
+| [`_sage`](godot/selftest.gd#L7377) | — port's own, *check* | |
+| [`_pause_screen`](godot/selftest.gd#L7452) | — port's own, *check*: the PAUSE screen against the game's own | |
+| [`_smith`](godot/selftest.gd#L7530) | — port's own, *check* | |
+| [`_records_run`](godot/selftest.gd#L7661) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
+| [`_records`](godot/selftest.gd#L7678) | — port's own, *check* | |
+| [`_norm`](godot/selftest.gd#L7749) | — port's own, *check* | |
+| [`_inscriptions`](godot/selftest.gd#L7769) | — port's own, *check* | |
+| [`_damage`](godot/selftest.gd#L7814) | — port's own, *check* | |
+| [`_scripts`](godot/selftest.gd#L7857) | — port's own, *check* | |
+| [`_equip`](godot/selftest.gd#L7926) | — port's own, *check* | |
+| [`_objects`](godot/selftest.gd#L7959) | — port's own, *check* | |
+| [`_directions`](godot/selftest.gd#L7994) | — port's own, *check* | |
+| [`_angles`](godot/selftest.gd#L8025) | — port's own, *check* | |
+| [`_levels`](godot/selftest.gd#L8054) | — port's own, *check* | |
 
 ### [`godot/seq.gd`](godot/seq.gd)
 
@@ -3411,22 +3412,23 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800796c0` rand | [`godot/audio.gd:490`](godot/audio.gd#L490) | `func _rand` | transcribed |
 | `open:0x80011e14` open_main | [`godot/opening.gd:259`](godot/opening.gd#L259) | `func _tick` | transcribed |
 | `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:112`](godot/opening.gd#L112) | `func _ready` | transcribed |
-| `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:337`](godot/opening.gd#L337) | `func _movie_tick` | transcribed |
-| `open:0x80012044` open_main+0x230 | [`godot/opening.gd:489`](godot/opening.gd#L489) | `func _title_tick` | transcribed |
-| `open:0x800121f8` open_main+0x3e4 | [`godot/opening.gd:677`](godot/opening.gd#L677) | `func _draw_loading` | transcribed |
-| `open:0x800123cc` title_confirm_fade | [`godot/opening.gd:437`](godot/opening.gd#L437) | `func confirm_plan` | verified |
+| `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:350`](godot/opening.gd#L350) | `func _movie_tick` | transcribed |
+| `open:0x80012044` open_main+0x230 | [`godot/opening.gd:502`](godot/opening.gd#L502) | `func _title_tick` | transcribed |
+| `open:0x800121f8` open_main+0x3e4 | [`godot/opening.gd:690`](godot/opening.gd#L690) | `func _draw_loading` | transcribed |
+| `open:0x800123cc` title_confirm_fade | [`godot/opening.gd:450`](godot/opening.gd#L450) | `func confirm_plan` | verified |
 | `open:0x80012500` init_graphics | [`godot/boot.gd:59`](godot/boot.gd#L59) | `func _fit` | transcribed |
 | `open:0x80012644` init_sound | [`godot/opening.gd:199`](godot/opening.gd#L199) | `func _init_sound` | partial |
 | `open:0x800126ac` sub_800126ac | [`godot/opening.gd:217`](godot/opening.gd#L217) | `func _open_bank` | partial |
-| `open:0x8001273c` play_title_music | [`godot/opening.gd:325`](godot/opening.gd#L325) | `func _start_title_music` | transcribed |
-| `open:0x8001279c` title_layer_a | [`godot/opening.gd:588`](godot/opening.gd#L588) | `func layer_ab` | verified |
-| `open:0x80012b0c` title_layer_b | [`godot/opening.gd:589`](godot/opening.gd#L589) | `func layer_ab` | verified |
-| `open:0x80012ea0` title_layer_c | [`godot/opening.gd:403`](godot/opening.gd#L403) | `func layer_c` | verified |
-| `open:0x800131ac` title_menu | [`godot/opening.gd:531`](godot/opening.gd#L531) | `func title_menu` | verified |
-| `open:0x8001333c` sub_8001333c | [`godot/opening.gd:427`](godot/opening.gd#L427) | `func faded` | transcribed |
+| `open:0x8001273c` play_title_music | [`godot/opening.gd:338`](godot/opening.gd#L338) | `func _start_title_music` | transcribed |
+| `open:0x8001279c` title_layer_a | [`godot/opening.gd:601`](godot/opening.gd#L601) | `func layer_ab` | verified |
+| `open:0x80012b0c` title_layer_b | [`godot/opening.gd:602`](godot/opening.gd#L602) | `func layer_ab` | verified |
+| `open:0x80012ea0` title_layer_c | [`godot/opening.gd:416`](godot/opening.gd#L416) | `func layer_c` | verified |
+| `open:0x800131ac` title_menu | [`godot/opening.gd:544`](godot/opening.gd#L544) | `func title_menu` | verified |
+| `open:0x8001333c` sub_8001333c | [`godot/opening.gd:440`](godot/opening.gd#L440) | `func faded` | transcribed |
 | `open:0x8001362c` play_sound | [`godot/opening.gd:241`](godot/opening.gd#L241) | `func play_sound` | verified |
 | `open:0x800136d8` play_movie | [`godot/opening.gd:310`](godot/opening.gd#L310) | `func _start_movie` | transcribed |
-| `open:0x80013960` play_movie+0x288 | [`godot/opening.gd:336`](godot/opening.gd#L336) | `func _movie_tick` | transcribed |
+| `open:0x80013960` play_movie+0x288 | [`godot/opening.gd:349`](godot/opening.gd#L349) | `func _movie_tick` | transcribed |
+| `open:0x80013b6c` sub_80013b6c | [`godot/opening.gd:333`](godot/opening.gd#L333) | `func movie_rect` | partial |
 | `open:0x80014264` card_list_saves | [`godot/card.gd:356`](godot/card.gd#L356) | `func saves` | transcribed |
 
 ## What is not covered, in the order worth doing

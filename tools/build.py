@@ -536,7 +536,8 @@ def main(quick=False, only_check=False, since=None):
         "the title's menu, against OPEN.EXE's own title_layer_c and title_confirm_fade, its menu and its sounds",
         ["title_layer_c, OPEN.EXE's own", "title_confirm_fade, OPEN.EXE's own",
          "title_layer_a and title_layer_b, OPEN.EXE's own", "title_menu, OPEN.EXE's own",
-         "play_sound, OPEN.EXE's own", "the menu's bank", "first difference"]))
+         "play_sound, OPEN.EXE's own", "the menu's bank", "the movies' picture",
+         "first difference"]))
     steps.append((["tools/ending.py", "--check"],
         "the ending, against END.EXE's own end_main, end_movie_rect and end_play_movie",
         ["end_main, the game's", "end_movie_rect, the game's", "end_play_movie, the game's",

@@ -610,6 +610,37 @@ def bank_check(out=sys.stdout):
     return good
 
 
+MOVIE_RECT, MOVIE_ENV = 0x80013B6C, 0x800A40B0
+
+
+def movie_rect_runs():
+    """OPEN.EXE's own sub_80013b6c, play_movie's set-up of the decoder, for
+    each movie index and a few past them: [the index, the first buffer's
+    rectangle (x, y, w, h), the second's, the slice's width and height]."""
+    out = []
+    for i in (0, 1, 2, 3, 4, 5, 0xFF):
+        cpu = _cpu()
+        cpu.call(MOVIE_RECT, i)
+        out.append([i] + [cpu.rd(MOVIE_ENV + 2 * k, 2) for k in range(8)]
+                   + [cpu.rd(MOVIE_ENV + 0x18, 2), cpu.rd(MOVIE_ENV + 0x1A, 2)])
+    return out
+
+
+def movie_rect(i):
+    """The picture's [y, height]: movie 0 letterboxed, the others whole."""
+    return [0, 0xF0] if i != 0 else [0x20, 0xB0]
+
+
+def movie_rect_check(out=sys.stdout):
+    runs = movie_rect_runs()
+    ok = sum(1 for r in runs if r[1] == 0 and r[3] == 0x140 and [r[2], r[4]] == movie_rect(r[0]))
+    print(f"  the movies' picture, OPEN.EXE's own sub_80013b6c: {ok} of {len(runs)} indices -- "
+          f"x 0 and 320 wide, the y and the height (movie 0 176 lines from 32)", file=out)
+    if ok != len(runs):
+        print(f"    first difference: {next(r for r in runs if [r[2], r[4]] != movie_rect(r[0]))}", file=out)
+    return ok == len(runs)
+
+
 def check(out=sys.stdout):
     a = layer_check(out)
     b = confirm_check(out)
@@ -617,7 +648,8 @@ def check(out=sys.stdout):
     d = menu_check(out)
     e = play_check(out)
     f = bank_check(out)
-    return a and b and c and d and e and f
+    g = movie_rect_check(out)
+    return a and b and c and d and e and f and g
 
 
 def export(out_dir):
@@ -626,7 +658,7 @@ def export(out_dir):
     doc = {"_note": "tools/title.py: OPEN.EXE's own title_layer_c and title_confirm_fade, "
                     "title_menu, play_sound and the menu's bank",
            "layer_runs": layer_runs(60), "confirm": confirm_runs(), "ab_runs": ab_runs(40),
-           "menu_runs": menu_runs(), "play_runs": play_runs()}
+           "menu_runs": menu_runs(), "play_runs": play_runs(), "movie_rects": movie_rect_runs()}
     try:
         b = bank_run()
         doc["bank"] = {"id": b["id"], "spu": SPU_FIRST, "head": b["head"]}
