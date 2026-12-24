@@ -2186,7 +2186,7 @@
  "0x800279d8": {
   "name": "pad_drain_press",
   "kind": "code",
-  "evidence": "when the word at $gp+0x34 is 1 it clears it and spins PadRead(1) with a VSync between, up to eight frames, until nothing is held, then clears $gp+0x4c -- swallowing the press that opened a screen. Eleven callers, every one a menu"
+  "evidence": "when the word at $gp+0x34 is 1 it clears it and looks at PadRead(1) with a VSync between while anything is held, up to eight blanks; on the ninth look, still held, it gives up and clears $gp+0x4c, the selection's pulse (not at a release, as this note once said) -- so a press moves a menu once and a button held on moves it again every ten blanks. Eleven callers, every one a menu; tools/cardq.py held_run runs it inside card_format_question on a pad that changes a blank at a time"
  },
  "0x80027688": {
   "name": "ui_menu_label",

@@ -19,6 +19,14 @@ it?" at x 0x4c and y 0x7a, 0x89, 0x98, the frame (0x32, 0x68, 0xdc, 0x51),
 and the confirm and cancel buttons with "select" and "return". The answer
 chosen is 0 for "yes", -1 for "no", and the cancel is -1.
 
+And on a pad that changes a blank at a time (`held_run`), the question's
+loop with the pad's own two routines left in: `pad_drain_press` before each
+read, while `pad_read_latch`'s latch says the last word held something,
+looks at the pad a blank at a time until nothing is held or eight blanks
+have gone, and gives up -- the read then takes the word still held, so a
+button held on moves the answer again every ten blanks (the self-test holds
+`menu.gd pad_blank` to every look, read and sound, at its blank).
+
 Each case puts the pulse, the boxes' byte and a few words into menu1's RAM,
 runs `card_format_question` with the pad stood in, and keeps the primitives of the
 frame after the last word (`mipsrun.two_d`) and the pulses it was drawn with;
@@ -119,6 +127,84 @@ def run_case(ram, rng):
             "heard": list(mipsrun.HEARD)}
 
 
+# What card_format_question draws each frame: frame_begin, the answers
+# (sub_80025b24), the plate, the labels, the frame, the buttons and their words.
+DRAWN = (0x80026FE4, 0x80025B24, 0x80025F38, 0x800261DC, 0x80026ACC, 0x800269C0,
+         0x80026570)
+
+
+def held_run(ram, rng):
+    """The question run whole with the pad's own two routines left in --
+    `pad_drain_press` and `pad_read_latch` -- over a pad that changes a
+    blank at a time: words held for a few blanks, some long enough for the
+    drain to give up on, then the confirm or the cancel. PadRead hands the
+    word of the blank it is asked in, VSync(0) and frame_end's wait move to
+    the next blank, pad_wait_release waits blanks until nothing is held.
+    Kept: every PadRead the two routines make, at its blank (`d` the drain's
+    look, `r` the read); every sound at its blank; the answer, None when the
+    pad ran out first (a press too short to fall on a read is missed)."""
+    probe, _ = _cpu(ram, [])
+    confirm, cancel = probe.rd(CONFIRM_MASK, 4), probe.rd(CANCEL_MASK, 4)
+    script = []
+    for _ in range(rng.randrange(1, 8)):
+        w = rng.choice((UP, DOWN, DOWN, 0, 0, UP | DOWN, LEFT, 0x10, UP | confirm))
+        script += [w] * rng.choice((1, 2, 3, 5, 8, 9, 10, 11, 12, 19, 21, 30))
+    script += [rng.choice((confirm, confirm, cancel))] * rng.choice((1, 2, 3, 6, 12, 12, 16, 24))
+    latch = rng.choice((0, 0, 1))
+    cpu = mipsrun.menu_cpu(ram)
+    blank = [0]
+    pads, sounds = [], []
+    limit = len(script) + 40
+
+    def word():
+        return script[blank[0]] if blank[0] < len(script) else 0
+
+    def step(n):
+        blank[0] += n
+        if blank[0] > limit:
+            raise Done()
+
+    def vsync(c):
+        mode = c.r[4] - (1 << 32) if c.r[4] & 0x80000000 else c.r[4]
+        if mode == 0:
+            step(1)
+        elif mode > 1:
+            step(mode)              # the blank after next, from the last VSync's
+        return 0
+
+    def pad(c):
+        ra = c.r[31]
+        kind = ("d" if PAD_DRAIN <= ra < PAD_DRAIN + 0x68 else
+                "r" if PAD_LATCH <= ra < PAD_LATCH + 0x34 else "?")
+        pads.append([blank[0], kind])
+        return word()
+
+    def wait(c):
+        c.wr(mipsrun.GP + 0x34, 4, 0)
+        while word() != 0:
+            step(1)
+        return 0
+
+    def sound(c):
+        sounds.append([blank[0], c.r[4]])
+        return 0
+    cpu.hooks[mipsrun.VSYNC] = vsync
+    cpu.hooks[mipsrun.PAD_READ] = pad
+    cpu.hooks[FRAME_END] = lambda c: step(1) or 0
+    cpu.hooks[PAD_WAIT] = wait
+    cpu.hooks[mipsrun.UI_SOUND] = sound
+    for a in DRAWN:                   # the frames' drawing, which reads no pad
+        cpu.hooks[a] = lambda c: 0
+    cpu.wr(mipsrun.GP + 0x34, 4, latch)
+    try:
+        answer = cpu.call(QUESTION)
+        answer = answer - (1 << 32) if answer & 0x80000000 else answer
+    except Done:
+        answer = None
+    return {"screen": "question_held", "script": script, "latch": latch, "confirm": confirm,
+            "cancel": cancel, "pads": pads, "sounds": sounds, "answer": answer}
+
+
 # --- the title's screen -------------------------------------------------------
 
 READ_OVERLAY_ARG2 = 0x8001FA60
@@ -187,14 +273,26 @@ def cases(n=40, runs=100, titles=120, seed=0x560):
             [title_run(ram, rng) for _ in range(titles)])
 
 
+def held_runs(n=300, seed=0x9D8):
+    """`held_run` n times over menu1; [] without the snapshot."""
+    ram = _menu1()
+    if ram is None:
+        return []
+    rng = random.Random(seed)
+    return [held_run(ram, rng) for _ in range(n)]
+
+
 def export(out_dir):
     cs, rs, ts = cases()
+    hs = held_runs()
     with open(os.path.join(out_dir, "cardq.json"), "w") as fh:
         json.dump({"_note": "tools/cardq.py: card_format_question's frames as the game's own draws them "
-                            "over menu1, and its runs on scripted pads; read_overlay_arg2 run whole "
-                            "with the card stood in", "cases": cs, "runs": rs, "titles": ts},
+                            "over menu1, and its runs on scripted pads, and on a pad that changes a "
+                            "blank at a time with the drain and the latch the game's own; "
+                            "read_overlay_arg2 run whole with the card stood in",
+                   "cases": cs, "runs": rs, "titles": ts, "held": hs},
                   fh, separators=(",", ":"))
-    return len(cs), len(rs) + len(ts)
+    return len(cs), len(rs) + len(ts) + len(hs)
 
 
 def main():
@@ -221,6 +319,15 @@ def main():
         ways[k] = ways.get(k, 0) + 1
     print(f"  the title's screen (read_overlay_arg2) run whole over menu1, the card stood in: "
           f"{len(ts)} runs -- by (boxes, the list, a slot) {dict(sorted(ways.items()))}")
+    hs = held_runs()
+    gave_up = sum(1 for h in hs for i in range(1, len(h["pads"]))
+                  if h["pads"][i][1] == "r" and h["pads"][i - 1][1] == "d"
+                  and h["pads"][i][0] == h["pads"][i - 1][0]
+                  and h["script"][h["pads"][i][0]:h["pads"][i][0] + 1] not in ([], [0]))
+    print(f"  on a pad that changes a blank at a time, pad_drain_press and pad_read_latch the "
+          f"game's own: {len(hs)} runs, {sum(1 for h in hs if h['answer'] is None)} with the "
+          f"last press missed, {sum(len(h['pads']) for h in hs)} looks at the pad, "
+          f"{gave_up} reads of a word held through the drain's eight blanks")
     return 0 if drawn == len(cs) else 1
 
 

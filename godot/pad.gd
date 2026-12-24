@@ -100,6 +100,7 @@ static var menu_buttons := [0x40, 0x20, 3, 1]
 static var now := 0
 static var prev := 0
 static var releasing := false            # wait_release's: words of nothing until all is let go
+static var latched := false              # gp+0x34: pad_read_latch read a word holding something
 
 # The emulator can drive this instead of the keyboard. `emu/bp16.lua` writes the
 # game's own decoded button word -- 0x801b265c, the same word player_controller
@@ -205,9 +206,22 @@ static func poll() -> void:
 # game waits there; the port's frames go on, and poll reads nothing until
 # then, so the press that ended a screen is not read again by what comes
 # after it.
-# @orig game:0x80027a40 pad_wait_release  status:transcribed -- the wait as words of nothing while the frames go on
+# @orig game:0x80027a40 pad_wait_release  status:transcribed -- the latch let go (gp+0x34 0), and the wait as words of nothing while the frames go on
 static func wait_release() -> void:
+	latched = false
 	releasing = true
+
+
+# pad_read_latch (0x800279a4): the pad's word whole -- every button held, not
+# the ones newly down -- and, when it holds anything, the latch set (gp+0x34
+# 1), which has the menu's next pad_drain_press wait the press out
+# (KFMenu.pad_blank).
+# @orig game:0x800279a4 pad_read_latch  status:verified 300/300 -- tools/cardq.py held_runs: card_format_question run whole as the game's own runs it on a pad that changes a blank at a time, every read's blank (the self-test's the card's question:)
+static func read_latch(word: int) -> int:
+	word &= 0xFFFF
+	if word != 0:
+		latched = true
+	return word
 
 
 # @port helper -- the test every reader of a slot makes inline: this frame's word & the slot

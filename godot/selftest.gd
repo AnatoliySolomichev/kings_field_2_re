@@ -7332,7 +7332,8 @@ func _map_view() -> bool:
 # (tools/cardq.py): each frame after a few words that turn between the
 # answers -- format_press over them, then format_page -- primitive for
 # primitive, and each run on scripted words: the answer, how many words it
-# took and the sounds.
+# took and the sounds; and each run on a pad that changes a blank at a time
+# (pad_blank, the drain and the latch).
 func _card_question() -> bool:
 	if not FileAccess.file_exists("res://cardq.json"):
 		print("the card's question: no cases (tools/cardq.py --export)")
@@ -7392,6 +7393,50 @@ func _card_question() -> bool:
 					str(r["words"]), str(a), used, heard, int(r["answer"]), int(r["used"]), str(r["heard"])]
 	print("the card's question: %d of %d frames of card_format_question as the game's own draws them, primitive for primitive; %d of %d runs on scripted pads as it answers them, the words it takes and the sounds" % [
 		n - bad, n, runs - runs_bad, runs])
+	# on a pad that changes a blank at a time, the drain and the latch the
+	# game's own: pad_blank's every look and read at its blank, the sounds at
+	# theirs, the answer
+	var held := 0
+	var held_bad := 0
+	var latched_was := KFPad.latched
+	for h in d.get("held", []):
+		held += 1
+		var script: Array = h["script"]
+		KFPad.latched = int(h["latch"]) != 0
+		var st := KFMenu.pad_state()
+		var sel := 1
+		var a = null
+		var pads := []
+		var sounds := []
+		for b in script.size() + 41:
+			var w := KFMenu.pad_blank(st, int(script[b]) if b < script.size() else 0, 1)
+			if bool(st["polled"]):
+				pads.append([b, "d"])
+			if w < 0:
+				continue
+			pads.append([b, "r"])
+			KFMenu.heard.clear()
+			var f := KFMenu.format_press(sel, w, int(h["confirm"]), int(h["cancel"]))
+			for x in KFMenu.heard:
+				sounds.append([b, int(x)])
+			sel = int(f[0])
+			if f[1] != null:
+				a = int(f[1])
+				break
+		KFMenu.heard.clear()
+		var want_pads := []
+		for p in h["pads"]:
+			want_pads.append([int(p[0]), str(p[1])])
+		var want_a = null if h["answer"] == null else int(h["answer"])
+		if str(pads) != str(want_pads) or str(sounds) != str(_ints(h["sounds"])) or str(a) != str(want_a):
+			held_bad += 1
+			if first == "":
+				first = "held run %s (latch %d): godot answered %s, looks %s, sounds %s; the game %s, %s, %s" % [
+					str(script), int(h["latch"]), str(a), str(pads), str(sounds), str(want_a),
+					str(want_pads), str(h["sounds"])]
+	KFPad.latched = latched_was
+	print("the card's question: %d of %d runs on a pad that changes a blank at a time as the game's own runs them, pad_drain_press and pad_read_latch its own: every look at the pad and every read at its blank, the sounds at theirs, the answer" % [
+		held - held_bad, held])
 	# read_overlay_arg2 run whole with the card stood in: the boxes it hands
 	# sub_8001eb3c, the button waits, the sound, the list and the answer
 	var titles := 0
@@ -7428,7 +7473,7 @@ func _card_question() -> bool:
 					int(t["answer"]), str(t["heard"])]
 	print("the title's screen: %d of %d runs of read_overlay_arg2 as the game's own takes them, the card stood in -- every box and its lines, the waits, the sound, the list and the answer" % [
 		titles - titles_bad, titles])
-	bad += titles_bad
+	bad += titles_bad + held_bad
 	if first != "":
 		print("  first difference: " + first)
 	return bad == 0 and runs_bad == 0

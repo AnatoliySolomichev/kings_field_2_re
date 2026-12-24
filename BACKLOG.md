@@ -843,8 +843,13 @@ Eating heals. Left, roughly in order:
   movies of their own, `\STR\S04..S15`, and the gates on story flags);
   service `0x30`, the sage (`sage_choose`, FORMATS.md "The sage"), is in
   but for the chosen thing's turning model;
-* `pad_read_latch`'s repeat while a direction is held -- the port reads new
-  presses only;
+* `pad_read_latch`'s repeat while a direction is held -- in, 2026-12-24
+  (FORMATS.md, "How a menu reads the pad"): `menu.gd pad_blank` reads the
+  word whole and runs `pad_drain_press` before it, held to the game's own
+  blank for blank (`tools/cardq.py held_run`, 300 of 300). The game's 36
+  `pad_wait_release`s are one rule in the port, a screen come up waits for
+  every button to be let go (`menu.gd _process`); a screen whose call the
+  game makes without one would differ, and none has been found;
 * the way in and out, `sub_800305d8`, is in since 2026-11-30 (FORMATS.md,
   "USE and the menu's button": 420 of 420 against the game's own, the
   calls in order) -- USE and the menu read in the player's frame for the

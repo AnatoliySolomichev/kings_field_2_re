@@ -6438,8 +6438,9 @@ the z angle, TRIANGLE and SQUARE quicken and slow the turn by 1; with
 START held: R1 and R2 move it along x by `0x20`, L1 and L2 along y,
 TRIANGLE `0x20` further, SQUARE `0x20` nearer while it is past `0x280`.
 With either held it lets `pad_read_latch`'s latch go (`gp+0x34`) and waits
-two blanks, so the held word is read again every frame and the model turns
-while the buttons are held. (The guide's TRIANGLE is the callers' test of
+for the blank after next (`VSync(2)`), so no drain holds the next read and
+the model turns every four blanks while the buttons are held ("How a menu
+reads the pad"). (The guide's TRIANGLE is the callers' test of
 the same word, with neither held.)
 
 **How it is drawn.** `sub_8004290c` puts object 0 of the posed model
@@ -6807,6 +6808,34 @@ colour; `ui_prim_quad` (`0x80027494`) fills its four corners and four UV pairs
 — the `POLY_FT4` layout exactly; `ui_prim_add` (`0x80027530`) files it into the
 ordering table at a depth the caller picks; and `pad_read_latch`
 (`0x800279a4`) reads the pad and sets a flag if anything at all is down.
+
+**How a menu reads the pad, and why a held button repeats.** A screen's
+loop reads one word (`pad_read_latch`: PadRead whole -- every button held,
+not the ones newly down -- and the latch `gp+0x34` set when it holds
+anything) and draws two frames, `frame_end` waiting a blank after each.
+Eleven of the readers -- `sub_800221e8`, `ui_menu_chrome`, `ui_prompt`,
+`ui_guide`, the OPTION screens, BUTTON CONFIG, QUIT GAME, the ratings, the
+pager and Ichrius' key -- call `pad_drain_press` (`0x800279d8`) first: with
+the latch set it lets it go and looks at the pad again, a VSync between,
+while anything is held -- at most eight blanks; on the ninth look, still
+held, it gives up and puts the selection's pulse back (`gp+0x4c` 0), and
+the read takes the word still held. So a press moves a list once, and a
+button held on moves it again every ten blanks, six times a second: the
+lists scroll and OPTION 1's sliders climb while a direction is held. (The
+symbol's old note had the pulse put back at every release; it is only at
+the give-up.) The PAUSE screen and the two views (`sub_8001babc`,
+`sub_8001b5c4`) read with no drain, the views after every frame;
+`pad_wait_release` (`0x80027a40`), which every choice that opens or leaves
+a screen calls (36 callers), lets the latch go and waits for every button
+to be let go. `ui_menu_chrome` with SELECT or START held lets the latch go
+and waits for the blank after next (`VSync(2)`: the library waits until
+the vblank count passes the last VSync's by one, then for the next), so
+the model turns every four blanks. `tools/cardq.py held_run` runs
+`card_format_question` whole on a pad that changes a blank at a time, the
+two routines its own: `menu.gd pad_blank` takes every look and every read
+at the same blank, 300 of 300 runs. The port's menus read the word whole
+since (2026-12-24); before, they read only the buttons newly down, and a
+held direction never repeated.
 
 ### What a creature is worth
 

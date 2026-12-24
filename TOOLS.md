@@ -1561,7 +1561,14 @@ lines, the waits, the sound, the list and the answer; the self-test's `the
 title's screen:` holds `menu.gd title_way` and `title_box_args` to them,
 120 of 120 (put back, CONTINUE taken for any choice but NEW fails 12, the
 required box two narrower 21). `godot/titlecheck.gd`, after `worldcheck.gd`
-in `level3d.py`, runs the screen end to end into the world.
+in `level3d.py`, runs the screen end to end into the world. And 300 runs of
+the question on a pad that changes a blank at a time, `pad_drain_press` and
+`pad_read_latch` the game's own (`held_run`: PadRead answers the blank's
+word, VSync and `frame_end` move to the next blank, `pad_wait_release`
+waits blanks until nothing is held): every look at the pad and every read
+at its blank, the sounds at theirs, the answer -- 1015 of the reads take a
+word held through the drain's eight blanks. The self-test holds `menu.gd
+pad_blank` to them, 300 of 300; put back, a drain of seven blanks passes 17.
 
 **`sage.py`** -- the sage's choice, `sage_choose` (`0x80021aac`), as the
 game's own draws and answers it over menu1, the turning model and the pad
