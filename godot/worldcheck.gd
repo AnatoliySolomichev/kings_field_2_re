@@ -14,7 +14,10 @@ extends SceneTree
 #   a thing a creature drops, its node made as the game runs, taken in by
 #   walk.gd, drawn by the view and lit at the draw, and let go with its node;
 #   a thing given (object_give) flown to the eye, taken with USE, in the pack
-#   and the world let go.
+#   and the world let go;
+#   a teleport's kept frame (KFCapture) over a picture of the check's own:
+#   the world held, the colour, the 0x0000 texel, the corners, the buffers
+#   never cleared, and the world let go after 66 frames.
 #
 #   godot-4 --headless --path out/godot --script res://worldcheck.gd
 #
@@ -50,6 +53,7 @@ func _process(_dt: float) -> bool:
 	ok = _trap_use() and ok
 	ok = _stamps_in_step() and ok
 	ok = _given() and ok
+	ok = _capture() and ok
 	ok = _made_node() and ok            # last: it takes a slot of the ring
 	if not ok:
 		quit(1)
@@ -372,6 +376,53 @@ func _given() -> bool:
 		typ, "yes" if started else "NO", steps, "yes" if done else "NO", "yes" if have else "NO",
 		"yes" if gone else "NO"])
 	return started and done and have and gone
+
+
+# A teleport's kept frame (KFCapture: screen_capture's two calls, dir 1 and
+# -1, as opcode 0xe8 makes them) over a picture of the check's own, its
+# frames stepped a vertical blank at a time: the world held from the call;
+# frame 0 the picture under 131/128 over the other buffer, which shows where
+# a texel is 0x0000; the last frame black inside (124, 93)-(196, 147) and
+# the frames before it around, nothing having been cleared; the last frame
+# on the screen a frame more, and the world let go after 66.
+# @port check -- screen_capture's frames end to end: the hold, the buffers, the colour, the corners
+func _capture() -> bool:
+	var cap := KFCapture.new()
+	world.add_child(cap)
+	cap.play([1, -1])
+	var held: bool = KFGame.modal and cap.visible
+	var pic := Image.create(320, 240, false, Image.FORMAT_RGBA8)
+	for y in 240:
+		for x in 320:
+			pic.set_pixel(x, y, Color8(64 + x % 128, 64 + y % 128, 100))
+	pic.fill_rect(Rect2i(10, 10, 20, 20), Color8(0, 0, 0))
+	var under := Image.create(320, 240, false, Image.FORMAT_RGBA8)
+	under.fill(Color8(255, 255, 255))
+	cap.bufs = [pic, under]
+	cap.texs = [ImageTexture.create_from_image(pic), ImageTexture.create_from_image(under)]
+	var step := 1.0 / 60.0 + 0.000001
+	cap._process(step)
+	var b: Image = cap.bufs[1]
+	var want := int(round(minf(255.0, (64 + 100) * 131.0 / 128.0)))
+	var got := b.get_pixel(100, 50).r8
+	var alone := b.get_pixel(15, 15).r8 == 255
+	var first := absi(got - want) <= 1 and alone
+	var ticks := 1
+	var last_black := false
+	var around := false
+	while cap.visible and ticks < 200:
+		if ticks == 64:                  # the second call's last frame just drawn
+			var d: Image = cap.bufs[cap.drawn]
+			last_black = d.get_pixel(150, 120).r8 == 0 and d.get_pixel(190, 140).r8 == 0
+			around = d.get_pixel(60, 60).r8 > 0 and d.get_pixel(250, 200).r8 > 0
+		cap._process(step)
+		ticks += 1
+	var let_go: bool = not cap.visible and not KFGame.modal
+	cap.queue_free()
+	print("a teleport's kept frame: held %s, frame 0 %d of %d and the 0x0000 texel %s, the last black inside %s and the frames around %s, let go after %d frames %s" % [
+		"yes" if held else "NO", got, want, "left alone" if alone else "DRAWN",
+		"yes" if last_black else "NO", "yes" if around else "NO", ticks, "yes" if let_go else "NO"])
+	return held and first and last_black and around and let_go and ticks == 66
 
 
 # A drop as ai.gd's creatures leave one (loot.gd spawn: a copy of its type's

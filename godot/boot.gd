@@ -73,6 +73,11 @@ func _exec() -> void:
 		c.queue_free()
 	match next_exe:
 		OPEN:
+			# the title's pictures go into VRAM: what a level left there is
+			# none the next level's to know (KFCrossing.came_from)
+			KFCrossing.came_from = -1
+			KFCrossing.vram_level = -1
+			KFCrossing.vram_set = ""
 			var op := preload("res://opening.gd").new()
 			op.shell = self
 			screen.add_child(op)
