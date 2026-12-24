@@ -203,6 +203,8 @@ func _swap(n: Node, shaders: Dictionary) -> void:
 
 var _shaders := {}
 var _world := {}                # an imported material -> the world's twin of it
+var pages := {}                 # the world's material -> the page the glTF gave it
+var _sets := {}                 # a texture of a set's folder, loaded once
 
 
 # The world's material for one the glTF brought: the depth cue and the
@@ -235,15 +237,46 @@ func world_of(m: BaseMaterial3D) -> ShaderMaterial:
 		_shaders[key] = sh
 	var s := ShaderMaterial.new()
 	s.shader = _shaders[key]
-	s.set_shader_parameter("page", m.albedo_texture)
+	s.set_shader_parameter("page", _page(m.albedo_texture))
 	s.set_shader_parameter("scrolls", scrolls)
 	s.set_shader_parameter("cued", cued)
+	pages[s] = m.albedo_texture
 	codes[s] = [cull, scrolls]
 	_world[m] = s
 	every.append(s)
 	if scrolls:
 		mats.append(s)
 	return s
+
+
+# A page of the level's own as VRAM holds it: the level's own picture, or
+# the one a set has for it (KFCrossing.texture_set -- level 12, by the level
+# the player came from and the set its crossings loaded since).
+# @port engine -- the pixels level_load's RTIM.T and the level before left at a page, as one texture or another
+func _page(t: Texture2D) -> Texture2D:
+	var folder := KFCrossing.texture_set()
+	if folder == "" or t == null:
+		return t
+	var own := "res://tex/lv%02d/" % KFGame.level
+	var name := t.resource_path.get_file()
+	if not t.resource_path.begins_with(own) or not name in KFCrossing.retex["textures"]:
+		return t
+	var path := "res://%s/%s" % [folder, name]
+	if not _sets.has(path):
+		_sets[path] = load(path) if ResourceLoader.exists(path) else t
+	return _sets[path]
+
+
+# A crossing of the level's own loaded a texture set alone: every material
+# of the world drawn again with what VRAM holds now, the semi-transparent
+# twins with theirs.
+# @port engine -- the pages after object_trigger's RTIM.T alone, on every material already made
+func retexture() -> void:
+	for m in pages:
+		(m as ShaderMaterial).set_shader_parameter("page", _page(pages[m]))
+	for k in semis:
+		(semis[k] as ShaderMaterial).set_shader_parameter("page",
+			(k[0] as ShaderMaterial).get_shader_parameter("page"))
 
 
 var _semi_shaders := {}

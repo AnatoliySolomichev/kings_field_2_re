@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1657 functions in 78 files: **787 reproduce
-code of the game** and 870 are the port's own
-(216 check, 48 data, 209 engine, 397 helper). 880 markers, 1710 addresses cited in
+1661 functions in 78 files: **787 reproduce
+code of the game** and 874 are the port's own
+(216 check, 48 data, 212 engine, 398 helper). 880 markers, 1710 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 2255 | **75.0%** | 481 | 100.0% | 61.8% | 17266 |
-| game | 77815 | 66835 | **89.7%** | 10980 | 74.2% | 77.1% | 19807 |
+| game | 77815 | 66835 | **90.0%** | 10980 | 74.2% | 77.3% | 19807 |
 | end | 680 | 572 | **65.2%** | 108 | 100.0% | 54.9% | 9286 |
-| **all** | 81346 | 69714 | **89.0%** | 11632 | 75.7% | 76.3% | 46359 |
+| **all** | 81346 | 69714 | **89.3%** | 11632 | 75.7% | 76.6% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%), 2026-12-22 75.5% (logic 88.1%), 2026-12-22 75.7% (logic 88.3%), 2026-12-22 75.7% (logic 88.3%), 2026-12-23 75.8% (logic 88.4%), 2026-12-23 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-22 74.9% (logic 87.4%), 2026-12-22 74.9% (logic 87.4%), 2026-12-22 75.1% (logic 87.6%), 2026-12-22 75.4% (logic 88.0%), 2026-12-22 75.5% (logic 88.1%), 2026-12-22 75.7% (logic 88.3%), 2026-12-22 75.7% (logic 88.3%), 2026-12-23 75.8% (logic 88.4%), 2026-12-23 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.6% (logic 89.3%).
 
 ## The engine, routine by routine
 
@@ -601,25 +601,27 @@ and to the markers -- a routine is the logic's or the engine's.
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/crossing.gd#L61) | — port's own, *data*: crossNN.json: this level's crossing objects, tools/crossing.py export | |
-| [`own_block`](godot/crossing.gd#L97) | — port's own, *helper*: a level's own block, off its crossings | |
-| [`_process`](godot/crossing.gd#L106) | — port's own, *engine*: the arm at the game's 15 frames a second, while nothing else holds the world | |
-| [`fire`](godot/crossing.gd#L130) | `game:0x8004a7f8` object_interpreter+0x37e8 | verified |
-|  | `game:0x80017c78` object_trigger | partial |
-| [`shifted`](godot/crossing.gd#L147) | `game:0x80017aa4` world_shift | transcribed |
-| [`_cross`](godot/crossing.gd#L162) | — port's own, *engine*: the other level's world loaded, the player carried over and shifted; the world kept for a block of the same level | |
-| [`enter_anew`](godot/crossing.gd#L208) | `game:0x80029188` level_enter_anew | partial |
-| [`warp`](godot/crossing.gd#L230) | — port's own, *engine*: warp_to's fades, then its change of place or level, as _cross makes one | |
-| [`leave`](godot/crossing.gd#L255) | — port's own, *engine*: a level's last frames, then the shell | |
-| [`scene_fade`](godot/crossing.gd#L267) | — port's own, *engine*: a scene's fade, then nothing | |
-| [`scene_movie`](godot/crossing.gd#L274) | — port's own, *engine*: the scene's movie, then its fade back | |
-| [`movie_path`](godot/crossing.gd#L286) | `game:0x80060fd4` str_play+0x2b4 | transcribed |
-| [`_movie`](godot/crossing.gd#L301) | — port's own, *engine*: the scene's movie over the held world, then what follows | |
-| [`_movie_tick`](godot/crossing.gd#L328) | — port's own, *engine*: the movie to its end, as GAME.EXE's str_play plays it, reading no button (BACKLOG.md §12); skipped only with F4 on (KFGame.enhanced, IMPROVEMENTS.md 2) | |
-| [`_movie_done`](godot/crossing.gd#L337) | — port's own, *engine*: the movie gone, and what was to follow it | |
-| [`_fade`](godot/crossing.gd#L358) | — port's own, *engine*: warp_to's fades started: the frames to show and what follows | |
-| [`_fading`](godot/crossing.gd#L368) | — port's own, *engine*: a fade's frames at 15 a second, and what follows them | |
-| [`_jump`](godot/crossing.gd#L398) | — port's own, *engine*: the player put down where warp_to's plan says, and its fades back | |
+| [`_ready`](godot/crossing.gd#L70) | — port's own, *data*: crossNN.json: this level's crossing objects, tools/crossing.py export | |
+| [`_vram_in`](godot/crossing.gd#L109) | — port's own, *engine*: the VRAM a level's RTIM.T is laid over, as the set of textures it makes | |
+| [`texture_set`](godot/crossing.gd#L125) | — port's own, *helper*: retexNN.json's set for (came_from, vram_set) | |
+| [`own_block`](godot/crossing.gd#L139) | — port's own, *helper*: a level's own block, off its crossings | |
+| [`_process`](godot/crossing.gd#L148) | — port's own, *engine*: the arm at the game's 15 frames a second, while nothing else holds the world | |
+| [`fire`](godot/crossing.gd#L172) | `game:0x8004a7f8` object_interpreter+0x37e8 | verified |
+|  | `game:0x80017c78` object_trigger | transcribed |
+| [`shifted`](godot/crossing.gd#L189) | `game:0x80017aa4` world_shift | transcribed |
+| [`_cross`](godot/crossing.gd#L206) | — port's own, *engine*: the other level's world loaded, the player carried over and shifted; the world kept for a block of the same level, its texture set loaded | |
+| [`enter_anew`](godot/crossing.gd#L262) | `game:0x80029188` level_enter_anew | partial |
+| [`warp`](godot/crossing.gd#L286) | — port's own, *engine*: warp_to's fades, then its change of place or level, as _cross makes one | |
+| [`leave`](godot/crossing.gd#L311) | — port's own, *engine*: a level's last frames, then the shell | |
+| [`scene_fade`](godot/crossing.gd#L323) | — port's own, *engine*: a scene's fade, then nothing | |
+| [`scene_movie`](godot/crossing.gd#L330) | — port's own, *engine*: the scene's movie, then its fade back | |
+| [`movie_path`](godot/crossing.gd#L342) | `game:0x80060fd4` str_play+0x2b4 | transcribed |
+| [`_movie`](godot/crossing.gd#L357) | — port's own, *engine*: the scene's movie over the held world, then what follows | |
+| [`_movie_tick`](godot/crossing.gd#L384) | — port's own, *engine*: the movie to its end, as GAME.EXE's str_play plays it, reading no button (BACKLOG.md §12); skipped only with F4 on (KFGame.enhanced, IMPROVEMENTS.md 2) | |
+| [`_movie_done`](godot/crossing.gd#L393) | — port's own, *engine*: the movie gone, and what was to follow it | |
+| [`_fade`](godot/crossing.gd#L414) | — port's own, *engine*: warp_to's fades started: the frames to show and what follows | |
+| [`_fading`](godot/crossing.gd#L424) | — port's own, *engine*: a fade's frames at 15 a second, and what follows them | |
+| [`_jump`](godot/crossing.gd#L454) | — port's own, *engine*: the player put down where warp_to's plan says, and its fades back | |
 
 ### [`godot/cutscene.gd`](godot/cutscene.gd)
 
@@ -1945,13 +1947,15 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_ready`](godot/scroll.gd#L180) | — port's own, *engine*: puts the shader in CODE on every material of the world | |
 | [`_swap`](godot/scroll.gd#L192) | `game:0x80035358` fog_range_set | transcribed |
 |  | `game:0x8003abfc` draw_tmd_object+0xf8 | transcribed |
-| [`world_of`](godot/scroll.gd#L213) | — port's own, *engine*: an imported material as the world's shader draws it | |
-| [`semi_of`](godot/scroll.gd#L254) | — port's own, *engine*: model_prims_semi's rate as one of Godot's blend modes, for the creatures light.gd's semi_rate draws so | |
-| [`_unhandled_input`](godot/scroll.gd#L278) | — port's own, *check*: F2: the darkening off and on, the port's own switch | |
-| [`set_lights`](godot/scroll.gd#L291) | `game:0x8003456c` sub_8003456c | transcribed |
-| [`set_worn`](godot/scroll.gd#L305) | `game:0x8003456c` sub_8003456c | transcribed |
-| [`set_pulse`](godot/scroll.gd#L323) | `game:0x8003456c` sub_8003456c | transcribed |
-| [`_process`](godot/scroll.gd#L339) | `game:0x800351fc` texture_scroll_step | transcribed |
+| [`world_of`](godot/scroll.gd#L215) | — port's own, *engine*: an imported material as the world's shader draws it | |
+| [`_page`](godot/scroll.gd#L256) | — port's own, *engine*: the pixels level_load's RTIM.T and the level before left at a page, as one texture or another | |
+| [`retexture`](godot/scroll.gd#L274) | — port's own, *engine*: the pages after object_trigger's RTIM.T alone, on every material already made | |
+| [`semi_of`](godot/scroll.gd#L287) | — port's own, *engine*: model_prims_semi's rate as one of Godot's blend modes, for the creatures light.gd's semi_rate draws so | |
+| [`_unhandled_input`](godot/scroll.gd#L311) | — port's own, *check*: F2: the darkening off and on, the port's own switch | |
+| [`set_lights`](godot/scroll.gd#L324) | `game:0x8003456c` sub_8003456c | transcribed |
+| [`set_worn`](godot/scroll.gd#L338) | `game:0x8003456c` sub_8003456c | transcribed |
+| [`set_pulse`](godot/scroll.gd#L356) | `game:0x8003456c` sub_8003456c | transcribed |
+| [`_process`](godot/scroll.gd#L372) | `game:0x800351fc` texture_scroll_step | transcribed |
 
 ### [`godot/selftest.gd`](godot/selftest.gd)
 
@@ -2448,8 +2452,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80017210` lob_solve | [`godot/collision.gd:272`](godot/collision.gd#L272) | `func lob_solve` | verified |
 | `game:0x8001749c` sub_8001749c | [`godot/ai.gd:1412`](godot/ai.gd#L1412) | `func lob_to` | verified |
 | `game:0x80017a74` enter_current_level+0x108 | [`godot/levelin.gd:167`](godot/levelin.gd#L167) | `func entry5` | verified |
-| `game:0x80017aa4` world_shift | [`godot/crossing.gd:146`](godot/crossing.gd#L146) | `func shifted` | transcribed |
-| `game:0x80017c78` object_trigger | [`godot/crossing.gd:129`](godot/crossing.gd#L129) | `func fire` | partial |
+| `game:0x80017aa4` world_shift | [`godot/crossing.gd:188`](godot/crossing.gd#L188) | `func shifted` | transcribed |
+| `game:0x80017c78` object_trigger | [`godot/crossing.gd:171`](godot/crossing.gd#L171) | `func fire` | transcribed |
 | `game:0x80017ed0` object_trigger+0x258 | [`godot/map.gd:127`](godot/map.gd#L127) | `func leave` | transcribed |
 | `game:0x80018400` level_load+0xa8 | [`godot/objtable.gd:93`](godot/objtable.gd#L93) | `func cleared` | verified |
 | `game:0x800184e4` level_load+0x18c | [`godot/map.gd:51`](godot/map.gd#L51) | `func level_in` | transcribed |
@@ -2629,7 +2633,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80028e48` player_in_range | [`godot/doors.gd:491`](godot/doors.gd#L491) | `func _lift_clear, line 491` | transcribed |
 | `game:0x80028e9c` sub_80028e9c | [`godot/player.gd:3134`](godot/player.gd#L3134) | `func _clear_motion` | verified |
 | `game:0x80028f90` save_loaded_fixup | [`godot/player.gd:742`](godot/player.gd#L742) | `func save_loaded_fixup` | verified |
-| `game:0x80029188` level_enter_anew | [`godot/crossing.gd:207`](godot/crossing.gd#L207) | `func enter_anew` | partial |
+| `game:0x80029188` level_enter_anew | [`godot/crossing.gd:261`](godot/crossing.gd#L261) | `func enter_anew` | partial |
 | `game:0x80029390` meter_gain | [`godot/weapon.gd:67`](godot/weapon.gd#L67) | `func gain` | verified |
 | `game:0x800293e4` add_armour_ratings | [`godot/equip.gd:86`](godot/equip.gd#L86) | `func add_armour` | verified |
 | `game:0x80029500` player_recalc_stats | [`godot/equip.gd:101`](godot/equip.gd#L101) | `func recalc` | verified |
@@ -2773,14 +2777,14 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800341e8` light_table_reset | [`godot/lighttable.gd:133`](godot/lighttable.gd#L133) | `func reset` | verified |
 | `game:0x80034300` light_table_step | [`godot/lighttable.gd:150`](godot/lighttable.gd#L150) | `func step` | verified |
 | `game:0x80034394` sub_80034394 | [`godot/player.gd:3362`](godot/player.gd#L3362) | `func light_blend` | verified |
-| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:290`](godot/scroll.gd#L290) | `func set_lights` | transcribed |
-| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:304`](godot/scroll.gd#L304) | `func set_worn` | transcribed |
-| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:322`](godot/scroll.gd#L322) | `func set_pulse` | transcribed |
+| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:323`](godot/scroll.gd#L323) | `func set_lights` | transcribed |
+| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:337`](godot/scroll.gd#L337) | `func set_worn` | transcribed |
+| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:355`](godot/scroll.gd#L355) | `func set_pulse` | transcribed |
 | `game:0x800345f4` view_shade_forward | [`godot/view.gd:163`](godot/view.gd#L163) | `func _shade` | verified |
 | `game:0x80034704` view_shade_forward+0x110 | [`godot/view.gd:190`](godot/view.gd#L190) | `func _run` | verified |
 | `game:0x800348f4` view_shade_back | [`godot/view.gd:164`](godot/view.gd#L164) | `func _shade` | verified |
 | `game:0x80034bf4` view_table_build | [`godot/view.gd:64`](godot/view.gd#L64) | `func build` | verified |
-| `game:0x800351fc` texture_scroll_step | [`godot/scroll.gd:338`](godot/scroll.gd#L338) | `func _process` | transcribed |
+| `game:0x800351fc` texture_scroll_step | [`godot/scroll.gd:371`](godot/scroll.gd#L371) | `func _process` | transcribed |
 | `game:0x80035358` fog_range_set | [`godot/scroll.gd:190`](godot/scroll.gd#L190) | `func _swap` | transcribed |
 | `game:0x80035ca4` model_prims | [`godot/compass.gd:147`](godot/compass.gd#L147) | `func _draw` | transcribed |
 | `game:0x80035ca4` model_prims | [`godot/menumodel.gd:362`](godot/menumodel.gd#L362) | `func draw` | verified |
@@ -2914,7 +2918,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004a36c` object_interpreter+0x335c | [`godot/warps.gd:24`](godot/warps.gd#L24) | `func plan` | verified |
 | `game:0x8004a5b8` object_interpreter+0x35a8 | [`godot/warps.gd:45`](godot/warps.gd#L45) | `func wrap` | verified |
 | `game:0x8004a66c` object_interpreter+0x365c | [`godot/teleports.gd:34`](godot/teleports.gd#L34) | `func arm` | verified |
-| `game:0x8004a7f8` object_interpreter+0x37e8 | [`godot/crossing.gd:128`](godot/crossing.gd#L128) | `func fire` | verified |
+| `game:0x8004a7f8` object_interpreter+0x37e8 | [`godot/crossing.gd:170`](godot/crossing.gd#L170) | `func fire` | verified |
 | `game:0x8004a868` object_interpreter+0x3858 | [`godot/triggers.gd:69`](godot/triggers.gd#L69) | `func arm` | verified |
 | `game:0x8004a8f8` object_interpreter+0x38e8 | [`godot/triggers.gd:136`](godot/triggers.gd#L136) | `func entry3` | verified |
 | `game:0x8004a954` object_interpreter+0x3944 | [`godot/sky.gd:99`](godot/sky.gd#L99) | `func _process` | transcribed |
@@ -3225,7 +3229,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80060c54` records_talker | [`godot/seq.gd:204`](godot/seq.gd#L204) | `func talker` | verified |
 | `game:0x80060cd0` seq_record_of | [`godot/seq.gd:219`](godot/seq.gd#L219) | `func record_of` | verified |
 | `game:0x80060d20` str_play | [`godot/cutscene.gd:52`](godot/cutscene.gd#L52) | `func _ready` | transcribed |
-| `game:0x80060fd4` str_play+0x2b4 | [`godot/crossing.gd:285`](godot/crossing.gd#L285) | `func movie_path` | transcribed |
+| `game:0x80060fd4` str_play+0x2b4 | [`godot/crossing.gd:341`](godot/crossing.gd#L341) | `func movie_path` | transcribed |
 | `game:0x80061918` cutscene_reset | [`godot/scenes.gd:61`](godot/scenes.gd#L61) | `func reset` | transcribed |
 | `game:0x80061940` cutscene_step | [`godot/scenes.gd:99`](godot/scenes.gd#L99) | `func step` | verified |
 | `game:0x80061a74` cutscene_step+0x134 | [`godot/scenes.gd:185`](godot/scenes.gd#L185) | `func entry10` | verified |

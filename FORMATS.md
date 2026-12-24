@@ -8032,7 +8032,18 @@ but two give the first three bytes one n -- level 4's `[4, 4, 4, 13, 15]`. The
 two are level 12's slots 143 and 144, at cells (47, 30..32) and (53,
 30..32): `(ff, ff, 40, ff, ff)` and `(ff, ff, 41, ff, ff)`, the textures
 alone changed, to `RTIM.T` 40 or 41, and the level, its objects and its
-creatures left as they are. kf3-enhanced reads bytes 3 and 4 the same
+creatures left as they are. Each of the two loads one CLUT (row 486, 0x7980)
+and one 128 by 128 block of page 6 (VRAM (384, 128)) -- 40 a wall of stone
+blocks, 41 a mossy rock -- and `RTIM.T` 12 loads neither, though level 12's
+terrain draws much of itself from them (two materials, 63 000 vertices, and
+a dozen doors). So until the player steps on one of the two columns the
+level shows what the level before left there, and that is by design: level
+4's VRAM holds exactly `RTIM.T` 40's pixels at both places and level 5's
+41's, the two levels that cross into 12. What VRAM holds is the pair (the
+level the player came from, the set loaded since): `RTIM.T`[e] over `RTIM.T`
+12 over that level's VRAM, 19 of level 12's 336 textures coming out
+otherwise under one pair or another, in six sets of pictures
+(`tools/level3d.py retextures`, `retex12.json`). kf3-enhanced reads bytes 3 and 4 the same
 (`world.md`); its "map, placement and code" for bytes 0..2 holds for byte 0
 alone.
 
@@ -8042,7 +8053,10 @@ entries, 2n + 2 and 2n + 3 ("The sounds", below); read as an entry, n + 1
 would name a bank's samples for every even n.
 
 **In the port** (`godot/crossing.gd`) byte 1 is the level and a change of
-byte 0 or 1 loads that level's world. The other 31 blocks come out the
+byte 0 or 1 loads that level's world; on level 12 the materials draw with
+the set the pair names (`crossing.gd came_from`, `vram_set`, `scroll.gd
+retexture`), held headless from 4, from 5 and from none known, over slots
+144, 143 and 0 in turn. The other 31 blocks come out the
 same. Level 12's two keep the world as it stands, as the game does, and
 record the block; the textures are not swapped (the port builds a level with
 one set), and of bytes 3 and 4 only what `audio.gd level_bank` takes is

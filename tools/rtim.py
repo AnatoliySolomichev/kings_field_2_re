@@ -158,8 +158,9 @@ RESIDENT = 96          # the FDAT.T entry init_level_state streams at game start
 SCROLL = 0x8009C214     # the rect game_main hands texture_scroll_add
 
 
-def level_vram(lv):
-    """What the GPU holds once level `lv` is loaded: entry 96, then RTIM.T[lv].
+def level_vram(lv, under=None):
+    """What the GPU holds once level `lv` is loaded: entry 96, then RTIM.T[lv]
+    -- or RTIM.T[lv] over `under`, the VRAM the level before left.
 
     And one MoveImage: `game_main` registers the water scroll with the rect at
     `SCROLL`, (1016, 96, 32, 32) in pixels, and `texture_scroll_add`
@@ -168,7 +169,7 @@ def level_vram(lv):
     square itself is left as the stream wrote it -- the scroll's offset 0.
     """
     import mips
-    buf = vram(lv, RTIM, vram(RESIDENT, FDAT))
+    buf = vram(lv, RTIM, vram(RESIDENT, FDAT) if under is None else bytearray(under))
     x, y, w, h = struct.unpack("<4h", mips.load("game").bytes(SCROLL, 8))
     w >>= 2                                   # kind 1: four pixels a halfword
     for row in range(y, y + h):

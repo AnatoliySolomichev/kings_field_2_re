@@ -161,7 +161,9 @@ level block's five bytes load"): 0 the `FDAT.T` triple, 1 the `RTMD.T` entry,
 level and loads none of 2..4, and of the game's 33 blocks only level 12's
 slots 143 and 144 tell the two apart: they change the textures alone, to
 `RTIM.T` 40 and 41; the port keeps level 12 as it stands there, as the game
-does, but swaps no textures (PLAYTEST.md). The pads,
+does, and since 2026-12-24 swaps the textures, over what the level the
+player came from left in VRAM (FORMATS.md, "What the level block's five
+bytes load"). The pads,
 opcode 0xeb, which call `level_load` themselves, are in (FORMATS.md, "The
 pads that carry the player").
 
@@ -1415,13 +1417,23 @@ each one is also in its function's marker, as `partial` and what differs:
   the whole and strewn records among them). `levelin.gd`'s calls run it as
   the level comes in, and the charm's scene sixteen times (FORMATS.md,
   "Withdrawn: the 108-byte records are the lighting table, not keyframes").
-* **A crossing that changes only the textures keeps the world -- 2026-12-24;
-  the textures are not swapped.** Level 12's slots 143 and 144 (§1):
-  `crossing.gd _cross` records the block and keeps the world when its first
-  two bytes are the ones in hand, where it loaded level 12 again (checked
-  headless on level 12's world: slot 143 fired, the same world after, the
-  block's byte 2 40). The port builds a level with one set of textures, so
-  RTIM.T 40 and 41 are not shown.
+* **A crossing that changes only the textures keeps the world, and swaps
+  them -- 2026-12-24.** Level 12's slots 143 and 144 (§1): `crossing.gd
+  _cross` records the block and keeps the world when its first two bytes
+  are the ones in hand, and RTIM.T 40 or 41 goes into VRAM over what the
+  level the player came from left (`retextures`, FORMATS.md). Checked
+  headless: from 4 the bricks, slot 144 the moss, 143 the bricks again,
+  slot 0 nothing; from 5 the other way.
+* **What the level before leaves in VRAM, on every level -- open.** A
+  level's `RTIM.T` does not fill VRAM, and the port cuts each level's
+  textures from entry 96 and its `RTIM.T` over nothing. Built over two
+  different fills, every level has 98 to 370 textures that come out
+  otherwise -- but a texture is a whole page, and most of that is where no
+  face samples. Level 12 shows that it can matter (a whole CLUT its own
+  `RTIM.T` never loads). Next: the texels each level's faces sample (their
+  UVs), and whether any comes from what its `RTIM.T` leaves alone; where one
+  does, a level entered from each neighbour is the pair `retextures` makes
+  for level 12.
 * **`actor_start_anim`'s +2 -- settled, 2026-12-23: nothing turns it on.**
   It adds 2 to the animation while `0x80199150` is set for the actor at
   `0x80199148`, and so does `set_anim` (`0x8004c184`). No instruction of the

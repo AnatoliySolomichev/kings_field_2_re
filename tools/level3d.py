@@ -525,6 +525,75 @@ def page_texture(out, lv, tpage, clut, vram, semi=False):
     return rel
 
 
+def retextures(lv, out="out/godot"):
+    """retexNN.json and `tex/lvNN/<set>/` for a level whose own crossings load
+    a texture set alone; the document, or None for a level with none.
+
+    Level 12's slots 143 and 144 are blocks (ff, ff, 40, ff, ff) and (ff, ff,
+    41, ff, ff): object_trigger keeps the level and level_load sends RTIM.T 40
+    or 41 into VRAM over what is there -- one CLUT (row 486, 0x7980) and one
+    128 by 128 block of page 6 each, a wall of stone blocks and a mossy rock,
+    which two parts of the level draw from the same VRAM. RTIM.T 12 loads
+    neither, so what the level shows there before the player steps on either
+    column is what the level before left: level 4's VRAM holds RTIM.T 40's
+    there and level 5's 41's, the two levels that cross into 12.
+
+    So what VRAM holds is a pair: the level the player came from (-1 for
+    none known, the level's own VRAM over nothing, which is what the rest of
+    the build cuts) and the entry such a crossing loaded last ('' for none):
+    RTIM.T[e] over RTIM.T[lv] over that level's VRAM. A texture of the
+    level's own that comes out otherwise under any pair is written again
+    under the pair's folder, one folder for each set of pictures. {textures:
+    the files, sets: {"<from>,<entry>": folder, '' for the level's own}},
+    read by godot/crossing.gd and scroll.gd.
+    """
+    import json
+    import crossing
+    own = [t for t in crossing.triggers(lv)
+           if t["block"][0] == 0xFF and t["block"][1] == 0xFF and t["block"][2] != 0xFF]
+    entries = sorted({t["block"][2] for t in own})
+    if not entries:
+        return None
+    base = bytes(rtim.level_vram(lv))
+    starts = [(-1, base)]
+    for other in range(28):
+        if other == lv:
+            continue
+        try:
+            into = any(t["block"][1] == lv for t in crossing.triggers(other))
+        except Exception:                        # a level the disc does not have
+            continue
+        if into:
+            starts.append((other, bytes(rtim.level_vram(lv, rtim.level_vram(other)))))
+    sets = []
+    for came, v0 in starts:
+        sets.append((f"{came},", v0))
+        for e in entries:
+            sets.append((f"{came},{e}", bytes(rtim.vram(e, rtim.RTIM, bytearray(v0)))))
+    folder = f"{out}/tex/lv{lv:02d}"
+    keys = [(n, int(n[4:8], 16), int(n[9:13], 16), n.endswith("_semi.png"))
+            for n in sorted(os.listdir(folder)) if n.endswith(".png")]
+    pics = {n: rtim.page4(base, tp, cl, semi) for n, tp, cl, semi in keys}
+    under = {k: {n: rtim.page4(v, tp, cl, semi) for n, tp, cl, semi in keys} for k, v in sets}
+    changed = sorted({n for k in under for n in pics if under[k][n] != pics[n]})
+    doc = {"textures": changed, "sets": {}}
+    made = {}
+    for k, _v in sets:
+        mine = tuple(bytes(b for px in under[k][n] for b in px) for n in changed)
+        if all(under[k][n] == pics[n] for n in changed):
+            doc["sets"][k] = ""                  # the level's own
+            continue
+        if mine not in made:
+            made[mine] = f"tex/lv{lv:02d}/set{len(made)}"
+            os.makedirs(f"{out}/{made[mine]}", exist_ok=True)
+            for n in changed:
+                tim.write_png(f"{out}/{made[mine]}/{n}", 256, 256, under[k][n])
+        doc["sets"][k] = made[mine]
+    with open(f"{out}/retex{lv:02d}.json", "w") as fh:
+        json.dump(doc, fh, indent=1)
+    return doc
+
+
 # Semi-transparency the glTF cannot say: rates 1 and 3 add, rate 2 subtracts.
 # godot/scroll.gd reads the suffix and sets the material's blend mode.
 BLEND_SUFFIX = ("", "_add", "_sub", "_add")
@@ -2169,6 +2238,7 @@ def project(lv, out="out/godot", start=(57, 4), cases=True):
     try:
         import crossing
         crossing.export(out, lv)
+        retextures(lv, out)
     except Exception as e:
         print(f"crossings skipped: {e}")
     try:

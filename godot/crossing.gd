@@ -51,6 +51,15 @@ const FADE_IN := [[0x82, 0x1000, 0x1000, 0], [0x82, 0x1000, 0, -0x80]]
 # both of them) and sub_80030e14's frame (level_enter_anew's)
 static var place_back := false
 static var status_back := false
+# What VRAM holds under a level's own RTIM.T where it loads nothing: the
+# level the player came from (-1 for none known), and the texture set a
+# crossing of the level's own loaded alone since ('' for none) -- level 12's
+# 40 and 41 (retexNN.json, tools/level3d.py retextures); `vram_level` the
+# level these are of, `retex` the level's document, {} for most.
+static var came_from := -1
+static var vram_level := -1
+static var vram_set := ""
+static var retex := {}
 # a scene's movie while it plays (str_play), the world held, and what follows
 var movie: VideoStreamPlayer
 var movie_layer: CanvasLayer
@@ -71,6 +80,7 @@ func _ready() -> void:
 	if KFGame.block.is_empty() or int(KFGame.block[1]) != lv:
 		KFGame.block = own_block(lv, trig)
 	KFAudio.get_audio().level_bank(KFGame.block)
+	_vram_in(lv)
 	if place_back:
 		place_back = false
 		player.place_on_terrain()               # 0x800292e4, game_main's 0x80014e1c
@@ -88,6 +98,38 @@ func _ready() -> void:
 		_fade(fades_back, "clear" if clear_back else "")
 		fades_back = []
 		clear_back = false
+
+
+# A level coming in: its retexNN.json, and what VRAM holds under its own
+# RTIM.T -- kept when it is the level in hand again (a death, a load from
+# the pause menu: RTIM.T[lv] again, which touches none of it), else what the
+# level the player came from left, no set loaded over it. scroll.gd, whose
+# node comes after this one, draws each material with what this says.
+# @port engine -- the VRAM a level's RTIM.T is laid over, as the set of textures it makes
+func _vram_in(lv: int) -> void:
+	retex = {}
+	var path := "res://retex%02d.json" % lv
+	if FileAccess.file_exists(path):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(d) == TYPE_DICTIONARY:
+			retex = d
+	if vram_level != lv:
+		vram_level = lv
+		vram_set = ""
+
+
+# The folder of the textures the level's materials draw with for what VRAM
+# holds -- "" for the level's own -- and whether `path`, a texture of the
+# level's own, is one of those it has otherwise.
+# @port helper -- retexNN.json's set for (came_from, vram_set)
+static func texture_set() -> String:
+	if retex.is_empty():
+		return ""
+	var sets: Dictionary = retex["sets"]
+	var k := "%d,%s" % [came_from, vram_set]
+	if not sets.has(k):
+		k = "-1,%s" % vram_set                # a way in no crossing makes: none known
+	return str(sets.get(k, ""))
 
 
 # The block a level is in hand as: what its own crossings that keep it ask
@@ -126,7 +168,7 @@ func _process(dt: float) -> void:
 # The arm over the level's crossings, in slot order: the first the player
 # stands in whose block is not the one in hand -- {trigger, block} -- or {}.
 # @orig game:0x8004a7f8 object_interpreter+0x37e8  status:verified -- opcode 0xe0's arm, through object_trigger_args; tools/crossing.py fires on the two frames bp16 crossed on and nowhere else
-# @orig game:0x80017c78 object_trigger  status:partial -- a change starts when nothing is under way and the block is not the one in hand; the map's marks and the level_state of the level left are loot.gd _exit_tree's and KFLevelState's, the story flags 0 (highest level block) and 0x86 + block are written in _cross, and bytes 3 and 4 (the sound bank and the music) go to audio.level_bank in _ready, or at once when the level stays; not byte 2 (RTIM.T textures): level 12's slots 143 and 144, which change the textures alone, keep the world and swap nothing
+# @orig game:0x80017c78 object_trigger  status:transcribed -- a change starts when nothing is under way and the block is not the one in hand; the map's marks and the level_state of the level left are loot.gd _exit_tree's and KFLevelState's, the story flags 0 (highest level block) and 0x86 + block are written in _cross, bytes 3 and 4 (the sound bank and the music) go to audio.level_bank in _ready, or at once when the level stays, and byte 2 (RTIM.T) comes with the other level's world, or alone into VRAM when the level stays (level 12's slots 143 and 144: _cross, vram_set, scroll.gd retexture, over what the level the player came from left -- since 2026-12-24)
 static func fire(ts: Array, p: Vector3i, current: Array) -> Dictionary:
 	for t in ts:
 		if not KFObjects.player_in_rect(p.x, p.z, int(t["cx"]), int(t["cz"]),
@@ -155,17 +197,28 @@ static func shifted(p: Vector3i, shift) -> Vector3i:
 # and 144, (ff, ff, 40, ff, ff) and (ff, ff, 41, ff, ff) -- changes no level:
 # object_trigger keeps current_level_block and current_level for their 0xff
 # and level_load loads only what the other bytes name, the textures here, the
-# level, its objects and its creatures left as they stand. So the world stays
-# and the block is recorded (the textures are not swapped: the port builds a
-# level with one set), where this loaded level 12 again.
-# @port engine -- the other level's world loaded, the player carried over and shifted; the world kept for a block of the same level
+# level, its objects and its creatures left as they stand. So the world stays,
+# the block is recorded, and an RTIM.T entry other than the one in hand goes
+# into VRAM: one of the level's sets (vram_set, scroll.gd retexture), or the
+# level's own again -- slots 0 and 3, (12, 12, 12, 4, 6) -- which touches
+# none of what a set does.
+# @port engine -- the other level's world loaded, the player carried over and shifted; the world kept for a block of the same level, its texture set loaded
 func _cross(hit: Dictionary) -> void:
 	var want: Array = hit["block"]
 	if int(want[0]) == int(KFGame.block[0]) and int(want[1]) == int(KFGame.block[1]):
-		KFInfo.note("crossing: level %d's slot %d, block %s: the same level, kept (RTIM.T %d not loaded)" % [
-			player._level(), int(hit["trigger"]["slot"]), str(want), int(want[2])])
+		var e := int(want[2])
+		var loads := e != int(KFGame.block[2]) and not retex.is_empty() \
+			and (retex["sets"] as Dictionary).has("-1,%d" % e)
+		KFInfo.note("crossing: level %d's slot %d, block %s: the same level, kept%s" % [
+			player._level(), int(hit["trigger"]["slot"]), str(want),
+			", RTIM.T %d into VRAM" % e if loads else ""])
 		KFGame.block = want
 		KFAudio.get_audio().level_bank(want)
+		if loads:
+			vram_set = str(e)
+			var sc := get_node_or_null("../Scroll")
+			if sc != null and sc.has_method("retexture"):
+				sc.retexture()
 		return
 	var lv := int(want[1])
 	var scene := "res://world%02d.tscn" % lv
@@ -187,6 +240,7 @@ func _cross(hit: Dictionary) -> void:
 		KFTalk.flags[0] = blk
 	KFTalk.flags[0x86 + (blk & 0x7F)] = 1
 	KFGame.block = want
+	came_from = player._level()
 	KFGame.level = lv
 	get_tree().change_scene_to_file(scene)
 
@@ -207,6 +261,8 @@ func _cross(hit: Dictionary) -> void:
 # @orig game:0x80029188 level_enter_anew  status:partial -- the block and its level loaded, the player on the ground, sub_80030e14's frame, the fades with the world held; not what bytes 2..4 load (the textures, the sound bank, the music -- the port's object_trigger loads none of them, fire), nor `extra`'s trigger, which no caller asks; the light's frame is the new world's first
 static func enter_anew(tree: SceneTree, b: Array) -> void:
 	KFGame.block = [int(b[0]), int(b[1]), int(b[2]), int(b[3]), int(b[4])]
+	if int(b[0]) != KFGame.level:
+		came_from = KFGame.level
 	KFGame.level = int(b[0])
 	place_back = true
 	status_back = true
@@ -432,6 +488,7 @@ func _jump(plan: Dictionary) -> void:
 			_fade(back, "clear" if clear else "")
 		return
 	player.carry_over(at)
+	came_from = player._level()
 	KFGame.level = lv
 	if not back.is_empty() or clear:
 		fades_back = back
