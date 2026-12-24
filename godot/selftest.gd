@@ -2405,6 +2405,8 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 				_value(inp, p + 4, 2, true, 0)])
 		"plane_depth_check":
 			pl._plane_depth()
+		"player_vertical_pre":
+			pl._vertical_pre(_value(inp, 0x801E6474, 4, true, 0))
 		"player_restore":
 			pl._restore()
 		"clear_movement_state":

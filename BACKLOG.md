@@ -1282,7 +1282,10 @@ each one is also in its function's marker, as `partial` and what differs:
   grounded tail (`0x8002f120` reads the one from the start), so on a cell
   whose layer the height picks the planes could differ. `player_move`'s
   fall to death (`0x8002f3a4`, the push falling at `0x12c` onto a floor
-  `0x5000` below) is transcribed, no recording falls. The tints are in
+  `0x5000` below) is transcribed, no recording falls; `player_vertical`'s,
+  first in each moving state (`player_vertical_pre`, at `0x190`), is in
+  since 2026-12-24, 420 of 420 against the game's own, no recording falls
+  either. The tints are in
   since (`KFGame.plane_quads`, `player.gd _plane_tints`, the game's own
   holding the model 420 of 420): the added quads as layers under the panel,
   the water's opaque back quad as the world environment's background --

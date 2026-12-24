@@ -4038,13 +4038,26 @@ func _bob(mag: int) -> void:
 	bob = v - (v >> 2)
 
 
+# player_vertical_pre (0x8002ecbc), first in each of player_vertical's
+# moving states -- 0x10, 0x20 and 0x40: falling at 0x190 or more with the
+# surface collide_surface found where the player stands (0x8002ed98) more
+# than 0x5000 below -- 100000, none, among it -- player_throw(0) and
+# 0x801b25ed 1: a fall too deep to live, whatever the HP. player_move asks
+# the same of a throw (_push).
+# @orig game:0x8002ecbc player_vertical_pre  status:verified -- tools/against.py, 420 of 420 cases of the game's own over every snapshot, the velocity and the depth about their bounds, the state 0x11 among them; the self-test this to it
+func _vertical_pre(surf: int) -> void:
+	if vvel >= 0x190 and surf - gy > 0x5000:
+		_throw(null)
+		fell = 1
+
+
 # player_vertical (0x8002ed60). The horizontal is the caller's; this is the
 # height, and the state machine that owns it. Every branch here was matched
 # against the instruction the game actually took -- see tools/movement.py bp15.
 # The height's step goes to 0x801b2602 (`step.y`): 0 (0x8002eda0), or the
 # velocity before this frame's pull in the rise, the short drop and a clear
 # frame of the fall.
-# @orig game:0x8002ed60 player_vertical  status:verified -- 48 of 48 of the game's own height stores, tools/movement.py bp15; step.y read, not in a recording; the landing's sound (landing_sound) transcribed
+# @orig game:0x8002ed60 player_vertical  status:verified -- 48 of 48 of the game's own height stores, tools/movement.py bp15; step.y read, not in a recording; the landing's sound (landing_sound) transcribed; player_vertical_pre first in the moving states (_vertical_pre)
 func _move(dx: int, dz: int) -> void:
 	gx += dx
 	gz += dz
@@ -4052,6 +4065,7 @@ func _move(dx: int, dz: int) -> void:
 
 	if vstate == 0x20:                                # 0x8002ee50, rising
 		var surf20 := coll.surface(gx, gy, gz)
+		_vertical_pre(surf20)
 		last_surface = surf20
 		var ry := gy + vvel
 		if not (surf20 < ry and vvel < 0):
@@ -4065,6 +4079,7 @@ func _move(dx: int, dz: int) -> void:
 
 	if vstate == 0x10:                                # 0x8002edf4, a short drop
 		var surf10 := coll.surface(gx, gy, gz)
+		_vertical_pre(surf10)
 		last_surface = surf10
 		var ny := gy + vvel
 		if surf10 + V_LAND_SLACK < ny:
@@ -4077,6 +4092,7 @@ func _move(dx: int, dz: int) -> void:
 		return
 
 	if vstate == 0x40:                                # 0x8002eec8, a real fall
+		_vertical_pre(coll.surface(gx, gy, gz))       # collide_surface's, at 0x8002ed98
 		var fy := gy + vvel
 		var q40 := coll.query(gx, fy, gz)             # the mask, not the surface
 		last_surface = int(q40["floor"])

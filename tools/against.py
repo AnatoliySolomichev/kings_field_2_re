@@ -343,6 +343,21 @@ def make_player_throw(rng, cpu):
     return [ARGS]
 
 
+COLLISION_SURFACE = 0x801E6474
+
+
+def make_vertical_pre(rng, cpu):
+    """The player strewn as for the hits, the vertical velocity about 0x190
+    and the surface collide_surface left about 0x5000 below the feet --
+    a unit either side of each bound -- or none (100000), or anywhere."""
+    pos = _player(rng, cpu)
+    put(cpu, VVEL, 2, rng.choice((0x18F, 0x190, 0x191, 0x400, 0, rng.randrange(0x10000))))
+    below = rng.choice((0x5000, 0x5001, 0x4FFF, 0x8000, -0x100, None,
+                        rng.randrange(-0x10000, 0x10000)))
+    put(cpu, COLLISION_SURFACE, 4, 100000 if below is None else (pos[1] + below) & 0xFFFFFFFF)
+    return []
+
+
 def make_player_knock(rng, cpu):
     _player(rng, cpu)
     _vector(rng, cpu, ARGS, -0x1C3, 0x1C3)
@@ -2139,6 +2154,8 @@ SPECS = {s.name: s for s in (
          {SOUND_PLAY_2D: ("sound_play_2d", 2)}, allow=PADS, context=PLAYER_BLOCK),
     Spec("player_knock", 0x80030908, "player.gd", "_knock", make_player_knock, allow=PADS,
          context=PLAYER_BLOCK),
+    Spec("player_vertical_pre", 0x8002ECBC, "player.gd", "_vertical_pre", make_vertical_pre,
+         {SOUND_PLAY_2D: ("sound_play_2d", 2)}, allow=PADS, context=PLAYER_BLOCK),
     Spec("player_knock_hard", 0x800309C8, "player.gd", "_knock_hard", make_player_knock,
          allow=PADS, context=PLAYER_BLOCK),
     Spec("plane_depth_check", 0x80028D54, "player.gd", "_plane_depth", make_plane_depth,

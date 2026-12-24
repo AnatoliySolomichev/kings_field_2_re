@@ -394,7 +394,14 @@ before it puts the state back to 0 -- so a throw there does not stick.
 `player_move` has a fall of its own as well (`0x8002f3a4`): the push taken
 whole while it falls at `0x12c` or more onto a floor more than `0x5000`
 below calls `player_throw` and sets `0x801b25ed` to 1, which
-`player_restore` clears. The port has all of it since 2026-12-10
+`player_restore` clears. And `player_vertical` asks the same first in each
+of its moving states, 0x10, 0x20 and 0x40 (`player_vertical_pre`,
+`0x8002ecbc`): falling at `0x190` or more with the surface `collide_surface`
+found where the player stands, at its start (`0x8002ed98`), more than
+`0x5000` below -- 100000, no surface at all, among it -- is the same throw
+and the same byte: a fall too deep to live, whatever the HP. The port has
+that since 2026-12-24 (`player.gd _vertical_pre`, held to the game's own,
+`tools/against.py`, 420 of 420), and the rest since 2026-12-10
 (`godot/player.gd _plane_depth`, `_planes_now`, `_push`; the collision's
 planes cleared at the query's entry where they were cleared only past a cell
 it could read): `plane_depth_check` is held to the game's own over every

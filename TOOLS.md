@@ -1015,7 +1015,9 @@ sounds in order and the draws to the game's. **A routine costs a `Spec` here
 and its call in `_against_call`**, a dozen lines between them; no Python model,
 no case format, no comparison of its own (AGENT.md, "Porting a routine").
 Standing: `apply_damage`, `hp_add`, `player_throw`, `player_knock`,
-`player_knock_hard`, `plane_depth_check` (the planes and the eye strewn
+`player_knock_hard`, `player_vertical_pre` (the velocity and the depth a
+unit either side of each bound, and no surface; put back, the depth's bound
+taken at `>=` fails 31), `plane_depth_check` (the planes and the eye strewn
 about each bound; put back, the water's bound taken at `<=` fails 21, the
 crouch left out of the eye 217) and `player_restore` with `sub_80028e9c`
 (every field they clear strewn; the facing under 0x800, since the port's
