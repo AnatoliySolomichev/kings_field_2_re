@@ -1229,7 +1229,8 @@ lw   $t7, 0x10($t4)     ctc2 $t7, L33
 
 — the record goes straight into **the GTE's light direction matrix**, and its
 `+0x50` into the light colour matrix, and its `+0x64` into RBK, GBK and BBK.
-`draw_held_item` does the same with the cell the player is standing in.
+`draw_held_item` does the same with the cell the player is standing in, at
+the layer the player stands on (`player_layer`: `+4` for 0, `+9` for 5).
 `data/symbols.json` has said so under the name `tile_look` the whole time: four
 20-byte light matrices chosen by orientation, a colour matrix at `+0x50`,
 the background colour at `+0x64`. That is 108 bytes and it accounts for all of
@@ -11833,8 +11834,23 @@ space, with no view matrix: `RotMatrix` of the weapon record's +0x3c and its
 the right -- lit by the player's cell's class, and animated by
 `model_animate` with the swing's phase (`0x801b25ae`) and clock. The port's
 `godot/held.gd` does the same under the camera (`Rx(a) Ry(-b) Rz(-c)` once Y and
-Z are flipped), with the level's class 0 baked in for now; the VRAM the port
+Z are flipped); the VRAM the port
 builds holds the weapon's pages as the snapshot has them (0xd and 0xe exactly).
+
+**Its light** (`0x8003df84`..`0x8003e0a4`): the class is the grid's byte at
+`0x801d4468 + 800 * (z >> 11) + 10 * (x >> 11) + player_layer` -- the cell's
+`+4` for layer 0, `+9` for layer 5, `& 0x3f` -- and that record of
+`tile_look` goes into the GTE as it stands: the light matrix unturned (the
+weapon is drawn in the eye's space, its `RotMatrix` only the rotation),
+the colour matrix, the background `<< 4`, and `fog_range_set` its near and
+far; no second class. `model_prims(0, 0x18)` then lights each face by its
+normal. `tools/lighting.py held_light_check` holds that reading to the
+game's own over every snapshot -- the player's place and layer at random,
+half of them on a cell whose two layers' classes differ: 840 of 840 runs,
+the GTE's registers and the fog's pair; put back, layer 5 for both fails
+134. `held.gd _light` lights the weapon so, through the world shader's live
+branch, its materials put over to it as a creature's are; until 2026-12-24
+the port drew it with the level's class 0 baked in, whatever the room.
 
 ### The bows
 

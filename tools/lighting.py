@@ -3,7 +3,8 @@
 
     python3 tools/lighting.py --check    against out/tile_look.bin and every snapshot
     python3 tools/lighting.py --light    model_light against the game's own
-                                         draw_model_plain, every snapshot
+                                         draw_model_plain and draw_held_item,
+                                         every snapshot
     python3 tools/lighting.py --objects  object_light against the game's own
                                          render_walk object loop, every level
 
@@ -297,6 +298,78 @@ def light_check(out=sys.stdout, per=40, seed=0x6C):
     return ok == n
 
 
+DRAW_HELD = 0x8003DF50
+HELD_LIGHT_SET = 0x8003E0A8      # draw_held_item past BBK, its last light register
+SWING_CLOCK, PLAYER_POS, PLAYER_Z, PLAYER_LAYER = 0x801B25A4, 0x801B25F0, 0x801B25F8, 0x801B2644
+
+
+def held_light_check(out=sys.stdout, per=40, seed=0x8D):
+    """draw_held_item's light against the game's own, run by
+    tools/mipsrun.py over every snapshot to the instruction after its last
+    light register (0x8003e0a8): the player's place and layer (0 or 5) at
+    random -- half of them on a cell whose two layers' classes differ -- the
+    swing under way, the grid and tile_look the snapshot's. The model: the class of the player's cell at its layer -- the byte +4
+    for layer 0, +9 for 5, cell_class's floor 1 and 2 -- and model_light
+    with no second class and no turn: the light matrix as the class has it,
+    the weapon being drawn in the eye's space."""
+    import random
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    ok = n = 0
+    first = None
+    for path in memcard._snapshots():
+        ram0 = open(path, "rb").read()
+        if ram0[0x191A5C + 6] == 0:
+            continue
+        look = ram0[TILE_LOOK & 0x1FFFFF:(TILE_LOOK & 0x1FFFFF) + RECORDS * REC]
+        grid = ram0[LEVEL_GRID & 0x1FFFFF:(LEVEL_GRID & 0x1FFFFF) + 64000]
+        # the cells whose two layers have classes apart, where the layer tells
+        apart = [(cx, cz) for cz in range(80) for cx in range(80)
+                 if (grid[800 * cz + 10 * cx + 4] ^ grid[800 * cz + 10 * cx + 9]) & 0x3F]
+        for _ in range(per):
+            cpu = mipsrun.CPU(ram0)
+            x, z = rng.randrange(0, 80 << 11), rng.randrange(0, 80 << 11)
+            if apart and rng.random() < 0.5:
+                cx, cz = rng.choice(apart)
+                x, z = (cx << 11) + rng.randrange(0x800), (cz << 11) + rng.randrange(0x800)
+            layer = rng.choice((0, 5, 5))
+            cpu.wr(PLAYER_POS, 4, x)
+            cpu.wr(PLAYER_Z, 4, z)
+            cpu.wr(PLAYER_LAYER, 2, layer)
+            cpu.wr(SWING_CLOCK, 2, rng.randrange(0x1000))
+            fogs = []
+
+            def fog(c):
+                fogs.append((c.r[4] & 0xFFFF, c.r[5] & 0xFFFF))
+                return 0
+            cpu.hooks[FOG_RANGE_SET] = fog
+            cpu.r[31] = mipsrun.RETURN
+            cpu.pc = DRAW_HELD
+            steps = 0
+            while cpu.pc != HELD_LIGHT_SET:
+                cpu.step()
+                steps += 1
+                if steps > 20000:
+                    raise RuntimeError("draw_held_item ran away")
+            got = (_gte_matrix(cpu, 8), _gte_matrix(cpu, 16),
+                   [cpu.gc[13 + i] & 0xFFFFFFFF for i in range(3)], fogs[-1] if fogs else None)
+            cls = cell_class(grid, x, z, 1 if layer == 0 else 2)
+            want = model_light(look, cls, NONE, 0, [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000])
+            same = list(got[:3]) == list(want[:3]) and got[3] == want[3]
+            n += 1
+            ok += same
+            if not same and first is None:
+                first = f"{os.path.basename(path)} layer {layer} cls {cls}: game {got}, model {want}"
+    print(f"  the light a model is drawn with, against the game's own draw_held_item over every "
+          f"snapshot: {ok} of {n} runs -- the class of the player's cell at its layer, the light "
+          f"and colour matrices unturned and the background in the GTE, the fog's near and far",
+          file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
 def matrix_from_angles(ax, ay, az):
     """matrix_from_angles (0x800166f4): Ry(ay) . Rx(ax) . Rz(az), each
     product >> 12 (tools/weapon.py's, as vec_rotate builds it)."""
@@ -503,7 +576,7 @@ def export(out_dir, n=200, seed=0x6D):
 
 if __name__ == "__main__":
     if "--light" in sys.argv:
-        sys.exit(0 if light_check() else 1)
+        sys.exit(0 if light_check() & held_light_check() else 1)
     if "--objects" in sys.argv:
         sys.exit(0 if object_check() else 1)
     check()

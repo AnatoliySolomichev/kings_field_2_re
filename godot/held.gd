@@ -20,6 +20,7 @@ var player: Node
 var skins := {}                  # weapon -> KFAnim skin
 var nodes := {}                  # weapon -> its node, out of heldNN.gltf
 var bright := 1.0                # the colour code draw_held_item hands the GTE, over 0x80 (KFGame.bright)
+var lit := {}                    # weapon -> [its meshes, the key it was last lit with]
 
 
 # @port engine -- takes each weapon's node out of heldNN.gltf and hides it
@@ -39,7 +40,7 @@ func _ready() -> void:
 			nodes[w] = nd
 
 
-# @orig game:0x8003df50 draw_held_item  status:transcribed -- the place, the turn and the animation; lit by the level's class 0, not the player's cell
+# @orig game:0x8003df50 draw_held_item  status:transcribed -- the place, the turn, the animation and the light of the player's cell (_light)
 func _process(_dt: float) -> void:
 	if player == null or KFWeapon.records.is_empty():
 		return
@@ -66,11 +67,58 @@ func _process(_dt: float) -> void:
 		Basis(Vector3.RIGHT, a) * Basis(Vector3.UP, -b) * Basis(Vector3.BACK, -c),
 		Vector3(t.x, -t.y, -t.z) / 1000.0)
 	KFAnim.animate(skins[w], int(ws.get("phase", 0)), int(ws["clock"]))
+	_light(w)
 	if KFGame.bright() != bright or not nd.has_meta("bright"):
 		bright = KFGame.bright()
 		for n in nodes.values():
 			_brighten(n as Node3D)
 	nd.visible = true
+
+
+# draw_held_item's light: the class of the player's cell at its layer -- the
+# grid's byte +4 for player_layer 0, +9 for 5 (KFLight.cell_class's floor 1
+# and 2) -- and that record's light matrix as it stands, the weapon being
+# drawn in the eye's space, its colour matrix, background and fog's near and
+# far into the GTE; model_prims lights each face by its normal. The world
+# shader's live branch does it here, the weapon's materials put over to it
+# once its skin is made, as a creature's are (actors.gd _light); again
+# whenever the class or the light table changes. Before 2026-12-24 the
+# weapon kept the level's class 0, baked (tools/level3d.py build_held_gltf).
+# @orig game:0x8003df84 draw_held_item+0x34  status:verified 840/840 -- the class and its record's light, as tools/lighting.py held_light_check holds them to the game's own over every snapshot (its model_light the one KFLight's is held to); the faces lit by the world shader
+func _light(w: int) -> void:
+	var c = player.get("coll")
+	if c == null or (c as KFCollision).look.is_empty():
+		return
+	var have: Array = lit.get(w, [])
+	if have.is_empty():
+		var scroll := get_node_or_null("../../../Scroll")      # Held -> Camera -> Player -> World
+		var sk: Dictionary = skins.get(w, {})
+		var meshes := []
+		var nd: Node3D = nodes[w]
+		if nd is MeshInstance3D:
+			meshes.append(nd)
+		meshes.append_array(nd.find_children("*", "MeshInstance3D", true, false))
+		for part in sk.get("parts", []):
+			for si in (part["surfaces"] as Array).size():
+				var sf: Dictionary = part["surfaces"][si]
+				var cur = sf["material"]
+				if cur is BaseMaterial3D and scroll != null and scroll.has_method("world_of") \
+						and (cur as BaseMaterial3D).albedo_texture != null:
+					cur = scroll.call("world_of", cur)
+					sf["material"] = cur
+					var own: ArrayMesh = part["mesh"]
+					if si < own.get_surface_count():
+						own.surface_set_material(si, cur)
+		have = [meshes, null]
+		lit[w] = have
+	var floor_bits := 1 if int(player.get("layer")) == 0 else 2
+	var cls := KFLight.cell_class(c, int(player.get("gx")), int(player.get("gz")), floor_bits)
+	var key := [KFLightTable.gen, cls]
+	if str(have[1]) == str(key):
+		return
+	have[1] = key
+	KFLight.apply(have[0], KFLight.model_light((c as KFCollision).look, cls, KFLight.NONE, 0,
+		[0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000]))
 
 
 # The brightness on a weapon's materials: draw_held_item's primitives take

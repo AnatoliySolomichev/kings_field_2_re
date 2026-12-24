@@ -43,16 +43,16 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1740 functions in 79 files: **839 reproduce
-code of the game** and 901 are the port's own
-(222 check, 49 data, 217 engine, 413 helper). 938 markers, 1845 addresses cited in
+1742 functions in 79 files: **840 reproduce
+code of the game** and 902 are the port's own
+(223 check, 49 data, 217 engine, 413 helper). 939 markers, 1845 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
 | open | 293 | 15 | 4 | 20002 | 1865 (9%) |
-| game | 859 | 475 | 382 | 97622 | 68535 (70%) |
+| game | 859 | 475 | 383 | 97622 | 68535 (70%) |
 | end | 167 | 6 | 0 | 9966 | 388 (3%) |
 
 Those percentages are of *all* the code in the image, which includes
@@ -1065,9 +1065,10 @@ The whole file is the port's own: **check** — the side-by-side comparison with
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/held.gd#L26) | — port's own, *engine*: takes each weapon's node out of heldNN.gltf and hides it | |
-| [`_process`](godot/held.gd#L43) | `game:0x8003df50` draw_held_item | transcribed |
-| [`_brighten`](godot/held.gd#L80) | — port's own, *engine*: the colour code as the materials' albedo colour | |
+| [`_ready`](godot/held.gd#L27) | — port's own, *engine*: takes each weapon's node out of heldNN.gltf and hides it | |
+| [`_process`](godot/held.gd#L44) | `game:0x8003df50` draw_held_item | transcribed |
+| [`_light`](godot/held.gd#L88) | `game:0x8003df84` draw_held_item+0x34 | verified |
+| [`_brighten`](godot/held.gd#L128) | — port's own, *engine*: the colour code as the materials' albedo colour | |
 
 ### [`godot/hud.gd`](godot/hud.gd)
 
@@ -2485,23 +2486,24 @@ The whole file is the port's own: **check** — the running world, held to itsel
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_initialize`](godot/worldcheck.gd#L34) | — port's own, *check*: the level's scene, put up | |
-| [`_process`](godot/worldcheck.gd#L40) | — port's own, *check*: the frames, then the checks and the exit code | |
-| [`_save_point`](godot/worldcheck.gd#L73) | — port's own, *check*: USE on the save point, its screen, and the save on a card | |
-| [`_save_unformatted`](godot/worldcheck.gd#L137) | — port's own, *check*: USE on the save point with the card unformatted, both answers to the question | |
-| [`_map`](godot/worldcheck.gd#L195) | — port's own, *check*: the walked cell and the rectangles seen as the level is left | |
-| [`_objects`](godot/worldcheck.gd#L225) | — port's own, *check*: the table against views(), walk.gd against the table, a thing brought out | |
-| [`_object_light`](godot/worldcheck.gd#L293) | — port's own, *check*: the objects' live light, the shader's sum over the meshes' own normals, against the colour baked | |
-| [`_given`](godot/worldcheck.gd#L352) | — port's own, *check*: object_give over a row of the table, through to its end | |
-| [`_capture`](godot/worldcheck.gd#L392) | — port's own, *check*: screen_capture's frames end to end: the hold, the buffers, the colour, the corners | |
-| [`_semi_object`](godot/worldcheck.gd#L436) | — port's own, *check*: render_walk's +2 as the draw flags, through walk.gd's semi | |
-| [`_made_node`](godot/worldcheck.gd#L494) | — port's own, *check*: a node made as the game runs, through walk.gd's view and light | |
-| [`_shade`](godot/worldcheck.gd#L554) | — port's own, *check*: the world shader's live sum, on the CPU | |
-| [`_levels_code`](godot/worldcheck.gd#L573) | — port's own, *check*: loot.gd's _bytes and _bytes_back over the object table | |
-| [`_trapped_chest`](godot/worldcheck.gd#L603) | — port's own, *check*: the chest's trap, opened, into the effects | |
-| [`_shots`](godot/worldcheck.gd#L629) | — port's own, *check*: the effects' live slots of kind 0x23 | |
-| [`_trap_use`](godot/worldcheck.gd#L646) | — port's own, *check*: USE springs each of level 0's traps at rest | |
-| [`_stamps_in_step`](godot/worldcheck.gd#L696) | — port's own, *check*: the collision's copies in step with the grid after the doors' stamps | |
+| [`_initialize`](godot/worldcheck.gd#L35) | — port's own, *check*: the level's scene, put up | |
+| [`_process`](godot/worldcheck.gd#L41) | — port's own, *check*: the frames, then the checks and the exit code | |
+| [`_save_point`](godot/worldcheck.gd#L75) | — port's own, *check*: USE on the save point, its screen, and the save on a card | |
+| [`_save_unformatted`](godot/worldcheck.gd#L139) | — port's own, *check*: USE on the save point with the card unformatted, both answers to the question | |
+| [`_map`](godot/worldcheck.gd#L197) | — port's own, *check*: the walked cell and the rectangles seen as the level is left | |
+| [`_objects`](godot/worldcheck.gd#L227) | — port's own, *check*: the table against views(), walk.gd against the table, a thing brought out | |
+| [`_object_light`](godot/worldcheck.gd#L295) | — port's own, *check*: the objects' live light, the shader's sum over the meshes' own normals, against the colour baked | |
+| [`_held_light`](godot/worldcheck.gd#L353) | — port's own, *check*: held.gd's light on the player's cell, cell by cell | |
+| [`_given`](godot/worldcheck.gd#L434) | — port's own, *check*: object_give over a row of the table, through to its end | |
+| [`_capture`](godot/worldcheck.gd#L474) | — port's own, *check*: screen_capture's frames end to end: the hold, the buffers, the colour, the corners | |
+| [`_semi_object`](godot/worldcheck.gd#L518) | — port's own, *check*: render_walk's +2 as the draw flags, through walk.gd's semi | |
+| [`_made_node`](godot/worldcheck.gd#L576) | — port's own, *check*: a node made as the game runs, through walk.gd's view and light | |
+| [`_shade`](godot/worldcheck.gd#L636) | — port's own, *check*: the world shader's live sum, on the CPU | |
+| [`_levels_code`](godot/worldcheck.gd#L655) | — port's own, *check*: loot.gd's _bytes and _bytes_back over the object table | |
+| [`_trapped_chest`](godot/worldcheck.gd#L685) | — port's own, *check*: the chest's trap, opened, into the effects | |
+| [`_shots`](godot/worldcheck.gd#L711) | — port's own, *check*: the effects' live slots of kind 0x23 | |
+| [`_trap_use`](godot/worldcheck.gd#L728) | — port's own, *check*: USE springs each of level 0's traps at rest | |
+| [`_stamps_in_step`](godot/worldcheck.gd#L778) | — port's own, *check*: the collision's copies in step with the grid after the doors' stamps | |
 
 ## Every marker, by address
 
@@ -2934,7 +2936,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003d79c` sub_8003d79c | [`godot/player.gd:3474`](godot/player.gd#L3474) | `func _tints` | transcribed |
 | `game:0x8003d8ec` sub_8003d8ec | [`godot/player.gd:3398`](godot/player.gd#L3398) | `func _tint` | verified |
 | `game:0x8003da10` sub_8003da10 | [`godot/player.gd:3399`](godot/player.gd#L3399) | `func _tint` | verified |
-| `game:0x8003df50` draw_held_item | [`godot/held.gd:42`](godot/held.gd#L42) | `func _process` | transcribed |
+| `game:0x8003df50` draw_held_item | [`godot/held.gd:43`](godot/held.gd#L43) | `func _process` | transcribed |
+| `game:0x8003df84` draw_held_item+0x34 | [`godot/held.gd:87`](godot/held.gd#L87) | `func _light` | verified |
 | `game:0x8003e34c` draw_model_plain | [`godot/doors.gd:609`](godot/doors.gd#L609) | `func _draw_gate` | partial |
 | `game:0x8003e34c` draw_model_plain | [`godot/doors.gd:681`](godot/doors.gd#L681) | `func _draw_lift` | partial |
 | `game:0x8003e34c` draw_model_plain | [`godot/loot.gd:2235`](godot/loot.gd#L2235) | `func _draw_lever` | partial |

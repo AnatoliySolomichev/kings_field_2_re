@@ -19,7 +19,8 @@ extends SceneTree
 #   the world held, the colour, the 0x0000 texel, the corners, the buffers
 #   never cleared, and the world let go after 66 frames;
 #   an object whose +2 asks for it drawn semi-transparent at its rate, and
-#   its own materials back once +2 does not.
+#   its own materials back once +2 does not;
+#   the weapon in hand lit by the class of the player's cell at its layer.
 #
 #   godot-4 --headless --path out/godot --script res://worldcheck.gd
 #
@@ -46,6 +47,7 @@ func _process(_dt: float) -> bool:
 	if frames < 240:
 		return false
 	var ok := _object_light()
+	ok = _held_light() and ok
 	ok = _objects() and ok
 	ok = _levels_code() and ok
 	ok = _trapped_chest() and ok
@@ -340,6 +342,86 @@ func _object_light() -> bool:
 	if first != "":
 		print("  first difference: " + first)
 	return lit + none == nodes and verts > 0 and same == verts
+
+
+# The weapon in hand lit as draw_held_item lights it (held.gd _light): the
+# player put in a swing on a cell of each class level 0's grid has under
+# its layer, a frame of held.gd run; the weapon's materials the world
+# shader's, and each mesh's light the class's record (KFLight.model_light,
+# no second class, no turn) -- where it kept the level's class 0 baked.
+# @port check -- held.gd's light on the player's cell, cell by cell
+func _held_light() -> bool:
+	var held = world.get_node_or_null("Player/Camera/Held")
+	var pl = world.get_node_or_null("Player")
+	if held == null or pl == null or held.nodes.is_empty():
+		print("the held weapon's light: no Held node or no weapon models")
+		return false
+	var c: KFCollision = pl.coll
+	var keep := [pl.weapon_id, (pl.wstate as Dictionary).duplicate(), pl.gx, pl.gz, pl.layer]
+	var w: int = held.nodes.keys()[0]
+	pl.weapon_id = w
+	pl.wstate["clock"] = 0
+	# a cell of each class, and the cells whose two layers' classes differ,
+	# each layer, where the layer tells
+	var places := []
+	var classes := {}
+	var apart := 0
+	for cz in 80:
+		for cx in 80:
+			var x := (cx << 11) + 0x400
+			var z := (cz << 11) + 0x400
+			var c0 := KFLight.cell_class(c, x, z, 1)
+			var c5 := KFLight.cell_class(c, x, z, 2)
+			if c0 != c5 and apart < 8:
+				apart += 1
+				places.append([c0, [x, z, 0]])
+				places.append([c5, [x, z, 5]])
+			for pair in [[c0, 0], [c5, 5]]:
+				if not classes.has(pair[0]):
+					classes[pair[0]] = true
+					places.append([pair[0], [x, z, pair[1]]])
+	var tried := 0
+	var good := 0
+	var shaded := true
+	var first := ""
+	for place in places:
+		var cls: int = place[0]
+		var at: Array = place[1]
+		pl.gx = int(at[0])
+		pl.gz = int(at[1])
+		pl.layer = int(at[2])
+		held._process(0.0)
+		tried += 1
+		var want: Array = KFLight.model_light(c.look, cls, KFLight.NONE, 0,
+			[0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000])
+		var lm: Array = want[0]
+		var have: Array = held.lit.get(w, [])
+		var ok := not have.is_empty() and str(have[1]) == str([KFLightTable.gen, cls])
+		for m in (have[0] if not have.is_empty() else []):
+			var g := m as GeometryInstance3D
+			if g.get_instance_shader_parameter("lm0") != Vector3(lm[0], lm[1], lm[2]) \
+					or g.get_instance_shader_parameter("fogl") != Vector2(want[3][0], want[3][1]) \
+					or g.get_instance_shader_parameter("live") != true:
+				ok = false
+		for part in held.skins.get(w, {}).get("parts", []):
+			for sf in part["surfaces"]:
+				if not (sf["material"] is ShaderMaterial):
+					shaded = false
+		if ok:
+			good += 1
+		elif first == "":
+			first = "class %d at %s: held %s" % [cls, str(at), str(have.slice(1) if not have.is_empty() else [])]
+	pl.weapon_id = keep[0]
+	pl.wstate = keep[1]
+	pl.gx = keep[2]
+	pl.gz = keep[3]
+	pl.layer = keep[4]
+	held._process(0.0)
+	print("the held weapon's light: %d of %d places lit as draw_held_item lights the weapon (the player's cell at its layer, no turn) -- a cell of each of level 0's %d classes, and %d cells whose layers' classes differ, on each; its materials the world shader's: %s" % [
+		good, tried, classes.size(), apart, "yes" if shaded else "no"])
+	if first != "":
+		print("  first difference: " + first)
+	return good == tried and tried > 1 and shaded
 
 
 # object_give end to end on a thing a level's entry 4 gives (loot.gd _gift:

@@ -933,7 +933,9 @@ def build_held_gltf(lv, out="out/godot", weapons=HELD_WEAPONS):
     FDAT.T entry 0x62 + the weapon, one node `wNNN` each, for godot/held.gd:
     every weapon, since the equipment screen can put any in hand. Four
     entries (18, 19, 25, 26) hold no model. draw_held_item lights it with the
-    player's cell; this bakes the level's class 0 into it."""
+    player's cell, which godot/held.gd works out at the draw through the
+    world's shader on these normals; this bakes the level's class 0 into it
+    for no light table."""
     import anim
     vram = object_vram(lv)
     look = lighting.table()
@@ -2582,7 +2584,7 @@ def verify(out="out/godot"):
                            capture_output=True, text=True, timeout=900)
         errors = 0
         for line in (r.stdout + r.stderr).splitlines():
-            if line.startswith(("the world:", "the objects' light:", "a node made as the game runs:", "a thing given:", "the levels' code", "the trapped chest", "the map:", "the save point:", "the save point, unformatted:", "the traps to USE:", "the stamps in step:",
+            if line.startswith(("the world:", "the objects' light:", "the held weapon's light:", "a node made as the game runs:", "a thing given:", "the levels' code", "the trapped chest", "the map:", "the save point:", "the save point, unformatted:", "the traps to USE:", "the stamps in step:",
                                 "  first")) or "SCRIPT ERROR" in line:
                 print("   " + line.strip())
             errors += "SCRIPT ERROR" in line

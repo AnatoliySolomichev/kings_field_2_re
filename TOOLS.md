@@ -947,7 +947,12 @@ bake (`_object_light`), a node made as the game runs through walk.gd
 a teleport's kept frame (`_capture`: KFCapture's two calls over a picture
 of the check's own, its 66 frames stepped -- a hold never let go, or a
 0x0000 texel drawn, fails it), and an object drawn semi-transparent by its
-`+2` (`_semi_object`: `+2` 5 on the added twins, its own materials back).
+`+2` (`_semi_object`: `+2` 5 on the added twins, its own materials back),
+and the weapon in hand lit by the player's cell (`_held_light`: the player
+in a swing on a cell of each of level 0's classes and on eight cells whose
+layers' classes differ, each layer; `held.gd`'s materials the world
+shader's and each mesh's light the class's record, 20 of 20; layer 5 for
+both fails 8).
 
 **`godot/usecheck.gd`, `tools/usecheck.py`** — the paths no check walks:
 each level built, its world headless, the player put before 25 of its
@@ -1473,9 +1478,16 @@ with `+3 & 8` -- and `--objects` holds it to the game's own loop over every
 level: 1757 of 1757 draws; `level3d.py object_shade` bakes every object by
 it.
 
+And `--light` runs `held_light_check` beside it: `draw_held_item` over
+every snapshot to its last light register, the player's place and layer at
+random (half on a cell whose layers' classes differ), against the class of
+the player's cell at its layer and `model_light` with no second class and
+no turn -- 840 of 840 runs; layer 5 for both fails 134.
+
 ```
 python3 tools/lighting.py --check   against out/tile_look.bin and every snapshot
 python3 tools/lighting.py --light   model_light against the game's own draw_model_plain
+                                    and draw_held_item
 python3 tools/lighting.py --objects object_light against the game's own render_walk
                                     object loop, draw_model_plain and draw_model_lit
 ```
