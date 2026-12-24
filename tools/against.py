@@ -358,6 +358,13 @@ def make_vertical_pre(rng, cpu):
     return []
 
 
+def make_drain_heal(rng, cpu):
+    """The player strewn as for the hits (HP and its most among them), and
+    what weapon 0x1f's blow rolls, 1 to 9 -- or a step past either end."""
+    _player(rng, cpu)
+    return [rng.choice((1, 5, 9, rng.randrange(1, 10), 0, -3, 0x7FFF))]
+
+
 def make_player_knock(rng, cpu):
     _player(rng, cpu)
     _vector(rng, cpu, ARGS, -0x1C3, 0x1C3)
@@ -2155,6 +2162,8 @@ SPECS = {s.name: s for s in (
     Spec("player_knock", 0x80030908, "player.gd", "_knock", make_player_knock, allow=PADS,
          context=PLAYER_BLOCK),
     Spec("player_vertical_pre", 0x8002ECBC, "player.gd", "_vertical_pre", make_vertical_pre,
+         {SOUND_PLAY_2D: ("sound_play_2d", 2)}, allow=PADS, context=PLAYER_BLOCK),
+    Spec("sub_80030c4c", 0x80030C4C, "player.gd", "drain_heal", make_drain_heal,
          {SOUND_PLAY_2D: ("sound_play_2d", 2)}, allow=PADS, context=PLAYER_BLOCK),
     Spec("player_knock_hard", 0x800309C8, "player.gd", "_knock_hard", make_player_knock,
          allow=PADS, context=PLAYER_BLOCK),

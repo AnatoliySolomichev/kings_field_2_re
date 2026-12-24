@@ -1299,7 +1299,7 @@ static func hp_add_capped(st: Dictionary, d: int, calls: Array) -> void:
 # sub_80030c4c, which actor_take_hit calls when the player's weapon 0x1f
 # strikes a creature it hurts: hp_add_capped with what it rolled (1 to 9) --
 # the HP up to the most; at 0 or under the throw, which a heal cannot reach.
-# @orig game:0x80030c4c sub_80030c4c  status:transcribed -- hp_add_capped (verified) on the player's HP
+# @orig game:0x80030c4c sub_80030c4c  status:verified -- tools/against.py, 420 of 420 cases of the game's own over every snapshot, the roll and a step past either end: the HP, the throw at 0 and its sound; the self-test this to it
 func drain_heal(d: int) -> void:
 	var st := {"hp": hp, "hp_max": hp_max}
 	var calls := []

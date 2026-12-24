@@ -2408,6 +2408,8 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 			pl._plane_depth()
 		"player_vertical_pre":
 			pl._vertical_pre(_value(inp, 0x801E6474, 4, true, 0))
+		"sub_80030c4c":
+			pl.drain_heal(KFCreatureAI.s32(int(a[0])))     # a word in a0, signed
 		"player_restore":
 			pl._restore()
 		"clear_movement_state":
