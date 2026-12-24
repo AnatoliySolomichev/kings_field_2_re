@@ -57,6 +57,21 @@ var bank := -1                       # the one SsUtKeyOn selected (0x80185d90/7c
 var pitch_table := PackedInt32Array()
 const PITCH_BEFORE := 192
 var spu: Array = []                  # what goes to the SPU: [offset from 0x1f801c00, value]
+# The sequences. Two numbers of one record each (SsSetTableSize's, at the
+# words 0x801e6cf8 and 0x801e6cfc: 0x800c8768 and 0x800c8814), 0xac bytes:
+# +4 the cursor, +8 the track's start, +0xc its loop's, +0x17 + c channel c's
+# pan, +0x2c + c its program, +0x4a the ticks a quarter, +0x4c the vab id,
+# +0x4e + 2c the channel's volume, +0x6e the calls a tick (-1: +0x70 ticks a
+# call), +0x7c and +0x88 the delta time, +0x80 its sum, +0x84 and +0x8c the
+# beats a minute. A pointer is the game's own: the music lies at SEQ_AT, where
+# level_load reads it, and `seq_data` holds it from there.
+const SEQ_REC := 0xAC
+const SEQ_AT := 0x801B268C
+var seq_mask := 0                    # 0x801b5694: a bit for each number open
+var tick_rate := 60                  # 0x801c12cc, SsSetTickMode's: the vertical blank
+var scores: Array = [PackedByteArray(), PackedByteArray()]
+var seq_data := PackedByteArray()
+var said: Array = []                 # the library's messages (printf), by their gist
 
 
 # @orig game:0x8006bf1c sub_8006bf1c  status:partial -- the voice table's defaults, every voice off; not the SPU's own registers it clears, the banks' flags or the sequences
@@ -68,6 +83,8 @@ func _init() -> void:
 	cur.resize(0x20)
 	open.resize(16)
 	banks.resize(16)
+	for r in scores:
+		(r as PackedByteArray).resize(SEQ_REC)
 	for v in VOICES:
 		_w16(v, 0x2, 0x18)
 		_w16(v, 0x0, 0xFF)
@@ -453,6 +470,123 @@ func voice_tick(envx: Array) -> void:
 	kon = [0, 0]
 	for x in w:
 		spu.append(x)
+
+
+# @port helper -- a byte of the sequence's data, by the game's address
+func _sb(at: int) -> int:
+	var i := at - SEQ_AT
+	return seq_data[i] if i >= 0 and i < seq_data.size() else 0
+
+
+# _SsReadDeltaValue (0x800711a0): the variable-length number at the record's
+# cursor (+4), read past; 0 for a first byte of 0, else ten times it, which
+# is added to +0x80 as well.
+# @orig game:0x800711a0 _SsReadDeltaValue  status:verified -- whole, for sub-sequence 0, the game's only: tools/libsnd.py read_delta, through SsSeqOpen's 840 of 840 runs of the library's own; the self-test this to it
+func read_delta(seq: int) -> int:
+	var r: PackedByteArray = scores[seq]
+	var p := r.decode_u32(4)
+	var b := _sb(p)
+	p += 1
+	r.encode_u32(4, p)
+	if b == 0:
+		return 0
+	var v := b
+	if b & 0x80:
+		v = b & 0x7F
+		while true:
+			var c := _sb(p)
+			p += 1
+			r.encode_u32(4, p)
+			v = ((v << 7) + (c & 0x7F)) & 0xFFFFFFFF
+			if not c & 0x80:
+				break
+	var d := (v * 10) & 0xFFFFFFFF
+	r.encode_u32(0x80, (r.decode_u32(0x80) + d) & 0xFFFFFFFF)
+	return d
+
+
+# _SsInitSoundSeq (0x8006f14c): the record set for the SEQ at `at` -- the
+# vab id, the state 0, +0xa8 0x7f, each channel's program its number, its
+# pan 0x40 and its volume 0x7f, +0x6e 1; "pQES" (or an 'S' first) and
+# version 1, else -1 -- a first byte neither is 0; the ticks a quarter, the
+# beats a minute (60 000 000 over the microseconds a quarter, up by one past
+# a half), the first delta time, the track's start, and at the tick rate T
+# for a quarter of R ticks at B a minute: R * B * 10 under T * 60 gives the
+# calls a tick, T * 600 / (R * B), in +0x6e and +0x70; else +0x6e -1 and
+# +0x70 the ticks a call, (R * B * 10) / (T * 60), up by one past T * 30
+# over; +0x72 +0x70.
+# @orig game:0x8006f14c _SsInitSoundSeq  status:verified -- whole: tools/libsnd.py seq_init, through SsSeqOpen's 840 of 840 runs of the library's own over every snapshot, both records byte for byte; the self-test this to it
+func seq_init(seq: int, vab: int, at: int) -> int:
+	var r: PackedByteArray = scores[seq]
+	for o in [0x13, 0x14, 0x29, 0x15, 0x16, 0x2A, 0x12, 0x2B, 0x27, 0x28, 0x10, 0x11]:
+		r[o] = 0
+	for o in [0x7C, 0x80, 0x84, 0x88]:
+		r.encode_u32(o, 0)
+	r.encode_u16(0x4C, vab & 0xFFFF)
+	r.encode_u16(0x4A, 0)
+	r.encode_u16(0x72, 0)
+	r.encode_u16(0x48, 0)
+	r.encode_u16(0xA8, 0x7F)
+	r.encode_u16(0xAA, 0)
+	for c in 16:
+		r[0x2C + c] = c
+		r[0x17 + c] = 0x40
+		r.encode_u16(0x4E + 2 * c, 0x7F)
+	r.encode_u16(0x6E, 1)
+	r.encode_u32(4, at)
+	if not _sb(at) in [0x53, 0x70]:
+		said.append("old")
+		return 0
+	r.encode_u32(4, at + 8)
+	if _sb(at + 7) != 1:
+		said.append("not SEQ")
+		return -1
+	r.encode_u32(4, at + 0xA)
+	r.encode_u16(0x4A, (_sb(at + 8) << 8) | _sb(at + 9))
+	var tempo := (_sb(at + 0xA) << 16) | (_sb(at + 0xB) << 8) | _sb(at + 0xC)
+	var q := 60000000 / tempo
+	var rem := 60000000 % tempo
+	var bpm := q + 1 if (tempo >> 1) < rem else q
+	r.encode_u32(0x84, bpm)
+	r.encode_u32(0x8C, bpm)
+	r.encode_u32(4, at + 0xF)
+	var d := read_delta(seq)
+	r.encode_u32(0x7C, d)
+	r.encode_u32(0x88, d)
+	var cur_at := r.decode_u32(4)
+	r.encode_u32(0xC, cur_at)
+	r.encode_u32(8, cur_at)
+	var per := (s16(r.decode_u16(0x4A)) * bpm) & 0xFFFFFFFF
+	var t60 := (tick_rate * 60) & 0xFFFFFFFF
+	if (per * 10) & 0xFFFFFFFF < t60:
+		var calls := ((tick_rate * 600) & 0xFFFFFFFF) / per
+		r.encode_u16(0x6E, calls & 0xFFFF)
+		r.encode_u16(0x70, calls & 0xFFFF)
+	else:
+		var big := (per * 10) & 0xFFFFFFFF
+		var n := big / t60
+		r.encode_u16(0x6E, 0xFFFF)
+		r.encode_u16(0x70, (n + 1 if ((tick_rate * 30) & 0xFFFFFFFF) < big % t60 else n) & 0xFFFF)
+	r.encode_u16(0x72, r.decode_u16(0x70))
+	return 0
+
+
+# SsSeqOpen (0x8006f488): the lowest number clear in the open mask, its bit
+# set and its record set for the data at `at` (seq_init); -1 when every bit
+# is set, or the data is not a SEQ -- whose bit stays set. The game has two
+# records and opens the music alone; a third number has none here.
+# @orig game:0x8006f488 SsSeqOpen  status:verified -- whole for the numbers with a record: tools/libsnd.py seq_open, 840 of 840 runs of the library's own over every snapshot; the self-test this to it
+func seq_open(at: int, vab: int) -> int:
+	if seq_mask == 0xFFFFFFFF:
+		said.append("full")
+		return -1
+	var seq := 0
+	while seq_mask & (1 << seq):
+		seq += 1
+	seq_mask |= 1 << seq
+	if seq >= scores.size():
+		return -1
+	return -1 if seq_init(seq, s16(vab), at) == -1 else seq
 
 
 # The whole of libsnd's tick, on our disc every vertical blank: nothing while

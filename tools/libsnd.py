@@ -857,18 +857,240 @@ def export(out_dir, per=12, seed=0x5D):
             c.update({"before": before, "after": _regions(m), "snap": name,
                       "spu": [[(a - base) & 0xFFFFFFFF, v] for a, _n, v in m.io]})
             cases.append(c)
+    # the sequences opened: the data's start, the vab id, the open mask, the
+    # tick rate and both records before; the number, the mask and both
+    # records after, and how many messages
+    srng = random.Random(seed + 1)
+    seqs = _seqs()
+    opens = []
+    for path in memcard._snapshots():
+        ram = open(path, "rb").read()
+        for _ in range(per):
+            d, vab, mask, rate = _seq_case(srng, seqs)
+            m = Mem(ram)
+            for i, b in enumerate(d[:0x40]):
+                m.ram[(SEQ_DATA & 0x1FFFFF) + i] = b
+            m.wr(SEQ_MASK, 4, mask)
+            m.wr(TICK_RATE, 4, rate)
+            recs = [_rec(m, k) for k in (0, 1)]
+
+            def hexes(m=m, recs=recs):
+                return [bytes(m.ram[(a & 0x1FFFFF):(a & 0x1FFFFF) + SEQ_REC]).hex() for a in recs]
+            before = hexes()
+            ret = seq_open(m, SEQ_DATA, vab)
+            opens.append({"data": d[:0x40].hex(), "vab": vab, "mask": mask, "rate": rate,
+                          "before": before, "ret": ret, "mask_after": m.u32(SEQ_MASK),
+                          "after": hexes(), "said": len(m.io)})
     path = os.path.join(out_dir, "libsndcheck.json")
     with open(path, "w") as fh:
-        json.dump({"pitch": pitch_table(), "snaps": snaps, "cases": cases}, fh,
+        json.dump({"pitch": pitch_table(), "snaps": snaps, "cases": cases, "seqs": opens}, fh,
                   separators=(",", ":"))
     return path
+
+
+# --- the sequences: libsnd's SEQ player, as far as it is read ---------------
+#
+# A sequence's record is 0xac bytes, at the word 0x801e6cf8 + 4 * its number
+# (SsSetTableSize's: two numbers, one record each, in the game -- 0x800c8768
+# and 0x800c8814); 0x801b5694 has a bit for each number open, -1 none free.
+
+SEQ_OPEN = 0x8006F488
+SEQ_INIT = 0x8006F14C
+READ_DELTA = 0x800711A0
+SEQ_MASK = 0x801B5694
+TICK_RATE = 0x801C12CC              # SsSetTickMode's ticks a second: 60
+SEQ_REC = 0xAC
+PRINTF = 0x80079670
+SEQ_DATA = 0x801B268C               # where level_load reads the music
+
+
+def _rec(m, seq, sep=0):
+    return (m.u32(SEQ_TABLE + 4 * seq) + SEQ_REC * sep) & 0xFFFFFFFF
+
+
+def read_delta(m, seq, sep=0):
+    """0x800711a0 (_SsReadDeltaValue): the variable-length number at the
+    record's cursor (+4), which it passes; 0 for a first byte of 0, else ten
+    times the number, added to +0x80 too."""
+    r = _rec(m, seq, sep)
+    p = m.u32(r + 4)
+    b = m.u8(p)
+    p += 1
+    m.wr(r + 4, 4, p)
+    if b == 0:
+        return 0
+    v = b
+    if b & 0x80:
+        v = b & 0x7F
+        while True:
+            c = m.u8(p)
+            p += 1
+            m.wr(r + 4, 4, p)
+            v = ((v << 7) + (c & 0x7F)) & 0xFFFFFFFF
+            if not c & 0x80:
+                break
+    d = (v * 10) & 0xFFFFFFFF
+    m.wr(r + 0x80, 4, m.u32(r + 0x80) + d)
+    return d
+
+
+def seq_init(m, seq, vab, at):
+    """0x8006f14c (_SsInitSoundSeq): the record set for the SEQ at `at` --
+    the vab id (+0x4c); the state bytes, words and halves 0; +0xa8 0x7f;
+    channel c's program (+0x2c + c) c, pan (+0x17 + c) 0x40 and volume (the
+    half at +0x4e + 2c) 0x7f; +0x6e 1. "pQES" (or an 'S' first) and version
+    1, else -1 ("This is not SEQ Data") -- a first byte neither is 0 ("an old
+    SEQ Data Format"). The ticks a quarter (+0x4a), the tempo in beats a
+    minute (+0x84 and +0x8c: 60 000 000 over the microseconds a quarter, up
+    by one past a half), the first delta time (+0x7c, +0x88; read_delta),
+    the start of the track (+8, +0xc), and at the tick rate T: a quarter of
+    R ticks at B a minute, R * B * 10 under T * 60 -- slower than a tick a
+    call -- gives +0x6e and +0x70 T * 600 / (R * B), the calls a tick; else
+    +0x6e -1 and +0x70 the ticks a call, (R * B * 10) / (T * 60), up by one
+    past T * 30 over. +0x72 +0x70."""
+    r = _rec(m, seq)
+    for o in (0x13, 0x14, 0x29, 0x15, 0x16, 0x2A, 0x12, 0x2B, 0x27, 0x28, 0x10, 0x11):
+        m.wr(r + o, 1, 0)
+    for o in (0x7C, 0x80, 0x84, 0x88):
+        m.wr(r + o, 4, 0)
+    m.wr(r + 0x4C, 2, vab)
+    m.wr(r + 0x4A, 2, 0)
+    m.wr(r + 0x72, 2, 0)
+    m.wr(r + 0x48, 2, 0)
+    m.wr(r + 0xA8, 2, 0x7F)
+    m.wr(r + 0xAA, 2, 0)
+    for c in range(16):
+        m.wr(r + 0x2C + c, 1, c)
+        m.wr(r + 0x17 + c, 1, 0x40)
+        m.wr(r + 0x4E + 2 * c, 2, 0x7F)
+    m.wr(r + 0x6E, 2, 1)
+    m.wr(r + 4, 4, at)
+    first = m.u8(at)
+    if first not in (0x53, 0x70):
+        m.io.append(("printf", "old"))
+        return 0
+    m.wr(r + 4, 4, at + 8)
+    if m.u8(at + 7) != 1:
+        m.io.append(("printf", "not SEQ"))
+        return -1
+    m.wr(r + 4, 4, at + 0xA)
+    m.wr(r + 0x4A, 2, (m.u8(at + 8) << 8) | m.u8(at + 9))
+    tempo = (m.u8(at + 0xA) << 16) | (m.u8(at + 0xB) << 8) | m.u8(at + 0xC)
+    q, rem = divmod(60000000, tempo)
+    bpm = q + 1 if (tempo >> 1) < rem else q
+    m.wr(r + 0x84, 4, bpm)
+    m.wr(r + 0x8C, 4, bpm)
+    m.wr(r + 4, 4, at + 0xF)
+    d = read_delta(m, seq, 0)
+    m.wr(r + 0x7C, 4, d)
+    m.wr(r + 0x88, 4, d)
+    cur = m.u32(r + 4)
+    m.wr(r + 0xC, 4, cur)
+    m.wr(r + 8, 4, cur)
+    rate = m.u32(TICK_RATE)
+    per = (s16(m.u16(r + 0x4A)) * bpm) & 0xFFFFFFFF
+    t60 = (rate * 60) & 0xFFFFFFFF
+    if (per * 10) & 0xFFFFFFFF < t60:
+        calls = ((rate * 600) & 0xFFFFFFFF) // per
+        m.wr(r + 0x6E, 2, calls)
+        m.wr(r + 0x70, 2, calls)
+    else:
+        q, rem = divmod((per * 10) & 0xFFFFFFFF, t60)
+        m.wr(r + 0x6E, 2, 0xFFFF)
+        m.wr(r + 0x70, 2, q + 1 if ((rate * 30) & 0xFFFFFFFF) < rem else q)
+    m.wr(r + 0x72, 2, m.u16(r + 0x70))
+    return 0
+
+
+def seq_open(m, at, vab):
+    """0x8006f488 (SsSeqOpen): the lowest number whose bit in 0x801b5694 is
+    clear, its bit set, its record set (seq_init); -1 when every bit is set
+    ("Can't Open Sequence data any more") or the data is not a SEQ -- whose
+    bit stays set."""
+    mask = m.u32(SEQ_MASK)
+    if mask == 0xFFFFFFFF:
+        m.io.append(("printf", "full"))
+        return -1
+    seq = next(i for i in range(32) if not mask & (1 << i))
+    m.wr(SEQ_MASK, 4, mask | (1 << seq))
+    return -1 if seq_init(m, seq, s16(vab & 0xFFFF), at) == -1 else seq
+
+
+def _seqs():
+    import vab
+    a = vab._arc()
+    return [bytes(a.raw(i)) for i in range(a.count) if a.raw(i)[:4] == b"pQES"]
+
+
+def _seq_case(rng, seqs):
+    """A sequence, a vab id, the open numbers and the tick rate: the game's
+    own (the music at 0x801b268c, number 1 free or 0, 60 a second) and
+    others about them, the header bent now and then."""
+    d = bytearray(rng.choice(seqs))
+    if rng.random() < 0.08:
+        d[7] = rng.choice((0, 2))                      # not version 1
+    if rng.random() < 0.05:
+        d[0] = rng.choice((0x53, 0x41))                # 'S', or neither
+    if rng.random() < 0.15:
+        d[8:10] = rng.randrange(1, 0x2000).to_bytes(2, "big")
+    if rng.random() < 0.15:
+        d[10:13] = rng.randrange(1, 0x1000000).to_bytes(3, "big")
+    vab = rng.choice((1, 1, rng.randrange(16), rng.randrange(0x10000)))
+    mask = rng.choice((1, 1, 0, 0xFFFFFFFF))
+    rate = rng.choice((60, 60, 50, 240, rng.randrange(1, 2000)))
+    return bytes(d), vab, mask, rate
+
+
+def seq_check(out=sys.stdout, per=40, seed=0x5E9):
+    """The library's own SsSeqOpen over every snapshot against the model:
+    the number, the mask, both records byte for byte and the messages."""
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    seqs = _seqs()
+    ok = n = opened = 0
+    first = None
+    for path in memcard._snapshots():
+        ram = open(path, "rb").read()
+        for _ in range(per):
+            d, vab, mask, rate = _seq_case(rng, seqs)
+            m = Mem(ram)
+            for i, b in enumerate(d[:0x4000]):
+                m.ram[(SEQ_DATA & 0x1FFFFF) + i] = b
+            m.wr(SEQ_MASK, 4, mask)
+            m.wr(TICK_RATE, 4, rate)
+            cpu = mipsrun.CPU(bytes(m.ram))
+            said = []
+            cpu.hooks[PRINTF] = lambda c, said=said: said.append(c.r[4])
+            got = s32(cpu.call(SEQ_OPEN, SEQ_DATA, vab & 0xFFFFFFFF))
+            want = seq_open(m, SEQ_DATA, vab)
+            n += 1
+            span = [(SEQ_MASK, 4)] + [(_rec(m, k), SEQ_REC) for k in (0, 1)]
+            same = got == want and len(said) == len(m.io) and all(
+                cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k] == m.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k]
+                for a, k in span)
+            if same:
+                ok += 1
+                opened += want >= 0
+            elif first is None:
+                diffs = [hex(o) for a, k in span for o in range(k)
+                         if cpu.ram[(a & 0x1FFFFF) + o] != m.ram[(a & 0x1FFFFF) + o]]
+                first = (f"{os.path.basename(path)} open(vab {vab}, mask {mask:#x}, rate {rate}): "
+                         f"game {got} model {want}, bytes {diffs[:8]}")
+    print(f"  SsSeqOpen, the library's own over every snapshot: {ok} of {n} runs alike -- "
+          f"the number, the mask and both records byte for byte, the messages; {opened} "
+          f"opened", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
 
 
 def check(out=sys.stdout):
     a = game_check(out)
     b = tick_check(out)
     c = open_check(out)
-    return a and b and c
+    d = seq_check(out)
+    return a and b and c and d
 
 
 if __name__ == "__main__":

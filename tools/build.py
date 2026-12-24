@@ -560,8 +560,9 @@ def main(quick=False, only_check=False, since=None):
         "the sound calls, against the game's own sound_play and its callers",
         ["the record table", "the sound calls, GAME.EXE's", "first difference"]))
     steps.append((["tools/libsnd.py", "--check"],
-        "libsnd's voices, against the library's own SsUtKeyOn, its tick and the open banks",
-        ["SsUtKeyOn, the library's", "the voices' tick", "the banks open", "first difference"]))
+        "libsnd's voices, against the library's own SsUtKeyOn, its tick, the open banks and SsSeqOpen",
+        ["SsUtKeyOn, the library's", "the voices' tick", "the banks open", "SsSeqOpen, the library's",
+         "first difference"]))
     steps.append((["tools/weapon.py", "--check"],
         "the creatures' HP and the player's weapon, against snapshots and bp25",
         ["awake creatures", "frames of the weapon", "blows landed", "the weapons' magic",

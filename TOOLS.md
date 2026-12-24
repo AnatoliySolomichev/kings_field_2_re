@@ -3070,8 +3070,12 @@ every vertical blank) and `open_head` (`sub_80068fdc`, what
 `Mem` over a snapshot). `--check`: the library's own `SsUtKeyOn` over every
 snapshot, 1260 of 1260 runs byte for byte; its tick with the envelopes
 served at random, 1260 of 1260 with every write to the SPU; 102 of 102 open
-banks. `export()` writes `libsndcheck.json` for `godot/libsnd.gd` and the
-self-test. FORMATS.md, "The library's voices".
+banks; `SsSeqOpen` (`seq_open`, with `_SsInitSoundSeq` and
+`_SsReadDeltaValue`) over every snapshot with one of the 23 sequences, the
+header bent now and then, the open mask and the tick rate at random, 840 of
+840 with both records byte for byte. `export()` writes `libsndcheck.json`
+for `godot/libsnd.gd` and the self-test (`libsnd:` and `seqopen:`).
+FORMATS.md, "The library's voices" and "The sounds".
 
 ### `tools/spu.py` — the chip's envelope, the reference
 

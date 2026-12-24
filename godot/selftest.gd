@@ -955,6 +955,9 @@ func _init() -> void:
 	if not _sounds():
 		quit(1)
 		return
+	if not _seqopen():
+		quit(1)
+		return
 	if not _libsnd():
 		quit(1)
 		return
@@ -4967,6 +4970,52 @@ func _libsnd() -> bool:
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0
+
+
+# libsnd's sequences opened, libsnd.gd's seq_open against tools/libsnd.py's
+# (whose model the library's own SsSeqOpen holds byte for byte): the number,
+# the open mask, both records and the messages, over every snapshot's records.
+func _seqopen() -> bool:
+	if not FileAccess.file_exists("res://libsndcheck.json"):
+		print("seqopen: no cases to check against")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://libsndcheck.json"))
+	if not d.has("seqs"):
+		print("seqopen: no cases to check against")
+		return true
+	var n := 0
+	var ok := 0
+	var opened := 0
+	var first := ""
+	for c in d["seqs"]:
+		var l := KFLibSnd.new()
+		l.scores = [String(c["before"][0]).hex_decode(), String(c["before"][1]).hex_decode()]
+		l.seq_mask = int(c["mask"])
+		l.tick_rate = int(c["rate"])
+		l.seq_data = String(c["data"]).hex_decode()
+		var ret := l.seq_open(KFLibSnd.SEQ_AT, int(c["vab"]))
+		var got := [ret, l.seq_mask, (l.scores[0] as PackedByteArray).hex_encode(),
+			(l.scores[1] as PackedByteArray).hex_encode(), l.said.size()]
+		var want := [int(c["ret"]), int(c["mask_after"]), String(c["after"][0]),
+			String(c["after"][1]), int(c["said"])]
+		n += 1
+		if str(got) == str(want):
+			ok += 1
+			opened += 1 if ret >= 0 else 0
+		elif first == "":
+			var at := ""
+			for k in 2:
+				var a: String = got[2 + k]
+				var b: String = want[2 + k]
+				for i in range(0, mini(a.length(), b.length()), 2):
+					if at == "" and a.substr(i, 2) != b.substr(i, 2):
+						at = "record %d +0x%x: %s, python %s" % [k, i / 2, a.substr(i, 2), b.substr(i, 2)]
+			first = "vab %d, mask %d, rate %d: godot %s, python %s%s" % [int(c["vab"]), int(c["mask"]),
+				int(c["rate"]), str([got[0], got[1], got[4]]), str([want[0], want[1], want[4]]),
+				"" if at == "" else "; " + at]
+	print("seqopen: %d of %d sequences opened as tools/libsnd.py opens them (whose model the library's own SsSeqOpen holds byte for byte), %d opened%s" % [
+		ok, n, opened, "" if first == "" else "; first difference: " + first])
+	return ok == n
 
 
 # @port check -- a case's state into a KFLibSnd

@@ -1427,8 +1427,9 @@ each one is also in its function's marker, as `partial` and what differs:
 * **The music -- begun, 2026-12-24.** The 23 sequences (`VAB.T` 546..568,
   level block byte 4) are in the project and read (`godot/music.gd`, 23 of
   23 alike with `tools/vab.py`), and the voices they would key are in
-  (`libsnd.gd` SsUtKeyOn, 1260 of 1260). Next: libsnd's sequence player --
-  SsSeqOpen's attributes, `snd_tick`'s sequence arms (`0x80072b44` and on:
+  (`libsnd.gd` SsUtKeyOn, 1260 of 1260), and a sequence opens as the
+  library opens it (SsSeqOpen, `_SsInitSoundSeq`, `_SsReadDeltaValue`: 840
+  of 840). Next: `snd_tick`'s sequence arms (`0x80072b44` and on:
   the tempo, the delta times at the tick rate, note on and off through the
   sequence's own voice allocation, program, volume, pan, pitch bend, the
   loop markers) -- transcribed and held to the library's own through

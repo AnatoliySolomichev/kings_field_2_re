@@ -8134,6 +8134,24 @@ for byte 4 = NN) and reads (`godot/music.gd`, 23 of 23 walked as
 note-on of velocity 0); it does not play them yet: that is libsnd's
 sequence arms, `snd_tick`'s from `0x80072b44`.
 
+**Opening one.** `sub_80015240` opens the music with `SsSeqOpen`
+(`0x8006f488`) -- the lowest number clear in the open mask at `0x801b5694`,
+set, -1 and "Can't Open Sequence data any more" when it is full -- and
+`_SsInitSoundSeq` (`0x8006f14c`) sets its record, 0xac bytes at the word
+`0x801e6cf8` + 4 * the number (two numbers, `0x800c8768` and `0x800c8814`,
+the game's `SsSetTableSize`): the vab id (+0x4c), each channel c's program
+c (+0x2c + c), pan 0x40 (+0x17 + c) and volume 0x7f (the half at +0x4e +
+2c); "pQES" and version 1 or -1; the ticks a quarter (+0x4a), the tempo as
+beats a minute rounded (+0x84, +0x8c), the first delta time
+(`_SsReadDeltaValue`, `0x800711a0`: ten times the variable-length number,
+added to +0x80 too; +0x7c, +0x88), the track's start (+8, +0xc), and at
+the tick rate T (`0x801c12cc`, 60) for R ticks a quarter at B a minute:
+calls a tick T * 600 / (R * B) in +0x6e and +0x70 when R * B * 10 is under
+T * 60, else +0x6e -1 and ticks a call (R * B * 10) / (T * 60), rounded, in
++0x70. `tools/libsnd.py seq_open` holds the library's own to it, 840 of 840
+runs over every snapshot, both records byte for byte; `godot/libsnd.gd
+seq_open` is the same (the self-test, `seqopen:`).
+
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its
 kind's two sound bytes `+7` and `+8` (`0xff` none: every kind on the disc has

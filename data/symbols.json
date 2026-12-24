@@ -3608,5 +3608,20 @@
   "name": "smith_choose",
   "kind": "code",
   "evidence": "level 3's entry 4, arm 1's choice (the hooks' 'choose'): over what is on the screen, the turning model off (0x801b25df 0, put back), item_list over the smith's table at 0x80080a06 (40, 47, 59, 69, 78 on the disc), the first five rows' counts inventory_a + inventory_b, under ui_menu_label(8, 1), ui_panel mode 0xc; ui_sound(0xc), ui_menu_chrome a word at a time, ui_sound(0xd) and ui_prompt(s, 9, 0xc) ('makeit'/'cancel') on a row -- its first answer answers the thing, anything else is the list again; the cancel -1. Chosen, one of thing 124 out of the pack, else the storage. tools/smith.py runs it over menu1"
+ },
+ "0x8006f488": {
+  "name": "SsSeqOpen",
+  "kind": "code",
+  "evidence": "libsnd's: the lowest number clear in the open mask at 0x801b5694 taken and set, its record set by _SsInitSoundSeq (0x8006f14c) for the data and vab id it is handed, the number back -- -1 with \"Can't Open Sequence data any more\" when the mask is full; sub_80015240 opens the music with it, (0x801b0a00, the vab id at 0x801b0a38). tools/libsnd.py seq_open, 840 of 840 runs of the library's own over every snapshot"
+ },
+ "0x8006f14c": {
+  "name": "_SsInitSoundSeq",
+  "kind": "code",
+  "evidence": "libsnd's: \"This is not SEQ Data\" for a version other than 1 and \"This is an old SEQ Data Format\" for a first byte neither 'p' nor 'S'; the record at 0x801e6cf8 + 4 * number set -- vab id, the channels' programs, pans and volumes, the ticks a quarter, the tempo in beats a minute, the first delta time (_SsReadDeltaValue), the calls a tick at the tick rate 0x801c12cc. tools/libsnd.py seq_init, through SsSeqOpen's 840 of 840"
+ },
+ "0x800711a0": {
+  "name": "_SsReadDeltaValue",
+  "kind": "code",
+  "evidence": "libsnd's: (number, sub-sequence) -> the record at 0x801e6cf8 + 4 * number + 0xac * sub-sequence, the variable-length number at its cursor (+4) read past, 0 for a first byte of 0, else ten times it, added to +0x80; _SsInitSoundSeq and the six event arms call it. tools/libsnd.py read_delta"
  }
 }
