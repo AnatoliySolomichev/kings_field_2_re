@@ -3077,7 +3077,9 @@ header bent now and then, the open mask and the tick rate at random, 840 of
 `SsSeqPlay`, `_SsSndPlay`, `_SsGetSeqData` and its arms) -- the 23 and two
 of its own with tempo events and with loops 2 and a pause, each past its end
 and round -- 25 of 25 against the library's own, the record after every
-tick and every call to the voice manager in order. `export()` writes
+tick and every call to the voice manager in order; a sequence's key-ons and
+key-offs (`vm_check`: `_SsVmKeyOn`, `_SsVmKeyOff`), 1260 of 1260 byte for
+byte, layered notes and no voice free among them. `export()` writes
 `libsndcheck.json` for `godot/libsnd.gd` and the self-test (`libsnd:`,
 `seqopen:` and `seqplay:`).
 FORMATS.md, "The library's voices" and "The sounds".

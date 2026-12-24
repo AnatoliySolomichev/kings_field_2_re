@@ -8178,8 +8178,30 @@ play_check` plays the 23, and two of its own with tempo events and with
 loops 2 and a pause, each past its end and round again: 25 of 25 against
 the library's own, 105 031 ticks, the record byte for byte after every tick
 and 38 984 calls to the voice manager in order. `godot/libsnd.gd snd_play`
-and its arms are the same (the self-test, `seqplay:`); the voice manager's
-side of those calls is next.
+and its arms are the same (the self-test, `seqplay:`).
+
+**A sequence's notes on the voices.** `_SsVmKeyOn` (`0x8006cad4`) is
+SsUtKeyOn's sibling: the bank and program (`vab_select`), the call's record
+-- the mark (the number, the sub-sequence << 8, where SsUtKeyOn puts 0x21),
+the note, the volume (velocity times the channel's volume, +0x4e of the
+sequence's record, over 127), the pan, the program's volume, pan and tones;
+-1 for a program index past the header's count (+0x12) -- and then every
+tone of the program whose note range (+6 to +7) holds the note
+(`0x8006a628`: several make a layered note) gets a voice from the same
+voice manager: its entry, the velocity at +8 (any mark but 0x21) and the
+pan at +0xa, its set-up, the pitch (`0x8006afec`: the note + 0x3c - the
+tone's centre, the shift / 8 the column of the same table, no fine tune)
+and the volumes -- `0x8006a060`, which for a mark other than 0x21 takes the
+sequence's two volumes (+0x74, +0x76) as well. A velocity of 0, and
+`_SsVmKeyOff` (`0x8006d034`), let go every voice whose note, program, mark
+and vab are these (`0x8006a54c`: the voice off, into the key-off masks and
+out of the key-on ones). `tools/libsnd.py vm_check`: 1260 of 1260 runs of
+the library's own over every snapshot, the voices at random, byte for byte
+-- 91 layered notes and 129 with no voice free among them; no bank on the
+disc has a noise sample. `godot/libsnd.gd vm_key_on`, `vm_key_off` are the
+same (the self-test, `libsnd:`). Left of the voice manager: a channel's
+volume and pan (`0x8006d770`), a sequence's voices off (`0x8006d554`) and
+its volume (`0x8006d2bc`).
 
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its

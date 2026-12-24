@@ -857,6 +857,18 @@ def export(out_dir, per=12, seed=0x5D):
             c.update({"before": before, "after": _regions(m), "snap": name,
                       "spu": [[(a - base) & 0xFFFFFFFF, v] for a, _n, v in m.io]})
             cases.append(c)
+        for i in range(per):                     # a sequence's key-ons and key-offs
+            m = Mem(ram)
+            off, args, seq = _vm_case(m, rng, banks)
+            before = _regions(m)
+            rec = _rec(m, seq)
+            hexrec = bytes(m.ram[(rec & 0x1FFFFF):(rec & 0x1FFFFF) + SEQ_REC]).hex()
+            r = vm_key_off(m, *args) if off else vm_key_on(m, *args)
+            base = m.u32(SPU_VOICES)
+            cases.append({"call": "vm_key_off" if off else "vm_key_on", "args": [int(a) for a in args],
+                          "ret": r, "seq": seq, "rec": hexrec, "before": before,
+                          "after": _regions(m), "snap": name,
+                          "spu": [[(a - base) & 0xFFFFFFFF, v] for a, _n, v in m.io]})
     # the sequences opened: the data's start, the vab id, the open mask, the
     # tick rate and both records before; the number, the mask and both
     # records after, and how many messages
@@ -1132,6 +1144,250 @@ VM = {0x8006CAD4: ("key_on", 6), 0x8006D034: ("key_off", 4), 0x8006D770: ("set_v
 # what no sequence on the disc reaches: pitch bend, and controllers 6, 11, 64,
 # 65, 91, 98 to 101 and 121 (the 23 use notes, 7, 10, programs and ff 2f)
 UNREACHED = {6, 11, 64, 65, 91, 98, 99, 100, 101, 121}
+
+
+VM_KEY_ON = 0x8006CAD4
+VM_KEY_OFF = 0x8006D034
+
+
+def seq_tones(m):
+    """0x8006a628: the program's tones (+0 of the call's record of them)
+    whose range, +6 to +7, holds the note -- each one's sample (+0x16, a
+    byte) and its index, in order."""
+    vags, idxs = [], []
+    for i in range(m.u8(CUR)):
+        t = (m.u32(CUR_TONE) + (((m.u8(CUR + 7) << 4) + i) << 5)) & 0xFFFFFFFF
+        note = m.u8(CUR + 2)
+        if note < m.u8(t + 6) or m.u8(t + 7) < note:
+            continue
+        vags.append(m.u8(t + 0x16))
+        idxs.append(i)
+    return vags, idxs
+
+
+def seq_pitch(m):
+    """0x8006afec: a sequence voice's pitch -- the note + 0x3c - the tone's
+    centre in octaves and semitones, the semitone's row of the table at
+    0x8008363c at the tone's shift / 8 (15 at most), shifted by the octave
+    less 5; no fine tune, no carry (SsUtKeyOn's note_pitch has both)."""
+    v = m.u8(CUR + 2) + 0x3C - m.u8(CUR + 0x10)
+    q, r = tdiv(v, 12), tmod(v, 12)
+    o = m.u8(CUR + 0x11) >> 3
+    if o >= 0x10:
+        o = 0xF
+    p = m.u16(PITCH_TABLE + 2 * (r * 16 + o))
+    e = q - 5
+    if e > 0:
+        p = (p << (e & 31)) & 0xFFFFFFFF
+    elif e < 0:
+        p = (p & 0xFFFF) >> ((-e) & 31)
+    return p & 0xFFFF
+
+
+def voice_off(m):
+    """0x8006a54c: the voice at the call's +0x1a off -- its state, pitch and
+    sample 0 -- into the key-off masks, and the new key-off masks out of the
+    key-on ones."""
+    v = m.u16(CUR + 0x1A)
+    lo, hi = (1 << v, 0) if v < 0x10 else (0, (1 << (v - 0x10)) & 0xFFFFFFFF)
+    m.wr(_v(v, 0x1B), 1, 0)
+    m.wr(_v(v, 4), 2, 0)
+    m.wr(_v(v, 0), 2, 0)
+    klo = (lo | m.u16(KOFF_LO)) & 0xFFFF
+    khi = (hi | m.u16(KOFF_HI)) & 0xFFFF
+    m.wr(KOFF_LO, 2, klo)
+    m.wr(KOFF_HI, 2, khi)
+    m.wr(KON_LO, 2, m.u16(KON_LO) & ~klo)
+    m.wr(KON_HI, 2, m.u16(KON_HI) & ~khi)
+
+
+def noise_off(m, v):
+    """0x8006afa0: a noise voice off -- its state and pitch 0 -- and the
+    chip's noise registers (0x1f801d94, 0x1f801d96) 0."""
+    m.wr(_v(v & 0xFF, 0x1B), 1, 0)
+    m.wr(_v(v & 0xFF, 4), 2, 0)
+    base = m.u32(SPU_VOICES)
+    m.wr(base + 0x194, 2, 0)
+    m.wr(base + 0x196, 2, 0)
+
+
+def vm_key_off(m, ss, vab, prog, note):
+    """0x8006d034 (_SsVmKeyOff): every voice in use whose note, program,
+    sequence mark (+0xe) and vab id are these let go -- a noise voice by
+    noise_off, the others by voice_off; how many."""
+    n = 0
+    v = 0
+    while v < m.u8(VOICES_IN_USE):
+        if m.h16(_v(v, 0xC)) == (note & 0xFFFF) and m.h16(_v(v, 0x12)) == s16(prog) \
+                and m.h16(_v(v, 0xE)) == s16(ss) and m.h16(_v(v, 0x16)) == s16(vab):
+            if m.h16(_v(v, 0)) == 0xFF:
+                noise_off(m, v)
+            else:
+                m.wr(CUR + 0x1A, 2, v)
+                voice_off(m)
+            n += 1
+        v += 1
+    return n
+
+
+def vm_key_on(m, ss, vab, prog, note, vel, pan):
+    """0x8006cad4 (_SsVmKeyOn), a sequence's note: the bank and program
+    (vab_select, -1 when it will not); the call's record -- the mark (the
+    number, and the sub-sequence << 8), the note, the volume (velocity times
+    the channel's volume, +0x4e of the sequence's record, over 127), the pan,
+    the program's volume, pan and tones -- -1 for a program index past the
+    header's count; no velocity keys the note off. Else each tone whose range
+    holds the note (seq_tones) gets a voice (voice_alloc): its table entry --
+    on, age 0, the mark, the vab, the program and its index, the velocity
+    (+8, but for SsUtKeyOn's mark), the pan (+0xa), the tone, the note, the
+    priority, the sample -- its set-up, and the noise or the pitch
+    (seq_pitch) and the volumes; the voices' bits, -1 once one has none."""
+    ss &= 0xFFFFFFFF
+    seq, sep = ss & 0xFF, (ss >> 8) & 0xFF
+    rec = _rec(m, seq, sep)
+    if not vab_select(m, s16(vab), s16(prog)):
+        return -1
+    m.wr(CUR + 0x16, 2, ss)
+    m.wr(CUR + 2, 1, note)
+    m.wr(CUR + 3, 1, 0)
+    ch = m.u8(rec + 0x12)
+    vol = tdiv(s32((vel & 0xFFFF) * m.h16(rec + 0x4E + 2 * ch)), 0x7F)
+    pr = (m.u32(CUR_PROG) + (s16(prog) << 4)) & 0xFFFFFFFF
+    m.wr(CUR + 5, 1, pan)
+    m.wr(CUR + 4, 1, vol)
+    m.wr(CUR + 0xA, 1, m.u8(pr + 1))
+    m.wr(CUR + 0xB, 1, m.u8(pr + 4))
+    m.wr(CUR + 0, 1, m.u8(pr + 0))
+    if not m.u8(CUR + 7) < m.u16(m.u32(CUR_HDR) + 0x12):
+        return -1
+    if vel & 0xFFFF == 0:
+        return vm_key_off(m, s16(ss & 0xFFFF), s16(vab), s16(prog), note & 0xFFFF)
+    vags, idxs = seq_tones(m)
+    keyed = 0
+    for vag, i in zip(vags, idxs):
+        m.wr(CUR + 0x18, 2, vag)
+        m.wr(CUR + 0xC, 1, i)
+        t = (m.u32(CUR_TONE) + (((m.u8(CUR + 7) << 4) + m.u8(CUR + 0xC)) << 5)) & 0xFFFFFFFF
+        m.wr(CUR + 0xF, 1, m.u8(t + 0))
+        m.wr(CUR + 0xD, 1, m.u8(t + 2))
+        m.wr(CUR + 0xE, 1, m.u8(t + 3))
+        m.wr(CUR + 0x10, 1, m.u8(t + 4))
+        m.wr(CUR + 0x11, 1, m.u8(t + 5))
+        m.wr(CUR + 0x14, 1, m.u8(t + 1))
+        m.wr(CUR + 0x12, 1, m.u8(t + 6))
+        m.wr(CUR + 0x13, 1, m.u8(t + 7))
+        v = voice_alloc(m) & 0xFF
+        m.wr(CUR + 0x1A, 2, v)
+        if not v < m.u8(VOICES_IN_USE):
+            keyed = -1
+            continue
+        m.wr(_v(v, 0x1B), 1, 1)
+        m.wr(_v(v, 2), 2, 0)
+        m.wr(_v(v, 0xE), 2, ss)
+        m.wr(_v(v, 0x16), 2, m.u8(CUR + 1))
+        m.wr(_v(v, 0x10), 2, m.u8(CUR + 7))
+        m.wr(_v(v, 0x12), 2, prog)
+        if s16(ss & 0xFFFF) != 0x21:
+            m.wr(_v(v, 8), 2, vel)
+        m.wr(_v(v, 0xA), 1, pan)
+        m.wr(_v(v, 0x14), 2, m.u8(CUR + 0xC))
+        m.wr(_v(v, 0xC), 2, note)
+        m.wr(_v(v, 0x18), 2, m.u8(CUR + 0xF))
+        m.wr(_v(v, 0), 2, m.u16(CUR + 0x18))
+        voice_setup(m)
+        if m.h16(CUR + 0x18) == 0xFF:
+            noise(m, m.h16(CUR + 0x1A))
+        else:
+            voice_volume(m, seq_pitch(m))
+        keyed = (keyed | (1 << m.h16(CUR + 0x1A))) & 0xFFFFFFFF
+    return s32(keyed)
+
+
+def _vm_case(m, rng, banks):
+    """A call of _SsVmKeyOn or _SsVmKeyOff as a sequence makes them, over the
+    voices at random: the sequence's record's channel, its volume and the
+    sequence's two volumes at random; a note some voice holds, now and then,
+    for a key-off. (off, the arguments, the number)."""
+    _scramble(m, rng)
+    seq = rng.choice((0, 0, 1))
+    rec = _rec(m, seq)
+    ch = rng.randrange(16)
+    m.wr(rec + 0x12, 1, ch)
+    m.wr(rec + 0x4E + 2 * ch, 2, rng.choice((0x7F, 0x7F, 0, rng.randrange(0x80), rng.randrange(0x10000))))
+    m.wr(rec + 0x74, 2, rng.choice((0x7F, rng.randrange(0x80))))
+    m.wr(rec + 0x76, 2, rng.choice((0x7F, rng.randrange(0x80))))
+    vab = rng.choice(banks + banks + [rng.randrange(0x14)]) if banks else rng.randrange(0x14)
+    prog = rng.choice((0, 0, rng.randrange(8), rng.randrange(0x90)))
+    note = rng.choice((0x3C, rng.randrange(0x80), rng.randrange(0x100)))
+    ss = seq                                     # sub-sequence 0: the game's one
+    off = rng.random() < 0.3
+    if off:
+        vs = [v for v in range(24) if m.u8(_v(v, 0x1B))]
+        if vs and rng.random() < 0.7:
+            v = rng.choice(vs)
+            m.wr(_v(v, 0xE), 2, ss)
+            m.wr(_v(v, 0xC), 2, note)
+            m.wr(_v(v, 0x12), 2, prog)
+            m.wr(_v(v, 0x16), 2, vab)
+        return True, (ss, vab, prog, note), seq
+    vel = rng.choice((0x7F, 0x40, rng.randrange(1, 0x80), 0))
+    pan = rng.choice((0x40, rng.randrange(0x80)))
+    return False, (ss, vab, prog, note, vel, pan), seq
+
+
+def vm_check(out=sys.stdout, per=60, seed=0x5EB):
+    """The library's own _SsVmKeyOn and _SsVmKeyOff over every snapshot, the
+    voices at random as a game in play leaves them, against the model: the
+    answer, the voice table, the registers for the SPU, the masks and the
+    call's record byte for byte, and every write to the chip."""
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    ok = n = keyed = 0
+    first = None
+    for path in memcard._snapshots():
+        ram = open(path, "rb").read()
+        banks = open_banks(ram)
+        for _ in range(per):
+            m = Mem(ram)
+            off, args, _seq = _vm_case(m, rng, banks)
+            cpu = mipsrun.CPU(bytes(m.ram))
+            io = []
+            wr0 = cpu.wr
+
+            def wr(a, k, v, wr0=wr0, io=io):
+                if (a & 0x1FFFFFFF) >= 0x800000:
+                    io.append((a, k, v & ((1 << (8 * k)) - 1)))
+                wr0(a, k, v)
+            cpu.wr = wr
+            if off:
+                got = s32(cpu.call(VM_KEY_OFF, *[a & 0xFFFFFFFF for a in args]))
+                want = vm_key_off(m, *args)
+            else:
+                got = s32(cpu.call(VM_KEY_ON, *[a & 0xFFFFFFFF for a in args]))
+                try:
+                    want = vm_key_on(m, *args)
+                except NotImplementedError:
+                    continue
+            n += 1
+            same = got == want and io == m.io and all(
+                cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k] == m.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k]
+                for a, k in STATE)
+            if same:
+                ok += 1
+                keyed += (not off) and want not in (-1, 0)
+            elif first is None:
+                diffs = [hex(a + i) for a, k in STATE for i in range(k)
+                         if cpu.ram[(a & 0x1FFFFF) + i] != m.ram[(a & 0x1FFFFF) + i]]
+                first = (f"{os.path.basename(path)} {'key_off' if off else 'key_on'}{args}: game {got} "
+                         f"model {want}, bytes {diffs[:8]}, io {io[:3]} / {m.io[:3]}")
+    print(f"  _SsVmKeyOn and _SsVmKeyOff, the library's own over every snapshot: {ok} of {n} runs "
+          f"alike -- the answer, the voice table, the registers for the SPU, the masks and the "
+          f"call's record byte for byte, every write to the chip; {keyed} keyed a voice on",
+          file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
 
 
 def _vm(m, name, *args):
@@ -1497,7 +1753,8 @@ def check(out=sys.stdout):
     c = open_check(out)
     d = seq_check(out)
     e = play_check(out)
-    return a and b and c and d and e
+    f = vm_check(out)
+    return a and b and c and d and e and f
 
 
 if __name__ == "__main__":

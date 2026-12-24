@@ -4948,14 +4948,20 @@ func _libsnd() -> bool:
 		_libsnd_load(l, c["before"])
 		var a: Array = _ints(c["args"])
 		var ret := 0
+		if c.has("rec"):
+			l.scores[int(c["seq"])] = String(c["rec"]).hex_decode()
 		if String(c["call"]) == "key_on":
 			ret = l.key_on(a[0], a[1], a[2], a[3], a[4], a[5], a[6])
+		elif String(c["call"]) == "vm_key_on":
+			ret = l.vm_key_on(a[0], a[1], a[2], a[3], a[4], a[5])
+		elif String(c["call"]) == "vm_key_off":
+			ret = l.vm_key_off(a[0], a[1], a[2], a[3])
 		else:
 			l.voice_tick(a)
 		var got := _libsnd_state(l)
 		var want := _libsnd_state_of(c["after"])
 		n += 1
-		if ret >= 0 and String(c["call"]) == "key_on":
+		if ret >= 0 and String(c["call"]) == "key_on" or ret > 0 and String(c["call"]) == "vm_key_on":
 			keyed += 1
 		var spu_want: Array = _ints(c["spu"])
 		if ret != int(c["ret"]) or str(got) != str(want) or str(l.spu) != str(spu_want):
@@ -4968,7 +4974,7 @@ func _libsnd() -> bool:
 				first = "%s%s in %s: godot %d python %d, differ:%s, spu %s / %s" % [c["call"],
 					str(a.slice(0, 7)), c["snap"], ret, int(c["ret"]), which,
 					str(l.spu.slice(0, 4)), str(spu_want.slice(0, 4))]
-	print("libsnd: %d of %d key-ons and ticks leave the library's state as tools/libsnd.py does (whose model the library's own holds byte for byte), %d keyed on" % [
+	print("libsnd: %d of %d key-ons -- SsUtKeyOn's and a sequence's -- key-offs and ticks leave the library's state as tools/libsnd.py does (whose model the library's own holds byte for byte), %d keyed on" % [
 		n - bad, n, keyed])
 	if bad > 0:
 		print("  first difference: " + first)

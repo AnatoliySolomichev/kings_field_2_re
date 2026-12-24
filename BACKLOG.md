@@ -1431,8 +1431,9 @@ each one is also in its function's marker, as `partial` and what differs:
   opens it (SsSeqOpen, `_SsInitSoundSeq`, `_SsReadDeltaValue`: 840 of 840)
   and plays as it plays (`SsSeqPlay`, `_SsSndPlay`, `_SsGetSeqData` and the
   arms the disc's sequences reach: 25 of 25 runs, 38 984 calls to the voice
-  manager in order). Next: the voice manager's side -- `0x8006cad4` key on,
-  `0x8006d034` key off, `0x8006d770` a channel's volume, `0x8006d554` and
+  manager in order), and its notes key on and off as it keys them
+  (`_SsVmKeyOn`, `_SsVmKeyOff`: 1260 of 1260). Next: the rest of the voice
+  manager -- `0x8006d770` a channel's volume and pan, `0x8006d554` and
   `0x8006d2bc` -- then `snd_tick` running the sequences, and
   `sub_80015240`'s start and `sub_800152f8`'s stop for the level block's
   byte 4. Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121

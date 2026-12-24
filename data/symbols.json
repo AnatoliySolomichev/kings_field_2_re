@@ -3623,5 +3623,15 @@
   "name": "_SsReadDeltaValue",
   "kind": "code",
   "evidence": "libsnd's: (number, sub-sequence) -> the record at 0x801e6cf8 + 4 * number + 0xac * sub-sequence, the variable-length number at its cursor (+4) read past, 0 for a first byte of 0, else ten times it, added to +0x80; _SsInitSoundSeq and the six event arms call it. tools/libsnd.py read_delta"
+ },
+ "0x8006cad4": {
+  "name": "_SsVmKeyOn",
+  "kind": "code",
+  "evidence": "libsnd's: a sequence's note on -- (mark: number | sub-sequence << 8, vab id, program, note, velocity, pan), called by the note arm 0x8006f8f4; vab_select, the call's record at 0x801b569c with the velocity times the channel's volume (+0x4e of the sequence's record) over 127, a voice from the voice manager (0x80069dbc) for each tone whose note range holds the note (0x8006a628), the velocity at the voice's +8 for any mark but SsUtKeyOn's 0x21. tools/libsnd.py vm_key_on, 1260 of 1260 runs of the library's own"
+ },
+ "0x8006d034": {
+  "name": "_SsVmKeyOff",
+  "kind": "code",
+  "evidence": "libsnd's: (mark, vab id, program, note) -> every voice in use whose note (+0xc), program (+0x12), mark (+0xe) and vab (+0x16) are these let go through 0x8006a54c, how many; the note arm calls it for a velocity of 0, _SsVmKeyOn too. tools/libsnd.py vm_key_off, with _SsVmKeyOn's 1260 of 1260"
  }
 }

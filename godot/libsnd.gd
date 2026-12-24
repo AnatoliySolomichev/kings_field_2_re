@@ -330,7 +330,10 @@ static func _pan(pan: int, a1: int, a2: int, a3: int, first: bool) -> Array:
 	return [a1, a2]
 
 
-# @orig game:0x8006a060 sub_8006a060  status:partial -- SsUtKeyOn's arm (the mark 0x21): not a sequence's own two volumes, which the port has no sequence to give; through tools/libsnd.py, 1260 of 1260 runs of the library's own SsUtKeyOn
+# The volumes and the pitch into the voice, its state on, the key-on,
+# key-off and reverb masks; for a sequence's voice (the mark not 0x21) its
+# two volumes, +0x74 and +0x76 of the sequence's record, first.
+# @orig game:0x8006a060 sub_8006a060  status:verified -- whole: through tools/libsnd.py, 1260 of 1260 runs of the library's own SsUtKeyOn and 1260 of 1260 of its _SsVmKeyOn and _SsVmKeyOff, a sequence's two volumes among them
 func _volume(pitch: int) -> void:
 	var mv: int = banks[bank]["hdr"][0x18]
 	var v0 := s32(cur[4] * ((mv << 14) - mv))
@@ -339,6 +342,11 @@ func _volume(pitch: int) -> void:
 	x = (x * cur[0xD]) & 0xFFFFFFFF
 	var a2 := x / 0x3F01
 	a3 = a2
+	var mark := cur.decode_u16(0x16)
+	if s16(mark) != MARK and (mark & 0xFF) < scores.size():
+		var r: PackedByteArray = scores[mark & 0xFF]
+		a3 = ((a2 * r.decode_u16(0x74)) & 0xFFFFFFFF) / 0x7F
+		a2 = ((a2 * r.decode_u16(0x76)) & 0xFFFFFFFF) / 0x7F
 	var p := _pan(cur[0xE], 0, a2, a3, true)
 	p = _pan(cur[0xB], p[0], p[1], 0, false)
 	p = _pan(cur[0x5], p[0], p[1], 0, false)
@@ -432,6 +440,161 @@ func key_on(vab: int, prog: int, tone: int, note: int, fine: int, left: int, rig
 	_volume(note_pitch(s16(note), s16(fine)))
 	busy = 0
 	return v
+
+
+# The program's tones (+0 of the call's record) whose range, +6 to +7, holds
+# the note: each one's sample (+0x16, a byte) and its index, in order.
+# @orig game:0x8006a628 sub_8006a628  status:verified -- whole: tools/libsnd.py seq_tones, through 1260 of 1260 runs of the library's own _SsVmKeyOn and _SsVmKeyOff; the self-test this to it
+func seq_tones() -> Array:
+	var vags := []
+	var idxs := []
+	var t: PackedByteArray = banks[bank]["tone"]
+	for i in cur[0]:
+		var at := ((cur[0x7] << 4) + i) << 5
+		var lo := t[at + 6] if at + 6 < t.size() else 0
+		var hi := t[at + 7] if at + 7 < t.size() else 0
+		if cur[0x2] < lo or hi < cur[0x2]:
+			continue
+		vags.append(t[at + 0x16] if at + 0x16 < t.size() else 0)
+		idxs.append(i)
+	return [vags, idxs]
+
+
+# A sequence voice's pitch: the note + 0x3c - the tone's centre in octaves
+# and semitones, the semitone's row of the table at the tone's shift / 8 (15
+# at most), shifted by the octave less 5 -- no fine tune, no carry.
+# @orig game:0x8006afec sub_8006afec  status:verified -- whole: tools/libsnd.py seq_pitch, through 1260 of 1260 runs of the library's own _SsVmKeyOn; the self-test this to it
+func seq_pitch() -> int:
+	var v := cur[0x2] + 0x3C - cur[0x10]
+	var q := tdiv(v, 12)
+	var r := v - q * 12
+	var o := cur[0x11] >> 3
+	if o >= 0x10:
+		o = 0xF
+	var idx := r * 16 + o + PITCH_BEFORE
+	var p := pitch_table[idx] if idx >= 0 and idx < pitch_table.size() else 0
+	var e := q - 5
+	if e > 0:
+		p = (p << (e & 31)) & 0xFFFFFFFF
+	elif e < 0:
+		p = (p & 0xFFFF) >> ((-e) & 31)
+	return p & 0xFFFF
+
+
+# The voice at the call's +0x1a off -- its state, pitch and sample 0 -- into
+# the key-off masks, and the new key-off masks out of the key-on ones.
+# @orig game:0x8006a54c sub_8006a54c  status:verified -- whole: tools/libsnd.py voice_off, through 1260 of 1260 runs of the library's own _SsVmKeyOff; the self-test this to it
+func voice_off() -> void:
+	var v := cur.decode_u16(0x1A)
+	var lo := (1 << v) & 0xFFFF if v < 0x10 else 0
+	var hi := 0 if v < 0x10 else (1 << (v - 0x10)) & 0xFFFF
+	voice[v * STRIDE + 0x1B] = 0
+	_w16(v, 4, 0)
+	_w16(v, 0, 0)
+	koff[0] = (lo | koff[0]) & 0xFFFF
+	koff[1] = (hi | koff[1]) & 0xFFFF
+	kon[0] = kon[0] & ~koff[0] & 0xFFFF
+	kon[1] = kon[1] & ~koff[1] & 0xFFFF
+
+
+# A noise voice off -- its state and pitch 0 -- and the chip's noise
+# registers 0. No bank on the disc has a noise sample.
+# @orig game:0x8006afa0 sub_8006afa0  status:transcribed -- whole; no bank on the disc has a noise sample, so no run reaches it
+func noise_voice_off(v: int) -> void:
+	voice[(v & 0xFF) * STRIDE + 0x1B] = 0
+	_w16(v & 0xFF, 4, 0)
+	spu.append([0x194, 0])
+	spu.append([0x196, 0])
+
+
+# _SsVmKeyOff (0x8006d034): every voice in use whose note, program, sequence
+# mark (+0xe) and vab id are these let go; how many.
+# @orig game:0x8006d034 _SsVmKeyOff  status:verified -- whole: tools/libsnd.py vm_key_off, 1260 of 1260 runs of the library's own with _SsVmKeyOn over every snapshot; the self-test this to it
+func vm_key_off(ss: int, vab: int, prog: int, note: int) -> int:
+	var n := 0
+	var v := 0
+	while v < in_use:
+		if _h16(v, 0xC) == (note & 0xFFFF) and _h16(v, 0x12) == s16(prog) \
+				and _h16(v, 0xE) == s16(ss) and _h16(v, 0x16) == s16(vab):
+			if _h16(v, 0) == 0xFF:
+				noise_voice_off(v)
+			else:
+				cur.encode_u16(0x1A, v)
+				voice_off()
+			n += 1
+		v += 1
+	return n
+
+
+# _SsVmKeyOn (0x8006cad4), a sequence's note: the bank and program, -1 when
+# they will not; the call's record -- the mark, the note, the volume
+# (velocity times the channel's volume over 127), the pan, the program's
+# volume, pan and tones -- -1 for a program index past the header's count;
+# no velocity keys the note off. Else each tone whose range holds the note
+# gets a voice: its entry (the velocity at +8, the pan at +0xa), its set-up,
+# the pitch and the volumes; the voices' bits, -1 once one has none. A noise
+# sample, which no bank on the disc has, is not sounded here.
+# @orig game:0x8006cad4 _SsVmKeyOn  status:verified -- every arm but the noise (no bank on the disc has a noise sample): tools/libsnd.py vm_key_on, 1260 of 1260 runs of the library's own over every snapshot, layered tones and no voice free among them; the self-test this to it
+func vm_key_on(ss: int, vab: int, prog: int, note: int, vel: int, pan: int) -> int:
+	ss &= 0xFFFFFFFF
+	var seq := ss & 0xFF
+	if seq >= scores.size():
+		return -1
+	var rec: PackedByteArray = scores[seq]
+	if not _select(s16(vab), s16(prog)):
+		return -1
+	cur.encode_u16(0x16, ss & 0xFFFF)
+	cur[0x2] = note & 0xFF
+	cur[0x3] = 0
+	var ch := rec[0x12]
+	var vol := tdiv(s32((vel & 0xFFFF) * rec.decode_s16(0x4E + 2 * ch)), 0x7F)
+	var po := s16(prog) << 4
+	cur[0x5] = pan & 0xFF
+	cur[0x4] = vol & 0xFF
+	cur[0xA] = _p8(po + 1)
+	cur[0xB] = _p8(po + 4)
+	cur[0x0] = _p8(po + 0)
+	var hdr: PackedByteArray = banks[bank]["hdr"]
+	if not cur[0x7] < hdr.decode_u16(0x12):
+		return -1
+	if vel & 0xFFFF == 0:
+		return vm_key_off(s16(ss & 0xFFFF), s16(vab), s16(prog), note & 0xFFFF)
+	var tv: Array = seq_tones()
+	var keyed := 0
+	for k in (tv[0] as Array).size():
+		cur.encode_u16(0x18, int(tv[0][k]))
+		cur[0xC] = int(tv[1][k])
+		cur[0xF] = _t8(0)
+		cur[0xD] = _t8(2)
+		cur[0xE] = _t8(3)
+		cur[0x10] = _t8(4)
+		cur[0x11] = _t8(5)
+		cur[0x14] = _t8(1)
+		cur[0x12] = _t8(6)
+		cur[0x13] = _t8(7)
+		var v := _alloc() & 0xFF
+		cur.encode_u16(0x1A, v)
+		if not v < in_use:
+			keyed = -1
+			continue
+		voice[v * STRIDE + 0x1B] = 1
+		_w16(v, 2, 0)
+		_w16(v, 0xE, ss & 0xFFFF)
+		_w16(v, 0x16, cur[0x1])
+		_w16(v, 0x10, cur[0x7])
+		_w16(v, 0x12, prog)
+		if s16(ss & 0xFFFF) != MARK:
+			_w16(v, 8, vel)
+		voice[v * STRIDE + 0xA] = pan & 0xFF
+		_w16(v, 0x14, cur[0xC])
+		_w16(v, 0xC, note)
+		_w16(v, 0x18, cur[0xF])
+		_w16(v, 0, cur.decode_u16(0x18))
+		_setup()
+		if s16(cur.decode_u16(0x18)) != 0xFF:
+			_volume(seq_pitch())
+		keyed = (keyed | (1 << s16(cur.decode_u16(0x1A)))) & 0xFFFFFFFF
+	return s32(keyed)
 
 
 # Every vertical blank: `envx` the 24 voices' envelopes as the SPU has them.
