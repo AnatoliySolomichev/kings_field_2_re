@@ -268,7 +268,7 @@
  "0x80012644": {
   "name": "init_sound",
   "kind": "code",
-  "evidence": "the SPU bring-up: spu_master_volume(0,0) and a CD volume of 0x30 in each ear before anything is played"
+  "evidence": "the SPU bring-up before anything is played: SsInit (0x80020164), no tick of the library's own (0x80020d68(0x1000), SsSetTickMode's SS_NOTICK), the reverb's type 5 (0x800201e4), spu_master_volume(0,0), the reverb on (0x800201a4) at depth 0x30 each side (0x80020294, libspu's reverb attributes with mask 6) and the CD's mixing on (0x80029450(0, 0, 1)) -- the same library routines as GAME.EXE's sub_8001509c calls"
  },
  "0x8001273c": {
   "name": "play_title_music",

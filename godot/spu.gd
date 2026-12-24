@@ -154,6 +154,22 @@ func _pitch(v: int) -> void:
 		(ap as AudioStreamPlayer).pitch_scale = maxf(p / 4096.0, 0.01)
 
 
+# SpuInit, as SsInit runs it: every voice silent at once, its registers and
+# its envelope 0. The samples stay where they were put: the chip's memory is
+# not cleared.
+# @port engine -- the chip reset, its voices off
+func reset() -> void:
+	for v in VOICES:
+		phase[v] = OFF
+		level[v] = 0
+		pos[v] = 0.0
+		sample[v] = {}
+		for i in 8:
+			regs[v * 8 + i] = 0
+		for p in players[v]:
+			(p as AudioStreamPlayer).stop()
+
+
 # The envelopes, for libsnd's tick: ENVX of each voice.
 # @port engine -- the chip's ENVX registers
 func envx() -> Array:

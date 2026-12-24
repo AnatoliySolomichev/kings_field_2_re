@@ -66,17 +66,22 @@ func _process(_dt: float) -> void:
 # game_main's block of initialisation, of what the port keeps: the level
 # block zeroed and init_level_state's level 0; the flags, the levels'
 # records, the walked and seen cells and the minutes zeroed (block_zero);
-# the conversations' state reset (reset_story_flags) and build_seq_index;
-# sub_8002b64c's new character and options; and what GAME.EXE brings off the
-# disc again with every start -- the lists' cursors, shop 0's stock and the
-# guide's table, which only a save changes.
-# @orig game:0x80014c24 game_main+0x50  status:transcribed -- whole: the block_zeros, init_level_state's level, reset_story_flags and build_seq_index, sub_8004485c's object clear, sub_8002b64c's options and new character, as the port keeps them; the rest of the block (the timers, the CD, the actors' and effects' tables, the archives, the sound) is the engine's or set up by the world's nodes
+# the sound brought up again (sub_8001509c) and pair 0 into slot 0
+# (init_level_state); the conversations' state reset (reset_story_flags) and
+# build_seq_index; sub_8002b64c's new character and options; and what
+# GAME.EXE brings off the disc again with every start -- the lists' cursors,
+# shop 0's stock and the guide's table, which only a save changes.
+# @orig game:0x80014c24 game_main+0x50  status:transcribed -- whole: the block_zeros, init_level_state's level and pair 0, sub_8001509c's sound, reset_story_flags and build_seq_index, sub_8004485c's object clear, sub_8002b64c's options and new character, as the port keeps them; the rest of the block (the timers, the CD, the actors' and effects' tables, the archives) is the engine's or set up by the world's nodes
 func _init_game() -> void:
 	# block_zero(0x8018fad4, 0x1a) and init_level_state's level 0 -- in the
 	# port -1 and no block, as it starts: the project's own level, which is
 	# 0 for the game as built (KFGame.current_level)
 	KFGame.level = -1
 	KFGame.block = []
+	var au := KFAudio.get_audio()
+	au.fade_vol = 0                       # 0x8018faf0, in the level block too
+	au.sound_init()                       # block_zero(0x801b09fc, 0x6ba) and sub_8001509c (0x80014d20)
+	au.load_pair(0, 0)                    # init_level_state's pair 0 into slot 0 (0x800177a4)
 	KFLevelState.clear()                  # block_zero(0x801ba984, 0x1451): the flags and the records
 	KFTalk.flags = []
 	KFTalk.states = {}

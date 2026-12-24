@@ -8688,9 +8688,13 @@ What the port does not do that the chip does: Gaussian interpolation (Godot
 resamples linearly), the reverb (the tones' mode & 4, `0x8009f100`), the
 noise, pitch modulation, a loop's filter state on its second pass (the
 sample is decoded once), and the envelope between blanks (Godot's players
-take it at each). The main volume `sub_8001509c` sets at start
-(`sub_80067c10(0x28, 0x28)`, through `0x80067d4c`: 32767 * 0x28 / 0x7f each
-side) is not applied; libspu's use of it is not read.
+take it at each). The main volume (SsSetMVol, `0x800699d8`: 0 in
+`sub_8001509c`, `0x7f` at game_main's `0x80014da4` and in `sub_80015240`)
+is taken as whole, and `sub_8001509c`'s reverb is not in the port: its type
+4 (`0x80067b60`, SsUtSetReverbType), on (`0x80067b20`, SsUtReverbOn) and
+its depth `0x28` each side (`0x80067c10`, SsUtSetReverbDepth: 32767 *
+0x28 / 0x7f, into libspu's reverb attributes with mask 6 through
+`0x80067d4c`). Until 2026-12-24 this said the `0x28` was the main volume.
 
 ### Identifying the loaded level (fallback)
 

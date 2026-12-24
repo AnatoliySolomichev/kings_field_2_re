@@ -119,6 +119,48 @@ func _init() -> void:
 	load_pair(0, 0)
 
 
+# The sound as a game starts, in game_main's set-up: block_zero of the
+# sound's state (0x801b09fc, 0x6ba words -- the spells' region byte, the
+# music's words, the listener, the banks' slots, the records, the pools'
+# chunks), then sub_8001509c. That brings libsnd up again -- SsInit, the
+# main volume 0 (SsSetMVol), two sequences of one track (SsSetTableSize),
+# the tick at 60 (SsSetTickMode(1)), SsStart, the reverb's type 4, on, at
+# depth 0x28 each side (0x80067b60, 0x80067b20, 0x80067c10), the CD's
+# mixing on (SsSetSerialAttr(0, 0, 1)): here a KFLibSnd anew and the chip
+# reset, its voices silent -- and sets the
+# game's own: the music's buffer at 0x801b268c, not playing, nothing in it;
+# every one of the 0xb3 slots' bank none (sound_banks +0 0, +4 -1); ten
+# halfwords at 0x801b0fc4, 4 apart, -1 (nothing reads them by their
+# address); the pools' chunks free, each at its buffer -- the spells' two
+# from 0x8014a958, the creatures' four from 0x8017d964, the models' two from
+# 0x8017b964, 0x1000 apart, and slots 2, 1 and 0's at 0x80183568, 0x8014c958
+# and 0x80181964. The port, whose sound lives the whole run, had carried a
+# game's banks, music and pools into the next. init_level_state then puts
+# pair 0 into slot 0 (load_pair, as _init_game asks).
+# @orig game:0x8001509c sub_8001509c  status:partial -- what the port keeps of the game's fields, as the block_zero and it leave them, and the library and the chip as they come up (a KFLibSnd anew, KFSpu.reset); not the main volume (the chip takes it as whole), the reverb (the chip has none), the CD's mixing, the ten halfwords at 0x801b0fc4, or the buffers' addresses (Godot's)
+func sound_init() -> void:
+	var pitch := lib.pitch_table
+	lib = KFLibSnd.new()
+	lib.pitch_table = pitch
+	spu.reset()
+	slots = {}
+	chunk_of = {}
+	loaded = {}
+	region = [-1, -1]
+	chunk_status.fill(0)
+	music_playing = 0
+	music_seq = 0                     # 0x801b0a08, zeroed with the block
+	music_loaded = false
+	music_cue = 0xFF
+	fade_next = []
+	listener = [0, 0, 0]
+	listener_extra = 0
+	listener_layer = 0
+	listener_angles = [0, 0, 0, 0]
+	yaw = 0
+	_later = []
+
+
 # The level's bank and music, as level_load takes the block's bytes 3 and 4
 # -- `asked`, the block as the crossing asked it with its 0xff, or the
 # block's own: both 0xff, nothing; else state 5 (0x80018a70): the music's

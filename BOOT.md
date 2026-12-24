@@ -641,7 +641,10 @@ inversion, the fourteen binding slots and all eleven schemes.
   OP.D's VAB opened as `sub_800126ac` opens it, the cursor's note `0x5a`
   and the confirm's `0x3a` played through the port's libsnd and chip. Not
   acted: the chip's main volume (0 at `init_sound`, `0x7f` as the title
-  comes in; the port's chip takes it as whole) and the CD's. The title
-  *music* plays too: it is `M2.S`'s XA track.
+  comes in; the port's chip takes it as whole) and the reverb `init_sound`
+  sets (type 5, on, depth `0x30` each side: `0x800201e4`, `0x800201a4`,
+  `0x80020294`, GAME.EXE's `SsUtSetReverbType`, `SsUtReverbOn` and
+  `SsUtSetReverbDepth` -- read before as a CD volume). The title *music*
+  plays too: it is `M2.S`'s XA track.
 * **`tools/str.py` is slow.** It decodes any frame of any movie correctly, in
   pure Python, at seconds a frame. The port plays ffmpeg's transcodes instead.

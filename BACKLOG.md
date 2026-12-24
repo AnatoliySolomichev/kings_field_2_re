@@ -1446,8 +1446,12 @@ each one is also in its function's marker, as `partial` and what differs:
   The PAUSE screen's pause and replay are in (`cue_sound`, `sub_80067acc`
   and `snd_tick`'s arms 2 and 8, 23 of 23), and the menus' stop and start
   as they go (`sub_80027310`), and the finale's turning down and stop
-  (`KFAudio.run`, on their blanks). Left: SsSetMVol, the chip's main
-  volume; and a player's ear (PLAYTEST A.110). Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
+  (`KFAudio.run`, on their blanks). A game's start brings the sound up as
+  game_main does (`sub_8001509c`, `KFAudio.sound_init`, 2026-12-24): the
+  port's sound lives the whole run, and a game quit to the title had carried
+  its banks, music and pools into the next. Left: SsSetMVol, the chip's main
+  volume; the reverb `sub_8001509c` sets (type 4, depth 0x28: the port's
+  chip has none); and a player's ear (PLAYTEST A.110). Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
   no sequence on the disc reaches; they are left out (`control_arm`'s and
   `get_seq_data`'s markers).
 * **What the level before leaves in VRAM -- settled, 2026-12-24.** A
