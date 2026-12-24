@@ -668,8 +668,8 @@ frame counter run up by 1, 2 or 3 a frame). `export` writes `ending.json`
 for the port, whose self-test holds `godot/ending.gd` to the model (31 of 31).
 
 **`title.py`** — the title's menu, OPEN.EXE's: `title_layer_c`, the entries'
-pulse, and `title_confirm_fade`, the fade a choice ends in (BOOT.md, "The
-entries' pulse").
+pulse, `title_confirm_fade`, the fade a choice ends in (BOOT.md, "The
+entries' pulse"), and the menu's sounds (BOOT.md, "The menu").
 
 ```
 python3 tools/title.py --check      the model against OPEN.EXE's own code
@@ -683,9 +683,17 @@ strewn pulse, direction and fade, the primitives caught at AddPrim
 after each) with their colours, the answer and the state left; and
 `title_confirm_fade` for four choices, 4 of 4, the layers, the volumes and the
 pause logged. Put back, the pulse turning at 0x38 rather than 0x39 fails 49.
-`export` writes `title.json` from the game's own runs, which the self-test
-holds `godot/opening.gd`'s `layer_c` and `confirm_plan` to ("the title's
-menu").
+The menu's sounds too: `title_menu` 400 of 400 calls from strewn pad words,
+words kept (gp+0x1c), choices and save counts, PadRead and `play_sound`
+stood in for; `play_sound` 300 of 300 with `SsUtKeyOn` and the tick stood in
+for; and the bank as `init_sound` and `sub_800126ac` open it over the disc's
+OP.D, the BIOS, the critical sections, VSync, DrawSync, the TIMs' upload and
+the body's DMA stood in for (vab 0, the header at `+0x1f240`, laid out from
+SPU `0x1010`). Put back, the buttons tested as one mask fails `title_menu`,
+and so does the choice flipped with no save. `export` writes `title.json`
+from the game's own runs, which the self-test holds `godot/opening.gd`'s
+`layer_c`, `confirm_plan`, `title_menu`, `play_sound` and the bank's header
+to ("the title's menu").
 
 `ticks.py --check` also runs **level_overlay_tick whole**, GAME.EXE's own,
 over every level with the flag `0x65` branch both ways (`whole_check`):

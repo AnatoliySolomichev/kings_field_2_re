@@ -116,6 +116,15 @@ def opd(disc, out):
     if tail[:4] == b"pBAV":
         open(f"{out}/opening.vab", "wb").write(tail)
         print(f"  opening.vab  {len(tail)} bytes, the menu's sound bank")
+        # and as the port's banks are (tools/vab.py bank_files): the header,
+        # the samples as a voice plays them, their rows -- for
+        # godot/opening.gd, which opens it as sub_800126ac does
+        import vab
+        n, _sizes = vab.layout(tail)
+        rows = vab.bank_files(out, "title_sound", tail, tail[n:])
+        with open(f"{out}/title_sound.json", "w") as fh:
+            json.dump({"samples": rows}, fh, separators=(",", ":"))
+        print(f"  title_sound.vh, .pcm, .json  {len(rows)} sample(s), as godot/opening.gd opens them")
     return got
 
 

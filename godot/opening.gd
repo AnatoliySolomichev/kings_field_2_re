@@ -69,6 +69,19 @@ var entries := [DIM, DIM]
 var plan := []
 var clock := 0                    # open_main's $s2: the title's frames, from its fade-in
 var held_off := false             # open_main's wait for the pad to be let go
+var menu_prev := 0                # gp+0x1c: the pad word title_menu saw last (nothing else writes it)
+# OPEN.EXE's sound. It links libsnd as GAME.EXE does -- its SsUtKeyOn and
+# snd_tick are GAME.EXE's instruction for instruction, its pitch table the
+# same bytes -- so KFLibSnd is it, over a KFSpu of its own that goes with
+# this scene, as GAME.EXE's SsInit stops the chip. init_sound brings it up
+# with no tick on the vertical blank: play_sound ticks it itself.
+var snd_lib: KFLibSnd = null
+var snd_spu: KFSpu = null
+var snd_vab := -1                 # gp+0x94: the menu's bank, as SsVabOpenHead gave it
+var opd_loaded := false           # open_main's $s5: OP.D read and its bank opened, once
+var snd_acc := 0.0
+const SPU_FIRST := 0x1010         # SpuMalloc's first block, where SsVabOpenHead(-1) lays the bank (tools/title.py bank_check)
+const BANK_HEAD := 0x1F240        # the VAB's place in OP.D (sub_800126ac's gp+0x98)
 var lit: Node2D                   # the entries, added to the screen
 const DIM := 0x38
 const TOP := 0x80
@@ -130,6 +143,7 @@ func _ready() -> void:
 	hud.scale = Vector2(1, 0.5)                 # the screen is squashed; undo it
 	hud.add_theme_font_size_override("font_size", 12)
 	add_child(hud)
+	_init_sound()                     # open_main: init_sound, before init_graphics
 	saves = KFCard.saves().size()     # open_main: card_probe, then card_list_saves
 	# open_main only shows the logos when it was not just handed back the
 	# machine by GAME.EXE.
@@ -157,14 +171,85 @@ func _tex(name: String) -> Texture2D:
 # them at 60 a second rather than working in seconds.
 var acc := 0.0
 
-# @port engine -- runs _tick at the 60 frames a second open_main's loop runs at
+# @port engine -- runs _tick at the 60 frames a second open_main's loop runs at, and the chip's vertical blanks
 func _process(dt: float) -> void:
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / 60.0:
 		acc -= 1.0 / 60.0
 		KFPad.poll()
 		_tick()
+	# the chip runs on whatever the program does: its envelopes a vertical
+	# blank at a time (libsnd's tick is play_sound's alone)
+	snd_acc = minf(snd_acc + dt, 0.25)
+	while snd_acc >= 1.0 / 60.0:
+		snd_acc -= 1.0 / 60.0
+		if snd_spu != null:
+			snd_spu.vblank()
 	queue_redraw()
+
+
+# init_sound (0x80012644): SsInit, no tick on the vertical blank
+# (SsSetTickMode 0x1000), the chip's main volume 0 and the CD's 0x30 in each
+# ear -- here the library as SsInit leaves it, a KFLibSnd with the pitch
+# table (sound.json's, GAME.EXE's: OPEN.EXE has the same bytes at 0x8003faa8,
+# and the menu's two notes read nothing round it), and the chip.
+# @orig open:0x80012644 init_sound  status:partial -- the library and the chip made; not the chip's main volume (0 here, 0x7f as the title comes in: KFSpu takes it as whole), the CD's volume and attributes, or the reverb
+func _init_sound() -> void:
+	snd_lib = KFLibSnd.new()
+	if FileAccess.file_exists("res://sound.json"):
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://sound.json"))
+		if typeof(d) == TYPE_DICTIONARY and d.has("pitch"):
+			snd_lib.pitch_table = PackedInt32Array(d["pitch"])
+	snd_spu = KFSpu.new()
+	snd_spu.name = "KFSpu"
+	add_child(snd_spu)
+
+
+# sub_800126ac, once, after load_opening_data: the TIMs into video memory
+# (0x800135bc -- _ready's textures), then OP.D's VAB at +0x1f240 opened,
+# SsVabOpenHead(header, -1) -- the first id free and SpuMalloc's first
+# block -- its body sent and waited for (SsVabTransBody,
+# SsVabTransCompleted(1)); the id in gp+0x94, -1 when the open fails.
+# @orig open:0x800126ac sub_800126ac  status:partial -- the bank opened at SpuMalloc's first block and its samples in the chip at once, KFLibSnd.open_bank, held to OPEN.EXE's own (tools/title.py bank_check; the self-test the header it leaves); the TIMs are _ready's textures
+func _open_bank() -> void:
+	snd_vab = -1
+	var vh := "res://opening/title_sound.vh"
+	var rows_path := "res://opening/title_sound.json"
+	if snd_lib == null or not FileAccess.file_exists(vh) or not FileAccess.file_exists(rows_path):
+		return
+	snd_vab = snd_lib.open_bank(FileAccess.get_file_as_bytes(vh), SPU_FIRST)
+	if snd_vab < 0:
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(rows_path))
+	var pcm := FileAccess.get_file_as_bytes("res://opening/title_sound.pcm")
+	var at := SPU_FIRST
+	for r in d["samples"]:
+		var off := int(r[0]) * 2
+		var n := int(r[1]) * 2
+		snd_spu.place(at >> 3, pcm.slice(off, off + n), int(r[2]))
+		at += int(r[3])
+
+
+# play_sound (0x8001362c): SsUtKeyOn(vab, program, tone, note, 0, left,
+# right), each a halfword's sign, and libsnd's tick at once -- OPEN.EXE has
+# no other -- or nothing when the program, the tone and the note are all 0.
+# The key-on's arguments, or []; with no library (the self-test's) only that.
+# @orig open:0x8001362c play_sound  status:verified -- tools/title.py play_check, OPEN.EXE's own over 300 calls, SsUtKeyOn and snd_tick stood in for: their arguments and order, or neither; the self-test this to it
+static func play_sound(lib: KFLibSnd, spu: KFSpu, vab: int, prog: int, tone: int, note: int,
+		left: int, right: int) -> Array:
+	if prog & 0xFFFF == 0 and tone & 0xFFFF == 0 and note & 0xFFFF == 0:
+		return []
+	var a := [KFLibSnd.s16(vab), KFLibSnd.s16(prog), KFLibSnd.s16(tone), KFLibSnd.s16(note), 0,
+		KFLibSnd.s16(left), KFLibSnd.s16(right)]
+	if lib == null:
+		return a
+	lib.spu.clear()
+	lib.key_on(a[0], a[1], a[2], a[3], a[4], a[5], a[6])
+	lib.tick(spu.envx())
+	for x in lib.spu:
+		spu.write(int(x[0]), int(x[1]))
+	lib.spu.clear()
+	return a
 
 
 # @orig open:0x80011e14 open_main  status:transcribed -- whole: the sequence it runs, the title's layers frame by frame, the movies through VideoStreamPlayer (a decoded still when one is not transcoded), and the Program Loading card's two quads (transcribed)
@@ -278,6 +363,9 @@ func _movie_tick() -> void:
 # the fade from 0, the music at its full volume again.
 # @port engine -- into the title's fade-in, its clock and the music
 func _fade_in() -> void:
+	if not opd_loaded:                # 0x80011f2c: load_opening_data and its bank, once
+		opd_loaded = true
+		_open_bank()
 	state = FADEIN
 	frames = 0
 	clock = 0
@@ -392,8 +480,9 @@ func _confirm_tick() -> void:
 		frames = 0
 
 
-# The title screen's own loop, and title_menu (0x800131ac) inside it.
-# @orig open:0x800131ac title_menu  status:transcribed
+# The title screen's own loop, a frame of it: the layers, title_menu, the
+# clock's end, the entries.
+# @orig open:0x80012044 open_main+0x230  status:transcribed -- the title's loop: layer_a(1), layer_b(1), title_menu's answer 1 the choice, 0x178 frames the timeout, else title_layer_c(choice)
 func _title_tick() -> void:
 	if not held_off:                  # 0x8001204c: layer_a(1), layer_b(1) each frame of the menu
 		drawn_a = layer_ab(layer_a_st, A_PRIMS, A_PEAK, 1)[0]
@@ -403,19 +492,19 @@ func _title_tick() -> void:
 			_entries(choice)
 			return
 		held_off = false
-	# Confirm: CIRCLE, CROSS or START, each on the frame it goes down.
-	if KFPad.hit_mask(KFPad.CIRCLE | KFPad.CROSS | KFPad.START):
+	var st := {"choice": choice, "prev": menu_prev}
+	var r := title_menu(st, KFPad.now, saves)
+	choice = int(st["choice"])
+	menu_prev = int(st["prev"])
+	for s in r[1]:
+		play_sound(snd_lib, snd_spu, snd_vab, int(s[0]), int(s[1]), int(s[2]), int(s[3]), int(s[4]))
+	if int(r[0]) == 1:                # 0x80012068: the choice made -- after a move on the same frame
 		state = CHOSEN
 		frames = 0
 		plan = []
 		if shell:
 			shell.overlay_arg2 = choice
 		return
-	# Move: UP or DOWN, and only when there is a save to move to -- the game
-	# passes the number of saves in as the second argument and does nothing
-	# with the D-pad when it is zero.
-	if saves > 0 and KFPad.hit_mask(KFPad.UP | KFPad.DOWN):
-		choice = 0 if choice != 0 else 1
 	if clock >= TIMEOUT:
 		# 0x178 frames of the title, its fade-in among them, without a
 		# decision: the same fade (title_confirm_fade), then title_layer_c(3),
@@ -425,6 +514,36 @@ func _title_tick() -> void:
 		plan = []
 		return
 	_entries(choice)                  # 0x800120d0: title_layer_c(choice)
+
+
+# title_menu (0x800131ac), a frame of the menu: the pad (PadRead(1)) against
+# the word it kept last time (gp+0x1c). A new press -- down now, not in the
+# word kept, each button on its own -- of CIRCLE, CROSS or START plays note
+# 0x3a at 0x70 and answers 1; of UP or DOWN plays 0x5a at 0x50 and flips the
+# choice, but only with a save to move to (the sound either way); then the
+# word kept. [the answer, play_sound's calls as [program, tone, note, left,
+# right]] -- the bank, gp+0x94, the caller's -- and `st`, the choice and
+# the word kept, as it leaves them.
+# @orig open:0x800131ac title_menu  status:verified -- tools/title.py menu_check, OPEN.EXE's own over 400 calls from strewn pad words, words kept, choices and save counts, PadRead and play_sound stood in for: the answer, the choice, the word kept and play_sound's calls; the self-test this to them
+static func title_menu(st: Dictionary, now: int, saves: int) -> Array:
+	var prev := int(st["prev"])
+	var ret := 0
+	var sounds := []
+	if _fresh(now, prev, KFPad.CIRCLE) or _fresh(now, prev, KFPad.CROSS) \
+			or _fresh(now, prev, KFPad.START):
+		sounds.append([0, 0, 0x3A, 0x70, 0x70])
+		ret = 1
+	if _fresh(now, prev, KFPad.UP) or _fresh(now, prev, KFPad.DOWN):
+		sounds.append([0, 0, 0x5A, 0x50, 0x50])
+		if saves != 0:
+			st["choice"] = 1 if int(st["choice"]) == 0 else 0
+	st["prev"] = now
+	return [ret, sounds]
+
+
+# @port helper -- a button down in `now` and not in `prev`
+static func _fresh(now: int, prev: int, b: int) -> bool:
+	return (now & b) != 0 and (prev & b) == 0
 
 
 # @port engine -- draws what the state shows

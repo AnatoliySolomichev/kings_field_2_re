@@ -35,11 +35,31 @@ asks `title_layer_c` with the choice every frame; the title's clock, counted
 from the fade-in's first frame, at 0x178 ends in the same fade and then
 `title_layer_c(3)`.
 
-**Held to OPEN.EXE's own** (`layer_check`, `confirm_check`): its own
-`title_layer_c` over runs of random arguments from a strewn pulse,
-direction and fade, the primitives it adds caught at `sub_8001a2d0`
-(AddPrim) with their colours, and the answer; its own `title_confirm_fade`
-with the layers and the sound stood in for and logged.
+**The menu's sounds.** `title_menu` (`open:0x800131ac`) reads the pad
+(`PadRead(1)`) against the word it kept last time (gp+0x1c, nothing else
+writes it): a new press of CIRCLE, CROSS or START -- each button on its own,
+so CROSS goes down under a held CIRCLE -- is `play_sound(note 0x3a, 0x70,
+0x70)` and the answer 1; of UP or DOWN `play_sound(0x5a, 0x50, 0x50)`,
+and the choice flipped only when there are saves (the sound either way);
+then the word kept. `play_sound` (`open:0x8001362c`) is `SsUtKeyOn(vab,
+program, tone, note, 0, left, right)` -- each a halfword's sign -- and
+libsnd's tick at once, since OPEN.EXE ticks it nowhere else; nothing when
+the program, the tone and the note are all 0. The bank is OP.D's VAB at
++0x1f240, which `sub_800126ac` opens with `SsVabOpenHead(-1)` after
+`init_sound`: vab 0, its addresses from SpuMalloc's first block, SPU
+0x1010, then the body sent (`SsVabTransBody`) and waited for. OPEN.EXE's
+SsUtKeyOn and snd_tick are GAME.EXE's instruction for instruction, and its
+pitch table too.
+
+**Held to OPEN.EXE's own** (`layer_check`, `confirm_check`, `menu_check`,
+`play_check`, `bank_check`): its own `title_layer_c` over runs of random
+arguments from a strewn pulse, direction and fade, the primitives it adds
+caught at `sub_8001a2d0` (AddPrim) with their colours, and the answer; its
+own `title_confirm_fade` with the layers and the sound stood in for and
+logged; its own `title_menu` over strewn pad words, words kept, choices and
+save counts, `play_sound` stood in for; its own `play_sound` over strewn
+arguments, SsUtKeyOn and the tick stood in for; and its own `init_sound`
+and `sub_800126ac` over the disc's OP.D, what is the console's stood in for.
 """
 import json
 import os
@@ -58,6 +78,17 @@ CD_VOLUME, CD_CONTROL = 0x8002607C, 0x8001B2A4
 PRIM = 0x80100000                   # where a run's primitive is put
 DIM, TOP, STEP = 0x38, 0x80, 4
 CONFIRM_FRAMES, CONFIRM_LIT = 48, 0x20
+# the menu's sounds
+TITLE_MENU, PLAY_SOUND, PAD_READ = 0x800131AC, 0x8001362C, 0x8001F9F0
+UT_KEY_ON, SND_TICK = 0x80024E58, 0x8002624C   # GAME.EXE's SsUtKeyOn and snd_tick, linked again
+INIT_SOUND, OPEN_BANK, TIM_UPLOAD = 0x80012644, 0x800126AC, 0x800135BC
+VSYNC, DRAW_SYNC = 0x8001FE6C, 0x80016168
+TRANS_BODY, TRANS_DONE = 0x80025FB4, 0x80026224  # SsVabTransBody, SsVabTransCompleted
+PAD_PREV, VAB_ID, VAB_HEAD, OPD_PTR = GP + 0x1C, GP + 0x94, GP + 0x98, GP + 0xA0
+CHOICE_AT = 0x801FF000              # open_main's choice word, for a run of title_menu
+OPD_AT = 0x80100000                 # where a run puts OP.D (heap_init's heap)
+HEAD_BYTES = 0xC20                  # the bank's header: one program's tones and the sizes
+SPU_FIRST = 0x1010                  # SpuMalloc's first block: where SsVabOpenHead(-1) lays it
 
 
 def layer_c(st, arg):
@@ -351,18 +382,256 @@ def confirm_check(out=sys.stdout):
     return ok == len(runs)
 
 
+# --- the menu's sounds ---------------------------------------------------------------
+
+def _s32(v):
+    v &= 0xFFFFFFFF
+    return v - 0x100000000 if v & 0x80000000 else v
+
+
+def _s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def menu(st, now, saves):
+    """title_menu: [the answer, play_sound's calls as [program, tone, note,
+    left, right]]; st's choice and the word kept (prev) changed as it
+    leaves them. A press is new when down now and not in the word kept, each
+    button on its own."""
+    prev = st["prev"]
+
+    def fresh(b):
+        return bool(now & b) and not prev & b
+    ret, sounds = 0, []
+    if fresh(0x20) or fresh(0x40) or fresh(0x800):
+        sounds.append([0, 0, 0x3A, 0x70, 0x70])
+        ret = 1
+    if fresh(0x1000) or fresh(0x4000):
+        sounds.append([0, 0, 0x5A, 0x50, 0x50])
+        if saves:
+            st["choice"] = 1 if st["choice"] == 0 else 0
+    st["prev"] = now
+    return [ret, sounds]
+
+
+def play(args):
+    """play_sound: the calls it makes, [["key_on", vab, program, tone, note,
+    0, left, right], ["tick"]] -- each a halfword's sign -- or none when the
+    program, the tone and the note are all 0."""
+    vab, prog, tone, note, left, right = args
+    if not (prog & 0xFFFF or tone & 0xFFFF or note & 0xFFFF):
+        return []
+    return [["key_on", _s16(vab), _s16(prog), _s16(tone), _s16(note), 0, _s16(left), _s16(right)],
+            ["tick"]]
+
+
+def _strew_word(rng):
+    w = 0
+    for b in (0x20, 0x40, 0x800, 0x1000, 0x4000, 0x10, 0x80, 0x2000, 0x8000, 0x100, 0x1, 0x8):
+        if rng.random() < 0.3:
+            w |= b
+    if rng.random() < 0.1:
+        w = rng.randrange(0x100000000)            # the second pad's half too
+    return w
+
+
+def menu_runs(n=400, seed=0x7173):
+    """`n` calls of OPEN.EXE's own title_menu, PadRead and play_sound stood
+    in for, each from a strewn pad word, the word kept (gp+0x1c), the
+    choice, the save count and the bank's id (gp+0x94): the answer, the
+    choice and the word it left, and play_sound's calls as [vab, program,
+    tone, note, left, right]."""
+    rng = random.Random(seed)
+    cpu = _cpu()
+    word = [0]
+    sounds = []
+    cpu.hooks[PAD_READ] = lambda c: word[0]
+    cpu.hooks[PLAY_SOUND] = lambda c: sounds.append(
+        [_s32(c.r[4]), c.r[5], c.r[6], c.r[7], c.rd(c.r[29] + 0x10, 4),
+         c.rd(c.r[29] + 0x14, 4)]) or 0
+    out = []
+    for _ in range(n):
+        now, prev = _strew_word(rng), _strew_word(rng)
+        if rng.random() < 0.2:
+            prev = now                            # held, nothing new
+        choice = rng.choice((0, 1, 0, 1, 2, 0xFFFFFFFF))
+        saves = rng.choice((0, 1, 2, 3, 15))
+        vab = rng.choice((0, 0, 0, 0xFFFF))
+        word[0] = now
+        cpu.wr(PAD_PREV, 4, prev)
+        cpu.wr(VAB_ID, 2, vab)
+        cpu.wr(CHOICE_AT, 4, choice)
+        sounds.clear()
+        ret = cpu.call(TITLE_MENU, CHOICE_AT, saves)
+        out.append({"now": now, "prev": prev, "choice": choice, "saves": saves, "vab": vab,
+                    "answer": ret & 0xFFFFFFFF, "choice_after": cpu.rd(CHOICE_AT, 4),
+                    "prev_after": cpu.rd(PAD_PREV, 4), "sounds": [list(s) for s in sounds]})
+    return out
+
+
+def menu_check(out=sys.stdout):
+    runs = menu_runs()
+    ok = 0
+    first = None
+    heard = 0
+    for r in runs:
+        st = {"choice": r["choice"], "prev": r["prev"]}
+        ret, sounds = menu(st, r["now"], r["saves"])
+        want = [[_s16(r["vab"])] + s for s in sounds]
+        good = (ret == r["answer"] and st["choice"] == r["choice_after"]
+                and st["prev"] == r["prev_after"] and want == r["sounds"])
+        ok += good
+        heard += len(r["sounds"])
+        if not good and first is None:
+            first = (f"now {r['now']:#x} prev {r['prev']:#x} choice {r['choice']} saves "
+                     f"{r['saves']}: OPEN.EXE {r['answer']} {r['choice_after']} {r['sounds']}, "
+                     f"the model {ret} {st['choice']} {want}")
+    print(f"  title_menu, OPEN.EXE's own: {ok} of {len(runs)} calls ({heard} sounds) -- the "
+          f"answer, the choice, the word kept and play_sound's calls", file=out)
+    if first:
+        print(f"    first difference: {first}", file=out)
+    return ok == len(runs)
+
+
+def play_runs(n=300, seed=0x7174):
+    """`n` calls of OPEN.EXE's own play_sound, SsUtKeyOn and snd_tick stood
+    in for: the six arguments strewn -- zeros, a zero halfword under other
+    bits, the small and the whole word -- and the calls it made."""
+    rng = random.Random(seed)
+    cpu = _cpu()
+    log = []
+    cpu.hooks[UT_KEY_ON] = lambda c: log.append(
+        ["key_on", _s32(c.r[4]), _s32(c.r[5]), _s32(c.r[6]), _s32(c.r[7]),
+         _s32(c.rd(c.r[29] + 0x10, 4)), _s32(c.rd(c.r[29] + 0x14, 4)),
+         _s32(c.rd(c.r[29] + 0x18, 4))]) or 0
+    cpu.hooks[SND_TICK] = lambda c: log.append(["tick"]) or 0
+
+    def v():
+        r = rng.random()
+        if r < 0.35:
+            return 0
+        if r < 0.45:
+            return rng.choice((0x10000, 0x20000, 0xFFFF0000))
+        if r < 0.7:
+            return rng.randrange(0x80)
+        return rng.randrange(0x100000000)
+    out = []
+    for _ in range(n):
+        args = [v() for _ in range(6)]
+        log.clear()
+        cpu.call(PLAY_SOUND, *args)
+        out.append({"args": args, "calls": [list(x) for x in log]})
+    return out
+
+
+def play_check(out=sys.stdout):
+    runs = play_runs()
+    ok = sum(1 for r in runs if play(r["args"]) == r["calls"])
+    keyed = sum(1 for r in runs if r["calls"])
+    first = next((f"{[hex(a) for a in r['args']]}: OPEN.EXE {r['calls']}, the model "
+                  f"{play(r['args'])}" for r in runs if play(r["args"]) != r["calls"]), None)
+    print(f"  play_sound, OPEN.EXE's own: {ok} of {len(runs)} calls ({keyed} keyed on) -- "
+          f"SsUtKeyOn's arguments and the tick after it, or neither", file=out)
+    if first:
+        print(f"    first difference: {first}", file=out)
+    return ok == len(runs)
+
+
+def bank_run():
+    """OPEN.EXE's own init_sound, then sub_800126ac over OP.D as
+    load_opening_data leaves it (the whole file at gp+0xa0): the vab id it
+    keeps (gp+0x94), where the header is (gp+0x98) and its bytes as
+    SsVabOpenHead(-1) leaves them, and the calls that send the body. What
+    is the console's -- the BIOS, the critical sections, VSync, DrawSync,
+    the TIMs' upload, the DMA that SsVabTransBody starts and
+    SsVabTransCompleted waits for -- stood in for."""
+    import psxiso
+    import str as strmod
+    import mips
+    disc = psxiso.Disc(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+                                    "emu", "kf2.img"))
+    lba, size = strmod.find(disc, "/OP/OP.D")
+    opd = disc.read(lba, size)
+    cpu = _cpu()
+    e = mips.load("open")
+    for a in range(e.base, e.base + e.size, 4):   # EnterCriticalSection, ExitCriticalSection
+        if cpu.rd(a, 4) == 0x0000000C:
+            cpu.wr(a, 4, 0)
+    for v in (0xA0, 0xB0, 0xC0):
+        cpu.hooks[v] = lambda c: 0
+    calls = []
+    cpu.hooks[VSYNC] = lambda c: 0
+    cpu.hooks[DRAW_SYNC] = lambda c: 0
+    cpu.hooks[TIM_UPLOAD] = lambda c: calls.append(["tims", c.r[4]]) or 0
+    cpu.hooks[TRANS_BODY] = lambda c: calls.append(["body", c.r[4], _s32(c.r[5])]) or c.r[5]
+    cpu.hooks[TRANS_DONE] = lambda c: calls.append(["completed", c.r[4]]) or 1
+    cpu.call(INIT_SOUND, limit=5_000_000)
+    for i, x in enumerate(opd):
+        cpu.wr(OPD_AT + i, 1, x)
+    cpu.wr(OPD_PTR, 4, OPD_AT)
+    cpu.call(OPEN_BANK, limit=5_000_000)
+    at = cpu.rd(VAB_HEAD, 4)
+    return {"id": _s16(cpu.rd(VAB_ID, 2)), "head_at": at - OPD_AT,
+            "head": [cpu.rd(at + i, 1) for i in range(HEAD_BYTES)], "calls": calls,
+            "disc": list(opd[at - OPD_AT:at - OPD_AT + HEAD_BYTES])}
+
+
+def bank_check(out=sys.stdout):
+    """The bank as OPEN.EXE's own code opens it: the header at OP.D +
+    0x1f240, vab 0, the body sent to it and waited for; and the addresses it
+    lays out in the program rows, the SPU's from SPU_FIRST."""
+    import struct
+    r = bank_run()
+    head, disc = bytes(r["head"]), bytes(r["disc"])
+    # the header's own sample sizes, << 3: where each sample ends from SPU_FIRST
+    ps = struct.unpack_from("<H", disc, 0x12)[0]
+    vs = disc[0x16]
+    sizes_at = 0x20 + 16 * 0x80 + 512 * ps
+    want = bytearray(disc)
+    total, k = 0, 0
+    for i in range(0x80):
+        struct.pack_into("<I", want, 0x20 + 16 * i + 8, k)
+        if disc[0x20 + 16 * i]:
+            k += 1
+    for j in range(vs + 1):
+        total += struct.unpack_from("<H", disc, sizes_at + 2 * j)[0] << 3
+        struct.pack_into("<H", want, 0x20 + 16 * (j >> 1) + (0xE if j & 1 else 0xC),
+                         ((SPU_FIRST + total) >> 3) & 0xFFFF)
+    good = (r["id"] == 0 and r["head_at"] == 0x1F240 and head == bytes(want)
+            and r["calls"] == [["tims", OPD_AT], ["body", OPD_AT + 0x1F240 + HEAD_BYTES, 0],
+                               ["completed", 1]])
+    print(f"  the menu's bank, OPEN.EXE's own init_sound and sub_800126ac: vab {r['id']}, the "
+          f"header at OP.D + {r['head_at']:#x}, its addresses from SPU {SPU_FIRST:#x} "
+          f"({'as' if head == bytes(want) else 'not as'} SpuMalloc's first block lays them), "
+          f"the body sent and waited for -- {'held' if good else 'NOT held'}", file=out)
+    if not good:
+        print(f"    first difference: {r['id']} {r['head_at']:#x} {r['calls']}", file=out)
+    return good
+
+
 def check(out=sys.stdout):
     a = layer_check(out)
     b = confirm_check(out)
     c = ab_check(out)
-    return a and b and c
+    d = menu_check(out)
+    e = play_check(out)
+    f = bank_check(out)
+    return a and b and c and d and e and f
 
 
 def export(out_dir):
     """title.json: OPEN.EXE's own runs, for the self-test to hold
     godot/opening.gd to."""
-    doc = {"_note": "tools/title.py: OPEN.EXE's own title_layer_c and title_confirm_fade",
-           "layer_runs": layer_runs(60), "confirm": confirm_runs(), "ab_runs": ab_runs(40)}
+    doc = {"_note": "tools/title.py: OPEN.EXE's own title_layer_c and title_confirm_fade, "
+                    "title_menu, play_sound and the menu's bank",
+           "layer_runs": layer_runs(60), "confirm": confirm_runs(), "ab_runs": ab_runs(40),
+           "menu_runs": menu_runs(), "play_runs": play_runs()}
+    try:
+        b = bank_run()
+        doc["bank"] = {"id": b["id"], "spu": SPU_FIRST, "head": b["head"]}
+    except Exception as e:                       # no disc image: no bank
+        print(f"the menu's bank skipped: {e}")
     path = os.path.join(out_dir, "title.json")
     with open(path, "w") as fh:
         json.dump(doc, fh, separators=(",", ":"))

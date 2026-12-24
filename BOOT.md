@@ -254,15 +254,31 @@ now, and draws what it leaves.
 ### The menu — `title_menu` (`0x800131ac`)
 
 ```c
-now = PadRead(1);  prev = *pad_prev;
-if (fresh(CIRCLE) || fresh(CROSS) || fresh(START)) { play_sound(0x3a); ret = 1; }
+now = PadRead(1);  prev = *pad_prev;              /* gp+0x1c: nothing else writes it */
+if (fresh(CIRCLE) || fresh(CROSS) || fresh(START)) { play_sound(vab, 0, 0, 0x3a, 0x70, 0x70); ret = 1; }
 if (fresh(UP) || fresh(DOWN)) {
-    play_sound(0x5a);
+    play_sound(vab, 0, 0, 0x5a, 0x50, 0x50);      /* the sound with no save as well */
     if (saves) *choice = !*choice;      /* nothing to move to without a save */
 }
 *pad_prev = now;
 return ret;
 ```
+
+`fresh(b)` is each button on its own -- down in `now`, not in `prev` -- so
+CROSS going down under a held CIRCLE is a confirm; and a move on the same
+frame as a confirm flips the choice before open_main takes it. `play_sound`
+(`0x8001362c`) is `SsUtKeyOn(vab, program, tone, note, 0, left, right)`,
+each a halfword's sign, and libsnd's tick at once (`init_sound` sets no tick
+on the vertical blank); nothing when the program, the tone and the note are
+all 0. `vab` is gp+0x94, what `sub_800126ac` got from `SsVabOpenHead` for
+OP.D's VAB at `+0x1f240` -- vab 0, laid out from SpuMalloc's first block,
+SPU `0x1010` -- after `load_opening_data`, once. The bank is one program,
+one tone, one sample (centre note 69), so the confirm is that sample lower
+and the cursor higher. OPEN.EXE's `SsUtKeyOn` and tick are GAME.EXE's
+instruction for instruction. `tools/title.py` holds all of it to OPEN.EXE's
+own code (`menu_check`, `play_check`, `bank_check`), and the port plays it
+(`godot/opening.gd`: `title_menu`, `play_sound`, `_open_bank`, over a
+`KFLibSnd` and a `KFSpu` of its own).
 
 Two entries, `NEW` (0) and `CONTINUE` (1). The cursor only moves when the
 memory card scan found a save, and the scan is `card_probe` (`0x80014174`,
@@ -621,8 +637,11 @@ inversion, the fourteen binding slots and all eleven schemes.
   (FORMATS.md, "The title's screen").
   FORMATS.md §15, "On the card", has the file; `tools/memcard.py` reads the
   emulator's cards with it.
-* **The menu's sounds.** `OP.D`'s trailing VAB is extracted and unparsed, so
-  the cursor and confirm sounds — ids `0x5a` and `0x3a` into that bank — are
-  silent in the port. The title *music* does play: it is `M2.S`'s XA track.
+* **The menu's sounds -- in since 2026-12-24** (section "The menu"):
+  OP.D's VAB opened as `sub_800126ac` opens it, the cursor's note `0x5a`
+  and the confirm's `0x3a` played through the port's libsnd and chip. Not
+  acted: the chip's main volume (0 at `init_sound`, `0x7f` as the title
+  comes in; the port's chip takes it as whole) and the CD's. The title
+  *music* plays too: it is `M2.S`'s XA track.
 * **`tools/str.py` is slow.** It decodes any frame of any movie correctly, in
   pure Python, at seconds a frame. The port plays ffmpeg's transcodes instead.

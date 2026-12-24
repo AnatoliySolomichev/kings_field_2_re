@@ -6215,10 +6215,62 @@ func _title_menu() -> bool:
 				break
 		if good:
 			abok += 1
-	print("the title's menu: %d of %d runs of OPEN.EXE's own title_layer_c, the colours less the fade, the answer and the pulse; %d of %d choices of its title_confirm_fade, frame for frame; %d of %d runs of its title_layer_a and _b, every primitive" % [ok, n, cok, (d["confirm"] as Array).size(), abok, abn])
+	# title_menu: the answer, the choice, the word kept, play_sound's calls
+	# (the bank's id gp+0x94's, a halfword's sign)
+	var mn := 0
+	var mok := 0
+	for r in d.get("menu_runs", []):
+		mn += 1
+		var st := {"choice": int(r["choice"]), "prev": int(r["prev"])}
+		var got: Array = op.title_menu(st, int(r["now"]), int(r["saves"]))
+		var vab := KFLibSnd.s16(int(r["vab"]))
+		var heard := []
+		for s in got[1]:
+			heard.append([vab] + s)
+		var mine := [int(got[0]), int(st["choice"]), int(st["prev"]), heard]
+		var want := [int(r["answer"]), int(r["choice_after"]), int(r["prev_after"]), _ints_deep(r["sounds"])]
+		if str(mine) == str(want):
+			mok += 1
+		elif first == "":
+			first = "title_menu now 0x%x prev 0x%x choice %d saves %d: godot %s, OPEN.EXE %s" % [
+				int(r["now"]), int(r["prev"]), int(r["choice"]), int(r["saves"]), str(mine), str(want)]
+	# play_sound: SsUtKeyOn's arguments and the tick after, or neither
+	var pn := 0
+	var pok := 0
+	for r in d.get("play_runs", []):
+		pn += 1
+		var a: Array = _ints_deep(r["args"])
+		var got: Array = op.play_sound(null, null, a[0], a[1], a[2], a[3], a[4], a[5])
+		var mine := [] if got.is_empty() else [["key_on"] + got, ["tick"]]
+		if str(mine) == str(_ints_deep(r["calls"])):
+			pok += 1
+		elif first == "":
+			first = "play_sound %s: godot %s, OPEN.EXE %s" % [str(a), str(mine), str(_ints_deep(r["calls"]))]
+	# the menu's bank: the id and the header as OPEN.EXE's own SsVabOpenHead
+	# leaves them, against KFLibSnd.open_bank at SpuMalloc's first block
+	var bank_ok := true
+	var bank_said := "no bank (no disc)"
+	if d.has("bank") and FileAccess.file_exists("res://opening/title_sound.vh"):
+		var b: Dictionary = d["bank"]
+		var lib := KFLibSnd.new()
+		var vh := FileAccess.get_file_as_bytes("res://opening/title_sound.vh")
+		var id := lib.open_bank(vh, op.SPU_FIRST)
+		var head := PackedByteArray(_ints_deep(b["head"]))
+		var left := PackedByteArray()
+		if id >= 0:
+			var bk: Dictionary = lib.banks[id]
+			left = (bk["hdr"] as PackedByteArray) + (bk["prog"] as PackedByteArray) + (bk["tone"] as PackedByteArray)
+			left += vh.slice(left.size(), head.size())
+		bank_ok = id == int(b["id"]) and int(b["spu"]) == op.SPU_FIRST and left == head
+		bank_said = "vab %d at SPU 0x%x, the header %s" % [id, op.SPU_FIRST,
+			"as OPEN.EXE's own leaves it" if left == head else "NOT as OPEN.EXE's own leaves it"]
+		if not bank_ok and first == "":
+			first = "the menu's bank: " + bank_said
+	print("the title's menu: %d of %d runs of OPEN.EXE's own title_layer_c, the colours less the fade, the answer and the pulse; %d of %d choices of its title_confirm_fade, frame for frame; %d of %d runs of its title_layer_a and _b, every primitive; %d of %d calls of its title_menu and %d of %d of its play_sound; the menu's bank %s" % [ok, n, cok, (d["confirm"] as Array).size(), abok, abn, mok, mn, pok, pn, bank_said])
 	if first != "":
 		print("  first difference: " + first)
-	return ok == n and cok == (d["confirm"] as Array).size() and abok == abn
+	return ok == n and cok == (d["confirm"] as Array).size() and abok == abn and mok == mn \
+		and pok == pn and bank_ok
 
 
 # The ending, godot/ending.gd against tools/ending.py's model, which END.EXE's

@@ -84,9 +84,11 @@ finish, none of them blocking:
   CONVERSATION is in, the walkers (`seq.gd`) and the screen (`menu.gd`
   `records_open`, `records_press`, `records_frame`), held to the game's
   own.
-* **Sound.** `OP.D`'s trailing VAB is extracted and unparsed, the title music
-  is a streamed XA track inside `\OP\M2.S` that nothing decodes, and the two
-  menu sounds are ids `0x3a` and `0x5a` into that bank. In GAME.EXE the
+* **Sound.** `OP.D`'s trailing VAB is the title menu's bank, opened as
+  `sub_800126ac` opens it and played as `title_menu` and `play_sound` play
+  it since 2026-12-24 (BOOT.md, "The menu"; `tools/title.py`, held to
+  OPEN.EXE's own); the title music is a streamed XA track inside
+  `\OP\M2.S`, which the port plays transcoded. In GAME.EXE the
   game's own part is read and in the port: `sound_play` and its callers, the
   record table and the banks' slots (FORMATS.md, "The sounds played";
   `tools/sound.py`, 1260 of 1260 runs of the game's own; `godot/sound.gd`),

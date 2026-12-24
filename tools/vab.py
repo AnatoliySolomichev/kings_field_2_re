@@ -354,6 +354,29 @@ def voice_decode(vag):
     return pcm, -1
 
 
+def bank_files(d, stem, vh, vb):
+    """One bank for the port, into `d`: its header as the disc has it
+    (`stem`.vh), its samples as a voice plays them, signed 16-bit one after
+    another (`stem`.pcm); and its rows -- each sample by number from 1, its
+    place and length in the .pcm, its loop's start (or -1) and its size in
+    the SPU's memory, the header's halfword << 3, which open_head lays the
+    addresses out by."""
+    n, sizes = layout(vh)
+    vs = head(vh)["samples"]
+    rows, pcm, at = [], [], 0
+    for j in range(1, vs + 1):
+        sz = sizes[j]
+        p, loop = voice_decode(vb[at:at + sz]) if sz else ([], -1)
+        rows.append([len(pcm), len(p), loop, sz])
+        pcm.extend(p)
+        at += sz
+    with open(os.path.join(d, f"{stem}.vh"), "wb") as fh:
+        fh.write(vh[:n])
+    with open(os.path.join(d, f"{stem}.pcm"), "wb") as fh:
+        fh.write(struct.pack(f"<{len(pcm)}h", *pcm))
+    return rows
+
+
 def godot(out_dir, path=VAB):
     """For the port (godot/audio.gd), into `out_dir`/sound/: each pair's
     header as the disc has it (`pairNNN.vh`), its samples as a voice plays
@@ -367,20 +390,7 @@ def godot(out_dir, path=VAB):
     os.makedirs(d, exist_ok=True)
     index = {}
     for k, vh, vb in banks(path):
-        n, sizes = layout(vh)
-        vs = head(vh)["samples"]
-        rows, pcm, at = [], [], 0
-        for j in range(1, vs + 1):
-            sz = sizes[j]
-            p, loop = voice_decode(vb[at:at + sz]) if sz else ([], -1)
-            rows.append([len(pcm), len(p), loop, sz])
-            pcm.extend(p)
-            at += sz
-        with open(os.path.join(d, f"pair{k:03d}.vh"), "wb") as fh:
-            fh.write(vh[:n])
-        with open(os.path.join(d, f"pair{k:03d}.pcm"), "wb") as fh:
-            fh.write(struct.pack(f"<{len(pcm)}h", *pcm))
-        index[k] = {"samples": rows}
+        index[k] = {"samples": bank_files(d, f"pair{k:03d}", vh, vb)}
     with open(os.path.join(d, "pairs.json"), "w") as fh:
         json.dump(index, fh, separators=(",", ":"))
     # The music: each sequence as the disc has it, seqNN.seq for level_load's

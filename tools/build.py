@@ -533,9 +533,10 @@ def main(quick=False, only_check=False, since=None):
         "level 7's teleports, against the game's own opcode 0xe8, object_use_state and the overlay's entry 9",
         ["opcode 0xe8, the game's", "level 7's pedestal", "  "]))
     steps.append((["tools/title.py", "--check"],
-        "the title's menu, against OPEN.EXE's own title_layer_c and title_confirm_fade",
+        "the title's menu, against OPEN.EXE's own title_layer_c and title_confirm_fade, its menu and its sounds",
         ["title_layer_c, OPEN.EXE's own", "title_confirm_fade, OPEN.EXE's own",
-         "first difference"]))
+         "title_layer_a and title_layer_b, OPEN.EXE's own", "title_menu, OPEN.EXE's own",
+         "play_sound, OPEN.EXE's own", "the menu's bank", "first difference"]))
     steps.append((["tools/ending.py", "--check"],
         "the ending, against END.EXE's own end_main, end_movie_rect and end_play_movie",
         ["end_main, the game's", "end_movie_rect, the game's", "end_play_movie, the game's",
