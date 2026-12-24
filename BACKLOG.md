@@ -1432,9 +1432,11 @@ each one is also in its function's marker, as `partial` and what differs:
   and plays as it plays (`SsSeqPlay`, `_SsSndPlay`, `_SsGetSeqData` and the
   arms the disc's sequences reach: 25 of 25 runs, 38 984 calls to the voice
   manager in order), and its notes key on and off as it keys them
-  (`_SsVmKeyOn`, `_SsVmKeyOff`: 1260 of 1260). Next: the rest of the voice
-  manager -- `0x8006d770` a channel's volume and pan, `0x8006d554` and
-  `0x8006d2bc` -- then `snd_tick` running the sequences, and
+  (`_SsVmKeyOn`, `_SsVmKeyOff`: 1260 of 1260), and the rest of the voice
+  manager the arms call is in (`0x8006d770`, `0x8006d554`, `0x8006d2bc`:
+  1260 of 1260). Next: the arms calling them in place of the log, held to
+  the library's own as the sequences play (play_check with the voice
+  state), `snd_tick` running the sequences, and
   `sub_80015240`'s start and `sub_800152f8`'s stop for the level block's
   byte 4. Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
   no sequence on the disc reaches; they are left out (`control_arm`'s and

@@ -4956,10 +4956,19 @@ func _libsnd() -> bool:
 			ret = l.vm_key_on(a[0], a[1], a[2], a[3], a[4], a[5])
 		elif String(c["call"]) == "vm_key_off":
 			ret = l.vm_key_off(a[0], a[1], a[2], a[3])
+		elif String(c["call"]) == "vm_set_vol":
+			ret = l.vm_set_vol(a[0], a[1], a[2], a[3], a[4])
+		elif String(c["call"]) == "vm_seq_off":
+			l.vm_seq_off(a[0])
+		elif String(c["call"]) == "vm_seq_vol":
+			ret = l.vm_seq_vol(a[0], a[1], a[2], a[3])
 		else:
 			l.voice_tick(a)
 		var got := _libsnd_state(l)
 		var want := _libsnd_state_of(c["after"])
+		if c.has("rec_after"):
+			got["rec"] = (l.scores[int(c["seq"])] as PackedByteArray).hex_encode()
+			want["rec"] = String(c["rec_after"])
 		n += 1
 		if ret >= 0 and String(c["call"]) == "key_on" or ret > 0 and String(c["call"]) == "vm_key_on":
 			keyed += 1
@@ -5108,6 +5117,8 @@ func _libsnd_load(l: KFLibSnd, st: Dictionary) -> void:
 	l.progs_max = int(st["progs_max"])
 	l.in_use = int(st["in_use"])
 	l.hold = int(st["hold"])
+	if st.has("bank"):
+		l.bank = int(st["bank"])
 
 
 # @port check -- a KFLibSnd's state as the cases keep it

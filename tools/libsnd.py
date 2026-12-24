@@ -766,7 +766,11 @@ def _regions(m):
             "cur": b(CUR, 0x20), "kon": [m.u16(KON_LO), m.u16(KON_HI)],
             "koff": [m.u16(KOFF_LO), m.u16(KOFF_HI)], "rev": [m.u16(REV_LO), m.u16(REV_HI)],
             "busy": m.u32(BUSY), "mono": m.h16(MONO), "adsr2_add": m.u16(ADSR2_ADD),
-            "progs_max": m.h16(PROGS_MAX), "in_use": m.u8(VOICES_IN_USE), "hold": m.u8(HOLD)}
+            "progs_max": m.h16(PROGS_MAX), "in_use": m.u8(VOICES_IN_USE), "hold": m.u8(HOLD),
+            # the bank vab_select chose last, whose tables a call that selects
+            # none reads (0x80185d90/7c/98 left as they were)
+            "bank": next((k for k in range(16) if m.u8(OPEN + k) == 1
+                          and m.u32(HDR_OF + 4 * k) == m.u32(CUR_HDR)), -1)}
 
 
 def _banks(m):
@@ -857,6 +861,20 @@ def export(out_dir, per=12, seed=0x5D):
             c.update({"before": before, "after": _regions(m), "snap": name,
                       "spu": [[(a - base) & 0xFFFFFFFF, v] for a, _n, v in m.io]})
             cases.append(c)
+        for i in range(per):                     # a channel's volume, a sequence's voices off and volume
+            m = Mem(ram)
+            call, args = _vm2_case(m, rng, banks)
+            before = _regions(m)
+            seq = args[0] & 0xFF
+            rec = _rec(m, seq)
+            hexrec = bytes(m.ram[(rec & 0x1FFFFF):(rec & 0x1FFFFF) + SEQ_REC]).hex()
+            r = VM2[call][1](m, *args)
+            base = m.u32(SPU_VOICES)
+            cases.append({"call": "vm_" + call, "args": [int(a) for a in args],
+                          "ret": 0 if r is None else s16(r & 0xFFFF), "seq": seq, "rec": hexrec,
+                          "rec_after": bytes(m.ram[(rec & 0x1FFFFF):(rec & 0x1FFFFF) + SEQ_REC]).hex(),
+                          "before": before, "after": _regions(m), "snap": name,
+                          "spu": [[(a - base) & 0xFFFFFFFF, v] for a, _n, v in m.io]})
         for i in range(per):                     # a sequence's key-ons and key-offs
             m = Mem(ram)
             off, args, seq = _vm_case(m, rng, banks)
@@ -1301,6 +1319,200 @@ def vm_key_on(m, ss, vab, prog, note, vel, pan):
             voice_volume(m, seq_pitch(m))
         keyed = (keyed | (1 << m.h16(CUR + 0x1A))) & 0xFFFFFFFF
     return s32(keyed)
+
+
+VM_SET_VOL = 0x8006D770
+VM_SEQ_OFF = 0x8006D554
+VM_SEQ_VOL = 0x8006D2BC
+
+
+def vm_seq_off(m, ss):
+    """0x8006d554: every voice in use with the sequence's mark (+0xe) let go
+    (voice_off)."""
+    v = 0
+    while v < m.u8(VOICES_IN_USE):
+        if m.h16(_v(v, 0xE)) == s16(ss):
+            m.wr(CUR + 0x1A, 2, v)
+            voice_off(m)
+        v += 1
+
+
+def vm_seq_vol(m, ss, left, right, mode):
+    """0x8006d2bc: the sequence's two volumes (+0x74, +0x76), each held to
+    0x7f; with mode 1 every voice in use with its mark (+0xe) gets 129 times
+    the volumes as given into its registers; the mark, back."""
+    ss &= 0xFFFFFFFF
+    m.wr(CUR + 0x16, 2, ss)
+    rec = _rec(m, ss & 0xFF, (ss >> 8) & 0xFF)
+    m.wr(rec + 0x74, 2, left)
+    m.wr(rec + 0x76, 2, right)
+    if m.u16(rec + 0x74) >= 0x80:
+        m.wr(rec + 0x74, 2, 0x7F)
+    if m.u16(rec + 0x76) >= 0x80:
+        m.wr(rec + 0x76, 2, 0x7F)
+    l129 = ((left & 0xFFFF) * 129) & 0xFFFF
+    r129 = ((right & 0xFFFF) * 129) & 0xFFFF
+    if s16(mode) == 1:
+        v = 0
+        while v < m.u8(VOICES_IN_USE):
+            if m.u16(_v(v, 0xE)) == (s16(ss) & 0xFFFF):
+                m.wr(REGS + 16 * v + 0, 2, l129)
+                m.wr(REGS + 16 * v + 2, 2, r129)
+                m.wr(DIRTY + v, 1, m.u8(DIRTY + v) | 3)
+            v += 1
+    return m.h16(CUR + 0x16)
+
+
+def vm_set_vol(m, ss, vab, prog, vol, pan):
+    """0x8006d770, a channel's volume or pan (controllers 7 and 10): the bank
+    and program selected (its answer not looked at), the mark; then every
+    voice in use of this mark, program and vab -- the channel's volume (+0x4e)
+    made 1 if it was 0 and is not the new one -- its velocity times the new
+    volume over 127, times the bank's master volume, the program's volume
+    (by the program's number) and the tone's (by that number's row and the
+    voice's +0x14), the sequence's two volumes, then the tone's pan (by the
+    voice's +0x14 alone: the row of program 0), the program's (by the voice's
+    program index, +0x10) and the channel's `pan`, mono, and the squares
+    over 0x3fff into the registers; how many."""
+    ss &= 0xFFFFFFFF
+    rec = _rec(m, ss & 0xFF, (ss >> 8) & 0xFF)
+    vab_select(m, s16(vab), s16(prog))
+    m.wr(CUR + 0x16, 2, ss)
+    n = 0
+    p = s16(prog)
+    v = 0
+    while v < m.u8(VOICES_IN_USE):
+        if m.h16(_v(v, 0xE)) != s16(ss) or m.h16(_v(v, 0x12)) != p or m.h16(_v(v, 0x16)) != s16(vab):
+            v += 1
+            continue
+        ch = m.u8(rec + 0x12)
+        cv = m.h16(rec + 0x4E + 2 * ch)
+        if cv != (vol & 0xFFFF) and cv == 0:
+            m.wr(rec + 0x4E + 2 * ch, 2, 1)
+        a0 = tdiv(s32(m.h16(_v(v, 8)) * (vol & 0xFFFF)), 0x7F)
+        mv = m.u8(m.u32(CUR_HDR) + 0x18)
+        a3 = tdiv(s32(a0 * ((mv << 14) - mv)), 0x3F01)
+        pv = m.u8((m.u32(CUR_PROG) + (p << 4) + 1) & 0xFFFFFFFF)
+        t = (m.u32(CUR_TONE) + (((p << 4) + m.h16(_v(v, 0x14))) << 5)) & 0xFFFFFFFF
+        x = ((a3 * pv) & 0xFFFFFFFF) * m.u8(t + 2) & 0xFFFFFFFF
+        x //= 0x3F01
+        a3 = ((x * m.u16(rec + 0x74)) & 0xFFFFFFFF) // 0x7F
+        t1 = ((x * m.u16(rec + 0x76)) & 0xFFFFFFFF) // 0x7F
+        # the tone's pan off the row of the voice's +0x14 alone, the program's
+        # sixteen left out -- as the code reads it (0x8006da70)
+        tp = m.u8((m.u32(CUR_TONE) + (m.h16(_v(v, 0x14)) << 5) + 3) & 0xFFFFFFFF)
+        if tp < 0x40:
+            t1 = ((t1 * tp) & 0xFFFFFFFF) // 0x3F
+            a1 = a3
+        else:
+            a1 = ((a3 * (0x7F - tp)) & 0xFFFFFFFF) // 0x3F
+        pp = m.u8((m.u32(CUR_PROG) + (m.h16(_v(v, 0x10)) << 4) + 4) & 0xFFFFFFFF)
+        if pp < 0x40:
+            t1 = ((t1 * pp) & 0xFFFFFFFF) // 0x3F
+        else:
+            a1 = ((a1 * (0x7F - pp)) & 0xFFFFFFFF) // 0x3F
+        cp = pan & 0xFF
+        if cp < 0x40:
+            t1 = ((t1 * cp) & 0xFFFFFFFF) // 0x3F
+        else:
+            a1 = ((a1 * (0x7F - cp)) & 0xFFFFFFFF) // 0x3F
+        if m.h16(MONO) == 1:
+            if a1 < t1:
+                a1 = t1
+            else:
+                t1 = a1
+        m.wr(REGS + 16 * v + 0, 2, ((a1 * a1) & 0xFFFFFFFF) // 0x3FFF)
+        m.wr(REGS + 16 * v + 2, 2, ((t1 * t1) & 0xFFFFFFFF) // 0x3FFF)
+        m.wr(DIRTY + v, 1, m.u8(DIRTY + v) | 3)
+        n += 1
+        v += 1
+    return n
+
+
+def _vm2_case(m, rng, banks):
+    """A call of 0x8006d770, 0x8006d554 or 0x8006d2bc as the sequences make
+    them, over the voices at random, some of them made the sequence's:
+    (name, the arguments)."""
+    _scramble(m, rng)
+    seq = rng.choice((0, 0, 1))
+    rec = _rec(m, seq)
+    ch = rng.randrange(16)
+    m.wr(rec + 0x12, 1, ch)
+    m.wr(rec + 0x4E + 2 * ch, 2, rng.choice((0, 0x7F, rng.randrange(0x80))))
+    m.wr(rec + 0x74, 2, rng.choice((0x7F, rng.randrange(0x80))))
+    m.wr(rec + 0x76, 2, rng.choice((0x7F, rng.randrange(0x80))))
+    vab = rng.choice(banks + banks + [rng.randrange(0x14)]) if banks else rng.randrange(0x14)
+    prog = rng.choice((0, 0, rng.randrange(8)))
+    for v in range(24):
+        if m.u8(_v(v, 0x1B)) and rng.random() < 0.5:
+            m.wr(_v(v, 0xE), 2, seq)
+            if rng.random() < 0.8:
+                m.wr(_v(v, 0x12), 2, prog)
+                m.wr(_v(v, 0x16), 2, vab)
+                m.wr(_v(v, 0x10), 2, rng.choice((prog, rng.randrange(8))))
+                m.wr(_v(v, 0x14), 2, rng.randrange(4))
+                m.wr(_v(v, 8), 2, rng.choice((0x7F, rng.randrange(0x80))))
+    k = rng.randrange(3)
+    if k == 0:
+        return "set_vol", (seq, vab, prog, rng.choice((0x7F, 0, rng.randrange(0x80))),
+                           rng.choice((0x40, rng.randrange(0x80))))
+    if k == 1:
+        return "seq_off", (seq,)
+    return "seq_vol", (seq, rng.choice((0x7F, rng.randrange(0x100))), rng.choice((0x7F, rng.randrange(0x100))),
+                       rng.choice((0, 1, 1)))
+
+
+VM2 = {"set_vol": (VM_SET_VOL, vm_set_vol), "seq_off": (VM_SEQ_OFF, vm_seq_off),
+       "seq_vol": (VM_SEQ_VOL, vm_seq_vol)}
+
+
+def vm2_check(out=sys.stdout, per=60, seed=0x5EC):
+    """The library's own 0x8006d770 (a channel's volume and pan), 0x8006d554
+    (a sequence's voices off) and 0x8006d2bc (its volume) over every
+    snapshot, the voices at random and some of them the sequence's, against
+    the model: the answer, the library's state and both records byte for
+    byte, every write to the chip."""
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    ok = n = 0
+    first = None
+    for path in memcard._snapshots():
+        ram = open(path, "rb").read()
+        banks = open_banks(ram)
+        for _ in range(per):
+            m = Mem(ram)
+            name, args = _vm2_case(m, rng, banks)
+            addr, fn = VM2[name]
+            cpu = mipsrun.CPU(bytes(m.ram))
+            io = []
+            wr0 = cpu.wr
+
+            def wr(a, k, v, wr0=wr0, io=io):
+                if (a & 0x1FFFFFFF) >= 0x800000:
+                    io.append((a, k, v & ((1 << (8 * k)) - 1)))
+                wr0(a, k, v)
+            cpu.wr = wr
+            got = cpu.call(addr, *[a & 0xFFFFFFFF for a in args])   # a fifth on the stack
+            want = fn(m, *args)
+            n += 1
+            span = STATE + [(_rec(m, k), SEQ_REC) for k in (0, 1)]
+            same = (want is None or s16(got) == s16(want & 0xFFFF)) and io == m.io and all(
+                cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k] == m.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + k]
+                for a, k in span)
+            if same:
+                ok += 1
+            elif first is None:
+                diffs = [hex(a + i) for a, k in span for i in range(k)
+                         if cpu.ram[(a & 0x1FFFFF) + i] != m.ram[(a & 0x1FFFFF) + i]]
+                first = (f"{os.path.basename(path)} {name}{args}: game {s16(got)} model {want}, "
+                         f"bytes {diffs[:8]}")
+    print(f"  0x8006d770, 0x8006d554 and 0x8006d2bc -- a channel's volume and pan, a sequence's "
+          f"voices off and its volume -- the library's own over every snapshot: {ok} of {n} runs "
+          f"alike, the library's state and both records byte for byte", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
 
 
 def _vm_case(m, rng, banks):
@@ -1754,7 +1966,8 @@ def check(out=sys.stdout):
     d = seq_check(out)
     e = play_check(out)
     f = vm_check(out)
-    return a and b and c and d and e and f
+    g = vm2_check(out)
+    return a and b and c and d and e and f and g
 
 
 if __name__ == "__main__":

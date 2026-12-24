@@ -194,8 +194,10 @@ func _select(vab: int, prog: int) -> bool:
 	return true
 
 
-# @port helper -- a byte of the selected bank's program rows, 0 outside them
+# @port helper -- a byte of the selected bank's program rows, 0 outside them or with none selected
 func _p8(at: int) -> int:
+	if bank < 0 or banks[bank] == null:
+		return 0
 	var pr: PackedByteArray = banks[bank]["prog"]
 	return pr[at] if at >= 0 and at < pr.size() else 0
 
@@ -595,6 +597,119 @@ func vm_key_on(ss: int, vab: int, prog: int, note: int, vel: int, pan: int) -> i
 			_volume(seq_pitch())
 		keyed = (keyed | (1 << s16(cur.decode_u16(0x1A)))) & 0xFFFFFFFF
 	return s32(keyed)
+
+
+# 0x8006d554: every voice in use with the sequence's mark (+0xe) let go.
+# @orig game:0x8006d554 sub_8006d554  status:verified -- whole: tools/libsnd.py vm_seq_off, through vm2_check, 1260 of 1260 runs of the library's own with 0x8006d770 and 0x8006d2bc over every snapshot; the self-test this to it
+func vm_seq_off(ss: int) -> void:
+	var v := 0
+	while v < in_use:
+		if _h16(v, 0xE) == s16(ss):
+			cur.encode_u16(0x1A, v)
+			voice_off()
+		v += 1
+
+
+# 0x8006d2bc: the sequence's two volumes (+0x74, +0x76), each held to 0x7f;
+# with mode 1 every voice in use with its mark gets 129 times the volumes as
+# given into its registers; the mark, back.
+# @orig game:0x8006d2bc sub_8006d2bc  status:verified -- whole: tools/libsnd.py vm_seq_vol, through vm2_check's 1260 of 1260; the self-test this to it
+func vm_seq_vol(ss: int, left: int, right: int, mode: int) -> int:
+	ss &= 0xFFFFFFFF
+	cur.encode_u16(0x16, ss & 0xFFFF)
+	var seq := ss & 0xFF
+	if seq < scores.size():
+		var r: PackedByteArray = scores[seq]
+		r.encode_u16(0x74, left & 0xFFFF)
+		r.encode_u16(0x76, right & 0xFFFF)
+		if r.decode_u16(0x74) >= 0x80:
+			r.encode_u16(0x74, 0x7F)
+		if r.decode_u16(0x76) >= 0x80:
+			r.encode_u16(0x76, 0x7F)
+	var l129 := ((left & 0xFFFF) * 129) & 0xFFFF
+	var r129 := ((right & 0xFFFF) * 129) & 0xFFFF
+	if s16(mode) == 1:
+		var v := 0
+		while v < in_use:
+			if _u16(v, 0xE) == (s16(ss) & 0xFFFF):
+				regs.encode_u16(16 * v + 0, l129)
+				regs.encode_u16(16 * v + 2, r129)
+				dirty[v] |= 3
+			v += 1
+	return s16(cur.decode_u16(0x16))
+
+
+# 0x8006d770, a channel's volume or pan (controllers 7 and 10): the bank and
+# program selected (its answer not looked at), the mark; then every voice in
+# use of this mark, program and vab -- the channel's volume (+0x4e) made 1 if
+# it was 0 and is not the new one -- its velocity times the new volume over
+# 127, the bank's master volume, the program's volume (by the program's
+# number) and the tone's (that number's row, the voice's +0x14), the
+# sequence's two volumes; then the tone's pan (the voice's +0x14 alone: the
+# row of program 0), the program's (the voice's program index, +0x10) and
+# the channel's `pan`, mono, and the squares over 0x3fff into the
+# registers; how many.
+# @orig game:0x8006d770 sub_8006d770  status:verified -- whole: tools/libsnd.py vm_set_vol, through vm2_check's 1260 of 1260 (433 reaching voices, 94 a channel's volume of 0 made 1); the self-test this to it
+func vm_set_vol(ss: int, vab: int, prog: int, vol: int, pan: int) -> int:
+	ss &= 0xFFFFFFFF
+	var seq := ss & 0xFF
+	if seq >= scores.size():
+		return 0
+	var rec: PackedByteArray = scores[seq]
+	_select(s16(vab), s16(prog))
+	cur.encode_u16(0x16, ss & 0xFFFF)
+	var n := 0
+	var p := s16(prog)
+	var v := 0
+	var hdr: PackedByteArray = banks[bank]["hdr"] if bank >= 0 and banks[bank] != null else PackedByteArray()
+	var mv: int = hdr[0x18] if hdr.size() > 0x18 else 0
+	var t: PackedByteArray = banks[bank]["tone"] if bank >= 0 and banks[bank] != null else PackedByteArray()
+	while v < in_use:
+		if _h16(v, 0xE) != s16(ss) or _h16(v, 0x12) != p or _h16(v, 0x16) != s16(vab):
+			v += 1
+			continue
+		var ch := rec[0x12]
+		var cv := rec.decode_s16(0x4E + 2 * ch)
+		if cv != (vol & 0xFFFF) and cv == 0:
+			rec.encode_u16(0x4E + 2 * ch, 1)
+		var a0 := tdiv(s32(_h16(v, 8) * (vol & 0xFFFF)), 0x7F)
+		var a3 := tdiv(s32(a0 * ((mv << 14) - mv)), 0x3F01)
+		var pv := _p8((p << 4) + 1)
+		var at := ((p << 4) + _h16(v, 0x14)) << 5
+		var tv := t[at + 2] if at >= 0 and at + 2 < t.size() else 0
+		var x := (((a3 * pv) & 0xFFFFFFFF) * tv) & 0xFFFFFFFF
+		x = x / 0x3F01
+		a3 = ((x * rec.decode_u16(0x74)) & 0xFFFFFFFF) / 0x7F
+		var t1 := ((x * rec.decode_u16(0x76)) & 0xFFFFFFFF) / 0x7F
+		var pat := (_h16(v, 0x14) << 5) + 3
+		var tp := t[pat] if pat >= 0 and pat < t.size() else 0
+		var a1 := 0
+		if tp < 0x40:
+			t1 = ((t1 * tp) & 0xFFFFFFFF) / 0x3F
+			a1 = a3
+		else:
+			a1 = ((a3 * (0x7F - tp)) & 0xFFFFFFFF) / 0x3F
+		var pp := _p8((_h16(v, 0x10) << 4) + 4)
+		if pp < 0x40:
+			t1 = ((t1 * pp) & 0xFFFFFFFF) / 0x3F
+		else:
+			a1 = ((a1 * (0x7F - pp)) & 0xFFFFFFFF) / 0x3F
+		var cp := pan & 0xFF
+		if cp < 0x40:
+			t1 = ((t1 * cp) & 0xFFFFFFFF) / 0x3F
+		else:
+			a1 = ((a1 * (0x7F - cp)) & 0xFFFFFFFF) / 0x3F
+		if mono == 1:
+			if a1 < t1:
+				a1 = t1
+			else:
+				t1 = a1
+		regs.encode_u16(16 * v + 0, (((a1 * a1) & 0xFFFFFFFF) / 0x3FFF) & 0xFFFF)
+		regs.encode_u16(16 * v + 2, (((t1 * t1) & 0xFFFFFFFF) / 0x3FFF) & 0xFFFF)
+		dirty[v] |= 3
+		n += 1
+		v += 1
+	return n
 
 
 # Every vertical blank: `envx` the 24 voices' envelopes as the SPU has them.

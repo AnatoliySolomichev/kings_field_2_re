@@ -43,16 +43,16 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1686 functions in 79 files: **804 reproduce
+1689 functions in 79 files: **807 reproduce
 code of the game** and 882 are the port's own
-(220 check, 49 data, 212 engine, 401 helper). 897 markers, 1738 addresses cited in
+(220 check, 49 data, 212 engine, 401 helper). 900 markers, 1743 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
 | open | 293 | 11 | 3 | 20002 | 1692 (8%) |
-| game | 859 | 443 | 376 | 97622 | 67064 (68%) |
+| game | 859 | 446 | 376 | 97622 | 67549 (69%) |
 | end | 167 | 5 | 0 | 9966 | 373 (3%) |
 
 Those percentages are of *all* the code in the image, which includes
@@ -1196,39 +1196,42 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`open_head`](godot/libsnd.gd#L140) | `game:0x80068fdc` sub_80068fdc | partial |
 | [`open_bank`](godot/libsnd.gd#L167) | — port's own, *engine*: vab_open_head's id taken as sub_80068fdc takes one for -1 (the first free), and the bank open at once: the port has no body to send | |
 | [`_select`](godot/libsnd.gd#L181) | `game:0x8006ee9c` sub_8006ee9c | verified |
-| [`_p8`](godot/libsnd.gd#L198) | — port's own, *helper*: a byte of the selected bank's program rows, 0 outside them | |
-| [`_tone_at`](godot/libsnd.gd#L204) | — port's own, *helper*: the tone's 32 bytes' offset in the bank's tone rows | |
-| [`_t8`](godot/libsnd.gd#L209) | — port's own, *helper*: a byte of the selected tone | |
-| [`_t16`](godot/libsnd.gd#L216) | — port's own, *helper*: a halfword of the selected tone | |
-| [`_alloc`](godot/libsnd.gd#L223) | `game:0x80069dbc` sub_80069dbc | verified |
-| [`_noise_off`](godot/libsnd.gd#L277) | `game:0x8006ed70` sub_8006ed70 | verified |
-| [`_setup`](godot/libsnd.gd#L283) | `game:0x8006a6d8` sub_8006a6d8 | verified |
-| [`note_pitch`](godot/libsnd.gd#L302) | `game:0x8006b0a8` sub_8006b0a8 | verified |
-| [`_pan`](godot/libsnd.gd#L323) | — port's own, *helper*: one of sub_8006a060's three pans: below 0x40 the right scaled, else the left | |
-| [`_volume`](godot/libsnd.gd#L337) | `game:0x8006a060` sub_8006a060 | verified |
-| [`key_on`](godot/libsnd.gd#L383) | `game:0x8006dce8` SsUtKeyOn | partial |
-| [`seq_tones`](godot/libsnd.gd#L448) | `game:0x8006a628` sub_8006a628 | verified |
-| [`seq_pitch`](godot/libsnd.gd#L467) | `game:0x8006afec` sub_8006afec | verified |
-| [`voice_off`](godot/libsnd.gd#L487) | `game:0x8006a54c` sub_8006a54c | verified |
-| [`noise_voice_off`](godot/libsnd.gd#L503) | `game:0x8006afa0` sub_8006afa0 | transcribed |
-| [`vm_key_off`](godot/libsnd.gd#L513) | `game:0x8006d034` _SsVmKeyOff | verified |
-| [`vm_key_on`](godot/libsnd.gd#L538) | `game:0x8006cad4` _SsVmKeyOn | verified |
-| [`voice_tick`](godot/libsnd.gd#L603) | `game:0x8006c720` sub_8006c720 | partial |
-| [`_sb`](godot/libsnd.gd#L644) | — port's own, *helper*: a byte of the sequence's data, by the game's address | |
-| [`read_delta`](godot/libsnd.gd#L653) | `game:0x800711a0` _SsReadDeltaValue | verified |
-| [`seq_init`](godot/libsnd.gd#L687) | `game:0x8006f14c` _SsInitSoundSeq | verified |
-| [`seq_open`](godot/libsnd.gd#L747) | `game:0x8006f488` SsSeqOpen | verified |
-| [`_vm`](godot/libsnd.gd#L761) | — port's own, *helper*: a voice-manager call, its arguments as halfwords | |
-| [`sep_play`](godot/libsnd.gd#L772) | `game:0x8007197c` sub_8007197c | verified |
-| [`seq_play`](godot/libsnd.gd#L788) | `game:0x80071a7c` sub_80071a7c | verified |
-| [`note_arm`](godot/libsnd.gd#L797) | `game:0x8006f8f4` sub_8006f8f4 | verified |
-| [`program_arm`](godot/libsnd.gd#L812) | `game:0x8006f9d8` sub_8006f9d8 | verified |
-| [`control_arm`](godot/libsnd.gd#L825) | `game:0x8006fa50` sub_8006fa50 | partial |
-| [`_speed`](godot/libsnd.gd#L844) | — port's own, *helper*: +0x6e and +0x70 for a tempo, as _SsInitSoundSeq and the tempo event work them out | |
-| [`meta_arm`](godot/libsnd.gd#L866) | `game:0x80070e38` sub_80070e38 | verified |
-| [`get_seq_data`](godot/libsnd.gd#L907) | `game:0x8006f65c` sub_8006f65c | partial |
-| [`snd_play`](godot/libsnd.gd#L967) | `game:0x8006f54c` sub_8006f54c | verified |
-| [`tick`](godot/libsnd.gd#L1001) | `game:0x80071ff0` snd_tick | partial |
+| [`_p8`](godot/libsnd.gd#L198) | — port's own, *helper*: a byte of the selected bank's program rows, 0 outside them or with none selected | |
+| [`_tone_at`](godot/libsnd.gd#L206) | — port's own, *helper*: the tone's 32 bytes' offset in the bank's tone rows | |
+| [`_t8`](godot/libsnd.gd#L211) | — port's own, *helper*: a byte of the selected tone | |
+| [`_t16`](godot/libsnd.gd#L218) | — port's own, *helper*: a halfword of the selected tone | |
+| [`_alloc`](godot/libsnd.gd#L225) | `game:0x80069dbc` sub_80069dbc | verified |
+| [`_noise_off`](godot/libsnd.gd#L279) | `game:0x8006ed70` sub_8006ed70 | verified |
+| [`_setup`](godot/libsnd.gd#L285) | `game:0x8006a6d8` sub_8006a6d8 | verified |
+| [`note_pitch`](godot/libsnd.gd#L304) | `game:0x8006b0a8` sub_8006b0a8 | verified |
+| [`_pan`](godot/libsnd.gd#L325) | — port's own, *helper*: one of sub_8006a060's three pans: below 0x40 the right scaled, else the left | |
+| [`_volume`](godot/libsnd.gd#L339) | `game:0x8006a060` sub_8006a060 | verified |
+| [`key_on`](godot/libsnd.gd#L385) | `game:0x8006dce8` SsUtKeyOn | partial |
+| [`seq_tones`](godot/libsnd.gd#L450) | `game:0x8006a628` sub_8006a628 | verified |
+| [`seq_pitch`](godot/libsnd.gd#L469) | `game:0x8006afec` sub_8006afec | verified |
+| [`voice_off`](godot/libsnd.gd#L489) | `game:0x8006a54c` sub_8006a54c | verified |
+| [`noise_voice_off`](godot/libsnd.gd#L505) | `game:0x8006afa0` sub_8006afa0 | transcribed |
+| [`vm_key_off`](godot/libsnd.gd#L515) | `game:0x8006d034` _SsVmKeyOff | verified |
+| [`vm_key_on`](godot/libsnd.gd#L540) | `game:0x8006cad4` _SsVmKeyOn | verified |
+| [`vm_seq_off`](godot/libsnd.gd#L604) | `game:0x8006d554` sub_8006d554 | verified |
+| [`vm_seq_vol`](godot/libsnd.gd#L617) | `game:0x8006d2bc` sub_8006d2bc | verified |
+| [`vm_set_vol`](godot/libsnd.gd#L653) | `game:0x8006d770` sub_8006d770 | verified |
+| [`voice_tick`](godot/libsnd.gd#L718) | `game:0x8006c720` sub_8006c720 | partial |
+| [`_sb`](godot/libsnd.gd#L759) | — port's own, *helper*: a byte of the sequence's data, by the game's address | |
+| [`read_delta`](godot/libsnd.gd#L768) | `game:0x800711a0` _SsReadDeltaValue | verified |
+| [`seq_init`](godot/libsnd.gd#L802) | `game:0x8006f14c` _SsInitSoundSeq | verified |
+| [`seq_open`](godot/libsnd.gd#L862) | `game:0x8006f488` SsSeqOpen | verified |
+| [`_vm`](godot/libsnd.gd#L876) | — port's own, *helper*: a voice-manager call, its arguments as halfwords | |
+| [`sep_play`](godot/libsnd.gd#L887) | `game:0x8007197c` sub_8007197c | verified |
+| [`seq_play`](godot/libsnd.gd#L903) | `game:0x80071a7c` sub_80071a7c | verified |
+| [`note_arm`](godot/libsnd.gd#L912) | `game:0x8006f8f4` sub_8006f8f4 | verified |
+| [`program_arm`](godot/libsnd.gd#L927) | `game:0x8006f9d8` sub_8006f9d8 | verified |
+| [`control_arm`](godot/libsnd.gd#L940) | `game:0x8006fa50` sub_8006fa50 | partial |
+| [`_speed`](godot/libsnd.gd#L959) | — port's own, *helper*: +0x6e and +0x70 for a tempo, as _SsInitSoundSeq and the tempo event work them out | |
+| [`meta_arm`](godot/libsnd.gd#L981) | `game:0x80070e38` sub_80070e38 | verified |
+| [`get_seq_data`](godot/libsnd.gd#L1022) | `game:0x8006f65c` sub_8006f65c | partial |
+| [`snd_play`](godot/libsnd.gd#L1082) | `game:0x8006f54c` sub_8006f54c | verified |
+| [`tick`](godot/libsnd.gd#L1116) | `game:0x80071ff0` snd_tick | partial |
 
 ### [`godot/light.gd`](godot/light.gd)
 
@@ -2074,51 +2077,51 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 | [`_fades`](godot/selftest.gd#L4826) | — port's own, *check* | |
 | [`_sounds`](godot/selftest.gd#L4877) | — port's own, *check* | |
 | [`_libsnd`](godot/selftest.gd#L4928) | — port's own, *check* | |
-| [`_seqopen`](godot/selftest.gd#L4987) | — port's own, *check* | |
-| [`_seqplay`](godot/selftest.gd#L5035) | — port's own, *check* | |
-| [`_libsnd_load`](godot/selftest.gd#L5095) | — port's own, *check*: a case's state into a KFLibSnd | |
-| [`_libsnd_state`](godot/selftest.gd#L5114) | — port's own, *check*: a KFLibSnd's state as the cases keep it | |
-| [`_libsnd_state_of`](godot/selftest.gd#L5122) | — port's own, *check*: a case's state as _libsnd_state gives it | |
-| [`_spu`](godot/selftest.gd#L5133) | — port's own, *check* | |
-| [`_carry`](godot/selftest.gd#L5168) | — port's own, *check* | |
-| [`_conversations`](godot/selftest.gd#L5223) | — port's own, *check* | |
-| [`_menus`](godot/selftest.gd#L5272) | — port's own, *check* | |
-| [`_menu_model`](godot/selftest.gd#L5726) | — port's own, *check*: KFMenuModel.draw against the snapshots' packets | |
-| [`_use_items`](godot/selftest.gd#L5774) | — port's own, *check*: a primitive list with every number an int and every pair an array, for comparing | |
-| [`_hooks`](godot/selftest.gd#L5903) | — port's own, *check* | |
-| [`_level_ins`](godot/selftest.gd#L5970) | — port's own, *check* | |
-| [`_title_menu`](godot/selftest.gd#L6052) | — port's own, *check*: opening.gd's title_layer_c and title_confirm_fade against OPEN.EXE's own | |
-| [`_ending`](godot/selftest.gd#L6133) | — port's own, *check* | |
-| [`_lake_runs`](godot/selftest.gd#L6181) | — port's own, *check* | |
-| [`_barrels`](godot/selftest.gd#L6225) | — port's own, *check* | |
-| [`_fountains`](godot/selftest.gd#L6270) | — port's own, *check* | |
-| [`_ticks`](godot/selftest.gd#L6323) | — port's own, *check* | |
-| [`_ticks_whole`](godot/selftest.gd#L6371) | — port's own, *check* | |
-| [`_scenes`](godot/selftest.gd#L6426) | — port's own, *check* | |
-| [`_traps`](godot/selftest.gd#L6480) | — port's own, *check* | |
-| [`_warps`](godot/selftest.gd#L6590) | — port's own, *check* | |
-| [`_levers`](godot/selftest.gd#L6682) | — port's own, *check* | |
-| [`_teleports`](godot/selftest.gd#L6729) | — port's own, *check* | |
-| [`_deaths`](godot/selftest.gd#L6773) | — port's own, *check* | |
-| [`_give_takes`](godot/selftest.gd#L6816) | — port's own, *check* | |
-| [`_trigger_runs`](godot/selftest.gd#L6873) | — port's own, *check* | |
-| [`_use_world`](godot/selftest.gd#L6914) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
-| [`_map_view`](godot/selftest.gd#L6945) | — port's own, *check* | |
-| [`_card_question`](godot/selftest.gd#L7070) | — port's own, *check* | |
-| [`_sage`](godot/selftest.gd#L7176) | — port's own, *check* | |
-| [`_pause_screen`](godot/selftest.gd#L7251) | — port's own, *check*: the PAUSE screen against the game's own | |
-| [`_smith`](godot/selftest.gd#L7329) | — port's own, *check* | |
-| [`_records_run`](godot/selftest.gd#L7460) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
-| [`_records`](godot/selftest.gd#L7477) | — port's own, *check* | |
-| [`_norm`](godot/selftest.gd#L7548) | — port's own, *check* | |
-| [`_inscriptions`](godot/selftest.gd#L7568) | — port's own, *check* | |
-| [`_damage`](godot/selftest.gd#L7613) | — port's own, *check* | |
-| [`_scripts`](godot/selftest.gd#L7656) | — port's own, *check* | |
-| [`_equip`](godot/selftest.gd#L7725) | — port's own, *check* | |
-| [`_objects`](godot/selftest.gd#L7758) | — port's own, *check* | |
-| [`_directions`](godot/selftest.gd#L7793) | — port's own, *check* | |
-| [`_angles`](godot/selftest.gd#L7824) | — port's own, *check* | |
-| [`_levels`](godot/selftest.gd#L7853) | — port's own, *check* | |
+| [`_seqopen`](godot/selftest.gd#L4996) | — port's own, *check* | |
+| [`_seqplay`](godot/selftest.gd#L5044) | — port's own, *check* | |
+| [`_libsnd_load`](godot/selftest.gd#L5104) | — port's own, *check*: a case's state into a KFLibSnd | |
+| [`_libsnd_state`](godot/selftest.gd#L5125) | — port's own, *check*: a KFLibSnd's state as the cases keep it | |
+| [`_libsnd_state_of`](godot/selftest.gd#L5133) | — port's own, *check*: a case's state as _libsnd_state gives it | |
+| [`_spu`](godot/selftest.gd#L5144) | — port's own, *check* | |
+| [`_carry`](godot/selftest.gd#L5179) | — port's own, *check* | |
+| [`_conversations`](godot/selftest.gd#L5234) | — port's own, *check* | |
+| [`_menus`](godot/selftest.gd#L5283) | — port's own, *check* | |
+| [`_menu_model`](godot/selftest.gd#L5737) | — port's own, *check*: KFMenuModel.draw against the snapshots' packets | |
+| [`_use_items`](godot/selftest.gd#L5785) | — port's own, *check*: a primitive list with every number an int and every pair an array, for comparing | |
+| [`_hooks`](godot/selftest.gd#L5914) | — port's own, *check* | |
+| [`_level_ins`](godot/selftest.gd#L5981) | — port's own, *check* | |
+| [`_title_menu`](godot/selftest.gd#L6063) | — port's own, *check*: opening.gd's title_layer_c and title_confirm_fade against OPEN.EXE's own | |
+| [`_ending`](godot/selftest.gd#L6144) | — port's own, *check* | |
+| [`_lake_runs`](godot/selftest.gd#L6192) | — port's own, *check* | |
+| [`_barrels`](godot/selftest.gd#L6236) | — port's own, *check* | |
+| [`_fountains`](godot/selftest.gd#L6281) | — port's own, *check* | |
+| [`_ticks`](godot/selftest.gd#L6334) | — port's own, *check* | |
+| [`_ticks_whole`](godot/selftest.gd#L6382) | — port's own, *check* | |
+| [`_scenes`](godot/selftest.gd#L6437) | — port's own, *check* | |
+| [`_traps`](godot/selftest.gd#L6491) | — port's own, *check* | |
+| [`_warps`](godot/selftest.gd#L6601) | — port's own, *check* | |
+| [`_levers`](godot/selftest.gd#L6693) | — port's own, *check* | |
+| [`_teleports`](godot/selftest.gd#L6740) | — port's own, *check* | |
+| [`_deaths`](godot/selftest.gd#L6784) | — port's own, *check* | |
+| [`_give_takes`](godot/selftest.gd#L6827) | — port's own, *check* | |
+| [`_trigger_runs`](godot/selftest.gd#L6884) | — port's own, *check* | |
+| [`_use_world`](godot/selftest.gd#L6925) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
+| [`_map_view`](godot/selftest.gd#L6956) | — port's own, *check* | |
+| [`_card_question`](godot/selftest.gd#L7081) | — port's own, *check* | |
+| [`_sage`](godot/selftest.gd#L7187) | — port's own, *check* | |
+| [`_pause_screen`](godot/selftest.gd#L7262) | — port's own, *check*: the PAUSE screen against the game's own | |
+| [`_smith`](godot/selftest.gd#L7340) | — port's own, *check* | |
+| [`_records_run`](godot/selftest.gd#L7471) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
+| [`_records`](godot/selftest.gd#L7488) | — port's own, *check* | |
+| [`_norm`](godot/selftest.gd#L7559) | — port's own, *check* | |
+| [`_inscriptions`](godot/selftest.gd#L7579) | — port's own, *check* | |
+| [`_damage`](godot/selftest.gd#L7624) | — port's own, *check* | |
+| [`_scripts`](godot/selftest.gd#L7667) | — port's own, *check* | |
+| [`_equip`](godot/selftest.gd#L7736) | — port's own, *check* | |
+| [`_objects`](godot/selftest.gd#L7769) | — port's own, *check* | |
+| [`_directions`](godot/selftest.gd#L7804) | — port's own, *check* | |
+| [`_angles`](godot/selftest.gd#L7835) | — port's own, *check* | |
+| [`_levels`](godot/selftest.gd#L7864) | — port's own, *check* | |
 
 ### [`godot/seq.gd`](godot/seq.gd)
 
@@ -3265,33 +3268,36 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80061a74` cutscene_step+0x134 | [`godot/scenes.gd:185`](godot/scenes.gd#L185) | `func entry10` | verified |
 | `game:0x80061b8c` cutscene_step+0x24c | [`godot/scenes.gd:263`](godot/scenes.gd#L263) | `func entry7` | verified |
 | `game:0x80068fdc` sub_80068fdc | [`godot/libsnd.gd:139`](godot/libsnd.gd#L139) | `func open_head` | partial |
-| `game:0x80069dbc` sub_80069dbc | [`godot/libsnd.gd:222`](godot/libsnd.gd#L222) | `func _alloc` | verified |
-| `game:0x8006a060` sub_8006a060 | [`godot/libsnd.gd:336`](godot/libsnd.gd#L336) | `func _volume` | verified |
-| `game:0x8006a54c` sub_8006a54c | [`godot/libsnd.gd:486`](godot/libsnd.gd#L486) | `func voice_off` | verified |
-| `game:0x8006a628` sub_8006a628 | [`godot/libsnd.gd:447`](godot/libsnd.gd#L447) | `func seq_tones` | verified |
-| `game:0x8006a6d8` sub_8006a6d8 | [`godot/libsnd.gd:282`](godot/libsnd.gd#L282) | `func _setup` | verified |
-| `game:0x8006afa0` sub_8006afa0 | [`godot/libsnd.gd:502`](godot/libsnd.gd#L502) | `func noise_voice_off` | transcribed |
-| `game:0x8006afec` sub_8006afec | [`godot/libsnd.gd:466`](godot/libsnd.gd#L466) | `func seq_pitch` | verified |
-| `game:0x8006b0a8` sub_8006b0a8 | [`godot/libsnd.gd:301`](godot/libsnd.gd#L301) | `func note_pitch` | verified |
+| `game:0x80069dbc` sub_80069dbc | [`godot/libsnd.gd:224`](godot/libsnd.gd#L224) | `func _alloc` | verified |
+| `game:0x8006a060` sub_8006a060 | [`godot/libsnd.gd:338`](godot/libsnd.gd#L338) | `func _volume` | verified |
+| `game:0x8006a54c` sub_8006a54c | [`godot/libsnd.gd:488`](godot/libsnd.gd#L488) | `func voice_off` | verified |
+| `game:0x8006a628` sub_8006a628 | [`godot/libsnd.gd:449`](godot/libsnd.gd#L449) | `func seq_tones` | verified |
+| `game:0x8006a6d8` sub_8006a6d8 | [`godot/libsnd.gd:284`](godot/libsnd.gd#L284) | `func _setup` | verified |
+| `game:0x8006afa0` sub_8006afa0 | [`godot/libsnd.gd:504`](godot/libsnd.gd#L504) | `func noise_voice_off` | transcribed |
+| `game:0x8006afec` sub_8006afec | [`godot/libsnd.gd:468`](godot/libsnd.gd#L468) | `func seq_pitch` | verified |
+| `game:0x8006b0a8` sub_8006b0a8 | [`godot/libsnd.gd:303`](godot/libsnd.gd#L303) | `func note_pitch` | verified |
 | `game:0x8006bf1c` sub_8006bf1c | [`godot/libsnd.gd:82`](godot/libsnd.gd#L82) | `func _init` | partial |
-| `game:0x8006c720` sub_8006c720 | [`godot/libsnd.gd:602`](godot/libsnd.gd#L602) | `func voice_tick` | partial |
-| `game:0x8006cad4` _SsVmKeyOn | [`godot/libsnd.gd:537`](godot/libsnd.gd#L537) | `func vm_key_on` | verified |
-| `game:0x8006d034` _SsVmKeyOff | [`godot/libsnd.gd:512`](godot/libsnd.gd#L512) | `func vm_key_off` | verified |
-| `game:0x8006dce8` SsUtKeyOn | [`godot/libsnd.gd:382`](godot/libsnd.gd#L382) | `func key_on` | partial |
-| `game:0x8006ed70` sub_8006ed70 | [`godot/libsnd.gd:276`](godot/libsnd.gd#L276) | `func _noise_off` | verified |
+| `game:0x8006c720` sub_8006c720 | [`godot/libsnd.gd:717`](godot/libsnd.gd#L717) | `func voice_tick` | partial |
+| `game:0x8006cad4` _SsVmKeyOn | [`godot/libsnd.gd:539`](godot/libsnd.gd#L539) | `func vm_key_on` | verified |
+| `game:0x8006d034` _SsVmKeyOff | [`godot/libsnd.gd:514`](godot/libsnd.gd#L514) | `func vm_key_off` | verified |
+| `game:0x8006d2bc` sub_8006d2bc | [`godot/libsnd.gd:616`](godot/libsnd.gd#L616) | `func vm_seq_vol` | verified |
+| `game:0x8006d554` sub_8006d554 | [`godot/libsnd.gd:603`](godot/libsnd.gd#L603) | `func vm_seq_off` | verified |
+| `game:0x8006d770` sub_8006d770 | [`godot/libsnd.gd:652`](godot/libsnd.gd#L652) | `func vm_set_vol` | verified |
+| `game:0x8006dce8` SsUtKeyOn | [`godot/libsnd.gd:384`](godot/libsnd.gd#L384) | `func key_on` | partial |
+| `game:0x8006ed70` sub_8006ed70 | [`godot/libsnd.gd:278`](godot/libsnd.gd#L278) | `func _noise_off` | verified |
 | `game:0x8006ee9c` sub_8006ee9c | [`godot/libsnd.gd:180`](godot/libsnd.gd#L180) | `func _select` | verified |
-| `game:0x8006f14c` _SsInitSoundSeq | [`godot/libsnd.gd:686`](godot/libsnd.gd#L686) | `func seq_init` | verified |
-| `game:0x8006f488` SsSeqOpen | [`godot/libsnd.gd:746`](godot/libsnd.gd#L746) | `func seq_open` | verified |
-| `game:0x8006f54c` sub_8006f54c | [`godot/libsnd.gd:966`](godot/libsnd.gd#L966) | `func snd_play` | verified |
-| `game:0x8006f65c` sub_8006f65c | [`godot/libsnd.gd:906`](godot/libsnd.gd#L906) | `func get_seq_data` | partial |
-| `game:0x8006f8f4` sub_8006f8f4 | [`godot/libsnd.gd:796`](godot/libsnd.gd#L796) | `func note_arm` | verified |
-| `game:0x8006f9d8` sub_8006f9d8 | [`godot/libsnd.gd:811`](godot/libsnd.gd#L811) | `func program_arm` | verified |
-| `game:0x8006fa50` sub_8006fa50 | [`godot/libsnd.gd:824`](godot/libsnd.gd#L824) | `func control_arm` | partial |
-| `game:0x80070e38` sub_80070e38 | [`godot/libsnd.gd:865`](godot/libsnd.gd#L865) | `func meta_arm` | verified |
-| `game:0x800711a0` _SsReadDeltaValue | [`godot/libsnd.gd:652`](godot/libsnd.gd#L652) | `func read_delta` | verified |
-| `game:0x8007197c` sub_8007197c | [`godot/libsnd.gd:771`](godot/libsnd.gd#L771) | `func sep_play` | verified |
-| `game:0x80071a7c` sub_80071a7c | [`godot/libsnd.gd:787`](godot/libsnd.gd#L787) | `func seq_play` | verified |
-| `game:0x80071ff0` snd_tick | [`godot/libsnd.gd:1000`](godot/libsnd.gd#L1000) | `func tick` | partial |
+| `game:0x8006f14c` _SsInitSoundSeq | [`godot/libsnd.gd:801`](godot/libsnd.gd#L801) | `func seq_init` | verified |
+| `game:0x8006f488` SsSeqOpen | [`godot/libsnd.gd:861`](godot/libsnd.gd#L861) | `func seq_open` | verified |
+| `game:0x8006f54c` sub_8006f54c | [`godot/libsnd.gd:1081`](godot/libsnd.gd#L1081) | `func snd_play` | verified |
+| `game:0x8006f65c` sub_8006f65c | [`godot/libsnd.gd:1021`](godot/libsnd.gd#L1021) | `func get_seq_data` | partial |
+| `game:0x8006f8f4` sub_8006f8f4 | [`godot/libsnd.gd:911`](godot/libsnd.gd#L911) | `func note_arm` | verified |
+| `game:0x8006f9d8` sub_8006f9d8 | [`godot/libsnd.gd:926`](godot/libsnd.gd#L926) | `func program_arm` | verified |
+| `game:0x8006fa50` sub_8006fa50 | [`godot/libsnd.gd:939`](godot/libsnd.gd#L939) | `func control_arm` | partial |
+| `game:0x80070e38` sub_80070e38 | [`godot/libsnd.gd:980`](godot/libsnd.gd#L980) | `func meta_arm` | verified |
+| `game:0x800711a0` _SsReadDeltaValue | [`godot/libsnd.gd:767`](godot/libsnd.gd#L767) | `func read_delta` | verified |
+| `game:0x8007197c` sub_8007197c | [`godot/libsnd.gd:886`](godot/libsnd.gd#L886) | `func sep_play` | verified |
+| `game:0x80071a7c` sub_80071a7c | [`godot/libsnd.gd:902`](godot/libsnd.gd#L902) | `func seq_play` | verified |
+| `game:0x80071ff0` snd_tick | [`godot/libsnd.gd:1115`](godot/libsnd.gd#L1115) | `func tick` | partial |
 | `game:0x800742ac` arctan_unit | [`godot/collision.gd:198`](godot/collision.gd#L198) | `func arctan_unit` | verified |
 | `game:0x80074380` ratan2 | [`godot/collision.gd:736`](godot/collision.gd#L736) | `func ratan2` | verified |
 | `game:0x80074508` game_isqrt | [`godot/collision.gd:312`](godot/collision.gd#L312) | `func isqrt` | verified |
@@ -3352,11 +3358,11 @@ load-bearing whatever its size.
 | 6 | 12 | `0x80078684` | sub_80078684 |
 | 6 | 12 | `0x80018f5c` | block_copy |
 | 5 | 163 | `0x80018cd0` | res_upload_vram |
-| 5 | 96 | `0x8006d2bc` | sub_8006d2bc |
 | 5 | 85 | `0x80015a48` | res_upload_spu |
 | 5 | 54 | `0x80027d88` | read_entry_c |
 | 5 | 37 | `0x8001a154` | read_entry_b |
 | 5 | 35 | `0x80072808` | sub_80072808 |
 | 5 | 32 | `0x80027560` | ui_sprite_begin |
 | 5 | 13 | `0x8007c078` | sub_8007c078 |
+| 5 | 12 | `0x800275e0` | sub_800275e0 |
 

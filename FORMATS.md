@@ -8199,9 +8199,23 @@ out of the key-on ones). `tools/libsnd.py vm_check`: 1260 of 1260 runs of
 the library's own over every snapshot, the voices at random, byte for byte
 -- 91 layered notes and 129 with no voice free among them; no bank on the
 disc has a noise sample. `godot/libsnd.gd vm_key_on`, `vm_key_off` are the
-same (the self-test, `libsnd:`). Left of the voice manager: a channel's
-volume and pan (`0x8006d770`), a sequence's voices off (`0x8006d554`) and
-its volume (`0x8006d2bc`).
+same (the self-test, `libsnd:`).
+
+The rest of the voice manager the arms call: a sequence's voices off
+(`0x8006d554`: every voice of its mark let go), its volume (`0x8006d2bc`:
++0x74 and +0x76 held to 0x7f, and with mode 1 129 times the volumes as
+given into its voices' registers -- SsSepPlay asks mode 0), and a channel's
+volume or pan, controllers 7 and 10 (`0x8006d770`): over every voice of the
+mark, program and vab, the velocity times the new volume over 127 through
+the bank's, the program's and the tone's volumes and the sequence's two,
+then the tone's pan, the program's and the channel's. It has three quirks,
+kept: a channel's volume of 0 that is not the new one becomes 1; the
+program's volume and the tone's row are read by the program's number,
+where the program's pan is read by the voice's program index (+0x10); and
+the tone's pan by the voice's tone index (+0x14) alone -- the row of
+program 0. `tools/libsnd.py vm2_check`: 1260 of 1260 runs of the library's
+own over every snapshot, both records byte for byte (433 changes reaching
+voices, 94 of the first quirk); `godot/libsnd.gd` the same (`libsnd:`).
 
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its
