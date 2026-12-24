@@ -3155,22 +3155,39 @@ func _clear_motion() -> void:
 # collide_target (0x80033d84): what collide_query last ran into, for the
 # player's push-out and landing -- the creature when it ran into one (its
 # place, radius and height: actors.gd solid's [x, y, z, radius, height]),
-# else the object (the export's place and top, and the radius as the routine
-# picks it by the object's byte +3: the row's +4 scaled by +0x38 on bit 0x10,
-# else the row's +0x10 on bit 4, else the row's +4 -- movement.solids' push,
-# which object_moved keeps up). The player's own case, mask 0x80 (0x320 and
-# 0x6a4), which the creatures' moves ask, is ai.gd's. [x, y, z, radius,
-# height]; [] when it ran into neither, where the game leaves what the last
-# call wrote.
-# @orig game:0x80033d84 collide_target  status:transcribed -- the creature first, else the object, over the port's lists; the player's case ai.gd's
-func collide_target(who: int, oi: int) -> Array:
+# else the object in slot k, off its record and its type row as the game
+# reads them: its place (+0x14, +0x18, +0x1c), the radius by its byte +3 --
+# the row's +4 scaled by +0x38 over 128 on bit 0x10, else the row's +0x10 on
+# bit 4 (and the row's +0xe at 0x801e64b4), else the row's +4 -- and the
+# height the row's +8, unscaled, which a scaled object draws and collides
+# taller than. The player's own case, mask 0x80 (0x320 and 0x6a4), which the
+# creatures' moves ask, is ai.gd's. [x, y, z, radius, height, the row's +0xe
+# on bit 4 or -1]; [] when it ran into neither, where the game leaves what
+# the last call wrote.
+# @orig game:0x80033d84 collide_target  status:transcribed -- the object's case held to the game's own over every level's solid objects, 2115 of 2115 (tools/routines.py, the self-test); the creature's over actors.gd solid, and the player's ai.gd's
+func collide_target(who: int, k: int) -> Array:
 	if who != -1:
 		var c: Array = creatures[who]
-		return [int(c[0]), int(c[1]), int(c[2]), int(c[3]), int(c[4])]
-	if oi != -1:
-		var o: Array = coll.objects[oi]
-		return [int(o[5]), int(o[6]), int(o[7]), int(o[10]), int(o[8])]
-	return []
+		return [int(c[0]), int(c[1]), int(c[2]), int(c[3]), int(c[4]), -1]
+	if k == -1:
+		return []
+	if KFObjTable.bytes.size() != KFObjTable.SIZE or k >= KFObjTable.COUNT:
+		# no table yet: the export's entry (movement.solids'), its top scaled
+		for o in coll.objects:
+			if int(o[0]) == k:
+				return [int(o[5]), int(o[6]), int(o[7]), int(o[10]), int(o[8]), -1]
+		return []
+	var t := KFObjTable.u16(k, 6)
+	var f := KFObjTable.u8(k, 3)
+	var r := KFObjTable.type_u16(t, 4)
+	var e := -1
+	if f & 0x10:
+		r = ((r * KFObjTable.u8(k, 0x38)) >> 7) & 0xFFFF
+	elif f & 4:
+		e = KFObjTable.type_u16(t, 0xE)
+		r = KFObjTable.type_u16(t, 0x10)
+	return [KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x18), KFObjTable.s32(k, 0x1C), r,
+		KFObjTable.type_u16(t, 8), e]
 
 
 # collide_query with the player's 0x31: tiles, objects and the creatures.
@@ -3718,7 +3735,7 @@ func _horizontal(angle: int, dist: int) -> void:
 			pushes += 1
 			if pushes == 2:
 				break
-			var tg := collide_target(who, oi)       # 0x8002ea28: the creature when there is one
+			var tg := collide_target(who, int(coll.objects[oi][0]) if oi != -1 else -1)   # 0x8002ea28
 			var ox := int(tg[0])
 			var oz := int(tg[2])
 			var r := AROUND + int(tg[3])
@@ -4125,7 +4142,8 @@ func _move(dx: int, dz: int) -> void:
 		else:
 			# 0x8002f008: onto a creature or an object -- its top, one above,
 			# if the player fits there; else where the fall stopped
-			var tg := collide_target(_creature_at(gx, fy, gz), int(q40.get("object", -1)))
+			var oi := int(q40.get("object", -1))
+			var tg := collide_target(_creature_at(gx, fy, gz), int(coll.objects[oi][0]) if oi != -1 else -1)
 			if not tg.is_empty():
 				var ty := int(tg[1]) - int(tg[4]) - 1
 				if int(_query31(gx, ty, gz)["mask"]) == 0:

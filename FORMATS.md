@@ -655,6 +655,21 @@ up a step of more than `0x400` is `-0x96` from a step under `0xc9`
 no recording lands on a creature or an object, and `tools/movement.py`
 models the tiles alone.
 
+**An object's two heights.** `collide_target` takes the object's height off
+its type row (`+8`), unscaled, where `object_collide` tests the record's own
+`+0xc` (`0x80045bb4`), which the loader scaled by `+0x38`: on 790 of the
+2115 solid objects of the 28 levels -- every one on levels 0 to 11 with a
+scale -- the two differ. So a fall onto a scaled object stops at its scaled
+top, the player does not fit at the row's top one above, and stays where
+the fall stopped; the grounded probe one below finds nothing there, and the
+fall starts again: every frame, silent (the landing's sound wants a
+velocity of `0x140`, the fall restarts at `0x28`), the player hovering a
+step above the object. `tools/routines.py target_cases` runs the game's own
+`collide_target` on every one of the 2115, the self-test holds the port's
+to it (2115 of 2115), and the place and the radius it gives are the
+export's (`movement.solids`) on every one -- the radius rule by byte `+3`
+held by the game's own.
+
 **Checked against the game.** `emu/bp15.lua` is a write watchpoint on the
 player's own coordinates rather than a breakpoint on a routine, so it cannot be
 wrong about where to look: whatever moves the player names itself. Every

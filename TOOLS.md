@@ -2037,7 +2037,12 @@ fed; an n past what a word's product holds) and `vec_madd_s16` (three
 words plus three halfwords, as the game holds them, times k) -- 300 of 300
 each, `KFCreatureAI.within`, `random_spread` and `vec_madd_s16` now at every
 place the port did them. Put back, the bound taken at `<=` fails 21, the
-product's low word not kept 34, the halfwords unsigned 230.
+product's low word not kept 34, the halfwords unsigned 230. And
+`collide_target` (`target_cases`): the game's own over every solid object of
+the 28 levels, each loaded by the game's own load_object_placement
+(`mipsrun.level_cpu`), each row the record and its type row with what the
+routine left -- 2115 of 2115 against `player.gd collide_target`; put back,
+the height scaled as the record's `+0xc` is fails 790.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

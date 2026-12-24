@@ -74,6 +74,7 @@ func _steps(doc: Dictionary) -> bool:
 		return true
 	var pl = load("res://player.gd").new()
 	pl.coll = coll
+	KFObjTable.ensure(0)                  # the level's table, as play has it, for collide_target
 	var bad := 0
 	var first := ""
 	for c in cases:
@@ -3464,6 +3465,10 @@ func _music() -> bool:
 	return ok == walks.size()
 
 
+# a player.gd for collide_target's cases, made for them and freed after
+var target_pl = null
+
+
 # The game's own small routines, called by tools/mipsrun.py over a snapshot
 # (tools/routines.py), against the port's copies one call at a time: the sine
 # and cosine, the bearings, the square roots, the range tests, facing_test,
@@ -3474,14 +3479,20 @@ func _music() -> bool:
 # the creatures' lob, lob_solve --
 # its answer, and the frames and the pitch it wrote when it threw -- and
 # matrix_from_angles, the turn every model is drawn by, against loot.gd's
-# game_basis within 0.002; actor_set_animation's frames; and screen_capture's
-# two packets of each of its 32 frames (KFCapture.frames).
+# game_basis within 0.002; actor_set_animation's frames; screen_capture's
+# two packets of each of its 32 frames (KFCapture.frames); and
+# collide_target's object case over every level's solid objects, each
+# record and its type row put into the table (player.gd collide_target).
 func _routines() -> bool:
 	if not FileAccess.file_exists("res://routinecheck.json"):
 		print("routines: no cases to check against")
 		return true
 	var doc = JSON.parse_string(FileAccess.get_file_as_string("res://routinecheck.json"))
 	var r: Dictionary = doc["routines"]
+	# collide_target's cases write their records into the object table: as it was, after
+	var keep_table := KFObjTable.bytes.duplicate()
+	var keep_types := KFObjTable.types.duplicate()
+	var keep_level := KFObjTable.level
 	var n := 0
 	var bad := 0
 	var first := ""
@@ -3553,6 +3564,24 @@ func _routines() -> bool:
 					var vs: Array = KFCreatureAI.vec_scale(c[0], [c[1], c[2], c[3]])
 					got = 1 if (int(vs[0]) & 0xFFFF) == c[4] and (int(vs[1]) & 0xFFFF) == c[5] \
 						and (int(vs[2]) & 0xFFFF) == c[6] else 0
+				"collide_target":
+					# the record and its type row into the table, then the object's case
+					if KFObjTable.bytes.size() != KFObjTable.SIZE:
+						KFObjTable.bytes.resize(KFObjTable.SIZE)
+					var k: int = c[0]
+					var tt: int = c[1]
+					for i in 0x44:
+						KFObjTable.bytes[KFObjTable.STRIDE * k + i] = c[2 + i]
+					if KFObjTable.types.size() < 24 * (tt + 1):
+						KFObjTable.types.resize(24 * (tt + 1))
+					for i in 24:
+						KFObjTable.types[24 * tt + i] = c[2 + 0x44 + i]
+					if target_pl == null:
+						target_pl = load("res://player.gd").new()
+					var tgt: Array = target_pl.collide_target(-1, k)
+					got = 1 if tgt == c.slice(2 + 0x44 + 24, 2 + 0x44 + 24 + 6) else 0
+					if got == 0 and first == "":
+						first = "collide_target slot %d: godot %s, the game %s" % [k, str(tgt), str(c.slice(2 + 0x44 + 24, 2 + 0x44 + 24 + 6))]
 				"within":
 					got = 1 if KFCreatureAI.within(c[0], c[1], c[2], c[3]) else 0
 				"random_spread":
@@ -3635,6 +3664,12 @@ func _routines() -> bool:
 		n - bad, n, ", ".join(per.keys().map(func(k): return "%s %s" % [k, per[k]]))])
 	if bad > 0:
 		print("  first difference: " + first)
+	KFObjTable.bytes = keep_table
+	KFObjTable.types = keep_types
+	KFObjTable.level = keep_level
+	if target_pl != null:
+		target_pl.free()
+		target_pl = null
 	return bad == 0
 
 

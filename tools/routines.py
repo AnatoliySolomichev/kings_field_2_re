@@ -373,7 +373,48 @@ def cases(n=300, snap=SNAP):
     del cpu.hooks[RENDER_FRAME]
     out["actor_set_animation"] = rows
     out["screen_capture"] = capture_cases(open(path, "rb").read(), rg)
+    out["collide_target"] = target_cases()
     return out
+
+
+COLLIDE_TARGET, COLLIDE_MASK, COLLIDE_ACTOR, COLLIDE_OBJECT = 0x80033D84, 0x801E6488, 0x801E648C, 0x801E6490
+TARGET_POS, TARGET_RADIUS, TARGET_HEIGHT, TARGET_EXTRA = 0x801E64A0, 0x801E64B0, 0x801E64B2, 0x801E64B4
+OBJECT_TABLE, OBJECT_TYPES = 0x80191A5C, 0x8018FB3C
+
+
+def target_cases():
+    """collide_target (0x80033d84), the game's own, for every solid object of
+    every level -- movement.solids' list, the level loaded by the game's own
+    load_object_placement (mipsrun.level_cpu) -- as player_horizontal asks it
+    after collide_query ran into the object (the mask 0x20, no creature):
+    each row the slot, its type, the record's 0x44 bytes and the type row's
+    24, then what it left -- the place, the radius at 0x801e64b0, the height
+    at 0x801e64b2 and the word at 0x801e64b4 (-1 when not written) -- and 1."""
+    import mipsrun
+    import movement
+    rows = []
+    for lv in range(28):
+        try:
+            cpu = mipsrun.level_cpu(lv)
+            lvl = movement.level(lv)
+        except Exception:
+            continue
+        for o in movement.solids(lvl):
+            k = o["slot"]
+            rec = OBJECT_TABLE + 0x44 * k
+            t = cpu.rd(rec + 6, 2)
+            cpu.wr(COLLIDE_MASK, 4, 0x20)
+            cpu.wr(COLLIDE_ACTOR, 4, 0xFFFFFFFF)
+            cpu.wr(COLLIDE_OBJECT, 4, k)
+            cpu.wr(TARGET_EXTRA, 2, 0xBEEF)
+            cpu.call(COLLIDE_TARGET)
+            e = cpu.rd(TARGET_EXTRA, 2)
+            rows.append([k, t] + [cpu.rd(rec + i, 1) for i in range(0x44)]
+                        + [cpu.rd(OBJECT_TYPES + 24 * t + i, 1) for i in range(24)]
+                        + [s32(cpu.rd(TARGET_POS + 4 * i, 4)) for i in range(3)]
+                        + [cpu.rd(TARGET_RADIUS, 2), cpu.rd(TARGET_HEIGHT, 2),
+                           -1 if e == 0xBEEF else e, 1])
+    return rows
 
 
 def capture_cases(ram, rg, n=40):
