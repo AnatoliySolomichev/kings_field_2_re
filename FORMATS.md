@@ -4876,7 +4876,13 @@ in 31 frames. Both of `render_walk`'s object draws, `draw_model_lit` and
 `draw_model_plain`, take `+2` as their draw flags (`0x800414a4`); the port
 lit the fade's class all along (`walk.gd light`) and since 2026-12-24
 draws such an object on its materials' added twins too (`walk.gd semi`,
-`worldcheck.gd _semi_object`).
+`worldcheck.gd _semi_object`). The levels' code takes some away in loops of
+its own, sixteen render_frames inline -- a scene's objects
+(`KFScenes.fade_out`), level 9's bridge, level 15's dissolve -- and the
+port ran them at once; each frame's records are kept now
+(`KFLevelIn.frame`, the calls left as they are) and `loot.gd` plays them
+over at the game's 15 a second with the world held, the records as the
+code left them put back after the last.
 
 **Opcode `0x10`** (`0x8004b1d4`), which nothing places, is what the seal
 hands it: `+0x26` + `0x80` a frame and the height `+0x40` plus

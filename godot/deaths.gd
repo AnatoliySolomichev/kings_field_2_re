@@ -59,6 +59,7 @@ static func _dissolve(m: Dictionary, a: int, b: int) -> void:
 				KFLevelIn.wr(m, KFLevelIn.O(k, 0x10), 0xFFF, 2)
 		for c in ["res_wait", "res_upload_spu", "res_upload_vram", "camera_pose", "render_frame"]:
 			m["calls"].append([c])
+		KFLevelIn.frame(m, [a, b])
 	for k in [a, b]:
 		KFLevelIn.wr(m, KFLevelIn.O(k, 6), 0xFF, 2)
 

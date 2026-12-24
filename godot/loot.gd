@@ -141,6 +141,9 @@ var fountains := []                # the slots of classes 0x12 and 0x16 (godot/f
 var fountain := {}                 # a fountain's light ramps while they run
 var light := []                    # the levels' code's light ramps still to play, a frame each (_light)
 var light_holds := false           # whether the ramps hold the world (KFGame.modal) themselves
+var obj_frames := []                # the levels' code's inline frames still to play: {slot: its record}
+var obj_final := {}                 # slot -> its record as the code left it, put back after them
+var frames_hold := false            # whether those frames hold the world themselves
 var press := 0                     # a press latched for its next frame
 var reading = null                 # the document up, load_entry's frames
 var resume := 0                    # where object_interact goes on after it
@@ -370,7 +373,7 @@ func _level_in() -> void:
 # @port engine -- the port's fields as the game's bytes, the object table as it is
 func _bytes() -> Dictionary:
 	var ch: Dictionary = player.character
-	var m := {"mem": {}, "calls": []}
+	var m := {"mem": {}, "calls": [], "frames": []}
 	for k in KFTalk.FLAG_COUNT:
 		KFLevelIn.wr(m, KFLevelIn.F(k), int(KFTalk.flags[k]))
 	var inv: KFItems = player.inventory
@@ -723,6 +726,7 @@ func _triggers() -> void:
 		var w := _bytes()
 		KFTriggers.arm(lv, w["m"], k)
 		_bytes_back(w)
+		_play_frames(w["m"])
 		_act(w["m"]["calls"])
 		if not (w["m"]["calls"] as Array).is_empty():
 			KFInfo.note("trigger: slot %d, %s" % [k, str(w["m"]["calls"])])
@@ -834,8 +838,8 @@ func scene_main() -> void:
 # banner, a shrine's skill and the spells it unlocks, the stats, the warp
 # after scene 6 (record 0xc), and the movie str_play plays -- the record's
 # +0, \STR\Snn.S -- then `runs`, the fade back the player's state 8 does
-# after it, and seq_lookup's lines heard (KFSeq). Not acted: the frames of
-# an object taken away (it goes at once).
+# after it, and seq_lookup's lines heard (KFSeq); the frames of an object
+# taken away played over (_play_frames).
 # @port engine -- cutscene_step over the port's bytes, then its calls acted
 func _scene_run(pre: Callable, run_step: bool, runs: Array, clear: bool) -> void:
 	var lv: int = player._level()
@@ -855,6 +859,7 @@ func _scene_run(pre: Callable, run_step: bool, runs: Array, clear: bool) -> void
 				m["calls"].append(["entry", n, k]))
 	_scene_out(m)
 	_bytes_back(w)
+	_play_frames(m)
 	var calls: Array = m["calls"]
 	_act(calls)
 	var cr := get_node_or_null("../Crossing")
@@ -992,10 +997,11 @@ func _tick() -> void:
 # creatures' categories and floors, the objects' locks, states, +0x3f, +0
 # and type (level 15's two freed), equip_weapon acted. The word at
 # $gp+0x1e4 -- level 25's 3 -- ends the game: crossing.gd runs its frames and
-# its fade, and the shell END.EXE. Not acted: level 15's sixteen frames of
-# the dissolve (the two objects go at once), the lighting and the status
-# calls, the sound, the swing clock, and the bytes the port does not keep
-# (+2, +5, +0x10, +0x3c and +0x3e of an object).
+# its fade, and the shell END.EXE; level 15's sixteen frames of the
+# dissolve played over (_play_frames). Not acted: the lighting and the
+# status calls, the sound, the swing clock, and the bytes the port does not
+# keep (+2, +5 and +0x10 of an object but over the dissolve's frames, +0x3c
+# and +0x3e).
 # @port engine -- the level's entry 19 over the port's bytes, before actors.gd _kill
 func death(k: int) -> void:
 	var lv: int = player._level()
@@ -1005,12 +1011,39 @@ func death(k: int) -> void:
 	var w := _bytes()
 	KFDeaths.entry19(lv, w["m"], k)
 	var n := _bytes_back(w)
+	_play_frames(w["m"])
 	var calls: Array = w["m"]["calls"]
 	_act(calls)
 	if n or not calls.is_empty():
 		KFInfo.note("death: level %d's entry 19, slot %d, %d bytes, %d calls" % [lv, k, n,
 			calls.size()])
 	_ended(w["m"])
+
+
+# The frames the levels' code ran inline, kept by KFLevelIn.frame, queued
+# for _process to play over: each a frame of the game's, the world held, the
+# records as the code left them put back after the last.
+# @port engine -- render_frame's frames inside the levels' own loops, played at the game's rate
+func _play_frames(m: Dictionary) -> void:
+	var frames: Array = m.get("frames", [])
+	if frames.is_empty():
+		return
+	for k in frames[0]:
+		var b := PackedByteArray()
+		b.resize(KFLevelIn.OSTRIDE)
+		for i in KFLevelIn.OSTRIDE:
+			b[i] = KFObjTable.rd(KFLevelIn.O(int(k), i), 1)
+		obj_final[int(k)] = b
+	obj_frames.append_array(frames)
+	if not KFGame.modal:
+		KFGame.modal = true
+		frames_hold = true
+
+
+# @port helper -- an object's 0x44 bytes into the table at once
+func _put_record(k: int, b: PackedByteArray) -> void:
+	for i in b.size():
+		KFObjTable.wr(KFLevelIn.O(k, i), 1, b[i])
 
 
 # The levels' code that ends the game -- level 25's entry 19, the short
@@ -1238,6 +1271,25 @@ func _process(dt: float) -> void:
 		for k in levers:
 			_draw_lever(k)
 		_draw()
+		return
+	# an object the levels' code takes away over frames of its own (a
+	# scene's, level 9's bridge, level 15's dissolve): each frame's record as
+	# it stood, at the game's 15 a second with the world held, then the record
+	# as the code left it
+	if not obj_frames.is_empty():
+		acc = minf(acc + dt, 0.25)
+		while acc >= 1.0 / TICK_HZ and not obj_frames.is_empty():
+			acc -= 1.0 / TICK_HZ
+			var fr: Dictionary = obj_frames.pop_front()
+			for k in fr:
+				_put_record(int(k), fr[k])
+		if obj_frames.is_empty():
+			for k in obj_final:
+				_put_record(int(k), obj_final[k])
+			obj_final = {}
+			if frames_hold:
+				frames_hold = false
+				KFGame.modal = false
 		return
 	# a light the levels' code asked for plays before anything goes on, as
 	# sub_8005d948's frames do inside the call that asks for it

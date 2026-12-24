@@ -243,6 +243,7 @@ static func _level9(m: Dictionary, sel: int) -> void:
 				if KFLevelIn.rd(m, KFLevelIn.O(58, 0x10), 2) >= 0xFFF:
 					KFLevelIn.wr(m, KFLevelIn.O(58, 0x10), 0xFFF, 2)
 				calls.append(["frame"])
+				KFLevelIn.frame(m, [58])
 			KFLevelIn.wr(m, KFLevelIn.O(58, 6), 0xFF, 2)
 			KFLevelIn.wr(m, KFLevelIn.O(58, 4), 0xFF)
 			KFLevelIn.wr(m, KFLevelIn.O(58), 0)

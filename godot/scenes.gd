@@ -234,6 +234,7 @@ static func fade_out(m: Dictionary, k: int) -> void:
 			KFLevelIn.wr(m, KFLevelIn.O(k, 0x10), 0xFFF, 2)
 		for c in FRAME:
 			m["calls"].append([c])
+		KFLevelIn.frame(m, [k])
 	KFLevelIn.wr(m, KFLevelIn.O(k, 6), 0xFF, 2)
 
 

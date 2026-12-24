@@ -74,6 +74,24 @@ static func wr(m: Dictionary, a: int, v: int, n := 1) -> void:
 			mem[a + i] = (v >> (8 * i)) & 0xFF
 
 
+# A frame of the game the levels' code runs inline (render_frame in its own
+# loop), the records of objects `ks` as they stand in it, kept in
+# m["frames"] when the caller asks for them -- loot.gd plays them over at the
+# game's 15 a second, the world held. The calls are left as they are.
+# @port helper -- a frame's records kept for the port to play over
+static func frame(m: Dictionary, ks: Array) -> void:
+	if not m.has("frames"):
+		return
+	var fr := {}
+	for k in ks:
+		var b := PackedByteArray()
+		b.resize(OSTRIDE)
+		for i in OSTRIDE:
+			b[i] = rd(m, O(int(k), i))
+		fr[int(k)] = b
+	(m["frames"] as Array).append(fr)
+
+
 # @port helper -- a story flag
 static func f(m: Dictionary, k: int) -> int:
 	return rd(m, F(k))
