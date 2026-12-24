@@ -13,6 +13,12 @@
    "status": "done",
    "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
   },
+  "0x800147a4": {
+   "name": "entry_point+0x2ac",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: entry_point's heap laid out (its base, end and size), which nothing in the port allocates from"
+  },
   "0x800147e4": {
    "name": "entry_point+0x2ec",
    "kind": "console",
@@ -296,6 +302,12 @@
    "status": "done",
    "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
   },
+  "0x80027e60": {
+   "name": "sub_80027e60",
+   "kind": "disc",
+   "status": "done",
+   "port": "the menu model's read is at once (KFMenuModel.read_done): gp+0x1c is never 1 to wait out with VSync(2)"
+  },
   "0x80027f2c": {
    "name": "card_events_open",
    "kind": "card",
@@ -522,23 +534,36 @@
    "status": "done",
    "port": "part of sub_80035394's set-up of the display"
   },
+  "0x80043858": {
+   "name": "effect_timers_step",
+   "kind": "drawing",
+   "status": "done",
+   "port": "anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; the slots' ageing, which only the twelve-slot limit shows (sub_800439b0's missing)"
+  },
   "0x80043894": {
    "name": "free_object_resource",
-   "kind": "console",
+   "kind": "drawing",
    "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+   "port": "anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; a slot freed, its owner's pointer and buffer let go"
   },
   "0x800438e0": {
    "name": "sub_800438e0",
-   "kind": "console",
+   "kind": "drawing",
    "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+   "port": "anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; every slot freed -- a screen put up, a bare frame, the heap full in model_animate"
   },
   "0x80043940": {
    "name": "resource_sweep",
-   "kind": "console",
+   "kind": "drawing",
    "status": "done",
-   "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
+   "port": "anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; resource_sweep frees the slots no model asked for this frame (sub_800439b0's missing)"
+  },
+  "0x800439b0": {
+   "name": "sub_800439b0",
+   "kind": "drawing",
+   "status": "partial",
+   "port": "anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep",
+   "missing": "model_animate's cache of posed vertices is twelve slots of 0x14 at 0x801aab64: effect_timers_step (render_frame, before the draws) marks every slot in use 1, a model drawn marks its owner's slot 2 or takes a free one (+0 0), and resource_sweep frees what is still 1 after the frame -- so a model drawn this frame or the last holds a slot through the frame, and past twelve the next asks in vain: model_animate answers 0, and then draw_held_item draws no weapon that frame, while draw_model_plain and draw_model_lit (0x8003ee60, 0x8003fea0) draw the creature or the object unposed, the model's own vertices (the weapon in hand asks first, render_walk after). More than twelve animated models in view, or a quick turn bringing new ones in while the last frame's still hold theirs, leave some frozen in their rest pose for a frame or more. The port poses every one"
   },
   "0x80043b38": {
    "name": "sub_80043b38",

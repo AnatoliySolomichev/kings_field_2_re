@@ -1517,6 +1517,15 @@ each one is also in its function's marker, as `partial` and what differs:
   address; the two routines' four loads are all that reach them, and every
   snapshot holds 0 (`tools/ai.py --anim-flag`, FORMATS.md). The port leaves
   it out, and both routines are held inside `actor_tick`'s `arm_check`.
+* **Twelve posed models a frame -- read, 2026-12-24, not in the port.**
+  `model_animate` keeps posed vertices in twelve slots (FORMATS.md, "The
+  cache is twelve slots"), aged before the draws and swept after, so past
+  twelve animated models in a frame -- or new ones while the last frame's
+  hold theirs -- the rest are drawn unposed and the weapon in hand not at
+  all. The port poses every one. Copying it wants the draw order
+  (`draw_held_item`, then `render_walk`'s creatures, objects and effects)
+  and which models are animated; a look in the emulator first (PLAYTEST.md
+  B.20).
 * **The creature machine: what is left of `actor_tick`.** Every arm a record
   on the disc reaches is in and held to the game's own (`tools/ai.py
   --arms`, FORMATS.md "The rest of the arms"), the fliers' among them, and

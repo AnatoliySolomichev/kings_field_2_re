@@ -611,7 +611,7 @@
  "0x80043894": {
   "name": "free_object_resource",
   "kind": "code",
-  "evidence": "reads +0x10 of a record and hands it to 0x80014a18; level_load calls it while tearing the level down"
+  "evidence": "(slot) a slot of model_animate's cache of posed vertices freed: +0 0, the owner's pointer (the word +0x10 names: an actor's +0x5c, draw_held_item's 0x801b259c) 0, and the buffer at +0xc to heap_free (0x80014a18). level_load calls it on every creature's slot while tearing the level down, resource_sweep on the unasked, sub_800438e0 on all"
  },
  "0x80019518": {
   "name": "free_resource",
@@ -1696,7 +1696,7 @@
  "0x80043858": {
   "name": "effect_timers_step",
   "kind": "code",
-  "evidence": "counts down the twelve bytes at 0x801aab64, stepping 0x14 apart, and clamps each at 1. Nothing else writes them"
+  "evidence": "render_frame's, before the draws: every slot of model_animate's cache of posed vertices (twelve of 0x14 at 0x801aab64) whose +0 is not 0 set to 1 -- a halfword, not a timer: the cache's age. A model drawn marks its owner's slot 2 (0x800434f4) and resource_sweep frees what is still 1 after the frame. The name is the first reading's; it counts nothing down (data/engine.json)"
  },
  "0x8003df50": {
   "name": "draw_held_item",
@@ -1736,7 +1736,7 @@
  "0x80043940": {
   "name": "resource_sweep",
   "kind": "code",
-  "evidence": "the last call in render_frame: walks whatever free_object_resource is given and releases it"
+  "evidence": "the last call in render_frame: free_object_resource on every slot of model_animate's cache (twelve of 0x14 at 0x801aab64) still at 1 -- in use last frame, not asked for this one (effect_timers_step aged it, a draw would have marked it 2)"
  },
  "0x801b25a4": {
   "name": "swing_clock",

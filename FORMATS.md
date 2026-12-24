@@ -11863,6 +11863,25 @@ level 0; the models put no two vertices in one place but for a pair in model
 holds it to the Python on 288 frames. The normals stay: the game's poses move
 only positions.
 
+**The cache is twelve slots, and a frame can run out of them.** The handle
+at +0x5c points into twelve slots of 0x14 at `0x801aab64` (+0 the age, +2
+the model, +4 the segment, +0xc the buffer from the heap, +0x10 the owner's
+handle). `render_frame` ages them before it draws anything
+(`effect_timers_step`, `0x80043858`, misnamed: every slot in use to 1), a
+model drawn marks its owner's slot 2 (`0x800434f4`) or takes the first free
+one (`sub_800439b0`: +0 0, marked 0xff at +4), a new model in a slot frees it
+first, the heap full has `sub_800438e0` free all twelve and ask again, and
+`resource_sweep` -- `render_frame`'s last call -- frees what is still 1. So
+a model drawn last frame keeps its slot through this one, and past twelve
+the next asks in vain: `model_animate` answers 0, `draw_held_item` (which
+asks first, before `render_walk`) draws no weapon, and `draw_model_plain`
+and `draw_model_lit` (`0x8003ee60`, `0x8003fea0`) draw the creature or the
+object unposed, off the model's own vertices. More than twelve animated
+models in view, or a quick turn bringing new ones in while the last frame's
+still hold theirs, leave some frozen in their rest pose for a frame or
+more. The port poses every one (`anim.gd`, no cache); `data/engine.json`
+keeps it as `sub_800439b0`'s missing.
+
 ### The weapon in the hand
 
 `draw_held_item` (`0x8003df50`) returns while the swing clock (`0x801b25a4`)

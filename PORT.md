@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
 | open | 2736 | 1895 | **94.8%** | 841 | 100.0% | 65.7% | 17266 |
-| game | 77815 | 66592 | **91.2%** | 11223 | 74.8% | 78.1% | 19807 |
+| game | 77815 | 66521 | **91.3%** | 11294 | 74.8% | 78.1% | 19807 |
 | end | 680 | 400 | **95.1%** | 280 | 100.0% | 56.0% | 9286 |
-| **all** | 81346 | 68939 | **91.4%** | 12407 | 77.2% | 77.4% | 46359 |
+| **all** | 81346 | 68868 | **91.5%** | 12478 | 77.2% | 77.4% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-24 76.7% (logic 89.5%), 2026-12-24 76.8% (logic 89.6%), 2026-12-24 76.9% (logic 89.7%), 2026-12-24 77.0% (logic 89.8%), 2026-12-24 77.0% (logic 89.9%), 2026-12-24 77.2% (logic 90.1%), 2026-12-24 77.2% (logic 91.1%), 2026-12-24 77.2% (logic 91.1%), 2026-12-24 77.3% (logic 91.2%), 2026-12-24 77.3% (logic 91.2%), 2026-12-24 77.3% (logic 91.3%), 2026-12-24 77.4% (logic 91.4%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-24 76.8% (logic 89.6%), 2026-12-24 76.9% (logic 89.7%), 2026-12-24 77.0% (logic 89.8%), 2026-12-24 77.0% (logic 89.9%), 2026-12-24 77.2% (logic 90.1%), 2026-12-24 77.2% (logic 91.1%), 2026-12-24 77.2% (logic 91.1%), 2026-12-24 77.3% (logic 91.2%), 2026-12-24 77.3% (logic 91.2%), 2026-12-24 77.3% (logic 91.3%), 2026-12-24 77.4% (logic 91.4%), 2026-12-24 77.4% (logic 91.5%).
 
 ## The engine, routine by routine
 
@@ -138,6 +138,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | `open:0x80014e30` sub_80014e30 | 9 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's out-callback hooked (0x8001f27c(1)); END.EXE's sub_80012bfc |  |
 | `game:0x800144f8` entry_point | 39 | console | done | Godot starts the port (boot.gd) |  |
 | `game:0x80014508` entry_point+0x10 | 61 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x800147a4` entry_point+0x2ac | 16 | console | done | Godot's memory: entry_point's heap laid out (its base, end and size), which nothing in the port allocates from |  |
 | `game:0x800147e4` entry_point+0x2ec | 141 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
 | `game:0x80014a18` heap_free | 5 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
 | `game:0x80015064` sub_80015064 | 14 | console | done | game_main's way out: KFGame.shutdown, at the menu's quit and KFGame.leave -- the sound's end (sub_80015354, KFAudio.sound_end), then the CD, the pad and the GPU, which are Godot's |  |
@@ -185,6 +186,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80027bb4` sub_80027bb4 | 54 | disc | done | nothing to do: it puts the CD's callback for the lists' reads in (0x80027ea8), and the port's read of a thing's model is at once -- KFMenuModel.read_done stands for the callback |  |
 | `game:0x80027c8c` sub_80027c8c | 63 | disc | done | KFMenuModel.close, the model let go and nothing picked (its stretch from +0x8), as every list of the port's goes; the read it waits for and the callbacks it puts back are Godot's, at once |  |
 | `game:0x80027d88` read_entry_c | 54 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80027e60` sub_80027e60 | 18 | disc | done | the menu model's read is at once (KFMenuModel.read_done): gp+0x1c is never 1 to wait out with VSync(2) |  |
 | `game:0x80027f2c` card_events_open | 46 | card | done | the card is the port's own file (card.gd, KFCard), read and written at once: no BIOS events -- card_events_open's four (OpenEvent SwCARD 4, 0x100, 0x2000, 0x8000) are not made |  |
 | `game:0x80028034` sub_80028034 | 23 | card | done | card.gd's card is a file (PORT_CARD, else the emulator's): nothing to start, and the 0x6000 bytes are the file's own |  |
 | `game:0x80028090` sub_80028090 | 17 | card | done | card.gd's card is a file: nothing to stop or free |  |
@@ -221,9 +223,11 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80042ba8` sub_80042ba8 | 47 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
 | `game:0x80042c64` model_install | 18 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
 | `game:0x80043828` sub_80043828 | 12 | drawing | done | part of sub_80035394's set-up of the display |  |
-| `game:0x80043894` free_object_resource | 19 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
-| `game:0x800438e0` sub_800438e0 | 24 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
-| `game:0x80043940` resource_sweep | 28 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `game:0x80043858` effect_timers_step | 15 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; the slots' ageing, which only the twelve-slot limit shows (sub_800439b0's missing) |  |
+| `game:0x80043894` free_object_resource | 19 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; a slot freed, its owner's pointer and buffer let go |  |
+| `game:0x800438e0` sub_800438e0 | 24 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; every slot freed -- a screen put up, a bare frame, the heap full in model_animate |  |
+| `game:0x80043940` resource_sweep | 28 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; resource_sweep frees the slots no model asked for this frame (sub_800439b0's missing) |  |
+| `game:0x800439b0` sub_800439b0 | 22 | drawing | partial | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep | model_animate's cache of posed vertices is twelve slots of 0x14 at 0x801aab64: effect_timers_step (render_frame, before the draws) marks every slot in use 1, a model drawn marks its owner's slot 2 or takes a free one (+0 0), and resource_sweep frees what is still 1 after the frame -- so a model drawn this frame or the last holds a slot through the frame, and past twelve the next asks in vain: model_animate answers 0, and then draw_held_item draws no weapon that frame, while draw_model_plain and draw_model_lit (0x8003ee60, 0x8003fea0) draw the creature or the object unposed, the model's own vertices (the weapon in hand asks first, render_walk after). More than twelve animated models in view, or a quick turn bringing new ones in while the last frame's still hold theirs, leave some frozen in their rest pose for a frame or more. The port poses every one |
 | `game:0x80043b38` sub_80043b38 | 32 | drawing | done | Godot's textures: the pages tools/rtim.py takes off the disc |  |
 | `game:0x80061364` sub_80061364 | 92 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's |  |
 | `game:0x800614d4` sub_800614d4 | 31 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): str_play's stream set up -- the ring (0x80065e6c) and the decoder's callback (0x80073434), in a critical section |  |
