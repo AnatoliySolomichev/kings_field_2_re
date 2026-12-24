@@ -1070,32 +1070,50 @@ func _activate(k: int, px: int, pz: int) -> void:
 	if cat == 3 or cat == 4:
 		var lead = _leader(a)
 		if lead != null and lead["st"] == ACTIVE:
-			_spawn(k)
+			_spawn(k, false)            # a part: no entrance (0x8004c2d0, then .L8), actor_pick at once
+			_woken(k, d)
 		return
 	if cat == 2:
 		if a["chance"] != FREE and a["chance"] < (_rand() >> 4):
 			return
-		_try(k)
+		_try(k, d)
 		return
 	if d < (a["act"] << 11) and not spawn_anywhere:
 		_block(k, "too near")
 		return
 	if cat == 1:
-		_try(k)
+		_try(k, d)
 		return
 	if cat != 0 or a["chance"] == 0 or a["chance"] < (_rand() >> 7):
 		_block(k, "lost the roll" if cat == 0 else "not woken by distance")
 		return
-	_try(k)
+	_try(k, d)
 
 
-# 0x8004c380: spawn, unless 0x8004d644 finds the spot taken
+# 0x8004c380: spawn, unless 0x8004d644 finds the spot taken; then the
+# entrance (0x15, 6, 0x1a), or with none actor_pick at once
 # @orig game:0x8004c380 actor_activate+0x190  status:transcribed -- a label inside actor_activate
-func _try(k: int) -> void:
+func _try(k: int, d: int) -> void:
 	if _taken(k) != -1:
 		_block(k, "spot taken")
 		return
-	_spawn(k)
+	if not _spawn(k):
+		_woken(k, d)
+
+
+# actor_activate's actor_pick(d) for a creature just woken with no entrance
+# (0x8004c408) -- d the distance its waking measured (in_range, no height):
+# it chooses its first behaviour in the frame it wakes, before
+# actor_tick_driver's own choosing and its tick. Until 2026-12-24 the port
+# left it idle until its slot's choosing frame, up to three frames on, and a
+# part took the entrance a part does not take.
+# @orig game:0x8004c408 actor_activate+0x218  status:transcribed -- actor_pick with the waking's distance
+func _woken(k: int, d: int) -> void:
+	var a = actors[k]
+	if a == null or not kinds.has(int(a["kind"])) or player == null:
+		return
+	ai.pick(a, kinds[int(a["kind"])], Vector3i(int(player.get("gx")), int(player.get("gy")),
+		int(player.get("gz"))), d)
 
 
 # 0x8004c418: category 2 just waits; any other is held
@@ -1106,9 +1124,10 @@ func _block(k: int, why: String) -> void:
 
 
 # 0x8004b868 and 0x8004b698. The floor it stands on (+3) is its home's
-# (+6), none for category 3.
+# (+6), none for category 3. With `entry` the entrance actor_activate gives
+# all but a part; true when one was switched in.
 # @orig game:0x8004b868 actor_spawn  status:transcribed
-func _spawn(k: int) -> void:
+func _spawn(k: int, entry := true) -> bool:
 	var a: Dictionary = actors[k]
 	a["ry"] = a["yaw"]
 	a["floor"] = 0 if int(a["cat"]) == 3 else int(a["layer"])
@@ -1117,10 +1136,12 @@ func _spawn(k: int) -> void:
 	if (a["flags"] & 1) == 0:
 		a["ry"] = _rand() >> 3
 	# actor_wake's AI bytes, and actor_activate's entrance (ai.gd)
+	var entered := false
 	if kinds.has(int(a["kind"])):
-		KFCreatureAI.wake(a, kinds[int(a["kind"])])
+		entered = KFCreatureAI.wake(a, kinds[int(a["kind"])], entry)
 		a["hp"] = int(kinds[int(a["kind"])]["hp"])   # actor_copy_kind, +0x1a
 	_place(k)
+	return entered
 
 
 # actor_spot_taken as collide_query's bit 0x10 asks it for an effect:

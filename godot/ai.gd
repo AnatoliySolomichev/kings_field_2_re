@@ -2115,8 +2115,11 @@ static func volley(raw: Array, a: Dictionary) -> Array:
 # 0x3e for a model under 0x32, else 0x37, half of the way (+0x16 0x800),
 # +0x13 0 or, for flag 0x80, with 7 (0x8004b6f0).
 # @orig game:0x8004b698 actor_wake  status:transcribed -- the AI bytes cleared and the light's three bytes; its random yaw is actors.gd _spawn's rand; the cells it marks (grid_mark +1) are worked out where they are asked, actors.gd marks_cell over where each awake creature stands, since the port keeps no unmarking as a creature moves -- not written into KFGrid
+# With `entry` actor_activate's entrance after it, which a part (category 3
+# or 4) does not take; true when an entrance was switched in -- with none,
+# actor_activate picks at once (actors.gd _woken).
 # @orig game:0x8004c3f8 actor_activate+0x208  status:transcribed -- the entrance behaviour switched in
-static func wake(a: Dictionary, kind: Dictionary) -> void:
+static func wake(a: Dictionary, kind: Dictionary, entry := true) -> bool:
 	for k in ["vx", "vz", "vy", "vst", "turn", "op", "prev", "anim", "clock",
 			"step", "aim", "sub", "n72", "flee", "cut"]:
 		a[k] = 0
@@ -2127,6 +2130,7 @@ static func wake(a: Dictionary, kind: Dictionary) -> void:
 	a["phase"] = 0xFF
 	a["radius"] = kind["radius"]
 	a["height"] = kind["height"]
-	var rec = entrance(kind)
+	var rec = entrance(kind) if entry else null
 	if rec != null:
 		switch_to(a, rec)
+	return rec != null

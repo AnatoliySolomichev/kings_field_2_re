@@ -1536,6 +1536,17 @@ each one is also in its function's marker, as `partial` and what differs:
   address; the two routines' four loads are all that reach them, and every
   snapshot holds 0 (`tools/ai.py --anim-flag`, FORMATS.md). The port leaves
   it out, and both routines are held inside `actor_tick`'s `arm_check`.
+* **A creature's waking -- two differences fixed, 2026-12-24, by reading.**
+  `actor_activate` hands a creature it wakes with no entrance behaviour
+  straight to `actor_pick` with the distance its waking measured
+  (`0x8004c408`), so it chooses in the frame it wakes; and a part
+  (category 3 or 4) takes no entrance at all, `actor_spawn` then
+  `actor_pick` (`0x8004c2d0`). The port left a woken creature idle until
+  its slot's choosing frame, up to three frames on, and gave parts the
+  entrance (`actors.gd _woken`, `ai.gd wake`'s `entry`). Not yet held to
+  the game's own: an against.py Spec of `actor_activate` wants the kinds
+  with their behaviours built from a case's bytes, which the port takes
+  from aiNN.json.
 * **Twelve posed models a frame -- read, 2026-12-24, not in the port.**
   `model_animate` keeps posed vertices in twelve slots (FORMATS.md, "The
   cache is twelve slots"), aged before the draws and swept after, so past
