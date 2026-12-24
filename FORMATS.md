@@ -8041,9 +8041,17 @@ level shows what the level before left there, and that is by design: level
 4's VRAM holds exactly `RTIM.T` 40's pixels at both places and level 5's
 41's, the two levels that cross into 12. What VRAM holds is the pair (the
 level the player came from, the set loaded since): `RTIM.T`[e] over `RTIM.T`
-12 over that level's VRAM, 19 of level 12's 336 textures coming out
-otherwise under one pair or another, in six sets of pictures
-(`tools/level3d.py retextures`, `retex12.json`). kf3-enhanced reads bytes 3 and 4 the same
+12 over that level's VRAM (`tools/level3d.py retextures`, `retex12.json`).
+
+Level 12 is not alone. Over the texels each level's faces sample (their
+UVs, `level3d.py sampled`), four levels draw from VRAM their own `RTIM.T`
+leaves alone, and each takes what its neighbour left: level 4 (from 0 and
+from 12, whose VRAM holds different colours under CLUT 0x7840; CLUT 0x7880
+the same from both), 11 (CLUT 0x7800, from 10), 12, and 26 (CLUT 0x7900,
+page 6, from 5). Two more sample what no level loads -- level 4's CLUT
+0x7800 and an object's page of level 9 (CLUT 0x7d06) -- built over two
+different fills of VRAM they come out otherwise even two levels back, and
+the port draws them empty. kf3-enhanced reads bytes 3 and 4 the same
 (`world.md`); its "map, placement and code" for bytes 0..2 holds for byte 0
 alone.
 
@@ -8053,10 +8061,10 @@ entries, 2n + 2 and 2n + 3 ("The sounds", below); read as an entry, n + 1
 would name a bank's samples for every even n.
 
 **In the port** (`godot/crossing.gd`) byte 1 is the level and a change of
-byte 0 or 1 loads that level's world; on level 12 the materials draw with
-the set the pair names (`crossing.gd came_from`, `vram_set`, `scroll.gd
-retexture`), held headless from 4, from 5 and from none known, over slots
-144, 143 and 0 in turn. The other 31 blocks come out the
+byte 0 or 1 loads that level's world; on levels 4, 11, 12 and 26 the
+materials draw with the set the pair names (`crossing.gd came_from`,
+`vram_set`, `scroll.gd retexture`), held headless entering each from each
+neighbour and from none known, and on 12 over slots 144, 143 and 0 in turn. The other 31 blocks come out the
 same. Level 12's two keep the world as it stands, as the game does, and
 record the block; the textures are not swapped (the port builds a level with
 one set), and of bytes 3 and 4 only what `audio.gd level_bank` takes is

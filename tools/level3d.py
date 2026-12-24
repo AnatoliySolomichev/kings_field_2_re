@@ -525,42 +525,109 @@ def page_texture(out, lv, tpage, clut, vram, semi=False):
     return rel
 
 
+def sampled(lv, out="out/godot"):
+    """{texture file: 256 by 256 bytes, 1 where a face samples} over the
+    level's three glTFs -- the bounding box of each triangle's UVs, so a
+    little more than it samples -- for what a level draws of a page."""
+    import json
+    fmt = {5126: ("f", 4), 5123: ("H", 2), 5125: ("I", 4), 5121: ("B", 1)}
+    width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}
+    masks = {}
+    for f in ("level", "objects", "actors"):
+        path = f"{out}/{f}{lv:02d}.gltf"
+        if not os.path.exists(path):
+            continue
+        g = json.load(open(path))
+        blob = open(os.path.join(out, g["buffers"][0]["uri"]), "rb").read()
+
+        def read(i):
+            a = g["accessors"][i]
+            bv = g["bufferViews"][a["bufferView"]]
+            c, size = fmt[a["componentType"]]
+            n = width[a["type"]]
+            step = bv.get("byteStride", size * n)
+            at = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+            return [struct.unpack_from(f"<{n}{c}", blob, at + k * step) for k in range(a["count"])]
+        uris = [im.get("uri", "") for im in g.get("images", [])]
+        mats = {}
+        for k, m in enumerate(g.get("materials", [])):
+            t = m.get("pbrMetallicRoughness", {}).get("baseColorTexture", {}).get("index")
+            if t is not None:
+                mats[k] = os.path.basename(uris[g["textures"][t]["source"]])
+        for mesh in g.get("meshes", []):
+            for prim in mesh["primitives"]:
+                name = mats.get(prim.get("material"))
+                if name is None or "TEXCOORD_0" not in prim["attributes"]:
+                    continue
+                uv = read(prim["attributes"]["TEXCOORD_0"])
+                idx = [x[0] for x in read(prim["indices"])] if "indices" in prim else range(len(uv))
+                m = masks.setdefault(name, bytearray(256 * 256))
+                for t in range(0, len(idx) - 2, 3):
+                    us = [uv[idx[t + j]][0] * 256 for j in range(3)]
+                    vs = [uv[idx[t + j]][1] * 256 for j in range(3)]
+                    c0, c1 = max(0, int(min(us))), min(255, int(max(us) - 1e-6))
+                    r0, r1 = max(0, int(min(vs))), min(255, int(max(vs) - 1e-6))
+                    if c1 >= c0:
+                        for r in range(r0, r1 + 1):
+                            m[r * 256 + c0:r * 256 + c1 + 1] = b"\x01" * (c1 - c0 + 1)
+    return masks
+
+
 def retextures(lv, out="out/godot"):
-    """retexNN.json and `tex/lvNN/<set>/` for a level whose own crossings load
-    a texture set alone; the document, or None for a level with none.
+    """retexNN.json and `tex/lvNN/setK/` for a level whose faces draw from
+    VRAM its own RTIM.T leaves alone; the document, or None.
 
-    Level 12's slots 143 and 144 are blocks (ff, ff, 40, ff, ff) and (ff, ff,
-    41, ff, ff): object_trigger keeps the level and level_load sends RTIM.T 40
-    or 41 into VRAM over what is there -- one CLUT (row 486, 0x7980) and one
-    128 by 128 block of page 6 each, a wall of stone blocks and a mossy rock,
-    which two parts of the level draw from the same VRAM. RTIM.T 12 loads
-    neither, so what the level shows there before the player steps on either
-    column is what the level before left: level 4's VRAM holds RTIM.T 40's
-    there and level 5's 41's, the two levels that cross into 12.
+    A level's RTIM.T does not fill VRAM, and where it leaves a CLUT or a
+    block its faces sample, they show what the level before left. Level 12
+    is the case that shows it is meant: RTIM.T 12 loads neither CLUT 0x7980
+    (row 486) nor the block of page 6 at VRAM (384, 128), which its terrain
+    and a dozen doors draw from, and level 4's VRAM holds a wall of stone
+    blocks there and level 5's a mossy rock, the two levels that cross into
+    12 -- and its slots 143 and 144, blocks (ff, ff, 40, ff, ff) and (ff,
+    ff, 41, ff, ff), keep the level and send RTIM.T 40 or 41, those two
+    pictures, into VRAM on the way. Levels 4 (from 0 and 12, which leave
+    different colours under CLUT 0x7840), 11 (from 10) and 26 (from 5) draw
+    from what their neighbours leave too; level 4's CLUT 0x7800 and an
+    object's of level 9 are what no level loads, and stay empty here.
 
-    So what VRAM holds is a pair: the level the player came from (-1 for
-    none known, the level's own VRAM over nothing, which is what the rest of
-    the build cuts) and the entry such a crossing loaded last ('' for none):
-    RTIM.T[e] over RTIM.T[lv] over that level's VRAM. A texture of the
-    level's own that comes out otherwise under any pair is written again
+    So what VRAM holds is the pair (the level the player came from, the set
+    a crossing of the level's own loaded since): RTIM.T[e] over RTIM.T[lv]
+    over that level's VRAM, -1 for none known -- the level's own VRAM over
+    nothing, which is what the rest of the build cuts. A texture whose
+    sampled texels come out otherwise under some pair is written again
     under the pair's folder, one folder for each set of pictures. {textures:
     the files, sets: {"<from>,<entry>": folder, '' for the level's own}},
     read by godot/crossing.gd and scroll.gd.
     """
+    import glob
     import json
+    import shutil
     import crossing
-    own = [t for t in crossing.triggers(lv)
-           if t["block"][0] == 0xFF and t["block"][1] == 0xFF and t["block"][2] != 0xFF]
-    entries = sorted({t["block"][2] for t in own})
-    if not entries:
-        return None
+    for old in glob.glob(f"{out}/tex/lv{lv:02d}/set*"):
+        shutil.rmtree(old)
+    if os.path.exists(f"{out}/retex{lv:02d}.json"):
+        os.remove(f"{out}/retex{lv:02d}.json")
+    masks = sampled(lv, out)
+    keys = {n: (int(n[4:8], 16), int(n[9:13], 16), n.endswith("_semi.png"))
+            for n in masks if n.startswith("tex_")}
+
+    def pics(v, n):
+        return rtim.page4(v, *keys[n])
+
+    def differ(v, w, n):
+        a, b, m = pics(v, n), pics(w, n), masks[n]
+        return any(m[i] and a[i] != b[i] for i in range(65536))
     base = bytes(rtim.level_vram(lv))
+    filled = bytes(rtim.level_vram(lv, rtim.vram(rtim.RESIDENT, rtim.FDAT,
+                                                 bytearray(b"\x55\x55" * rtim.VW * rtim.VH))))
+    entries = sorted({t["block"][2] for t in crossing.triggers(lv)
+                      if t["block"][0] == 0xFF and t["block"][1] == 0xFF and t["block"][2] != 0xFF})
+    if not entries and not any(differ(base, filled, n) for n in keys):
+        return None
     starts = [(-1, base)]
     for other in range(28):
-        if other == lv:
-            continue
         try:
-            into = any(t["block"][1] == lv for t in crossing.triggers(other))
+            into = other != lv and any(t["block"][1] == lv for t in crossing.triggers(other))
         except Exception:                        # a level the disc does not have
             continue
         if into:
@@ -570,24 +637,21 @@ def retextures(lv, out="out/godot"):
         sets.append((f"{came},", v0))
         for e in entries:
             sets.append((f"{came},{e}", bytes(rtim.vram(e, rtim.RTIM, bytearray(v0)))))
-    folder = f"{out}/tex/lv{lv:02d}"
-    keys = [(n, int(n[4:8], 16), int(n[9:13], 16), n.endswith("_semi.png"))
-            for n in sorted(os.listdir(folder)) if n.endswith(".png")]
-    pics = {n: rtim.page4(base, tp, cl, semi) for n, tp, cl, semi in keys}
-    under = {k: {n: rtim.page4(v, tp, cl, semi) for n, tp, cl, semi in keys} for k, v in sets}
-    changed = sorted({n for k in under for n in pics if under[k][n] != pics[n]})
+    changed = sorted(n for n in keys if any(differ(base, v, n) for _k, v in sets))
+    if not changed:
+        return None
     doc = {"textures": changed, "sets": {}}
     made = {}
-    for k, _v in sets:
-        mine = tuple(bytes(b for px in under[k][n] for b in px) for n in changed)
-        if all(under[k][n] == pics[n] for n in changed):
+    for k, v in sets:
+        if not any(differ(base, v, n) for n in changed):
             doc["sets"][k] = ""                  # the level's own
             continue
+        mine = tuple(bytes(b for px in pics(v, n) for b in px) for n in changed)
         if mine not in made:
             made[mine] = f"tex/lv{lv:02d}/set{len(made)}"
             os.makedirs(f"{out}/{made[mine]}", exist_ok=True)
             for n in changed:
-                tim.write_png(f"{out}/{made[mine]}/{n}", 256, 256, under[k][n])
+                tim.write_png(f"{out}/{made[mine]}/{n}", 256, 256, pics(v, n))
         doc["sets"][k] = made[mine]
     with open(f"{out}/retex{lv:02d}.json", "w") as fh:
         json.dump(doc, fh, indent=1)

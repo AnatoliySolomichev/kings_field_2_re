@@ -54,8 +54,9 @@ static var status_back := false
 # What VRAM holds under a level's own RTIM.T where it loads nothing: the
 # level the player came from (-1 for none known), and the texture set a
 # crossing of the level's own loaded alone since ('' for none) -- level 12's
-# 40 and 41 (retexNN.json, tools/level3d.py retextures); `vram_level` the
-# level these are of, `retex` the level's document, {} for most.
+# 40 and 41. Levels 4, 11, 12 and 26 draw from it (retexNN.json,
+# tools/level3d.py retextures); `vram_level` the level these are of,
+# `retex` the level's document, {} for the rest.
 static var came_from := -1
 static var vram_level := -1
 static var vram_set := ""

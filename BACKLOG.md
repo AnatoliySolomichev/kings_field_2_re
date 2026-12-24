@@ -1424,16 +1424,16 @@ each one is also in its function's marker, as `partial` and what differs:
   level the player came from left (`retextures`, FORMATS.md). Checked
   headless: from 4 the bricks, slot 144 the moss, 143 the bricks again,
   slot 0 nothing; from 5 the other way.
-* **What the level before leaves in VRAM, on every level -- open.** A
-  level's `RTIM.T` does not fill VRAM, and the port cuts each level's
-  textures from entry 96 and its `RTIM.T` over nothing. Built over two
-  different fills, every level has 98 to 370 textures that come out
-  otherwise -- but a texture is a whole page, and most of that is where no
-  face samples. Level 12 shows that it can matter (a whole CLUT its own
-  `RTIM.T` never loads). Next: the texels each level's faces sample (their
-  UVs), and whether any comes from what its `RTIM.T` leaves alone; where one
-  does, a level entered from each neighbour is the pair `retextures` makes
-  for level 12.
+* **What the level before leaves in VRAM -- settled, 2026-12-24.** A
+  level's `RTIM.T` does not fill VRAM. Over the texels each level's faces
+  sample (`level3d.py sampled`, the triangles' UV boxes), levels 4, 11, 12
+  and 26 draw from what their neighbours leave, and `retextures` gives each
+  its sets by the level the player came from (FORMATS.md, "What the level
+  block's five bytes load"); levels 4 (CLUT 0x7800) and 9 (an object's,
+  CLUT 0x7d06) sample what no level loads, drawn empty. Left: a level come
+  into by a warp or a load from the title, which no crossing names, gets
+  the level's own (empty there) -- what the console shows then waits for
+  the emulator (PLAYTEST B.14).
 * **`actor_start_anim`'s +2 -- settled, 2026-12-23: nothing turns it on.**
   It adds 2 to the animation while `0x80199150` is set for the actor at
   `0x80199148`, and so does `set_anim` (`0x8004c184`). No instruction of the

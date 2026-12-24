@@ -250,8 +250,9 @@ func world_of(m: BaseMaterial3D) -> ShaderMaterial:
 
 
 # A page of the level's own as VRAM holds it: the level's own picture, or
-# the one a set has for it (KFCrossing.texture_set -- level 12, by the level
-# the player came from and the set its crossings loaded since).
+# the one a set has for it (KFCrossing.texture_set -- levels 4, 11, 12 and
+# 26, by the level the player came from, and on 12 the set its crossings
+# loaded since).
 # @port engine -- the pixels level_load's RTIM.T and the level before left at a page, as one texture or another
 func _page(t: Texture2D) -> Texture2D:
 	var folder := KFCrossing.texture_set()

@@ -1953,11 +1953,13 @@ for lv in $(seq 1 27); do python3 tools/level3d.py $lv --level-only --no-check; 
 python3 tools/level3d.py 0
 ```
 
-A level whose own crossings load a texture set alone -- level 12's slots
-143 and 144, `RTIM.T` 40 and 41 -- also gets `retexNN.json` and
-`tex/lvNN/setK/` (`retextures`): its textures as they come out over each
-level that crosses into it and each set loaded since, for crossing.gd and
-scroll.gd to swap (FORMATS.md, "What the level block's five bytes load").
+A level whose faces sample VRAM its own `RTIM.T` leaves alone -- 4, 11, 12
+and 26, over the texels `sampled` reads off its glTFs -- also gets
+`retexNN.json` and `tex/lvNN/setK/` (`retextures`): those textures as they
+come out over each level that crosses into it and, on 12, each set its
+crossings load alone (slots 143 and 144, `RTIM.T` 40 and 41), for
+crossing.gd and scroll.gd to swap (FORMATS.md, "What the level block's five
+bytes load"). Some four seconds a level.
 `python3 tools/crossing.py` lists every level's crossings; `--check` holds the
 reading to the crossings bp16 recorded, and reads off the walk what a change
 of level writes into the player's block (`player_check`: the place and
