@@ -8152,6 +8152,35 @@ T * 60, else +0x6e -1 and ticks a call (R * B * 10) / (T * 60), rounded, in
 runs over every snapshot, both records byte for byte; `godot/libsnd.gd
 seq_open` is the same (the self-test, `seqopen:`).
 
+**Playing one.** `SsSeqPlay` (`0x80071a7c` -> `SsSepPlay`, `0x8007197c`)
+clears +0x90's 0x200 and 4, sets the loops (+0x46, 0 for ever: the game's)
+and for mode 1 the playing bit 1, +0x48 0, +0x2b 1 and the sequence's
+volume to the voice manager (`0x8006d2bc`); mode 0 sets bit 2. Every
+vertical blank `snd_tick` calls, for each sub-sequence playing,
+`_SsSndPlay` (`0x8006f54c`): while what is left of the delta (+0x88) is more
+than the ticks a call (+0x70) it takes them off (+0x6e -1, the game's at 60
+a second) or counts calls; else it reads events (`_SsGetSeqData`,
+`0x8006f65c`) until a call's worth is spent. A status byte sets the channel
+(+0x12) and the kind (+0x11); a data byte goes on in the kind before. A note
+(`0x8006f8f4`) reads the next delta first, then -- the channel not muted
+(+0xaa), the left volume (+0x74) not 0 -- keys on through the voice manager
+(`0x8006cad4`: vab id, the channel's program, note, velocity, the channel's
+pan) and keeps the velocity (+0xa8), or for a velocity of 0 keys off
+(`0x8006d034`). A program (`0x8006f9d8`) sets the channel's. A controller
+(`0x8006fa50`, through a table at `0x80013cc8`): 0 the vab id, 7 the
+channel's volume, 10 its pan, each through the voice manager first
+(`0x8006d770`); the disc's sequences use 7 and 10 alone, and no pitch bend.
+`ff 2f` (`0x80070e38`): once more round (+0x48), and with loops 0 back to
+the track's start at once, the sums 0; loops done, the sequence stopped
+(+0x90 4 and 0x200), its voices off (`0x8006d554`). `ff 51`, which no
+sequence on the disc has: the tempo, not rounded. `tools/libsnd.py
+play_check` plays the 23, and two of its own with tempo events and with
+loops 2 and a pause, each past its end and round again: 25 of 25 against
+the library's own, 105 031 ticks, the record byte for byte after every tick
+and 38 984 calls to the voice manager in order. `godot/libsnd.gd snd_play`
+and its arms are the same (the self-test, `seqplay:`); the voice manager's
+side of those calls is next.
+
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its
 kind's two sound bytes `+7` and `+8` (`0xff` none: every kind on the disc has

@@ -881,10 +881,41 @@ def export(out_dir, per=12, seed=0x5D):
             opens.append({"data": d[:0x40].hex(), "vab": vab, "mask": mask, "rate": rate,
                           "before": before, "ret": ret, "mask_after": m.u32(SEQ_MASK),
                           "after": hexes(), "said": len(m.io)})
+    # the sequences played as play_check plays them: the data, the vab id,
+    # the loops, the ticks and the record before; the record after and every
+    # call to the voice manager
+    plays = []
+    ram = open(memcard._snapshots()[0], "rb").read()
+    prng = random.Random(seed + 2)
+    seqs = _seqs()
+    for d, loops in [(d, 0) for d in seqs] + _synthetic(seqs):
+        m = Mem(ram)
+        for j, b in enumerate(d):
+            m.ram[(SEQ_DATA & 0x1FFFFF) + j] = b
+        m.wr(SEQ_MASK, 4, 0)
+        vab = prng.choice((1, 1, 2, prng.randrange(16)))
+        r = _rec(m, 0)
+        before = bytes(m.ram[(r & 0x1FFFFF):(r & 0x1FFFFF) + SEQ_REC]).hex()
+        seq = seq_open(m, SEQ_DATA, vab)
+        seq_play(m, seq, 1, loops)
+        done, t = None, 0
+        for t in range(20000):
+            if done is None and (m.u32(r + 0x90) & 4 if loops else m.u16(r + 0x48) >= 1):
+                done = t
+            if done is not None and t >= done + 300:
+                break
+            if loops and t == 40:
+                seq_play(m, seq, 0, loops)
+            if m.u32(r + 0x90) & 1:
+                snd_play(m, seq, 0)
+        plays.append({"data": bytes(d).hex(), "vab": vab, "loops": loops, "ticks": t,
+                      "before": before,
+                      "after": bytes(m.ram[(r & 0x1FFFFF):(r & 0x1FFFFF) + SEQ_REC]).hex(),
+                      "vm": [list(x[1:]) for x in m.io if x[0] == "vm"]})
     path = os.path.join(out_dir, "libsndcheck.json")
     with open(path, "w") as fh:
-        json.dump({"pitch": pitch_table(), "snaps": snaps, "cases": cases, "seqs": opens}, fh,
-                  separators=(",", ":"))
+        json.dump({"pitch": pitch_table(), "snaps": snaps, "cases": cases, "seqs": opens,
+                   "plays": plays}, fh, separators=(",", ":"))
     return path
 
 
@@ -1085,12 +1116,388 @@ def seq_check(out=sys.stdout, per=40, seed=0x5E9):
     return ok == n
 
 
+# The player. snd_tick, for each number open and each of its sub-sequences
+# whose +0x90 has bit 1, calls 0x80072b44 -> _SsSndPlay; the events are
+# read by _SsGetSeqData and handed to their arms. The voice manager's calls
+# the arms make -- key on (0x8006cad4), key off (0x8006d034), a channel's
+# volume and pan (0x8006d770), every voice of a sequence off (0x8006d554),
+# a sequence's volume (0x8006d2bc), the next sequence (0x8007175c) -- are
+# logged into m.io as ("vm", name, args), not run, until they are read.
+
+SEQ_PLAY = 0x80071A7C
+SEP_PLAY = 0x8007197C
+SEQ_STEP = 0x80072B44
+VM = {0x8006CAD4: ("key_on", 6), 0x8006D034: ("key_off", 4), 0x8006D770: ("set_vol", 5),
+      0x8006D554: ("seq_off", 1), 0x8006D2BC: ("seq_vol", 4), 0x8007175C: ("chain", 2)}
+# what no sequence on the disc reaches: pitch bend, and controllers 6, 11, 64,
+# 65, 91, 98 to 101 and 121 (the 23 use notes, 7, 10, programs and ff 2f)
+UNREACHED = {6, 11, 64, 65, 91, 98, 99, 100, 101, 121}
+
+
+def _vm(m, name, *args):
+    m.io.append(("vm", name) + tuple(a & 0xFFFF for a in args))
+
+
+def sep_play(m, seq, sep, mode, loops):
+    """0x8007197c (SsSepPlay): +0x90's 0x200 and 4 off, the loops (+0x46);
+    mode 1 -- play -- its bit 1 on, +0x48 0, +0x2b 1 and the sequence's
+    volume (0x8006d2bc with +0x74 and +0x76); mode 0 -- pause -- its bit 2."""
+    r = _rec(m, seq, sep)
+    m.wr(r + 0x90, 4, m.u32(r + 0x90) & ~0x200 & ~4)
+    m.wr(r + 0x46, 2, loops)
+    mode &= 0xFF
+    if mode == 1:
+        m.wr(r + 0x90, 4, m.u32(r + 0x90) | 1)
+        m.wr(r + 0x48, 2, 0)
+        m.wr(r + 0x2B, 1, 1)
+        _vm(m, "seq_vol", (sep << 8) | seq, m.u16(r + 0x74), m.u16(r + 0x76), 0)
+    elif mode == 0:
+        m.wr(r + 0x90, 4, m.u32(r + 0x90) | 2)
+
+
+def seq_play(m, seq, mode, loops):
+    """0x80071a7c (SsSeqPlay): SsSepPlay of sub-sequence 0."""
+    sep_play(m, s16(seq & 0xFFFF), 0, mode & 0xFF, s16(loops & 0xFFFF))
+
+
+def note_arm(m, seq, sep, note, vel):
+    """0x8006f8f4: nothing for a channel muted in +0xaa or a sequence whose
+    left volume (+0x74) is 0; else a velocity keys the note on through the
+    voice manager -- the vab id, the channel's program and pan -- and is kept
+    at +0xa8, and none keys it off."""
+    r = _rec(m, seq, sep)
+    ch = m.u8(r + 0x12)
+    pan = m.u8(r + 0x17 + ch)
+    if (m.h16(r + 0xAA) >> ch) & 1 or m.u16(r + 0x74) == 0:
+        return
+    if vel:
+        _vm(m, "key_on", (sep << 8) | seq, m.h16(r + 0x4C), m.u8(r + 0x2C + ch), note, vel, pan)
+        m.wr(r + 0xA8, 2, vel)
+    else:
+        _vm(m, "key_off", (sep << 8) | seq, m.h16(r + 0x4C), m.u8(r + 0x2C + ch), note)
+
+
+def program_arm(m, seq, sep, prog):
+    """0x8006f9d8: the channel's program, then the next delta time."""
+    r = _rec(m, seq, sep)
+    m.wr(r + 0x2C + m.u8(r + 0x12), 1, prog)
+    m.wr(r + 0x88, 4, read_delta(m, seq, sep))
+
+
+def control_arm(m, seq, sep, c):
+    """0x8006fa50: the value after the controller; 0 the vab id, 7 the
+    channel's volume and 10 its pan, each through the voice manager first
+    (0x8006d770 with the volume and pan the voices are to have); past 0x79,
+    and the controllers the table sends nowhere, nothing; then the next
+    delta time."""
+    r = _rec(m, seq, sep)
+    q = m.u32(r + 4)
+    m.wr(r + 4, 4, q + 1)
+    val = m.u8(q)
+    ch = m.u8(r + 0x12)
+    if c <= 0x79 and c in UNREACHED:
+        raise NotImplementedError(f"controller {c}")
+    if c == 0:
+        m.wr(r + 0x4C, 2, val)
+    elif c == 7:
+        _vm(m, "set_vol", (sep << 8) | seq, m.h16(r + 0x4C), m.u8(r + 0x2C + ch), val,
+            m.u8(r + 0x17 + ch))
+        m.wr(r + 0x4E + 2 * ch, 2, val)
+    elif c == 10:
+        _vm(m, "set_vol", (sep << 8) | seq, m.h16(r + 0x4C), m.u8(r + 0x2C + ch),
+            m.h16(r + 0x4E + 2 * ch), val)
+        m.wr(r + 0x17 + ch, 1, val)
+    m.wr(r + 0x88, 4, read_delta(m, seq, sep))
+
+
+def _speed(m, r, bpm):
+    """+0x6e and +0x70 for a tempo of `bpm` at the tick rate, as
+    _SsInitSoundSeq and the tempo event work them out."""
+    rate = m.u32(TICK_RATE)
+    per = (m.h16(r + 0x4A) * bpm) & 0xFFFFFFFF
+    t60 = (rate * 60) & 0xFFFFFFFF
+    if (per * 10) & 0xFFFFFFFF < t60:
+        calls = ((rate * 600) & 0xFFFFFFFF) // per
+        m.wr(r + 0x6E, 2, calls)
+        m.wr(r + 0x70, 2, calls)
+    else:
+        q, rem = divmod((per * 10) & 0xFFFFFFFF, t60)
+        m.wr(r + 0x6E, 2, 0xFFFF)
+        m.wr(r + 0x70, 2, q + 1 if ((rate * 30) & 0xFFFFFFFF) < rem else q)
+
+
+def meta_arm(m, seq, sep, k):
+    """0x80070e38: ff 2f -- one more time round (+0x48); for loops 0 (the
+    game's) or not yet done, back to the track's start, the sums and the
+    delta 0 (no delta read: the next event is at once); done, the sequence
+    stopped (+0x90's 1, 8 and 2 off, 0x200 and 4 on), its voices off, the
+    next sequence (+0x3c) started when there is one, +0x88 the ticks a call.
+    ff 51 -- the tempo: the beats a minute (+0x8c, not rounded), the speed
+    again, the next delta. Anything else, nothing."""
+    r = _rec(m, seq, sep)
+    if k == 0x2F:
+        n = (m.u16(r + 0x48) + 1) & 0xFFFF
+        m.wr(r + 0x48, 2, n)
+        loops = m.h16(r + 0x46)
+        if loops == 0 or s16(n) < loops:
+            m.wr(r + 4, 4, m.u32(r + 8))
+            m.wr(r + 0x80, 4, 0)
+            m.wr(r + 0x27, 1, 0)
+            m.wr(r + 0x88, 4, 0)
+            if loops != 0:
+                m.wr(r + 0xC, 4, m.u32(r + 8))
+            return
+        f = m.u32(r + 0x90) & 0xFFFFFFFE & 0xFFFFFFF7 & 0xFFFFFFFD
+        m.wr(r + 0x90, 4, f | 0x200 | 4)
+        m.wr(r + 0x2B, 1, 0)
+        m.wr(r + 0xC, 4, m.u32(r + 8))
+        if m.u8(r + 0x3C) != 0xFF:
+            _vm(m, "chain", m.u8(r + 0x3C), m.u8(r))
+            m.wr(r + 0x2B, 1, 0)
+            _vm(m, "seq_off", (sep << 8) | seq)
+        _vm(m, "seq_off", (sep << 8) | seq)
+        m.wr(r + 0x88, 4, m.h16(r + 0x70))
+    elif k == 0x51:
+        q = m.u32(r + 4)
+        tempo = (m.u8(q) << 16) | (m.u8(q + 1) << 8) | m.u8(q + 2)
+        m.wr(r + 4, 4, q + 3)
+        bpm = 60000000 // tempo
+        m.wr(r + 0x8C, 4, bpm)
+        _speed(m, r, bpm)
+        m.wr(r + 0x88, 4, read_delta(m, seq, sep))
+
+
+def get_seq_data(m, seq, sep):
+    """0x8006f65c (_SsGetSeqData): one event. A status byte sets the channel
+    (+0x12) and the kind (+0x11, 0xff for any of 0xf0's); a data byte goes on
+    in the kind before. A note reads its velocity and the next delta time
+    (+0x88) before its arm; the others' arms read the delta themselves. A
+    kind the arms do not take -- 0x80, 0xa0, 0xd0 -- is passed over."""
+    r = _rec(m, seq, sep)
+    p = m.u32(r + 4)
+    m.wr(r + 4, 4, p + 1)
+    b = m.u8(p)
+    if b & 0x80:
+        kind = b & 0xF0
+        m.wr(r + 0x12, 1, b & 0xF)
+        q = m.u32(r + 4)
+        if kind == 0x90:
+            m.wr(r + 0x11, 1, 0x90)
+            m.wr(r + 4, 4, q + 2)
+            note, vel = m.u8(q), m.u8(q + 1)
+        elif kind == 0xB0:
+            m.wr(r + 0x11, 1, 0xB0)
+            m.wr(r + 4, 4, q + 1)
+            return control_arm(m, seq, sep, m.u8(q))
+        elif kind == 0xC0:
+            m.wr(r + 0x11, 1, 0xC0)
+            m.wr(r + 4, 4, q + 1)
+            return program_arm(m, seq, sep, m.u8(q))
+        elif kind == 0xE0:
+            raise NotImplementedError("pitch bend")
+        elif kind == 0xF0:
+            m.wr(r + 0x11, 1, 0xFF)
+            m.wr(r + 4, 4, q + 1)
+            return meta_arm(m, seq, sep, m.u8(q))
+        else:
+            return
+    else:
+        kind = m.u8(r + 0x11)
+        if kind == 0x90:
+            m.wr(r + 4, 4, p + 2)
+            note, vel = b, m.u8(p + 1)
+        elif kind == 0xB0:
+            return control_arm(m, seq, sep, b)
+        elif kind == 0xC0:
+            return program_arm(m, seq, sep, b)
+        elif kind == 0xE0:
+            raise NotImplementedError("pitch bend")
+        elif kind == 0xFF:
+            return meta_arm(m, seq, sep, b)
+        else:
+            return
+    m.wr(r + 0x88, 4, read_delta(m, seq, sep))
+    note_arm(m, seq, sep, note, vel)
+
+
+def snd_play(m, seq, sep):
+    """0x8006f54c (_SsSndPlay), a tick of a sequence playing: while what is
+    left of the delta (+0x88) is more than the ticks a call (+0x70), either
+    a call less to wait (+0x6e above 0), or at 0 the count again and a tick
+    off the delta, or (+0x6e -1) the ticks a call off it; else the events,
+    each with its delta, until a call's worth is spent, the rest left."""
+    r = _rec(m, seq, sep)
+    per = m.h16(r + 0x70)
+    rem = s32(m.u32(r + 0x88))
+    if rem - per > 0:
+        calls = m.h16(r + 0x6E)
+        if calls > 0:
+            m.wr(r + 0x6E, 2, calls - 1)
+        elif calls == 0:
+            m.wr(r + 0x6E, 2, per)
+            m.wr(r + 0x88, 4, rem - 1)
+        else:
+            m.wr(r + 0x88, 4, rem - per)
+        return
+    if per < rem:
+        return
+    total = rem
+    while True:
+        get_seq_data(m, seq, sep)
+        d = s32(m.u32(r + 0x88))
+        if d == 0:
+            continue
+        total += d
+        if total < m.h16(r + 0x70):
+            continue
+        m.wr(r + 0x88, 4, total - m.h16(r + 0x70))
+        return
+
+
+def _hook_vm(cpu, said):
+    for a, (name, n) in VM.items():
+        def fn(c, name=name, n=n):
+            args = [c.r[4 + i] for i in range(min(n, 4))] + \
+                   [c.rd(c.r[29] + 0x10 + 4 * i, 4) for i in range(max(0, n - 4))]
+            said.append(("vm", name) + tuple(x & 0xFFFF for x in args))
+        cpu.hooks[a] = fn
+    cpu.hooks[PRINTF] = lambda c: said.append(("printf",))
+
+
+def _events(d):
+    """A SEQ's events as (delta, bytes after it), running status kept as the
+    disc has it, to ff 2f 00."""
+    import vab
+    out, p, st = [], 15, None
+    while p < len(d):
+        dt, p = vab._vlq(d, p)
+        start = p
+        if d[p] & 0x80:
+            st = d[p]
+            p += 1
+        if st == 0xFF:
+            p += 2 + d[p + 1]
+            out.append((dt, bytes(d[start:p])))
+            if d[start + (1 if d[start] == 0xFF else 0)] == 0x2F:
+                break
+            continue
+        p += 1 if (st >> 4) in (0xC, 0xD) else 2
+        out.append((dt, bytes(d[start:p])))
+    return out
+
+
+def _vlq_bytes(v):
+    b = [v & 0x7F]
+    v >>= 7
+    while v:
+        b.append(0x80 | (v & 0x7F))
+        v >>= 7
+    return bytes(reversed(b))
+
+
+def _synthetic(seqs):
+    """Sequences the disc has none of, for the arms it does not reach: the
+    first with a tempo event (ff 51) before every 40th event, slower and
+    faster by turns; and its first 120 events alone, to be played with
+    loops 2 -- twice round, then stopped."""
+    d = seqs[0]
+    ev = _events(d)
+    out = bytearray(d[:15])
+    k = 0
+    for i, (dt, b) in enumerate(ev):
+        if i % 40 == 39:
+            k += 1
+            t = (300000, 900000, 150000, 600000)[k % 4]
+            out += _vlq_bytes(dt) + bytes([0xFF, 0x51, 3]) + t.to_bytes(3, "big")
+            dt = 0
+        out += _vlq_bytes(dt) + b
+    short = bytearray(d[:15])
+    for dt, b in ev[:120]:
+        short += _vlq_bytes(dt) + b
+    if short[-3:] != b"\xff\x2f\x00":
+        short += _vlq_bytes(0) + b"\xff\x2f\x00"
+    return [(bytes(out), 0), (bytes(short), 2)]
+
+
+def play_check(out=sys.stdout, ticks=None, seed=0x5EA):
+    """Each of the 23 sequences opened, played (loops 0, as the game does)
+    and ticked past its end and round again -- 300 ticks past it, or `ticks`
+    -- the library's own against the model: after every tick the record
+    byte for byte, and every call to the voice manager in order -- over a
+    snapshot's RAM, a vab id at random. A sequence not round once by then
+    (+0x48) counts against it."""
+    import memcard
+    import mipsrun
+    rng = random.Random(seed)
+    seqs = _seqs()
+    path = memcard._snapshots()[0]
+    ram = open(path, "rb").read()
+    ok = n = calls = total = 0
+    first = None
+    runs = [(d, 0) for d in seqs] + _synthetic(seqs)
+    for i, (d, loops) in enumerate(runs):
+        m = Mem(ram)
+        for j, b in enumerate(d):
+            m.ram[(SEQ_DATA & 0x1FFFFF) + j] = b
+        m.wr(SEQ_MASK, 4, 0)
+        vab = rng.choice((1, 1, 2, rng.randrange(16)))
+        cpu = mipsrun.CPU(bytes(m.ram))
+        said = []
+        _hook_vm(cpu, said)
+        seq = s32(cpu.call(SEQ_OPEN, SEQ_DATA, vab))
+        cpu.call(SEQ_PLAY, seq & 0xFFFFFFFF, 1, loops)
+        mseq = seq_open(m, SEQ_DATA, vab)
+        seq_play(m, mseq, 1, loops)
+        r = _rec(m, seq)
+        bad = None
+        span = ticks or 20000
+        done = None
+        t = 0
+        for t in range(span):
+            if ticks is None and done is None and (
+                    m.u32(r + 0x90) & 4 if loops else m.u16(r + 0x48) >= 1):
+                done = t                         # round, or stopped: 300 more
+            if done is not None and t >= done + 300:
+                break
+            if loops and t == 40:                # a pause asked for, and play again
+                cpu.call(SEQ_PLAY, seq & 0xFFFFFFFF, 0, loops)
+                seq_play(m, seq, 0, loops)
+            if m.u32(r + 0x90) & 1:              # snd_tick's test of +0x90
+                cpu.call(SEQ_STEP, seq, 0)
+                snd_play(m, seq, 0)
+            mine = [x for x in m.io if x[0] in ("vm", "printf")]
+            if bytes(cpu.ram[(r & 0x1FFFFF):(r & 0x1FFFFF) + SEQ_REC]) != bytes(m.ram[(r & 0x1FFFFF):(r & 0x1FFFFF) + SEQ_REC]) \
+                    or said != mine:
+                bad = t
+                break
+        total += t + 1
+        n += 1
+        calls += len(said)
+        if bad is None and ticks is None and done is None:
+            bad = span                           # never round, or never stopped
+        if bad is None:
+            ok += 1
+        elif first is None:
+            diffs = [hex(o) for o in range(SEQ_REC) if cpu.ram[(r & 0x1FFFFF) + o] != m.ram[(r & 0x1FFFFF) + o]]
+            k = next((j for j, (a, b) in enumerate(zip(said, m.io)) if a != b), min(len(said), len(m.io)))
+            first = (f"sequence {i} (vab {vab}) at tick {bad}: record bytes {diffs[:8]}, "
+                     f"calls {said[k:k + 2]} / {m.io[k:k + 2]}")
+    print(f"  the sequences played, the library's own against the model: {ok} of {n} sequences "
+          f"alike -- the disc's 23 and two of the check's own, with tempo events and with loops "
+          f"2 and a pause -- {total} ticks in all, each past its end and round again, the record "
+          f"byte for byte after every tick, {calls} calls to the voice manager in order", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
 def check(out=sys.stdout):
     a = game_check(out)
     b = tick_check(out)
     c = open_check(out)
     d = seq_check(out)
-    return a and b and c and d
+    e = play_check(out)
+    return a and b and c and d and e
 
 
 if __name__ == "__main__":

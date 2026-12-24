@@ -3073,8 +3073,13 @@ served at random, 1260 of 1260 with every write to the SPU; 102 of 102 open
 banks; `SsSeqOpen` (`seq_open`, with `_SsInitSoundSeq` and
 `_SsReadDeltaValue`) over every snapshot with one of the 23 sequences, the
 header bent now and then, the open mask and the tick rate at random, 840 of
-840 with both records byte for byte. `export()` writes `libsndcheck.json`
-for `godot/libsnd.gd` and the self-test (`libsnd:` and `seqopen:`).
+840 with both records byte for byte; the sequences played (`play_check`:
+`SsSeqPlay`, `_SsSndPlay`, `_SsGetSeqData` and its arms) -- the 23 and two
+of its own with tempo events and with loops 2 and a pause, each past its end
+and round -- 25 of 25 against the library's own, the record after every
+tick and every call to the voice manager in order. `export()` writes
+`libsndcheck.json` for `godot/libsnd.gd` and the self-test (`libsnd:`,
+`seqopen:` and `seqplay:`).
 FORMATS.md, "The library's voices" and "The sounds".
 
 ### `tools/spu.py` — the chip's envelope, the reference

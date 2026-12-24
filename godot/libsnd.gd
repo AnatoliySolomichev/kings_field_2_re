@@ -72,6 +72,11 @@ var tick_rate := 60                  # 0x801c12cc, SsSetTickMode's: the vertical
 var scores: Array = [PackedByteArray(), PackedByteArray()]
 var seq_data := PackedByteArray()
 var said: Array = []                 # the library's messages (printf), by their gist
+# The voice manager's calls the sequences' arms make -- [name, args...], each
+# a halfword: key_on (0x8006cad4), key_off (0x8006d034), set_vol (0x8006d770),
+# seq_off (0x8006d554), seq_vol (0x8006d2bc), chain (0x8007175c) -- kept here
+# until the voice manager plays them.
+var vm: Array = []
 
 
 # @orig game:0x8006bf1c sub_8006bf1c  status:partial -- the voice table's defaults, every voice off; not the SPU's own registers it clears, the banks' flags or the sequences
@@ -589,10 +594,247 @@ func seq_open(at: int, vab: int) -> int:
 	return -1 if seq_init(seq, s16(vab), at) == -1 else seq
 
 
+# @port helper -- a voice-manager call, its arguments as halfwords
+func _vm(args: Array) -> void:
+	var a := [args[0]]
+	for i in range(1, args.size()):
+		a.append(int(args[i]) & 0xFFFF)
+	vm.append(a)
+
+
+# SsSepPlay (0x8007197c): +0x90's 0x200 and 4 off, the loops (+0x46); mode 1
+# -- play -- its bit 1 on, +0x48 0, +0x2b 1 and the sequence's volume
+# (+0x74, +0x76 to the voice manager); mode 0 -- pause -- its bit 2.
+# @orig game:0x8007197c sub_8007197c  status:verified -- whole: tools/libsnd.py sep_play, through the 23 sequences played against the library's own (play_check); the self-test this to it
+func sep_play(seq: int, sep: int, mode: int, loops: int) -> void:
+	var r: PackedByteArray = scores[seq]
+	r.encode_u32(0x90, r.decode_u32(0x90) & ~0x200 & ~4 & 0xFFFFFFFF)
+	r.encode_u16(0x46, loops & 0xFFFF)
+	mode &= 0xFF
+	if mode == 1:
+		r.encode_u32(0x90, r.decode_u32(0x90) | 1)
+		r.encode_u16(0x48, 0)
+		r[0x2B] = 1
+		_vm(["seq_vol", (sep << 8) | seq, r.decode_u16(0x74), r.decode_u16(0x76), 0])
+	elif mode == 0:
+		r.encode_u32(0x90, r.decode_u32(0x90) | 2)
+
+
+# SsSeqPlay (0x80071a7c): SsSepPlay of sub-sequence 0.
+# @orig game:0x80071a7c sub_80071a7c  status:verified -- whole: tools/libsnd.py seq_play, 23 of 23 sequences played against the library's own; the self-test this to it
+func seq_play(seq: int, mode: int, loops: int) -> void:
+	sep_play(s16(seq), 0, mode & 0xFF, s16(loops))
+
+
+# A note (0x8006f8f4): nothing for a channel muted in +0xaa or a sequence
+# whose left volume (+0x74) is 0; a velocity keys it on through the voice
+# manager -- the vab id, the channel's program and pan -- and is kept at
+# +0xa8; none keys it off.
+# @orig game:0x8006f8f4 sub_8006f8f4  status:verified -- whole: tools/libsnd.py note_arm, every call to the voice manager in order over the 23 sequences played (37 360) against the library's own; the self-test this to it
+func note_arm(seq: int, sep: int, note: int, vel: int) -> void:
+	var r: PackedByteArray = scores[seq]
+	var ch := r[0x12]
+	var pan := r[0x17 + ch]
+	if (r.decode_s16(0xAA) >> ch) & 1 or r.decode_u16(0x74) == 0:
+		return
+	if vel != 0:
+		_vm(["key_on", (sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch], note, vel, pan])
+		r.encode_u16(0xA8, vel)
+	else:
+		_vm(["key_off", (sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch], note])
+
+
+# A program change (0x8006f9d8): the channel's program, the next delta time.
+# @orig game:0x8006f9d8 sub_8006f9d8  status:verified -- whole: tools/libsnd.py program_arm, through the 23 sequences played against the library's own; the self-test this to it
+func program_arm(seq: int, prog: int) -> void:
+	var r: PackedByteArray = scores[seq]
+	r[0x2C + r[0x12]] = prog
+	r.encode_u32(0x88, read_delta(seq))
+
+
+# A controller (0x8006fa50): the value after it; 0 the vab id, 7 the
+# channel's volume and 10 its pan, each through the voice manager first,
+# with the volume and pan the voices are to have; past 0x79 and what the
+# table sends nowhere, nothing; then the next delta time. The table's other
+# arms -- 6, 11, 64, 65, 91, 98 to 101, 121 -- no sequence on the disc
+# reaches, and are not here.
+# @orig game:0x8006fa50 sub_8006fa50  status:partial -- the controllers the disc's 23 sequences use, 7 and 10, with 0 and those the table passes over; not 6, 11, 64, 65, 91, 98 to 101 and 121 (0x80070530 and the rest), which none reaches; tools/libsnd.py control_arm through the 23 played against the library's own
+func control_arm(seq: int, sep: int, c: int) -> void:
+	var r: PackedByteArray = scores[seq]
+	var q := r.decode_u32(4)
+	r.encode_u32(4, q + 1)
+	var val := _sb(q)
+	var ch := r[0x12]
+	if c == 0:
+		r.encode_u16(0x4C, val)
+	elif c == 7:
+		_vm(["set_vol", (sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch], val, r[0x17 + ch]])
+		r.encode_u16(0x4E + 2 * ch, val)
+	elif c == 10:
+		_vm(["set_vol", (sep << 8) | seq, r.decode_s16(0x4C), r[0x2C + ch],
+			r.decode_s16(0x4E + 2 * ch), val])
+		r[0x17 + ch] = val
+	r.encode_u32(0x88, read_delta(seq))
+
+
+# @port helper -- +0x6e and +0x70 for a tempo, as _SsInitSoundSeq and the tempo event work them out
+func _speed(r: PackedByteArray, bpm: int) -> void:
+	var per := (r.decode_s16(0x4A) * bpm) & 0xFFFFFFFF
+	var t60 := (tick_rate * 60) & 0xFFFFFFFF
+	if (per * 10) & 0xFFFFFFFF < t60:
+		var calls := ((tick_rate * 600) & 0xFFFFFFFF) / per
+		r.encode_u16(0x6E, calls & 0xFFFF)
+		r.encode_u16(0x70, calls & 0xFFFF)
+	else:
+		var big := (per * 10) & 0xFFFFFFFF
+		var n := big / t60
+		r.encode_u16(0x6E, 0xFFFF)
+		r.encode_u16(0x70, (n + 1 if ((tick_rate * 30) & 0xFFFFFFFF) < big % t60 else n) & 0xFFFF)
+
+
+# A meta event (0x80070e38). ff 2f -- one more time round (+0x48); for loops
+# 0 (the game's) or not yet done, back to the track's start, the sums and the
+# delta 0, so the next event is at once; done, the sequence stopped (+0x90's
+# 1, 8 and 2 off, 0x200 and 4 on), its voices off, the next sequence (+0x3c)
+# when there is one, +0x88 the ticks a call. ff 51 -- the tempo: the beats a
+# minute (+0x8c, not rounded), the speed again, the next delta. Anything
+# else, nothing.
+# @orig game:0x80070e38 sub_80070e38  status:verified -- whole: tools/libsnd.py meta_arm, every sequence past its end and round again against the library's own (play_check); the tempo arm by reading, which no sequence on the disc has; the self-test this to it
+func meta_arm(seq: int, sep: int, k: int) -> void:
+	var r: PackedByteArray = scores[seq]
+	if k == 0x2F:
+		var n := (r.decode_u16(0x48) + 1) & 0xFFFF
+		r.encode_u16(0x48, n)
+		var loops := r.decode_s16(0x46)
+		if loops == 0 or s16(n) < loops:
+			r.encode_u32(4, r.decode_u32(8))
+			r.encode_u32(0x80, 0)
+			r[0x27] = 0
+			r.encode_u32(0x88, 0)
+			if loops != 0:
+				r.encode_u32(0xC, r.decode_u32(8))
+			return
+		var f := r.decode_u32(0x90) & 0xFFFFFFFE & 0xFFFFFFF7 & 0xFFFFFFFD
+		r.encode_u32(0x90, f | 0x200 | 4)
+		r[0x2B] = 0
+		r.encode_u32(0xC, r.decode_u32(8))
+		if r[0x3C] != 0xFF:
+			_vm(["chain", r[0x3C], r[0]])
+			r[0x2B] = 0
+			_vm(["seq_off", (sep << 8) | seq])
+		_vm(["seq_off", (sep << 8) | seq])
+		r.encode_u32(0x88, r.decode_s16(0x70) & 0xFFFFFFFF)
+	elif k == 0x51:
+		var q := r.decode_u32(4)
+		var tempo := (_sb(q) << 16) | (_sb(q + 1) << 8) | _sb(q + 2)
+		r.encode_u32(4, q + 3)
+		var bpm := 60000000 / tempo
+		r.encode_u32(0x8C, bpm)
+		_speed(r, bpm)
+		r.encode_u32(0x88, read_delta(seq))
+
+
+# _SsGetSeqData (0x8006f65c): one event. A status byte sets the channel
+# (+0x12) and the kind (+0x11, 0xff for 0xf0's); a data byte goes on in the
+# kind before. A note reads its velocity and the next delta time (+0x88)
+# before its arm; the others' arms read the delta themselves; a kind no arm
+# takes -- 0x80, 0xa0, 0xd0 -- is passed over. Pitch bend (0x80070d8c) no
+# sequence on the disc has.
+# @orig game:0x8006f65c sub_8006f65c  status:partial -- every kind but pitch bend, 0xe0, which no sequence on the disc has; tools/libsnd.py get_seq_data through the 23 played against the library's own; the self-test this to it
+func get_seq_data(seq: int, sep: int) -> void:
+	var r: PackedByteArray = scores[seq]
+	var p := r.decode_u32(4)
+	r.encode_u32(4, p + 1)
+	var b := _sb(p)
+	var note := 0
+	var vel := 0
+	if b & 0x80:
+		var kind := b & 0xF0
+		r[0x12] = b & 0xF
+		var q := r.decode_u32(4)
+		if kind == 0x90:
+			r[0x11] = 0x90
+			r.encode_u32(4, q + 2)
+			note = _sb(q)
+			vel = _sb(q + 1)
+		elif kind == 0xB0:
+			r[0x11] = 0xB0
+			r.encode_u32(4, q + 1)
+			control_arm(seq, sep, _sb(q))
+			return
+		elif kind == 0xC0:
+			r[0x11] = 0xC0
+			r.encode_u32(4, q + 1)
+			program_arm(seq, _sb(q))
+			return
+		elif kind == 0xF0:
+			r[0x11] = 0xFF
+			r.encode_u32(4, q + 1)
+			meta_arm(seq, sep, _sb(q))
+			return
+		else:
+			return
+	else:
+		var kind := r[0x11]
+		if kind == 0x90:
+			r.encode_u32(4, p + 2)
+			note = b
+			vel = _sb(p + 1)
+		elif kind == 0xB0:
+			control_arm(seq, sep, b)
+			return
+		elif kind == 0xC0:
+			program_arm(seq, b)
+			return
+		elif kind == 0xFF:
+			meta_arm(seq, sep, b)
+			return
+		else:
+			return
+	r.encode_u32(0x88, read_delta(seq))
+	note_arm(seq, sep, note, vel)
+
+
+# _SsSndPlay (0x8006f54c), a tick of a sequence playing: while what is left
+# of the delta (+0x88) is more than the ticks a call (+0x70), a call less to
+# wait (+0x6e above 0), or at 0 the count again and a tick off the delta, or
+# (+0x6e -1) the ticks a call off it; else the events, each with its delta,
+# until a call's worth is spent, the rest left.
+# @orig game:0x8006f54c sub_8006f54c  status:verified -- whole: tools/libsnd.py snd_play, the 23 sequences each past its end and round again (94 605 ticks) against the library's own, the record byte for byte after every tick; the self-test this to it
+func snd_play(seq: int, sep: int) -> void:
+	var r: PackedByteArray = scores[seq]
+	var per := r.decode_s16(0x70)
+	var rem := s32(r.decode_u32(0x88))
+	if rem - per > 0:
+		var calls := r.decode_s16(0x6E)
+		if calls > 0:
+			r.encode_u16(0x6E, (calls - 1) & 0xFFFF)
+		elif calls == 0:
+			r.encode_u16(0x6E, per & 0xFFFF)
+			r.encode_u32(0x88, (rem - 1) & 0xFFFFFFFF)
+		else:
+			r.encode_u32(0x88, (rem - per) & 0xFFFFFFFF)
+		return
+	if per < rem:
+		return
+	var total := rem
+	while true:
+		get_seq_data(seq, sep)
+		var d := s32(r.decode_u32(0x88))
+		if d == 0:
+			continue
+		total += d
+		if total < r.decode_s16(0x70):
+			continue
+		r.encode_u32(0x88, (total - r.decode_s16(0x70)) & 0xFFFFFFFF)
+		return
+
+
 # The whole of libsnd's tick, on our disc every vertical blank: nothing while
-# a key-on is inside, else the voices -- and the sequences, which the port
-# has none of yet.
-# @orig game:0x80071ff0 snd_tick  status:partial -- the busy test and the voices (0x8006c720); not the sequences' arms (0x80072b44 and the rest)
+# a key-on is inside, else the voices -- and the sequences, whose player is
+# here (snd_play and its arms) but not run from the tick until the voice
+# manager plays what it asks.
+# @orig game:0x80071ff0 snd_tick  status:partial -- the busy test and the voices (0x8006c720); not the sequences (0x80072b44 -> snd_play, in libsnd.gd but not called from here yet, and the fades and stops at +0x90's other bits)
 func tick(envx: Array) -> void:
 	if busy == 1:
 		return

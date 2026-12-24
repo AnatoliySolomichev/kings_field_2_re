@@ -1427,13 +1427,17 @@ each one is also in its function's marker, as `partial` and what differs:
 * **The music -- begun, 2026-12-24.** The 23 sequences (`VAB.T` 546..568,
   level block byte 4) are in the project and read (`godot/music.gd`, 23 of
   23 alike with `tools/vab.py`), and the voices they would key are in
-  (`libsnd.gd` SsUtKeyOn, 1260 of 1260), and a sequence opens as the
-  library opens it (SsSeqOpen, `_SsInitSoundSeq`, `_SsReadDeltaValue`: 840
-  of 840). Next: `snd_tick`'s sequence arms (`0x80072b44` and on:
-  the tempo, the delta times at the tick rate, note on and off through the
-  sequence's own voice allocation, program, volume, pan, pitch bend, the
-  loop markers) -- transcribed and held to the library's own through
-  `tools/libsnd.py`, then `sub_80015240`'s start and stop for byte 4.
+  (`libsnd.gd` SsUtKeyOn, 1260 of 1260), a sequence opens as the library
+  opens it (SsSeqOpen, `_SsInitSoundSeq`, `_SsReadDeltaValue`: 840 of 840)
+  and plays as it plays (`SsSeqPlay`, `_SsSndPlay`, `_SsGetSeqData` and the
+  arms the disc's sequences reach: 25 of 25 runs, 38 984 calls to the voice
+  manager in order). Next: the voice manager's side -- `0x8006cad4` key on,
+  `0x8006d034` key off, `0x8006d770` a channel's volume, `0x8006d554` and
+  `0x8006d2bc` -- then `snd_tick` running the sequences, and
+  `sub_80015240`'s start and `sub_800152f8`'s stop for the level block's
+  byte 4. Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
+  no sequence on the disc reaches; they are left out (`control_arm`'s and
+  `get_seq_data`'s markers).
 * **What the level before leaves in VRAM -- settled, 2026-12-24.** A
   level's `RTIM.T` does not fill VRAM. Over the texels each level's faces
   sample (`level3d.py sampled`, the triangles' UV boxes), levels 4, 11, 12

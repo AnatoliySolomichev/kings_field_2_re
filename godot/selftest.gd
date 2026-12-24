@@ -958,6 +958,9 @@ func _init() -> void:
 	if not _seqopen():
 		quit(1)
 		return
+	if not _seqplay():
+		quit(1)
+		return
 	if not _libsnd():
 		quit(1)
 		return
@@ -5015,6 +5018,70 @@ func _seqopen() -> bool:
 				"" if at == "" else "; " + at]
 	print("seqopen: %d of %d sequences opened as tools/libsnd.py opens them (whose model the library's own SsSeqOpen holds byte for byte), %d opened%s" % [
 		ok, n, opened, "" if first == "" else "; first difference: " + first])
+	return ok == n
+
+
+# libsnd's sequences played, libsnd.gd's snd_play and its arms against
+# tools/libsnd.py's (whose model the library's own holds byte for byte): the
+# disc's 23 and the check's two with tempo events and with loops 2 and a
+# pause, each past its end and round -- the record after and every call to
+# the voice manager in order.
+func _seqplay() -> bool:
+	if not FileAccess.file_exists("res://libsndcheck.json"):
+		print("seqplay: no cases to check against")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://libsndcheck.json"))
+	if not d.has("plays"):
+		print("seqplay: no cases to check against")
+		return true
+	var n := 0
+	var ok := 0
+	var ticks := 0
+	var calls := 0
+	var first := ""
+	for c in d["plays"]:
+		var l := KFLibSnd.new()
+		l.scores = [String(c["before"]).hex_decode(), PackedByteArray()]
+		l.scores[1].resize(KFLibSnd.SEQ_REC)
+		l.seq_data = String(c["data"]).hex_decode()
+		var loops := int(c["loops"])
+		var seq := l.seq_open(KFLibSnd.SEQ_AT, int(c["vab"]))
+		l.seq_play(seq, 1, loops)
+		var r: PackedByteArray = l.scores[seq]
+		for t in int(c["ticks"]):
+			if loops != 0 and t == 40:
+				l.seq_play(seq, 0, loops)
+			if r.decode_u32(0x90) & 1:
+				l.snd_play(seq, 0)
+		ticks += int(c["ticks"])
+		var want: Array = c["vm"]
+		calls += want.size()
+		var same: bool = r.hex_encode() == String(c["after"]) and l.vm.size() == want.size()
+		var at := -1
+		if same:
+			for i in want.size():
+				var w: Array = want[i]
+				var g: Array = l.vm[i]
+				if str(g[0]) != str(w[0]) or g.size() != w.size():
+					at = i
+					break
+				for j in range(1, w.size()):
+					if int(g[j]) != int(w[j]):
+						at = i
+						break
+				if at >= 0:
+					break
+			same = at < 0
+		n += 1
+		if same:
+			ok += 1
+		elif first == "":
+			first = "run %d: record %s, %d calls of %d, first unlike %d: godot %s, python %s" % [n - 1,
+				"alike" if r.hex_encode() == String(c["after"]) else "UNLIKE", l.vm.size(), want.size(),
+				at, str(l.vm[at]) if at >= 0 and at < l.vm.size() else "-",
+				str(want[at]) if at >= 0 else "-"]
+	print("seqplay: %d of %d sequences played as tools/libsnd.py plays them (whose model the library's own holds byte for byte), %d ticks, %d calls to the voice manager in order%s" % [
+		ok, n, ticks, calls, "" if first == "" else "; first difference: " + first])
 	return ok == n
 
 
