@@ -72,6 +72,7 @@ var heard := []                       # ["sound_play_2d", sound, v], while heari
 var blanks := 0                       # vblank_count (0x801c12e8): the vertical blanks so far
 var rand_next := 1
 var _later: Array = []                # calls held for the vertical blanks a VSync waits
+var ticking := true                   # libsnd's tick on the vertical blank: SsStart puts it on, SsEnd takes it off
 var _clock := 0.0
 
 
@@ -159,6 +160,43 @@ func sound_init() -> void:
 	listener_angles = [0, 0, 0, 0]
 	yaw = 0
 	_later = []
+	ticking = true                    # SsStart (0x80068db8)
+
+
+# The sound as a game ends: every exit of game_main goes through
+# sub_80015064, whose first call is sub_80015354 -- the main volume 0
+# (SsSetMVol); the music, when it plays (0x801b0a04 1), turned to 0,
+# stopped and closed (SsSeqSetVol, SsSeqStop, SsSeqClose, on 0x801b0a08);
+# every one of the 0xb3 slots whose bank is not -1 closed (SsVabClose -- the
+# library refuses what is no bank, 0xfe a bank on its way among them) and
+# put at -1; then libsnd's tick taken off the vertical blank (SsEnd). The
+# word that says the music plays is left: the next game's block_zero clears
+# it. The voices still sounding go on: the next executable's SsInit is what
+# stops them (chip_reset).
+# @orig game:0x80015354 sub_80015354  status:transcribed -- whole but the main volume (the chip takes it as whole)
+func sound_end() -> void:
+	if music_playing == 1:
+		lib.seq_set_vol(music_seq, 0, 0)
+		lib.seq_stop(music_seq)
+		lib.seq_close(music_seq)
+	for s in slots.keys():
+		var id := int(slots[s])
+		if id == -1:
+			continue
+		if id >= 0 and id < lib.open.size():
+			lib.open[id] = 0
+		slots[s] = -1
+	ticking = false                   # SsEnd (0x80072a94)
+
+
+# SsInit run by OPEN.EXE or END.EXE (their init_sound, sub_80011c24), whose
+# SpuInit silences the console's one chip -- the port has one for each
+# executable, and GAME.EXE's, which outlives the game's scenes, is silenced
+# with it.
+# @port engine -- the chip GAME.EXE left sounding, reset by the next executable's SsInit
+static func chip_reset() -> void:
+	if _one != null and is_instance_valid(_one) and _one.spu != null:
+		_one.spu.reset()
 
 
 # The level's bank and music, as level_load takes the block's bytes 3 and 4
@@ -583,7 +621,8 @@ func _blank() -> void:
 	KFGame.vblank_tick(blanks)
 	spu.vblank()
 	lib.spu.clear()
-	lib.tick(spu.envx())
+	if ticking:
+		lib.tick(spu.envx())
 	for x in lib.spu:
 		spu.write(int(x[0]), int(x[1]))
 	lib.spu.clear()

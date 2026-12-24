@@ -29,7 +29,7 @@
    "name": "sub_80015064",
    "kind": "console",
    "status": "done",
-   "port": "game_main's way out: the port's quit"
+   "port": "game_main's way out: KFGame.shutdown, at the menu's quit and KFGame.leave -- the sound's end (sub_80015354, KFAudio.sound_end), then the CD, the pad and the GPU, which are Godot's"
   },
   "0x80015a48": {
    "name": "res_upload_spu",

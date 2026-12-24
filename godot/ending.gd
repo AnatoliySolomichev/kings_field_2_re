@@ -69,6 +69,7 @@ static func frames_decoded(count: int, step := 1) -> int:
 # @orig end:0x80011d04 end_entry  status:verified -- the jump to end_main, run from in main_check
 # @orig end:0x80011ae0 end_graphics  status:transcribed -- whole: the black display, in the shell's 640 by 240, under the movie's player; the environments' other fields and the double buffer are Godot's
 func _ready() -> void:
+	_init_sound()                     # end_main's 0x80011a08, before end_graphics
 	var black := ColorRect.new()
 	black.color = Color.BLACK
 	black.size = Vector2(640, 240)
@@ -81,6 +82,15 @@ func _ready() -> void:
 	steps = plan(_arg())
 	_next()
 	set_process(true)
+
+
+# sub_80011c24, end_main's sound: SsInit (0x8001c510, whose body is
+# GAME.EXE's 0x80067894), the main volume 0 (SsSetMVol) and the CD's mixing
+# on (SsSetSerialAttr(0, 0, 1)). The port's movies play their own sound; what
+# is here is the SsInit, which silences the chip GAME.EXE left sounding.
+# @orig end:0x80011c24 sub_80011c24  status:partial -- SsInit's silence (KFAudio.chip_reset); the main volume and the CD's mixing are the movie player's
+func _init_sound() -> void:
+	KFAudio.chip_reset()
 
 
 # @port data -- ending.json: the three movies' names, counts and letterboxes, off END.EXE

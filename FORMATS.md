@@ -8283,7 +8283,18 @@ menu, it starts (`sub_80015240`); turned off, it stops (`menu.gd
 _music_back`). The levels' code turns it down too -- the finale's
 (`level_overlay_tick`), 2 a vertical blank from the music byte, then on the
 short ending stopped and closed -- and `KFAudio.run` carries those calls
-out, each on its blank. Not yet: SsSetMVol, the chip's main volume.
+out, each on its blank. QUIT GAME's wait turns it down a step each time
+round (`0x8001e68c`, SsSeqSetVol on 0x801b0a08, from the music byte to 0),
+and every way out of game_main ends the sound (`sub_80015064` ->
+`sub_80015354`): the music, if it plays, to 0, stopped and closed; every
+slot's bank closed and put at -1; libsnd's tick off (SsEnd, `0x80072a94`).
+The voices still sounding go on until the next executable's SsInit --
+OPEN.EXE's `init_sound`, END.EXE's `sub_80011c24` (whose body is
+GAME.EXE's `0x80067894`) -- silences the chip; and a game's start brings it
+all up again (`sub_8001509c`). In the port since 2026-12-24: `menu.gd`
+`_heard` acts the wait's steps, `KFGame.shutdown` and `KFAudio.sound_end`
+the exits, `KFAudio.chip_reset` the next executable's SsInit, and
+`KFAudio.sound_init` the start. Not yet: SsSetMVol, the chip's main volume.
 
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its

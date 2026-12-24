@@ -1943,6 +1943,10 @@ func _heard() -> void:
 		if c is Array:
 			if String(c[0]) == "play":
 				a.play_at(int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5]))
+			elif String(c[0]) == "music":
+				# SsSeqSetVol on the music's number (0x801b0a08), as the
+				# quit's wait turns it down a step each time round
+				a.lib.seq_set_vol(a.music_seq, int(c[1]), int(c[2]))
 		else:
 			a.ui(int(c))
 	heard.clear()
@@ -2752,12 +2756,14 @@ func save_message(o: Dictionary, lines: Array, x: int, y: int, w: int, h: int, l
 # menu_system's -2, pause_menu's, sub_800305d8's game state 2, and game_main's
 # arm for it -- next_exe 0, back to the shell, which runs OPEN.EXE; open_main,
 # seeing overlay_arg 1, goes straight to the title. The music's fade during
-# the wait is not here; nor is the sound.
-# @orig game:0x8001e620 menu_system+0x19c  status:transcribed -- the "please wait" box, 0x5a times, and the music's fade a step each (menu.gd _step's "please_wait", held to the game's own through pages_check); the port plays no sequence for it to fade, and the CD's stop (sub_80061e00) is Godot's
+# the wait is _step's (the steps acted by _heard), and the sound's end is
+# sub_80015064's, KFGame.shutdown, on the way out.
+# @orig game:0x8001e620 menu_system+0x19c  status:transcribed -- the "please wait" box, 0x5a times, and the music's fade a step each (menu.gd _step's "please_wait", held to the game's own through pages_check; SsSeqSetVol acted by _heard); the CD's stop (sub_80061e00) is Godot's
 # @orig game:0x80015034 game_main+0x460  status:transcribed -- state 2: next_exe 0, and back to the shell
 func _quit() -> void:
 	KFInfo.note("menu: quit game")
 	_close()
+	KFGame.shutdown()                 # 0x80015034
 	var shell = load("res://boot.gd")
 	shell.next_exe = shell.OPEN
 	shell.overlay_arg = 1

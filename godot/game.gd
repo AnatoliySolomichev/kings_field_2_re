@@ -153,6 +153,7 @@ static var enhanced := false
 static func leave(tree: SceneTree, word: int) -> void:
 	if word != Exit.TO_ENDING_A and word != Exit.TO_ENDING_B:
 		return
+	shutdown()                        # 0x80014ff4, 0x80015014
 	var shell = load("res://boot.gd")
 	shell.next_exe = shell.END
 	shell.overlay_arg = 2 if word == Exit.TO_ENDING_A else 3
@@ -160,6 +161,14 @@ static func leave(tree: SceneTree, word: int) -> void:
 		int(shell.overlay_arg)])
 	modal = false
 	tree.change_scene_to_file("res://boot.tscn")
+
+
+# sub_80015064, at each of game_main's exits -- to OPEN.EXE (the word 2)
+# and to END.EXE (3 and 4): the sound's end (sub_80015354), then the CD
+# stopped (0x8001a5c0), PadStop and ResetGraph(3).
+# @port engine -- sub_80015064, which data/engine.json counts the engine's: the sound's end (KFAudio.sound_end) is the game's part
+static func shutdown() -> void:
+	KFAudio.get_audio().sound_end()
 
 
 # vblank_tick (0x80019570), on root counter 3's interrupt every vertical

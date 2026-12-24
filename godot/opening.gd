@@ -188,7 +188,8 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
-# init_sound (0x80012644): SsInit, no tick on the vertical blank
+# init_sound (0x80012644): SsInit -- the chip GAME.EXE may have left
+# sounding silenced (KFAudio.chip_reset) --, no tick on the vertical blank
 # (SsSetTickMode(0x1000)), the reverb's type 5 (SsUtSetReverbType), the
 # chip's main volume 0, the reverb on and its depth 0x30 each side
 # (SsUtReverbOn, SsUtSetReverbDepth), the CD's mixing on (SsSetSerialAttr)
@@ -197,6 +198,7 @@ func _process(dt: float) -> void:
 # the menu's two notes read nothing round it), and the chip.
 # @orig open:0x80012644 init_sound  status:partial -- the library and the chip made; not the main volume (0 here, 0x7f as the title comes in: KFSpu takes it as whole), the reverb (the port's chip has none) or the CD's mixing
 func _init_sound() -> void:
+	KFAudio.chip_reset()              # SsInit's SpuInit: the console has one chip
 	snd_lib = KFLibSnd.new()
 	if FileAccess.file_exists("res://sound.json"):
 		var d = JSON.parse_string(FileAccess.get_file_as_string("res://sound.json"))
