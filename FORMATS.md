@@ -6628,7 +6628,7 @@ left it tests **two ways**:
 | | |
 | --- | --- |
 | a **circle** | radius = the `u16` at `object_type_table[type] + 4`, through `in_range`. When the row's byte `+3` has bit `0x10` the radius is scaled by the object's own byte `+0x38` over 128 — the same byte `level_state_write` saves |
-| an **oriented rectangle** | only when that radius is zero *and* the object's own byte `+3` has bit `4`: half-extents from the row's `+0xe` and `+0x10`, through `in_oriented_rect` (`0x80016d3c`), which turns the offset into the object's frame with `game_cos` and `game_sin` off the angle at `object+0x24` |
+| an **oriented rectangle** | only when that radius is zero *and* the object's own byte `+3` has bit `4`: half-extents from the row's `+0xe` and `+0x10`, through `in_oriented_rect` (`0x80016d3c`), which is handed the angles at `object+0x24` and turns the offset into the object's frame with `game_cos` and `game_sin` off the halfword after, the yaw at `+0x26` (`lh $a0, 0x2($s2)`) |
 
 So an object's collision is **in its type's row, not in its placement
 record** — which is why looking for it in the record found nothing. The
@@ -6643,8 +6643,21 @@ radius**, and the values are 128, 150, 200, 400, 450, 500, 600, 750 and
 object's byte `+3` for bit `4` again, and slides the player around it using
 the angle at `object+0x26`.
 
-**This is read and not yet checked against the game.** `emu/bp23.lua` logs
-every call with the shape and the numbers it was given.
+**Held to the game's own since 2026-12-24.** `tools/routines.py
+object_cases` runs `object_collide` over every level's table as its own
+loader leaves it, a few records hidden (`+0` 0), emptied (the type 0xff),
+rescaled (`+0x38`) or moved first, a point near one of the shaped objects
+or anywhere, the asker's radius and height and `current_object` strewn:
+`collision.gd object_collide` answers the same slot in 1400 of 1400; the
+rectangle turned by `+0x24` fails 19 (and 8 of the self-test's 750
+recorded steps). `current_object` is set only for a live slot and put back
+to 0 as `object_interpreter` ends (`0x8004b4ec`), so the player's and the
+effects' queries skip nothing. Before, the port tested the list the build
+took off the first frame's table (`collNN.json`'s `objects`), with patches
+for what level 5's trees and level 6's statues change; an object the
+levels' code hid, showed or moved since collided where the first frame had
+it. `emu/bp23.lua` logs every call with the shape and the numbers it was
+given.
 
 ### The scale triple is a switch, and an object stamps itself into the terrain
 

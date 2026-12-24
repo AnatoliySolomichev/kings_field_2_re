@@ -1393,7 +1393,9 @@ each one is also in its function's marker, as `partial` and what differs:
     json; its `cells`, `upper`, `light`, `fence` and `occ` are all bytes of
     `KFGrid`, and `doors.gd`'s stamps (`_stamp`, `_stamp_table`,
     `stamp_rect`, which keep only what the port's cells keep) belong on it
-    through objplace.gd's.
+    through objplace.gd's. The objects' collision reads the table since
+    2026-12-24 (`collision.gd object_collide`, 1400 of 1400 against the
+    game's own); `collide_target`'s object case did already.
   - **a door's state in the table is doors.gd's**, 0, where the loader
     leaves 2 with 999 at `+0x40`: `views()` writes it over once a frame
     until doors.gd keeps its doors in the table.

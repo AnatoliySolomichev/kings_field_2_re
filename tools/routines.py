@@ -389,7 +389,80 @@ def cases(n=300, snap=SNAP):
     out["collide_target"] = target_cases()
     out["actor_spot"] = spot_cases(cpu, rg)
     out["step_distances"] = step_cases(cpu, rg)
+    out["object_collide"] = object_cases(rg)
     return out
+
+
+OBJECT_COLLIDE, CURRENT_OBJECT, OBJECT_STRIDE = 0x80045AC8, 0x80198394, 0x44
+_object_levels = []      # each level's table and type rows, which object_cases' rows name
+
+
+def object_cases(rg, per=50):
+    """object_collide (0x80045ac8), the game's own, over every level's object
+    table as its own load_object_placement leaves it (mipsrun.level_cpu): a
+    point near one of its objects with a shape -- a circle of its row's +4,
+    scaled by +0x38 on the row's +3 & 0x10, or a rectangle on its own +3 & 4
+    -- or anywhere, the asker's radius and height, current_object (none
+    mostly, else a slot) and a few records changed first: hidden (+0 0),
+    emptied (the type 0xff), rescaled (+0x38) or moved. Each row: the
+    level's index into _object_levels, the point, the radius, the height,
+    current_object's slot (-1 none), the count of changes and each (slot,
+    offset, size, value), the slot it answered (-1 none), and 1."""
+    import mipsrun
+    rows = []
+    del _object_levels[:]
+    for lv in range(28):
+        try:
+            cpu = mipsrun.level_cpu(lv)
+        except Exception:
+            continue
+        table = bytes(cpu.rd(OBJECT_TABLE + i, 1) for i in range(OBJECT_STRIDE * 396))
+        types = bytes(cpu.rd(OBJECT_TYPES + i, 1) for i in range(24 * 332))
+        li = len(_object_levels)
+        _object_levels.append({"level": lv, "table": table.hex(), "types": types.hex()})
+
+        def u16(b, o):
+            return b[o] | (b[o + 1] << 8)
+
+        shaped = []
+        for k in range(396):
+            r = table[OBJECT_STRIDE * k:OBJECT_STRIDE * (k + 1)]
+            t = u16(r, 6)
+            if t == 0xFF or r[0] == 0:
+                continue
+            row = types[24 * t:24 * t + 24]
+            if u16(row, 4) or r[3] & 4:
+                shaped.append(k)
+        for _ in range(per):
+            changes = []
+            for _c in range(rg.choice((0, 0, 1, 2, 4))):
+                k = rg.choice(shaped) if shaped and rg.random() < 0.8 else rg.randrange(396)
+                change = rg.choice(((0, 1, 0), (0, 1, 2), (6, 2, 0xFF), (0x38, 1, rg.randrange(256)),
+                                    (0x14, 4, None), (0x1C, 4, None), (3, 1, None)))
+                off, size, value = change
+                if value is None:
+                    old = int.from_bytes(table[OBJECT_STRIDE * k + off:OBJECT_STRIDE * k + off + size], "little")
+                    value = (old ^ 4) if off == 3 else (old + rg.randrange(-0x600, 0x600)) & 0xFFFFFFFF
+                changes.append([k, off, size, value])
+            c2 = mipsrun.CPU(bytearray(cpu.ram))
+            for k, off, size, value in changes:
+                c2.wr(OBJECT_TABLE + OBJECT_STRIDE * k + off, size, value)
+            if shaped and rg.random() < 0.85:
+                k = rg.choice(shaped)
+                at = OBJECT_TABLE + OBJECT_STRIDE * k
+                x = s32(c2.rd(at + 0x14, 4)) + rg.randrange(-0x600, 0x600)
+                y = s32(c2.rd(at + 0x18, 4)) + rg.randrange(-0x400, 0x200)
+                z = s32(c2.rd(at + 0x1C, 4)) + rg.randrange(-0x600, 0x600)
+            else:
+                x, y, z = rg.randrange(0, 80 << 11), rg.randrange(-0x8000, 0x1000), rg.randrange(0, 80 << 11)
+            r = rg.choice((0, 0x100, 0x190, 0x200, rg.randrange(0x600)))
+            own = rg.choice((0x6A4, 0x258, 0x2710, rg.randrange(0x2000)))
+            me = rg.choice((-1, -1, -1, rg.choice(shaped) if shaped else -1))
+            c2.wr(CURRENT_OBJECT, 4, OBJECT_TABLE + OBJECT_STRIDE * me if me >= 0 else 0)
+            got = s32(c2.call(OBJECT_COLLIDE, x & 0xFFFFFFFF, y & 0xFFFFFFFF, z & 0xFFFFFFFF, r, own))
+            rows.append([li, x, y, z, r, own, me, len(changes)] + [v for ch in changes for v in ch]
+                        + [got, 1])
+    return rows
 
 
 STEP_DISTANCES, PLAYER_HORIZONTAL = 0x8002FC94, 0x8002E3F8
@@ -683,7 +756,8 @@ def export(out_dir):
         return None
     path = os.path.join(out_dir, "routinecheck.json")
     with open(path, "w") as fh:
-        json.dump({"snapshot": SNAP, "routines": c}, fh, separators=(",", ":"))
+        json.dump({"snapshot": SNAP, "routines": c, "object_levels": _object_levels}, fh,
+                  separators=(",", ":"))
     return path
 
 

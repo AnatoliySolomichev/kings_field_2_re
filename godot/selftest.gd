@@ -3482,6 +3482,10 @@ func _music() -> bool:
 var target_pl = null
 # an actors.gd for actor_spot's cases, likewise
 var spot_an = null
+# the level object_collide's cases last read, its table and type rows
+var obj_level := -1
+var obj_table := PackedByteArray()
+var obj_types := PackedByteArray()
 
 
 # The game's own small routines, called by tools/mipsrun.py over a snapshot
@@ -3499,7 +3503,8 @@ var spot_an = null
 # collide_target's object case over every level's solid objects, each
 # record and its type row put into the table (player.gd collide_target);
 # actor_spot_taken and actor_in_range over strewn slots (actors.gd first_at);
-# player_step_distances (player.gd step_distances).
+# player_step_distances (player.gd step_distances); object_collide over
+# every level's table, records changed (collision.gd object_collide).
 func _routines() -> bool:
 	if not FileAccess.file_exists("res://routinecheck.json"):
 		print("routines: no cases to check against")
@@ -3651,6 +3656,34 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "sound_end playing %d seq %d: godot %s %s %s, the game %s" % [c[0], c[1], str(spy.spy_log), str(ok_close), str(ok_slots), str(music_said)]
 					au0.free()
+				"object_collide":
+					# the level's table and rows into KFObjTable, the case's changes
+					# over them, then collision.gd object_collide at the asker's size
+					var lvs: Array = doc.get("object_levels", [])
+					var li: int = c[0]
+					if li != obj_level:
+						obj_level = li
+						obj_table = PackedByteArray(str(lvs[li]["table"]).hex_decode())
+						obj_types = PackedByteArray(str(lvs[li]["types"]).hex_decode())
+					KFObjTable.bytes = obj_table.duplicate()
+					KFObjTable.types = obj_types
+					var nch: int = c[7]
+					for i in nch:
+						var ch: Array = c.slice(8 + 4 * i, 12 + 4 * i)
+						KFObjTable.put(ch[0], ch[1], ch[2], ch[3])
+					var keep_r := coll.radius
+					var keep_b := coll.body
+					coll.radius = c[4]
+					coll.body = c[5]
+					var hit_slot: int = coll.object_collide(c[1], c[2], c[3], c[6])
+					coll.radius = keep_r
+					coll.body = keep_b
+					var game_slot: int = c[c.size() - 2]
+					got = 1 if hit_slot == game_slot else 0
+					if got == 0 and first == "":
+						first = "object_collide on level %d at %s r %d own %d skipping %d, changes %s: godot %d, the game %d" % [
+							int(lvs[li]["level"]), str(c.slice(1, 4)), c[4], c[5], c[6],
+							str(c.slice(8, 8 + 4 * nch)), hit_slot, game_slot]
 				"step_distances":
 					# player.gd step_distances over the two speeds, and the two calls'
 					# angles off the facing as _walk takes them

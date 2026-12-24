@@ -115,6 +115,14 @@ static func type_u16(t: int, off: int) -> int:
 	return int(types[o]) | (int(types[o + 1]) << 8)
 
 
+# @port helper -- a byte of type t's row at off (0 past the rows the level has)
+static func type_u8(t: int, off: int) -> int:
+	var o := 24 * t + off
+	if t < 0 or o >= types.size():
+		return 0
+	return int(types[o])
+
+
 # @port helper -- whether a game address is inside the table
 static func has(a: int) -> bool:
 	return a >= BASE and a < BASE + SIZE

@@ -2089,7 +2089,13 @@ fails 138. And `player_step_distances` (`step_cases`), `player_walk`'s
 tail run on a frame laid as `player_walk`'s, the speeds strewn to the
 limits of a halfword and the facing, `player_horizontal` stood in: 600 of
 600 against `player.gd step_distances`, the two calls' angles and
-distances and the magnitude; the root left a word fails 55.
+distances and the magnitude; the root left a word fails 55. And
+`object_collide` (`object_cases`) over every level's table as its loader
+leaves it, a few records hidden, emptied, rescaled or moved, a point near
+a shaped object or anywhere, the asker's size and `current_object`
+strewn; the 28 tables and type rows go into `routinecheck.json` once
+(`object_levels`): 1400 of 1400 against `collision.gd object_collide`; the
+rectangle turned by `+0x24` fails 19.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

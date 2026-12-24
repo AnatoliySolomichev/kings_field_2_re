@@ -817,22 +817,71 @@ func in_oriented_rect(ang: int, px: int, py: int, pz: int, x: int, y: int,
 	return d if _heights(py, y, top, own) else -1
 
 
-# 0x80045ac8: the index in `objects` of the first one (x, y, z) runs into.
-# @orig game:0x80045ac8 object_collide  status:transcribed
-func object_collide(x: int, y: int, z: int) -> int:
-	for i in objects.size():
-		var o: Array = objects[i]
-		if not objects_off.is_empty() and objects_off.has(int(o[0])):
+# object_collide (0x80045ac8): the slot of the first object (x, y, z) runs
+# into, at the asker's radius (`radius`) and height (`body`), or -1. It walks
+# the object table as it stands -- the port's KFObjTable, which the loader,
+# the arms and the levels' code keep -- skipping a type of 0xff, a +0 of 0
+# and the object running (current_object, `me`: none outside
+# object_interpreter, which leaves it 0); a circle of the type row's +4,
+# times +0x38 / 128 when the row's +3 has 0x10, round its place, the
+# record's +0xc the top (in_range); or, where that radius is 0 and the
+# record's own +3 has 4, a rectangle of the row's +0xe by +0x10 turned by
+# its yaw, +0x26 (in_oriented_rect, handed +0x24, reads the halfword after).
+# With no table loaded, the build's list
+# (collNN.json's `objects`, the first frame's), as before 2026-12-24 --
+# when an object the levels' code hid, showed or moved since collided where
+# the first frame had it.
+# @orig game:0x80045ac8 object_collide  status:verified 1400/1400 -- tools/routines.py object_cases: the game's own over every level's table as its loader leaves it, records hidden, emptied and moved at random, the asker's radius and height and current_object strewn; the self-test this to it
+func object_collide(x: int, y: int, z: int, me := -1) -> int:
+	if KFObjTable.bytes.size() != KFObjTable.SIZE:
+		for o in objects:
+			if not objects_off.is_empty() and objects_off.has(int(o[0])):
+				continue
+			var hit := -1
+			if int(o[1]) == 0:
+				hit = in_range(o[5], o[6], o[7], x, y, z, int(o[2]) + radius, o[8], body)
+			else:
+				hit = in_oriented_rect(o[9], o[5], o[6], o[7], x, y, z,
+					int(o[2]) + radius, int(o[3]) + radius, o[8], body)
+			if hit != -1:
+				return int(o[0])
+		return -1
+	for k in KFObjTable.COUNT:
+		var t := KFObjTable.u16(k, 6)
+		if t == 0xFF or KFObjTable.u8(k, 0) == 0 or k == me:
 			continue
+		var r := KFObjTable.type_u16(t, 4)
+		if KFObjTable.type_u8(t, 3) & 0x10:
+			r = (r * KFObjTable.u8(k, 0x38)) >> 7
 		var hit := -1
-		if int(o[1]) == 0:
-			hit = in_range(o[5], o[6], o[7], x, y, z, int(o[2]) + radius, o[8], body)
+		if r != 0:
+			hit = in_range(KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x18), KFObjTable.s32(k, 0x1C),
+				x, y, z, r + radius, KFObjTable.u16(k, 0xC), body)
+		elif KFObjTable.u8(k, 3) & 4:
+			# handed the angles at +0x24, in_oriented_rect reads the yaw, +0x26
+			hit = in_oriented_rect(KFObjTable.u16(k, 0x26), KFObjTable.s32(k, 0x14),
+				KFObjTable.s32(k, 0x18), KFObjTable.s32(k, 0x1C), x, y, z,
+				KFObjTable.type_u16(t, 0xE) + radius, KFObjTable.type_u16(t, 0x10) + radius,
+				KFObjTable.u16(k, 0xC), body)
 		else:
-			hit = in_oriented_rect(o[9], o[5], o[6], o[7], x, y, z,
-				int(o[2]) + radius, int(o[3]) + radius, o[8], body)
+			continue
 		if hit != -1:
-			return i
+			return k
 	return -1
+
+
+# What player_horizontal's rectangle slide reads of the object it ran into
+# (0x8002e7c4..): whether it is a rectangle -- its own +3 has 4 -- and its
+# yaw, +0x26; off the table as it stands, or the build's list with none.
+# [rect, the yaw].
+# @port helper -- an object's +3 & 4 and +0x26, the table's or the export's
+func object_rect(k: int) -> Array:
+	if KFObjTable.bytes.size() == KFObjTable.SIZE and k >= 0 and k < KFObjTable.COUNT:
+		return [KFObjTable.u8(k, 3) & 4 != 0, KFObjTable.u16(k, 0x26)]
+	for o in objects:
+		if int(o[0]) == k:
+			return [int(o[4]) & 4 != 0, int(o[9])]
+	return [false, 0]
 
 
 # A circle whose object's +0 or +0x38 the game has changed since the export
@@ -852,7 +901,7 @@ func object_moved(slot: int, on: bool, r: int) -> void:
 
 
 # collide_query with the player's 0x31, the objects included: the tile answer
-# with "object" the index hit or -1.
+# with "object" the slot hit or -1.
 # @orig game:0x80033f38 collide_query  status:partial -- tiles and objects; not the creatures (0x10)
 func query_all(x: int, y: int, z: int) -> Dictionary:
 	var q := query(x, y, z)
@@ -862,10 +911,10 @@ func query_all(x: int, y: int, z: int) -> Dictionary:
 	if cx < 0 or cx >= W or cz < 0 or cz >= W or occ.is_empty() \
 			or occ[cz * W + cx] == 0:
 		return q
-	var i := object_collide(x, y, z)
-	if i != -1:
+	var k := object_collide(x, y, z)
+	if k != -1:
 		q["mask"] = int(q["mask"]) | OBJECT_BIT
-		q["object"] = i
+		q["object"] = k
 	return q
 
 

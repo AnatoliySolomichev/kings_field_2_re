@@ -3745,20 +3745,20 @@ func _horizontal(angle: int, dist: int) -> void:
 			step.x = s4                   # 0x8002ec7c: whatever it ends on
 			step.z = s2
 			return
-		var oi: int = q["object"]
-		if oi != -1 and (int(coll.objects[oi][4]) & 4) and tries < RECT_TRIES.size():
-			var o: Array = coll.objects[oi]
+		var oi: int = q["object"]                 # the slot it ran into (object_collide)
+		var orect: Array = coll.object_rect(oi) if oi != -1 else [false, 0]
+		if oi != -1 and bool(orect[0]) and tries < RECT_TRIES.size():
 			tries += 1
 			var d := absi(dist)
 			if tries == 1:
-				rel = coll._s16(coll.ratan2(s2, s4) - 0x400 - (int(o[9]) & 0xFFFF))
+				rel = coll._s16(coll.ratan2(s2, s4) - 0x400 - (int(orect[1]) & 0xFFFF))
 			var u: int = (d * coll.game_cos(rel)) >> 12
 			var v: int = (d * coll.game_sin(rel)) >> 12
 			if tries & 1:
 				if v != 0: u = 0
 			elif u != 0:
 				v = 0
-			var turn: int = coll._s16(o[9]) + RECT_TRIES[tries - 1]
+			var turn: int = coll._s16(int(orect[1])) + RECT_TRIES[tries - 1]
 			var c := coll.game_cos(turn)
 			var sn := coll.game_sin(turn)
 			s4 = ((u * c) >> 12) - ((v * sn) >> 12)
@@ -3768,7 +3768,7 @@ func _horizontal(angle: int, dist: int) -> void:
 			pushes += 1
 			if pushes == 2:
 				break
-			var tg := collide_target(who, int(coll.objects[oi][0]) if oi != -1 else -1)   # 0x8002ea28
+			var tg := collide_target(who, oi)   # 0x8002ea28
 			var ox := int(tg[0])
 			var oz := int(tg[2])
 			var r := AROUND + int(tg[3])
