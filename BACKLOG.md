@@ -1174,9 +1174,11 @@ once. In order:
    Doors, Loot and Crossing each run on a clock of their own, in the scene's
    order, and the game's is objects, player, creatures, effects, the level. Until
    one tick runs them in that order, a whole frame cannot be compared.
-4. **One generator.** actors.gd has its own, effects.gd, player.gd, levelup.gd
-   and loot.gd ask Godot's. They want one, the game's, its seed copied each frame
-   from `0x85ec`.
+4. **One generator -- in, 2026-12-24.** actors.gd and audio.gd had their own,
+   effects.gd, player.gd, levelup.gd, crossing.gd, loot.gd and props.gd asked
+   Godot's; every one asks `KFRand.rand` now (`godot/rand.gd`, the BIOS's
+   rule, one `next`). Left: its seed copied each frame from `0x85ec` when the
+   port runs locked to a session.
 5. **Locked, then free.** The port taken to the game's state, one frame run and
    compared, for all the tables; then free from a save loaded in both.
 6. **The walkthrough.** Across a level change the two part: the game loads in the
@@ -1633,10 +1635,8 @@ each one is also in its function's marker, as `partial` and what differs:
   (`items.gd`, `levelin.gd`, both held to the game's own since, 300 of 300;
   `levelin.gd`'s answered the sum of the two counts where the game answers
   0 or 1, which every caller only tested above 0) -- which go when the rows
-  become views of the table; and `rand`: every
-  module keeps its own generator (`actors.gd`, `audio.gd`, `effects.gd`,
-  `player.gd`), where the game has one sequence -- which the port's seed,
-  not the game's, keeps from showing.
+  become views of the table. `rand` is one since 2026-12-24 (`KFRand`): every
+  module had kept its own generator, where the game has one sequence.
 
 * **What creatures throw: in, but for one arm.** `actor_animation_effects`'
   arms and the kinds only creatures throw are read and in the port

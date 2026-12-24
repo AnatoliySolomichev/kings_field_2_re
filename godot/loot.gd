@@ -3496,7 +3496,7 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 
 # object_give's .L14: USE takes it if give_item has room -- arrows bring
 # 4 to 9 more, light arrows 4 -- else, or for any other button, it goes back.
-# @orig game:0x8005dff0 object_give+0x4c0  status:transcribed -- the decision and give_item; the arrows' extra by the port's random, not rand(); not the level's hook give_item calls
+# @orig game:0x8005dff0 object_give+0x4c0  status:transcribed -- the decision and give_item, the level's entry 6 inside it (items.gd); the arrows' extra by the game's rand (KFRand)
 static func _decide(g: Dictionary, use: bool) -> void:
 	var r = g["row"]
 	var take := false
@@ -3506,7 +3506,7 @@ static func _decide(g: Dictionary, use: bool) -> void:
 		if not take:
 			KFMessages.announce(KFItems.FULL_MESSAGE)
 		elif int(r["type"]) == ARROWS:
-			var more := ((6 * (randi() & 0x7FFF)) >> 15) + 4
+			var more := ((6 * KFRand.rand()) >> 15) + 4
 			var n := int(items.a[ARROWS])
 			items.a[ARROWS] = n + more if n < KFItems.CAP - more else KFItems.CAP
 		elif int(r["type"]) == LIGHT_ARROWS:

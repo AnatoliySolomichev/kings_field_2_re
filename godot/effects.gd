@@ -3826,9 +3826,9 @@ func set_field(name: String, v: int) -> void:
 		"paralysis": player.get("caps")["paralysis"] = v
 
 
-# @port helper -- the BIOS's rand, for the sparkles
+# @port helper -- KFRand.rand, the game's one sequence, for the sparkles
 func rand() -> int:
-	return randi() & 0x7FFF
+	return KFRand.rand()
 
 
 # sub_8003456c from an effect: kept for the world's shader, which blends the

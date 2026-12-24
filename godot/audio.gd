@@ -70,7 +70,6 @@ var dry := false                      # the self-test's: no pair read
 var hearing := false                  # the self-test's: what is asked of it, kept in heard
 var heard := []                       # ["sound_play_2d", sound, v], while hearing
 var blanks := 0                       # vblank_count (0x801c12e8): the vertical blanks so far
-var rand_next := 1
 var _later: Array = []                # calls held for the vertical blanks a VSync waits
 var ticking := true                   # libsnd's tick on the vertical blank: SsStart puts it on, SsEnd takes it off
 var _clock := 0.0
@@ -487,10 +486,9 @@ func world() -> Dictionary:
 		"rand": Callable(self, "_rand")}
 
 
-# @orig game:0x800796c0 rand  status:transcribed -- BIOS A0:2F behind it; the seed is not the game's, and the port's other callers of rand keep their own
+# @port helper -- KFRand.rand, the game's one sequence, for the sounds' world
 func _rand() -> int:
-	rand_next = (rand_next * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
-	return (rand_next >> 16) & 0x7FFF
+	return KFRand.rand()
 
 
 # The calls KFSound's routines and the levels' code made, carried out: a

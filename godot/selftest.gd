@@ -4168,7 +4168,7 @@ func _creature_hits() -> bool:
 		a["rec"] = kind["behaviours"][ri] if ri >= 0 else null
 		an.kinds = {0: kind}
 		an.actors = [a]
-		an.rand_next = int(c["seed"])
+		KFRand.next = int(c["seed"])     # the game's one sequence, as the case's model starts it
 		KFTalk.flags[0x79] = int(c["kills"][0])
 		KFTalk.flags[0x7A] = int(c["kills"][1])
 		var pt = null
@@ -4240,7 +4240,7 @@ func _strike_areas() -> bool:
 			actors[int(k)] = a
 		an.kinds = kinds
 		an.actors = actors
-		an.rand_next = int(c["seed"])
+		KFRand.next = int(c["seed"])     # the game's one sequence, as the case's model starts it
 		KFTalk.flags[0x79] = int(c["kills"][0])
 		KFTalk.flags[0x7A] = int(c["kills"][1])
 		var outs: Array = an.strike_area(_ints(c["p"]), int(c["near"]), int(c["radius"]),

@@ -1884,9 +1884,9 @@ func spawn(a1: int, kind: int, point: Array, args: Array) -> int:
 	return s / 0x4C + 1 if s >= 0 else 0
 
 
-# @port helper -- the BIOS's rand, for haze
+# @port helper -- KFRand.rand, the game's one sequence, for haze
 func rand() -> int:
-	return randi() & 0x7FFF
+	return KFRand.rand()
 
 
 # @port helper -- the player's casting fields as tools/magic.py's state
@@ -2379,9 +2379,9 @@ func _hit(attacks: Array, effect: int, scale: int, pct: int, at: Vector3i, has_a
 	_apply_damage(dmg, has_at, at, effect)
 
 
-# @port helper -- the BIOS's rand, 0..0x7fff
+# @port helper -- KFRand.rand, the game's one sequence, 0..0x7fff
 static func _rand() -> int:
-	return randi() & 0x7FFF
+	return KFRand.rand()
 
 
 # @port helper -- two's complement of a 32-bit product, as mflo leaves it

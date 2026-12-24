@@ -76,7 +76,7 @@ func _ready() -> void:
 							if m is BaseMaterial3D and not flame_mats.has(m):
 								flame_mats.append(m)
 	for r in d.get("levels", {}).get(str(lv), []):
-		var rec := init_record(r, coll as KFCollision, randi() & 0x7FFF)
+		var rec := init_record(r, coll as KFCollision, KFRand.rand())
 		var holder := Node3D.new()
 		holder.position = Vector3(float(rec["x"]) / 1000.0, -float(rec["y"]) / 1000.0,
 			-float(rec["z"]) / 1000.0)

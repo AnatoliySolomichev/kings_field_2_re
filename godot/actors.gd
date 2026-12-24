@@ -53,7 +53,6 @@ var talk_restore := -1         # its +0xc after the last, or -1
 var nodes := {}                # slot -> its node in the Creatures scene
 var frame := 0
 var spawn_anywhere := true     # 0x801b24f2
-var rand_next := 1             # not `seed`, which is a global function
 var show_all := false
 var acc := 0.0
 var changes := 0
@@ -1317,12 +1316,10 @@ func _home(a: Dictionary) -> void:
 	a["pz"] = a["z"]
 
 
-# BIOS A0:2F, which is what rand at 0x800796c0 calls. The seed is not the
-# game's: every other caller of rand moves the same sequence along.
-# @orig game:0x800796c0 rand  status:transcribed -- BIOS A0:2F behind it; the seed is not the game's
+# The game's rand, the one sequence every caller moves along (KFRand).
+# @port helper -- KFRand.rand, which ai.gd's seam is handed
 func _rand() -> int:
-	rand_next = (rand_next * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
-	return (rand_next >> 16) & 0x7FFF
+	return KFRand.rand()
 
 
 # @port helper -- writes the state, the game's +9, and logs the change

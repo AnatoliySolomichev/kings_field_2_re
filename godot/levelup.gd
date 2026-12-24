@@ -68,13 +68,13 @@ static func load_from(path := "res://levels.json") -> bool:
 # not, and that is said here rather than left to be discovered. `rolls`, when
 # given, answers in its place, in turn (the self-test's, the game's rand as
 # tools/levelup.py drew it), and s["rolls"] counts what was drawn.
-# @port helper -- Godot's randi in the place of the game's rand; not its sequence
+# @port helper -- the game's rand (KFRand), or the draws a check hands it
 static func _roll(s: Dictionary, rolls: Array) -> int:
 	var n := int(s.get("rolls", 0))
 	s["rolls"] = n + 1
 	if n < rolls.size():
 		return int(rolls[n])
-	return randi() & 0x7FFF
+	return KFRand.rand()
 
 
 # @port helper -- a word as the signed 32 bits the game keeps it in

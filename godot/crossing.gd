@@ -345,11 +345,11 @@ func scene_movie(n: int, runs: Array, clear: bool) -> void:
 # The movie str_play names for a record's first byte `n`: under 0x10
 # \STR\Snn.S, else -- the inns' records, 0xff -- \DRM\Dnn.S with
 # rand() * 18 >> 15, held to 17: one of the eighteen dreams at random.
-# @orig game:0x80060fd4 str_play+0x2b4  status:transcribed -- the two names (build_str_name, build_drm_name); the port's own rand, not the game's sequence
+# @orig game:0x80060fd4 str_play+0x2b4  status:transcribed -- the two names (build_str_name, build_drm_name); rand the game's one sequence (KFRand)
 static func movie_path(n: int) -> String:
 	if n < 0x10:
 		return "res://opening/cutscene%02d.ogv" % n
-	var k := mini(17, (18 * (randi() & 0x7FFF)) >> 15)
+	var k := mini(17, (18 * KFRand.rand()) >> 15)
 	return "res://opening/dream%02d.ogv" % k
 
 
