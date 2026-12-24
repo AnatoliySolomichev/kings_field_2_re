@@ -3206,11 +3206,12 @@ static func ichrius_step(p, key, c: KFCollision) -> bool:
 # Opcode 0xe8 for each of level 7's teleports, a frame of object_interpreter's
 # (KFTeleports.arm), over the port's bytes on a frame the player stands in
 # one or one has fired (+0x40 1, back to 0 as the player steps out), and
-# what it did acted: the player at the place, on its layer and facing its
-# way, put on the terrain (place_on_terrain). Not acted: the two
-# screen_captures and grid_mark; +0xa, the clock, and +1 are not drawn.
-# An 0xe7, which no level places, runs KFTeleports.fade_arm instead, and
-# its fades are not acted either.
+# what it did acted: the two screen_captures on either side (KFCapture,
+# which keeps the frame drawn before the player moves and holds the world
+# through its frames), the player at the place, on its layer and facing its
+# way, put on the terrain (place_on_terrain). Not acted: grid_mark; +0xa,
+# the clock, and +1 are not drawn. An 0xe7, which no level places, runs
+# KFTeleports.fade_arm instead, and its fades are not acted.
 # @port engine -- the teleports' arm a frame at a time over the port's bytes
 func _teleports() -> void:
 	if teleports.is_empty():
@@ -3242,6 +3243,17 @@ func _teleports() -> void:
 		else:
 			KFTeleports.arm(m, k)
 	_bytes_back(w)
+	var dirs := []
+	for c in m["calls"]:
+		if str(c[0]) == "capture":
+			dirs.append(KFTicks.s32(int(c[1])))
+	if not dirs.is_empty():             # the frame kept before the player moves
+		var cap := get_node_or_null("../Capture") as KFCapture
+		if cap == null:
+			cap = KFCapture.new()
+			cap.name = "Capture"
+			get_parent().add_child(cap)
+		cap.play(dirs)
 	for c in m["calls"]:
 		if str(c[0]) == "place":
 			player.gx = KFTicks.s32(KFLevelIn.rd(m, KFTriggers.PLAYER_POS, 4))

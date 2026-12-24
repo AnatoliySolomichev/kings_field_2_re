@@ -725,8 +725,14 @@ Eating heals. Left, roughly in order:
   keep. Level 7's entry 9 (the pedestal for Ichrius' key, opcode `0xa7`)
   and opcode `0xe8`'s arm (`0x8004a66c`), its twelve teleports, are in
   (FORMATS.md, "Level 7's teleports", 480 of 480 runs and 1440 of 1440
-  frames of the game's own) but for the two screen_captures, grid_mark,
-  the teleports' `+0xa` and `+1` (nothing drawn of them) and use_answer;
+  frames of the game's own) but for grid_mark, the teleports' `+0xa` and
+  `+1` (nothing drawn of them) and use_answer. The two screen_captures
+  (`0x8003daec`) are capture.gd's since 2026-12-24: every frame's two
+  packets held to the game's own (40 of 40), drawn into two Images in turn;
+  short of the console, a black texel with the STP bit (0x8000) goes
+  see-through in the port, which takes every texel that comes to 0 in 15
+  bits as the console's 0x0000, and nobody has seen it on a screen
+  (PLAYTEST 108);
   `place_player_on_terrain` and `collide_at_cell` are transcribed, not
   held to the game's own.
   The scenes are in (FORMATS.md, "The scenes"): cutscene_step whole, opcode

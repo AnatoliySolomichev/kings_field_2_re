@@ -5485,9 +5485,36 @@ player stands in one or one has fired and acts the move --
 `player.gd place_on_terrain` and `collision.gd at_cell`, transcribed --
 and level 7's pedestal is one of loot.gd's pedestals (`ichrius_step`, the
 port's verified `use_state` with the overlay's vectors), its key model
-`q133`. Not in the port: the two screen_captures, grid_mark (the port keeps
-no player in the grid), `+0xa` and `+1` (nothing of theirs is drawn), and
-use_answer.
+`q133`. Not in the port: grid_mark (the port keeps no player in the grid),
+`+0xa` and `+1` (nothing of theirs is drawn), and use_answer.
+
+**The two screen_captures** (`0x8003daec`; colour, 320, 240 and dir 1
+before the move, -1 after). DrawSync; StoreImage puts aside what VRAM
+holds at (320, 0, 320 by 240 -- the RECT at `0x8009c2d0`) into the
+resource buffers' far end, whose pointers (`0x8019915c`, `0x80199164`,
+`0x80199168`) are moved down for it; MoveImage copies the buffer drawn
+last (`draw_env[draw_buffer_index].clip` -- object_interpreter runs before
+render_frame, so the newest frame, not yet shown) there; both draw areas'
+`isbg` 0. Then 32 frames, each frame_begin_3d, two POLY_FT4s (code 0x2c,
+opaque, the texel under the colour) and frame_end_3d -- whose VSync(0) is
+the frame's whole wait, with no frame_limit, so a vertical blank a frame.
+The colour, a copy of the grey at `0x8009c304` (0x80 each), steps by 3
+(dir 0 or more) or -4 before each frame; the left quad takes the kept
+frame's columns 0 to 191 (page 0x105, VRAM 320) to screen x `0x140 - w` ..
+192, the right one columns 192 to 319 (page 0x108, VRAM 512) to 192 .. `w`,
+both from y `0xf0 - h` to `h`, and after each frame `w` grows by 4 times
+dir and `h` by 3 times dir. So with 1 the frame swells (to x -124 .. 444,
+y -93 .. 333) and whitens to 224, with -1 it shrinks to x 124 .. 196, y 93
+.. 147 and goes to black -- the seam at 192 stays. Nothing is cleared,
+`disp_env[i]` shows the buffer `draw_env[i]` does not draw, and a texel of
+0x0000 -- the cleared background, 0 to 12% of the screen in the 20
+snapshots' frame buffers -- is not drawn, so the buffers' older frames show
+through and around. LoadImage puts VRAM back, the pointers go to their
+place and `isbg` back to 1. Between the two calls nothing is drawn: the
+second keeps the first's last frame. The packets of every frame are held
+to the game's own (`tools/routines.py capture_cases`, 40 of 40, every
+field); `godot/capture.gd` draws them into two Images in turn (PLAYTEST
+108).
 
 **Opcode `0xe7`, the same teleport behind a fade** (`0x8004a120`), which no
 level places: the rectangle and the place are read as `0xe8` reads them, and

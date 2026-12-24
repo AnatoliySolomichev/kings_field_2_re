@@ -47,6 +47,9 @@ PLAYER_IN_RECT = 0x80046884
 LOB_SOLVE, GAME_SQRT12 = 0x80017210, 0x8007458C
 MATRIX_FROM_ANGLES = 0x800166F4
 ACTOR_SET_ANIMATION, RENDER_FRAME = 0x8005C0D4, 0x800422B8
+SCREEN_CAPTURE, FRAME_BEGIN_3D, FRAME_END_3D = 0x8003DAEC, 0x80035630, 0x80035700
+DRAW_SYNC, LOAD_IMAGE, STORE_IMAGE, MOVE_IMAGE = 0x80079BA0, 0x80079DC8, 0x80079E2C, 0x80079E90
+CURRENT_DRAW_SLOT, OT_POINTER = 0x80199170, 0x801A9174
 
 
 def s32(v):
@@ -326,7 +329,63 @@ def cases(n=300, snap=SNAP):
                      len(frames)] + frames + [1])
     del cpu.hooks[RENDER_FRAME]
     out["actor_set_animation"] = rows
+    out["screen_capture"] = capture_cases(open(path, "rb").read(), rg)
     return out
+
+
+def capture_cases(ram, rg, n=40):
+    """screen_capture (0x8003daec), the kept frame opcode 0xe8 draws on
+    either side of a teleport, on a machine of its own: DrawSync, StoreImage,
+    MoveImage and LoadImage stood in, frame_begin_3d pointing the draw slot
+    and the ordering table's first word at scratch, frame_end_3d taking the
+    two POLY_FT4s the frame filled. The game's two calls -- the grey at
+    0x8009c304, 320 by 240, dir 1 and -1 -- and colours, sizes and dirs
+    strewn about. Flat, for the self-test: r, g, b, w, h, dir, the frames,
+    each frame's two packets as [r, g, b, code, the four corners, the four
+    UVs, CLUT, page], 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(ram)
+    prims, ot = SCRATCH + 0x800, SCRATCH + 0x900
+    for a in (DRAW_SYNC, LOAD_IMAGE, STORE_IMAGE, MOVE_IMAGE):
+        cpu.hooks[a] = lambda c: 0
+    caught = []
+
+    def begin(c):
+        slot = c.rd(CURRENT_DRAW_SLOT, 4)
+        c.wr(slot + 4, 4, prims + 0x100)          # the slot's end
+        c.wr(slot + 8, 4, prims)                  # its next packet
+        c.wr(OT_POINTER, 4, ot)
+        c.wr(ot, 4, 0x00FFFFFF)
+
+    def end(c):
+        fr = []
+        for q in (prims, prims + 0x28):
+            fr += [c.rd(q + 4, 1), c.rd(q + 5, 1), c.rd(q + 6, 1), c.rd(q + 7, 1)]
+            fr += [s16(c.rd(q + 8 + 8 * i + j, 2)) for i in range(4) for j in (0, 2)]
+            fr += [c.rd(q + 0xC + 8 * i + j, 1) for i in range(4) for j in (0, 1)]
+            fr += [c.rd(q + 0xE, 2), c.rd(q + 0x16, 2)]
+        caught.append(fr)
+    cpu.hooks[FRAME_BEGIN_3D] = begin
+    cpu.hooks[FRAME_END_3D] = end
+    args = [((0x80, 0x80, 0x80), 0x140, 0xF0, 1), ((0x80, 0x80, 0x80), 0x140, 0xF0, -1)]
+    for _ in range(n - len(args)):
+        args.append((tuple(rg.randrange(0x100) for _ in range(3)),
+                     rg.choice((0x140, rg.randrange(-0x8000, 0x10000))),
+                     rg.choice((0xF0, rg.randrange(-0x8000, 0x10000))),
+                     rg.choice((1, -1, 0, 2, -3, rg.randrange(-0x100, 0x100)))))
+    rows = []
+    for rgb, w, h, d in args:
+        for i in range(3):
+            cpu.wr(SCRATCH + i, 1, rgb[i])
+        del caught[:]
+        cpu.call(SCREEN_CAPTURE, SCRATCH, w & 0xFFFFFFFF, h & 0xFFFFFFFF, d & 0xFFFFFFFF)
+        rows.append([*rgb, w, h, d, len(caught)] + [v for fr in caught for v in fr] + [1])
+    return rows
+
+
+def s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
 
 
 def export(out_dir):

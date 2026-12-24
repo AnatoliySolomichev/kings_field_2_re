@@ -3430,7 +3430,8 @@ func _looks() -> bool:
 # the creatures' lob, lob_solve --
 # its answer, and the frames and the pitch it wrote when it threw -- and
 # matrix_from_angles, the turn every model is drawn by, against loot.gd's
-# game_basis within 0.002.
+# game_basis within 0.002; actor_set_animation's frames; and screen_capture's
+# two packets of each of its 32 frames (KFCapture.frames).
 func _routines() -> bool:
 	if not FileAccess.file_exists("res://routinecheck.json"):
 		print("routines: no cases to check against")
@@ -3520,6 +3521,21 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "actor_set_animation%s: godot %s, the game %s" % [str(c.slice(0, 4)),
 							str(mine.slice(0, 8)), str(c.slice(4, mini(12, c.size() - 1)))]
+				"screen_capture":
+					var mine := []
+					var fr: Array = KFCapture.frames([c[0], c[1], c[2]], c[3], c[4], c[5])
+					mine.append(fr.size())
+					for f in fr:
+						for q in f:
+							mine.append_array(q)
+					got = 1 if str(mine) == str(c.slice(6, c.size() - 1)) else 0
+					if got == 0 and first == "":
+						var at := 0
+						while at < mini(mine.size(), c.size() - 7) and int(mine[at]) == c[6 + at]:
+							at += 1
+						first = "screen_capture%s: from value %d, godot %s, the game %s" % [
+							str(c.slice(0, 6)), at, str(mine.slice(at, at + 8)),
+							str(c.slice(6 + at, mini(14 + at, c.size() - 1)))]
 				"kind_behaviour_with_op":
 					var beh := []
 					for i in c[16]:
