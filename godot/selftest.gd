@@ -5147,6 +5147,10 @@ func _seqtick() -> bool:
 				if int(e[1]) != t:
 					continue
 				match String(e[0]):
+					"pause":
+						l.seq_pause(seq)
+					"replay":
+						l.seq_replay(seq)
 					"vol":
 						l.seq_set_vol(seq, int(e[2]), int(e[3]))
 					"stop":
@@ -5174,7 +5178,7 @@ func _seqtick() -> bool:
 			first = "sequence %d: differ:%s, records %s, mask %d / %d, chip writes %d / %d" % [n - 1, which,
 				"alike" if str(recs) == str(c["recs_after"]) else "UNLIKE", l.seq_mask,
 				int(c["mask_after"]), writes.size(), spu_want.size()]
-	print("seqtick: %d of %d sequences ticked as tools/libsnd.py's snd_tick ticks them (whose model the library's own holds byte for byte): %d ticks, SsSeqSetVol, SsSeqStop and SsSeqClose among them, the state, records and mask after and every write to the chip%s" % [
+	print("seqtick: %d of %d sequences ticked as tools/libsnd.py's snd_tick ticks them (whose model the library's own holds byte for byte): %d ticks, a pause and a replay, SsSeqSetVol, SsSeqStop and SsSeqClose among them, the state, records and mask after and every write to the chip%s" % [
 		ok, n, ticks, "" if first == "" else "; first difference: " + first])
 	return ok == n
 

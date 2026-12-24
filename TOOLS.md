@@ -3084,8 +3084,9 @@ key-offs (`vm_check`: `_SsVmKeyOn`, `_SsVmKeyOff`), 1260 of 1260 byte for
 byte, layered notes and no voice free among them; and a channel's volume and
 pan, a sequence's voices off and its volume (`vm2_check`: `0x8006d770`,
 `0x8006d554`, `0x8006d2bc`), 1260 of 1260; and libsnd's whole tick as the
-music plays (`tick_seq_check`: the voices' tick and the sequence's,
-SsSeqSetVol, SsSeqStop and SsSeqClose), 23 of 23 every tick byte for byte. `export()` writes
+music plays (`tick_seq_check`: the voices' tick and the sequence's, a
+pause and a replay, SsSeqSetVol, SsSeqStop and SsSeqClose), 23 of 23 every
+tick byte for byte. `export()` writes
 `libsndcheck.json` for `godot/libsnd.gd` and the self-test (`libsnd:`,
 `seqopen:` and `seqplay:`).
 FORMATS.md, "The library's voices" and "The sounds".

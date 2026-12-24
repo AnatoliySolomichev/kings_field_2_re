@@ -2229,13 +2229,17 @@ static func pause_music(on: int, playing: int, cue: int, back: bool) -> Array:
 # pause_music over the port's state: the music on is OPTION 1's music byte
 # (0x801b25dc, KFGame.sound[1]) unless `on` says otherwise -- menu_load's
 # gp+0x170, KFGame.music_kept; playing and the sequence's number KFAudio
-# keeps (0x801b0a08); a call it says is noted, not acted: the sequence's
-# pause and replay (cue_sound, sub_80067acc) are not in libsnd.gd yet.
-# @port engine -- pause_music's calls; the pause and replay said, not acted on
+# keeps (0x801b0a08); its calls carried out -- cue_sound pauses the
+# sequence (SsSeqPause), sub_80067acc plays it on from where it stood.
+# @port engine -- pause_music's calls, to libsnd.gd's seq_pause and seq_replay
 func _pause_music(back: bool, on := -1) -> void:
 	var au := KFAudio.get_audio()
 	var music := int(KFGame.sound[1]) if on < 0 else on
 	for c in pause_music(music, au.music_playing, int(au.music_seq), back):
+		if String(c[0]) == "cue_sound":
+			au.lib.seq_pause(int(c[1]))
+		else:
+			au.lib.seq_replay(int(c[1]))
 		KFInfo.note("menu: the music: %s" % str(c))
 
 

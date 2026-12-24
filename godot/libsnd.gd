@@ -1176,10 +1176,65 @@ func seq_set_vol(seq: int, left: int, right: int) -> void:
 	vm_seq_vol(s16(seq), s16(left), s16(right), 0)
 
 
+# 0x8006d43c: the mark into the call's record, the sequence's two volumes
+# (+0x74, +0x76) back.
+# @orig game:0x8006d43c sub_8006d43c  status:verified -- whole: tools/libsnd.py vm_get_seq_vol, through tick_seq_check's pauses; the self-test this to it
+func vm_get_seq_vol(ss: int) -> Array:
+	ss &= 0xFFFFFFFF
+	cur.encode_u16(0x16, ss & 0xFFFF)
+	var seq := ss & 0xFF
+	if seq >= scores.size():
+		return [0, 0]
+	var r: PackedByteArray = scores[seq]
+	return [r.decode_u16(0x74), r.decode_u16(0x76)]
+
+
+# SsSepPause (0x8007304c): the two volumes kept at +0x78 and +0x7a, +0x90's
+# 1 and 8 off and 2 on -- the tick lets its voices go.
+# @orig game:0x8007304c sub_8007304c  status:verified -- whole: tools/libsnd.py sep_pause, tick_seq_check's 23 of 23, a pause and a replay in each; the self-test this to it
+func sep_pause(seq: int, sep: int) -> void:
+	var r: PackedByteArray = scores[seq]
+	var v: Array = vm_get_seq_vol((sep << 8) | seq)
+	r.encode_u16(0x78, int(v[0]))
+	r.encode_u16(0x7A, int(v[1]))
+	r.encode_u32(0x90, (r.decode_u32(0x90) & 0xFFFFFFFE & 0xFFFFFFF7) | 2)
+
+
+# cue_sound (0x8007311c), SsSeqPause: SsSepPause of sub-sequence 0.
+# @orig game:0x8007311c cue_sound  status:verified -- whole: tools/libsnd.py seq_pause, with SsSepPause's; the self-test this to it
+func seq_pause(seq: int) -> void:
+	seq = s16(seq)
+	if seq >= 0 and seq < scores.size():
+		sep_pause(seq, 0)
+
+
+# SsSepReplay (0x80067a28): unless +0x90 has 0x204 or 0x100, its 2 off and 8
+# and 1 on -- the tick goes on from where it stood.
+# @orig game:0x80067a28 sub_80067a28  status:verified -- whole: tools/libsnd.py sep_replay, tick_seq_check's 23 of 23; the self-test this to it
+func sep_replay(seq: int, sep: int) -> void:
+	var r: PackedByteArray = scores[seq]
+	var f := r.decode_u32(0x90)
+	if f & 0x204 or f & 0x100:
+		return
+	r.encode_u32(0x90, (f & 0xFFFFFFFD) | 8 | 1)
+
+
+# 0x80067acc, SsSeqReplay: SsSepReplay of sub-sequence 0.
+# @orig game:0x80067acc sub_80067acc  status:verified -- whole: tools/libsnd.py seq_replay, with SsSepReplay's; the self-test this to it
+func seq_replay(seq: int) -> void:
+	seq = s16(seq)
+	if seq >= 0 and seq < scores.size():
+		sep_replay(seq, 0)
+
+
 # The whole of libsnd's tick, on our disc every vertical blank: nothing while
 # a call is inside; the voices; then for every number open, by its +0x90 --
-# bit 1 a tick of it (0x80072b44 -> snd_play), bit 4 SsSepStop and +0x90 0.
-# @orig game:0x80071ff0 snd_tick  status:partial -- the busy test, the voices (0x8006c720), the sequences playing (bit 1) and stopped (bit 4); not the fades (0x10 to 0x80), the pause (2) and 8, which the game's music does not ask; tools/libsnd.py snd_tick, tick_seq_check's 23 of 23 under the library's own whole tick
+# bit 1 a tick of it (0x80072b44 -> snd_play); 2, paused (0x80072228): its
+# voices let go, +0x2b 0, the bit off; 8, played again (0x800727a0): +0x2b
+# 1, the bit off; 4, SsSepStop and +0x90 0.
+# @orig game:0x80071ff0 snd_tick  status:partial -- the busy test, the voices (0x8006c720), the sequences playing (1), paused (2), played again (8) and stopped (4); not the fades (0x10 to 0x80), which the game's music does not ask; tools/libsnd.py snd_tick, tick_seq_check's 23 of 23 under the library's own whole tick
+# @orig game:0x80072228 sub_80072228  status:verified -- the pause's arm, with snd_tick
+# @orig game:0x800727a0 sub_800727a0  status:verified -- the replay's arm, with snd_tick
 func tick(envx: Array) -> void:
 	if busy == 1:
 		return
@@ -1191,6 +1246,13 @@ func tick(envx: Array) -> void:
 		var r: PackedByteArray = scores[seq]
 		if r.decode_u32(0x90) & 1:
 			snd_play(seq, 0)
+		if r.decode_u32(0x90) & 2:
+			vm_seq_off(seq)
+			r[0x2B] = 0
+			r.encode_u32(0x90, r.decode_u32(0x90) & 0xFFFFFFFD)
+		if r.decode_u32(0x90) & 8:
+			r[0x2B] = 1
+			r.encode_u32(0x90, r.decode_u32(0x90) & 0xFFFFFFF7)
 		if r.decode_u32(0x90) & 4:
 			sep_stop(seq, 0)
 			r.encode_u32(0x90, 0)

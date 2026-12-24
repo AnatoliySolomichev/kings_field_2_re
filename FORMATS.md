@@ -8249,10 +8249,17 @@ level_bank`, `_fade_step`, `_after_fade`, `_music_read`, `music_start`
 SsSeqOpen, SsSeqSetVol, SsSeqPlay for ever) and `music_stop`
 (`sub_800152f8`) are these; `crossing.gd` hands the block as the crossing
 asked it, its 0xff kept. The game's world is the old level's while it
-fades and reads; the port's is the new one's already. Not yet: the PAUSE
-screen's pause and replay of the sequence (`cue_sound`, `sub_80067acc`),
-the menus' stop and start (`sub_80027310`), and SsSetMVol, the chip's main
-volume.
+fades and reads; the port's is the new one's already. The PAUSE screen and
+the menus that call `pause_music` pause the sequence as they come up and
+play it on as they go: `cue_sound` (`0x8007311c`, SsSeqPause -> SsSepPause,
+`0x8007304c`: the two volumes kept at +0x78/+0x7a through `0x8006d43c`,
++0x90's 1 and 8 off and 2 on, and on the next tick `0x80072228` lets the
+voices go) and `sub_80067acc` (SsSeqReplay -> SsSepReplay, `0x80067a28`:
+unless +0x90 has 0x204 or 0x100, 2 off and 8 and 1 on -- the sequence goes
+on from where it stood, `0x800727a0` setting +0x2b on the next tick);
+`tick_seq_check` runs a pause and a replay in each of the 23 (23 of 23),
+and `menu.gd` carries them out. Not yet: the menus' stop and start
+(`sub_80027310`) and SsSetMVol, the chip's main volume.
 
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its

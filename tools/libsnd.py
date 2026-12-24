@@ -965,9 +965,16 @@ def export(out_dir, per=12, seed=0x5D):
         seq = seq_open(m, SEQ_DATA, vab)
         seq_play(m, seq, 1, 0)
         vol_at, l, r = trng.randrange(50, 700), trng.choice((0x50, 0x7F, 0)), trng.choice((0x50, 0x7F))
-        events = [["vol", vol_at, l, r], ["stop", 800], ["close", 806]]
+        pause_at = trng.randrange(30, 600)
+        replay_at = pause_at + trng.choice((1, 2, 30, trng.randrange(3, 150)))
+        events = [["pause", pause_at], ["replay", replay_at], ["vol", vol_at, l, r], ["stop", 800],
+                  ["close", 806]]
         start = len(m.io)
         for t in range(812):
+            if t == pause_at:
+                seq_pause(m, seq)
+            if t == replay_at:
+                seq_replay(m, seq)
             if t == vol_at:
                 seq_set_vol(m, seq, l, r)
             if t == 800:
@@ -2094,12 +2101,57 @@ def seq_set_vol(m, seq, left, right):
     vm_seq_vol(m, s16(seq & 0xFFFF), s16(left & 0xFFFF), s16(right & 0xFFFF), 0)
 
 
+SEQ_PAUSE = 0x8007311C              # cue_sound -> SsSepPause, 0x8007304c
+SEQ_REPLAY = 0x80067ACC             # -> SsSepReplay, 0x80067a28
+
+
+def vm_get_seq_vol(m, ss):
+    """0x8006d43c: the mark into the call's record, the sequence's two
+    volumes (+0x74, +0x76) back."""
+    ss &= 0xFFFFFFFF
+    m.wr(CUR + 0x16, 2, ss)
+    rec = _rec(m, ss & 0xFF, (ss & 0xFF00) >> 8)
+    return m.u16(rec + 0x74), m.u16(rec + 0x76)
+
+
+def sep_pause(m, seq, sep):
+    """0x8007304c (SsSepPause): the two volumes kept at +0x78 and +0x7a,
+    +0x90's 1 and 8 off and 2 on -- the tick lets its voices go."""
+    r = _rec(m, seq, sep)
+    left, right = vm_get_seq_vol(m, (sep << 8) | seq)
+    m.wr(r + 0x78, 2, left)
+    m.wr(r + 0x7A, 2, right)
+    m.wr(r + 0x90, 4, (m.u32(r + 0x90) & 0xFFFFFFFE & 0xFFFFFFF7) | 2)
+
+
+def seq_pause(m, seq):
+    """0x8007311c (cue_sound, SsSeqPause): SsSepPause of sub-sequence 0."""
+    sep_pause(m, s16(seq & 0xFFFF), 0)
+
+
+def sep_replay(m, seq, sep):
+    """0x80067a28 (SsSepReplay): unless +0x90 has 0x204 or 0x100, its 2 off
+    and 8 and 1 on -- the tick goes on from where it stood."""
+    r = _rec(m, seq, sep)
+    f = m.u32(r + 0x90)
+    if f & 0x204 or f & 0x100:
+        return
+    m.wr(r + 0x90, 4, (f & 0xFFFFFFFD) | 8 | 1)
+
+
+def seq_replay(m, seq):
+    """0x80067acc (SsSeqReplay): SsSepReplay of sub-sequence 0."""
+    sep_replay(m, s16(seq & 0xFFFF), 0)
+
+
 def snd_tick(m, envx):
     """0x80071ff0, libsnd's whole tick: nothing while a call is inside
     (0x80185d68); the voices (voice_tick); then for every number open and
-    each of its sub-sequences, by +0x90 -- 1, a tick of it (snd_play);
-    4, SsSepStop and +0x90 0. Its other arms -- the fades after a tick
-    (0x10 to 0x80), the pause (2) and 8 -- are not read, and raise."""
+    each of its sub-sequences, by +0x90 -- 1, a tick of it (snd_play); 2
+    (0x80072228), paused: its voices let go, +0x2b 0, the bit off; 8
+    (0x800727a0), played again: +0x2b 1, the bit off; 4, SsSepStop and
+    +0x90 0. The fades after a tick (0x10 to 0x80), which the game's music
+    does not ask, are not read, and raise."""
     if m.u32(BUSY) == 1:
         return
     m.wr(BUSY, 4, 1)
@@ -2113,8 +2165,13 @@ def snd_tick(m, envx):
                 snd_play(m, seq, sep)
                 if m.u32(r + 0x90) & 0xF0:
                     raise NotImplementedError("a fade")
-            if m.u32(r + 0x90) & 0xA:
-                raise NotImplementedError("the pause or arm 8")
+            if m.u32(r + 0x90) & 2:
+                vm_seq_off(m, (sep << 8) | seq)
+                m.wr(r + 0x2B, 1, 0)
+                m.wr(r + 0x90, 4, m.u32(r + 0x90) & 0xFFFFFFFD)
+            if m.u32(r + 0x90) & 8:
+                m.wr(r + 0x2B, 1, 1)
+                m.wr(r + 0x90, 4, m.u32(r + 0x90) & 0xFFFFFFF7)
             if m.u32(r + 0x90) & 4:
                 sep_stop(m, seq, sep)
                 m.wr(r + 0x90, 4, 0)
@@ -2162,8 +2219,16 @@ def tick_seq_check(out=sys.stdout, seed=0x5ED):
         seq_play(m, seq, 1, 0)
         span = [(_rec(m, k), SEQ_REC) for k in (0, 1)] + STATE + [(SEQ_MASK, 4)]
         vol_at, stop_at, close_at, end = rng.randrange(50, 700), 800, 806, 812
+        pause_at = rng.randrange(30, 600)
+        replay_at = pause_at + rng.choice((1, 2, 30, rng.randrange(3, 150)))
         bad = None
         for t in range(end):
+            if t == pause_at:
+                cpu.call(SEQ_PAUSE, seq)
+                seq_pause(m, seq)
+            if t == replay_at:
+                cpu.call(SEQ_REPLAY, seq)
+                seq_replay(m, seq)
             if t == vol_at:
                 l, r = rng.choice((0x50, 0x7F, 0, rng.randrange(0x80))), rng.choice((0x50, rng.randrange(0x80)))
                 cpu.call(SEQ_SET_VOL, seq, l, r)
@@ -2191,8 +2256,9 @@ def tick_seq_check(out=sys.stdout, seed=0x5ED):
                      if cpu.ram[(a & 0x1FFFFF) + o] != m.ram[(a & 0x1FFFFF) + o]]
             first = f"sequence {i} at tick {bad}: bytes {diffs[:8]}, chip {len(io)} / {len(m.io)}"
     print(f"  snd_tick whole, the library's own against the model: {ok} of {n} sequences played "
-          f"{ticks} ticks in all -- the voices' tick and the sequence's, SsSeqSetVol, SsSeqStop "
-          f"and SsSeqClose among them -- the library's state, both records and the open mask "
+          f"{ticks} ticks in all -- the voices' tick and the sequence's, a pause and a replay, "
+          f"SsSeqSetVol, SsSeqStop and SsSeqClose among them -- the library's state, both "
+          f"records and the open mask "
           f"byte for byte after every tick, every write to the chip", file=out)
     if first:
         print(f"  first difference: {first}", file=out)
