@@ -7437,7 +7437,11 @@ translation within three thousandths of the distance -- the game's own
 77 of them, the 0x800 left out of 0 all 100 of its, 0xc drawn as 4 all 100,
 the camera's pitch the other way 228. The port draws all four since
 2026-12-25 (`effects.gd draw_transform`); before, 4 went as the world's and
-0xc not at all, so no mark or sparkle was ever seen.
+0xc not at all, so no mark or sparkle was ever seen -- nor could they be:
+the port baked 24 models of the resident bank for the effects, the ones the
+spells up to flame name, and the marks' 0x40 and 0x57 were not among them,
+nor freeze's, thedek's or the weapons' magic's. It bakes all 58 that hold
+a TMD now (`tools/level3d.py EFFECT_MODELS`).
 
 **`sub_8002aa54`** is the cure: bit 1 the curse and 2 the darkness (the level
 cut to 0x40, the timer 0, so it ramps out), either of them the poison, 1 or 4

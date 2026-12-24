@@ -837,9 +837,12 @@ def build_actors_gltf(lv, out="out/godot"):
 # (0x20), 0x5a walwind (0x32), 0x5b shudom (0x33). Orladin's: 0x5f the bolt
 # (0x37), 0x3d its bursts (0x15), 0x33 its rays (0xb), 0x4d its puffs (0x25).
 # 0x30 tornado (8), 0x50 fire wall (0x28); fire storm is the fire ball's (9);
-# 0x51 flame's head (0x29), drawn unanimated.
-EFFECT_MODELS = (0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0x3D, 0x3E, 0x44, 0x45, 0x46, 0x47,
-                 0x48, 0x49, 0x4A, 0x4C, 0x4D, 0x50, 0x51, 0x52, 0x5A, 0x5B, 0x5F)
+# 0x51 flame's head (0x29), drawn unanimated. That list stopped at flame:
+# freeze's and thedek's, the weapons' magic, the protecting marks (0x40,
+# 0x57), the healing and the creatures' own kinds name others, and an effect
+# with no model here is not drawn at all. So the whole bank, model_table[40]
+# to [109]: the 58 that hold a TMD (the other twelve are not resident).
+EFFECT_MODELS = range(0x28, 0x6E)
 
 
 def build_effects_gltf(lv, out="out/godot"):
@@ -855,9 +858,8 @@ def build_effects_gltf(lv, out="out/godot"):
     for m in EFFECT_MODELS:
         try:
             _flags, objs = modelbank.load(m)
-        except Exception as e:
-            print(f"effect model {m}: {e}")
-            continue
+        except ValueError:
+            continue                        # holds no TMD: not resident
         groups = {}
         emit_object(objs, lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
                     lambda raw: shade_opaque(raw, llm, lcm, bk), groups,

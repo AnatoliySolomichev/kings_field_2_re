@@ -1780,7 +1780,10 @@ each one is also in its function's marker, as `partial` and what differs:
   "The four matrices", PLAYTEST.md); the weapons' magic in play (every spell's
   effects are in now, the excellector's, triple fang's, dark slayer's, the
   moonlight swords' and `0x3c` the last, and the effects' sounds with them;
-  nothing has checked them in play: `emu/bp28.lua`, PLAYTEST.md). The button's thing is in
+  nothing has checked them in play: `emu/bp28.lua`, PLAYTEST.md -- and
+  until 2026-12-25 the port baked only the 24 models the spells up to flame
+  name, so freeze's, thedek's, the weapons' and the marks' were never
+  drawn; the whole resident bank now, `level3d.py EFFECT_MODELS`). The button's thing is in
   (`0x8002ff28`, 1260 of 1260 runs of the game's own stretch). The equipment screen's MAGIC and BUTTON lines are in
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
