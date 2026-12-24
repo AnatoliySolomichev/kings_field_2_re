@@ -90,7 +90,7 @@ static func _back(d: Dictionary) -> void:
 
 
 # Opcode 0x51's arm; tools/traps.py swing.
-# @orig game:0x80049188 object_interpreter+0x2178  status:verified -- opcode 0x51's arm; tools/traps.py, 3600 of 3600 frames of the game's own arms over all 94 traps, the calls in order and all of RAM but the stack, the self-test this to it; the sounds not played
+# @orig game:0x80049188 object_interpreter+0x2178  status:verified -- opcode 0x51's arm; tools/traps.py, 3600 of 3600 frames of the game's own arms over all 94 traps, the calls in order and all of RAM but the stack, the self-test this to it; its sounds played where it stands (loot.gd _act, trap_world's sound)
 static func swing(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 	var st := int(d["state"])
 	var step := int(d["b3a"]) << (4 if int(d["type"]) == BIG_STEP_TYPE else 2)
@@ -141,7 +141,7 @@ static func swing(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 
 
 # Opcode 0x52's arm; tools/traps.py pop.
-# @orig game:0x80049888 object_interpreter+0x2878  status:verified -- opcode 0x52's arm; tools/traps.py, among the 3600 frames, the self-test this to it; the sounds not played
+# @orig game:0x80049888 object_interpreter+0x2878  status:verified -- opcode 0x52's arm; tools/traps.py, among the 3600 frames, the self-test this to it; its sounds played where it stands (loot.gd _act, trap_world's sound)
 static func pop(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 	var st := int(d["state"])
 	var step := int(d["b3a"]) << 2
@@ -228,7 +228,7 @@ static func _roll_speed(d: Dictionary, row: Dictionary) -> int:
 
 # Opcode 0x55's arm; tools/traps.py roll. +0x40 is cleared here and never set:
 # it strikes every frame it touches.
-# @orig game:0x80049b40 object_interpreter+0x2b30  status:verified -- opcode 0x55's arm; tools/traps.py, the game's own over both of level 18's, the calls in order and all of RAM but the stack, the self-test this to it; the sounds not played
+# @orig game:0x80049b40 object_interpreter+0x2b30  status:verified -- opcode 0x55's arm; tools/traps.py, the game's own over both of level 18's, the calls in order and all of RAM but the stack, the self-test this to it; its sounds played where it stands (trap_world's sound)
 static func roll(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 	var st := int(d["state"])
 	var step := int(d["b3a"]) << 3
@@ -272,7 +272,7 @@ static func roll(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 
 
 # Opcode 0x5a's arm; tools/traps.py gate.
-# @orig game:0x800496b8 object_interpreter+0x26a8  status:verified -- opcode 0x5a's arm; tools/traps.py, the game's own over both of level 18's gates, the calls in order and all of RAM but the stack, the self-test this to it; the sounds not played; a yaw other than a quarter turn reads the stack in the game and is 0x800's here, and no gate has one
+# @orig game:0x800496b8 object_interpreter+0x26a8  status:verified -- opcode 0x5a's arm; tools/traps.py, the game's own over both of level 18's gates, the calls in order and all of RAM but the stack, the self-test this to it; its sounds played where it stands (trap_world's sound); a yaw other than a quarter turn reads the stack in the game and is 0x800's here, and no gate has one
 static func gate(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 	var st := int(d["state"])
 	if st == 0:

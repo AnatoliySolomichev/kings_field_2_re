@@ -43,7 +43,7 @@ static func _lever_end(m: Dictionary, r: int, tone: int) -> void:
 
 
 # Opcode 0x53's arm for the record in slot k; tools/levers.py lever.
-# @orig game:0x80048c7c object_interpreter+0x1c6c  status:verified -- opcode 0x53's arm; tools/levers.py, 7200 of 7200 frames of the game's own arms and object_signal over six levels, the calls in order and all of RAM but the stack, the self-test this to it; the sounds not played
+# @orig game:0x80048c7c object_interpreter+0x1c6c  status:verified -- opcode 0x53's arm; tools/levers.py, 7200 of 7200 frames of the game's own arms and object_signal over six levels, the calls in order and all of RAM but the stack, the self-test this to it; its sounds played where it stands (loot.gd _act, trap_world's sound)
 static func lever(m: Dictionary, k: int) -> void:
 	var r := KFLevelIn.O(k)
 	var tone := KFLevelIn.rd(m, OBJECT_TYPES + 24 * KFLevelIn.rd(m, r + 6, 2) + 0xF)

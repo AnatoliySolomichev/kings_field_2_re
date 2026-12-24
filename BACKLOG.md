@@ -380,10 +380,19 @@ Level 0 uses `0x25` in 41 cells and `0x31` in 4, so those two are reachable.
 `0xf0` -- type 265, model 44 of the resident bank, a dome -- on the eye and at
 the back of the ordering table, while zones of class `0xe3` leave `sky_on` set
 (FORMATS.md, "The sky"). `godot/sky.gd` draws it and follows the zones. Still
-open: class `0xf2`, which level 4 places fifteen of (types 267 to 279) and
-which `render_walk` also sends to `draw_model_at_eye` through `0x8018faf4` --
-a backdrop of some other kind -- and what `0x801aeae9`, the zones' other byte
-(13, 12 or 9), does in `view_matrix_build`. The note below was the plan for
+open: class `0xf2`, and what `0x801aeae9`, the zones' other byte (13, 12 or
+9), does in `view_matrix_build`. **Class `0xf2`, read (2026-12-24), not in the
+port**: level 4 alone places it, thirteen records (slots 8 to 14 and 17 to
+22, types 267 to 279) at cells (30..32, 77..79), each `+0x38` and `+0x39` 80
+-- so `object_in_view`, the camera's cell within that many cells of the
+record's (`0x800407cc`), always answers yes, as it does for every level's
+sky (40 by 40 from the middle). `render_walk` (`0x80040e9c` on) draws each
+with `draw_model_lit`, lit, not at the eye: the model of its type at x
+`((+0x3a << 11) + x) / 2`, z `((+0x3c << 11) + z) / 2`, y `(y - (+0x3e << 11))
+/ 2`, turned by `+0x24`, `+0x26` + 0x800 and `+0x28`. Level 4's have `+0x3c`
+200 and `+0x3e` 25 or 49: the pieces stand about cells (15, 138) -- some
+sixty cells past the map's edge -- in two rows 16 and 28 cells up. A
+backdrop the port does not draw; drawing it wants a look (PLAYTEST). The note below was the plan for
 the cue, kept for how it went:
 
 What the port needed:
@@ -398,6 +407,20 @@ scroll and the blend modes that file already sets. `tools/shots.py b` is the
 check: the game's screenshot is black beyond the far wall.
 `draw_model_lit` blends two records' near and far with `fixed_madd`; read that
 before the objects get it.
+
+## 4d. The light above 0x1000, which the port clips -- measured
+
+The GTE's lit colour is the colour code (0x80, the brightness) times the
+light over 0x1000, saturated at 0xff: a face whose light passes 0x1000 is
+drawn brighter than its texture, to twice at most. `tools/level3d.py shade`
+and the live branch of `scroll.gd`'s shader clip the light at 1.0 before the
+code, so the port never brightens a texture. Over the 64 lighting classes,
+with normals all round the sphere, **46 pass 0x1000** -- class 59 to 14671
+(3.6 times), classes 11 to 18 to 10760 (2026-12-24, the light table after a
+reset and a step): the port draws every face turned to a strong light up to
+half as bright as the game. The fix wants the baked colours past 1.0 (a
+glTF's are 0..1: half of them, doubled in the shader), every level built
+again, and a look -- the user's to decide on.
 
 ## 4c. The models are culled, and the port draws them double-sided
 
@@ -982,8 +1005,8 @@ it would open:
 * **the levers, opcode 0x53, and two of the things they move, 0x56 and 0x58 --
   read and in the port** (FORMATS.md, "Levers"): 7200 of 7200 frames of the
   game's own arms, all of RAM but the stack. The traps, 0x51 and 0x52, are in
-  (FORMATS.md, "The traps", 3600 of 3600 frames of the game's own), but for
-  their sounds, and with them level 18's two 0x55s, which its levers 13 and 62
+  (FORMATS.md, "The traps", 3600 of 3600 frames of the game's own), their
+  sounds played where each stands, and with them level 18's two 0x55s, which its levers 13 and 62
   take out of the world and bring back, and its two gates, 0x5a (FORMATS.md,
   "What rolls and what shuts").
 * **class 0xea and 0x32 -- read and in the port** (FORMATS.md, "The plain with no
