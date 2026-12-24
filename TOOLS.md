@@ -2085,7 +2085,11 @@ and 0x400000 (the kind's +0 0x6a or not) -- the mask, the creature acting
 and the index strewn, `actor_vertex_point` stood in by an offset each
 keeps: 600 of 600 against `actors.gd first_at`, the slot answered and the
 vertices asked, in order, for both; put back, vertex 0 for every kind
-fails 138.
+fails 138. And `player_step_distances` (`step_cases`), `player_walk`'s
+tail run on a frame laid as `player_walk`'s, the speeds strewn to the
+limits of a halfword and the facing, `player_horizontal` stood in: 600 of
+600 against `player.gd step_distances`, the two calls' angles and
+distances and the magnitude; the root left a word fails 55.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

@@ -331,7 +331,14 @@ up -- first adds a push of `0x40` or more along `-angle - 0x400`, once, and
 asks again. Both of `player_step_distances`' calls to it are unconditional
 (`0x8002fda0`, `0x8002fdb4`; `player_walk` falls through into it), so a step
 of nothing still takes the push: **standing on a steep stair slides you down
-it, two pushes a frame**. And the diagonal slide's rotation is byte +2 of
+it, two pushes a frame**. The steps themselves (`0x8002fc94`, `player_walk`'s
+tail, which has no frame of its own) are each speed squared over the root of
+the two squares' sum, the root taken as a halfword, the speed's sign kept,
+each step a halfword; `player_speed_mag` (`0x801b264a`), the root of the two
+steps' squares, is written before either call. `tools/routines.py
+step_cases` runs it on a frame laid as `player_walk`'s: 600 of 600 against
+`player.gd step_distances`, the two calls and the magnitude; the root left a
+word fails 55. And the diagonal slide's rotation is byte +2 of
 whatever cell and layer `0x801e6468` holds -- the *last* `tile_collision`
 call's, which after the shorter tries is the last of those, not the target.
 

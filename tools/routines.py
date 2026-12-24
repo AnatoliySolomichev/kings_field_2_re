@@ -388,7 +388,58 @@ def cases(n=300, snap=SNAP):
     out["sound_end"] = sound_end_cases(cpu, rg)
     out["collide_target"] = target_cases()
     out["actor_spot"] = spot_cases(cpu, rg)
+    out["step_distances"] = step_cases(cpu, rg)
     return out
+
+
+STEP_DISTANCES, PLAYER_HORIZONTAL = 0x8002FC94, 0x8002E3F8
+STRAFE_SPEED, FACING, SPEED_MAG = 0x801B2646, 0x801B2612, 0x801B264A
+
+
+def step_cases(cpu, rg, n=600):
+    """player_step_distances (0x8002fc94), the game's own: player_walk's
+    tail, which has no frame of its own -- it is run on one laid as
+    player_walk's, its $ra slot the return -- over the two speeds strewn
+    (the walk's, the run's, the limits of a halfword, whose root and
+    quotients the game takes as halfwords) and the facing; player_horizontal
+    stood in and its two calls logged. Each row: the strafe speed, the
+    forward speed, the facing, the two calls' angle and distance, the
+    magnitude it wrote, and 1."""
+    import mipsrun
+    calls = []
+
+    def horizontal(c):
+        calls.append([c.r[4], s16(c.r[5])])
+        return 0
+    cpu.hooks[PLAYER_HORIZONTAL] = horizontal
+    rows = []
+    for _ in range(n):
+        speeds = []
+        for _k in range(2):
+            speeds.append(rg.choice((0, 0, rg.randrange(-0xC8, 0xC9), rg.randrange(-0x150, 0x151),
+                                     rg.choice((0xC8, -0xC8, 0x150, -0x150, 400, -400, 1, -1)),
+                                     rg.randrange(-0x8000, 0x8000), rg.choice((0x7FFF, -0x8000)))))
+        stf, fwd = speeds
+        facing = rg.choice((0, 0x400, 0xC00, rg.randrange(0x1000), rg.randrange(0x10000)))
+        cpu.wr(STRAFE_SPEED, 2, stf & 0xFFFF)
+        cpu.wr(STRAFE_SPEED + 2, 2, fwd & 0xFFFF)
+        cpu.wr(FACING, 2, facing)
+        cpu.wr(SPEED_MAG, 2, 0xBEEF)
+        del calls[:]
+        sp = mipsrun.STACK - 0x100
+        cpu.r[29] = sp
+        cpu.wr(sp + 0x30, 4, mipsrun.RETURN)
+        cpu.pc = STEP_DISTANCES
+        steps = 0
+        while cpu.pc != mipsrun.RETURN:
+            cpu.step()
+            steps += 1
+            if steps > 100000:
+                raise RuntimeError("player_step_distances ran away")
+        cpu.r[29] = mipsrun.STACK
+        rows.append([stf, fwd, facing] + [v for c in calls for v in c] + [cpu.rd(SPEED_MAG, 2), 1])
+    del cpu.hooks[PLAYER_HORIZONTAL]
+    return rows
 
 
 SPOT_TAKEN, ACTOR_IN_RANGE, ACTOR_VERTEX_POINT = 0x8004D644, 0x8004D838, 0x8004EDE0

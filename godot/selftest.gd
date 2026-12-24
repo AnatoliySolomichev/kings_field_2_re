@@ -3498,7 +3498,8 @@ var spot_an = null
 # two packets of each of its 32 frames (KFCapture.frames); and
 # collide_target's object case over every level's solid objects, each
 # record and its type row put into the table (player.gd collide_target);
-# actor_spot_taken and actor_in_range over strewn slots (actors.gd first_at).
+# actor_spot_taken and actor_in_range over strewn slots (actors.gd first_at);
+# player_step_distances (player.gd step_distances).
 func _routines() -> bool:
 	if not FileAccess.file_exists("res://routinecheck.json"):
 		print("routines: no cases to check against")
@@ -3650,6 +3651,15 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "sound_end playing %d seq %d: godot %s %s %s, the game %s" % [c[0], c[1], str(spy.spy_log), str(ok_close), str(ok_slots), str(music_said)]
 					au0.free()
+				"step_distances":
+					# player.gd step_distances over the two speeds, and the two calls'
+					# angles off the facing as _walk takes them
+					var st: Array = load("res://player.gd").step_distances(coll, c[1], c[0])
+					var mine_st := [(c[2] + 0x400) & 0xFFF, int(st[0]), c[2] & 0xFFF, int(st[1]), int(st[2])]
+					got = 1 if str(mine_st) == str(c.slice(3, 8)) else 0
+					if got == 0 and first == "":
+						first = "step_distances strafe %d forward %d facing %d: godot %s, the game %s" % [
+							c[0], c[1], c[2], str(mine_st), str(c.slice(3, 8))]
 				"actor_spot":
 					# the strewn slots into an actors.gd of its own, the vertex the
 					# game's stand-in answered for each; first_at as actor_spot_taken

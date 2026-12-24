@@ -58,7 +58,7 @@ const LOOT := preload("res://loot.gd")   # fixed_madd and angle_lerp, for a scen
 const SPEED_MAX := 200               # 0x801b2664 in the recorded session; the
                                      # acceleration is a quarter of it, the decay an eighth
 const SPEED_MAX_RUN := 400           # not the game's -- its run is USE held, to 336
-                                     # (frame_caps); Shift is for getting about quickly
+                                     # (frame_caps); Shift, with F4 on (IMPROVEMENTS.md 3)
 const FLY := 9000.0
 const STEP_UP := 0x500               # player_horizontal: the most a step may climb
 const SHRINK := 0x16                 # and how much shorter each retry is
@@ -2471,12 +2471,15 @@ func _frame(dir: Vector3) -> void:
 			_use_and_menu()                 # .L45, after player_vertical (0x80031c04)
 
 
-# player_walk's speeds and steps: each speed ramped to the cap, and the
-# two steps of player_step_distances along the facing + 0x400 and the
-# facing. The size of the step, for the bob.
-# @orig game:0x8002fc94 player_step_distances  status:transcribed -- speed squared over the root of the sum, and the two steps (0x8002fda0, 0x8002fdb4)
+# player_walk's speeds and steps: each speed ramped to the cap (_ramp), and
+# the two steps of player_step_distances along the facing + 0x400 and the
+# facing. The size of the step, for the bob. SHIFT's run to 400 is the
+# port's own, and only with F4 on (IMPROVEMENTS.md 3): the game's run is USE
+# held, to 336.
+# @port helper -- player_walk's speeds and player_step_distances' steps, taken
 func _walk() -> int:
-	var cap := SPEED_MAX_RUN if Input.is_key_pressed(KEY_SHIFT) else speed_cap
+	var run := KFGame.enhanced and Input.is_key_pressed(KEY_SHIFT)
+	var cap := SPEED_MAX_RUN if run else speed_cap
 	# 0x8002f9bc reads the forward slot at 0x80081868 and the back one at
 	# 0x8008186a; the strafe pair is 0x8008187c, which accelerates the speed,
 	# and 0x80081878, which decelerates it -- so 0x7c is the positive
@@ -2485,25 +2488,42 @@ func _walk() -> int:
 		KFPad.held(KFPad.BACK), cap)
 	stf_speed = _ramp(stf_speed, KFPad.held(KFPad.ALT_C),
 		KFPad.held(KFPad.ALT_A), cap, 2)
-	# 0x8002fc94: the distances are not the speeds. Each is
-	# speed^2 / isqrt(sum of squares), which normalises a diagonal and, because
-	# the root is a unit short, makes a straight walk one unit longer.
-	var h := coll.isqrt(fwd_speed * fwd_speed + stf_speed * stf_speed)
-	var fd := 0
-	var sd := 0
-	if h != 0:
-		fd = (fwd_speed * fwd_speed) / h
-		sd = (stf_speed * stf_speed) / h
-		if fwd_speed < 0: fd = -fd
-		if stf_speed < 0: sd = -sd
+	var st := step_distances(coll, fwd_speed, stf_speed)
+	speed_mag = int(st[2])
 	# player_walk steps twice, forward along facing + 0x400 and the strafe along
 	# the facing, each through player_horizontal; then the height. Both calls
 	# are made even for a step of nothing (0x8002fda0, 0x8002fdb4): that still
 	# takes a steep ramp's push, so standing on one slides you down it.
-	_horizontal((facing + 0x400) & 0xFFF, fd)
-	_horizontal(facing & 0xFFF, sd)
-	speed_mag = coll.isqrt(fd * fd + sd * sd)
+	_horizontal((facing + 0x400) & 0xFFF, int(st[0]))
+	_horizontal(facing & 0xFFF, int(st[1]))
 	return speed_mag
+
+
+# player_step_distances (0x8002fc94, player_walk's tail): the distances are
+# not the speeds. Each is speed^2 / isqrt(the sum of their squares) -- the
+# root taken as a halfword, the speed's sign kept, the step a halfword --
+# which normalises a diagonal and, because the root is a unit short, makes a
+# straight walk one unit longer; and player_speed_mag, the root of the two
+# steps' squares as a halfword, written before either step is taken.
+# [forward step, strafe step, the magnitude].
+# @orig game:0x8002fc94 player_step_distances  status:verified 600/600 -- tools/routines.py step_cases: the game's own over strewn speeds and facings, player_horizontal stood in and its two calls logged, player_speed_mag read after; the self-test this to it
+static func step_distances(c: KFCollision, fwd: int, stf: int) -> Array:
+	var ss := (stf * stf) & 0xFFFFFFFF
+	var ff := (fwd * fwd) & 0xFFFFFFFF
+	var h := c._s16(c.isqrt((ss + ff) & 0xFFFFFFFF))
+	var sd := 0
+	var fd := 0
+	if h != 0:
+		sd = KFTicks.s32(ss) / h
+		if stf < 0:
+			sd = -sd
+		fd = KFTicks.s32(ff) / h
+		if fwd < 0:
+			fd = -fd
+	sd = c._s16(sd)
+	fd = c._s16(fd)
+	var mag := c.isqrt((sd * sd + fd * fd) & 0xFFFFFFFF) & 0xFFFF
+	return [fd, sd, mag]
 
 
 # @port helper -- player_vertical whole: the height (_move), its bob, and plane_depth_check last (0x8002f2f4) on the planes the query left
