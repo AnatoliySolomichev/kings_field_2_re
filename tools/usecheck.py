@@ -4,6 +4,8 @@ script errors each raises, grouped by where.
 
     python3 tools/usecheck.py            every level with a worldNN.tscn
     python3 tools/usecheck.py 0 17       those levels
+    python3 tools/usecheck.py --fight    the creatures instead: the player
+                                         before each, attack and magic pressed
 
 It is slow -- a minute and more a level, the player put before 25 of its
 objects in turn with USE pressed -- so it is not one of build.py's steps;
@@ -23,9 +25,10 @@ import sys
 OUT = "out/godot"
 
 
-def run(lv, godot):
+def run(lv, godot, fight=False):
     r = subprocess.run([godot, "--headless", "--path", OUT, "--script", "res://usecheck.gd",
-                        "--", str(lv)], capture_output=True, text=True, timeout=900)
+                        "--", str(lv)] + (["fight"] if fight else []),
+                       capture_output=True, text=True, timeout=900)
     lines = (r.stdout + r.stderr).splitlines()
     where = collections.Counter()
     for i, line in enumerate(lines):
@@ -42,14 +45,16 @@ def main():
         print("godot not found")
         return 1
     shutil.copyfile("godot/usecheck.gd", f"{OUT}/usecheck.gd")
-    if len(sys.argv) > 1:
-        levels = [int(a) for a in sys.argv[1:]]
+    fight = "--fight" in sys.argv
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if args:
+        levels = [int(a) for a in args]
     else:
         levels = sorted(int(re.search(r"world(\d\d)\.tscn", p).group(1))
                         for p in glob.glob(f"{OUT}/world[0-9][0-9].tscn"))
     bad = 0
     for lv in levels:
-        where, summary = run(lv, godot)
+        where, summary = run(lv, godot, fight)
         n = sum(where.values())
         bad += n
         stale = "" if os.path.exists(f"{OUT}/grid{lv:02d}.bin") else " (an old build: no grid)"

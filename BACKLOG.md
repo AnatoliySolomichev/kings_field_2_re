@@ -1567,6 +1567,10 @@ each one is also in its function's marker, as `partial` and what differs:
   level's objects (`tools/usecheck.py`, kept since) none but levels 15 and
   18, old builds without `gridNN.bin`, whose empty grid `object_set_present`
   wrote past -- its guard asks the grid's size now. Build them again.
+  `--fight` (the player before every creature, attack and magic by turns,
+  every spell learned): no script error on any of the 28 levels. Of the
+  levels in out/godot only 0, 4, 6 and 17 are built with their grid; the
+  rest ran on older builds.
 * **The player's step the lob leads by** (`player.gd step`, 0x801b2600):
   read off `player_horizontal` and `player_vertical`, written where they
   write it, but no recording has the word -- the lob's checks draw it at

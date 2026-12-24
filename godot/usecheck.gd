@@ -6,8 +6,12 @@ extends SceneTree
 # the function -- one of them froze the world on every take -- with every
 # check passing; a run of this over level 0 found two of them.
 #
-#   godot-4 --headless --path out/godot --script res://usecheck.gd -- LEVEL
-#   python3 tools/usecheck.py [LEVEL ...]   every level built, the errors counted
+#   godot-4 --headless --path out/godot --script res://usecheck.gd -- LEVEL [fight]
+#   python3 tools/usecheck.py [--fight] [LEVEL ...]   every level built, the errors counted
+#
+# With `fight` the targets are the level's creatures instead, the player
+# 0x400 short of each with every spell learned (F11's) and the MP kept full,
+# the attack and the magic buttons pressed by turns.
 #
 # Up to 25 of the level's records, spread over the table -- not the save
 # points, the crossings, the pads, the teleports, the zones or the sky -- the
@@ -28,6 +32,7 @@ const PRESS := 10                       # USE every this many frames
 
 var world: Node
 var level := 0                          # the level the run began on
+var fight := false                      # the creatures and the attack, not the objects and USE
 var pl: Node
 var frames := 0
 var targets := []
@@ -40,6 +45,7 @@ var held := 0
 func _initialize() -> void:
 	var lv := int(OS.get_cmdline_user_args()[0])
 	level = lv
+	fight = OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] == "fight"
 	KFGame.level = lv
 	KFGame.block = [lv, lv, lv, 0xFF, 0xFF]
 	KFCard.port_card = "user://usecheck_card.mcd"
@@ -67,6 +73,8 @@ func _process(_dt: float) -> bool:
 		_choose()
 	if pl != null:
 		pl.hp = pl.hp_max
+		if fight:
+			pl.mp = int(pl.character.get("mp_max", pl.mp))
 	if started == 0:
 		return false
 	var phase := (frames - started) % SPAN
@@ -80,8 +88,11 @@ func _process(_dt: float) -> bool:
 			quit(0)
 			return true
 		_before(int(targets[at]))
-	var use: int = KFPad.binding[KFPad.USE] if not KFPad.binding.is_empty() else 0x20
-	KFPad.live_word = use if phase % PRESS == PRESS / 2 else 0
+	var slot := KFPad.USE
+	if fight:
+		slot = KFPad.ATTACK if (phase / PRESS) % 2 == 0 else KFPad.ACTION
+	var bit: int = KFPad.binding[slot] if not KFPad.binding.is_empty() else 0x20
+	KFPad.live_word = bit if phase % PRESS == PRESS / 2 else 0
 	return false
 
 
@@ -91,9 +102,16 @@ func _process(_dt: float) -> bool:
 func _choose() -> void:
 	pl = world.get_node("Player")
 	var all := []
-	for k in KFObjTable.COUNT:
-		if KFObjTable.u16(k, 6) != 0xFF and not (KFObjTable.u8(k, 4) in SKIP):
-			all.append(k)
+	if fight:
+		pl._learn_all()
+		var list: Array = world.get_node("Actors").get("actors")
+		for k in list.size():
+			if list[k] != null:
+				all.append(k)
+	else:
+		for k in KFObjTable.COUNT:
+			if KFObjTable.u16(k, 6) != 0xFF and not (KFObjTable.u8(k, 4) in SKIP):
+				all.append(k)
 	var step := maxi(1, all.size() / MOST)
 	for i in range(0, all.size(), step):
 		targets.append(all[i])
@@ -101,14 +119,29 @@ func _choose() -> void:
 	started = frames
 
 
-# The player 0x300 short of record k along z, facing it.
+# The player 0x300 short of record k along z, facing it; with `fight`,
+# 0x400 short of creature k where it stands now.
 # @port check -- the player put before a target
 func _before(k: int) -> void:
 	var x := KFObjTable.s32(k, 0x14)
+	var y := KFObjTable.s32(k, 0x18)
 	var z := KFObjTable.s32(k, 0x1C)
+	var back := 0x300
+	if fight:
+		var a = (world.get_node("Actors").get("actors") as Array)[k]
+		if a == null:
+			print("usecheck: creature %d gone" % k)
+			return
+		x = int(a["x"])
+		y = int(a["y"])
+		z = int(a["z"])
+		back = 0x400
 	pl.flying = false
 	pl.gx = x
-	pl.gy = KFObjTable.s32(k, 0x18)
-	pl.gz = z - 0x300
+	pl.gy = y
+	pl.gz = z - back
 	pl.facing = pl.coll.vec_angle(x - pl.gx, z - pl.gz) & 0xFFF
-	print("usecheck: slot %d, opcode 0x%x, type %d" % [k, KFObjTable.u8(k, 4), KFObjTable.u16(k, 6)])
+	if fight:
+		print("usecheck: creature %d" % k)
+	else:
+		print("usecheck: slot %d, opcode 0x%x, type %d" % [k, KFObjTable.u8(k, 4), KFObjTable.u16(k, 6)])

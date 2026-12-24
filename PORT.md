@@ -2219,10 +2219,10 @@ The whole file is the port's own: **check** — the world's paths under USE, for
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_initialize`](godot/usecheck.gd#L40) | — port's own, *check*: the level's world put up, the card a file of the check's own | |
-| [`_process`](godot/usecheck.gd#L53) | — port's own, *check*: the opening scene ended, the targets chosen, then each in turn | |
-| [`_choose`](godot/usecheck.gd#L91) | — port's own, *check*: the targets, and the pad taken from the check | |
-| [`_before`](godot/usecheck.gd#L106) | — port's own, *check*: the player put before a target | |
+| [`_initialize`](godot/usecheck.gd#L45) | — port's own, *check*: the level's world put up, the card a file of the check's own | |
+| [`_process`](godot/usecheck.gd#L59) | — port's own, *check*: the opening scene ended, the targets chosen, then each in turn | |
+| [`_choose`](godot/usecheck.gd#L102) | — port's own, *check*: the targets, and the pad taken from the check | |
+| [`_before`](godot/usecheck.gd#L125) | — port's own, *check*: the player put before a target | |
 
 ### [`godot/useitem.gd`](godot/useitem.gd)
 
