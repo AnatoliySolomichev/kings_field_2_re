@@ -692,7 +692,7 @@ func _blow(a: Dictionary, args: Array) -> void:
 # through; the first creature met is struck if the view's yaw is within its
 # kind's +0x16 of the bearing to it and its own yaw within +0x18 of the bearing
 # back. Returns {slot, damage, hp, exp, strong} or {}.
-# @orig game:0x8002dcd8 held_item_tick+0xa38  status:transcribed -- a label inside held_item_tick; weapons 0x1f and 0x20's specials are not here
+# @orig game:0x8002dcd8 held_item_tick+0xa38  status:transcribed -- a label inside held_item_tick; weapons 0x1f and 0x20's specials are take_hit_flags' (0x1f's drain heals the player there, player.gd drain_heal)
 func strike(p: Vector3i, step: Array, view_yaw: int, stat: int,
 		attacks: Array, strength: int, push: bool) -> Dictionary:
 	var q := Vector3i(p.x, p.y - KFWeapon.PROBE_UP, p.z)
@@ -852,6 +852,8 @@ func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point, attacks 
 			var wpn := int(pl.get("weapon_id")) if pl and pl.get("weapon_id") != null else -1
 			if wpn == 0x1F:
 				out["special"] = ((_rand() * 9) >> 15) + 1
+				if pl != null and pl.has_method("drain_heal"):
+					pl.drain_heal(int(out["special"]))   # 0x8004caf4: sub_80030c4c
 			elif wpn == 0x20 and int(a.get("model", 0)) in SLAIN_BY_0X20 and hp != 0:
 				dmg = hp
 		var left := hp - dmg

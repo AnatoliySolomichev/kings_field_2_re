@@ -1296,6 +1296,19 @@ static func hp_add_capped(st: Dictionary, d: int, calls: Array) -> void:
 		st["hp"] = v
 
 
+# sub_80030c4c, which actor_take_hit calls when the player's weapon 0x1f
+# strikes a creature it hurts: hp_add_capped with what it rolled (1 to 9) --
+# the HP up to the most; at 0 or under the throw, which a heal cannot reach.
+# @orig game:0x80030c4c sub_80030c4c  status:transcribed -- hp_add_capped (verified) on the player's HP
+func drain_heal(d: int) -> void:
+	var st := {"hp": hp, "hp_max": hp_max}
+	var calls := []
+	hp_add_capped(st, d, calls)
+	hp = int(st["hp"])
+	if not calls.is_empty():
+		_throw(null)
+
+
 # mp_add_capped (0x80030c6c): the same for the MP, with no throw.
 # @orig game:0x80030c6c mp_add_capped  status:verified -- through worn_tick, tools/worn.py: 4200 of 4200 runs of the game's own; the self-test this to it
 static func mp_add_capped(st: Dictionary, d: int) -> void:

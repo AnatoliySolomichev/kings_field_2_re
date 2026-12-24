@@ -11925,7 +11925,9 @@ HP left and flags 0x40 (the player's): 0x20 skill_practice(the record),
 a blow (0x10) on op 0x13 with +0x70 0x10: no HP lost
 a spell (0x20): +0x28 bit 0x40000 is immune; a kind with a behaviour 0x16
   whose yaw faces the point within 0x200 switches to it and loses no HP
-the player's blow: weapon 0x1f rolls 0x80030c4c(rand * 9 >> 15 + 1);
+the player's blow: weapon 0x1f rolls 0x80030c4c(rand * 9 >> 15 + 1) --
+  hp_add_capped on the player: 1 to 9 HP back, to the most (in the port
+  since 2026-12-24, player.gd drain_heal; the roll was made and dropped);
   weapon 0x20 takes all the HP of models 0x3b-0x3d, 0x3f, 0x42, 0x43,
   0x4f, 0x58, 0x59, 0x5b
 HP left <= 0: award_exp(kind +0x1e) for the player's hit (flags & 0xc0
