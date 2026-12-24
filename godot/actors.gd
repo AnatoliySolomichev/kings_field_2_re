@@ -379,7 +379,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # awake ones ticked so far this frame agrees with the frame in its low two bits
 # (0x8018fac8 against 0x8018facc), and is ticked (ai.gd) -- the player has
 # already moved, since game_main runs player_controller first.
-# @orig game:0x80052e5c actor_tick_driver  status:transcribed -- the loop over the 199 slots, activation, choosing and the tick
+# @orig game:0x80052e5c actor_tick_driver  status:transcribed -- the loop over the 199 slots, activation, choosing and the tick, the phantoms' floor (_phantoms); two branches no state of the game's reaches are not here: activation on every slot while player_state is 1 (nothing writes 1 there) and a kind's flag 0x10000 that sets the creature on an object (no kind on the disc has it)
 func _pass(px: int, pz: int) -> void:
 	var p := Vector3i(px, int(player.get("gy")), pz) if player else Vector3i(px, 0, pz)
 	if player:                  # what actor_behaviour and actor_tick read past the creature
@@ -458,8 +458,33 @@ func _pass(px: int, pz: int) -> void:
 			a.erase("crushed")
 		n += 1
 		_place(k)
+	_phantoms()
 	frame += 1
 	spawn_anywhere = false
+
+
+# The end of each slot's turn in actor_tick_driver (0x80052fd8): a creature
+# of model 0x6e -- the phantoms: level 0's ten of kind 15, level 18's
+# eighty-eight among the ten levels that place them -- is put on no floor
+# (+3 0), and so drawn by no view (creature_seen against +3), unless the
+# player wears the phantom crown (thing 0x5c, in worn slot 5 or 6) and has
+# MP. Its next vertical move puts the floor back (ai.gd), as the game's
+# does, and the driver takes it again. The port drew every phantom it woke
+# until 2026-12-24. Done after the loop: nothing reads a creature's floor
+# between its turn and the draw but the view.
+# @orig game:0x80052fd8 actor_tick_driver+0x17c  status:transcribed -- the phantoms' floor; the slot's turn is _pass's
+func _phantoms() -> void:
+	var crown := false
+	if player != null:
+		var w = player.get("worn")
+		crown = w != null and (int(w[5]) == PHANTOM_CROWN or int(w[6]) == PHANTOM_CROWN) \
+			and int(player.get("mp")) != 0
+	if crown:
+		return
+	for k in SLOTS:
+		var a = actors[k]
+		if a != null and a["cat"] != FREE and int(a["model"]) == PHANTOM:
+			a["floor"] = 0
 
 
 # The running record's sound the head of actor_tick asked for, through
@@ -781,6 +806,8 @@ func _take_hit(k: int, dmg: int, strength: int, point, attacks := []) -> Diction
 
 
 const UNHIT := [0x6E, 1, 2, 0x1D, 0x16]           # models nothing hurts
+const PHANTOM := 0x6E                # the model the phantom crown shows (_phantoms)
+const PHANTOM_CROWN := 0x5C          # the thing, worn in slot 5 or 6
 const SLAIN_BY_0X20 := [0x3B, 0x3C, 0x3D, 0x3F, 0x42, 0x43, 0x4F, 0x58, 0x59, 0x5B]
 const KILL_FLAG := 0x79                           # story flags 0x801baa01, 0x801baa02
 const KILL_COUNT := 0x7A

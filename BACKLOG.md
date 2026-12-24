@@ -1172,7 +1172,19 @@ once. In order:
    of the game's own bytes, and tools/doors.py, traps.py, effects.py and the rest
    already run on those bytes: one frame of the model from frame N's, set
    beside frame N+1's. Real data, before anything in the port moves.
-3. **One frame in the port -- begun, 2026-12-24.** Player, Actors, Effects,
+3. **One frame in the port -- begun, 2026-12-24.** (Why the objects' arms do
+   not yet run slot by slot from `objects.gd walk_plan`, which is the game's
+   walk held to its own: the arms that run the levels' code -- the lake,
+   the levers, the triggers, the teleports, the scenes' rectangles -- do so
+   over a copy of the port's state, `loot.gd _bytes()`, written back by
+   `_bytes_back`, and one copy and its write-back cost 7.4 ms (level 0,
+   headless). The groups take one each a frame at most; slot by slot, a
+   copy would have to be written back before every arm that keeps its own
+   rows -- a door, a chest, a trap -- or `_bytes_back` would put the copy's
+   stale state of a touched door over the step its arm took meanwhile.
+   What unblocks it is the levels' code reading the port's state where it
+   is asked (a lazy memory behind `KFLevelIn.rd`) instead of a copy.)
+   The order itself: Player, Actors, Effects,
    Doors and Loot each ran on a clock of their own, in the scene's order (the
    player first, the objects after), where the game's is objects, player,
    creatures, effects, the level. player.gd's `_tick` runs them now in

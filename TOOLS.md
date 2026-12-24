@@ -2113,7 +2113,10 @@ arm_of`; and the game's own walk for one frame over every level's table
 as its loader leaves it, the arms running as they do (sound_play stood
 in), the first arm each live slot reaches -- 28 of 28 levels slot for slot
 against `objects.gd walk_plan`. Put back, opcode 9 sent to the level's
-entry fails 1 and 23.
+entry fails 1 and 23. And actor_tick_driver's phantoms
+(`phantom_cases`): its stretch from `0x80052fd8` over a creature, the model,
+the worn slots and the MP strewn: 300 of 300 against `actors.gd
+_phantoms`; the MP not asked fails 42.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

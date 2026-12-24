@@ -2126,6 +2126,22 @@ its `+0x22` equals `0x8018fac0`. The answer lands at `0x801e648c`, and
 `collide_target` prefers it to the object: the push-out goes round the
 creature's centre at its radius + `0x370`.
 
+**The phantoms, and the crown that shows them.** At the end of each slot's
+turn `actor_tick_driver` (`0x80052fd8`) puts a creature of model `0x6e` on
+no floor (`+3` 0) -- so `creature_seen`, testing the view's byte against
+`+3`, never draws it -- unless the player wears the phantom crown (thing
+`0x5c`, worn slot 5 or 6: `0x801b25d9`, `0x801b25da`) and has MP. Its next
+vertical move puts the floor back and the driver takes it again. Ten levels
+place them: level 0's ten of kind 15, 12's 14, 14's and 15's 16, 18's 88,
+23's 10, and two or four on 8, 13, 19 and 22. `tools/routines.py
+phantom_cases` runs the stretch over a creature with the model, the worn
+slots and the MP strewn: `actors.gd _phantoms` 300 of 300; the MP not
+asked fails 42. Two branches of the same loop no state reaches: every slot
+activated while `player_state` is 1 (nothing writes 1 there) and a kind's
+flag `0x10000`, which sets the creature on an object (`+0x22` its slot, 0x1f4
+under it, turned to the player) -- no kind on the disc has it. The port
+drew every phantom it woke until 2026-12-24.
+
 **A creature whose vertex stands for it.** Flag `0x400000` -- the kind 6 of
 model `0x6a` levels 14 and 16 place, six each, flags `0x400400` -- has
 `actor_spot_taken` ask the creature not at its place but at a vertex of its

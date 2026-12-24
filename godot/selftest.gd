@@ -3478,6 +3478,15 @@ func _music() -> bool:
 	return ok == walks.size()
 
 
+# A stand-in for the player that _phantoms asks the worn slots and MP of.
+class PhantomPlayer extends Node3D:
+	var worn: Array
+	var mp: int
+	func _init(w: Array, m: int) -> void:
+		worn = w
+		mp = m
+
+
 # a player.gd for collide_target's cases, made for them and freed after
 var target_pl = null
 # an actors.gd for actor_spot's cases, likewise
@@ -3679,6 +3688,23 @@ func _routines() -> bool:
 						first = "effect_half_back place %s velocity %s: godot %s, the game %s" % [str(c.slice(0, 3)),
 							str(c.slice(3, 6)), str([half_fx.m.decode_s32(0x18), half_fx.m.decode_s32(0x1C),
 							half_fx.m.decode_s32(0x20)]), str(c.slice(6, 9))]
+				"phantom_floor":
+					# the creature into an actors.gd of its own, the player's worn
+					# slots and MP on a stand-in, then _phantoms
+					if spot_an == null:
+						spot_an = load("res://actors.gd").new()
+						spot_an.coll = coll
+					spot_an.actors.resize(200)
+					spot_an.actors.fill(null)
+					spot_an.actors[0] = {"cat": 0, "model": c[0], "floor": 2}
+					var keep_player = spot_an.player
+					var worn_now := [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, c[1], c[2]]
+					spot_an.player = PhantomPlayer.new(worn_now, c[3])
+					spot_an._phantoms()
+					got = int(spot_an.actors[0]["floor"])
+					spot_an.player.free()
+					spot_an.player = keep_player
+					want = c[4]
 				"object_dispatch":
 					got = KFObjects.arm_of(c[0])
 				"object_walk":

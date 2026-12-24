@@ -392,6 +392,7 @@ def cases(n=300, snap=SNAP):
     out["object_collide"] = object_cases(rg)
     out["object_dispatch"] = dispatch_cases()
     out["object_walk"] = [[li, len(lv["walk"]), 1] for li, lv in enumerate(_object_levels)]
+    out["phantom_floor"] = phantom_cases(cpu, rg)
     out["object_in_view"] = in_view_cases(cpu, rg)
     out["half_back"] = half_back_cases(cpu, rg)
     out["sprite_digit"] = [[d, digit(cpu, d)] for d in range(256)]
@@ -512,6 +513,41 @@ def walk_trace(cpu0):
         if steps > 30_000_000:
             raise RuntimeError("object_interpreter ran away")
     return out
+
+
+PHANTOM_AT, PHANTOM_END = 0x80052FD8, 0x80053028
+WORN5, WORN6, PLAYER_MP = 0x801B25D9, 0x801B25DA, 0x801B2500
+
+
+def phantom_cases(cpu, rg, n=300):
+    """actor_tick_driver's phantoms (0x80052fd8 .. 0x80053028), the game's
+    own stretch run over a creature laid at scratch ($s0 its +3): the model
+    (0x6e or another), the two worn slots (the phantom crown 0x5c or not)
+    and the MP strewn, its floor (+3) 2 before. Each row: the model, the two
+    worn bytes, the MP, the floor after, and 1."""
+    rows = []
+    a = SCRATCH + 0xB00
+    for _ in range(n):
+        model = rg.choice((0x6E, 0x6E, 0x6D, 0x6F, rg.randrange(256)))
+        w5 = rg.choice((0x5C, 0xFF, rg.randrange(256)))
+        w6 = rg.choice((0x5C, 0xFF, rg.randrange(256)))
+        mp = rg.choice((0, 0, 1, rg.randrange(0x10000)))
+        cpu.wr(a + 1, 1, model)
+        cpu.wr(a + 3, 1, 2)
+        cpu.wr(WORN5, 1, w5)
+        cpu.wr(WORN6, 1, w6)
+        cpu.wr(PLAYER_MP, 2, mp)
+        cpu.r[16] = a + 3
+        cpu.r[29] = 0x801FFE00
+        cpu.pc = PHANTOM_AT
+        steps = 0
+        while cpu.pc != PHANTOM_END:
+            cpu.step()
+            steps += 1
+            if steps > 1000:
+                raise RuntimeError("the phantoms' stretch ran away")
+        rows.append([model, w5, w6, mp, cpu.rd(a + 3, 1), 1])
+    return rows
 
 
 def dispatch_cases():
