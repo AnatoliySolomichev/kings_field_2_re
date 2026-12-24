@@ -125,7 +125,8 @@ func _rot(ax: int, ay: int, az: int) -> Array:
 			(cy * cx) >> 12]]
 
 
-# The GTE's lit colour for one normal: tools/level3d.py's shade().
+# The GTE's lit colour for one normal: tools/level3d.py's shade(), times
+# the colour code draw_model_cell_lit hands it, the brightness (KFGame.bright).
 # @port helper -- the GTE's NCS: the coprocessor's arithmetic, which draw_model_cell_lit asks for
 func _shade(n: Array, l: Array) -> Color:
 	var ir := [0, 0, 0]
@@ -139,7 +140,7 @@ func _shade(n: Array, l: Array) -> Color:
 	for r in 3:
 		var v: int = (int(bk[r]) * 4096 + int(lcm[r][0]) * ir[0]
 			+ int(lcm[r][1]) * ir[1] + int(lcm[r][2]) * ir[2]) >> 12
-		c[r] = clampf(float(v) / 4096.0, 0.0, 1.0)
+		c[r] = minf(clampf(float(v) / 4096.0, 0.0, 1.0) * KFGame.bright(), 255.0 / 128.0)
 	return Color(c[0], c[1], c[2], 1.0)
 
 

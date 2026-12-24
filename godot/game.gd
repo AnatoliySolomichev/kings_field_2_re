@@ -283,6 +283,16 @@ static func _tint(texel: Array, c: Array) -> Array:
 	return out
 
 
+# The brightness byte (0x801b25e1, sound[2]) as render_frame puts it into
+# the colour word at gp+0xcc, 0xcd and 0xce every frame (0x800422bc), which
+# every drawing routine hands the GTE as its colour code (RGBC: model_prims
+# and its kin, tile_prims, draw_tmd_object) and hud_draw the panel's
+# sprites: the lit colour times it over 0x80 -- 0x80 the colour as it is.
+# @port helper -- the brightness over 0x80, the factor the drawing takes
+static func bright() -> float:
+	return float(int(sound[2]) & 0xFF) / 128.0
+
+
 # sub_8002b64c, init_level_state's last call, every time GAME.EXE starts: a
 # new character (new_character -- player.gd's, when no save comes in) and its
 # options: the sound effects 0x80, the music 0x50 and the brightness 0x80

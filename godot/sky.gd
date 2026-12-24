@@ -38,6 +38,7 @@ render_mode unshaded, cull_disabled, depth_draw_never;
 uniform sampler2D page : source_color, filter_nearest;
 uniform float lift = 0.1;
 uniform float reach = 390.0;
+uniform float bright = 1.0;
 void vertex() {
 	vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v.y -= lift;
@@ -46,7 +47,7 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(page, UV);
 	if (c.a < 0.5) { discard; }
-	ALBEDO = c.rgb * COLOR.rgb;
+	ALBEDO = c.rgb * min(COLOR.rgb * bright, vec3(255.0 / 128.0));
 }
 """
 
@@ -55,6 +56,8 @@ var on := true                     # sky_on, 0x801aeaea
 var view_byte := 13                # zone_view_byte, 0x801aeae9: game_main's 13 (0x80035604)
 var player: Node3D
 var dome: Node3D
+var mats: Array[ShaderMaterial] = []   # the dome's, for the brightness
+var bright := 1.0                      # draw_model_at_eye's colour code over 0x80 (KFGame.bright)
 
 
 # @port data -- reads skyNN.json (the 0xe3 zones) and skyNN.gltf, which tools/level3d.py writes
@@ -91,7 +94,9 @@ func _swap(n: Node, sh: Shader) -> void:
 			s.set_shader_parameter("page", m.albedo_texture)
 			s.set_shader_parameter("lift", LIFT)
 			s.set_shader_parameter("reach", REACH)
+			s.set_shader_parameter("bright", bright)
 			n.set_surface_override_material(i, s)
+			mats.append(s)
 	for c in n.get_children():
 		_swap(c, sh)
 
@@ -110,6 +115,10 @@ func _process(_dt: float) -> void:
 				on = int(z[5]) != 0
 	if dome == null:
 		return
+	if KFGame.bright() != bright:      # the colour word draw_model_at_eye hands the GTE
+		bright = KFGame.bright()
+		for s in mats:
+			s.set_shader_parameter("bright", bright)
 	dome.visible = on
 	var cam := get_viewport().get_camera_3d()
 	if cam:

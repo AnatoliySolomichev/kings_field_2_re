@@ -72,6 +72,7 @@ uniform sampler2D page : source_color, filter_nearest;
 uniform float offset = 0.0;
 uniform bool scrolls = false;
 uniform bool cued = true;
+uniform float bright = 1.0;
 uniform float dark_k = -1.0;
 uniform float light_k = -1.0;
 uniform bool worn_on = false;
@@ -150,8 +151,8 @@ void fragment() {
 		px.y = %.1f + mod(px.y - %.1f - offset, %.1f);
 	}
 	vec4 c = texture(page, px / 256.0);
-	vec3 lit = clamp(base + shift, 0.0, 1.0);
-	ALBEDO = c.rgb * max(lit + cue * (vec3(%.6f) - lit), vec3(0.0));
+	vec3 lit = clamp(base + shift, 0.0, 1.0) * bright;
+	ALBEDO = c.rgb * clamp(lit + cue * (vec3(%.6f) - lit), vec3(0.0), vec3(255.0 / 128.0));
 	%s
 }
 """
@@ -171,6 +172,7 @@ var mats: Array[ShaderMaterial] = []
 var every: Array[ShaderMaterial] = []   # all of them, for the F2 switch
 var cued := true
 var lights := [-1, -1]
+var bright := 1.0               # the brightness over 0x80 (KFGame.bright), the colour code's
 var worn_blend := []
 var pulse := []
 var clock := 0.0
@@ -240,6 +242,7 @@ func world_of(m: BaseMaterial3D) -> ShaderMaterial:
 	s.set_shader_parameter("page", _page(m.albedo_texture))
 	s.set_shader_parameter("scrolls", scrolls)
 	s.set_shader_parameter("cued", cued)
+	s.set_shader_parameter("bright", bright)
 	pages[s] = m.albedo_texture
 	codes[s] = [cull, scrolls]
 	_world[m] = s
@@ -303,6 +306,7 @@ func semi_of(m: ShaderMaterial, rate: int) -> ShaderMaterial:
 	s.shader = _semi_shaders[sk]
 	s.set_shader_parameter("page", m.get_shader_parameter("page"))
 	s.set_shader_parameter("scrolls", code[1])
+	s.set_shader_parameter("bright", bright)
 	semis[k] = s
 	every.append(s)
 	return s
@@ -329,6 +333,19 @@ func set_lights(dark_k: int, light_k: int) -> void:
 	for s in every:
 		s.set_shader_parameter("dark_k", float(dark_k))
 		s.set_shader_parameter("light_k", float(light_k))
+
+
+# The brightness, as render_frame puts it into the colour word every frame
+# (0x800422bc) and the drawing routines hand the GTE as its colour code: the
+# lit colour times it over 0x80 before the depth cue, which goes to the far
+# colour as it is, the whole at most 0xff (the shader's 255 / 128).
+# @orig game:0x800422bc render_frame+0x4  status:transcribed -- the brightness byte into gp+0xcc, 0xcd and 0xce, the colour code of the world's primitives
+func set_bright(b: float) -> void:
+	if b == bright:
+		return
+	bright = b
+	for s in every:
+		s.set_shader_parameter("bright", b)
 
 
 # What is worn's lighting this frame -- the groundal shield's, [near, far, k,
@@ -371,6 +388,7 @@ func set_pulse(p: Array) -> void:
 
 # @orig game:0x800351fc texture_scroll_step  status:transcribed -- delay 0, step 1, wrapped at 32; the shader samples the square the way its MoveImages leave it
 func _process(dt: float) -> void:
+	set_bright(KFGame.bright())
 	if mats.is_empty():
 		return
 	clock += dt

@@ -19,6 +19,7 @@ const WEAPON_KEY := 0x10000      # tools/anim.py files a weapon's model here
 var player: Node
 var skins := {}                  # weapon -> KFAnim skin
 var nodes := {}                  # weapon -> its node, out of heldNN.gltf
+var bright := 1.0                # the colour code draw_held_item hands the GTE, over 0x80 (KFGame.bright)
 
 
 # @port engine -- takes each weapon's node out of heldNN.gltf and hides it
@@ -65,4 +66,28 @@ func _process(_dt: float) -> void:
 		Basis(Vector3.RIGHT, a) * Basis(Vector3.UP, -b) * Basis(Vector3.BACK, -c),
 		Vector3(t.x, -t.y, -t.z) / 1000.0)
 	KFAnim.animate(skins[w], int(ws.get("phase", 0)), int(ws["clock"]))
+	if KFGame.bright() != bright or not nd.has_meta("bright"):
+		bright = KFGame.bright()
+		for n in nodes.values():
+			_brighten(n as Node3D)
 	nd.visible = true
+
+
+# The brightness on a weapon's materials: draw_held_item's primitives take
+# the colour word render_frame makes of it as their colour code, the lit
+# colour times it over 0x80.
+# @port engine -- the colour code as the materials' albedo colour
+func _brighten(n: Node) -> void:
+	n.set_meta("bright", bright)
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var m = mi.get_active_material(i)
+			if m is BaseMaterial3D:
+				var bm := m as BaseMaterial3D
+				if not bm.has_meta("albedo0"):
+					bm.set_meta("albedo0", bm.albedo_color)
+				var c0: Color = bm.get_meta("albedo0")
+				bm.albedo_color = Color(c0.r * bright, c0.g * bright, c0.b * bright, c0.a)
+	for c in n.get_children():
+		_brighten(c)

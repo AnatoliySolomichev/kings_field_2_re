@@ -6052,6 +6052,24 @@ solid, and the screen run whole on scripted words, 160 of 160 runs -- the
 bytes stored and the text colours alike. In the port the brightness reaches
 the menus' text; the sound is not in the port.
 
+**What the brightness brightens: all that is drawn.** `render_frame`'s first
+act (`0x800422bc`) puts the brightness byte into the colour word at
+gp+0xcc, 0xcd and 0xce, and every drawing routine reads it -- `draw_terrain`,
+`draw_model_cell_lit` (the compass), `draw_held_item`, `draw_model_plain`,
+`draw_model_lit`, `draw_model_at_eye` (the sky) and the menus' model
+(`sub_8004290c`) -- into the scratchpad, from which every primitive builder
+(`model_prims` and its three kin, `tile_prims`, `draw_tmd_object`) loads it as
+the GTE's colour code (`lwc2` into RGBC): the lit colour is the code times the
+light over 0x1000, so 0x80 leaves it as it is, 0xc0 makes it half again and
+0x40 halves it, at most 0xff; the depth cue goes from that toward the far
+colour, which it does not touch. `hud_draw` hands the panel's sprites the
+same byte as their colour. In the port since 2026-12-24: the world's shader
+(`scroll.gd`, `bright`, the lit colour times it before the cue, the whole at
+most 255 / 128), the sky's (`sky.gd`), the panel's sprites (`hud.gd`,
+modulated), the compass's lit colour (`compass.gd`) and the held weapon's
+materials (`held.gd`), all from `KFGame.bright`; the menus' model is not in
+the port.
+
 **QUIT GAME** (`sub_8001f8b4`) asks "yes" or "no" -- at (0xab, 0xa2) and
 (0xe5, 0xa2), immediates in its code, drawn by `sub_80025b24` under the
 system page with its last line lit -- starting on "no". Any of the four

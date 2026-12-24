@@ -43,16 +43,16 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1726 functions in 79 files: **833 reproduce
-code of the game** and 893 are the port's own
-(222 check, 49 data, 216 engine, 406 helper). 930 markers, 1821 addresses cited in
+1729 functions in 79 files: **834 reproduce
+code of the game** and 895 are the port's own
+(222 check, 49 data, 217 engine, 407 helper). 931 markers, 1826 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
 | open | 293 | 14 | 4 | 20002 | 1791 (8%) |
-| game | 859 | 468 | 379 | 97622 | 68355 (70%) |
+| game | 859 | 468 | 380 | 97622 | 68355 (70%) |
 | end | 167 | 6 | 0 | 9966 | 388 (3%) |
 
 Those percentages are of *all* the code in the image, which includes
@@ -605,8 +605,8 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`_swing`](godot/compass.gd#L85) | `game:0x80042448` render_frame+0x190 | transcribed |
 | [`_sc`](godot/compass.gd#L98) | `game:0x80076168` RotMatrix | transcribed |
 | [`_rot`](godot/compass.gd#L111) | `game:0x80076168` RotMatrix | transcribed |
-| [`_shade`](godot/compass.gd#L130) | — port's own, *helper*: the GTE's NCS: the coprocessor's arithmetic, which draw_model_cell_lit asks for | |
-| [`_draw`](godot/compass.gd#L148) | `game:0x8003c35c` draw_model_cell_lit | transcribed |
+| [`_shade`](godot/compass.gd#L131) | — port's own, *helper*: the GTE's NCS: the coprocessor's arithmetic, which draw_model_cell_lit asks for | |
+| [`_draw`](godot/compass.gd#L149) | `game:0x8003c35c` draw_model_cell_lit | transcribed |
 |  | `game:0x80035ca4` model_prims | transcribed |
 
 ### [`godot/crossing.gd`](godot/crossing.gd)
@@ -967,13 +967,14 @@ and to the markers -- a routine is the logic's or the engine's.
 |  | `game:0x8003d38c` overlay_plane_19 | verified |
 |  | `game:0x8003d41c` overlay_plane_17 | verified |
 | [`_tint`](godot/game.gd#L279) | — port's own, *helper*: the GPU's texel under a colour: (texel * c) >> 7, held to 31, each channel | |
-| [`new_options`](godot/game.gd#L294) | `game:0x8002b64c` sub_8002b64c | transcribed |
-| [`current_level`](godot/game.gd#L301) | — port's own, *engine*: the level in hand: the one loaded, or the project's own | |
-| [`scene_of`](godot/game.gd#L310) | — port's own, *engine*: the scene of a level: worldNN.tscn, which tools/level3d.py writes for each level it builds | |
-| [`ported`](godot/game.gd#L335) | — port's own, *check*: counts the steps marked ported, for the frame readout | |
-| [`summary`](godot/game.gd#L344) | — port's own, *check*: the frame readout's line | |
-| [`camera_pose`](godot/game.gd#L354) | `game:0x8002b330` camera_pose | transcribed |
-| [`side_by_side`](godot/game.gd#L362) | — port's own, *check*: the command line's --follow | |
+| [`bright`](godot/game.gd#L292) | — port's own, *helper*: the brightness over 0x80, the factor the drawing takes | |
+| [`new_options`](godot/game.gd#L304) | `game:0x8002b64c` sub_8002b64c | transcribed |
+| [`current_level`](godot/game.gd#L311) | — port's own, *engine*: the level in hand: the one loaded, or the project's own | |
+| [`scene_of`](godot/game.gd#L320) | — port's own, *engine*: the scene of a level: worldNN.tscn, which tools/level3d.py writes for each level it builds | |
+| [`ported`](godot/game.gd#L345) | — port's own, *check*: counts the steps marked ported, for the frame readout | |
+| [`summary`](godot/game.gd#L354) | — port's own, *check*: the frame readout's line | |
+| [`camera_pose`](godot/game.gd#L364) | `game:0x8002b330` camera_pose | transcribed |
+| [`side_by_side`](godot/game.gd#L372) | — port's own, *check*: the command line's --follow | |
 
 ### [`godot/ghost.gd`](godot/ghost.gd)
 
@@ -1034,19 +1035,20 @@ The whole file is the port's own: **check** — the side-by-side comparison with
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/held.gd#L25) | — port's own, *engine*: takes each weapon's node out of heldNN.gltf and hides it | |
-| [`_process`](godot/held.gd#L42) | `game:0x8003df50` draw_held_item | transcribed |
+| [`_ready`](godot/held.gd#L26) | — port's own, *engine*: takes each weapon's node out of heldNN.gltf and hides it | |
+| [`_process`](godot/held.gd#L43) | `game:0x8003df50` draw_held_item | transcribed |
+| [`_brighten`](godot/held.gd#L80) | — port's own, *engine*: the colour code as the materials' albedo colour | |
 
 ### [`godot/hud.gd`](godot/hud.gd)
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/hud.gd#L41) | — port's own, *data*: hud.json, tools/hud.py's read of hud_sprites | |
-| [`_switch`](godot/hud.gd#L62) | `game:0x80042330` render_frame+0x78 | transcribed |
+| [`_ready`](godot/hud.gd#L42) | — port's own, *data*: hud.json, tools/hud.py's read of hud_sprites | |
+| [`_switch`](godot/hud.gd#L63) | `game:0x80042330` render_frame+0x78 | transcribed |
 |  | `game:0x80041e68` hud_draw | transcribed |
 |  | `game:0x80041ad4` hud_sprite | transcribed |
-| [`_process`](godot/hud.gd#L110) | — port's own, *engine*: the numbers, every frame, and the records again when OPTION 2 has changed the style | |
-| [`_update`](godot/hud.gd#L122) | `game:0x80042668` render_frame+0x3b0 | transcribed |
+| [`_process`](godot/hud.gd#L111) | — port's own, *engine*: the numbers, every frame, and the records again when OPTION 2 has changed the style | |
+| [`_update`](godot/hud.gd#L123) | `game:0x80042668` render_frame+0x3b0 | transcribed |
 |  | `game:0x80042518` render_frame+0x260 | transcribed |
 
 ### [`godot/info.gd`](godot/info.gd)
@@ -2010,18 +2012,19 @@ The whole file is the port's own: **check** — labels for comparing the two win
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/scroll.gd#L180) | — port's own, *engine*: puts the shader in CODE on every material of the world | |
-| [`_swap`](godot/scroll.gd#L192) | `game:0x80035358` fog_range_set | transcribed |
+| [`_ready`](godot/scroll.gd#L182) | — port's own, *engine*: puts the shader in CODE on every material of the world | |
+| [`_swap`](godot/scroll.gd#L194) | `game:0x80035358` fog_range_set | transcribed |
 |  | `game:0x8003abfc` draw_tmd_object+0xf8 | transcribed |
-| [`world_of`](godot/scroll.gd#L215) | — port's own, *engine*: an imported material as the world's shader draws it | |
-| [`_page`](godot/scroll.gd#L257) | — port's own, *engine*: the pixels level_load's RTIM.T and the level before left at a page, as one texture or another | |
-| [`retexture`](godot/scroll.gd#L275) | — port's own, *engine*: the pages after object_trigger's RTIM.T alone, on every material already made | |
-| [`semi_of`](godot/scroll.gd#L288) | — port's own, *engine*: model_prims_semi's rate as one of Godot's blend modes, for the creatures light.gd's semi_rate draws so | |
-| [`_unhandled_input`](godot/scroll.gd#L312) | — port's own, *check*: F2: the darkening off and on, the port's own switch | |
-| [`set_lights`](godot/scroll.gd#L325) | `game:0x8003456c` sub_8003456c | transcribed |
-| [`set_worn`](godot/scroll.gd#L339) | `game:0x8003456c` sub_8003456c | transcribed |
-| [`set_pulse`](godot/scroll.gd#L357) | `game:0x8003456c` sub_8003456c | transcribed |
-| [`_process`](godot/scroll.gd#L373) | `game:0x800351fc` texture_scroll_step | transcribed |
+| [`world_of`](godot/scroll.gd#L217) | — port's own, *engine*: an imported material as the world's shader draws it | |
+| [`_page`](godot/scroll.gd#L260) | — port's own, *engine*: the pixels level_load's RTIM.T and the level before left at a page, as one texture or another | |
+| [`retexture`](godot/scroll.gd#L278) | — port's own, *engine*: the pages after object_trigger's RTIM.T alone, on every material already made | |
+| [`semi_of`](godot/scroll.gd#L291) | — port's own, *engine*: model_prims_semi's rate as one of Godot's blend modes, for the creatures light.gd's semi_rate draws so | |
+| [`_unhandled_input`](godot/scroll.gd#L316) | — port's own, *check*: F2: the darkening off and on, the port's own switch | |
+| [`set_lights`](godot/scroll.gd#L329) | `game:0x8003456c` sub_8003456c | transcribed |
+| [`set_bright`](godot/scroll.gd#L343) | `game:0x800422bc` render_frame+0x4 | transcribed |
+| [`set_worn`](godot/scroll.gd#L356) | `game:0x8003456c` sub_8003456c | transcribed |
+| [`set_pulse`](godot/scroll.gd#L374) | `game:0x8003456c` sub_8003456c | transcribed |
+| [`_process`](godot/scroll.gd#L390) | `game:0x800351fc` texture_scroll_step | transcribed |
 
 ### [`godot/selftest.gd`](godot/selftest.gd)
 
@@ -2186,9 +2189,9 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/sky.gd#L61) | — port's own, *data*: reads skyNN.json (the 0xe3 zones) and skyNN.gltf, which tools/level3d.py writes | |
-| [`_swap`](godot/sky.gd#L82) | — port's own, *engine*: puts the dome's textures on the shader in CODE | |
-| [`_process`](godot/sky.gd#L102) | `game:0x8004a954` object_interpreter+0x3944 | transcribed |
+| [`_ready`](godot/sky.gd#L64) | — port's own, *data*: reads skyNN.json (the 0xe3 zones) and skyNN.gltf, which tools/level3d.py writes | |
+| [`_swap`](godot/sky.gd#L85) | — port's own, *engine*: puts the dome's textures on the shader in CODE | |
+| [`_process`](godot/sky.gd#L107) | `game:0x8004a954` object_interpreter+0x3944 | transcribed |
 |  | `game:0x80040fac` render_walk+0x4c8 | transcribed |
 |  | `game:0x800400ac` draw_model_at_eye | transcribed |
 
@@ -2738,12 +2741,12 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8002b114` effect_hurt_player | [`godot/effects.gd:4094`](godot/effects.gd#L4094) | `func hurt_player` | verified |
 | `game:0x8002b1a4` effect_hurt_player+0x90 | [`godot/effects.gd:4111`](godot/effects.gd#L4111) | `func strike_scale` | verified |
 | `game:0x8002b234` effect_hurt_player+0x120 | [`godot/damage.gd:51`](godot/damage.gd#L51) | `func falloff` | verified |
-| `game:0x8002b330` camera_pose | [`godot/game.gd:353`](godot/game.gd#L353) | `func camera_pose` | transcribed |
+| `game:0x8002b330` camera_pose | [`godot/game.gd:363`](godot/game.gd#L363) | `func camera_pose` | transcribed |
 | `game:0x8002b330` camera_pose | [`godot/player.gd:3570`](godot/player.gd#L3570) | `func _view` | transcribed |
 | `game:0x8002b3a8` player_restore | [`godot/player.gd:3111`](godot/player.gd#L3111) | `func _restore` | verified |
 | `game:0x8002b468` new_character | [`godot/levelup.gd:235`](godot/levelup.gd#L235) | `func fresh` | transcribed |
 | `game:0x8002b468` new_character | [`godot/player.gd:937`](godot/player.gd#L937) | `func new_character` | verified |
-| `game:0x8002b64c` sub_8002b64c | [`godot/game.gd:293`](godot/game.gd#L293) | `func new_options` | transcribed |
+| `game:0x8002b64c` sub_8002b64c | [`godot/game.gd:303`](godot/game.gd#L303) | `func new_options` | transcribed |
 | `game:0x8002b6f0` clear_movement_state | [`godot/player.gd:3906`](godot/player.gd#L3906) | `func clear_movement` | verified |
 | `game:0x8002b760` place_player_on_terrain | [`godot/player.gd:3886`](godot/player.gd#L3886) | `func place_on_terrain` | transcribed |
 | `game:0x8002b80c` sub_8002b80c | [`godot/effects.gd:1638`](godot/effects.gd#L1638) | `func player_near` | verified |
@@ -2863,20 +2866,20 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800341e8` light_table_reset | [`godot/lighttable.gd:133`](godot/lighttable.gd#L133) | `func reset` | verified |
 | `game:0x80034300` light_table_step | [`godot/lighttable.gd:150`](godot/lighttable.gd#L150) | `func step` | verified |
 | `game:0x80034394` sub_80034394 | [`godot/player.gd:3362`](godot/player.gd#L3362) | `func light_blend` | verified |
-| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:324`](godot/scroll.gd#L324) | `func set_lights` | transcribed |
-| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:338`](godot/scroll.gd#L338) | `func set_worn` | transcribed |
-| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:356`](godot/scroll.gd#L356) | `func set_pulse` | transcribed |
+| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:328`](godot/scroll.gd#L328) | `func set_lights` | transcribed |
+| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:355`](godot/scroll.gd#L355) | `func set_worn` | transcribed |
+| `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:373`](godot/scroll.gd#L373) | `func set_pulse` | transcribed |
 | `game:0x800345f4` view_shade_forward | [`godot/view.gd:163`](godot/view.gd#L163) | `func _shade` | verified |
 | `game:0x80034704` view_shade_forward+0x110 | [`godot/view.gd:190`](godot/view.gd#L190) | `func _run` | verified |
 | `game:0x800348f4` view_shade_back | [`godot/view.gd:164`](godot/view.gd#L164) | `func _shade` | verified |
 | `game:0x80034bf4` view_table_build | [`godot/view.gd:64`](godot/view.gd#L64) | `func build` | verified |
-| `game:0x800351fc` texture_scroll_step | [`godot/scroll.gd:372`](godot/scroll.gd#L372) | `func _process` | transcribed |
-| `game:0x80035358` fog_range_set | [`godot/scroll.gd:190`](godot/scroll.gd#L190) | `func _swap` | transcribed |
-| `game:0x80035ca4` model_prims | [`godot/compass.gd:147`](godot/compass.gd#L147) | `func _draw` | transcribed |
+| `game:0x800351fc` texture_scroll_step | [`godot/scroll.gd:389`](godot/scroll.gd#L389) | `func _process` | transcribed |
+| `game:0x80035358` fog_range_set | [`godot/scroll.gd:192`](godot/scroll.gd#L192) | `func _swap` | transcribed |
+| `game:0x80035ca4` model_prims | [`godot/compass.gd:148`](godot/compass.gd#L148) | `func _draw` | transcribed |
 | `game:0x80035ca4` model_prims | [`godot/menumodel.gd:362`](godot/menumodel.gd#L362) | `func draw` | verified |
-| `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:191`](godot/scroll.gd#L191) | `func _swap` | transcribed |
+| `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:193`](godot/scroll.gd#L193) | `func _swap` | transcribed |
 | `game:0x8003c1b8` draw_terrain+0x1e8 | [`godot/doors.gd:682`](godot/doors.gd#L682) | `func _draw_lift` | transcribed |
-| `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:146`](godot/compass.gd#L146) | `func _draw` | transcribed |
+| `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:147`](godot/compass.gd#L147) | `func _draw` | transcribed |
 | `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:51`](godot/cutscene.gd#L51) | `func _ready` | transcribed |
 | `game:0x8003cacc` load_data_screen+0xf0 | [`godot/cutscene.gd:146`](godot/cutscene.gd#L146) | `func _draw_card` | transcribed |
 | `game:0x8003d280` overlay_plane_18 | [`godot/game.gd:258`](godot/game.gd#L258) | `func plane_quads` | verified |
@@ -2888,7 +2891,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003d79c` sub_8003d79c | [`godot/player.gd:3422`](godot/player.gd#L3422) | `func _tints` | transcribed |
 | `game:0x8003d8ec` sub_8003d8ec | [`godot/player.gd:3346`](godot/player.gd#L3346) | `func _tint` | verified |
 | `game:0x8003da10` sub_8003da10 | [`godot/player.gd:3347`](godot/player.gd#L3347) | `func _tint` | verified |
-| `game:0x8003df50` draw_held_item | [`godot/held.gd:41`](godot/held.gd#L41) | `func _process` | transcribed |
+| `game:0x8003df50` draw_held_item | [`godot/held.gd:42`](godot/held.gd#L42) | `func _process` | transcribed |
 | `game:0x8003e34c` draw_model_plain | [`godot/doors.gd:609`](godot/doors.gd#L609) | `func _draw_gate` | partial |
 | `game:0x8003e34c` draw_model_plain | [`godot/doors.gd:681`](godot/doors.gd#L681) | `func _draw_lift` | partial |
 | `game:0x8003e34c` draw_model_plain | [`godot/loot.gd:2235`](godot/loot.gd#L2235) | `func _draw_lever` | partial |
@@ -2897,7 +2900,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003e584` draw_model_plain+0x238 | [`godot/light.gd:46`](godot/light.gd#L46) | `func cell_class` | verified |
 | `game:0x8003e690` draw_model_plain+0x344 | [`godot/light.gd:123`](godot/light.gd#L123) | `func model_light` | verified |
 | `game:0x8003eec4` draw_model_plain+0xb78 | [`godot/light.gd:162`](godot/light.gd#L162) | `func semi_rate` | verified |
-| `game:0x800400ac` draw_model_at_eye | [`godot/sky.gd:101`](godot/sky.gd#L101) | `func _process` | transcribed |
+| `game:0x800400ac` draw_model_at_eye | [`godot/sky.gd:106`](godot/sky.gd#L106) | `func _process` | transcribed |
 | `game:0x80040694` view_bits_at | [`godot/view.gd:219`](godot/view.gd#L219) | `func bits_at` | verified |
 | `game:0x80040708` view_bits_around | [`godot/view.gd:229`](godot/view.gd#L229) | `func bits_around` | verified |
 | `game:0x800408d0` sound_banks_keep | [`godot/audio.gd:397`](godot/audio.gd#L397) | `func keep_banks` | verified |
@@ -2907,7 +2910,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80040cbc` render_walk+0x1d8 | [`godot/actors.gd:1377`](godot/actors.gd#L1377) | `func _light` | transcribed |
 | `game:0x80040d2c` render_walk+0x248 | [`godot/actors.gd:1451`](godot/actors.gd#L1451) | `func _banks` | verified |
 | `game:0x80040d80` render_walk+0x29c | [`godot/view.gd:262`](godot/view.gd#L262) | `func creature_seen` | verified |
-| `game:0x80040fac` render_walk+0x4c8 | [`godot/sky.gd:100`](godot/sky.gd#L100) | `func _process` | transcribed |
+| `game:0x80040fac` render_walk+0x4c8 | [`godot/sky.gd:105`](godot/sky.gd#L105) | `func _process` | transcribed |
 | `game:0x800410a8` render_walk+0x5c4 | [`godot/ambient.gd:61`](godot/ambient.gd#L61) | `func zone` | verified |
 | `game:0x800410a8` render_walk+0x5c4 | [`godot/ambient.gd:93`](godot/ambient.gd#L93) | `func step` | verified |
 | `game:0x800412ac` render_walk+0x7c8 | [`godot/view.gd:286`](godot/view.gd#L286) | `func object_seen` | verified |
@@ -2920,17 +2923,18 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004167c` render_walk+0xb98 | [`godot/view.gd:272`](godot/view.gd#L272) | `func effect_seen` | verified |
 | `game:0x800418e4` render_walk+0xe00 | [`godot/props.gd:125`](godot/props.gd#L125) | `func tick` | verified |
 | `game:0x80041988` render_walk+0xea4 | [`godot/props.gd:159`](godot/props.gd#L159) | `func _draw_all` | verified |
-| `game:0x80041ad4` hud_sprite | [`godot/hud.gd:61`](godot/hud.gd#L61) | `func _switch` | transcribed |
+| `game:0x80041ad4` hud_sprite | [`godot/hud.gd:62`](godot/hud.gd#L62) | `func _switch` | transcribed |
 | `game:0x80041d9c` message_draw | [`godot/messages.gd:181`](godot/messages.gd#L181) | `func _show` | transcribed |
-| `game:0x80041e68` hud_draw | [`godot/hud.gd:60`](godot/hud.gd#L60) | `func _switch` | transcribed |
+| `game:0x80041e68` hud_draw | [`godot/hud.gd:61`](godot/hud.gd#L61) | `func _switch` | transcribed |
 | `game:0x80041eec` announce | [`godot/messages.gd:65`](godot/messages.gd#L65) | `func announce` | transcribed |
 | `game:0x80041f9c` message_tick | [`godot/messages.gd:76`](godot/messages.gd#L76) | `func tick` | transcribed |
+| `game:0x800422bc` render_frame+0x4 | [`godot/scroll.gd:342`](godot/scroll.gd#L342) | `func set_bright` | transcribed |
 | `game:0x800422f0` render_frame+0x38 | [`godot/player.gd:994`](godot/player.gd#L994) | `func _see` | transcribed |
-| `game:0x80042330` render_frame+0x78 | [`godot/hud.gd:59`](godot/hud.gd#L59) | `func _switch` | transcribed |
+| `game:0x80042330` render_frame+0x78 | [`godot/hud.gd:60`](godot/hud.gd#L60) | `func _switch` | transcribed |
 | `game:0x8004233c` render_frame+0x84 | [`godot/compass.gd:59`](godot/compass.gd#L59) | `func _pick` | transcribed |
 | `game:0x80042448` render_frame+0x190 | [`godot/compass.gd:84`](godot/compass.gd#L84) | `func _swing` | transcribed |
-| `game:0x80042518` render_frame+0x260 | [`godot/hud.gd:121`](godot/hud.gd#L121) | `func _update` | transcribed |
-| `game:0x80042668` render_frame+0x3b0 | [`godot/hud.gd:120`](godot/hud.gd#L120) | `func _update` | transcribed |
+| `game:0x80042518` render_frame+0x260 | [`godot/hud.gd:122`](godot/hud.gd#L122) | `func _update` | transcribed |
+| `game:0x80042668` render_frame+0x3b0 | [`godot/hud.gd:121`](godot/hud.gd#L121) | `func _update` | transcribed |
 | `game:0x80042cac` anim_segment | [`godot/anim.gd:57`](godot/anim.gd#L57) | `func pick` | verified |
 | `game:0x80042d70` pose_start | [`godot/anim.gd:73`](godot/anim.gd#L73) | `func overlay` | verified |
 | `game:0x80042e34` pose_overlay | [`godot/anim.gd:74`](godot/anim.gd#L74) | `func overlay` | verified |
@@ -3008,7 +3012,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004a7f8` object_interpreter+0x37e8 | [`godot/crossing.gd:176`](godot/crossing.gd#L176) | `func fire` | verified |
 | `game:0x8004a868` object_interpreter+0x3858 | [`godot/triggers.gd:69`](godot/triggers.gd#L69) | `func arm` | verified |
 | `game:0x8004a8f8` object_interpreter+0x38e8 | [`godot/triggers.gd:136`](godot/triggers.gd#L136) | `func entry3` | verified |
-| `game:0x8004a954` object_interpreter+0x3944 | [`godot/sky.gd:99`](godot/sky.gd#L99) | `func _process` | transcribed |
+| `game:0x8004a954` object_interpreter+0x3944 | [`godot/sky.gd:104`](godot/sky.gd#L104) | `func _process` | transcribed |
 | `game:0x8004a9a8` object_interpreter+0x3998 | [`godot/scenes.gd:155`](godot/scenes.gd#L155) | `func arm` | verified |
 | `game:0x8004aa60` object_interpreter+0x3a50 | [`godot/objects.gd:160`](godot/objects.gd#L160) | `func depth_bias` | verified |
 | `game:0x8004ab40` object_interpreter+0x3b30 | [`godot/levers.gd:151`](godot/levers.gd#L151) | `func slab` | verified |

@@ -805,8 +805,11 @@ Eating heals. Left, roughly in order:
   "LOAD"); not the music's fade in QUIT
   GAME's "please wait"; QUIT GAME itself is in (FORMATS.md, "QUIT GAME"). OPTION 2 is in
   (FORMATS.md, "OPTION 2"), and OPTION 1 but for the sound it plays and
-  the music's volume (the brightness reaches the menus' text, not yet the
-  panel's sprites, which render_frame colours by it); OPTION 2's third switch, the lists' turning model, is
+  the music's volume (the brightness reaches the menus' text, and since
+  2026-12-24 all that is drawn -- the world, the sky, the panel, the compass,
+  the held weapon -- as the colour code render_frame makes of it, FORMATS.md
+  "What the brightness brightens"; the shaders are not compiled by the
+  headless checks, so a look is wanted: PLAYTEST A.116); OPTION 2's third switch, the lists' turning model, is
   kept and does nothing until the model is ported. The save's control scheme
   (`0x801b25e2`, `e3`) is put into `KFPad` by `KFCard.put` and applied by
   `save_loaded_fixup`'s `apply_control_scheme`; the five display bytes are

@@ -19,8 +19,9 @@ extends Control
 # SPRT blends only the texels whose colour has STP set -- at the page rate the
 # record's +1 picks, 0 mixing half and half and 3 adding a quarter -- and draws
 # the rest solid, so each sprite is two rectangles here: its solid texels, and
-# its STP texels with the blend. The colour is the brightness byte, 0x80, which
-# leaves the texels as they are.
+# its STP texels with the blend. The colour is the brightness byte, which
+# hud_draw hands every sprite (0x80041e6c): 0x80 leaves the texels as they
+# are, more brightens them, to twice at most, less darkens them.
 #
 # @exe game
 
@@ -158,12 +159,14 @@ func _update() -> void:
 				lab.offset_top = top
 				lab.offset_bottom = top + h
 				top += 88.0
+	var bc := KFGame.bright()           # hud_draw's colour, the brightness byte (0x80041e6c)
 	for k in sprites:
 		var s: Dictionary = sprites[k]
 		var su: int = u.get(k, int(s["u"]))
 		var sw: int = w.get(k, int(s["w"])) & 0xFF
 		var region := Rect2(su, int(s["v"]), sw, int(s["h"]))
 		for r in rects[k]:
+			r.modulate = Color(bc, bc, bc, 1.0)
 			(r.texture as AtlasTexture).region = region
 			r.position = Vector2(int(s["x"]), int(s["y"])) * k_scale
 			r.size = Vector2(sw, int(s["h"])) * k_scale
