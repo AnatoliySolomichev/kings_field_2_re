@@ -1172,10 +1172,17 @@ once. In order:
    of the game's own bytes, and tools/doors.py, traps.py, effects.py and the rest
    already run on those bytes: one frame of the model from frame N's, set
    beside frame N+1's. Real data, before anything in the port moves.
-3. **One frame in the port.** The port has no game_main: Player, Actors, Effects,
-   Doors, Loot and Crossing each run on a clock of their own, in the scene's
-   order, and the game's is objects, player, creatures, effects, the level. Until
-   one tick runs them in that order, a whole frame cannot be compared.
+3. **One frame in the port -- begun, 2026-12-24.** Player, Actors, Effects,
+   Doors and Loot each ran on a clock of their own, in the scene's order (the
+   player first, the objects after), where the game's is objects, player,
+   creatures, effects, the level. player.gd's `_tick` runs them now in
+   game_main's order (game.gd's map): the objects' arms (the scenes'
+   rectangles, doors.gd `game_frame`, loot.gd `objects_frame`), the
+   controller, `actors.gd game_frame`, `effects.gd game_frame`, the level's
+   code (loot.gd `level_frame`), cutscene_step, light_table_step. Left: the
+   arms across their modules in slot order -- each module's group runs in
+   turn -- which is object_interpreter's walk; level_load's pending change
+   (crossing.gd's own clock); render_frame's parts.
 4. **One generator -- in, 2026-12-24.** actors.gd and audio.gd had their own,
    effects.gd, player.gd, levelup.gd, crossing.gd, loot.gd and props.gd asked
    Godot's; every one asks `KFRand.rand` now (`godot/rand.gd`, the BIOS's

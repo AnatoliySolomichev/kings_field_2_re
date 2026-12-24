@@ -183,19 +183,36 @@ func _process(dt: float) -> void:
 		return
 	if KFGame.modal and statue.is_empty() and talk_frames.is_empty():   # object_give's frames: they stand still
 		return
-	acc = minf(acc + dt, 0.25)
-	while acc >= 1.0 / TICK_HZ:
-		acc -= 1.0 / TICK_HZ
-		if not talk_frames.is_empty():   # a talker's animation: its frames, the world held
-			_talk_tick()
-		elif not statue.is_empty():     # a statue's scene: its frames, the world held
-			_statue_tick()
-		elif not KFGame.follow:       # following the emulator, they are the game's
-			_pass(int(player.get("gx")), int(player.get("gz")))
-		_banks()
+	# a talker's animation or a statue's scene: their frames, the world held
+	# (the frame does not turn, so they keep a clock of their own)
+	if not talk_frames.is_empty() or not statue.is_empty():
+		acc = minf(acc + dt, 0.25)
+		while acc >= 1.0 / TICK_HZ and (not talk_frames.is_empty() or not statue.is_empty()):
+			acc -= 1.0 / TICK_HZ
+			if not talk_frames.is_empty():
+				_talk_tick()
+			else:
+				_statue_tick()
+			_banks()
+	else:
+		acc = 0.0
 	if changes != shown:
 		refresh()
 	_cull()
+
+
+# actor_tick_driver in its place in game_main's frame, after
+# player_controller (player.gd _tick calls it); following the emulator the
+# creatures are the game's. The banks they mark, render_walk's, with it.
+# @port engine -- actor_tick_driver a frame of the game's, as player.gd's frame asks
+func game_frame() -> void:
+	if player == null or nodes.is_empty():
+		return
+	if KFGame.modal or not talk_frames.is_empty() or not statue.is_empty():
+		return
+	if not KFGame.follow:
+		_pass(int(player.get("gx")), int(player.get("gz")))
+	_banks()
 
 
 # script_interpreter's actor_set_animation calls for a talker, as frames to

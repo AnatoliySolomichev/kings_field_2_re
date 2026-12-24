@@ -40,8 +40,17 @@ extends Node
 # quietly does fifteen of sixteen things, because the holes are the work list
 # and `tools/portmap.py --next` ranks them.
 #
-# The port's own scene tree still drives the parts that are ported -- player.gd
-# has its own _process -- so this node does not take over. It is the map.
+# The frame itself runs in player.gd's _tick, once a frame of the game's, in
+# this order: light_table_reset and render_flags_reset; object_interpreter's
+# arms (the scenes' rectangles, doors.gd game_frame, loot.gd objects_frame);
+# player_controller; actor_tick_driver (actors.gd game_frame); effect_driver
+# (effects.gd game_frame); level_overlay_tick (loot.gd level_frame);
+# cutscene_step (loot.gd scene_main); light_table_step. Until 2026-12-24
+# each ticked on a clock of its own in the scene tree's order -- the player
+# before the objects, the creatures before the doors. Not yet in it: the
+# objects' arms across their modules in slot order (each module's group in
+# turn), level_load's pending change (crossing.gd's own), and render_frame's
+# parts, which the nodes draw each rendered frame. This node is the map.
 #
 # @exe game
 

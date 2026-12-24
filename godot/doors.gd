@@ -251,21 +251,9 @@ func _process(dt: float) -> void:
 		return
 	if KFGame.modal:                  # object_give's frames: they stand still
 		return
-	# following the emulator, the doors are the game's (follow), drawn here
-	if not KFGame.follow:
-		acc = minf(acc + dt, 0.25)
-		while acc >= 1.0 / TICK_HZ:
-			acc -= 1.0 / TICK_HZ
-			for d in doors:
-				if int(d["state"]) != 0:
-					_double(d) if int(d["op"]) in DOUBLE_OPS else _step(d)
-			for d in lifts:
-				if int(d["state"]) != 0:
-					_lift(d)
-			for d in gates:
-				_gate(d)
-			for d in walls:
-				_wall(d)
+	# the arms run in the frame (game_frame, which player.gd's tick calls in
+	# object_interpreter's place); following the emulator, the doors are the
+	# game's (follow), drawn here
 	for d in doors:
 		if d["node"]:
 			# rot_matrix_y is cos, -sin / sin, cos, so with y and z flipped the
@@ -279,6 +267,28 @@ func _process(dt: float) -> void:
 		_draw_gate(d)
 	for d in walls:
 		_draw_lift(d)
+
+
+# A frame of the doors' arms, in object_interpreter's place in game_main's
+# frame -- before player_controller (player.gd _tick calls it): the swinging
+# and double doors, the lifts, the gates and the walls. Following the
+# emulator they are the game's.
+# @port engine -- the doors' arms a frame of the game's, as player.gd's frame asks
+func game_frame() -> void:
+	if KFGame.follow or KFGame.modal:
+		return
+	if doors.is_empty() and lifts.is_empty() and gates.is_empty() and walls.is_empty():
+		return
+	for d in doors:
+		if int(d["state"]) != 0:
+			_double(d) if int(d["op"]) in DOUBLE_OPS else _step(d)
+	for d in lifts:
+		if int(d["state"]) != 0:
+			_lift(d)
+	for d in gates:
+		_gate(d)
+	for d in walls:
+		_wall(d)
 
 
 # @orig game:0x8004814c object_interpreter+0x113c  status:verified -- opcode 1's arm: the swing, the shove, the stamps and the wait; 226 of 226 recorded steps (emu/bp24.lua, tools/doors.py); its sounds as it starts (0x800481e4) and as it shuts (0x80048448) transcribed

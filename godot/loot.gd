@@ -1402,54 +1402,86 @@ func _process(dt: float) -> void:
 	if not gifts.is_empty() and not KFGame.modal:
 		_gift(int(gifts.pop_front()))
 		return
-	acc = minf(acc + dt, 0.25)
-	while acc >= 1.0 / TICK_HZ:
-		acc -= 1.0 / TICK_HZ
-		if KFGame.modal:
-			continue
-		for k in slots:
-			var r = rows[k]
-			var op := int(r["op"])
-			if op == 6:
-				lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v),
-					func(chest) -> void: _chest_shot(chest))
-			elif op == 7:
-				big_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
-			elif op >= 0x60 and op <= 0x62 and int(r["state"]) != 0x63:
-				var p: Vector3i = r["pos"]
-				var t := int(r["type"])
-				var f: Array = player.coll.surface_of(p.x, p.y, p.z, KFObjTable.type_u16(t, 4),
-					KFObjTable.type_u16(t, 8))
-				fall_step(r, int(f[0]), int(f[1]), func(pt: Vector3i) -> void:
-					var fx := get_node_or_null("../Effects")
-					if fx != null and fx.has_method("fall_splash"):
-						fx.fall_splash([pt.x, pt.y, pt.z]))
-			elif op == SEAL_OP:
-				var t: Array = r["tail"]
-				seal_step(r, _rec(int(t[2]) | int(t[3]) << 8), _rec(int(t[4]) | int(t[5]) << 8),
-					player.coll)
-			elif op == BOB_OP:
-				bob_step(r, player.coll)
-			elif op == ORLADIN_OP:
-				var ring := int(r["ring"])
-				var key = rows.get(GOLD_RING + ring) if ring < 10 else null
-				# the gate is asked of only once a key is there
-				var gate := _gate_of(int(r["tail"][3])) if key != null else {"lock": 0}
-				if orladin_step(r, key, gate, player.coll):
-					KFInfo.note("pedestal: Orladin's key on slot %d, and the lock of slot %d is %d" % [
-						k, int(r["tail"][3]), int(gate["lock"])])
-		for pd in pedestals:
-			_pedestal(pd)
-		_lake()
-		_levers()
-		_traps()
-		_triggers()
-		_marks()
-		_teleports()
-		_tick()
-		_heard()
-		table_sync()
+	# the arms and the level's code run in the frame (objects_frame and
+	# level_frame, which player.gd's tick calls in game_main's order)
 	_draw()
+
+
+# Whether loot.gd holds the world -- an object's own frames, a light, the
+# talker's animation, a talk, a page, the save screen, a service, a
+# fountain, a gift: frames the game runs inside one call, where game_main's
+# loop does not turn, so neither the arms nor the level's code run.
+# @port engine -- the states _process acts out frame by frame
+func _holding() -> bool:
+	return not obj_frames.is_empty() or not light.is_empty() or talk_held >= 0 or talk_ending \
+		or (not loaded and reading == null) or after_save >= 0 or not choosing.is_empty() \
+		or after_service or not talking.is_empty() or reading != null or not fountain.is_empty() \
+		or not give.is_empty() or not gifts.is_empty()
+
+
+# object_interpreter's part of game_main's frame that loot.gd keeps -- the
+# chests, the things, the seals, the bobs and the pedestals of its rows, the
+# key pedestals, the lake, the levers, the traps and the warps, the
+# trigger rectangles, the marks and clocks, the teleports -- before
+# player_controller (player.gd _tick calls it, after the doors' and the
+# scenes' rectangles). Each group in turn, each in slot order.
+# @port engine -- the objects' arms loot.gd keeps, a frame of the game's, as player.gd's frame asks
+func objects_frame() -> void:
+	if KFGame.follow or KFGame.modal or _holding():
+		return
+	for k in slots:
+		var r = rows[k]
+		var op := int(r["op"])
+		if op == 6:
+			lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v),
+				func(chest) -> void: _chest_shot(chest))
+		elif op == 7:
+			big_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
+		elif op >= 0x60 and op <= 0x62 and int(r["state"]) != 0x63:
+			var p: Vector3i = r["pos"]
+			var t := int(r["type"])
+			var f: Array = player.coll.surface_of(p.x, p.y, p.z, KFObjTable.type_u16(t, 4),
+				KFObjTable.type_u16(t, 8))
+			fall_step(r, int(f[0]), int(f[1]), func(pt: Vector3i) -> void:
+				var fx := get_node_or_null("../Effects")
+				if fx != null and fx.has_method("fall_splash"):
+					fx.fall_splash([pt.x, pt.y, pt.z]))
+		elif op == SEAL_OP:
+			var t: Array = r["tail"]
+			seal_step(r, _rec(int(t[2]) | int(t[3]) << 8), _rec(int(t[4]) | int(t[5]) << 8),
+				player.coll)
+		elif op == BOB_OP:
+			bob_step(r, player.coll)
+		elif op == ORLADIN_OP:
+			var ring := int(r["ring"])
+			var key = rows.get(GOLD_RING + ring) if ring < 10 else null
+			# the gate is asked of only once a key is there
+			var gate := _gate_of(int(r["tail"][3])) if key != null else {"lock": 0}
+			if orladin_step(r, key, gate, player.coll):
+				KFInfo.note("pedestal: Orladin's key on slot %d, and the lock of slot %d is %d" % [
+					k, int(r["tail"][3]), int(gate["lock"])])
+	for pd in pedestals:
+		_pedestal(pd)
+	_lake()
+	_levers()
+	_traps()
+	_triggers()
+	_marks()
+	_teleports()
+
+
+# level_overlay_tick's place in game_main's frame, after effect_driver
+# (player.gd _tick calls it): the level's own code (_tick), what the objects
+# asked to hear, and the table brought up to date from the rows kept apart.
+# A warp a trap began this frame (KFGame.modal set mid-frame) lets it run as
+# it did when it closed loot.gd's own frame.
+# @port engine -- level_overlay_tick and the frame's end loot.gd keeps, as player.gd's frame asks
+func level_frame() -> void:
+	if KFGame.follow or _holding():
+		return
+	_tick()
+	_heard()
+	table_sync()
 
 
 # The seals' and the pedestals' sounds this frame, where each stands.

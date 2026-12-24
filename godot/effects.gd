@@ -199,12 +199,18 @@ func _process(dt: float) -> void:
 	if KFGame.follow:                 # the game's own, laid in by ghost.gd
 		_draw_all()
 		return
-	acc = minf(acc + dt, 0.25)
-	while acc >= 1.0 / TICK_HZ:
-		acc -= 1.0 / TICK_HZ
-		driver()
 	_heard()
 	_draw_all()
+
+
+# effect_driver in its place in game_main's frame, after actor_tick_driver
+# (player.gd _tick calls it); not while the world is held or the effects are
+# the game's.
+# @port engine -- effect_driver a frame of the game's, as player.gd's frame asks
+func game_frame() -> void:
+	if KFGame.modal or KFGame.follow:
+		return
+	driver()
 
 
 # What the effects asked to hear since the last frame -- their own driver's

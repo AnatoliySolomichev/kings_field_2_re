@@ -1179,14 +1179,14 @@ func _process(dt: float) -> void:
 		gx += int(d.x)
 		gy -= int(d.y)
 		gz -= int(d.z)
-		acc = 0.0
-	elif have_coll:
-		# The model is per frame, not per second, so it runs on its own clock and
-		# the renderer's frame rate does not change how anything moves.
-		acc = minf(acc + dt, 0.25)
-		while acc >= 1.0 / TICK_HZ:
-			acc -= 1.0 / TICK_HZ
-			_tick(dir)
+	# The model is per frame, not per second, so it runs on its own clock and
+	# the renderer's frame rate does not change how anything moves; in F1's
+	# flight, or with no collision read, the world's frame goes on without the
+	# player's controller.
+	acc = minf(acc + dt, 0.25)
+	while acc >= 1.0 / TICK_HZ:
+		acc -= 1.0 / TICK_HZ
+		_tick(dir, have_coll and not flying)
 	_to_godot()
 	_see()
 	_refresh()
@@ -1210,11 +1210,16 @@ func _ramp(speed: int, pos: bool, neg: bool, cap: int, decay := 3) -> int:
 	return 0
 
 
-# The scenes' two parts of game_main's frame go round it, in the game's
-# order: object_interpreter's 0xe4 rectangles before it, cutscene_step after
-# (loot.gd scene_objects, scene_main).
+# game_main's frame, in the game's order (game.gd has the sixteen steps):
+# light_table_reset and render_flags_reset; object_interpreter's arms -- the
+# scenes' 0xe4 rectangles, the doors (doors.gd game_frame), the rest loot.gd keeps
+# (objects_frame); player_controller; actor_tick_driver (actors.gd game_frame);
+# effect_driver (effects.gd game_frame); level_overlay_tick (loot.gd level_frame);
+# cutscene_step (loot.gd scene_main); light_table_step. Until 2026-12-24 each
+# of those ticked on a clock of its own in the scene tree's order, which put
+# the player before the objects and the creatures before the doors.
 # @orig game:0x80030fcc player_controller  status:transcribed -- one frame in the game's order: the cell walked, sub_80030e14 (_status), the pause, the caps (_caps), the state's arm (_frame), then whatever the state the poison, the timers, the view and the spot test (_end_view), held_item_tick (_weapon) and what is worn (_worn); the player's grid_mark off and back not called, the port's marks being worked out from where things stand
-func _tick(dir: Vector3) -> void:
+func _tick(dir: Vector3, controller := true) -> void:
 	# @orig game:0x80014f24 game_main+0x350  status:verified -- the frame's first call, light_table_reset (lighttable.gd), over the port's tile_look
 	if not KFLightTable.source.is_empty():
 		coll.look = KFLightTable.reset(coll.look)
@@ -1222,20 +1227,33 @@ func _tick(dir: Vector3) -> void:
 	var lt := get_node_or_null("../Loot")
 	if lt and lt.has_method("scene_objects"):
 		lt.scene_objects()
-	KFMap.walk(gx, gz)              # player_controller's first: the cell walked (map.gd)
+	var dr := get_node_or_null("../Doors")
+	if dr and dr.has_method("game_frame"):
+		dr.game_frame()             # object_interpreter's doors
+	if lt and lt.has_method("objects_frame"):
+		lt.objects_frame()          # and the rest of its arms
 	var an := get_node_or_null("../Actors")
-	creatures = an.solid() if an and an.has_method("solid") else []
-	_status()                       # sub_80030e14
-	_pause_test()
-	_caps()
-	_frame(dir)
-	_poison()
-	_timers()
-	_end_view()
-	_weapon()                       # held_item_tick, 0x80032150
-	_worn()
+	if controller:                  # not in F1's flight, the port's own, where the world goes on
+		KFMap.walk(gx, gz)          # player_controller's first: the cell walked (map.gd)
+		creatures = an.solid() if an and an.has_method("solid") else []
+		_status()                   # sub_80030e14
+		_pause_test()
+		_caps()
+		_frame(dir)
+		_poison()
+		_timers()
+		_end_view()
+		_weapon()                   # held_item_tick, 0x80032150
+		_worn()
+	if an and an.has_method("game_frame"):
+		an.game_frame()             # actor_tick_driver, game_main's fifth
+	var fx := get_node_or_null("../Effects")
+	if fx and fx.has_method("game_frame"):
+		fx.game_frame()             # effect_driver, its sixth
+	if lt and lt.has_method("level_frame"):
+		lt.level_frame()            # level_overlay_tick, its eighth
 	if lt and lt.has_method("scene_main"):
-		lt.scene_main()             # after a fade this frame began too, as the game's blocking one
+		lt.scene_main()             # cutscene_step, its tenth; after a fade this frame began too, as the game's blocking one
 	# @orig game:0x80014f8c game_main+0x3b8  status:verified -- the thirteenth, light_table_step, after the scene's step
 	if not KFLightTable.source.is_empty():
 		coll.look = KFLightTable.step(coll.look)
