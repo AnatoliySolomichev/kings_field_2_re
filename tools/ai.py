@@ -481,8 +481,10 @@ def creature_query(lvl, a, x, y, z):
 
 def _clear(a, lvl, x, z, others, player):
     """collide_query for an actor: the tiles at its own radius and height,
-    the fence, then the other creatures (0x10) and the player (0x80). Returns
-    the mask and the thing hit, if any, as (x, z, radius)."""
+    the fence, then the other creatures (0x10) and the player (0x80) -- each
+    asked whatever the one before found (0x80034038, 0x800340fc), so both
+    bits can be set. Returns the mask and the thing hit, if any, as (x, z,
+    radius): collide_target's, the player before a creature."""
     import movement
     mask, cur = creature_query(lvl, a, x, a["y"], z)
     thing = None
@@ -495,7 +497,7 @@ def _clear(a, lvl, x, z, others, player):
             mask |= 0x10
             thing = (o["x"], o["z"], o["radius"])
             break
-    if player is not None and thing is None:
+    if player is not None:
         if movement.in_range(player, x, a["y"], z, 0x320 + a["radius"], 0x6A4,
                              a["height"]) != -1:
             mask |= 0x80

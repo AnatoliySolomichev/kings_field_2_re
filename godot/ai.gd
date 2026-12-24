@@ -473,8 +473,10 @@ func brake(a: Dictionary, decel: int, flags: int, others: Array, player: Vector3
 
 
 # collide_query for a creature: its own radius and height on the tiles, then
-# the other awake creatures (0x10) and the player (0x80).
-# @orig game:0x80033f38 collide_query  status:partial -- a creature's 0x93: the tiles, the fence (2), the other creatures (0x10) and the player (0x80)
+# the other awake creatures (0x10) and the player (0x80), each asked
+# whatever the one before found, so both bits can be set; "thing" is what
+# collide_target answers for them, the player before a creature.
+# @orig game:0x80033f38 collide_query  status:partial -- a creature's 0x93: the tiles, the fence (2), the other creatures (0x10) and the player (0x80), both asked; no case logged has the two at once
 func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
 		with_player := true) -> Dictionary:
 	var keep_r := coll.radius
@@ -495,7 +497,9 @@ func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
 				int(o["radius"]) + int(a["radius"]), o["height"], a["height"]) != -1:
 			q["mask"] = int(q["mask"]) | 0x10
 			q["thing"] = Vector2i(o["px"], o["pz"])
-			return q
+			break
+	# the player asked whatever the creatures found (0x800340fc), and taken
+	# first by collide_target
 	if with_player and coll.in_range(player.x, player.y, player.z, x, int(a["py"]), z,
 			0x320 + int(a["radius"]), 0x6A4, a["height"]) != -1:
 		q["mask"] = int(q["mask"]) | 0x80

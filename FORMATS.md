@@ -11065,7 +11065,12 @@ kind's +3 along the same line (`0x80015fdc`, per axis); the yaw turns by a rate
 the aim if it passes it (`0x8004e928`). `actor_move_horizontal` then steps: a
 ledge more than 0x44c down is refused, a step of at most 0x320 up is taken, a
 creature or the player is gone round a quarter turn off at half the step, and
-a wall is slid along. `actor_move_vertical` rises onto a floor at -0x64 gaining
+a wall is slid along. Which of the two: collide_query asks the creatures
+(`0x10`), the objects and the player (`0x80`) each whatever the one before
+found (`0x80034038`, `0x800340fc`), so a step can meet a creature and the
+player at once, and collide_target answers the player first; `tools/ai.py`
+and the port took the creature and asked no further until 2026-12-24 (no
+case logged has the two at once). `actor_move_vertical` rises onto a floor at -0x64 gaining
 5, and falls at the kind's +5.
 
 **Checked against the recording**: every run of one behaviour fully seen in
