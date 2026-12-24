@@ -152,7 +152,7 @@ static func turn(w: PackedByteArray, arg: int, on: bool, good: bool) -> bool:
 	return true
 
 
-# sub_80027c8c as a list goes: the read under way waited for (sub_80027e60),
+# sub_80027c8c as a list goes: the read under way waited for (menu_read_wait),
 # the model let go and nothing picked; the CD's callbacks put back.
 # @orig game:0x80027c94 sub_80027c8c+0x8  status:transcribed -- the model let go (sub_80027b5c) and gp+0x28 -1; the wait for the read and the callbacks are Godot's (the read is at once)
 static func close(w: PackedByteArray) -> void:

@@ -29,7 +29,7 @@ extends Node
 # and render_frame is seventeen more:
 #
 #    view_pose_set, texture_scroll_step, message_tick, view_table_build,
-#    frame_begin_3d, effect_timers_step, draw_held_item, 0x80016a98,
+#    frame_begin_3d, pose_cache_age, draw_held_item, 0x80016a98,
 #    draw_model_cell_lit, 0x80041e68, 0x80041d9c, draw_terrain, render_walk,
 #    overlay_plane_18, overlay_plane_19, overlay_plane_17, 0x8003d568,
 #    0x8003d64c, 0x8003d79c, frame_end_3d, 0x80019614, resource_sweep

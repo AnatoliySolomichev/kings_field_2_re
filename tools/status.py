@@ -388,7 +388,7 @@ def export(out_dir, n=300):
 STATUS_TICK = 0x80030E14
 TINTS = 0x801AEAFE           # two of 8 bytes: count, mode, r, g, b (s16)
 TILE_LOOK = 0x801AEEFC       # the lighting records, 0x6c each
-LIT = 48                     # how many sub_800344dc blends
+LIT = 48                     # how many light_records_blend blends
 FLASH, FLASH_STEP = 0x801B2658, 0x801B265A
 TINT_DEFAULT = bytes([0, 1, 0, 0, 0, 0, 0, 0]) * 2     # render_flags_reset's
 TICK_FIELDS = ("dark_lv", "dark_t", "light_lv", "light_t", "curse_lv", "curse_t",
@@ -438,7 +438,7 @@ def tint(tints, mode, rgb, k, add):
 
 
 def light_blend(look, rgb, near, far, k):
-    """sub_8003456c over the first 48 lighting records (sub_800344dc,
+    """sub_8003456c over the first 48 lighting records (light_records_blend,
     sub_80034394): each of the background colour, the near and the far moved
     by fixed_madd toward its target by k / 0x1000 -- a 0xff in the colour or
     0xffff for a distance leaves it alone -- and the two distances kept

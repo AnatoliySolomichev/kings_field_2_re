@@ -3482,7 +3482,7 @@ func _music() -> bool:
 var target_pl = null
 # an actors.gd for actor_spot's cases, likewise
 var spot_an = null
-# an effects.gd for sub_80056840's cases
+# an effects.gd for effect_half_back's cases
 var half_fx = null
 # the level object_collide's cases last read, its table and type rows
 var obj_level := -1
@@ -3672,7 +3672,7 @@ func _routines() -> bool:
 					half_fx._half_back(0)
 					got = 1 if [half_fx.m.decode_s32(0x18), half_fx.m.decode_s32(0x1C), half_fx.m.decode_s32(0x20)] == [c[6], c[7], c[8]] else 0
 					if got == 0 and first == "":
-						first = "sub_80056840 place %s velocity %s: godot %s, the game %s" % [str(c.slice(0, 3)),
+						first = "effect_half_back place %s velocity %s: godot %s, the game %s" % [str(c.slice(0, 3)),
 							str(c.slice(3, 6)), str([half_fx.m.decode_s32(0x18), half_fx.m.decode_s32(0x1C),
 							half_fx.m.decode_s32(0x20)]), str(c.slice(6, 9))]
 				"object_in_view":

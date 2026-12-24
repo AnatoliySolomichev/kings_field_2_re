@@ -400,7 +400,7 @@ HALF_BACK, CURRENT_EFFECT, SPRITE_DIGIT = 0x80056840, 0x801BA6F0, 0x80041F8C
 
 
 def half_back_cases(cpu, rg, n=300):
-    """sub_80056840, the fire ball's step back, the game's own: an effect
+    """effect_half_back (0x80056840), the fire ball's step back, the game's own: an effect
     record laid at scratch and named at 0x801ba6f0, its place (+0x18, +0x1c,
     +0x20) and velocity (+0x38, +0x3a, +0x3c, halfwords: odd, even, either
     sign, the limits) strewn. Each row: the place, the velocity as

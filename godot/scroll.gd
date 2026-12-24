@@ -326,7 +326,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # alpha, the class's red byte (the one tinted background, class 54's, is
 # past the 48 blended and no cell's).
 # @orig game:0x8003456c sub_8003456c  status:transcribed -- the near, the far and the background colour per vertex; the clamp at full light lost once baked
-# @orig game:0x800344dc sub_800344dc  status:transcribed -- the 48 records (0..0x2f) each through sub_80034394 (player.gd light_blend, verified), which the shader does per vertex by each one's class; the flag at 0x801aeef8 it sets for a light table turned again is the shader's uniforms here
+# @orig game:0x800344dc light_records_blend  status:transcribed -- the 48 records (0..0x2f) each through sub_80034394 (player.gd light_blend, verified), which the shader does per vertex by each one's class; the flag at 0x801aeef8 it sets for a light table turned again is the shader's uniforms here
 func set_lights(dark_k: int, light_k: int) -> void:
 	if lights == [dark_k, light_k]:
 		return

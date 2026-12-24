@@ -1962,7 +1962,7 @@ texture_scroll_step    0x800351fc   two VRAM rects moved: the water and the lava
 message_tick           0x80041f9c   the on-screen banner queue
 view_table_build       0x80034bf4   which cells are seen, off the view cone
 frame_begin_3d         0x80035630   flip the buffer, ClearOTagR on 0x2000 entries
-effect_timers_step     0x80043858   twelve byte timers at 0x801aab64
+pose_cache_age         0x80043858   the twelve pose slots aged (once read as timers)
 draw_held_item         0x8003df50   the thing in the player's hands
 draw_model_cell_lit    0x8003c35c
 draw_terrain           0x8003bfd0   the cell walk, into draw_tile
@@ -6414,7 +6414,7 @@ two. `ui.py export_guide` writes the 331 pages the guide can load into
 `out/godot/guide/`.
 
 **Run whole** (2026-12-18). It opens with `ui_sound(0xd)` and, for the
-kinds but 1, waits out the model's read (`sub_80027e60`); **any kind past 2
+kinds but 1, waits out the model's read (`menu_read_wait`); **any kind past 2
 loads `0x186 + id` and sets the thing's byte in the table to 4** -- the
 sage's write, though no caller passes such a kind. For its own read it
 borrows the model's state word (`gp+0x1c`: 1 while reading, the CD's
@@ -7825,7 +7825,7 @@ curse     0x801b255e/60   0x40, 0xc00   (0x1e,0x1e,0xa) added; its level back
                                         at 0 runs player_recalc_stats
 ```
 
-The blending is `sub_8003456c` -> `sub_800344dc` -> `sub_80034394`: every one
+The blending is `sub_8003456c` -> `light_records_blend` -> `sub_80034394`: every one
 of the first 48 records' `+0x64` colour, `+0x68` near and `+0x6a` far moved
 by `fixed_madd` toward its target by the intensity / 0x1000 (a 0xff colour or
 a 0xffff distance left alone) and the two distances kept 0x1000 apart.
@@ -11867,10 +11867,10 @@ only positions.
 at +0x5c points into twelve slots of 0x14 at `0x801aab64` (+0 the age, +2
 the model, +4 the segment, +0xc the buffer from the heap, +0x10 the owner's
 handle). `render_frame` ages them before it draws anything
-(`effect_timers_step`, `0x80043858`, misnamed: every slot in use to 1), a
+(`pose_cache_age`, `0x80043858`, once named `effect_timers_step`: every slot in use to 1), a
 model drawn marks its owner's slot 2 (`0x800434f4`) or takes the first free
-one (`sub_800439b0`: +0 0, marked 0xff at +4), a new model in a slot frees it
-first, the heap full has `sub_800438e0` free all twelve and ask again, and
+one (`pose_cache_take`: +0 0, marked 0xff at +4), a new model in a slot frees it
+first, the heap full has `pose_cache_flush` free all twelve and ask again, and
 `resource_sweep` -- `render_frame`'s last call -- frees what is still 1. So
 a model drawn last frame keeps its slot through this one, and past twelve
 the next asks in vain: `model_animate` answers 0, `draw_held_item` (which
@@ -11880,7 +11880,7 @@ object unposed, off the model's own vertices. More than twelve animated
 models in view, or a quick turn bringing new ones in while the last frame's
 still hold theirs, leave some frozen in their rest pose for a frame or
 more. The port poses every one (`anim.gd`, no cache); `data/engine.json`
-keeps it as `sub_800439b0`'s missing.
+keeps it as `pose_cache_take`'s missing.
 
 ### The weapon in the hand
 

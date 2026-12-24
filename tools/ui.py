@@ -3727,7 +3727,7 @@ def game_guide(base, s, kind, ident, wis, require):
     cpu.hooks[0x8007910C] = wait                      # VSync: the read's wait ends
     cpu.hooks[0x800194F0] = lambda c: 0x801F8000      # the buffer it reads into
     for a in (0x80027D88, 0x80043B38, 0x80019518,     # read_entry_c, the upload, free_resource
-              0x80079D34, 0x80027E60, 0x80025BE8,     # ClearImage, sub_80027e60, the model
+              0x80079D34, 0x80027E60, 0x80025BE8,     # ClearImage, menu_read_wait, the model
               0x800270F8, 0x80027A40, 0x800279D8):    # frame_end, the pad's waits
         cpu.hooks[a] = lambda c: 0
     cpu.hooks[0x800279A4] = lambda c: cancel          # pad_read_latch: the cancel

@@ -3520,7 +3520,7 @@ func _equip_end(screen: String, k: int) -> void:
 # place and the view's yaw as they stand, the boxes' byte OPTION 2's last.
 # @orig game:0x8001babc sub_8001babc  status:transcribed -- whole: the page (ITEM.T 0x2d1 + the level, map/<level>.png), map_mark_seen, the frames (map_view, verified) and the button that ends them (view_press, verified: tools/mapview.py view_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's
 func _open_map() -> void:
-	KFMenuModel.release(KFMenuModel.m)    # sub_80027e60 and sub_80027b5c first (0x8001ac6c)
+	KFMenuModel.release(KFMenuModel.m)    # menu_read_wait and sub_80027b5c first (0x8001ac6c)
 	KFMap.mark_seen()
 	map_st = {"level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
 		"yaw": int(player.view_angles()[1]), "semi": int(KFGame.display[4]), "frames": 0}
@@ -3531,7 +3531,7 @@ func _open_map() -> void:
 # the model let go, and the paper's view until a button.
 # @orig game:0x8001b5c4 sub_8001b5c4  status:transcribed -- whole: the page (paper_entry, item/<entry>.png), the frames (paper_view, verified) and the button that ends them (view_press, verified: tools/mapview.py view_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's
 func _open_paper(thing: int) -> void:
-	KFMenuModel.release(KFMenuModel.m)    # sub_80027e60 and sub_80027b5c first (0x8001ac6c)
+	KFMenuModel.release(KFMenuModel.m)    # menu_read_wait and sub_80027b5c first (0x8001ac6c)
 	paper_st = {"thing": thing, "level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
 		"yaw": int(player.view_angles()[1]), "semi": int(KFGame.display[4]),
 		"bright": int(KFGame.sound[2]), "frames": 0}
@@ -3558,7 +3558,7 @@ func _key_chooses() -> bool:
 # ui_sound(0xd): the model let go, then the choice on the kingdom's map.
 # @orig game:0x8001c030 sub_8001c030  status:transcribed -- whole: the first place (the level in hand under 12 but 8, else 0), the page (ITEM.T 0x2f1, item/753.png), the frames (key_view, verified) and the words (key_press, verified: tools/mapview.py key_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's
 func _open_key() -> void:
-	KFMenuModel.release(KFMenuModel.m)    # sub_80027e60 and sub_80027b5c first (0x8001ac6c)
+	KFMenuModel.release(KFMenuModel.m)    # menu_read_wait and sub_80027b5c first (0x8001ac6c)
 	key_st = {"sel": key_first(KFMap.level), "semi": int(KFGame.display[4]),
 		"bright": int(KFGame.sound[2]), "frames": 0}
 	state = "key"

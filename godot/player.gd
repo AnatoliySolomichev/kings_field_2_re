@@ -3431,7 +3431,7 @@ static func _tint(tints: Array, mode: int, rgb: Array, k: int, add: bool) -> voi
 # target by k / 0x1000 -- 0xff in the colour or 0xffff for a distance leaves
 # it -- and the two kept 0x1000 apart. scroll.gd's shader does the distances
 # the same way, vertex by vertex, from the record's near and far.
-# @orig game:0x80034394 sub_80034394  status:verified -- through status_tick, the 48 records sub_800344dc blends
+# @orig game:0x80034394 sub_80034394  status:verified -- through status_tick, the 48 records light_records_blend blends
 static func light_blend(rec: Array, rgb: Array, near: int, far: int, k: int) -> void:
 	var colour := int(rgb[0]) & 0xFF != 0xFF and int(rgb[1]) & 0xFF != 0xFF \
 		and int(rgb[2]) & 0xFF != 0xFF

@@ -1694,9 +1694,34 @@
   "evidence": "flips draw_buffer_index, points current_draw_slot and ot_pointer at that buffer's records, and clears the 0x2000-entry ordering table with ClearOTagR plus an 8-entry one at 0x801a9178. The world's frame setup; frame_begin (0x80026fe4) is the menus' own"
  },
  "0x80043858": {
-  "name": "effect_timers_step",
+  "name": "pose_cache_age",
   "kind": "code",
-  "evidence": "render_frame's, before the draws: every slot of model_animate's cache of posed vertices (twelve of 0x14 at 0x801aab64) whose +0 is not 0 set to 1 -- a halfword, not a timer: the cache's age. A model drawn marks its owner's slot 2 (0x800434f4) and resource_sweep frees what is still 1 after the frame. The name is the first reading's; it counts nothing down (data/engine.json)"
+  "evidence": "render_frame's, before the draws: every slot of model_animate's cache of posed vertices (twelve of 0x14 at 0x801aab64) whose +0 is not 0 set to 1 -- a halfword, not a timer: the cache's age. A model drawn marks its owner's slot 2 (0x800434f4) and resource_sweep frees what is still 1 after the frame. Named effect_timers_step until 2026-12-24, by a first reading: it counts nothing down (data/engine.json)"
+ },
+ "0x800439b0": {
+  "name": "pose_cache_take",
+  "kind": "code",
+  "evidence": "(&slot) the first of model_animate's twelve pose slots (0x14 at 0x801aab64) whose +0 is 0, its +4 set 0xff, into *slot; 0 there when all twelve are held, and model_animate then answers 0 -- draw_held_item draws no weapon, draw_model_plain and draw_model_lit the model unposed (data/engine.json, FORMATS.md 'The cache is twelve slots')"
+ },
+ "0x800438e0": {
+  "name": "pose_cache_flush",
+  "kind": "code",
+  "evidence": "free_object_resource on every pose slot of model_animate's cache in use (+0 not 0): 0x80027198 as a screen goes up, render_frame_bare, and model_animate when the heap has no room for a slot's buffer"
+ },
+ "0x80056840": {
+  "name": "effect_half_back",
+  "kind": "code",
+  "evidence": "the effect effect_tick is running (0x801ba6f0): its place (+0x18, +0x1c, +0x20) less half its velocity (+0x38, +0x3a, +0x3c, signed halfwords halved toward zero). The fire ball's arm calls it on a hit near the player (0x8005697c); tools/routines.py half_back_cases holds effects.gd _half_back to it"
+ },
+ "0x800344dc": {
+  "name": "light_records_blend",
+  "kind": "code",
+  "evidence": "(a0, a1, a2) sub_80034394 over the first 48 records of tile_look with a0, a1 and a2 -- the darkness's, the light's and the worn things' blends of each record's background colour, near and far -- then the flag at 0x801aeef8, which has light_table_step turn them again, when a0 & 1. sub_8003456c calls it; the port does it per vertex (scroll.gd set_lights)"
+ },
+ "0x80027e60": {
+  "name": "menu_read_wait",
+  "kind": "code",
+  "evidence": "while gp+0x1c is 1 -- the menu model's read under way (menumodel.gd) -- VSync(2); before the map's, the papers' and the key's views and ui_guide reuse the buffer. The port's read is at once (data/engine.json)"
  },
  "0x8003df50": {
   "name": "draw_held_item",

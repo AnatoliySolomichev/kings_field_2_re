@@ -18,16 +18,16 @@ handlers and whatever a pointer table reaches have to be.
 
 | subsystem | routines | instructions | named |
 | --- | --- | --- | --- |
-| player | 213 | 23539 | 117 |
-| objects | 94 | 14706 | 75 |
-| render | 63 | 13950 | 46 |
-| library | 87 | 7591 | 59 |
-| effects | 31 | 7495 | 15 |
-| actors | 43 | 6668 | 31 |
-| unreached | 59 | 4252 | 8 |
-| level | 36 | 3702 | 16 |
-| menu | 44 | 3468 | 18 |
-| boot | 61 | 2865 | 8 |
+| player | 205 | 23176 | 128 |
+| objects | 94 | 14706 | 77 |
+| render | 63 | 13950 | 51 |
+| library | 94 | 8010 | 65 |
+| unreached | 95 | 7809 | 12 |
+| effects | 31 | 7495 | 17 |
+| actors | 43 | 6668 | 32 |
+| level | 36 | 3702 | 20 |
+| menu | 44 | 3468 | 22 |
+| boot | 60 | 2819 | 8 |
 | flags | 40 | 2149 | 4 |
 | items | 20 | 2136 | 13 |
 | resources | 27 | 1119 | 5 |
@@ -40,7 +40,7 @@ handlers and whatever a pointer table reaches have to be.
 
 the pad, the turn, the walk and the height.
 
-213 routines, 23539 instructions.
+205 routines, 23176 instructions.
 
 | address | instructions | callers | name | what it touches |
 | --- | --- | --- | --- | --- |
@@ -70,14 +70,13 @@ the pad, the turn, the walk and the height.
 | `0x8001f4c0` | 253 | 3 | apply_control_scheme | writes bind_attack, writes bind_action, writes bind_use, writes bind_menu_alt |
 | `0x8001d3a0` | 249 | 1 | sub_8001d3a0 | calls item_list, ui_menu_label, list_place, pad_wait_release and 9 more; points at inventory_a, points at spell_table |
 | `0x800246bc` | 239 | 1 | ui_display_values | calls ui_draw_label, ui_label_plate |
-| `0x80020560` | 235 | 1 | sub_80020560 | calls pad_wait_release, frame_begin, ui_label_plate, ui_draw_label and 4 more |
 | `0x8001ec84` | 224 | 1 | menu_sound | calls pad_drain_press, pad_read_latch, ui_sound, VSync and 4 more |
 | `0x8002a6f4` | 216 | 2 | apply_damage | calls vec_to_angles, direction_from_angles, vec_scale, player_throw and 4 more; reads player_state, reads player_hp, rea |
-| `0x8002008c` | 207 | 1 | sub_8002008c | calls cue_sound, res_wait, load_rows, ui_menu_label and 7 more |
+| `0x8002008c` | 207 | 1 | menu_save | calls cue_sound, res_wait, load_rows, ui_menu_label and 7 more |
 | `0x80021724` | 202 | 1 | shop_sell | calls item_list_unheld, shop_pays_rows, ui_menu_label, list_place and 8 more; points at inventory_a, points at player_go |
 | `0x8001e710` | 201 | 1 | menu_load | calls cue_sound, res_wait, load_rows, ui_menu_label and 8 more |
-| `0x80023ce8` | 187 | 1 | sub_80023ce8 | calls ui_frame, ui_button, ui_small_text, ui_prim_begin and 2 more |
-| `0x80021aac` | 186 | 1 | sub_80021aac | calls ui_menu_label, frame_begin, ui_panel, frame_end and 3 more; points at inventory_a, points at guide_require |
+| `0x80023ce8` | 187 | 1 | records_frame | calls ui_frame, ui_button, ui_small_text, ui_prim_begin and 2 more |
+| `0x80021aac` | 186 | 1 | sage_choose | calls ui_menu_label, frame_begin, ui_panel, frame_end and 3 more; points at inventory_a, points at guide_require |
 | `0x8001d0c4` | 183 | 1 | sub_8001d0c4 | calls ui_menu_label, list_place, pad_wait_release, ui_prompt and 7 more; points at spell_table |
 | `0x8002f9bc` | 182 | 1 | player_walk | reads buttons, reads bind_forward, reads player_speed_max, reads player_speed |
 | `0x8001b5c4` | 178 | 1 | sub_8001b5c4 | calls read_entry_a, read_entry_c, VSync, DrawSync and 10 more; reads level_loaded, reads player_pos |
@@ -95,7 +94,7 @@ the pad, the turn, the walk and the height.
 | `0x8001b88c` | 140 | 2 | sub_8001b88c | calls ui_prim_begin, ui_prim_quad, ui_prim_add |
 | `0x80026570` | 137 | 13 | ui_small_text | calls ui_set_tpage, ui_sprite_begin |
 | `0x8001c7a8` | 134 | 1 | menu_equipment | calls equip_names, ui_menu_label, pad_wait_release, ui_menu_chrome and 5 more; points at equip_headings |
-| `0x80029188` | 130 | 2 | level_state_writer | calls res_wait, res_upload_wait, level_load, object_trigger and 6 more; reads level_change_busy, points at current_level |
+| `0x80029188` | 130 | 2 | level_enter_anew | calls res_wait, res_upload_wait, level_load, object_trigger and 6 more; reads level_change_busy, points at current_level |
 | `0x8001c9c0` | 126 | 1 | equip_names | reads equipped_weapon, reads equipped_armour, reads equipped_b, points at spell_names |
 | `0x80024a78` | 126 | 1 | sub_80024a78 | calls ui_set_tpage, ui_sprite_begin |
 | `0x8004d644` | 125 | 6 | actor_spot_taken | calls in_range, actor_vertex_point; points at actor_table, points at actor_skip_mask, reads actor_skip_mask, reads curre |
@@ -109,7 +108,7 @@ the pad, the turn, the walk and the height.
 | `0x8002c164` | 106 | 2 | sub_8002c164 | calls vec_rotate, kind_behaviour_with_op, actor_switch, direction_from_angles and 1 more; points at view_angles, reads v |
 | `0x8001f31c` | 105 | 1 | menu_button_config | calls pad_wait_release, apply_control_scheme, pad_drain_press, pad_read_latch and 4 more |
 | `0x80026e4c` | 102 | 1 | sub_80026e4c | calls ui_prim_begin, ui_prim_quad, ui_prim_add |
-| `0x800203c8` | 102 | 1 | sub_800203c8 | calls pad_wait_release, save_write_slot |
+| `0x800203c8` | 102 | 1 | save_to_slot | calls pad_wait_release, save_write_slot |
 | `0x8001bea8` | 98 | 5 | map_mark_seen | points at level_loaded, points at map_seen_bits, points at level_map_rects, reads level_loaded |
 | `0x80021114` | 97 | 1 | menu_shop | calls frame_begin, frame_end, ui_sound, pad_wait_release and 2 more |
 | `0x80020e6c` | 95 | 2 | sub_80020e6c |  |
@@ -138,15 +137,14 @@ the pad, the turn, the walk and the height.
 | `0x8001ea34` | 66 | 3 | load_rows | calls save_title_numbers |
 | `0x80027310` | 65 | 8 | sub_80027310 |  |
 | `0x80028b70` | 65 | 1 | sub_80028b70 | reads player_exp, reads player_level |
-| `0x8001b150` | 65 | 1 | sub_8001b150 | points at guide_require |
+| `0x8001b150` | 65 | 1 | sage_rows | points at guide_require |
 | `0x8004ede0` | 64 | 5 | actor_vertex_point | calls model_vertex, vec_rotate |
-| `0x80060a10` | 63 | 2 | sub_80060a10 | points at seq_state |
+| `0x80060a10` | 63 | 2 | records_line | points at seq_state |
 | `0x80020c74` | 62 | 1 | sub_80020c74 |  |
 | `0x80020a84` | 62 | 1 | sub_80020a84 |  |
 | `0x80020b7c` | 62 | 1 | sub_80020b7c |  |
 | `0x8002098c` | 62 | 1 | sub_8002098c |  |
 | `0x80028e9c` | 61 | 2 | sub_80028e9c | writes player_bob, writes player_bob_phase, writes player_crouch, writes player_vstate |
-| `0x800280d4` | 60 | 3 | sub_800280d4 |  |
 | `0x80016ec8` | 59 | 11 | in_range | calls game_isqrt |
 | `0x8003047c` | 59 | 1 | player_tilt_spring | calls spring_to; points at view_tilt, reads view_tilt, reads view_tilt_vel, writes view_tilt_vel |
 | `0x80060800` | 59 | 2 | build_seq_index | calls seq_lookup; points at seq_state, points at seq_index |
@@ -176,8 +174,8 @@ the pad, the turn, the walk and the height.
 | `0x8001d8a4` | 40 | 1 | menu_ratings | calls pad_wait_release, pad_drain_press, pad_read_latch, ui_sound and 3 more |
 | `0x80027494` | 39 | 14 | ui_prim_quad |  |
 | `0x800191f8` | 39 | 1 | sub_800191f8 | calls res_wait |
-| `0x80060b0c` | 39 | 1 | sub_80060b0c | points at seq_state |
-| `0x800344dc` | 36 | 1 | sub_800344dc | points at tile_look |
+| `0x80060b0c` | 39 | 1 | records_talkers | points at seq_state |
+| `0x800344dc` | 36 | 1 | light_records_blend | points at tile_look |
 | `0x80030a6c` | 35 | 7 | player_throw | calls sound_play_2d; points at player_state, reads player_state, writes player_state, points at player_velocity |
 | `0x8003456c` | 34 | 3 | sub_8003456c |  |
 | `0x80019004` | 33 | 1 | sub_80019004 |  |
@@ -187,18 +185,17 @@ the pad, the turn, the walk and the height.
 | `0x8002090c` | 32 | 3 | sub_8002090c |  |
 | `0x80020d6c` | 32 | 1 | sub_80020d6c |  |
 | `0x800216a4` | 32 | 1 | shop_rows | points at shop_prices |
-| `0x80060c54` | 31 | 2 | sub_80060c54 | points at seq_state |
+| `0x80060c54` | 31 | 2 | records_talker | points at seq_state |
 | `0x80027610` | 30 | 5 | ui_set_tpage | calls SetDrawTPage, AddPrim; reads current_draw_slot, reads ot_pointer |
 | `0x8002792c` | 30 | 32 | ui_sound | calls sound_play, VSync |
-| `0x80028c98` | 29 | 1 | sub_80028c98 |  |
+| `0x8006d43c` | 28 | 3 | sub_8006d43c |  |
 | `0x8005ef64` | 28 | 1 | level_state_rebase_down | points at level_state, reads level_state |
 | `0x8005eea8` | 28 | 1 | level_state_rebase_up | points at level_state, reads level_state |
-| `0x8006d43c` | 28 | 1 | sub_8006d43c |  |
 | `0x80030568` | 28 | 3 | render_frame_bare | calls render_frame; points at hud_style, reads hud_style, reads compass_style, writes hud_style |
 | `0x80030be0` | 27 | 3 | hp_add_capped | calls player_throw; points at player_hp, reads player_hp, writes player_hp, reads player_hp_max |
 | `0x8001b4f8` | 27 | 1 | sub_8001b4f8 | points at paralysis_time, reads paralysis_time, writes paralysis_time, reads turn_slow_timer |
 | `0x8003078c` | 26 | 3 | player_state_reset | writes player_state, writes player_speed, writes player_strafe_speed, writes view_tilt |
-| `0x800438e0` | 24 | 3 | sub_800438e0 | calls free_object_resource |
+| `0x800438e0` | 24 | 3 | pose_cache_flush | calls free_object_resource |
 | `0x8002ecbc` | 24 | 1 | player_vertical_pre | calls player_throw; reads player_vvel, reads collision_surface, reads player_y |
 | `0x80021a4c` | 24 | 1 | shop_pays_rows | points at shop_pays |
 | `0x80028034` | 23 | 3 | sub_80028034 | calls EnterCriticalSection, ExitCriticalSection |
@@ -208,11 +205,10 @@ the pad, the turn, the walk and the height.
 | `0x8002a6a0` | 21 | 1 | hp_add | calls player_throw; points at player_hp, reads player_hp, writes player_hp |
 | `0x8005ee58` | 20 | 2 | level_state_unpack | points at level_state_index, points at level_state |
 | `0x800699d8` | 20 | 7 | sub_800699d8 |  |
-| `0x80060cd0` | 20 | 1 | sub_80060cd0 |  |
+| `0x80060cd0` | 20 | 1 | seq_record_of |  |
 | `0x80030c6c` | 20 | 2 | mp_add_capped | points at player_mp, reads player_mp, writes player_mp, reads player_mp_max |
 | `0x8005ef18` | 19 | 1 | level_state_pack | points at level_state_index, points at level_state |
 | `0x80042c64` | 18 | 1 | model_install | points at model_table |
-| `0x80028d0c` | 18 | 1 | sub_80028d0c |  |
 | `0x8003591c` | 17 | 3 | sub_8003591c |  |
 | `0x8002ed1c` | 17 | 1 | landing_sound | calls sound_play_2d |
 | `0x80028090` | 17 | 3 | sub_80028090 | calls free_resource, EnterCriticalSection, PadInit, ExitCriticalSection |
@@ -225,7 +221,6 @@ the pad, the turn, the walk and the height.
 | `0x800275e0` | 12 | 5 | sub_800275e0 | calls AddPrim; reads ot_pointer |
 | `0x8001b564` | 12 | 2 | sub_8001b564 |  |
 | `0x8001b594` | 12 | 2 | sub_8001b594 |  |
-| `0x800285dc` | 12 | 1 | sub_800285dc |  |
 | `0x80027a70` | 11 | 7 | sub_80027a70 | calls PadRead |
 | `0x80030af8` | 11 | 1 | sub_80030af8 | points at player_state, reads player_state, writes player_state, writes player_velocity |
 | `0x80061918` | 10 | 4 | cutscene_reset | writes cutscene_pending, writes cutscene_phase, writes cutscene_number |
@@ -253,9 +248,6 @@ the pad, the turn, the walk and the height.
 | `0x80061c24` | 3 | 1 | sub_80061c24 |  |
 | `0x80079330` | 3 | 1 | sub_80079330 |  |
 | `0x800796a0` | 3 | 1 | sub_800796a0 |  |
-| `0x80079370` | 3 | 1 | sub_80079370 |  |
-| `0x80079350` | 3 | 1 | sub_80079350 |  |
-| `0x80061be4` | 3 | 1 | sub_80061be4 |  |
 | `0x80019f58` | 2 | 2 | sub_80019f58 |  |
 
 ## objects
@@ -272,12 +264,12 @@ the object interpreter and its 44 handlers.
 | `0x8004c668` | 529 | 3 | actor_take_hit | calls creature_type_damage, skill_practice, kind_behaviour_with_op, vec_angle and 10 more; points at actor_table, points |
 | `0x80017c78` | 410 | 4 | object_trigger | calls map_mark_seen, block_zero, level_state_write, res_upload_wait and 2 more; points at current_level_block, reads cur |
 | `0x8002ab18` | 383 | 5 | player_take_hit | calls rand, damage_of_type, apply_damage, player_recalc_stats; reads weapon_guard, reads equipped_armour, reads equipped |
-| `0x8006a060` | 315 | 1 | sub_8006a060 |  |
+| `0x8006a060` | 315 | 2 | sub_8006a060 |  |
 | `0x8003daec` | 281 | 1 | screen_capture | calls DrawSync, StoreImage, MoveImage, frame_begin_3d and 2 more; reads draw_buffer_index, points at draw_env, reads cur |
-| `0x8006dce8` | 254 | 1 | sub_8006dce8 |  |
+| `0x8006dce8` | 254 | 1 | SsUtKeyOn |  |
 | `0x80046914` | 187 | 1 | object_use_state | calls vec_rotate, fixed_madd, object_sound, init_object_record; points at object_table, reads level_change_busy |
 | `0x8002a310` | 186 | 1 | award_exp | calls excellector_grow, rand, announce, skill_unlock and 1 more; points at player_exp, reads player_exp, writes player_e |
-| `0x80069dbc` | 169 | 1 | sub_80069dbc |  |
+| `0x80069dbc` | 169 | 2 | sub_80069dbc |  |
 | `0x8004352c` | 167 | 4 | model_vertex | calls model_ptr, anim_segment |
 | `0x800445b8` | 157 | 2 | stamp_rect | points at level_grid |
 | `0x800463bc` | 147 | 1 | object_signal | points at object_table |
@@ -286,7 +278,7 @@ the object interpreter and its 44 handlers.
 | `0x80046dcc` | 145 | 1 | sub_80046dcc | calls vec_to_angles, angle_lerp, direction_from_angles, vec_scale and 2 more |
 | `0x80044900` | 144 | 1 | object_mode | points at object_table, points at object_type_table |
 | `0x800533e8` | 143 | 2 | actor_attack_player | calls player_take_hit, vec_angle, facing_test, actor_take_hit; reads collide_actor, points at actor_table, points at ent |
-| `0x8006a6d8` | 142 | 1 | sub_8006a6d8 |  |
+| `0x8006a6d8` | 142 | 2 | sub_8006a6d8 |  |
 | `0x8004d838` | 125 | 1 | actor_in_range | calls in_range, actor_vertex_point; points at actor_table, points at actor_skip_mask, reads actor_skip_mask, reads curre |
 | `0x800443c8` | 124 | 2 | stamp_table | calls game_cos, game_sin; points at level_grid |
 | `0x80045ac8` | 109 | 1 | object_collide | calls in_range, in_oriented_rect; points at object_table, reads current_object, points at object_type_table |
@@ -298,7 +290,7 @@ the object interpreter and its 44 handlers.
 | `0x80046cb0` | 71 | 1 | world_slide | points at effect_slots, points at player_pos, reads player_pos, writes player_pos |
 | `0x80074734` | 67 | 1 | MulMatrix2 | uses the GTE (MVMVA) |
 | `0x80074628` | 67 | 1 | MulMatrix | uses the GTE (MVMVA) |
-| `0x8006b0a8` | 65 | 1 | sub_8006b0a8 |  |
+| `0x8006b0a8` | 65 | 2 | sub_8006b0a8 |  |
 | `0x8002a10c` | 65 | 2 | skill_practice | calls skill_unlock, player_recalc_stats, announce; points at player_skills |
 | `0x8002a210` | 64 | 1 | excellector_grow | calls has_item, equip_weapon, take_item, give_item and 1 more; points at excellector_mark, reads excellector_mark, reads |
 | `0x80044b40` | 61 | 2 | object_set_present | reads objects_forced_present, points at level_grid |
@@ -306,7 +298,7 @@ the object interpreter and its 44 handlers.
 | `0x800167cc` | 55 | 11 | direction_from_angles | calls rot_matrix_x, ApplyMatrixLV, rot_matrix_y |
 | `0x80016168` | 54 | 3 | spring_to | calls facing_test, angle_past |
 | `0x800742ac` | 53 | 1 | arctan_unit |  |
-| `0x8006ee9c` | 53 | 1 | sub_8006ee9c |  |
+| `0x8006ee9c` | 53 | 8 | sub_8006ee9c |  |
 | `0x8004b794` | 53 | 3 | actors_retire_marked | calls actor_retire; points at actor_table, reads level_hooks |
 | `0x8007dae0` | 50 | 6 | sub_8007dae0 |  |
 | `0x80042cac` | 49 | 2 | anim_segment |  |
@@ -321,7 +313,7 @@ the object interpreter and its 44 handlers.
 | `0x80076d00` | 40 | 1 | sub_80076d00 | points at sin_quarter |
 | `0x8002a074` | 38 | 1 | strong_blow | calls player_recalc_stats, announce; points at strong_blows, reads strong_blows, writes strong_blows, reads player_stat_ |
 | `0x80046884` | 36 | 4 | player_in_rect | reads player_pos, reads player_y |
-| `0x800661b4` | 34 | 1 | sub_800661b4 |  |
+| `0x800661b4` | 34 | 1 | SpuGetAllKeysStatus |  |
 | `0x80056268` | 34 | 2 | sub_80056268 | calls effect_spawn; reads surface_plane_18 |
 | `0x80040568` | 32 | 3 | model_of_type | reads level_change_busy, reads pending_level, reads current_level_block |
 | `0x8004316c` | 31 | 1 | sub_8004316c |  |
@@ -353,8 +345,8 @@ the object interpreter and its 44 handlers.
 | `0x80015654` | 13 | 4 | sound_cue_at | calls sound_play_3d |
 | `0x8004482c` | 12 | 2 | object_sound | calls sound_cue_at |
 | `0x8003d624` | 10 | 4 | screen_fade |  |
-| `0x8001576c` | 9 | 7 | sound_play_2d | calls sound_play |
 | `0x8006ed70` | 9 | 2 | sub_8006ed70 |  |
+| `0x8001576c` | 9 | 7 | sound_play_2d | calls sound_play |
 | `0x8004b770` | 9 | 2 | actor_retire | calls actor_stand_at_home |
 | `0x80030c4c` | 8 | 1 | sub_80030c4c | calls hp_add_capped |
 | `0x80017158` | 6 | 12 | fixed_madd |  |
@@ -388,8 +380,8 @@ everything drawn.
 | `0x800431e8` | 209 | 5 | model_animate | calls free_object_resource, anim_segment, pose_start, pose_overlay and 1 more; points at model_table, points at anim_scr |
 | `0x8003bb04` | 204 | 2 | draw_tile | uses the GTE (MVMVA); calls fog_range_set, draw_tmd_object, tile_prims; points at tile_look, points at view_matrix, read |
 | `0x80041f9c` | 199 | 1 | message_tick | calls number_digits, sprite_digit; points at message_state, reads message_state, points at message_ring, writes message_ |
-| `0x800348f4` | 192 | 1 | sub_800348f4 | calls vec_angle; points at level_grid |
-| `0x800345f4` | 192 | 1 | sub_800345f4 | calls vec_angle; points at level_grid |
+| `0x800348f4` | 192 | 1 | view_shade_back | calls vec_angle; points at level_grid |
+| `0x800345f4` | 192 | 1 | view_shade_forward | calls vec_angle; points at level_grid |
 | `0x80041ad4` | 178 | 2 | hud_sprite | calls SetDrawTPage; reads current_draw_slot, reads current_level_block, reads ot_pointer |
 | `0x80042eb0` | 175 | 1 | pose_blend | calls ScaleMatrix |
 | `0x80076168` | 163 | 4 | RotMatrix |  |
@@ -401,9 +393,9 @@ everything drawn.
 | `0x8003d64c` | 84 | 1 | sub_8003d64c | calls prim_ft4_rect |
 | `0x800357e8` | 77 | 1 | view_pose_set | calls RotMatrix, rot_matrix_x, light_matrix_turn; points at player_pos_view, writes player_pos_view, reads player_pos_vi |
 | `0x80074910` | 73 | 4 | ScaleMatrix |  |
-| `0x800409c8` | 71 | 1 | sub_800409c8 | points at model_table |
+| `0x800409c8` | 71 | 1 | models_keep | points at model_table |
 | `0x8003d280` | 67 | 1 | overlay_plane_18 | calls prim_ft4_rect; reads depth_under_plane_18 |
-| `0x800408d0` | 62 | 1 | sub_800408d0 | calls vab_load |
+| `0x800408d0` | 62 | 1 | sound_banks_keep | calls vab_load |
 | `0x80014508` | 61 | 1 | sub_80014508 |  |
 | `0x80041d9c` | 51 | 1 | message_draw | calls hud_sprite; points at message_sprites |
 | `0x80040708` | 49 | 1 | view_bits_around | points at view_table |
@@ -421,11 +413,11 @@ everything drawn.
 | `0x80019614` | 26 | 1 | frame_limit | calls VSync; points at frame_vblanks, reads frame_vblanks, writes frame_vblanks |
 | `0x800407cc` | 25 | 1 | object_in_view |  |
 | `0x800171b0` | 24 | 3 | sub_800171b0 |  |
-| `0x800439b0` | 22 | 1 | sub_800439b0 |  |
+| `0x800439b0` | 22 | 1 | pose_cache_take |  |
 | `0x80019f14` | 17 | 1 | entry_extent | points at archive_descriptors |
 | `0x800194b0` | 16 | 2 | sub_800194b0 |  |
 | `0x80035358` | 15 | 7 | fog_range_set | calls SetFogFar |
-| `0x80043858` | 15 | 1 | effect_timers_step |  |
+| `0x80043858` | 15 | 1 | pose_cache_age |  |
 | `0x80016a98` | 8 | 2 | angle_diff |  |
 | `0x80041f8c` | 4 | 1 | sprite_digit |  |
 | `0x800756a8` | 2 | 2 | sub_800756a8 |  |
@@ -435,19 +427,20 @@ everything drawn.
 
 ## library
 
-87 routines, 7591 instructions.
+94 routines, 8010 instructions.
 
 | address | instructions | callers | name | what it touches |
 | --- | --- | --- | --- | --- |
 | `0x800662cc` | 338 | 1 | sub_800662cc | talks to DMA and the SPU; calls bios_printf |
 | `0x80062488` | 337 | 4 | cd_interrupt_callback | talks to the CD drive; calls bios_printf |
-| `0x80067d4c` | 324 | 2 | sub_80067d4c | talks to the SPU |
-| `0x8006a910` | 308 | 1 | sub_8006a910 | talks to the SPU |
+| `0x80067d4c` | 324 | 4 | sub_80067d4c | talks to the SPU |
 | `0x8006825c` | 308 | 1 | sub_8006825c | talks to the SPU |
+| `0x8006a910` | 308 | 2 | sub_8006a910 | talks to the SPU |
 | `0x80062f20` | 282 | 6 | CD_cw | talks to the CD drive; calls bios_printf, CD_sync, VSync, cd_interrupt_callback |
 | `0x8007a274` | 265 | 5 | PutDispEnv |  |
 | `0x80073cbc` | 247 | 1 | DecDCTvlc | calls bios_printf |
-| `0x8006c720` | 237 | 1 | sub_8006c720 | talks to the SPU |
+| `0x8006c720` | 237 | 2 | sub_8006c720 | talks to the SPU |
+| `0x80020560` | 235 | 1 | card_format_question | calls pad_wait_release, frame_begin, ui_label_plate, ui_draw_label and 4 more |
 | `0x80069a28` | 229 | 3 | sub_80069a28 | talks to the SPU |
 | `0x80063a7c` | 223 | 2 | CD_read_retry | talks to the CD drive; calls bios_printf, CD_cw, VSync |
 | `0x80066814` | 209 | 2 | sub_80066814 | talks to the SPU; calls bios_printf |
@@ -473,16 +466,18 @@ everything drawn.
 | `0x8007985c` | 69 | 0 | SetGraphReverse |  |
 | `0x80073458` | 66 | 1 | DecDCTReset | talks to DMA and the MDEC; calls bios_printf |
 | `0x80063608` | 61 | 1 | sub_80063608 | talks to the CD drive and the SPU |
+| `0x800280d4` | 60 | 3 | card_state |  |
 | `0x8001a34c` | 59 | 1 | archive_open | calls bios_printf; points at archive_descriptors |
 | `0x80063520` | 58 | 5 | sub_80063520 | talks to the CD drive |
 | `0x80035700` | 58 | 3 | frame_end_3d | calls DrawSync, VSync, PutDispEnv, PutDrawEnv and 1 more; points at draw_buffer_index, reads draw_buffer_index, points a |
 | `0x8007aec0` | 58 | 0 | sub_8007aec0 | talks to DMA; calls gpu_timeout_report |
 | `0x8007c218` | 56 | 1 | sub_8007c218 | talks to the GPU |
 | `0x80027d88` | 54 | 5 | read_entry_c | points at archive_descriptors |
+| `0x800689b4` | 52 | 3 | sub_800689b4 | talks to the SPU |
 | `0x80035630` | 52 | 3 | frame_begin_3d | calls ClearOTagR; points at draw_buffer_index, reads draw_buffer_index, writes draw_buffer_index, points at ordering_tab |
-| `0x800689b4` | 52 | 2 | sub_800689b4 | talks to the SPU |
 | `0x8007a178` | 49 | 5 | PutDrawEnv |  |
 | `0x80079e90` | 49 | 7 | MoveImage |  |
+| `0x80027f2c` | 46 | 1 | card_events_open |  |
 | `0x80079f54` | 46 | 0 | ClearOTag |  |
 | `0x800799dc` | 43 | 0 | SetGraphQueue |  |
 | `0x800270f8` | 40 | 36 | frame_end | calls DrawSync, VSync, PutDispEnv, PutDrawEnv and 2 more; points at draw_buffer_index, reads draw_buffer_index, points a |
@@ -497,6 +492,7 @@ everything drawn.
 | `0x80064650` | 36 | 1 | CdInit | calls bios_printf |
 | `0x80019cc4` | 33 | 10 | read_entry_a | points at archive_descriptors |
 | `0x8007a104` | 29 | 2 | DrawOTag |  |
+| `0x80028c98` | 29 | 1 | card_event_wait |  |
 | `0x80079ba0` | 27 | 21 | DrawSync |  |
 | `0x80079970` | 27 | 1 | SetGraphDebug |  |
 | `0x80079dc8` | 25 | 5 | LoadImage |  |
@@ -509,14 +505,17 @@ everything drawn.
 | `0x80017108` | 20 | 2 | random_spread | calls rand |
 | `0x8007855c` | 20 | 2 | PadInit |  |
 | `0x8007b6fc` | 20 | 0 | sub_8007b6fc | talks to the GPU |
+| `0x8006afa0` | 19 | 1 | sub_8006afa0 |  |
 | `0x80043894` | 19 | 4 | free_object_resource | calls heap_free |
 | `0x8007b74c` | 19 | 1 | sub_8007b74c | talks to DMA and the GPU |
 | `0x800170c0` | 18 | 1 | rand_score | calls rand |
+| `0x80028d0c` | 18 | 1 | card_events_clear |  |
 | `0x8007dd08` | 15 | 3 | AddPrim |  |
 | `0x80079458` | 14 | 1 | sub_80079458 | talks to the interrupt controller |
 | `0x80018f5c` | 12 | 6 | block_copy |  |
 | `0x800785ac` | 12 | 9 | PadRead |  |
 | `0x80027a40` | 12 | 36 | pad_wait_release | calls PadRead |
+| `0x800285dc` | 12 | 1 | card_format |  |
 | `0x8007b798` | 12 | 1 | sub_8007b798 | talks to the GPU |
 | `0x80018fbc` | 9 | 8 | block_zero |  |
 | `0x80019518` | 8 | 9 | free_resource | calls heap_free |
@@ -526,6 +525,108 @@ everything drawn.
 | `0x8007ded4` | 5 | 1 | SetSprt |  |
 | `0x80014a18` | 5 | 2 | heap_free |  |
 | `0x800796c0` | 3 | 26 | rand |  |
+
+## unreached
+
+95 routines, 7809 instructions.
+
+| address | instructions | callers | name | what it touches |
+| --- | --- | --- | --- | --- |
+| `0x80070530` | 354 | 1 | sub_80070530 |  |
+| `0x8006d770` | 350 | 1 | sub_8006d770 |  |
+| `0x80075b50` | 345 | 1 | sub_80075b50 | uses the GTE (RTPT) |
+| `0x8006cad4` | 344 | 1 | _SsVmKeyOn |  |
+| `0x80075190` | 290 | 1 | sub_80075190 | uses the GTE (RTPT) |
+| `0x80068fdc` | 269 | 1 | sub_80068fdc |  |
+| `0x800756b0` | 257 | 1 | sub_800756b0 | uses the GTE (RTPT) |
+| `0x8006b5b0` | 245 | 1 | sub_8006b5b0 |  |
+| `0x8006bb54` | 242 | 1 | sub_8006bb54 |  |
+| `0x80074d90` | 221 | 1 | sub_80074d90 | uses the GTE (RTPT) |
+| `0x80070e38` | 218 | 1 | sub_80070e38 |  |
+| `0x80072d30` | 199 | 1 | sub_80072d30 |  |
+| `0x80035954` | 192 | 0 | tmd_prim_walk | points at tmd_prim_table |
+| `0x80070ab8` | 181 | 1 | sub_80070ab8 |  |
+| `0x80069410` | 178 | 1 | sub_80069410 |  |
+| `0x8007a888` | 169 | 1 | sub_8007a888 |  |
+| `0x8006f65c` | 166 | 1 | sub_8006f65c |  |
+| `0x80072510` | 164 | 1 | sub_80072510 |  |
+| `0x80021d94` | 158 | 0 | smith_choose | calls item_list, ui_menu_label, frame_begin, ui_panel and 5 more; points at inventory_a, points at inventory_b |
+| `0x8006c3e4` | 148 | 1 | sub_8006c3e4 |  |
+| `0x8001fc5c` | 144 | 1 | sub_8001fc5c | calls load_rows, ui_menu_label, pad_wait_release, ui_prompt and 6 more |
+| `0x80071344` | 143 | 2 | sub_80071344 |  |
+| `0x80071ff0` | 142 | 0 | snd_tick |  |
+| `0x8007afa8` | 136 | 0 | sub_8007afa8 |  |
+| `0x8006fa50` | 134 | 1 | sub_8006fa50 |  |
+| `0x80074098` | 133 | 1 | sub_80074098 |  |
+| `0x80072328` | 122 | 1 | sub_80072328 |  |
+| `0x80071580` | 114 | 2 | sub_80071580 |  |
+| `0x80068814` | 104 | 1 | sub_80068814 |  |
+| `0x8003be50` | 96 | 0 | draw_cell_walk | calls draw_tile; points at level_grid |
+| `0x8006d034` | 87 | 2 | _SsVmKeyOff |  |
+| `0x80019f60` | 87 | 2 | sub_80019f60 | calls res_wait |
+| `0x80015908` | 80 | 0 | vab_load_step | calls vab_open_head; points at fdat_load_buffer |
+| `0x80079c0c` | 74 | 4 | sub_80079c0c |  |
+| `0x8006f54c` | 68 | 1 | sub_8006f54c |  |
+| `0x8007175c` | 66 | 1 | sub_8007175c |  |
+| `0x80071864` | 66 | 1 | sub_80071864 |  |
+| `0x8001ff94` | 62 | 1 | sub_8001ff94 |  |
+| `0x8001fe9c` | 62 | 1 | sub_8001fe9c |  |
+| `0x8006c634` | 59 | 1 | sub_8006c634 |  |
+| `0x8006f8f4` | 57 | 1 | sub_8006f8f4 |  |
+| `0x8007ac54` | 51 | 1 | sub_8007ac54 |  |
+| `0x8007ab88` | 51 | 1 | sub_8007ab88 |  |
+| `0x8006afec` | 47 | 1 | sub_8006afec |  |
+| `0x8007adec` | 47 | 1 | sub_8007adec |  |
+| `0x8006a628` | 44 | 1 | sub_8006a628 |  |
+| `0x80070d8c` | 43 | 1 | sub_80070d8c |  |
+| `0x800760b4` | 43 | 1 | sub_800760b4 |  |
+| `0x80019570` | 41 | 0 | vblank_tick | reads frame_vblanks, points at vblank_count, writes frame_vblanks, reads vblank_count |
+| `0x80079254` | 39 | 1 | sub_80079254 |  |
+| `0x80072228` | 39 | 1 | sub_80072228 |  |
+| `0x80075ab4` | 37 | 1 | sub_80075ab4 |  |
+| `0x800712b8` | 35 | 1 | sub_800712b8 |  |
+| `0x80075618` | 35 | 1 | sub_80075618 |  |
+| `0x8007ad68` | 33 | 2 | sub_8007ad68 |  |
+| `0x80075104` | 31 | 1 | sub_80075104 |  |
+| `0x8006f9d8` | 30 | 1 | sub_8006f9d8 |  |
+| `0x8006879c` | 30 | 3 | sub_8006879c |  |
+| `0x800466e8` | 30 | 0 | key_test_all | calls key_test; points at object_table |
+| `0x8006d5f0` | 28 | 1 | sub_8006d5f0 |  |
+| `0x800636fc` | 28 | 1 | sub_800636fc |  |
+| `0x80061c64` | 27 | 1 | sub_80061c64 | calls CD_init |
+| `0x800727a0` | 26 | 1 | sub_800727a0 |  |
+| `0x8007125c` | 23 | 1 | sub_8007125c |  |
+| `0x8007ab2c` | 23 | 2 | sub_8007ab2c |  |
+| `0x8007ad20` | 18 | 1 | sub_8007ad20 |  |
+| `0x80067ccc` | 16 | 1 | sub_80067ccc |  |
+| `0x80067d0c` | 16 | 1 | sub_80067d0c |  |
+| `0x8001a118` | 15 | 1 | sub_8001a118 |  |
+| `0x8004b8c4` | 14 | 0 | actor_spawn_slot | calls actor_spawn; points at actor_table |
+| `0x8007c078` | 13 | 5 | sub_8007c078 | calls VSync |
+| `0x80018f8c` | 12 | 1 | sub_80018f8c |  |
+| `0x80068f7c` | 12 | 1 | vab_open_head |  |
+| `0x80072b44` | 11 | 1 | sub_80072b44 |  |
+| `0x8007c2f8` | 11 | 3 | sub_8007c2f8 |  |
+| `0x8007b7c8` | 9 | 0 | sub_8007b7c8 |  |
+| `0x80067b40` | 8 | 1 | sub_80067b40 |  |
+| `0x80061d78` | 8 | 1 | sub_80061d78 | calls CD_sync |
+| `0x80061de8` | 6 | 1 | sub_80061de8 |  |
+| `0x80061db8` | 6 | 1 | sub_80061db8 |  |
+| `0x80078778` | 4 | 4 | sub_80078778 |  |
+| `0x80067708` | 4 | 1 | sub_80067708 |  |
+| `0x800795d0` | 3 | 1 | sub_800795d0 |  |
+| `0x800795a0` | 3 | 1 | sub_800795a0 |  |
+| `0x8007c334` | 3 | 2 | sub_8007c334 |  |
+| `0x80079300` | 3 | 1 | sub_80079300 |  |
+| `0x80074c50` | 3 | 1 | sub_80074c50 | uses the GTE |
+| `0x80074c44` | 3 | 1 | sub_80074c44 | uses the GTE |
+| `0x8007c324` | 3 | 1 | sub_8007c324 |  |
+| `0x80079360` | 3 | 1 | sub_80079360 |  |
+| `0x80079530` | 3 | 1 | sub_80079530 |  |
+| `0x80079370` | 3 | 1 | sub_80079370 |  |
+| `0x80079350` | 3 | 1 | sub_80079350 |  |
+| `0x80061be4` | 3 | 1 | sub_80061be4 |  |
+| `0x80018c54` | 3 | 0 | vram_stream_ready |  |
 
 ## effects
 
@@ -560,12 +661,12 @@ the 128 effect slots, and the 130 kinds they run.
 | `0x8007458c` | 37 | 1 | game_sqrt12 | uses the GTE |
 | `0x800561d8` | 36 | 1 | sub_800561d8 | calls rand, effect_spawn |
 | `0x80074508` | 33 | 14 | game_isqrt | uses the GTE |
-| `0x80056840` | 31 | 1 | sub_80056840 |  |
+| `0x80056840` | 31 | 1 | effect_half_back |  |
 | `0x80053af4` | 28 | 2 | sub_80053af4 |  |
 | `0x800537e8` | 26 | 1 | sub_800537e8 |  |
 | `0x8002b8d8` | 20 | 2 | sub_8002b8d8 | calls in_range; points at player_pos |
 | `0x80056800` | 16 | 1 | sub_80056800 |  |
-| `0x80015688` | 13 | 3 | sub_80015688 | calls sound_play_3d |
+| `0x80015688` | 13 | 3 | sound_cue_far | calls sound_play_3d |
 
 ## actors
 
@@ -602,7 +703,7 @@ the 199 creature slots.
 | `0x80050010` | 38 | 1 | actor_step_sound | calls sound_cue_at |
 | `0x8004ed50` | 36 | 1 | sub_8004ed50 | calls actor_turn, angle_approach; reads current_actor |
 | `0x8004ea7c` | 29 | 2 | actor_walk_to | calls actor_turn, actor_drive; reads current_actor |
-| `0x8004ffa0` | 28 | 1 | sub_8004ffa0 | calls rand |
+| `0x8004ffa0` | 28 | 1 | actor_step_note | calls rand |
 | `0x8004c184` | 27 | 2 | sub_8004c184 | reads current_actor |
 | `0x80015fdc` | 26 | 5 | approach |  |
 | `0x8004db3c` | 23 | 2 | actor_clock |  |
@@ -619,72 +720,6 @@ the 199 creature slots.
 | `0x80046014` | 8 | 2 | object_start_op |  |
 | `0x8004e31c` | 5 | 1 | sub_8004e31c | reads current_actor |
 
-## unreached
-
-59 routines, 4252 instructions.
-
-| address | instructions | callers | name | what it touches |
-| --- | --- | --- | --- | --- |
-| `0x80075b50` | 345 | 1 | sub_80075b50 | uses the GTE (RTPT) |
-| `0x80075190` | 290 | 1 | sub_80075190 | uses the GTE (RTPT) |
-| `0x80068fdc` | 269 | 1 | sub_80068fdc |  |
-| `0x800756b0` | 257 | 1 | sub_800756b0 | uses the GTE (RTPT) |
-| `0x8006b5b0` | 245 | 1 | sub_8006b5b0 |  |
-| `0x8006bb54` | 242 | 1 | sub_8006bb54 |  |
-| `0x80074d90` | 221 | 1 | sub_80074d90 | uses the GTE (RTPT) |
-| `0x80035954` | 192 | 0 | tmd_prim_walk | points at tmd_prim_table |
-| `0x80069410` | 178 | 1 | sub_80069410 |  |
-| `0x8007a888` | 169 | 1 | sub_8007a888 |  |
-| `0x80021d94` | 158 | 0 | sub_80021d94 | calls item_list, ui_menu_label, frame_begin, ui_panel and 5 more; points at inventory_a, points at inventory_b |
-| `0x8001fc5c` | 144 | 1 | sub_8001fc5c | calls load_rows, ui_menu_label, pad_wait_release, ui_prompt and 6 more |
-| `0x8007afa8` | 136 | 0 | sub_8007afa8 |  |
-| `0x80074098` | 133 | 1 | sub_80074098 |  |
-| `0x80068814` | 104 | 1 | sub_80068814 |  |
-| `0x8003be50` | 96 | 0 | draw_cell_walk | calls draw_tile; points at level_grid |
-| `0x80019f60` | 87 | 2 | sub_80019f60 | calls res_wait |
-| `0x80015908` | 80 | 0 | vab_load_step | calls vab_open_head; points at fdat_load_buffer |
-| `0x80079c0c` | 74 | 4 | sub_80079c0c |  |
-| `0x8001ff94` | 62 | 1 | sub_8001ff94 |  |
-| `0x8001fe9c` | 62 | 1 | sub_8001fe9c |  |
-| `0x8007ac54` | 51 | 1 | sub_8007ac54 |  |
-| `0x8007ab88` | 51 | 1 | sub_8007ab88 |  |
-| `0x8007adec` | 47 | 1 | sub_8007adec |  |
-| `0x800760b4` | 43 | 1 | sub_800760b4 |  |
-| `0x80019570` | 41 | 0 | vblank_tick | reads frame_vblanks, points at vblank_count, writes frame_vblanks, reads vblank_count |
-| `0x80079254` | 39 | 1 | sub_80079254 |  |
-| `0x80075ab4` | 37 | 1 | sub_80075ab4 |  |
-| `0x80075618` | 35 | 1 | sub_80075618 |  |
-| `0x8007ad68` | 33 | 2 | sub_8007ad68 |  |
-| `0x80075104` | 31 | 1 | sub_80075104 |  |
-| `0x8006879c` | 30 | 3 | sub_8006879c |  |
-| `0x800466e8` | 30 | 0 | key_test_all | calls key_test; points at object_table |
-| `0x800636fc` | 28 | 1 | sub_800636fc |  |
-| `0x80061c64` | 27 | 1 | sub_80061c64 | calls CD_init |
-| `0x8007ab2c` | 23 | 2 | sub_8007ab2c |  |
-| `0x8007ad20` | 18 | 1 | sub_8007ad20 |  |
-| `0x8001a118` | 15 | 1 | sub_8001a118 |  |
-| `0x8004b8c4` | 14 | 0 | actor_spawn_slot | calls actor_spawn; points at actor_table |
-| `0x8007c078` | 13 | 5 | sub_8007c078 | calls VSync |
-| `0x80018f8c` | 12 | 1 | sub_80018f8c |  |
-| `0x80068f7c` | 12 | 1 | vab_open_head |  |
-| `0x8007c2f8` | 11 | 3 | sub_8007c2f8 |  |
-| `0x8007b7c8` | 9 | 0 | sub_8007b7c8 |  |
-| `0x80061d78` | 8 | 1 | sub_80061d78 | calls CD_sync |
-| `0x80061de8` | 6 | 1 | sub_80061de8 |  |
-| `0x80061db8` | 6 | 1 | sub_80061db8 |  |
-| `0x80078778` | 4 | 4 | sub_80078778 |  |
-| `0x80067708` | 4 | 1 | sub_80067708 |  |
-| `0x800795d0` | 3 | 1 | sub_800795d0 |  |
-| `0x8007c334` | 3 | 2 | sub_8007c334 |  |
-| `0x80079300` | 3 | 1 | sub_80079300 |  |
-| `0x80074c50` | 3 | 1 | sub_80074c50 | uses the GTE |
-| `0x80074c44` | 3 | 1 | sub_80074c44 | uses the GTE |
-| `0x8007c324` | 3 | 1 | sub_8007c324 |  |
-| `0x80079360` | 3 | 1 | sub_80079360 |  |
-| `0x80079530` | 3 | 1 | sub_80079530 |  |
-| `0x800795a0` | 3 | 1 | sub_800795a0 |  |
-| `0x80018c54` | 3 | 0 | vram_stream_ready |  |
-
 ## level
 
 the level's own code, and the fades; the seven-state load.
@@ -697,28 +732,28 @@ the level's own code, and the fades; the seven-state load.
 | `0x80018358` | 575 | 9 | level_load | calls vab_load, read_archive_entry, vram_stream, free_object_resource and 11 more; points at level_change_busy, reads le |
 | `0x8005c864` | 223 | 3 | warp_to | calls fade_frames, actors_retire_marked, res_upload_wait, level_load and 4 more; points at warp_records, points at scrip |
 | `0x8005f444` | 222 | 1 | apply_level_state | calls level_state_unpack, init_object_record, rand, select_cell_layer; points at actor_table, points at entity_table, po |
-| `0x8006f14c` | 207 | 1 | sub_8006f14c | calls bios_printf |
+| `0x8006f14c` | 207 | 1 | _SsInitSoundSeq | calls bios_printf |
 | `0x8005eb20` | 206 | 1 | level_overlay_tick | calls warp_to, res_wait, res_upload_wait, level_load and 6 more; reads level_hooks, reads level_change_busy, points at c |
 | `0x80015ce0` | 142 | 6 | vab_load | calls file_checksum; points at vab_load_step |
 | `0x800530f8` | 119 | 1 | actor_table_build | calls actor_copy_kind, actor_stand_at_home; points at actor_table, points at entity_table |
 | `0x80017aa4` | 117 | 1 | world_shift | points at effect_slots, points at player_pos, reads player_pos, writes player_pos |
-| `0x8006d2bc` | 96 | 3 | sub_8006d2bc |  |
+| `0x8006d2bc` | 96 | 5 | sub_8006d2bc |  |
 | `0x80072b70` | 94 | 1 | sub_80072b70 |  |
-| `0x80071e2c` | 92 | 1 | sub_80071e2c |  |
-| `0x80015b9c` | 81 | 1 | sub_80015b9c |  |
+| `0x80071e2c` | 92 | 2 | sub_80071e2c |  |
+| `0x80015b9c` | 81 | 1 | sound_pool_take |  |
 | `0x80043a08` | 76 | 1 | level_props_init | calls collide_at_cell, rand; points at level_props |
 | `0x80019bbc` | 66 | 3 | res_queue | calls file_checksum; reads res_request |
 | `0x8007197c` | 64 | 1 | sub_8007197c |  |
-| `0x8006a54c` | 55 | 2 | sub_8006a54c |  |
+| `0x8006a54c` | 55 | 3 | sub_8006a54c |  |
 | `0x80019e48` | 51 | 1 | queue_vram_stream | calls file_checksum, read_entry_a, res_queue |
-| `0x8006f488` | 49 | 1 | sub_8006f488 | calls bios_printf |
-| `0x800711a0` | 47 | 1 | sub_800711a0 |  |
+| `0x8006f488` | 49 | 1 | SsSeqOpen | calls bios_printf |
+| `0x800711a0` | 47 | 7 | _SsReadDeltaValue |  |
 | `0x80015240` | 46 | 3 | sub_80015240 |  |
-| `0x8006d554` | 39 | 2 | sub_8006d554 |  |
+| `0x8006d554` | 39 | 4 | sub_8006d554 |  |
 | `0x8004b624` | 29 | 2 | actor_copy_kind | points at entity_table |
 | `0x80053084` | 29 | 1 | entity_table_init | points at entity_table, points at entity_scripts |
 | `0x80019df0` | 22 | 1 | sub_80019df0 | calls read_entry_a, res_queue |
-| `0x80019b1c` | 19 | 3 | file_checksum | calls res_upload_wait |
+| `0x80019b1c` | 19 | 3 | request_wait | calls res_upload_wait |
 | `0x800677a4` | 17 | 1 | sub_800677a4 |  |
 | `0x800677e8` | 14 | 7 | sub_800677e8 |  |
 | `0x80071a7c` | 14 | 1 | sub_80071a7c |  |
@@ -763,19 +798,19 @@ the inventory and the pause screens.
 | `0x80025b24` | 49 | 3 | sub_80025b24 | calls ui_label_plate, ui_draw_label |
 | `0x80025e80` | 46 | 3 | ui_gold | calls ui_label_plate, ui_draw_label, number_digits, ui_draw_number; reads player_gold |
 | `0x80027688` | 40 | 15 | ui_menu_label | points at ui_label_table |
-| `0x80027ac0` | 39 | 1 | sub_80027ac0 | calls read_entry_a, read_entry_c |
+| `0x80027ac0` | 39 | 1 | menu_model_load | calls read_entry_a, read_entry_c |
 | `0x80027728` | 38 | 9 | list_place |  |
 | `0x80026158` | 33 | 3 | sub_80026158 | calls ui_draw_label |
 | `0x800279d8` | 26 | 11 | pad_drain_press | calls PadRead, VSync |
 | `0x80027b5c` | 22 | 3 | sub_80027b5c | calls free_resource |
-| `0x80019b68` | 21 | 3 | sub_80019b68 |  |
-| `0x80027e60` | 18 | 3 | sub_80027e60 | calls VSync |
+| `0x80019b68` | 21 | 3 | file_checksum |  |
+| `0x80027e60` | 18 | 3 | menu_read_wait | calls VSync |
 | `0x80035c44` | 16 | 1 | sub_80035c44 |  |
 | `0x80074a34` | 12 | 1 | sub_80074a34 | uses the GTE |
 | `0x80074a94` | 12 | 1 | sub_80074a94 | uses the GTE |
 | `0x80074a64` | 12 | 1 | sub_80074a64 | uses the GTE |
 | `0x800194f0` | 10 | 9 | sub_800194f0 |  |
-| `0x80027a9c` | 9 | 9 | sub_80027a9c |  |
+| `0x80027a9c` | 9 | 9 | menu_model_pick |  |
 | `0x80074ac4` | 8 | 1 | sub_80074ac4 | uses the GTE |
 | `0x80079340` | 3 | 6 | sub_80079340 |  |
 | `0x80079500` | 3 | 3 | sub_80079500 |  |
@@ -787,7 +822,7 @@ the inventory and the pause screens.
 
 the entry point, before the loop.
 
-61 routines, 2865 instructions.
+60 routines, 2819 instructions.
 
 | address | instructions | callers | name | what it touches |
 | --- | --- | --- | --- | --- |
@@ -806,15 +841,14 @@ the entry point, before the loop.
 | `0x8003c868` | 64 | 1 | sub_8003c868 | reads draw_buffer_index, reads load_buffer_ptr |
 | `0x80063df8` | 62 | 1 | sub_80063df8 | calls CD_cw, CD_sync, CD_read_retry |
 | `0x8007e3c8` | 48 | 1 | sub_8007e3c8 |  |
+| `0x80067c10` | 47 | 2 | sub_80067c10 |  |
 | `0x80015354` | 47 | 1 | sub_80015354 |  |
 | `0x80042ba8` | 47 | 1 | sub_80042ba8 | points at model_table |
-| `0x80067c10` | 47 | 1 | sub_80067c10 |  |
 | `0x80068dd8` | 47 | 1 | sub_80068dd8 |  |
-| `0x80027f2c` | 46 | 1 | sub_80027f2c |  |
 | `0x80072a94` | 44 | 1 | sub_80072a94 | calls EnterCriticalSection, ExitCriticalSection |
 | `0x8002b64c` | 41 | 1 | sub_8002b64c | calls new_character, apply_control_scheme; writes hud_style, writes compass_style, writes spawn_anywhere |
 | `0x800673b4` | 41 | 2 | sub_800673b4 |  |
-| `0x80067b60` | 40 | 1 | sub_80067b60 |  |
+| `0x80067b60` | 40 | 2 | sub_80067b60 |  |
 | `0x80079380` | 40 | 2 | sub_80079380 |  |
 | `0x800144f8` | 39 | 0 | entry_point | calls CdInit, PadInit, ExitCriticalSection, game_main; points at gp_base |
 | `0x80073170` | 37 | 1 | sub_80073170 |  |
@@ -840,9 +874,9 @@ the entry point, before the loop.
 | `0x8005bbf4` | 12 | 1 | sub_8005bbf4 | points at effect_slots |
 | `0x80043828` | 12 | 1 | sub_80043828 |  |
 | `0x800674dc` | 9 | 1 | sub_800674dc |  |
+| `0x80067b20` | 8 | 2 | sub_80067b20 |  |
 | `0x80062264` | 8 | 3 | sub_80062264 | calls CD_read |
 | `0x80035c84` | 8 | 1 | sub_80035c84 |  |
-| `0x80067b20` | 8 | 1 | sub_80067b20 |  |
 | `0x80068db8` | 8 | 1 | sub_80068db8 |  |
 | `0x800679a8` | 8 | 1 | sub_800679a8 |  |
 | `0x800679e8` | 8 | 1 | sub_800679e8 |  |

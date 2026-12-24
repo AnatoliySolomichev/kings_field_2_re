@@ -1268,11 +1268,11 @@ func _tick_fire(s: int) -> void:
 	w8(s + 7, u8(s + 7) + 1)
 
 
-# sub_80056840, the fire ball's step back on a hit near the player: its place
+# effect_half_back (0x80056840), the fire ball's step back on a hit near the player: its place
 # (+0x18, +0x1c, +0x20) less half its velocity (+0x38, +0x3a, +0x3c, signed
 # halfwords, halved toward zero) -- on the effect effect_tick is running
 # (0x801ba6f0).
-# @orig game:0x80056840 sub_80056840  status:verified 300/300 -- tools/routines.py half_back_cases, the game's own over strewn places and velocities; and inside _tick_fire, fire_world_check; the self-test this to it
+# @orig game:0x80056840 effect_half_back  status:verified 300/300 -- tools/routines.py half_back_cases, the game's own over strewn places and velocities; and inside _tick_fire, fire_world_check; the self-test this to it
 func _half_back(s: int) -> void:
 	for i in 3:
 		var h := s16(s + 0x38 + 2 * i)

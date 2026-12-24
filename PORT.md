@@ -45,7 +45,7 @@ and `@port` says which kind of the port's own code a function is:
 
 1749 functions in 80 files: **842 reproduce
 code of the game** and 907 are the port's own
-(223 check, 49 data, 217 engine, 418 helper). 942 markers, 1854 addresses cited in
+(223 check, 49 data, 217 engine, 418 helper). 942 markers, 1855 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -186,7 +186,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80027bb4` sub_80027bb4 | 54 | disc | done | nothing to do: it puts the CD's callback for the lists' reads in (0x80027ea8), and the port's read of a thing's model is at once -- KFMenuModel.read_done stands for the callback |  |
 | `game:0x80027c8c` sub_80027c8c | 63 | disc | done | KFMenuModel.close, the model let go and nothing picked (its stretch from +0x8), as every list of the port's goes; the read it waits for and the callbacks it puts back are Godot's, at once |  |
 | `game:0x80027d88` read_entry_c | 54 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
-| `game:0x80027e60` sub_80027e60 | 18 | disc | done | the menu model's read is at once (KFMenuModel.read_done): gp+0x1c is never 1 to wait out with VSync(2) |  |
+| `game:0x80027e60` menu_read_wait | 18 | disc | done | the menu model's read is at once (KFMenuModel.read_done): gp+0x1c is never 1 to wait out with VSync(2) |  |
 | `game:0x80027f2c` card_events_open | 46 | card | done | the card is the port's own file (card.gd, KFCard), read and written at once: no BIOS events -- card_events_open's four (OpenEvent SwCARD 4, 0x100, 0x2000, 0x8000) are not made |  |
 | `game:0x80028034` sub_80028034 | 23 | card | done | card.gd's card is a file (PORT_CARD, else the emulator's): nothing to start, and the 0x6000 bytes are the file's own |  |
 | `game:0x80028090` sub_80028090 | 17 | card | done | card.gd's card is a file: nothing to stop or free |  |
@@ -223,11 +223,11 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80042ba8` sub_80042ba8 | 47 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
 | `game:0x80042c64` model_install | 18 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
 | `game:0x80043828` sub_80043828 | 12 | drawing | done | part of sub_80035394's set-up of the display |  |
-| `game:0x80043858` effect_timers_step | 15 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; the slots' ageing, which only the twelve-slot limit shows (sub_800439b0's missing) |  |
+| `game:0x80043858` pose_cache_age | 15 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; the slots' ageing, which only the twelve-slot limit shows (pose_cache_take's missing) |  |
 | `game:0x80043894` free_object_resource | 19 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; a slot freed, its owner's pointer and buffer let go |  |
-| `game:0x800438e0` sub_800438e0 | 24 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; every slot freed -- a screen put up, a bare frame, the heap full in model_animate |  |
-| `game:0x80043940` resource_sweep | 28 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; resource_sweep frees the slots no model asked for this frame (sub_800439b0's missing) |  |
-| `game:0x800439b0` sub_800439b0 | 22 | drawing | partial | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep | model_animate's cache of posed vertices is twelve slots of 0x14 at 0x801aab64: effect_timers_step (render_frame, before the draws) marks every slot in use 1, a model drawn marks its owner's slot 2 or takes a free one (+0 0), and resource_sweep frees what is still 1 after the frame -- so a model drawn this frame or the last holds a slot through the frame, and past twelve the next asks in vain: model_animate answers 0, and then draw_held_item draws no weapon that frame, while draw_model_plain and draw_model_lit (0x8003ee60, 0x8003fea0) draw the creature or the object unposed, the model's own vertices (the weapon in hand asks first, render_walk after). More than twelve animated models in view, or a quick turn bringing new ones in while the last frame's still hold theirs, leave some frozen in their rest pose for a frame or more. The port poses every one |
+| `game:0x800438e0` pose_cache_flush | 24 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; every slot freed -- a screen put up, a bare frame, the heap full in model_animate |  |
+| `game:0x80043940` resource_sweep | 28 | drawing | done | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep; resource_sweep frees the slots no model asked for this frame (pose_cache_take's missing) |  |
+| `game:0x800439b0` pose_cache_take | 22 | drawing | partial | anim.gd poses each model afresh every frame (KFAnim.vertices into its node's skin), so there are no slots to keep | model_animate's cache of posed vertices is twelve slots of 0x14 at 0x801aab64: pose_cache_age (render_frame, before the draws) marks every slot in use 1, a model drawn marks its owner's slot 2 or takes a free one (+0 0), and resource_sweep frees what is still 1 after the frame -- so a model drawn this frame or the last holds a slot through the frame, and past twelve the next asks in vain: model_animate answers 0, and then draw_held_item draws no weapon that frame, while draw_model_plain and draw_model_lit (0x8003ee60, 0x8003fea0) draw the creature or the object unposed, the model's own vertices (the weapon in hand asks first, render_walk after). More than twelve animated models in view, or a quick turn bringing new ones in while the last frame's still hold theirs, leave some frozen in their rest pose for a frame or more. The port poses every one |
 | `game:0x80043b38` sub_80043b38 | 32 | drawing | done | Godot's textures: the pages tools/rtim.py takes off the disc |  |
 | `game:0x80061364` sub_80061364 | 92 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's |  |
 | `game:0x800614d4` sub_800614d4 | 31 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): str_play's stream set up -- the ring (0x80065e6c) and the decoder's callback (0x80073434), in a critical section |  |
@@ -785,7 +785,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`tick`](godot/effects.gd#L1086) | `game:0x800568bc` effect_tick | verified |
 | [`_tick_08`](godot/effects.gd#L1234) | `game:0x8005b8c8` effect_tick+0x500c | transcribed |
 | [`_tick_fire`](godot/effects.gd#L1247) | `game:0x80056910` effect_tick+0x54 | verified |
-| [`_half_back`](godot/effects.gd#L1276) | `game:0x80056840` sub_80056840 | verified |
+| [`_half_back`](godot/effects.gd#L1276) | `game:0x80056840` effect_half_back | verified |
 | [`_tick_stone`](godot/effects.gd#L1288) | `game:0x800569e4` effect_tick+0x128 | verified |
 | [`_tick_wind`](godot/effects.gd#L1320) | `game:0x800574b4` effect_tick+0xbf8 | verified |
 | [`_tick_capricorn`](godot/effects.gd#L1338) | `game:0x80057f78` effect_tick+0x16bc | verified |
@@ -2073,7 +2073,7 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`semi_of`](godot/scroll.gd#L291) | — port's own, *engine*: model_prims_semi's rate as one of Godot's blend modes, for the creatures light.gd's semi_rate draws so | |
 | [`_unhandled_input`](godot/scroll.gd#L316) | — port's own, *check*: F2: the darkening off and on, the port's own switch | |
 | [`set_lights`](godot/scroll.gd#L330) | `game:0x8003456c` sub_8003456c | transcribed |
-|  | `game:0x800344dc` sub_800344dc | transcribed |
+|  | `game:0x800344dc` light_records_blend | transcribed |
 | [`set_bright`](godot/scroll.gd#L344) | `game:0x800422bc` render_frame+0x4 | transcribed |
 | [`set_worn`](godot/scroll.gd#L357) | `game:0x8003456c` sub_8003456c | transcribed |
 | [`set_pulse`](godot/scroll.gd#L375) | `game:0x8003456c` sub_8003456c | transcribed |
@@ -2928,7 +2928,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800341e8` light_table_reset | [`godot/lighttable.gd:133`](godot/lighttable.gd#L133) | `func reset` | verified |
 | `game:0x80034300` light_table_step | [`godot/lighttable.gd:150`](godot/lighttable.gd#L150) | `func step` | verified |
 | `game:0x80034394` sub_80034394 | [`godot/player.gd:3434`](godot/player.gd#L3434) | `func light_blend` | verified |
-| `game:0x800344dc` sub_800344dc | [`godot/scroll.gd:329`](godot/scroll.gd#L329) | `func set_lights` | transcribed |
+| `game:0x800344dc` light_records_blend | [`godot/scroll.gd:329`](godot/scroll.gd#L329) | `func set_lights` | transcribed |
 | `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:328`](godot/scroll.gd#L328) | `func set_lights` | transcribed |
 | `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:356`](godot/scroll.gd#L356) | `func set_worn` | transcribed |
 | `game:0x8003456c` sub_8003456c | [`godot/scroll.gd:374`](godot/scroll.gd#L374) | `func set_pulse` | transcribed |
@@ -3208,7 +3208,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80056580` sub_80056580 | [`godot/effects.gd:3574`](godot/effects.gd#L3574) | `func _splash` | verified |
 | `game:0x800566d4` effect_move | [`godot/effects.gd:4012`](godot/effects.gd#L4012) | `func move` | verified |
 | `game:0x80056800` sub_80056800 | [`godot/effects.gd:3944`](godot/effects.gd#L3944) | `func undo` | verified |
-| `game:0x80056840` sub_80056840 | [`godot/effects.gd:1275`](godot/effects.gd#L1275) | `func _half_back` | verified |
+| `game:0x80056840` effect_half_back | [`godot/effects.gd:1275`](godot/effects.gd#L1275) | `func _half_back` | verified |
 | `game:0x800568bc` effect_tick | [`godot/effects.gd:1085`](godot/effects.gd#L1085) | `func tick` | verified |
 | `game:0x80056910` effect_tick+0x54 | [`godot/effects.gd:1246`](godot/effects.gd#L1246) | `func _tick_fire` | verified |
 | `game:0x8005699c` effect_tick+0xe0 | [`godot/effects.gd:1693`](godot/effects.gd#L1693) | `func _tick_spark` | verified |

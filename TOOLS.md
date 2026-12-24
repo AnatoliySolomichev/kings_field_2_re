@@ -2099,7 +2099,7 @@ rectangle turned by `+0x24` fails 19. And `object_in_view`
 (`in_view_cases`), a place, two extents and the eye's cell strewn, the
 bounds and a cell either side among them: 600 of 600 against `view.gd
 object_in_view`; a strict bound fails 142. And two the port had inside
-others: `sub_80056840` (`half_back_cases`), the fire ball's step back by
+others: `effect_half_back` (`half_back_cases`), the fire ball's step back by
 half its velocity, over strewn places and velocities, 300 of 300 against
 `effects.gd _half_back` (rounded down rather than toward zero, the
 effects' runs fail 62 first); and `sprite_digit` for every byte, 256 of
