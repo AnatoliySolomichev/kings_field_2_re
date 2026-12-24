@@ -360,7 +360,8 @@ def godot(out_dir, path=VAB):
     them, signed 16-bit one after another (`pairNNN.pcm`), and `pairs.json`
     -- for each pair, each sample by number from 1 its place and length in
     the .pcm, its loop's start (or -1) and its size in the SPU's memory, the
-    header's halfword << 3, which open_head lays the addresses out by."""
+    header's halfword << 3, which open_head lays the addresses out by -- and
+    the 23 sequences, seqNN.seq, with seqs.json."""
     import json
     d = os.path.join(out_dir, "sound")
     os.makedirs(d, exist_ok=True)
@@ -382,6 +383,24 @@ def godot(out_dir, path=VAB):
         index[k] = {"samples": rows}
     with open(os.path.join(d, "pairs.json"), "w") as fh:
         json.dump(index, fh, separators=(",", ":"))
+    # The music: each sequence as the disc has it, seqNN.seq for level_load's
+    # byte 4 = NN (entry 0x222 + NN), and what sequence() walks of each, for
+    # godot/music.gd's reader to be held to (the self-test, _music).
+    a = _arc(path)
+    walks = {}
+    for i in range(a.count):
+        seq = a.raw(i)
+        if seq[:4] != b"pQES":
+            continue
+        n = i - SEQ_FIRST
+        w = sequence(seq)
+        with open(os.path.join(d, f"seq{n:02d}.seq"), "wb") as fh:
+            fh.write(seq[:w["end"]] if w["end"] else seq)
+        walks[n] = {"resolution": w["resolution"], "tempo": w["tempo"], "rhythm": list(w["rhythm"]),
+                    "notes": w["notes"], "channels": sorted(w["channels"]), "ticks": w["ticks"],
+                    "end": w["end"]}
+    with open(os.path.join(d, "seqs.json"), "w") as fh:
+        json.dump(walks, fh, separators=(",", ":"))
     return len(index)
 
 

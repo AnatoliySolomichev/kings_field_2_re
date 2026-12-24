@@ -1424,6 +1424,15 @@ each one is also in its function's marker, as `partial` and what differs:
   level the player came from left (`retextures`, FORMATS.md). Checked
   headless: from 4 the bricks, slot 144 the moss, 143 the bricks again,
   slot 0 nothing; from 5 the other way.
+* **The music -- begun, 2026-12-24.** The 23 sequences (`VAB.T` 546..568,
+  level block byte 4) are in the project and read (`godot/music.gd`, 23 of
+  23 alike with `tools/vab.py`), and the voices they would key are in
+  (`libsnd.gd` SsUtKeyOn, 1260 of 1260). Next: libsnd's sequence player --
+  SsSeqOpen's attributes, `snd_tick`'s sequence arms (`0x80072b44` and on:
+  the tempo, the delta times at the tick rate, note on and off through the
+  sequence's own voice allocation, program, volume, pan, pitch bend, the
+  loop markers) -- transcribed and held to the library's own through
+  `tools/libsnd.py`, then `sub_80015240`'s start and stop for byte 4.
 * **What the level before leaves in VRAM -- settled, 2026-12-24.** A
   level's `RTIM.T` does not fill VRAM. Over the texels each level's faces
   sample (`level3d.py sampled`, the triangles' UV boxes), levels 4, 11, 12

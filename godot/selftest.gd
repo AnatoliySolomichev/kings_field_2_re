@@ -1057,6 +1057,9 @@ func _init() -> void:
 	if not _routines():
 		quit(1)
 		return
+	if not _music():
+		quit(1)
+		return
 	if not _looks():
 		quit(1)
 		return
@@ -3418,6 +3421,36 @@ func _looks() -> bool:
 	print("looks: %d of %d runs of level 4's own look routine (6's and 26's the same code) answered alike, the source record's 48 bytes" % [
 		ok, cases.size()])
 	return ok == cases.size()
+
+
+# The music's 23 sequences (sound/seqNN.seq) through KFMusic.read, against
+# what tools/vab.py walks of each (seqs.json): the ticks a quarter, the
+# tempo, the rhythm, the notes, the channels, the ticks to the end and where
+# the track ends.
+func _music() -> bool:
+	var path := "res://sound/seqs.json"
+	if not FileAccess.file_exists(path):
+		print("music: no sequences to check against")
+		return true
+	var walks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var ok := 0
+	var first := ""
+	for k in walks:
+		var w: Dictionary = walks[k]
+		var r := KFMusic.read(FileAccess.get_file_as_bytes("res://sound/seq%02d.seq" % int(k)))
+		var mine := [int(r["resolution"]), int(r["tempo"]), str(r["rhythm"]), int(r["notes"]),
+			str(r["channels"]), int(r["ticks"]), int(r["end"])]
+		var theirs := [int(w["resolution"]), int(w["tempo"]),
+			str((w["rhythm"] as Array).map(func(v): return int(v))), int(w["notes"]),
+			str((w["channels"] as Array).map(func(v): return int(v))), int(w["ticks"]),
+			-1 if w["end"] == null else int(w["end"])]
+		if str(mine) == str(theirs):
+			ok += 1
+		elif first == "":
+			first = "sequence %s: godot %s, tools/vab.py %s" % [k, str(mine), str(theirs)]
+	print("music: %d of %d sequences read alike (the header, the notes, the channels, the ticks, the end)%s" % [
+		ok, walks.size(), "" if first == "" else "; first difference: " + first])
+	return ok == walks.size()
 
 
 # The game's own small routines, called by tools/mipsrun.py over a snapshot

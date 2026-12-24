@@ -8127,8 +8127,12 @@ sequences, and every one is on the disc. The weapons' sound bytes
 bows sharing 0 and the two moonlight swords 6. In `a1` the rows `0x60..0x67`
 at `0x801b0fec` give them t = 2..9 -- pairs 49..56, entries 98..113, one
 sample each -- and the rows of spells 0..10 t = 3..13, pairs 97..107, entries
-194..215. The port loads the banks as the game does (`godot/audio.gd`), not the
-sequences.
+194..215. The port loads the banks as the game does (`godot/audio.gd`). The
+sequences it has as the disc does (`tools/vab.py --godot`, `sound/seqNN.seq`
+for byte 4 = NN) and reads (`godot/music.gd`, 23 of 23 walked as
+`tools/vab.py` walks them -- 660 notes in sequence 0, every note ended by a
+note-on of velocity 0); it does not play them yet: that is libsnd's
+sequence arms, `snd_tick`'s from `0x80072b44`.
 
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its

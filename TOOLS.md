@@ -3093,7 +3093,10 @@ port plays it").
 
 `tools/vab.py --godot [DIR]` writes, into `DIR/sound/`, each pair's header,
 its samples decoded as a voice plays them (to the first end; the loop from
-the last loop-start block) and `pairs.json`, for `godot/audio.gd`.
+the last loop-start block) and `pairs.json`, for `godot/audio.gd`; and the
+music, each of the 23 sequences as the disc has it (`seqNN.seq`, level
+block byte 4 = NN) with `seqs.json`, what `sequence()` walks of each, which
+the self-test holds `godot/music.gd`'s reader to (`music:`, 23 of 23).
 
 ---
 
