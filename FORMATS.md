@@ -639,6 +639,22 @@ down at a fixed rate, and only a gap wider than `0x400` becomes a fall. Within
 standing exactly on the ground. The `y+1` probe before descending is what keeps
 you on a bridge instead of dropping to the room below.
 
+**Both of those probes are the player's whole `0x31`** -- the tiles, the
+creatures (`0x10`) and the objects (`0x20`), not the tiles alone. So a fall
+(`0x40`) stops on a creature or an object as on the floor, and the landing
+tests the mask (`0x8002efc8`): with the floor's bit 4 it lands on the
+surface as above; without it the fall met a creature or an object, and
+`collide_target` (`0x80033d84`) gives its top -- the player goes to one above
+it (`0x8002f034`, the target's y less its height less 1) if the player fits
+there, else stays where the fall stopped; crouch 1, state `0x50` either way.
+And the grounded `y+1` probe, finding the creature or object under the feet,
+keeps the player standing on it though the surface is far below. The launch
+up a step of more than `0x400` is `-0x96` from a step under `0xc9`
+(`player_speed_mag`, `0x8002f1a4`), else `-0x12c`. In the port since
+2026-12-24 (`player.gd _move`, `_query31`, `collide_target`), transcribed:
+no recording lands on a creature or an object, and `tools/movement.py`
+models the tiles alone.
+
 **Checked against the game.** `emu/bp15.lua` is a write watchpoint on the
 player's own coordinates rather than a breakpoint on a routine, so it cannot be
 wrong about where to look: whatever moves the player names itself. Every

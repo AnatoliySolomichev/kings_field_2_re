@@ -91,6 +91,7 @@ const V_LAND_SLACK := 0x64           # 0x8002ee2c
 const V_SQUASH := 0x200              # 0x8002efec
 const FALL_HURTS := 0x1E0            # 0x8002ef74
 const V_LAUNCH := -0x96              # 0x8002f1ac
+const V_LAUNCH_FAST := -0x12C        # 0x8002f1b4: from a step of 0xc9 or more (player_speed_mag)
 
 # The head bob, 0x8002f298. The phase accumulates the walking speed every frame
 # and the height follows a *rectified* sine -- two lifts a stride, one a footfall.
@@ -3151,6 +3152,27 @@ func _clear_motion() -> void:
 	eye_room = 0x2710
 
 
+# collide_target (0x80033d84): what collide_query last ran into, for the
+# player's push-out and landing -- the creature when it ran into one (its
+# place, radius and height: actors.gd solid's [x, y, z, radius, height]),
+# else the object (the export's place and top, and the radius as the routine
+# picks it by the object's byte +3: the row's +4 scaled by +0x38 on bit 0x10,
+# else the row's +0x10 on bit 4, else the row's +4 -- movement.solids' push,
+# which object_moved keeps up). The player's own case, mask 0x80 (0x320 and
+# 0x6a4), which the creatures' moves ask, is ai.gd's. [x, y, z, radius,
+# height]; [] when it ran into neither, where the game leaves what the last
+# call wrote.
+# @orig game:0x80033d84 collide_target  status:transcribed -- the creature first, else the object, over the port's lists; the player's case ai.gd's
+func collide_target(who: int, oi: int) -> Array:
+	if who != -1:
+		var c: Array = creatures[who]
+		return [int(c[0]), int(c[1]), int(c[2]), int(c[3]), int(c[4])]
+	if oi != -1:
+		var o: Array = coll.objects[oi]
+		return [int(o[5]), int(o[6]), int(o[7]), int(o[10]), int(o[8])]
+	return []
+
+
 # collide_query with the player's 0x31: tiles, objects and the creatures.
 # @orig game:0x80033f38 collide_query  status:partial -- the player's 0x31: the tiles, the objects and the creatures
 func _query31(x: int, y: int, z: int) -> Dictionary:
@@ -3696,20 +3718,10 @@ func _horizontal(angle: int, dist: int) -> void:
 			pushes += 1
 			if pushes == 2:
 				break
-			# collide_target (0x80033d84): the creature when there is one
-			var ox := 0
-			var oz := 0
-			var r := AROUND
-			if who != -1:
-				var c: Array = creatures[who]
-				ox = int(c[0])
-				oz = int(c[2])
-				r += int(c[3])
-			else:
-				var o: Array = coll.objects[oi]
-				ox = int(o[5])
-				oz = int(o[7])
-				r += int(o[10])
+			var tg := collide_target(who, oi)       # 0x8002ea28: the creature when there is one
+			var ox := int(tg[0])
+			var oz := int(tg[2])
+			var r := AROUND + int(tg[3])
 			var bearing := coll.ratan2(s2 - (oz - z), s4 - (ox - x))
 			s4 = _trunc12(coll.game_cos(bearing) * r) + ox - x
 			s2 = _trunc12(coll.game_sin(bearing) * r) + oz - z
@@ -4057,7 +4069,7 @@ func _vertical_pre(surf: int) -> void:
 # The height's step goes to 0x801b2602 (`step.y`): 0 (0x8002eda0), or the
 # velocity before this frame's pull in the rise, the short drop and a clear
 # frame of the fall.
-# @orig game:0x8002ed60 player_vertical  status:verified -- 48 of 48 of the game's own height stores, tools/movement.py bp15; step.y read, not in a recording; the landing's sound (landing_sound) transcribed; player_vertical_pre first in the moving states (_vertical_pre)
+# @orig game:0x8002ed60 player_vertical  status:verified -- 48 of 48 of the game's own height stores, tools/movement.py bp15; step.y read, not in a recording; the landing's sound (landing_sound) transcribed; player_vertical_pre first in the moving states (_vertical_pre); the fall's query and the grounded one below the feet the player's 0x31 -- a landing onto a creature or an object (collide_target), and standing on it -- and the launch's -0x12c from a step of 0xc9 transcribed (tools/movement.py has the launch; it models the tiles alone), no recording lands on one
 func _move(dx: int, dz: int) -> void:
 	gx += dx
 	gz += dz
@@ -4094,7 +4106,7 @@ func _move(dx: int, dz: int) -> void:
 	if vstate == 0x40:                                # 0x8002eec8, a real fall
 		_vertical_pre(coll.surface(gx, gy, gz))       # collide_surface's, at 0x8002ed98
 		var fy := gy + vvel
-		var q40 := coll.query(gx, fy, gz)             # the mask, not the surface
+		var q40 := _query31(gx, fy, gz)               # the player's 0x31: tiles, creatures, objects
 		last_surface = int(q40["floor"])
 		if int(q40["mask"]) == 0:
 			gy = fy
@@ -4108,7 +4120,16 @@ func _move(dx: int, dz: int) -> void:
 		KFAudio.get_audio().landing(vvel)             # 0x8002ef60, landing_sound
 		if vvel >= FALL_HURTS:                        # 0x8002efc0
 			_apply_damage(fall_damage(vvel), false, Vector3i.ZERO, 0)
-		gy = last_surface if vvel < V_SQUASH else last_surface - (vvel >> 1)
+		if int(q40["mask"]) & KFCollision.FLOOR_BIT:  # 0x8002efc8: onto the floor
+			gy = last_surface if vvel < V_SQUASH else last_surface - (vvel >> 1)
+		else:
+			# 0x8002f008: onto a creature or an object -- its top, one above,
+			# if the player fits there; else where the fall stopped
+			var tg := collide_target(_creature_at(gx, fy, gz), int(q40.get("object", -1)))
+			if not tg.is_empty():
+				var ty := int(tg[1]) - int(tg[4]) - 1
+				if int(_query31(gx, ty, gz)["mask"]) == 0:
+					gy = ty
 		crouch = 1                                    # 0x8002f058
 		vstate = 0x50                                 # and into 0x50 now
 
@@ -4137,7 +4158,7 @@ func _move(dx: int, dz: int) -> void:
 	if d < 0:                                         # the ground is above
 		if d < -0x400:
 			vstate = 0x20
-			vvel = V_LAUNCH
+			vvel = V_LAUNCH if speed_mag < 0xC9 else V_LAUNCH_FAST   # 0x8002f1a4
 		elif d < -0x200:
 			gy -= 0x200
 		elif d < -0x100:
@@ -4147,8 +4168,8 @@ func _move(dx: int, dz: int) -> void:
 		else:
 			gy = surf                                 # placed, not eased
 	elif d > 0:                                       # the ground is below
-		if int(coll.query(gx, gy + 1, gz)["mask"]) != 0:
-			return                                    # 0x8002f1e0: nothing under us
+		if int(_query31(gx, gy + 1, gz)["mask"]) != 0:
+			return                                    # 0x8002f1e0: something under us -- a creature or an object too
 		if d < 0x81:
 			gy = surf
 		elif d < 0x101:
