@@ -390,7 +390,34 @@ def cases(n=300, snap=SNAP):
     out["actor_spot"] = spot_cases(cpu, rg)
     out["step_distances"] = step_cases(cpu, rg)
     out["object_collide"] = object_cases(rg)
+    out["object_in_view"] = in_view_cases(cpu, rg)
     return out
+
+
+OBJECT_IN_VIEW, EYE_X, EYE_Z = 0x800407CC, 0x801AEC64, 0x801AEC68
+
+
+def in_view_cases(cpu, rg, n=600):
+    """object_in_view (0x800407cc), the game's own: a place (x at +0, z at
+    +8 of what it is handed), the two extents (+0x38, +0x39 as render_walk
+    hands them, bytes) and the eye's cell (0x801aec64, 0x801aec68) strewn,
+    the bounds and a cell either side of them among them. Each row: x, z,
+    the extents, the eye's cell, the answer (0 or 1)."""
+    rows = []
+    for _ in range(n):
+        cx, cz = rg.randrange(-4, 84), rg.randrange(-4, 84)
+        w, h = rg.choice((0, 1, 3, 80, rg.randrange(256))), rg.choice((0, 1, 3, 80, rg.randrange(256)))
+        ex = cx + rg.choice((0, w, -w, w + 1, -w - 1, rg.randrange(-100, 100)))
+        ez = cz + rg.choice((0, h, -h, h + 1, -h - 1, rg.randrange(-100, 100)))
+        x = (cx << 11) + rg.randrange(2048)
+        z = (cz << 11) + rg.randrange(2048)
+        cpu.wr(SCRATCH, 4, x & 0xFFFFFFFF)
+        cpu.wr(SCRATCH + 8, 4, z & 0xFFFFFFFF)
+        cpu.wr(EYE_X, 4, ex & 0xFFFFFFFF)
+        cpu.wr(EYE_Z, 4, ez & 0xFFFFFFFF)
+        got = call(cpu, OBJECT_IN_VIEW, SCRATCH, w, h)
+        rows.append([x, z, w, h, ex, ez, 1 if got else 0])
+    return rows
 
 
 OBJECT_COLLIDE, CURRENT_OBJECT, OBJECT_STRIDE = 0x80045AC8, 0x80198394, 0x44

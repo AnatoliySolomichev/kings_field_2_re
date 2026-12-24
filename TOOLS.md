@@ -2095,7 +2095,10 @@ leaves it, a few records hidden, emptied, rescaled or moved, a point near
 a shaped object or anywhere, the asker's size and `current_object`
 strewn; the 28 tables and type rows go into `routinecheck.json` once
 (`object_levels`): 1400 of 1400 against `collision.gd object_collide`; the
-rectangle turned by `+0x24` fails 19.
+rectangle turned by `+0x24` fails 19. And `object_in_view`
+(`in_view_cases`), a place, two extents and the eye's cell strewn, the
+bounds and a cell either side among them: 600 of 600 against `view.gd
+object_in_view`; a strict bound fails 142.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
@@ -2167,7 +2170,11 @@ leave for the banks and the effects drawn, 280 of 280 -- and to its object
 loop (`object_check`), half the level's objects strewn about the eye: the
 objects drawn, the marks for the models and the banks, the zones' sounds and
 all of RAM but the stack, 224 of 224; `viewcheck.json` carries sixteen such
-tests a table, an object's among them, for the self-test.
+tests a table, an object's among them, for the self-test. And class 0xf2's
+own path (`backdrop_check`): the object loop over level 4 with
+`object_in_view` the game's own, `draw_model_lit` stood in: all thirteen
+records drawn at `tools/level3d.py backdrop_place`'s point and angles, 12
+of 12 runs (z left unhalved fails all 12).
 
 ```
 python3 tools/view.py --check [-v]  the model against the game's own, every level

@@ -30,6 +30,8 @@ var table := PackedByteArray()   # view_table, 0x801aec84
 var ox := 0                      # the window's corner in cells, 0x801aec74
 var oz := 0                      # and 0x801aec78
 var words := [0, 0, 0, 0]        # 0x801aec6c..0x801aec78
+var eye_cx := 0                  # the eye's cell, view_pose_set's 0x801aec64
+var eye_cz := 0                  # and 0x801aec68
 
 
 # @port helper -- a halfword, sign-extended
@@ -63,6 +65,8 @@ func _upper(col: int, row: int) -> int:
 # the eye's cell and the cone; two crosses of five laid over.
 # @orig game:0x80034bf4 view_table_build  status:verified 1120/1120 -- tools/view.py, against the game's own over every level; the self-test this to it; the grid outside its cells read as 0
 func build(pitch: int, yaw: int, ex: int, ez: int, zone: int, player_state: int) -> void:
+	eye_cx = ex
+	eye_cz = ez
 	var p := pitch & 0xFFF
 	var y := s16(yaw) + 0x400
 	if not p < 0x801:
@@ -277,6 +281,20 @@ func effect_seen(x: int, z: int, mode: int, mask: int) -> bool:
 		2:
 			return true
 	return (bits_at(x, z) & mask) != 0
+
+
+# object_in_view (0x800407cc), class 0xf2's own test in render_walk: the
+# eye's cell (view_pose_set's 0x801aec64, 0x801aec68) no more than +0x38
+# cells across and +0x39 along from the record's place (+0x14, +0x1c) --
+# each bound inclusive. Level 4's thirteen carry 80 and 80, so they are
+# always drawn on its map.
+# @orig game:0x800407cc object_in_view  status:verified 600/600 -- tools/routines.py in_view_cases, the game's own over strewn places, extents and eye cells; the self-test this to it
+static func object_in_view(x: int, z: int, w: int, h: int, eye_x: int, eye_z: int) -> bool:
+	var cz := z >> 11
+	if eye_z < cz - h or cz + h < eye_z:
+		return false
+	var cx := x >> 11
+	return not (eye_x < cx - w or cx + w < eye_x)
 
 
 # An object of no class of its own is drawn while the view's byte at its

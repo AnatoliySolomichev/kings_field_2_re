@@ -3656,6 +3656,8 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "sound_end playing %d seq %d: godot %s %s %s, the game %s" % [c[0], c[1], str(spy.spy_log), str(ok_close), str(ok_slots), str(music_said)]
 					au0.free()
+				"object_in_view":
+					got = 1 if KFView.object_in_view(c[0], c[1], c[2], c[3], c[4], c[5]) else 0
 				"object_collide":
 					# the level's table and rows into KFObjTable, the case's changes
 					# over them, then collision.gd object_collide at the asker's size

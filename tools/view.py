@@ -693,6 +693,73 @@ def object_check(out=sys.stdout, per_level=8, seed=0x0B1):
     return ok == n
 
 
+def backdrop_check(out=sys.stdout, runs=12, seed=0xF2):
+    """Class 0xf2's own path in render_walk (0x80040e9c) against the game's
+    own over level 4 -- the one level that places it, thirteen records -- as
+    its loader leaves the table, the eye strewn over the map and the view
+    table its own view_table_build leaves: object_in_view the game's own,
+    draw_model_lit stood in and what it is handed kept -- the record, the
+    point (tools/level3d.py backdrop_place's) and the three angles (+0x24,
+    +0x26 + 0x800, +0x28)."""
+    import effects
+    import level3d
+    import mipsrun
+    rng = random.Random(seed)
+    base = bytes(mipsrun.level_cpu(4).ram)
+    ok = n = 0
+    first = None
+    for ram in cases(4, runs, rng):
+        cpu = effects._game(bytes(ram))
+        effects._call(cpu, BUILD, [])
+        cpu.scratch[0x124:0x290] = bytes(0x290 - 0x124)
+        got = []
+
+        def mp(c):
+            c.wr(c.r[5], 4, 0x80100000)
+            return 0
+
+        def lit(c):
+            k = (c.r[20] - OBJECT_TABLE) // OBJECT_STRIDE
+            got.append([k] + [ambient_s32(c.rd(c.r[6] + 4 * i, 4)) for i in range(3)]
+                       + [c.rd(c.r[7] + 2 * i, 2) for i in range(3)])
+            return 0
+        cpu.hooks[MODEL_PTR] = mp
+        cpu.hooks[DRAW_PLAIN] = lambda c: 0
+        cpu.hooks[DRAW_LIT] = lit
+        cpu.hooks[DRAW_AT_EYE] = lambda c: 0
+        cpu.hooks[SOUND_PLAY_2D] = lambda c: 0
+        _run_to(cpu, OBJECT_LOOP, OBJECT_END, ((21, SCRATCH), (23, 0x18B)))
+        want = []
+        for k in range(OBJECTS):
+            at = (OBJECT_TABLE & 0x1FFFFF) + OBJECT_STRIDE * k
+            if base[at + 4] != 0xF2 or struct.unpack_from("<H", base, at + 6)[0] == 0xFF:
+                continue
+            o = {"x": struct.unpack_from("<i", base, at + 0x14)[0],
+                 "y": struct.unpack_from("<i", base, at + 0x18)[0],
+                 "z": struct.unpack_from("<i", base, at + 0x1C)[0],
+                 "tail": base[at + 0x38:at + 0x44]}
+            ang = struct.unpack_from("<3H", base, at + 0x24)
+            want.append([k] + list(level3d.backdrop_place(o))
+                        + [ang[0], (ang[1] + 0x800) & 0xFFFF, ang[2]])
+        mine = [g for g in got if g[0] in {w[0] for w in want}]
+        n += 1
+        same = mine == want and len(want) > 0
+        ok += same
+        if not same and first is None:
+            first = f"game {mine[:2]}, level3d.backdrop_place {want[:2]}"
+    print(f"  render_walk's object loop, class 0xf2's own path, the game's own over level 4: "
+          f"{ok} of {n} runs -- every record drawn by draw_model_lit at backdrop_place's point "
+          f"and its angles (13 a run)", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return ok == n
+
+
+def ambient_s32(v):
+    v &= 0xFFFFFFFF
+    return v - (1 << 32) if v & 0x80000000 else v
+
+
 def port_grid(lv):
     """The grid's byte +5 as the port reads it (godot/view.gd _upper): by the
     flat cell index 80 * row + col, which is the game's address arithmetic
@@ -758,6 +825,7 @@ def main():
     if a and a[0] == "--walk":
         ok = walk_check()
         ok = object_check() and ok
+        ok = backdrop_check() and ok
         sys.exit(0 if ok else 1)
     if a and a[0] == "--export":
         print(export(a[1] if len(a) > 1 else os.path.join(os.path.dirname(

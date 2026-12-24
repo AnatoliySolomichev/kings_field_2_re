@@ -5,8 +5,9 @@ extends Node
 # level models' banks the drawn ones and the zones mark.
 #
 # Every object render_walk would draw by the view -- not of class 0xe9 or
-# 0xe5, nor a zone (0x1f, ambient.gd), the sky (0xf0, sky.gd) or a model at
-# the eye (0xf2) -- is a node of its own under Objects (tools/level3d.py):
+# 0xe5, nor a zone (0x1f, ambient.gd) or the sky (0xf0, sky.gd); level 4's
+# backdrop (0xf2) by its own test, object_in_view -- is a node of its own
+# under Objects (tools/level3d.py):
 # sNNN standing, dNNN a door, bNNN a tree, fNNN one the level's code frees,
 # kNNN a chest or a thing to take or read, lNNN a lift door, a gate or a
 # lever -- and a node loot.gd makes for a slot as the game runs, a copy of a
@@ -52,7 +53,8 @@ var made := {}                  # slot -> true for a node made as the game runs
 var rates := {}                 # slot -> the GPU's rate its meshes are drawn at, -1 opaque
 var bases := {}                 # slot -> [[mesh, surface, its own material]], kept once it goes semi
 
-const SKIPPED := [0xE9, 0xE5, 0x1F, 0xF0, 0xF2]   # no view test of render_walk's own
+const SKIPPED := [0xE9, 0xE5, 0x1F, 0xF0]   # not drawn here: never, a zone (ambient.gd), the sky (sky.gd)
+const BACKDROP := 0xF2               # drawn by its own test (object_in_view) and draw_model_lit
 
 
 # @port data -- walkNN.json's type rows (tools/level3d.py), the object table, and each object's node under Objects
@@ -153,14 +155,20 @@ func _prune() -> void:
 		bases.erase(k)
 
 
-# Whether render_walk would draw record k by the view, as the table holds it.
-# @port helper -- object_seen over the record's +0, +3, place and its type's +0xc
+# Whether render_walk would draw record k by the view, as the table holds it:
+# a record of class 0xf2 by object_in_view over its place and its +0x38,
+# +0x39 (0x80040e9c), any other by the view's byte (object_seen).
+# @port helper -- object_seen over the record's +0, +3, place and its type's +0xc, or object_in_view for class 0xf2
 func seen(k: int, v) -> bool:
 	var typ := KFObjTable.u16(k, 6)
-	if typ == 0xFF or typ >= types.size() or KFObjTable.u8(k, 4) in SKIPPED:
+	var op := KFObjTable.u8(k, 4)
+	if typ == 0xFF or typ >= types.size() or op in SKIPPED:
 		return false
 	if v == null:
 		return true
+	if op == BACKDROP:
+		return KFView.object_in_view(KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x1C),
+			KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39), v.eye_cx, v.eye_cz)
 	return v.object_seen(KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x1C), KFObjTable.u8(k, 0),
 		KFObjTable.u8(k, 3), int(types[typ][0]))
 
@@ -200,7 +208,12 @@ func light() -> void:
 		if lit.get(k) == key:
 			continue
 		lit[k] = key
-		var l: Array = KFLight.object_light(coll.look, coll, cls, int(key[2]), int(key[3]),
+		# class 0xf2 goes to draw_model_lit whatever its +3 (0x80041440): the
+		# first class record 0's, turned by its angles
+		var f3 := int(key[2])
+		if KFObjTable.u8(int(k), 4) == BACKDROP:
+			f3 = (f3 & ~0x40) | 8
+		var l: Array = KFLight.object_light(coll.look, coll, cls, f3, int(key[3]),
 			int(key[4]), [key[5], key[6], key[7]])
 		KFLight.apply(meshes[k], l[1])
 

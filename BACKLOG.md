@@ -381,8 +381,9 @@ Level 0 uses `0x25` in 41 cells and `0x31` in 4, so those two are reachable.
 the back of the ordering table, while zones of class `0xe3` leave `sky_on` set
 (FORMATS.md, "The sky"). `godot/sky.gd` draws it and follows the zones. Still
 open: class `0xf2`, and what `0x801aeae9`, the zones' other byte (13, 12 or
-9), does in `view_matrix_build`. **Class `0xf2`, read (2026-12-24), not in the
-port**: level 4 alone places it, thirteen records (slots 8 to 14 and 17 to
+9), does in `view_matrix_build`. **Class `0xf2`, read (2026-12-24), in the
+port the same day** (FORMATS.md, "The backdrop, class 0xf2"; a look:
+PLAYTEST.md 126): level 4 alone places it, thirteen records (slots 8 to 14 and 17 to
 22, types 267 to 279) at cells (30..32, 77..79), each `+0x38` and `+0x39` 80
 -- so `object_in_view`, the camera's cell within that many cells of the
 record's (`0x800407cc`), always answers yes, as it does for every level's
@@ -391,8 +392,9 @@ with `draw_model_lit`, lit, not at the eye: the model of its type at x
 `((+0x3a << 11) + x) / 2`, z `((+0x3c << 11) + z) / 2`, y `(y - (+0x3e << 11))
 / 2`, turned by `+0x24`, `+0x26` + 0x800 and `+0x28`. Level 4's have `+0x3c`
 200 and `+0x3e` 25 or 49: the pieces stand about cells (15, 138) -- some
-sixty cells past the map's edge -- in two rows 16 and 28 cells up. A
-backdrop the port does not draw; drawing it wants a look (PLAYTEST). The note below was the plan for
+sixty cells past the map's edge -- in two rows 16 and 28 cells up. The port
+builds them there (`tools/level3d.py backdrop_place`, held to the game's own
+draw by `tools/view.py backdrop_check`). The note below was the plan for
 the cue, kept for how it went:
 
 What the port needed:

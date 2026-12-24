@@ -989,6 +989,19 @@ FREED = {2: (70, 91), 4: (55, 141, 148), 6: (0x53, 0x5B), 13: (15, 86, 20),
          15: (0x73, 0x74, 0x75, 0x76), 20: (2,), 26: (6, 87)}
 
 
+def backdrop_place(o):
+    """Where render_walk draws an object of class 0xf2 (0x80040f18..):
+    x ((+0x3a << 11) + x) >> 1, z ((+0x3c << 11) + z) >> 1 -- +0x3a and +0x3c
+    signed halfwords -- and y (y - (+0x3e << 11)) >> 1, +0x3e a byte; the
+    model at its own size. Level 4's thirteen (+0x3c 200, +0x3e 25 or 49)
+    stand about cells (15, 138), some sixty past the map's edge, in two rows
+    16 and 28 cells up. tools/view.py backdrop_check holds it to the game's
+    own draw_model_lit arguments."""
+    t = bytes(o["tail"])
+    ax, az = struct.unpack_from("<hh", t, 2)
+    return (((ax << 11) + o["x"]) >> 1, (o["y"] - (t[6] << 11)) >> 1, ((az << 11) + o["z"]) >> 1)
+
+
 def build_objects_gltf(lv, out="out/godot"):
     """Everything standing on the level: doors, chests, trees, save points.
 
@@ -1053,7 +1066,10 @@ def build_objects_gltf(lv, out="out/godot"):
             continue                    # a node of its own: build_lifts, build_levers
         # The game's own rule, read off load_object_placement and render_walk:
         # the opcode, the record's +0 against the view byte, and the scale.
-        if not load.drawn(o):
+        # Class 0xf2 has its own path (0x80040e9c): object_in_view, then
+        # draw_model_lit at backdrop_place's point -- level 4's thirteen.
+        backdrop = o["op"] == 0xF2
+        if not backdrop and not load.drawn(o):
             hidden += 1
             continue
         try:
@@ -1077,6 +1093,8 @@ def build_objects_gltf(lv, out="out/godot"):
         placed += 1
         sx, sy, sz = (v / 4096.0 for v in o["scale"])
         ox, oy, oz = o["x"], o["y"], o["z"]
+        if backdrop:
+            ox, oy, oz = backdrop_place(o)
         # A door turns on its hinge, so it is a node of its own with its
         # vertices about its own position (godot/doors.gd).
         door = o["op"] in DOOR_OPS or o["slot"] in leaves

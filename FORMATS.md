@@ -2353,13 +2353,35 @@ a flame past the view's reach or behind a wall the shade clears is not drawn.
 
 **The objects.** `render_walk`'s object loop (`0x80040e24`) clears every
 slot's `+3` bit 0x80, passes over classes 0xe9 and 0xe5, has its own paths
-for the zones (0x1f, "The sounds of a place"), the sky (0xf0) and the models
-at the eye (0xf2, `object_in_view`), and draws the rest by the test above:
+for the zones (0x1f, "The sounds of a place"), the sky (0xf0) and the
+backdrop (0xf2, below), and draws the rest by the test above:
 the byte at `+0x14`, or the OR of the `(2n + 1)²` cells about it for `+3 &
 0xa` of 2 (n the type's `+0xc`), against `+0`, `+3` bit 8 regardless. A
 drawn one marks its type (`0x1f800124 + type`, for `models_keep`) and its
 type's `+2` (the level models' banks), and gains `+3` 0x80 once its model is
-resident and drawn. Every first frame of the disc's objects has `+0` 2 or 0
+resident and drawn.
+
+**The backdrop, class 0xf2** (`0x80040e9c`..`0x80041448`). Level 4 alone
+places it: thirteen records, slots 8 to 14 and 17 to 22, types 267 to 279,
+at cells (30..32, 77..79). `object_in_view` (`0x800407cc`) asks whether the
+eye's cell (`0x801aec64`, `0x801aec68`, view_pose_set's) is within `+0x38`
+cells across and `+0x39` along of the record's, each bound inclusive; all
+thirteen carry 80 and 80, so on its map always. Then the model of its type
+(`model_of_type`, `model_ptr`) goes to `draw_model_lit` -- the first class
+record 0's, whatever the record's `+3` -- turned by `+0x24`, `+0x26` +
+0x800 and `+0x28`, scaled by `+0x2c`, at x `((+0x3a << 11) + x) >> 1`, z
+`((+0x3c << 11) + z) >> 1` (`+0x3a`, `+0x3c` signed halfwords) and y
+`(y - (+0x3e << 11)) >> 1` (`+0x3e` a byte): level 4's have `+0x3c` 200 and
+`+0x3e` 25 or 49, so the pieces stand about cells (15, 138) -- some sixty
+past the map's edge -- in two rows 16 and 28 cells up. `tools/view.py
+backdrop_check` runs the game's own object loop over level 4, the eye
+strewn: all thirteen drawn at `tools/level3d.py backdrop_place`'s point and
+angles, 12 of 12 runs; `tools/routines.py in_view_cases` holds
+`view.gd object_in_view` to the game's own, 600 of 600. The port builds
+them as nodes (`sNNN`) at that point since 2026-12-24, `walk.gd` asks
+`object_in_view` of them and lights them as `draw_model_lit` does.
+
+Every first frame of the disc's objects has `+0` 2 or 0
 and no bit 8, and 260 of them the cells about. **Checked** (`tools/view.py
 --walk`): the game's own loop over every level's objects as
 `load_object_placement` leaves them, half of them strewn about the eye with
