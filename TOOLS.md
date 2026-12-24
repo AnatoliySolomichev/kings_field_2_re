@@ -2065,7 +2065,15 @@ And `sub_80015354` (`sound_end_cases`), the sound's end at game_main's
 exits, over the music's two words and the 0xb3 slots' bank ids strewn, the
 library stood in for and logged: 40 of 40 against `KFAudio.sound_end` on a
 spy library -- the music's three calls, the banks it closes, the slots it
-leaves at -1 and SsEnd; the music left open fails 15.
+leaves at -1 and SsEnd; the music left open fails 15. And
+`actor_spot_taken` and `actor_in_range` (`spot_cases`): the two hundred
+slots put down but one to eight strewn about a point -- up or not, dying,
+model 0x6e, the flags at random with 0x10 (the leader's index, the lift)
+and 0x400000 (the kind's +0 0x6a or not) -- the mask, the creature acting
+and the index strewn, `actor_vertex_point` stood in by an offset each
+keeps: 600 of 600 against `actors.gd first_at`, the slot answered and the
+vertices asked, in order, for both; put back, vertex 0 for every kind
+fails 138.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

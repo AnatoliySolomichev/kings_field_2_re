@@ -3480,6 +3480,8 @@ func _music() -> bool:
 
 # a player.gd for collide_target's cases, made for them and freed after
 var target_pl = null
+# an actors.gd for actor_spot's cases, likewise
+var spot_an = null
 
 
 # The game's own small routines, called by tools/mipsrun.py over a snapshot
@@ -3495,7 +3497,8 @@ var target_pl = null
 # game_basis within 0.002; actor_set_animation's frames; screen_capture's
 # two packets of each of its 32 frames (KFCapture.frames); and
 # collide_target's object case over every level's solid objects, each
-# record and its type row put into the table (player.gd collide_target).
+# record and its type row put into the table (player.gd collide_target);
+# actor_spot_taken and actor_in_range over strewn slots (actors.gd first_at).
 func _routines() -> bool:
 	if not FileAccess.file_exists("res://routinecheck.json"):
 		print("routines: no cases to check against")
@@ -3647,6 +3650,50 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "sound_end playing %d seq %d: godot %s %s %s, the game %s" % [c[0], c[1], str(spy.spy_log), str(ok_close), str(ok_slots), str(music_said)]
 					au0.free()
+				"actor_spot":
+					# the strewn slots into an actors.gd of its own, the vertex the
+					# game's stand-in answered for each; first_at as actor_spot_taken
+					# and as actor_in_range, the slot each answers and the vertices
+					# each asked for, in order
+					if spot_an == null:
+						spot_an = load("res://actors.gd").new()
+						spot_an.coll = coll
+					spot_an.actors.resize(200)
+					spot_an.actors.fill(null)
+					spot_an.kinds = {}
+					var offs := {}
+					var nn: int = c[8]
+					for i in nn:
+						var f: Array = c.slice(9 + 17 * i, 9 + 17 * i + 17)
+						spot_an.actors[f[0]] = {"slot": f[0], "st": f[1], "op": f[2], "model": f[3], "kind": f[4],
+							"eflags": f[6] & 0xFFFFFFFF, "leader": KFCreatureAI.s16(f[7]),
+							"h": KFCreatureAI.s16(f[8]), "px": f[9], "py": f[10], "pz": f[11],
+							"radius": f[12], "height": f[13]}
+						spot_an.kinds[f[4]] = {"model_byte": f[5]}
+						offs[f[0]] = [f[14], f[15], f[16]]
+					var asked_v := []
+					spot_an.vertex_hook = func(a: Dictionary, v: int) -> Array:
+						var sl := int(a["slot"])
+						asked_v.append_array([sl, v])
+						return offs.get(sl, [0, 0, 0])
+					var at := 9 + 17 * nn
+					var ok_both := true
+					var said := ""
+					for way in [false, true]:
+						asked_v.clear()
+						var k: int = spot_an.first_at(c[0], c[1], c[2], c[3], c[4], way, c[5], c[6], c[7])
+						var na: int = c[at + 1]
+						if k != c[at] or str(asked_v) != str(c.slice(at + 2, at + 2 + 2 * na)):
+							ok_both = false
+							said += " %s: godot %d asking %s, the game %d asking %s;" % [
+								"actor_in_range" if way else "actor_spot_taken", k, str(asked_v),
+								c[at], str(c.slice(at + 2, at + 2 + 2 * na))]
+						at += 2 + 2 * na
+					got = 1 if ok_both else 0
+					if got == 0 and first == "":
+						first = "actor_spot at %s r %d own %d mask %d acting %d index %d over %s:%s" % [
+							str(c.slice(0, 3)), c[3], c[4], c[5], c[6], c[7],
+							str(c.slice(8, 9 + 17 * nn)), said]
 				"effect_slots_free":
 					# the slots strewn as the game's were, then effects.gd free_all over them
 					var fx = load("res://effects.gd").new()
@@ -3735,6 +3782,9 @@ func _routines() -> bool:
 	if target_pl != null:
 		target_pl.free()
 		target_pl = null
+	if spot_an != null:
+		spot_an.free()
+		spot_an = null
 	return bad == 0
 
 

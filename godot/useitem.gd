@@ -713,19 +713,27 @@ static func _silviera(w: Dictionary, item: int, c: KFCollision, calls: Array) ->
 # world's list has none of it), not dying (+0xe 3), whose flags share no bit
 # with actor_skip_mask, in range of the point at its radius + r, its height
 # as the top and `own` as the point's; a follower (flag 0x10) +0x26 higher,
-# and skipped when its +0x22 is current_actor_index. The slot, or -1.
-# @orig game:0x8004d644 actor_spot_taken  status:verified -- as the levels' entry 2 asks it from use_item: tools/useitem.py, among 2800 runs of the game's own, the self-test this to it; not the creatures a model's vertex places (flag 0x400000)
+# and skipped when its +0x22 is current_actor_index; one with flag 0x400000
+# at the vertex's place actors.gd asked_at gives (the row's last three, which
+# loot.gd _awake puts in). The slot, or -1.
+# @orig game:0x8004d644 actor_spot_taken  status:verified -- as the levels' entry 2 asks it from use_item: tools/useitem.py, among 2800 runs of the game's own, the self-test this to it; the vertex's place (flag 0x400000) is actors.gd asked_at's, held with first_at
 static func spot_taken(w: Dictionary, x: int, y: int, z: int, r: int, own: int, c: KFCollision) -> int:
 	var mask := int(w.get("skip_mask", 4))
 	for a in w["creatures"]:
-		if int(a[1]) == 3 or int(a[2]) & mask:
+		if int(a[1]) == 3 or int(a[2]) & mask & 0xFF:
 			continue
+		var ax := int(a[3])
 		var ay := int(a[4])
+		var az := int(a[5])
 		if int(a[2]) & 0x10:
 			if int(a[10]) == int(w.get("cur_index", 200)):
 				continue
 			ay += int(a[11])
-		if c.in_range(int(a[3]), ay, int(a[5]), x, y, z, int(a[8]) + r, int(a[9]), own) >= 0:
+		elif int(a[2]) & 0x400000 and a.size() >= 15:
+			ax = int(a[12])
+			ay = int(a[13])
+			az = int(a[14])
+		if c.in_range(ax, ay, az, x, y, z, int(a[8]) + r, int(a[9]), own) >= 0:
 			return int(a[0])
 	return -1
 

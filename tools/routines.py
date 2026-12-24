@@ -387,7 +387,94 @@ def cases(n=300, snap=SNAP):
     out["effect_slots_free"] = effect_free_cases(cpu, rg)
     out["sound_end"] = sound_end_cases(cpu, rg)
     out["collide_target"] = target_cases()
+    out["actor_spot"] = spot_cases(cpu, rg)
     return out
+
+
+SPOT_TAKEN, ACTOR_IN_RANGE, ACTOR_VERTEX_POINT = 0x8004D644, 0x8004D838, 0x8004EDE0
+ACTOR_TABLE, ACTOR_STRIDE, ENTITY_TABLE, ENTITY_STRIDE = 0x80185DA8, 0x88, 0x8018C7E8, 120
+SKIP_MASK, CURRENT_ACTOR, CURRENT_INDEX = 0x8018FAA8, 0x8018FAB4, 0x8018FAC0
+
+
+def spot_cases(cpu, rg, n=600):
+    """actor_spot_taken (0x8004d644) and actor_in_range (0x8004d838), the
+    game's own, over the two hundred actor slots: all but a few put down
+    (+9 0), those few strewn about a point -- up or not, dying (+0xe 3) or
+    not, of model 0x6e now and then, the flags at random with 0x10 (a part:
+    its leader's index, its lift +0x26) and 0x400000 (a vertex's place: its
+    kind's +0 0x6a or not) turned often -- with actor_skip_mask,
+    current_actor and current_actor_index strewn, and actor_vertex_point
+    stood in by an offset each creature keeps (held on its own: tools/
+    effects.py actor_vertex). Each row: the point, r, own, the mask, the
+    creature acting (-1 none) and the index; the count of the slots strewn
+    and 17 numbers each -- slot, +9, +0xe, model +1, kind +2, the kind's +0,
+    flags +0x28, +0x22, +0x26, x, y, z, radius +0x1c, height +0x1e, the
+    offset -- then for each routine its answer, the count of vertices it
+    asked for and each (slot, vertex); and 1."""
+    asked = []
+    offsets = {}
+
+    def vertex(c):
+        k = (c.r[4] - ACTOR_TABLE) // ACTOR_STRIDE
+        asked.append([k, c.r[5]])
+        for i, v in enumerate(offsets.get(k, (0, 0, 0))):
+            c.wr(c.r[6] + 4 * i, 4, v & 0xFFFFFFFF)
+        return 0
+    cpu.hooks[ACTOR_VERTEX_POINT] = vertex
+    rows = []
+    for _ in range(n):
+        for k in range(200):
+            cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
+        q = [rg.randrange(0x1000, 0x28000), rg.randrange(-0x4000, 0x4000), rg.randrange(0x1000, 0x28000)]
+        r = rg.choice((0, 1, 0x64, 0x578, rg.randrange(0x800)))
+        own = rg.choice((0, 0x6A4, 0xC80, 0x2710, rg.randrange(0x2000)))
+        mask = rg.choice((0, 0, 4, rg.randrange(256)))
+        slots = sorted(rg.sample(range(200), rg.randrange(1, 9)))
+        me = rg.choice((-1, -1, rg.choice(slots), rg.randrange(200)))
+        index = rg.choice((200, 200, rg.randrange(200), me if me >= 0 else 200))
+        offsets.clear()
+        kinds = {}
+        strewn = []
+        for k in slots:
+            a = ACTOR_TABLE + ACTOR_STRIDE * k
+            kind = rg.randrange(40)
+            if kind not in kinds:
+                kinds[kind] = rg.choice((0x6A, 0x6A, rg.randrange(256)))
+                cpu.wr(ENTITY_TABLE + ENTITY_STRIDE * kind, 1, kinds[kind])
+            flags = rg.randrange(1 << 32) & rg.choice((0, 0xFF, 0xFFFFFFFF))
+            flags |= rg.choice((0, 0, 0x10, 0x400000, 0x400010, 0x400400))
+            f = [k, rg.choice((1, 1, 1, 1, 0, 2)), rg.choice((0, 0, 3, rg.randrange(256))),
+                 rg.choice((rg.randrange(256), 0x6E, 0x6A)), kind, kinds[kind], flags,
+                 rg.choice((index if index < 0x8000 else 0, rg.randrange(-1, 200))),
+                 rg.choice((0, rg.randrange(-0x800, 0x800))),
+                 q[0] + rg.randrange(-0x700, 0x700), q[1] + rg.randrange(-0xA00, 0x600),
+                 q[2] + rg.randrange(-0x700, 0x700),
+                 rg.choice((0x100, 0x200, rg.randrange(0x800))), rg.choice((0x400, 0x800, rg.randrange(0x2000))),
+                 rg.randrange(-0x400, 0x400), rg.randrange(-0x800, 0x200), rg.randrange(-0x400, 0x400)]
+            cpu.wr(a + 9, 1, f[1])
+            cpu.wr(a + 0xE, 1, f[2])
+            cpu.wr(a + 1, 1, f[3])
+            cpu.wr(a + 2, 1, f[4])
+            cpu.wr(a + 0x28, 4, f[6])
+            cpu.wr(a + 0x22, 2, f[7] & 0xFFFF)
+            cpu.wr(a + 0x26, 2, f[8] & 0xFFFF)
+            for i in range(3):
+                cpu.wr(a + 0x2C + 4 * i, 4, f[9 + i] & 0xFFFFFFFF)
+            cpu.wr(a + 0x1C, 2, f[12])
+            cpu.wr(a + 0x1E, 2, f[13])
+            offsets[k] = f[14:17]
+            strewn.append(f)
+        cpu.wr(SKIP_MASK, 1, mask)
+        cpu.wr(CURRENT_ACTOR, 4, ACTOR_TABLE + ACTOR_STRIDE * me if me >= 0 else 0)
+        cpu.wr(CURRENT_INDEX, 4, index)
+        row = q + [r, own, mask, me, index, len(strewn)] + [v for f in strewn for v in f]
+        for addr in (SPOT_TAKEN, ACTOR_IN_RANGE):
+            del asked[:]
+            got = call(cpu, addr, q[0], q[1], q[2], r, own)
+            row += [got, len(asked)] + [v for p in asked for v in p]
+        rows.append(row + [1])
+    del cpu.hooks[ACTOR_VERTEX_POINT]
+    return rows
 
 
 COLLIDE_TARGET, COLLIDE_MASK, COLLIDE_ACTOR, COLLIDE_OBJECT = 0x80033D84, 0x801E6488, 0x801E648C, 0x801E6490

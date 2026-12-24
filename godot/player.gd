@@ -3807,12 +3807,14 @@ func _horizontal(angle: int, dist: int) -> void:
 
 
 # actor_spot_taken (0x8004d644) as the player asks it: the first creature, in
-# slot order, that is awake -- the list holds only those -- whose flags have no
-# bit in common with 4, the byte player_controller puts at 0x8018faa8 while it
-# moves the player (0x80031004), and that in_range puts within its radius plus
-# the player's, bodies overlapping in height. Level 0's ten of kind 15, flags
-# 0x404, are the ones it lets through.
-# @orig game:0x8004d644 actor_spot_taken  status:transcribed -- the player's side; the follower lift is in tools/movement.py
+# slot order, that is awake and not dying -- the list holds only those, each
+# where actor_spot_taken asks it (actors.gd asked_at: a part's lift, a
+# vertex's place) -- whose flags have no bit in common with 4, the byte
+# player_controller puts at 0x8018faa8 while it moves the player
+# (0x80031004), and that in_range puts within its radius plus the player's,
+# bodies overlapping in height. Level 0's ten of kind 15, flags 0x404, are
+# the ones it lets through.
+# @orig game:0x8004d644 actor_spot_taken  status:transcribed -- the player's side, over actors.gd solid(); the walk whole is actors.gd first_at, held to the game's own
 func _creature_at(x: int, y: int, z: int) -> int:
 	for i in creatures.size():
 		var c: Array = creatures[i]

@@ -717,19 +717,12 @@ func strike(p: Vector3i, step: Array, view_yaw: int, stat: int,
 	return {}
 
 
-# actor_spot_taken (0x8004d644) as the blow asks it: mask 0, the dying skipped.
-# @orig game:0x8004d644 actor_spot_taken  status:transcribed -- as the blow asks it: mask 0, the dying skipped
+# actor_spot_taken (0x8004d644) as the blow asks it: mask 0, no creature
+# acting. A creature whose kind the port has not read cannot be struck.
+# @port helper -- first_at as the blow asks it
 func _spot(q: Vector3i) -> int:
-	for j in SLOTS:
-		var o = actors[j]
-		if o == null or o["st"] != ACTIVE or int(o.get("op", 0)) == 3:
-			continue
-		if not kinds.has(int(o["kind"])):
-			continue
-		if _in_range(o["px"], o["py"], o["pz"], q.x, q.y, q.z,
-				int(o["radius"]) + KFWeapon.PROBE_R, o["height"], KFWeapon.PROBE_H) != -1:
-			return j
-	return -1
+	var k := first_at(q.x, q.y, q.z, KFWeapon.PROBE_R, KFWeapon.PROBE_H)
+	return k if k == -1 or kinds.has(int(actors[k]["kind"])) else -1
 
 
 # A part (category 3) passes a hit to the creature its +0x22 names, before
@@ -1087,24 +1080,13 @@ func _spawn(k: int) -> void:
 	_place(k)
 
 
-# actor_spot_taken as collide_query's bit 0x10 asks it for an effect: the
-# first awake creature, not dying (+0xe 3), whose place -- +0x26 higher for a
-# follower -- is within the asker's radius and its own, heights its own and
-# the asker's. actor_skip_mask is 0 while the effects run (player_controller
-# clears it at 0x80032104) and no creature is the one acting. The slot, or -1.
-# @orig game:0x8004d644 actor_spot_taken  status:verified -- as collide_query asks it for the effects: tools/effects.py fire_world_check, 210 of 210 runs of the game's own, 34 hits on a creature; not the creatures a model's vertex places (flag 0x400000)
+# actor_spot_taken as collide_query's bit 0x10 asks it for an effect:
+# actor_skip_mask is 0 while the effects run (player_controller clears it at
+# 0x80032104) and no creature is the one acting. The slot, or -1. (Before
+# 2026-12-24 a part's lift was read off a field no creature has, and so 0.)
+# @port helper -- first_at as collide_query asks it for the effects (tools/effects.py fire_world_check holds that path, 210 of 210)
 func spot_taken(x: int, y: int, z: int, r: int, own: int) -> int:
-	for j in SLOTS:
-		var o = actors[j]
-		if o == null or o["st"] != ACTIVE or int(o.get("op", 0)) == 3:
-			continue
-		var ay := int(o["py"])
-		if int(o.get("eflags", 0)) & 0x10:
-			ay += int(o.get("lift", 0))
-		if _in_range(o["px"], ay, o["pz"], x, y, z, int(o["radius"]) + r, o["height"],
-				own) != -1:
-			return j
-	return -1
+	return first_at(x, y, z, r, own)
 
 
 # Whether an awake creature has the cell marked: grid_mark (0x80033c4c) from
@@ -1123,18 +1105,17 @@ func marks_cell(cx: int, cz: int) -> bool:
 	return false
 
 
-# 0x8004d644: another creature that is up and overlaps this one's place
-# @orig game:0x8004d644 actor_spot_taken  status:transcribed
+# actor_spot_taken as actor_activate asks it before a creature comes up
+# (0x8004c398): at its place, its kind's radius (+0x12) and height (+0x14),
+# inside actor_tick_driver -- the creature acting and its index its own, the
+# mask 0 -- so a dying creature (+0xe 3) does not keep it back, nor do its
+# own parts.
+# @port helper -- first_at as actor_activate asks it
 func _taken(k: int) -> int:
 	var me: Dictionary = actors[k]
-	for j in SLOTS:
-		var o = actors[j]
-		if o == null or j == k or o["st"] != ACTIVE:
-			continue
-		if _in_range(o["px"], o["py"], o["pz"], me["px"], me["py"], me["pz"],
-				o["radius"] + me["radius"], o["height"], me["height"]) != -1:
-			return j
-	return -1
+	var kind: Dictionary = kinds.get(int(me["kind"]), {})
+	return first_at(int(me["px"]), int(me["py"]), int(me["pz"]),
+		int(kind.get("radius", me["radius"])), int(kind.get("height", me["height"])), false, 0, k, k)
 
 
 # The level's own entry 19 for a creature whose body is gone, which
@@ -1224,56 +1205,95 @@ func slide(dx: int, dz: int) -> void:
 		_place(k)
 
 
-# actor_in_range (0x8004d838), collide_query's flag 0x40: the first awake
-# creature, dying or not, in_range of the point at its radius + r, with its
-# height as the top and `own` the point's; -1 for none. It skips model 0x6e --
-# actor +1 is the model, 696 of 696 in the level-0 snapshots, and 110 is kind
-# 15 there -- and whatever actor_skip_mask names, which is 0 outside
-# player_controller. An actor carrying entity flag 0x10 or 0x400000 is asked
-# at another point; none on level 0 does.
-# @orig game:0x8004d838 actor_in_range  status:transcribed -- the plain creature; flags 0x10 and 0x400000 not here
-func in_range_of(x: int, y: int, z: int, r: int, own: int) -> int:
-	for k in SLOTS:
-		var a = actors[k]
-		if a == null or a["st"] != ACTIVE or int(a["model"]) == 0x6E:
-			continue
-		if _in_range(a["px"], a["py"], a["pz"], x, y, z, int(a["radius"]) + r,
-				a["height"], own) != -1:
-			return k
-	return -1
-
-
-# actor_spot_taken (0x8004d644) as object_interact asks it before anything
-# else: the first awake creature, in slot order, in range of the point -- the
-# player's, 0x1f4 up -- at its radius + 0x578, its height as the top and 0xc80
-# as the point's, whose flags have nothing in common with 4: object_interact
-# runs inside player_controller, while actor_skip_mask is 4. The actor, or {}.
-# @orig game:0x8004d644 actor_spot_taken  status:transcribed -- with r 0x578, own 0xc80 and the mask at 4
-func talker(x: int, y: int, z: int) -> Dictionary:
+# actor_spot_taken (0x8004d644) and actor_in_range (0x8004d838), whole: the
+# one walk both are. The first creature, in slot order, that is up (+9 1) --
+# not dying (+0xe 3) for actor_spot_taken, not of model 0x6e for
+# actor_in_range -- whose flags (+0x28) have nothing in common with
+# actor_skip_mask (a byte: 4 while player_controller moves the player, else
+# 0), that is not the creature acting (current_actor, `me`) and, for a part
+# (flag 0x10), not one whose +0x22 is current_actor_index (`index`: 200
+# outside actor_tick_driver, which leaves it there); asked where asked_at
+# says, in_range of the point at its radius + r, its height the top and
+# `own` the point's. The slot, or -1.
+# @orig game:0x8004d644 actor_spot_taken  status:verified 600/600 -- tools/routines.py spot_cases: the game's own over two hundred slots strewn at random, the mask, the creature acting and its index, a part's lift and a vertex's place among them, actor_vertex_point stood in (held on its own, tools/effects.py actor_vertex); the self-test this to it
+# @orig game:0x8004d838 actor_in_range  status:verified 600/600 -- the same cases, the game's own
+func first_at(x: int, y: int, z: int, r: int, own: int, in_range_way := false, mask := 0,
+		me := -1, index := 200) -> int:
 	for k in SLOTS:
 		var a = actors[k]
 		if a == null or a["st"] != ACTIVE:
 			continue
-		if int(a["eflags"]) & 4:
+		if in_range_way:
+			if int(a["model"]) == 0x6E:
+				continue
+		elif int(a.get("op", 0)) == 3:
 			continue
-		if _in_range(a["px"], a["py"], a["pz"], x, y, z, int(a["radius"]) + 0x578,
-				a["height"], 0xC80) != -1:
-			return a
-	return {}
+		var f := int(a.get("eflags", 0))
+		if f & mask & 0xFF or k == me:
+			continue
+		if f & 0x10 and int(a.get("leader", -1)) == index:
+			continue
+		var at := asked_at(a)
+		if _in_range(at.x, at.y, at.z, x, y, z, int(a["radius"]) + r, a["height"], own) != -1:
+			return k
+	return -1
 
 
-# The creatures the player can run into: every awake one (the game's +9 is 1),
-# in slot order, as [x, y, z, radius, height, flags] -- flags the entity's
-# +0x34, which the actor carries at +0x28. player.gd asks them as
-# actor_spot_taken does.
+# Where actor_spot_taken and actor_in_range ask a creature to be: its place;
+# a part (flag 0x10) +0x26 higher; and one with flag 0x400000 -- levels 14's
+# and 16's creatures of model 0x6a -- at a vertex of its model off its place,
+# vertex 0x46 for a kind whose +0 is 0x6a, vertex 0 for any other
+# (actor_vertex_point).
+# @orig game:0x8004d6e0 actor_spot_taken+0x9c  status:verified 600/600 -- with first_at, tools/routines.py spot_cases
+func asked_at(a: Dictionary) -> Vector3i:
+	var f := int(a.get("eflags", 0))
+	var at := Vector3i(int(a["px"]), int(a["py"]), int(a["pz"]))
+	if f & 0x10:
+		at.y = KFTicks.s32((at.y + int(a.get("h", 0))) & 0xFFFFFFFF)
+	elif f & 0x400000:
+		var kind: Dictionary = kinds.get(int(a["kind"]), {})
+		var vx := 0x46 if int(kind.get("model_byte", -1)) == 0x6A else 0
+		var v: Array = vertex_hook.call(a, vx) if vertex_hook.is_valid() else vertex_offset(a, vx)
+		at = Vector3i(KFTicks.s32((at.x + int(v[0])) & 0xFFFFFFFF),
+			KFTicks.s32((at.y + int(v[1])) & 0xFFFFFFFF), KFTicks.s32((at.z + int(v[2])) & 0xFFFFFFFF))
+	return at
+
+
+# What the self-test stands in for actor_vertex_point with (asked_at), the
+# creature and the vertex -> the offset; unset in play.
+var vertex_hook: Callable
+
+
+# actor_in_range as collide_query's flag 0x40 asks it for an object's arm
+# (the doors, the lifts, the gates) or an effect: no mask, no creature acting.
+# @port helper -- first_at as actor_in_range, outside player_controller and actor_tick_driver
+func in_range_of(x: int, y: int, z: int, r: int, own: int) -> int:
+	return first_at(x, y, z, r, own, true)
+
+
+# actor_spot_taken (0x8004d644) as object_interact asks it before anything
+# else: in range of the point -- the player's, 0x1f4 up -- at its radius +
+# 0x578, 0xc80 the point's, the mask 4: object_interact runs inside
+# player_controller, while actor_skip_mask is 4. The actor, or {}.
+# @port helper -- first_at as object_interact asks it
+func talker(x: int, y: int, z: int) -> Dictionary:
+	var k := first_at(x, y, z, 0x578, 0xC80, false, 4)
+	return actors[k] if k != -1 else {}
+
+
+# The creatures the player can run into: every awake one (the game's +9 is 1)
+# not dying, in slot order, as [x, y, z, radius, height, flags] -- the place
+# where actor_spot_taken asks it (asked_at: a part's lift, a vertex's place),
+# flags the entity's +0x34, which the actor carries at +0x28. player.gd asks
+# them as actor_spot_taken does, with no creature acting.
 # @port helper -- the awake creatures' shapes, which player.gd asks as actor_spot_taken does
 func solid() -> Array:
 	var out := []
 	for k in SLOTS:
 		var a = actors[k]
 		if a != null and a["st"] == ACTIVE and int(a.get("op", 0)) != 3:
-			out.append([a["px"], a["py"], a["pz"], a["radius"], a["height"],
-				a["eflags"]])
+			var at := asked_at(a)
+			out.append([at.x, at.y, at.z, a["radius"], a["height"], a["eflags"]])
 	return out
 
 

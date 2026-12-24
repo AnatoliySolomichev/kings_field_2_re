@@ -3057,7 +3057,8 @@ func _write_view(k: int, o: Dictionary) -> void:
 # The awake creatures as use_item's truth glass and the levels' entry 2 look
 # at them: [slot, +0xe, +0x28, x, y, z, its model (+1), the floor it stands
 # on (+3), radius (+0x1c), height (+0x1e), a follower's leader (+0x22), the
-# height a follower stands above it (+0x26)].
+# height a follower stands above it (+0x26), and the point actor_spot_taken
+# asks it at (actors.gd asked_at: a vertex's place for flag 0x400000)].
 # @port helper -- actors.gd's awake creatures, as sub_8004d3c4's and actor_spot_taken's list
 func _awake() -> Array:
 	var out := []
@@ -3069,9 +3070,10 @@ func _awake() -> Array:
 		var a = list[k]
 		if a == null or int(a.get("st", 0)) != 1:
 			continue
+		var at: Vector3i = an.asked_at(a) if an.has_method("asked_at") else Vector3i(int(a["px"]), int(a["py"]), int(a["pz"]))
 		out.append([k, int(a.get("op", 0)), int(a.get("eflags", 0)), int(a["px"]), int(a["py"]),
 			int(a["pz"]), int(a.get("model", 0)), int(a.get("floor", 0)), int(a.get("radius", 0)),
-			int(a.get("height", 0)), int(a.get("leader", -1)), int(a.get("h", 0))])
+			int(a.get("height", 0)), int(a.get("leader", -1)), int(a.get("h", 0)), at.x, at.y, at.z])
 	return out
 
 

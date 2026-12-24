@@ -1439,7 +1439,8 @@ each one is also in its function's marker, as `partial` and what differs:
   (`tools/mapview.py`: 100 of 100 frames, 200 of 200 runs of the key's
   choice, 200 of 200 of the map's and papers' views run whole), the model
   let go before (`0x80027b5c`) and picked again after (`0x80027a9c`).
-  Not yet: `pad_drain_press` before each of the key's words. The walked
+  `pad_drain_press` before each of the key's words is in since
+  2026-12-24 (`menu.gd pad_blank`, the key's screen draining). The walked
   cell keeps the game's gate now (`map.gd walk`: `KFGame.level_change_busy`
   and `level_change_phase`, both 0 at rest, the port's change of level being
   at once). The map's picture is
@@ -1728,8 +1729,7 @@ each one is also in its function's marker, as `partial` and what differs:
   the height -1 and the effect's own cone, and found the player never. A
   creature's flash is held end to end now (tools/effects.py `foe-0x12` and
   `foe-0x14`: 63 of 63 runs each, the player found 1314 and 1191 times
-  along them), the self-test holding the port to 24 runs of each; creatures a model's vertex
-  places (flag 0x400000) in `actor_spot_taken`; in the port's
+  along them), the self-test holding the port to 24 runs of each; in the port's
   `actor_take_hit`, a part passing its hit to its actor and a follower's
   push handed to its leader (the healing and protecting six are in), the
   drawing of everything with `+8 & 0xc` set -- the protecting marks and the

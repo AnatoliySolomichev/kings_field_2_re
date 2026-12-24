@@ -2118,6 +2118,25 @@ its `+0x22` equals `0x8018fac0`. The answer lands at `0x801e648c`, and
 `collide_target` prefers it to the object: the push-out goes round the
 creature's centre at its radius + `0x370`.
 
+**A creature whose vertex stands for it.** Flag `0x400000` -- the kind 6 of
+model `0x6a` levels 14 and 16 place, six each, flags `0x400400` -- has
+`actor_spot_taken` ask the creature not at its place but at a vertex of its
+animated model off it (`actor_vertex_point`, `0x8004ede0`): vertex `0x46`
+when its kind's `+0` is `0x6a`, vertex 0 for any other (`0x8004d73c`:
+`(kind[+0] ^ 0x6a) < 1`, negated, `& 0x46`). The mask is a byte (`lbu` at
+`0x8004d6bc`), so only the flags' low eight bits can be masked.
+`actor_in_range` (`0x8004d838`), collide_query's flag `0x40` -- the doors,
+the lifts, the gates and the effects ask it -- is the same walk with model
+`0x6e` skipped where `actor_spot_taken` skips the dying (`+0xe` 3).
+Outside `actor_tick_driver` the creature acting is none (`actor_select(0)`
+at `0x8005305c`) and `current_actor_index` 200, where the loop leaves it.
+`godot/actors.gd first_at` is the walk for both, `asked_at` the point, held
+to the game's own over strewn slots (`tools/routines.py spot_cases`, 600 of
+600 each, `actor_vertex_point` stood in); before 2026-12-24 the port had six
+partial copies, none with the vertex, the effects' reading a part's lift off
+a field no creature has (so 0), and actor_activate's letting a dying
+creature keep a spawn back.
+
 `game_main` runs `object_interpreter`, then `player_controller`, then
 `actor_tick_driver`, so the player collides with the creatures where the last
 frame left them -- which is where `emu/bp16.lua` now logs them (`act=`), at the
