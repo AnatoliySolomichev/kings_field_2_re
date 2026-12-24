@@ -3672,14 +3672,18 @@ func _view() -> void:
 	if cam == null:
 		return
 	cam.position.y = (EYE_UNITS - float(bob) - float(crouch)) / UNIT
+	cam.basis = Basis(Vector3.UP, float(facing) * TAU / 4096.0).inverse() * eye_basis(va)
+
+
+# view_pose_set's view matrix, RotMatrix of the view's angles (Rx Ry Rz, from
+# the world to the eye; 0x800358b0), as the camera's basis in the world: its
+# transpose in Godot's axes, Rz(roll) Ry(yaw) Rx(-pitch). [pitch, yaw, roll]
+# as view_angles gives them.
+# @orig game:0x800357e8 view_pose_set  status:partial -- view_matrix (RotMatrix) as the camera's basis, held to the game's own through draw_model_plain's matrices (tools/routines.py draw_matrix_cases, 400 of 400, the self-test); hand_matrix is effects.gd draw_transform's, the pose and its cell _view's and view.gd's, and the four turns into tile_rotations (light_matrix_turn) the baked tiles'
+static func eye_basis(va: Array) -> Basis:
 	var k := TAU / 4096.0
-	var p := float(_signed(view_pitch if view_pitch >= 0 else view_pitch_now())) * k
-	var y := float(_signed((int(tilt[1]) + int(scene_tilt[1])) & 0xFFF)) * k
-	var r := float(_signed((roll + int(tilt[2]) + int(scene_tilt[2])) & 0xFFF)) * k
-	var f := float(facing) * k
-	var world := Basis(Vector3.BACK, r) * Basis(Vector3.UP, f + y) \
-		* Basis(Vector3.RIGHT, -p)
-	cam.basis = Basis(Vector3.UP, f).inverse() * world
+	return Basis(Vector3.BACK, float(int(va[2])) * k) * Basis(Vector3.UP, float(int(va[1])) * k) \
+		* Basis(Vector3.RIGHT, -float(int(va[0])) * k)
 
 
 # player_horizontal (0x8002e3f8): a step of `dist` along `angle`, and what the

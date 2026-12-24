@@ -581,8 +581,8 @@ What is left of movement:
    throws", though no record holds one);
    `player_take_hit`'s effect arms 1 and 2 (the darts' and the bobbing bolts'),
    which the port does not run; the creatures' half of
-   `effect_strike` (`0x8004ceac`); the drawing's matrices (+8 & 0xc), view
-   test and light; and a recording -- bp26 on level 4 by a model-53 creature
+   `effect_strike` (`0x8004ceac`); the drawing's light (its matrices and view
+   test are in, FORMATS.md "The four matrices"); and a recording -- bp26 on level 4 by a model-53 creature
    -- to hold the bolts' strikes and the damage to what the game did.
    **The player hits back too** (tools/weapon.py, godot/weapon.gd): the swing,
    the probe, the damage, the flinch, the dying and the push -- checked against
@@ -1774,9 +1774,10 @@ each one is also in its function's marker, as `partial` and what differs:
   `foe-0x14`: 63 of 63 runs each, the player found 1314 and 1191 times
   along them), the self-test holding the port to 24 runs of each; in the port's
   `actor_take_hit`, a part passing its hit to its actor and a follower's
-  push handed to its leader (the healing and protecting six are in), the
-  drawing of everything with `+8 & 0xc` set -- the protecting marks and the
-  sparkles, in front of the eye -- of the weapons' magic (every spell's
+  push handed to its leader (the healing and protecting six are in, and
+  since 2026-12-25 drawn by each of the four matrices `+8 & 0xc` chooses --
+  the protecting marks and the sparkles in front of the eye: FORMATS.md
+  "The four matrices", PLAYTEST.md); the weapons' magic in play (every spell's
   effects are in now, the excellector's, triple fang's, dark slayer's, the
   moonlight swords' and `0x3c` the last, and the effects' sounds with them;
   nothing has checked them in play: `emu/bp28.lua`, PLAYTEST.md). The button's thing is in

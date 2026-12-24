@@ -2116,7 +2116,15 @@ against `objects.gd walk_plan`. Put back, opcode 9 sent to the level's
 entry fails 1 and 23. And actor_tick_driver's phantoms
 (`phantom_cases`): its stretch from `0x80052fd8` over a creature, the model,
 the worn slots and the MP strewn: 300 of 300 against `actors.gd
-_phantoms`; the MP not asked fails 42.
+_phantoms`; the MP not asked fails 42. And the effects' four matrices
+(`draw_matrix_cases`): `render_walk`'s loop over slot 0, after
+`view_pose_set` has laid a strewn view, run until `draw_model_plain` has
+loaded the GTE (`0x8003ee00`), each of the four `+8 & 0xc` with strewn
+places, turns and scales: 400 of 400 against `effects.gd draw_transform`
+through the camera `player.gd eye_basis` makes, back in the eye's space
+(the rotation within 20 of 4096, the translation within three thousandths of
+the distance); hand_matrix's pitch left out fails 77, the view's 0x800
+left out 100, the eye's space drawn as the screen's 100.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

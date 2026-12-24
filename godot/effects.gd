@@ -137,16 +137,19 @@ var acc := 0.0
 # for one with no place; the node plays and empties it each frame (_heard)
 var heard: Array = []
 var player: Node3D
+var camera: Camera3D              # the eye, which draw_transform turns three of the four by
 var coll: KFCollision
 var templates := {}                # model_table index -> its node in effectsNN.gltf
 var nodes := {}                    # slot -> the node drawing it, and its model
 
 
-# @port data -- the kinds' spell_table records (fxrecords.json, tools/effects.py), the player, its collision and the models in effectsNN.gltf
+# @port data -- the kinds' spell_table records (fxrecords.json, tools/effects.py), the player, its camera, its collision and the models in effectsNN.gltf
 func _ready() -> void:
 	clear()
 	world = self
 	player = get_node_or_null("../Player")
+	if player:
+		camera = player.get_node_or_null("Camera") as Camera3D
 	if player and player.get("coll") is KFCollision:
 		coll = player.get("coll")
 	load_records()
@@ -4353,17 +4356,23 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 # --- drawing --------------------------------------------------------------
 
 # render_walk's third loop: a slot whose +8 & 3 is not 0 is drawn by
-# draw_model_plain, model_table[+3 + 0x28] at +0x18, turned by +0x28.. with
-# 0x800 on the yaw, through the scale +0x30..+0x34.
+# draw_model_plain, model_table[+3 + 0x28] at +0x18, turned by +0x28..
+# through the scale +0x30..+0x34, against the matrix +8 & 0xc chooses
+# (draw_transform).
 # A slot whose +8 & 3 is 1 or 3 is drawn only while the frame's view_table
 # byte at its +0x18 has a bit of its +0xa (KFView.effect_seen); 2 anywhere.
-# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model, the place, the turn and the scale of +8 & 0xc 0, the world's, and the view's test (view.gd effect_seen, verified); not the other matrices +8 & 0xc chooses -- 4 (the particles) drawn as the world's, 0xc (the marks and sparkles in front of the eye) not at all, nor +0xe and the light
+# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model, the place, the turn and the scale against each of the four matrices (draw_transform, verified), and the view's test (view.gd effect_seen, verified); not +0xe and the light
 func _draw_all() -> void:
 	var live := {}
 	var v := KFView.frame
+	var eye := Transform3D.IDENTITY
+	var pitch := 0
+	if camera and camera.is_inside_tree():
+		eye = camera.global_transform.orthonormalized()
+		pitch = int(player.call("view_angles")[0])
 	for k in COUNT:
 		var s := k * STRIDE
-		if m[s] == 0xFF or (m[s + 8] & 3) == 0 or (m[s + 8] & 0xC) == 0xC:
+		if m[s] == 0xFF or (m[s + 8] & 3) == 0:
 			continue
 		var seen := v == null or v.effect_seen(s32(s + 0x18), s32(s + 0x20), m[s + 8], m[s + 0xA])
 		var model := u8(s + 3) + MODEL_BASE
@@ -4383,14 +4392,42 @@ func _draw_all() -> void:
 		if node == null:
 			continue
 		node.visible = seen
-		node.position = Vector3(float(s32(s + 0x18)) / 1000.0, float(-s32(s + 0x1C)) / 1000.0,
-			float(-s32(s + 0x20)) / 1000.0)
-		node.basis = LOOT.game_basis(u16(s + 0x28) & 0xFFF, (u16(s + 0x2A) + 0x800) & 0xFFF,
-			u16(s + 0x2C) & 0xFFF).scaled_local(Vector3(float(s16(s + 0x30)),
-			float(s16(s + 0x32)), float(s16(s + 0x34))) / 4096.0)
+		node.transform = draw_transform(m[s + 8], Vector3i(u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C)),
+			Vector3i(s16(s + 0x30), s16(s + 0x32), s16(s + 0x34)),
+			Vector3i(s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)), eye, pitch)
 	for k in nodes.keys():
 		if not live.has(k):
 			var n = nodes[k]
 			if n[0] != null:
 				(n[0] as Node).queue_free()
 			nodes.erase(k)
+
+
+# The four matrices +8 & 0xc chooses (0x800416d8), each draw_model_plain's
+# rotation times the slot's own turn and scale, at its place in the world
+# through the view (0x8003e558) -- or, with none, in the eye's own space
+# (0x8003e600):
+#   0    view_matrix, the turn with 0x800 on its yaw -- turned in the world
+#   4    identity_matrix -- turned against the screen, whatever the eye's turn
+#        (the particles, +8 5)
+#   8    hand_matrix, the view's pitch alone -- upright, turned to the eye's yaw
+#   0xc  none -- the place and the turn both the eye's own, in front of it
+#        (the protecting spells' marks and the sparkles, +8 0xe)
+# `eye` is the camera, `pitch` the view's (view_angles). The node's transform
+# in the world.
+# @orig game:0x800416d8 render_walk+0xbf4  status:verified -- the four arms and draw_model_plain's matrix after them (0x8003e34c..0x8003ee00, the GTE's rotation and translation); tools/routines.py draw_matrix_cases, 400 of 400 runs of the game's own over random views, places, turns and scales, through player.gd eye_basis; the self-test
+static func draw_transform(mode: int, ang: Vector3i, sc: Vector3i, p: Vector3i, eye: Transform3D,
+		pitch: int) -> Transform3D:
+	var k := mode & 0xC
+	var s := Vector3(float(sc.x), float(sc.y), float(sc.z)) / 4096.0
+	var at := Vector3(float(p.x), float(-p.y), float(-p.z)) / 1000.0
+	var turn := LOOT.game_basis(ang.x & 0xFFF, (ang.y + (0x800 if k == 0 else 0)) & 0xFFF,
+		ang.z & 0xFFF).scaled_local(s)
+	match k:
+		0:
+			return Transform3D(turn, at)
+		4:
+			return Transform3D(eye.basis * turn, at)
+		8:
+			return Transform3D(eye.basis * Basis(Vector3.RIGHT, float(pitch) * TAU / 4096.0) * turn, at)
+	return eye * Transform3D(turn, at)

@@ -397,7 +397,75 @@ def cases(n=300, snap=SNAP):
     out["half_back"] = half_back_cases(cpu, rg)
     out["sprite_digit"] = [[d, digit(cpu, d)] for d in range(256)]
     out["rot_matrix_z"] = rot_z_cases(cpu, rg)
+    out["draw_matrix"] = draw_matrix_cases(cpu, rg)
     return out
+
+
+VIEW_POSE_SET, EFFECT_SLOTS, VIEW_BITS_AT = 0x800357E8, 0x801B80EC, 0x80040694
+EFFECT_DRAWS, EFFECT_DRAWN, MATRIX_SET = 0x8004165C, 0x800418E4, 0x8003EE00
+
+
+def draw_matrix_cases(cpu, rg, n=400):
+    """render_walk's effect loop (0x8004165c) over one slot, the game's own
+    as far as draw_model_plain has its matrix in the GTE (0x8003ee00): a
+    view laid by view_pose_set (an eye anywhere, a pitch either way, any
+    yaw, a roll now and then), and slot 0 drawn by each of the four matrices
+    +8 & 0xc chooses -- at a place within 0x4000 of the eye (the view's
+    subtraction is in halfwords), or for 0xc a place in front of it --
+    turned by any halfwords and scaled by the effects' scales or any up to
+    two, view_bits_at answering every bit. Each row: +8, the turn, the
+    scale, the place, the eye, the view's pitch, yaw and roll, the GTE's
+    rotation (nine) and translation (three), and 1."""
+    import mipsrun
+    rows = []
+    cpu.hooks[VIEW_BITS_AT] = lambda c: 0xFF
+    for i in range(n):
+        mode = (1, 5, 9, 0xE)[i % 4] | rg.choice((0, 0, 0x10, 0xF0))
+        eye = [rg.randrange(-0x40000, 0x40000), rg.randrange(-0x6000, 0x1000),
+               rg.randrange(-0x40000, 0x40000)]
+        view = [rg.choice((0, 0x100, -0x100, rg.randrange(-0x400, 0x400))),
+                rg.randrange(0x1000), rg.choice((0, 0, 0, rg.randrange(-0x200, 0x200)))]
+        _pos(cpu, SCRATCH, eye + [0])
+        for k, a in enumerate(view + [0]):
+            cpu.wr(SCRATCH + 0x10 + 2 * k, 2, a & 0xFFFF)
+        call(cpu, VIEW_POSE_SET, SCRATCH, SCRATCH + 0x10)
+        if mode & 0xC == 0xC:
+            place = [rg.randrange(-0x400, 0x400), rg.randrange(-0x400, 0x400),
+                     rg.randrange(-0x100, 0x1000)]
+        else:
+            place = [eye[k] + rg.randrange(-0x4000, 0x4000) for k in range(3)]
+        turn = [rg.choice((0, 0x400, 0x800, rg.randrange(0x1000), rg.randrange(0x10000)))
+                for _k in range(3)]
+        scale = [rg.choice((0x100, 0x1000, 0x1800, rg.randrange(0x40, 0x2000))) for _k in range(3)]
+        s = EFFECT_SLOTS
+        for k in range(0x4C):
+            cpu.wr(s + k, 1, 0)
+        cpu.wr(s + 3, 1, rg.choice((0x18, 0x24, 0x2F, 0x37)))
+        cpu.wr(s + 8, 1, mode)
+        cpu.wr(s + 0xA, 1, 0xFF)
+        for k in range(3):
+            cpu.wr(s + 0x18 + 4 * k, 4, place[k] & 0xFFFFFFFF)
+            cpu.wr(s + 0x28 + 2 * k, 2, turn[k])
+            cpu.wr(s + 0x30 + 2 * k, 2, scale[k])
+        cpu.r[21] = 0x1F800000             # render_walk's $s5, the scratchpad
+        cpu.r[23] = 0                      # its count: slot 0 alone
+        cpu.r[29] = mipsrun.STACK - 0x100   # its frame, the stack arguments it lays
+        cpu.pc = EFFECT_DRAWS
+        steps = 0
+        while cpu.pc not in (MATRIX_SET, EFFECT_DRAWN):
+            cpu.step()
+            steps += 1
+            if steps > 200000:
+                raise RuntimeError("the effect's draw ran away")
+        if cpu.pc != MATRIX_SET:
+            raise RuntimeError(f"slot 0 with +8 {mode:#x} was not drawn")
+        c = cpu.gc
+        rot = [s16(c[k // 2] >> (16 * (k & 1))) for k in range(9)]
+        rows.append([mode] + turn + scale + place + eye + view + rot
+                    + [s32(c[5]), s32(c[6]), s32(c[7]), 1])
+    del cpu.hooks[VIEW_BITS_AT]
+    cpu.r[29] = mipsrun.STACK
+    return rows
 
 
 ROT_MATRIX_Z = 0x80016680

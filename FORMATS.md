@@ -7409,6 +7409,36 @@ have draw mode `0xe`, whose `+8 & 0xc` picks another matrix than the view's in
 `render_walk` (`0x800416d8`) -- they are drawn in front of the eye; the marks
 sit at (0xa0, 0x78 +- 7), two half a turn apart (`sub_80053c20`).
 
+**The four matrices.** `+8 & 0xc` chooses what `draw_model_plain` turns an
+effect's own turn (`+0x28`, by `matrix_from_angles`) and scale (`+0x30`) by:
+**0** `view_matrix`, with 0x800 put on the yaw first (`render_walk` writes the
+angles to the scratchpad at `0x1f800114`) -- the effect turned in the world;
+**4** `identity_matrix` (`0x8007e4c4`) -- the turn taken against the screen,
+whatever the eye's: the particles (`+8` 5) face the eye; **8** `hand_matrix`
+-- the view's pitch alone, so upright and turned to the eye's yaw, as the
+props are (no effect on the disc takes it); **0xc** none, and with none
+`draw_model_plain` takes the place `+0x18` as it stands for the translation
+(`0x8003e600`) where the others have the view's turn of its offset from the
+eye (`0x8003e558`), and its light from the player's own cell: a place in the
+eye's own space, x right, y down, z ahead. The view's translation is 0 in
+every snapshot, so the eye is that space's origin. A mark is model `0x40`, an
+eight-sided band 4096 across and 1024 high, at a sixteenth: a band 512
+across, level with the eye, 160 to its right and 120 below it, turning about
+its upright by 0x40, -0x100 or -0x40 a frame (`0x8005b5e4`), and the half of
+it ahead of the eye shows low on the screen. The sparkles are 0x400 ahead.
+**Against the game's own** (`tools/routines.py draw_matrix_cases`): the loop
+over one slot, run until `draw_model_plain` has its matrix in the GTE
+(`0x8003ee00`), over random views (`view_pose_set` lays the view matrix),
+places, turns and scales, in each of the four: **400 of 400 rows**, taken
+back into the eye's space through the port's camera (`player.gd
+eye_basis`), the rotation within 20 of 4096 a unit of scale and the
+translation within three thousandths of the distance -- the game's own
+`RotMatrix` is good to about a five-hundredth. A pitch left out of 8 fails
+77 of them, the 0x800 left out of 0 all 100 of its, 0xc drawn as 4 all 100,
+the camera's pitch the other way 228. The port draws all four since
+2026-12-25 (`effects.gd draw_transform`); before, 4 went as the world's and
+0xc not at all, so no mark or sparkle was ever seen.
+
 **`sub_8002aa54`** is the cure: bit 1 the curse and 2 the darkness (the level
 cut to 0x40, the timer 0, so it ramps out), either of them the poison, 1 or 4
 the slowing cut to 0x40, 4 the paralysis. Blessings cure all seven.

@@ -3671,6 +3671,37 @@ func _routines() -> bool:
 					got = 1 if str(Array(coll.rot_matrix_z(c[0]))) == str(c.slice(1, 10)) else 0
 					if got == 0 and first == "":
 						first = "rot_matrix_z(%d): godot %s, the game %s" % [c[0], str(Array(coll.rot_matrix_z(c[0]))), str(c.slice(1, 10))]
+				"draw_matrix":
+					# effects.gd draw_transform against the camera player.gd
+					# eye_basis makes of the view's angles, taken back into the
+					# eye's space and the game's axes: the GTE's rotation within
+					# 20 of 4096 a unit of scale, its translation within 2 and
+					# three thousandths of the distance -- the game's fixed point,
+					# RotMatrix's view matrix good to about a five-hundredth over
+					# 400 rows; a matrix taken wrong is off by thousands
+					var eye_t := Transform3D(load("res://player.gd").eye_basis([c[13], c[14], c[15]]),
+						Vector3(c[10], -c[11], -c[12]) / 1000.0)
+					var dt: Transform3D = load("res://effects.gd").draw_transform(c[0],
+						Vector3i(c[1], c[2], c[3]), Vector3i(c[4], c[5], c[6]),
+						Vector3i(c[7], c[8], c[9]), eye_t, c[13])
+					var in_eye := eye_t.affine_inverse() * dt
+					var fb := Basis(Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, -1))
+					var rb := fb * in_eye.basis * fb
+					var tv := fb * in_eye.origin * 1000.0
+					var rtol := 20.0 * maxf(1.0, float(maxi(maxi(absi(c[4]), absi(c[5])), absi(c[6]))) / 4096.0)
+					var ttol := 2.0 + tv.length() * 0.003
+					var dm_bad := []
+					for i in 3:
+						for j in 3:
+							if absf(rb[j][i] * 4096.0 - float(c[16 + 3 * i + j])) > rtol:
+								dm_bad.append("R%d%d %.1f/%d" % [i + 1, j + 1, rb[j][i] * 4096.0, c[16 + 3 * i + j]])
+						if absf(tv[i] - float(c[25 + i])) > ttol:
+							dm_bad.append("TR%d %.1f/%d" % [i, tv[i], c[25 + i]])
+					got = 1 if dm_bad.is_empty() else 0
+					if got == 0 and first == "":
+						first = "draw_matrix +8 0x%x turn %s scale %s place %s eye %s view %s: godot/the game %s" % [c[0],
+							str(c.slice(1, 4)), str(c.slice(4, 7)), str(c.slice(7, 10)), str(c.slice(10, 13)),
+							str(c.slice(13, 16)), str(dm_bad)]
 				"sprite_digit":
 					got = KFMessages.sprite_digit(c[0])
 				"half_back":
