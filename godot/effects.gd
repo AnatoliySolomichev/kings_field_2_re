@@ -159,6 +159,14 @@ func _ready() -> void:
 				KFProps.blend_modes(n)       # the rates, as the GPU blends them
 
 
+# sub_8005bbf4, game_main's once a game starts: every one of the 128 slots'
+# +0 0xff -- free -- and nothing else of them touched.
+# @orig game:0x8005bbf4 sub_8005bbf4  status:verified -- tools/routines.py, the game's own over a1's slots strewn at random, 3 of 3 tables byte for byte; the self-test this to it
+func free_all() -> void:
+	for k in COUNT:
+		m[k * STRIDE] = 0xFF
+
+
 # @port data -- fxrecords.json: spell_table's records, by kind
 func load_records(path := "res://fxrecords.json") -> void:
 	if not FileAccess.file_exists(path):
@@ -170,13 +178,12 @@ func load_records(path := "res://fxrecords.json") -> void:
 		records[int(k)] = PackedByteArray((d["records"][k] as Array).map(func(v): return int(v)))
 
 
-# @port helper -- every slot free, as init leaves them
+# @port helper -- every slot free, as init leaves them: the slots zeroed (game_main's block_zero of 0x801b77ec, which holds them) and freed (free_all)
 func clear() -> void:
 	heard.clear()
 	m.resize(COUNT * STRIDE)
 	m.fill(0)
-	for k in COUNT:
-		m[k * STRIDE] = 0xFF
+	free_all()
 	tick_frame.resize(0x2B8)
 	tick_frame.fill(0)
 	trails.resize(4 * 576)

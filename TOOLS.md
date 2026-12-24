@@ -2045,7 +2045,10 @@ product's low word not kept 34, the halfwords unsigned 230. And
 the 28 levels, each loaded by the game's own load_object_placement
 (`mipsrun.level_cpu`), each row the record and its type row with what the
 routine left -- 2115 of 2115 against `player.gd collide_target`; put back,
-the height scaled as the record's `+0xc` is fails 790.
+the height scaled as the record's `+0xc` is fails 790. And `sub_8005bbf4`
+(`effect_free_cases`), game_main's freeing of the 128 effect slots, over
+them strewn at random: 3 of 3 tables byte for byte against `effects.gd
+free_all`; put back, a byte more cleared fails all three.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

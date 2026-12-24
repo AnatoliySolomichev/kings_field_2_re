@@ -3590,6 +3590,14 @@ func _routines() -> bool:
 				"vec_madd_s16":
 					var vm := KFCreatureAI.vec_madd_s16(Vector3i(c[0], c[1], c[2]), Vector3i(c[3], c[4], c[5]), c[6])
 					got = 1 if vm == Vector3i(c[7], c[8], c[9]) else 0
+				"effect_slots_free":
+					# the slots strewn as the game's were, then effects.gd free_all over them
+					var fx = load("res://effects.gd").new()
+					var nb: int = (c.size() - 1) / 2
+					fx.m = PackedByteArray(c.slice(0, nb))
+					fx.free_all()
+					got = 1 if fx.m == PackedByteArray(c.slice(nb, 2 * nb)) else 0
+					fx.free()
 				"meter_gain":
 					got = KFWeapon.gain(c[0], c[1])
 				"creature_type_damage":

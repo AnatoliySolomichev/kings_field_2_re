@@ -373,6 +373,7 @@ def cases(n=300, snap=SNAP):
     del cpu.hooks[RENDER_FRAME]
     out["actor_set_animation"] = rows
     out["screen_capture"] = capture_cases(open(path, "rb").read(), rg)
+    out["effect_slots_free"] = effect_free_cases(cpu, rg)
     out["collide_target"] = target_cases()
     return out
 
@@ -414,6 +415,22 @@ def target_cases():
                         + [s32(cpu.rd(TARGET_POS + 4 * i, 4)) for i in range(3)]
                         + [cpu.rd(TARGET_RADIUS, 2), cpu.rd(TARGET_HEIGHT, 2),
                            -1 if e == 0xBEEF else e, 1])
+    return rows
+
+
+EFFECT_SLOTS_FREE, EFFECT_SLOTS, EFFECT_BYTES = 0x8005BBF4, 0x801B80EC, 128 * 0x4C
+
+
+def effect_free_cases(cpu, rg, n=3):
+    """sub_8005bbf4, the game's own, over the 128 effect slots strewn at
+    random: each row the slots' bytes before and after, and 1."""
+    rows = []
+    for _ in range(n):
+        before = [rg.randrange(256) for _ in range(EFFECT_BYTES)]
+        for i, v in enumerate(before):
+            cpu.wr(EFFECT_SLOTS + i, 1, v)
+        cpu.call(EFFECT_SLOTS_FREE)
+        rows.append(before + [cpu.rd(EFFECT_SLOTS + i, 1) for i in range(EFFECT_BYTES)] + [1])
     return rows
 
 
