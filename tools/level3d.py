@@ -3,6 +3,8 @@
 
     python3 tools/level3d.py 0                 out/godot/ -- obj, mtl, textures, project
     python3 tools/level3d.py 0 --cells 20      a 20x20 corner of it, for a quick look
+    python3 tools/level3d.py 5 --level-only    the level alone, without the case exports
+                                               every level shares (CASE_EXPORTS)
 
 Everything this needs is decoded (FORMATS.md section 4):
 
@@ -1893,14 +1895,98 @@ func _physics_process(dt: float) -> void:
 '''
 
 
-def project(lv, out="out/godot", start=(57, 4)):
+# The exports that run the game's own code over their cases through
+# tools/mipsrun.py and depend on no level. One after another they were 300 of
+# a build's 340 seconds (2026-12-24: against 97, mapview 60, smith 45, records
+# 39, sage 35, cardq 29); side by side, each in a process of its own forked
+# at the start of the build, they take as long as the longest. --level-only
+# leaves them out and the files of the last whole build stand, for a run over
+# every level, which would otherwise make the same files 28 times.
+CASE_EXPORTS = (("against", "the cases against the game's own"),
+                ("mapview", "the map view"),
+                ("cardq", "the card's question"),
+                ("sage", "the sage"),
+                ("records", "the records"),
+                ("smith", "the smith"))
+
+
+def case_export(name, out):
+    """One case export, as the build ran it in-process until 2026-12-24.
+    Spelled out, not looked up, so that tools/build.py --changed, which
+    follows `module.name`, still takes an edit to one of them to the self-test."""
+    if name == "against":
+        import against
+        against.export(out)
+    elif name == "mapview":
+        import mapview
+        mapview.export(out)
+    elif name == "cardq":
+        import cardq
+        cardq.export(out)
+    elif name == "sage":
+        import sage
+        sage.export(out)
+    elif name == "records":
+        import records
+        records.export(out)
+    elif name == "smith":
+        import smith
+        smith.export(out)
+
+
+def _case_child(name, what, out, w):
+    """In the forked process: the export, its print-out and its failure
+    handed back through `w`, for the build to print where it waits."""
+    import io
+    sys.stdout = text = io.StringIO()
+    err = None
+    try:
+        case_export(name, out)
+    except Exception as e:
+        err = f"{what} skipped: {e}"
+    w.send((text.getvalue(), err))
+
+
+def start_case_exports(out="out/godot"):
+    """Fork one process for each case export; they run beside the build."""
+    import multiprocessing
+    ctx = multiprocessing.get_context("fork")
+    os.makedirs(out, exist_ok=True)
+    sys.stdout.flush()                   # or each child prints it again on its way out
+    jobs = []
+    for name, what in CASE_EXPORTS:
+        r, w = ctx.Pipe(duplex=False)
+        p = ctx.Process(target=_case_child, args=(name, what, out, w), daemon=True)
+        p.start()
+        w.close()
+        jobs.append((what, p, r))
+    return jobs
+
+
+def finish_case_exports(jobs):
+    """Wait for the case exports; print what they printed and which failed."""
+    for what, p, r in jobs:
+        try:
+            text, err = r.recv()
+        except EOFError:                 # died without a word
+            text, err = "", None
+        p.join()
+        if text:
+            print(text, end="")
+        if err or p.exitcode:
+            print(err or f"{what} skipped: exit {p.exitcode}")
+
+
+def project(lv, out="out/godot", start=(57, 4), cases=True):
     """Write the Godot side: the scene, the scripts, and the collision data.
 
     The scripts live in `godot/` rather than in string literals here, so they
-    can be edited as code.
+    can be edited as code. `cases`: True starts the case exports here, False
+    leaves them out (--level-only), a list is jobs the caller started.
     """
     import shutil
     import gdcoll
+    jobs = start_case_exports(out) if cases is True else (cases or [])
     grid = grid_of(lv)
     cx, cz = start
     h = grid[(cz * W + cx) * CELLB + 6]
@@ -2003,11 +2089,6 @@ def project(lv, out="out/godot", start=(57, 4)):
         knock.export(out)
     except Exception as e:
         print(f"knock-back cases skipped: {e}")
-    try:
-        import against
-        against.export(out)
-    except Exception as e:
-        print(f"the cases against the game's own skipped: {e}")
     try:
         import weapon
         weapon.export(out)
@@ -2132,30 +2213,8 @@ def project(lv, out="out/godot", start=(57, 4)):
     try:
         import levelmap
         levelmap.export(out)
-        import mapview
-        mapview.export(out)
     except Exception as e:                       # no disc, no maps
         print(f"level maps skipped: {e}")
-    try:
-        import cardq
-        cardq.export(out)
-    except Exception as e:                       # no menu1, no question
-        print(f"the card's question skipped: {e}")
-    try:
-        import sage
-        sage.export(out)
-    except Exception as e:                       # no menu1, no sage
-        print(f"the sage skipped: {e}")
-    try:
-        import records
-        records.export(out)
-    except Exception as e:                       # no menu1, no records
-        print(f"the records skipped: {e}")
-    try:
-        import smith
-        smith.export(out)
-    except Exception as e:                       # no menu1, no smith
-        print(f"the smith skipped: {e}")
     try:
         import pausescreen
         pausescreen.export(out)
@@ -2323,6 +2382,7 @@ def project(lv, out="out/godot", start=(57, 4)):
         warps.export(out)
     except Exception as e:                       # no snapshot, no teleport cases
         print(f"teleport cases skipped: {e}")
+    finish_case_exports(jobs)
     print(f"godot project in {out}/ — player starts in cell ({cx},{cz})")
 
 
@@ -2416,6 +2476,8 @@ if __name__ == "__main__":
     limit = None
     if "--cells" in sys.argv:
         limit = int(sys.argv[sys.argv.index("--cells") + 1])
+    # the case exports first, so they run under the meshes as well
+    cases = "--level-only" not in sys.argv and start_case_exports()
     if "--obj" in sys.argv:
         write(lv, limit=limit)            # the flat, unlit OBJ, kept for viewers
     else:
@@ -2427,6 +2489,6 @@ if __name__ == "__main__":
         build_held_gltf(lv)
         build_collision_gltf(lv)
         build_sky_gltf(lv)
-    project(lv)
+    project(lv, cases=cases)
     if "--no-check" not in sys.argv and not verify():
         sys.exit(1)

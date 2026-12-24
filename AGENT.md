@@ -1097,6 +1097,13 @@ Do not rediscover these.
   sounds, a creature waiting on a chest) were found only by pressing USE
   before every object of a level headless. Leave a row untyped, and have a
   check run the path end to end (`worldcheck.gd _given`).
+* **`build.py --changed` follows `module.name`, not a path.** On 2026-12-24
+  level3d.py's six slow case exports were first put side by side as
+  `tools/<name>.py --export` subprocesses; from then on an edit to smith.py
+  would no longer have brought in the self-test that reads smith.json, and
+  nothing would have said so. They run in forked processes through
+  `case_export`, which names each `module.export`. A tool run by its path,
+  or a module looked up by a string, needs a name the selection can follow.
 * **An address without an executable is not a fact.** Three of the four
   programs on the disc load at `0x80011000`, so `0x80013a20` names one routine
   in `OPEN.EXE` and a different one in `GAME.EXE`. Say which.

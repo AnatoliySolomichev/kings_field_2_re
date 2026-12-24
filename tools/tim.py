@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """PlayStation TIM image decoder + scanner for embedded TIMs in a blob."""
+import os
 import struct
 
 TIM_ID = 0x10
@@ -103,4 +104,10 @@ def write_png(path, w, h, px):
            + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
            + chunk(b"IDAT", zlib.compress(bytes(raw), 6))
            + chunk(b"IEND", b""))
-    open(path, "wb").write(png)
+    # Through a file of its own and a rename: tools/level3d.py runs its case
+    # exports side by side with the rest of the build, and read/ takes pages
+    # from readables, useitem and sage alike, so two writers can meet on one name.
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "wb") as fh:
+        fh.write(png)
+    os.replace(tmp, path)

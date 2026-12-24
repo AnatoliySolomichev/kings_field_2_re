@@ -1920,6 +1920,25 @@ python3 tools/level3d.py 0
 ```
 
 and the port walks from level 0 into level 4 and back (`godot/crossing.gd`).
+
+Most of a build is not the level. Six exports run the game's own code over
+their cases through `mipsrun.py` and write the same files whatever the level:
+`against`, `mapview`, `smith`, `records`, `sage` and `cardq` (`CASE_EXPORTS`).
+One after another they were 300 of a build's 340 seconds, and the 27 levels
+built in a row on 2026-12-24 took 2.6 hours to make the same six files 27
+times. Now each runs in a process of its own, forked before the meshes, so
+a build takes about as long as the slowest of them (`against`; level 0 in
+103 seconds). The six still go through `case_export`, which names each
+`module.export`, so `build.py --changed` still takes an edit to one of them to
+the self-test. `--level-only` leaves them out: the level alone, in about a
+minute (69 seconds for level 1), and the files of the last whole build stand.
+To build every level, give the others `--level-only` and build level 0 last
+without it:
+
+```
+for lv in $(seq 1 27); do python3 tools/level3d.py $lv --level-only --no-check; done
+python3 tools/level3d.py 0
+```
 `python3 tools/crossing.py` lists every level's crossings; `--check` holds the
 reading to the crossings bp16 recorded, and reads off the walk what a change
 of level writes into the player's block (`player_check`: the place and
