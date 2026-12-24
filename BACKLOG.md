@@ -581,8 +581,9 @@ What is left of movement:
    throws", though no record holds one);
    `player_take_hit`'s effect arms 1 and 2 (the darts' and the bobbing bolts'),
    which the port does not run; the creatures' half of
-   `effect_strike` (`0x8004ceac`); the drawing's light (its matrices and view
-   test are in, FORMATS.md "The four matrices"); and a recording -- bp26 on level 4 by a model-53 creature
+   `effect_strike` (`0x8004ceac`); the drawing's palette row, `+0xe` (its
+   matrices, view test, light and rate are in, FORMATS.md "The four
+   matrices"); and a recording -- bp26 on level 4 by a model-53 creature
    -- to hold the bolts' strikes and the damage to what the game did.
    **The player hits back too** (tools/weapon.py, godot/weapon.gd): the swing,
    the probe, the damage, the flinch, the dying and the push -- checked against

@@ -847,8 +847,12 @@ EFFECT_MODELS = range(0x28, 0x6E)
 
 def build_effects_gltf(lv, out="out/godot"):
     """The resident models the effects draw (model_table[+3 + 0x28]), one
-    node each, `mNNN`, for godot/effects.gd to copy. Lit by the level's
-    lighting class 0 -- which class the effect draw uses is not read yet."""
+    node each, `mNNN`, for godot/effects.gd to copy. Lit here by the level's
+    lighting class 0, which only a primitive with no texture keeps:
+    effects.gd lights the rest at the draw through the world's shader, by
+    what render_walk hands draw_model_plain -- the cell's class, the second
+    class +0xc and how far +0x12 -- and draws them at the rate the flags +9
+    ask (5, nearly every effect's: all of it added)."""
     import modelbank
     vram = object_vram(lv)
     look = lighting.table()

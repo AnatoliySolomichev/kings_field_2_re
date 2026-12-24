@@ -4361,15 +4361,17 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 # (draw_transform).
 # A slot whose +8 & 3 is 1 or 3 is drawn only while the frame's view_table
 # byte at its +0x18 has a bit of its +0xa (KFView.effect_seen); 2 anywhere.
-# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model, the place, the turn and the scale against each of the four matrices (draw_transform, verified), and the view's test (view.gd effect_seen, verified); not +0xe and the light
+# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model, the place, the turn and the scale against each of the four matrices (draw_transform, verified), the view's test (view.gd effect_seen, verified), and the light and the rate (_light); not +0xe, the palette's row every primitive's CLUT is moved by (0x1f800084)
 func _draw_all() -> void:
 	var live := {}
 	var v := KFView.frame
 	var eye := Transform3D.IDENTITY
 	var pitch := 0
+	var eye_cell := [0, 0, 2]
 	if camera and camera.is_inside_tree():
 		eye = camera.global_transform.orthonormalized()
 		pitch = int(player.call("view_angles")[0])
+		eye_cell = [int(player.get("gx")), int(player.get("gz")), 1 if int(player.get("layer")) == 0 else 2]
 	for k in COUNT:
 		var s := k * STRIDE
 		if m[s] == 0xFF or (m[s + 8] & 3) == 0:
@@ -4395,12 +4397,76 @@ func _draw_all() -> void:
 		node.transform = draw_transform(m[s + 8], Vector3i(u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C)),
 			Vector3i(s16(s + 0x30), s16(s + 0x32), s16(s + 0x34)),
 			Vector3i(s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)), eye, pitch)
+		if seen:
+			_light(k, s, node, eye_cell)
 	for k in nodes.keys():
 		if not live.has(k):
 			var n = nodes[k]
 			if n[0] != null:
 				(n[0] as Node).queue_free()
 			nodes.erase(k)
+			lit.erase(k)
+
+
+var lit := {}                      # slot -> [its node, its meshes, [mesh, surface, world material]..., the rate, the light's key]
+
+
+# The light and the rate an effect is drawn with: what each of render_walk's
+# four arms hands draw_model_plain (0x80041744 the first) -- the floor +0xa,
+# the second class +0xc and how far +0x12, the turn (0x800 on the yaw for
+# the view's matrix), the draw flags +9 -- through KFLight.model_light into
+# its meshes' instance parameters, by which scroll.gd's shader lights each
+# face; with no matrix (+8 & 0xc 0xc) the class is the player's cell's at
+# player_layer (0x8003e600), `eye_cell` [x, z, floor]. The flags' bit 4 draws
+# every primitive semi-transparent at the rate & 3 (KFLight.semi_rate): 5,
+# nearly every effect's, adds it all to what is behind. A primitive with no
+# texture keeps the bake's light.
+# @orig game:0x80041744 render_walk+0xc60  status:transcribed -- the floor, the second class, how far, the turn and the flags each arm hands draw_model_plain; its light is KFLight.model_light's and its walker KFLight.semi_rate's, both verified
+func _light(k: int, s: int, node: Node3D, eye_cell: Array) -> void:
+	if coll == null or coll.look.is_empty():
+		return
+	var have: Array = lit.get(k, [])
+	if have.is_empty() or have[0] != node:
+		var meshes: Array = node.find_children("*", "MeshInstance3D", true, false)
+		if node is MeshInstance3D:
+			meshes.append(node)
+		var scroll := get_node_or_null("../Scroll")
+		var base := []
+		for mesh in meshes:
+			var mi := mesh as MeshInstance3D
+			for i in (mi.mesh.get_surface_count() if mi.mesh else 0):
+				var cur = mi.get_active_material(i)
+				if cur is BaseMaterial3D and (cur as BaseMaterial3D).albedo_texture != null \
+						and scroll != null and scroll.has_method("world_of"):
+					var w: ShaderMaterial = scroll.call("world_of", cur)
+					mi.set_surface_override_material(i, w)
+					base.append([mi, i, w])
+		have = [node, meshes, base, -2, null]
+		lit[k] = have
+	if (have[2] as Array).is_empty():
+		return
+	var rate := KFLight.semi_rate(m[s + 9] & 0x7F)
+	if rate != int(have[3]):
+		have[3] = rate
+		var scroll := get_node_or_null("../Scroll")
+		for b in have[2]:
+			var bm: ShaderMaterial = b[2]
+			if rate >= 0 and scroll != null and scroll.has_method("semi_of"):
+				bm = scroll.call("semi_of", bm, rate)
+			(b[0] as MeshInstance3D).set_surface_override_material(int(b[1]), bm)
+	var mode := m[s + 8] & 0xC
+	var cls: int
+	if mode == 0xC:
+		cls = KFLight.cell_class(coll, int(eye_cell[0]), int(eye_cell[1]), int(eye_cell[2]))
+	else:
+		cls = KFLight.cell_class(coll, s32(s + 0x18), s32(s + 0x20), m[s + 0xA])
+	var rot := KFLight.matrix_from_angles(coll, u16(s + 0x28), (u16(s + 0x2A) + (0x800 if mode == 0 else 0)) & 0xFFFF,
+		u16(s + 0x2C))
+	var key := [cls, m[s + 0xC], u16(s + 0x12), rot]
+	if str(have[4]) == str(key):
+		return
+	have[4] = key
+	KFLight.apply(have[1], KFLight.model_light(coll.look, cls, m[s + 0xC], u16(s + 0x12), rot))
 
 
 # The four matrices +8 & 0xc chooses (0x800416d8), each draw_model_plain's

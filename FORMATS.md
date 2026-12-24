@@ -7443,6 +7443,27 @@ spells up to flame name, and the marks' 0x40 and 0x57 were not among them,
 nor freeze's, thedek's or the weapons' magic's. It bakes all 58 that hold
 a TMD now (`tools/level3d.py EFFECT_MODELS`).
 
+**The light and the rate.** Each of the four arms hands `draw_model_plain`
+the same five more (`0x80041744` the first): the floor `+0xa` as `a0`, the
+second class `+0xc`, how far `+0x12`, the draw flags `+9` and `+4`. So an
+effect is lit as a creature is ("The light it is drawn with", below) -- its
+cell's class at the floor `+0xa` names, or for no matrix the player's cell
+at `player_layer` -- blended toward the second class, which is 0x34 for
+nearly every effect (`effect_setup`) and 0x33 for the particles, by
+0x1000: wholly the second's, wherever its fields are set. And the flags
+are 5 for nearly every effect -- bit 4, `model_prims_semi`, at rate 1:
+every primitive added to what is behind it, the texel times the light, as
+the flames are; a few have 4 (half and half) or 0. The port lit the effects
+by the level's class 0, baked, and drew opaque whatever primitive the TMD
+did not mark semi itself; since 2026-12-25 `effects.gd _light` lights them
+at the draw as the creatures are lit (the world's shader,
+`KFLight.model_light`) and draws all of each at its flags' rate
+(`KFLight.semi_rate`). What is left of the draw is `+0xe`, which
+`render_walk` puts at `0x1f800084` and every primitive walker adds to the
+primitive's CLUT: a palette row further down the page (0x40 a row) -- the
+spore's 0x40, the marks' 0x80 and 0xc0, a burst's `args << 6`, and some
+that flip between two rows every frame.
+
 **`sub_8002aa54`** is the cure: bit 1 the curse and 2 the darkness (the level
 cut to 0x40, the timer 0, so it ramps out), either of them the poison, 1 or 4
 the slowing cut to 0x40, 4 the paralysis. Blessings cure all seven.
