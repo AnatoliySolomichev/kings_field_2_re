@@ -54,6 +54,23 @@ static func within(a: int, below: int, b: int, above: int) -> bool:
 	return not (a < s32(b - above))
 
 
+# angle_diff (0x80016a98): the signed turn from a to b -- (b - a) & 0xfff,
+# less 0x1000 above 0x800. actor_turn asks it whether the creature faces its
+# target already; render_frame's compass spring how far to swing.
+# @orig game:0x80016a98 angle_diff  status:verified -- 300 of 300 calls of the game's own, the half turn either side among them (tools/routines.py); the self-test this to it
+static func angle_diff(a: int, b: int) -> int:
+	var d := (b - a) & 0xFFF
+	return d if d < 0x801 else d - 0x1000
+
+
+# angle_past (0x80016a68): whether a is at or ahead of b within half a turn,
+# ((a - b) & 0xfff) < 0x801 -- spring_to's way to the target, a creature's
+# turn and its side step.
+# @orig game:0x80016a68 angle_past  status:verified -- 300 of 300 calls of the game's own (tools/routines.py); the self-test this to it
+static func angle_past(a: int, b: int) -> bool:
+	return ((a - b) & 0xFFF) < 0x801
+
+
 # random_spread (0x80017108): ((rand() + rand() - 0x8000) * n) >> 15 -- at
 # most n either way, two rolls whatever n is, the product's low word as the
 # game's mult keeps it. A dying creature's gold, a splash's wobble.
@@ -115,7 +132,7 @@ static func spring_to(target: int, cur: int, vel: int, accel: int, friction: int
 	if (d <= tol or d >= 0x1000 - tol) and vel >= -accel and vel <= accel:
 		return target - cur
 	if cur != target:
-		vel += -accel if ((cur - target) & 0xFFF) < 0x801 else accel
+		vel += -accel if angle_past(cur, target) else accel
 	if vel > 0:
 		return vel - friction
 	if vel < 0:
@@ -407,12 +424,12 @@ func turn(a: Dictionary, target: int, most: int, accel: int) -> void:
 	# 0x8004e928
 	target = s16(target)
 	var yaw := s16(a["ry"])
-	if ((yaw - target) & 0xFFF) == 0:
+	if angle_diff(target, yaw) == 0:
 		a["turn"] = 0
 		return
 	# `most` as the caller loaded it, an unsigned halfword (lhu) that
 	# actor_walk_to hands on untouched: past 0x7fff no rate reaches it
-	if ((target - yaw) & 0xFFF) < 0x801:
+	if angle_past(target, yaw):
 		var r := s16(int(a["turn"]) + accel)
 		a["turn"] = s16(most) if most < r else r
 	else:
@@ -551,7 +568,7 @@ func move_horizontal(a: Dictionary, flags: int, others: Array, player: Vector3i)
 				var th: Vector2i = q["thing"]
 				var b := coll.vec_angle(th.x - int(a["px"]), th.y - int(a["pz"]))
 				var step_dir := s16(coll.vec_angle(sx, sz))
-				var side := (b + 0x400) if ((step_dir - s16(b)) & 0xFFF) < 0x801 else (b - 0x400)
+				var side := (b + 0x400) if angle_past(step_dir, s16(b)) else (b - 0x400)
 				side &= 0xFFF
 				var n := coll.isqrt(sx * sx + sz * sz)
 				sx = (-coll.game_sin(side) * n) >> 13

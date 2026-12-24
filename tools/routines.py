@@ -47,6 +47,7 @@ PLAYER_IN_RECT = 0x80046884
 LOB_SOLVE, GAME_SQRT12 = 0x80017210, 0x8007458C
 MATRIX_FROM_ANGLES = 0x800166F4
 WITHIN, RANDOM_SPREAD, VEC_MADD_S16, RAND = 0x80016D0C, 0x80017108, 0x800175A8, 0x800796C0
+ANGLE_DIFF, ANGLE_PAST = 0x80016A98, 0x80016A68
 ACTOR_SET_ANIMATION, RENDER_FRAME = 0x8005C0D4, 0x800422B8
 SCREEN_CAPTURE, FRAME_BEGIN_3D, FRAME_END_3D = 0x8003DAEC, 0x80035630, 0x80035700
 DRAW_SYNC, LOAD_IMAGE, STORE_IMAGE, MOVE_IMAGE = 0x80079BA0, 0x80079DC8, 0x80079E2C, 0x80079E90
@@ -348,6 +349,16 @@ def cases(n=300, snap=SNAP):
         rows.append(a + [x & 0xFFFF for x in v] + [k]
                     + [s32(cpu.rd(SCRATCH + 0x20 + 4 * i, 4)) for i in range(3)] + [1])
     out["vec_madd_s16"] = rows
+    # angle_diff and angle_past: two angles of any size, the half turn
+    # between them a unit either side among them
+    pairs = []
+    for _ in range(n):
+        a = rg.randrange(-0x10000, 0x10000)
+        b = a + rg.choice((0x800, 0x801, 0x7FF, -0x800, -0x801, 0, 0x1000,
+                           rg.randrange(-0x2000, 0x2000)))
+        pairs.append((a, b))
+    out["angle_diff"] = [[a, b, call(ANGLE_DIFF, a, b)] for a, b in pairs]
+    out["angle_past"] = [[a, b, call(ANGLE_PAST, a, b)] for a, b in pairs]
 
     # actor_set_animation (0x8005c0d4), which script_interpreter plays the
     # talker's animation with: +0xc and +0x18 written, the clock stepped to

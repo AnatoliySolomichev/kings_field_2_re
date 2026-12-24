@@ -3584,6 +3584,10 @@ func _routines() -> bool:
 						first = "collide_target slot %d: godot %s, the game %s" % [k, str(tgt), str(c.slice(2 + 0x44 + 24, 2 + 0x44 + 24 + 6))]
 				"within":
 					got = 1 if KFCreatureAI.within(c[0], c[1], c[2], c[3]) else 0
+				"angle_diff":
+					got = KFCreatureAI.angle_diff(c[0], c[1])
+				"angle_past":
+					got = 1 if KFCreatureAI.angle_past(c[0], c[1]) else 0
 				"random_spread":
 					var draws := [c[1], c[2]]
 					got = KFCreatureAI.random_spread(c[0], func() -> int: return int(draws.pop_front()))

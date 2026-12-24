@@ -83,10 +83,7 @@ func _process(dt: float) -> void:
 # render_frame, 0x80042448: the spring the ball's yaw rides on.
 # @orig game:0x80042448 render_frame+0x190  status:transcribed
 func _swing(view_yaw: int) -> void:
-	var d := (view_yaw - yaw) & 0xFFF
-	if d >= 0x801:
-		d -= 0x1000
-	vel += d
+	vel += KFCreatureAI.angle_diff(yaw, view_yaw)       # 0x80042448
 	if vel > 0:
 		vel -= (vel + 7) >> 3
 	elif vel < 0:

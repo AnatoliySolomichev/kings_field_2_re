@@ -2048,7 +2048,10 @@ routine left -- 2115 of 2115 against `player.gd collide_target`; put back,
 the height scaled as the record's `+0xc` is fails 790. And `sub_8005bbf4`
 (`effect_free_cases`), game_main's freeing of the 128 effect slots, over
 them strewn at random: 3 of 3 tables byte for byte against `effects.gd
-free_all`; put back, a byte more cleared fails all three.
+free_all`; put back, a byte more cleared fails all three. And `angle_diff`
+and `angle_past`, two angles of any size with the half turn between them a
+unit either side, 300 of 300 each against `KFCreatureAI`'s; the bound
+taken at 0x800 fails the creatures' runs before the routines are reached.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
