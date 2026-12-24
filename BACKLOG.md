@@ -886,7 +886,12 @@ FORMATS.md "A conversation, one USE at a time"). Left in them:
   thousand experience. It hands `KFGame.minutes` now (checked headless on
   level 0's world: at 125 minutes arm 2 keeps 5 in flag 4, eleven minutes
   on arm 4 sets flag 6; 0 and 0 before). Arm 1's unequipping of the sword
-  is in (`equip_weapon`, 0xff);
+  is in (`equip_weapon`, 0xff). And level 3's arm 1, once smith_choose has
+  answered, stores every button but USE's into `buttons` (`0x801b265c`) so
+  that nothing but USE comes in as a press the next frame: `_hook` handed
+  the USE binding in as 0 and dropped the store; it hands it and writes
+  `KFPad.now` now (headless on level 3's world: 0xffbf after the answer,
+  0 before);
 * **the speaker test**: an actor's `+1` is its model, so two talkers sharing
   a model would count as one; level 0 has none.
 
