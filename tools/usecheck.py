@@ -6,6 +6,8 @@ script errors each raises, grouped by where.
     python3 tools/usecheck.py 0 17       those levels
     python3 tools/usecheck.py --fight    the creatures instead: the player
                                          before each, attack and magic pressed
+    python3 tools/usecheck.py --talk     the creatures with a conversation:
+                                         USE and cancel, the lines and services
 
 It is slow -- a minute and more a level, the player put before 25 of its
 objects in turn with USE pressed -- so it is not one of build.py's steps;
@@ -25,9 +27,9 @@ import sys
 OUT = "out/godot"
 
 
-def run(lv, godot, fight=False):
+def run(lv, godot, mode=""):
     r = subprocess.run([godot, "--headless", "--path", OUT, "--script", "res://usecheck.gd",
-                        "--", str(lv)] + (["fight"] if fight else []),
+                        "--", str(lv)] + ([mode] if mode else []),
                        capture_output=True, text=True, timeout=900)
     lines = (r.stdout + r.stderr).splitlines()
     where = collections.Counter()
@@ -45,7 +47,7 @@ def main():
         print("godot not found")
         return 1
     shutil.copyfile("godot/usecheck.gd", f"{OUT}/usecheck.gd")
-    fight = "--fight" in sys.argv
+    mode = "fight" if "--fight" in sys.argv else "talk" if "--talk" in sys.argv else ""
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if args:
         levels = [int(a) for a in args]
@@ -54,7 +56,7 @@ def main():
                         for p in glob.glob(f"{OUT}/world[0-9][0-9].tscn"))
     bad = 0
     for lv in levels:
-        where, summary = run(lv, godot, fight)
+        where, summary = run(lv, godot, mode)
         n = sum(where.values())
         bad += n
         stale = "" if os.path.exists(f"{OUT}/grid{lv:02d}.bin") else " (an old build: no grid)"

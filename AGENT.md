@@ -296,7 +296,8 @@ steps. So (agreed with the owner, 2026-11-16):
 * **`python3 tools/usecheck.py` after a handover** and after a change to how
   the port's parts hand rows to one another: USE before every level's
   objects headless, the script errors counted (`--fight`: before every
-  creature, attack and magic). It is not a step of `--check` (a minute and
+  creature, attack and magic; `--talk`: every conversation, its lines and
+  services). It is not a step of `--check` (a minute and
   more a level); exit 1 on any error.
 * **A failure the whole run finds** that `--changed` let through is fixed in
   a commit of its own, and the report says which commit it was in and why

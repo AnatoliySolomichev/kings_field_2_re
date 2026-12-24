@@ -1591,7 +1591,10 @@ each one is also in its function's marker, as `partial` and what differs:
   `--fight` (the player before every creature, attack and magic by turns,
   every spell learned): no script error on any of the 28 levels. Of the
   levels in out/godot only 0, 4, 6 and 17 are built with their grid; the
-  rest ran on older builds.
+  rest ran on older builds. `--talk` (every creature with a conversation,
+  USE and the menus' cancel by turns, the talker's animation, the shops,
+  inns and sage opened and left): none either; a world still held at a
+  target's end says by what (a call, the talker's animation, a menu).
 * **The player's step the lob leads by** (`player.gd step`, 0x801b2600):
   read off `player_horizontal` and `player_vertical`, written where they
   write it, but no recording has the word -- the lob's checks draw it at

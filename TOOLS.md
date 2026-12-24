@@ -941,7 +941,10 @@ second; the script errors each level raises, counted by where. `python3
 tools/usecheck.py` for every level, `python3 tools/usecheck.py 0 17` for
 some; `--fight` puts the player 0x400 before each creature instead, every
 spell learned (F11's) and the MP kept full, the attack and the magic buttons
-pressed by turns. A minute and more a level, so not a step of `build.py`. Run it after a
+pressed by turns; `--talk` before each creature that has a conversation,
+USE and the menus' cancel by turns, 600 frames each -- the lines, the
+talker's animation, the shops, the inns and the sage opened and left. A
+minute and more a level, so not a step of `build.py`. Run it after a
 change to how the port's parts hand rows to one another, and after a
 handover: four places that took a KFObjRec row for a Dictionary passed every
 check for a month, and its first run over level 0 found two of them (the old

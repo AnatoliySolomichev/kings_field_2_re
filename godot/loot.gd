@@ -2636,12 +2636,12 @@ func _sage_page(doc: Node, page: int) -> void:
 # skills and the spells into the character -- and its calls acted out:
 # stamp_rect into the cells (doors.gd), the equipment, the stats, a banner,
 # and a thing given (object_give) once the call is over, where the game runs
-# its frames inside the call; smith_choose, which level 3's arm 1 asks for,
+# its frames inside the call; the light's frames (0x8005d948) played before
+# anything goes on (_light); smith_choose, which level 3's arm 1 asks for,
 # holds the call until it answers (talking's "wait", _choose_back). An
 # object's +0, +0x3f and scale go back with its lock and state (_write_view):
 # level 17's arm 0 puts the pad, object 63, on its floor (+0 2) as it sets
-# story flag 0x52, where only coming into the level again showed it. Not
-# acted: the light's frames (0x8005d948, 0x8003da10). The pad word an arm
+# story flag 0x52, where only coming into the level again showed it. The pad word an arm
 # stores (level 3's arm 1, after smith_choose) is KFPad.now. The play clock is the
 # port's KFGame.minutes (play_minutes), which level 0's arms 2 and 4 read --
 # it went in as 0 until 2026-12-24, and arm 4 never saw ten minutes pass.
