@@ -397,6 +397,9 @@ func _bytes() -> Dictionary:
 		KFLevelIn.wr(m, 0x801B25D4 + slot, int(player.worn[slot]))
 	KFLevelIn.wr(m, KFDeaths.IN_HAND, int(player.weapon_id))
 	KFLevelIn.wr(m, KFTicks.MUSIC_VOLUME, int(KFGame.sound[1]))
+	var au := KFAudio.get_audio()
+	KFLevelIn.wr(m, KFTicks.MUSIC_ON, int(au.music_playing), 4)      # 0x801b0a04
+	KFLevelIn.wr(m, KFTicks.MUSIC, int(au.music_seq) & 0xFFFF, 2)    # 0x801b0a08, the sequence's number
 	var an := get_node_or_null("../Actors")
 	var list: Array = an.get("actors") if an != null and an.get("actors") != null else []
 	for k in 200:
@@ -937,9 +940,11 @@ func _lake() -> void:
 # lays). Level 0's object 158 +0x10 and the word at 0x8009c21c are not kept,
 # so its flicker does not run. The finale's warp on is crossing.gd's warp
 # with warp_to's plan for record 0xd and scene 7 for the next scene to play
-# first; its short ending is _ended. Not acted: the sound, the level's load
-# (the port's warp loads it), player_state_reset (the warp's own), the
-# master volume, object_trigger's light, MoveImage.
+# first; its short ending is _ended. The music's calls -- turned down a
+# vertical blank at a time, stopped and closed -- go to KFAudio.run, each on
+# its blank. Not acted: the level's load (the port's warp loads it),
+# player_state_reset (the warp's own), the master volume, object_trigger's
+# light, MoveImage.
 # @port engine -- level_overlay_tick a frame at a time over the port's bytes
 func _tick() -> void:
 	var lv: int = player._level()
@@ -966,6 +971,7 @@ func _tick() -> void:
 	if calls.is_empty():
 		return
 	KFInfo.note("tick: level_overlay_tick's finale, %d calls" % calls.size())
+	KFAudio.get_audio().run({"calls": calls})
 	if str(calls[0][0]) == "warp_to":
 		if KFUseItem.warps.is_empty():
 			KFUseItem.load_from()

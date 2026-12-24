@@ -413,9 +413,12 @@ func _rand() -> int:
 	return (rand_next >> 16) & 0x7FFF
 
 
-# The calls KFSound's routines made, carried out: a key-on to libsnd, a VSync
-# a vertical blank's wait for what follows it.
-# @port engine -- the library's calls of a KFSound routine acted out, a VSync as a blank's wait
+# The calls KFSound's routines and the levels' code made, carried out: a
+# key-on to libsnd, the music's -- ["music", SsSeqSetVol's, SsSeqStop's or
+# SsSeqClose's address, the handle, ...] (KFTicks.MUSIC_STOP) -- to its
+# sequence, a VSync a vertical blank's wait for what follows it. The master
+# volume ("volume", SsSetMVol) the port's chip keeps at full.
+# @port engine -- the library's calls of a KFSound routine or a level's code acted out, a VSync as a blank's wait
 func run(w: Dictionary) -> void:
 	var calls: Array = w["calls"]
 	var wait := 0
@@ -423,12 +426,28 @@ func run(w: Dictionary) -> void:
 		match String(c[0]):
 			"vsync":
 				wait += 1
-			"key_on":
+			"key_on", "music":
 				if wait == 0:
-					lib.key_on(int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5]),
-						int(c[6]), int(c[7]))
+					_call(c)
 				else:
 					_later.append([wait, c])
+
+
+# @port helper -- one of run's calls, now
+func _call(c: Array) -> void:
+	if String(c[0]) == "key_on":
+		lib.key_on(int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5]), int(c[6]), int(c[7]))
+		return
+	var h := KFLibSnd.s16(int(c[2]))
+	match int(c[1]):
+		0x800677E8:
+			lib.seq_set_vol(h, int(c[3]), int(c[4]))
+		0x80071F9C:
+			lib.seq_stop(h)
+		0x80072CE8:
+			lib.seq_close(h)
+			if h == music_seq:
+				music_playing = 0                 # 0x801b0a04, as the finale writes it
 
 
 # The listener, as audio_listener_set copies it from camera_pose every frame:
@@ -530,8 +549,7 @@ func _blank() -> void:
 	for h in _later:
 		h[0] = int(h[0]) - 1
 		if int(h[0]) <= 0:
-			var c: Array = h[1]
-			lib.key_on(int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5]), int(c[6]), int(c[7]))
+			_call(h[1])
 		else:
 			keep.append(h)
 	_later = keep

@@ -8263,7 +8263,10 @@ which every menu ends with, the pause menu with 1 for its answers -3 and
 -2 -- stops the music for 1 (`sub_800152f8`), and else holds the music byte
 against the one kept as the menu came up (gp+0x170): turned on in the
 menu, it starts (`sub_80015240`); turned off, it stops (`menu.gd
-_music_back`). Not yet: SsSetMVol, the chip's main volume.
+_music_back`). The levels' code turns it down too -- the finale's
+(`level_overlay_tick`), 2 a vertical blank from the music byte, then on the
+short ending stopped and closed -- and `KFAudio.run` carries those calls
+out, each on its blank. Not yet: SsSetMVol, the chip's main volume.
 
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its
