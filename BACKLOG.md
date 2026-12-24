@@ -1440,8 +1440,8 @@ each one is also in its function's marker, as `partial` and what differs:
   stopped, SsSeqStop, SsSeqClose and SsSeqSetVol with it (23 of 23 under the
   library's whole tick); and the port plays it -- `audio.gd level_music`,
   `music_start` (`sub_80015240`), `music_stop` (`sub_800152f8`), byte 4 as
-  the crossing asked it (2026-12-24). Left: the fade out before a change
-  (`0x8018faf0`), the PAUSE screen's pause and replay (`cue_sound`,
+  the crossing asked it, faded out first as `level_load` does (2026-12-24).
+  Left: the PAUSE screen's pause and replay (`cue_sound`,
   `sub_80067acc`, which need `snd_tick`'s pause arm), the menus' stop and
   start (`sub_80027310`), SsSetMVol; and a player's ear (PLAYTEST A.110). Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
   no sequence on the disc reaches; they are left out (`control_arm`'s and

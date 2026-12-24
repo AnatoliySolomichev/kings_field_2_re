@@ -8236,16 +8236,23 @@ volume, a stop and a close among the ticks -- 23 of 23, 18 676 ticks, the
 library's state, both records and the open mask byte for byte, every write
 to the chip -- and the self-test holds `libsnd.gd` to it (`seqtick:`).
 
-**In the port, the music plays.** `godot/audio.gd level_music` does
-`level_load`'s part for byte 4 (0xff keeps the music; any other n stops and
-closes it, reads `sound/seqNN.seq` for n % 100 and under 100 starts it --
-the same n again too, as the game does), `music_start` is `sub_80015240`
-(the music byte `KFGame.sound[1]`, slot 1's bank, SsSeqOpen, SsSeqSetVol,
-SsSeqPlay for ever) and `music_stop` `sub_800152f8`; `crossing.gd` hands
-byte 4 as the crossing asked it. Not yet: the fade out over frames before a
-change (`0x8018faf0` stepping down), the PAUSE screen's pause and replay of
-the sequence (`cue_sound`, `sub_80067acc`) and the menus' stop and start
-(`sub_80027310`), and SsSetMVol, the chip's main volume.
+**In the port, the music plays.** `level_load`, after the textures, takes
+bytes 3 and 4 together: both 0xff, nothing; else its state 5 -- the
+music's buffer no longer good (`0x801b0a0c` 0), the music playing faded out
+2 a frame of the game's from the music byte (`0x8018faf0`, SsSeqSetVol at
+it; from the default 0x50, 40 frames, some 2.7 seconds), stopped and closed
+at 0, then the bank (byte 3 + 1 into slot 1) and the music (byte 4: entry
+0x222 + n % 100 read, and under 100 started by `sub_80015240`). So a new
+bank with byte 4 0xff leaves the music stopped. `godot/audio.gd
+level_bank`, `_fade_step`, `_after_fade`, `_music_read`, `music_start`
+(`sub_80015240`: the music byte `KFGame.sound[1]`, slot 1's bank,
+SsSeqOpen, SsSeqSetVol, SsSeqPlay for ever) and `music_stop`
+(`sub_800152f8`) are these; `crossing.gd` hands the block as the crossing
+asked it, its 0xff kept. The game's world is the old level's while it
+fades and reads; the port's is the new one's already. Not yet: the PAUSE
+screen's pause and replay of the sequence (`cue_sound`, `sub_80067acc`),
+the menus' stop and start (`sub_80027310`), and SsSetMVol, the chip's main
+volume.
 
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its

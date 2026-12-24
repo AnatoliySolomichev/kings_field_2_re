@@ -59,6 +59,9 @@ var music_playing := 0                # 0x801b0a04: sub_80015240 makes it 1, the
 var music_cue := 0xFF                 # the level block's byte 4 the music was asked as (0xff none)
 var music_seq := -1                   # 0x801b0a08: the number SsSeqOpen gave the music
 var music_loaded := false             # 0x801b0a0c: a sequence read into the music's buffer
+var fade_vol := 0                     # 0x8018faf0: the music's volume as level_load fades it
+var fade_next := []                   # bytes 3 and 4 waiting for the fade; [] none
+var fade_blanks := 0                  # vertical blanks into the game's frame (four a frame)
 var yaw := 0                          # 0x801b0a24, the yaw sound_play_3d reads
 var chunk_of := {}                    # slot -> the chunk its bank is in (sound_banks +0)
 var chunk_status := []                # the chunks' +4: 0 free, 1 wanted, 2 let go, 3 on its way
@@ -116,38 +119,76 @@ func _init() -> void:
 	load_pair(0, 0)
 
 
-# The level's bank into slot 1, as level_load asks for it with every level
-# it loads (0x80018b38..0x80018b7c): unless the block's byte 3 is 0xff, which
-# keeps the bank there, pair byte 3 + 1 -- the game reads it again even when
-# it is the one already there, which comes to the same bank under the same
-# vab id; the port keeps it.
-# Then the music (level_music), by byte 4 as the crossing asked it --
-# `music`, 0xff keeping what plays -- or the block's.
-# @orig game:0x80018b38 level_load+0x7e0  status:partial -- the level block's byte 3 into slot 1 (vab_load(2, n + 1, 1)), even when the music follows, then byte 4 (level_music); the fade before them not here
-func level_bank(block: Array, music := -1) -> void:
-	if block.size() < 5:
+# The level's bank and music, as level_load takes the block's bytes 3 and 4
+# -- `asked`, the block as the crossing asked it with its 0xff, or the
+# block's own: both 0xff, nothing; else state 5 (0x80018a70): the music's
+# buffer no longer good (0x801b0a0c 0), and the music playing faded out a
+# frame of the game's at a time (_fade_step), and only then the bank, byte 3
+# + 1 into slot 1 (vab_load(2, n + 1, 1)), and the music, byte 4
+# (_music_read). So a new bank with byte 4 0xff leaves the music stopped,
+# as in the game. The port keeps a bank already in the slot where the game
+# reads it again, which comes to the same bank under the same vab id.
+# @orig game:0x80018954 level_load+0x5fc  status:transcribed -- the test of bytes 3 and 4, state 5's start (0x801b0a0c 0, the fade's volume the music byte), the bank after the fade (0x80018b54..0x80018b7c)
+func level_bank(block: Array, asked := []) -> void:
+	var b: Array = asked if asked.size() >= 5 else block
+	if b.size() < 5:
 		return
-	if int(block[3]) != 0xFF:
-		var pair := int(block[3]) + 1
+	var b3 := int(b[3]) & 0xFF
+	var b4 := int(b[4]) & 0xFF
+	if b3 == 0xFF and b4 == 0xFF:
+		return
+	music_loaded = false                       # 0x80018a8c
+	fade_vol = int(KFGame.sound[1]) & 0xFFFF   # 0x80018a94: from the music byte
+	fade_next = [b3, b4]
+	if music_playing != 1:
+		_after_fade()
+
+
+# The fade out level_load runs a step a frame of the game's (state 5's
+# 0x80018a98..0x80018b34): the volume 2 lower, held to 0, SsSeqSetVol at it
+# both sides; at 0 the music stopped and closed (SsSeqStop, SsSeqClose,
+# 0x801b0a04 0), then the bank and the music (_after_fade). The game's world
+# is the old level's while it reads; the port's is the new one's already.
+# @orig game:0x80018a98 level_load+0x740  status:transcribed -- the fade: down by 2 a frame (four vertical blanks), SsSeqSetVol, at 0 stopped and closed; the world the new level's in the port while it runs
+func _fade_step() -> void:
+	if fade_next.is_empty():
+		return
+	if music_playing == 1:
+		fade_vol -= 2
+		if KFLibSnd.s16(fade_vol) <= 0:
+			fade_vol = 0
+		lib.seq_set_vol(music_seq, fade_vol, fade_vol)
+		if fade_vol != 0:
+			return
+		lib.seq_stop(music_seq)
+		lib.seq_close(music_seq)
+		music_playing = 0
+	_after_fade()
+
+
+# After the fade: byte 3, the bank, into slot 1 unless 0xff; byte 4, the
+# music, read and started unless 0xff (level_load's 0x80018b54..0x80018c20).
+# @port helper -- state 5's end, the bank then the music
+func _after_fade() -> void:
+	if fade_next.is_empty():
+		return
+	var b3 := int(fade_next[0])
+	var b4 := int(fade_next[1])
+	fade_next = []
+	if b3 != 0xFF:
+		var pair := b3 + 1
 		if int(loaded.get(1, -1)) != pair:
 			load_pair(1, pair)
-	level_music(music if music >= 0 else int(block[4]))
+	if b4 != 0xFF:
+		music_cue = b4
+		_music_read(b4)
 
 
-# level_load's music, the block's byte 4 = n: 0xff keeps the music in hand;
-# any other stops and closes it (0x80018b14: SsSeqStop, SsSeqClose, 0x801b0a04
-# 0 -- after a fade over frames, 0x8018faf0 stepping the volume down, which
-# is not here: it stops at once), reads VAB.T entry 0x222 + n % 100 into the
-# music's buffer (0x80018be0; the port's sound/seqNN.seq) and for n under 100
-# starts it (0x80018c0c: 0x801b0a0c 1, sub_80015240). The same n again is
-# stopped and started again, as the game does.
-# @orig game:0x80018b80 level_load+0x828  status:partial -- byte 4: the music stopped, read and started; not the fade out before it (0x8018faf0)
-func level_music(n: int) -> void:
-	n &= 0xFF
-	if n == 0xFF:
-		return
-	music_cue = n
-	music_stop()
+# Byte 4 = n's sequence: VAB.T entry 0x222 + n % 100 read into the music's
+# buffer (0x80018be0; the port's sound/seqNN.seq) and for n under 100 started
+# (0x80018c0c: 0x801b0a0c 1, sub_80015240).
+# @orig game:0x80018b80 level_load+0x828  status:transcribed -- byte 4: the sequence read and, under 100, started
+func _music_read(n: int) -> void:
 	music_loaded = false
 	var path := "res://sound/seq%02d.seq" % (n % 100)
 	if not FileAccess.file_exists(path):
@@ -472,9 +513,12 @@ func _process(dt: float) -> void:
 		_blank()
 
 
-# @port engine -- one vertical blank: vblank_count (0x8001a438's), the chip, libsnd's tick, the waits
+# @port engine -- one vertical blank: vblank_count (0x8001a438's), the chip, libsnd's tick, the waits, the music's fade a frame of the game's in four
 func _blank() -> void:
 	blanks = (blanks + 1) & 0xFFFFFFFF
+	fade_blanks = (fade_blanks + 1) & 3
+	if fade_blanks == 0:
+		_fade_step()
 	KFGame.vblank_tick(blanks)
 	spu.vblank()
 	lib.spu.clear()

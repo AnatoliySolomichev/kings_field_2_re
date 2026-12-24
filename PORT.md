@@ -43,16 +43,16 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1697 functions in 79 files: **814 reproduce
-code of the game** and 883 are the port's own
-(221 check, 49 data, 212 engine, 401 helper). 909 markers, 1759 addresses cited in
+1699 functions in 79 files: **815 reproduce
+code of the game** and 884 are the port's own
+(221 check, 49 data, 212 engine, 402 helper). 910 markers, 1766 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
 | open | 293 | 11 | 3 | 20002 | 1692 (8%) |
-| game | 859 | 454 | 377 | 97622 | 67854 (69%) |
+| game | 859 | 454 | 378 | 97622 | 67854 (69%) |
 | end | 167 | 5 | 0 | 9966 | 373 (3%) |
 
 Those percentages are of *all* the code in the image, which includes
@@ -433,33 +433,35 @@ and to the markers -- a routine is the logic's or the engine's.
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`get_audio`](godot/audio.gd#L76) | — port's own, *engine*: the one sound for the run, at the tree's root | |
-| [`release`](godot/audio.gd#L89) | — port's own, *engine*: the sound freed if it never reached the tree (the self-test) | |
-| [`_init`](godot/audio.gd#L96) | — port's own, *data*: pairs.json and the pitch table, which tools/vab.py and tools/libsnd.py write; the chip; pair 0 into slot 0 -- before the tree has it, so the sound can be asked for at once | |
-| [`level_bank`](godot/audio.gd#L127) | `game:0x80018b38` level_load+0x7e0 | partial |
-| [`level_music`](godot/audio.gd#L145) | `game:0x80018b80` level_load+0x828 | partial |
-| [`music_start`](godot/audio.gd#L168) | `game:0x80015240` sub_80015240 | transcribed |
-| [`music_stop`](godot/audio.gd#L184) | `game:0x800152f8` sub_800152f8 | transcribed |
-| [`load_pair`](godot/audio.gd#L195) | `game:0x80015908` vab_load_step | partial |
-| [`weapon_bank`](godot/audio.gd#L228) | `game:0x8002bf00` equip_weapon+0x140 | verified |
-| [`spell_bank`](godot/audio.gd#L250) | — port's own, *helper*: the bank load of player.gd set_spell_a and set_spell_b, which hold the slot and the hand | |
-| [`keep_banks`](godot/audio.gd#L277) | `game:0x800408d0` sound_banks_keep | verified |
-| [`pool_take`](godot/audio.gd#L295) | `game:0x80015b9c` sound_pool_take | verified |
-| [`pool_load`](godot/audio.gd#L325) | `game:0x80015e18` vab_load+0x138 | partial |
-| [`tone_of`](godot/audio.gd#L347) | — port's own, *data*: type_tone, the rows' +0xf tools/sound.py exports | |
-| [`door`](godot/audio.gd#L354) | — port's own, *engine*: the doors' object_sound acted out | |
-| [`world`](godot/audio.gd#L360) | — port's own, *engine*: the game's bytes sound_play and sound_play_3d read, off the port | |
-| [`_rand`](godot/audio.gd#L370) | `game:0x800796c0` rand | transcribed |
-| [`run`](godot/audio.gd#L378) | — port's own, *engine*: the library's calls of a KFSound routine acted out, a VSync as a blank's wait | |
-| [`listen`](godot/audio.gd#L399) | `game:0x800156bc` audio_listener_set | transcribed |
-| [`ui`](godot/audio.gd#L410) | — port's own, *engine*: KFSound.ui_sound's calls acted out | |
-| [`play_at`](godot/audio.gd#L421) | — port's own, *engine*: KFSound.sound_play's calls acted out, at a volume of the caller's | |
-| [`play_2d`](godot/audio.gd#L430) | — port's own, *engine*: KFSound.sound_play_2d's calls acted out | |
-| [`object`](godot/audio.gd#L440) | — port's own, *engine*: KFSound.object_sound's calls acted out | |
-| [`cue`](godot/audio.gd#L448) | — port's own, *engine*: KFSound.sound_cue_at and cue_far's calls acted out | |
-| [`landing`](godot/audio.gd#L456) | — port's own, *engine*: KFSound.landing_sound's calls acted out | |
-| [`_process`](godot/audio.gd#L466) | — port's own, *engine*: the console's vertical blank, on which snd_tick runs (VSyncCallback) | |
-| [`_blank`](godot/audio.gd#L476) | — port's own, *engine*: one vertical blank: vblank_count (0x8001a438's), the chip, libsnd's tick, the waits | |
+| [`get_audio`](godot/audio.gd#L79) | — port's own, *engine*: the one sound for the run, at the tree's root | |
+| [`release`](godot/audio.gd#L92) | — port's own, *engine*: the sound freed if it never reached the tree (the self-test) | |
+| [`_init`](godot/audio.gd#L99) | — port's own, *data*: pairs.json and the pitch table, which tools/vab.py and tools/libsnd.py write; the chip; pair 0 into slot 0 -- before the tree has it, so the sound can be asked for at once | |
+| [`level_bank`](godot/audio.gd#L132) | `game:0x80018954` level_load+0x5fc | transcribed |
+| [`_fade_step`](godot/audio.gd#L153) | `game:0x80018a98` level_load+0x740 | transcribed |
+| [`_after_fade`](godot/audio.gd#L172) | — port's own, *helper*: state 5's end, the bank then the music | |
+| [`_music_read`](godot/audio.gd#L191) | `game:0x80018b80` level_load+0x828 | transcribed |
+| [`music_start`](godot/audio.gd#L209) | `game:0x80015240` sub_80015240 | transcribed |
+| [`music_stop`](godot/audio.gd#L225) | `game:0x800152f8` sub_800152f8 | transcribed |
+| [`load_pair`](godot/audio.gd#L236) | `game:0x80015908` vab_load_step | partial |
+| [`weapon_bank`](godot/audio.gd#L269) | `game:0x8002bf00` equip_weapon+0x140 | verified |
+| [`spell_bank`](godot/audio.gd#L291) | — port's own, *helper*: the bank load of player.gd set_spell_a and set_spell_b, which hold the slot and the hand | |
+| [`keep_banks`](godot/audio.gd#L318) | `game:0x800408d0` sound_banks_keep | verified |
+| [`pool_take`](godot/audio.gd#L336) | `game:0x80015b9c` sound_pool_take | verified |
+| [`pool_load`](godot/audio.gd#L366) | `game:0x80015e18` vab_load+0x138 | partial |
+| [`tone_of`](godot/audio.gd#L388) | — port's own, *data*: type_tone, the rows' +0xf tools/sound.py exports | |
+| [`door`](godot/audio.gd#L395) | — port's own, *engine*: the doors' object_sound acted out | |
+| [`world`](godot/audio.gd#L401) | — port's own, *engine*: the game's bytes sound_play and sound_play_3d read, off the port | |
+| [`_rand`](godot/audio.gd#L411) | `game:0x800796c0` rand | transcribed |
+| [`run`](godot/audio.gd#L419) | — port's own, *engine*: the library's calls of a KFSound routine acted out, a VSync as a blank's wait | |
+| [`listen`](godot/audio.gd#L440) | `game:0x800156bc` audio_listener_set | transcribed |
+| [`ui`](godot/audio.gd#L451) | — port's own, *engine*: KFSound.ui_sound's calls acted out | |
+| [`play_at`](godot/audio.gd#L462) | — port's own, *engine*: KFSound.sound_play's calls acted out, at a volume of the caller's | |
+| [`play_2d`](godot/audio.gd#L471) | — port's own, *engine*: KFSound.sound_play_2d's calls acted out | |
+| [`object`](godot/audio.gd#L481) | — port's own, *engine*: KFSound.object_sound's calls acted out | |
+| [`cue`](godot/audio.gd#L489) | — port's own, *engine*: KFSound.sound_cue_at and cue_far's calls acted out | |
+| [`landing`](godot/audio.gd#L497) | — port's own, *engine*: KFSound.landing_sound's calls acted out | |
+| [`_process`](godot/audio.gd#L507) | — port's own, *engine*: the console's vertical blank, on which snd_tick runs (VSyncCallback) | |
+| [`_blank`](godot/audio.gd#L517) | — port's own, *engine*: one vertical blank: vblank_count (0x8001a438's), the chip, libsnd's tick, the waits, the music's fade a frame of the game's in four | |
 
 ### [`godot/barrels.gd`](godot/barrels.gd)
 
@@ -2455,17 +2457,17 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80014fb0` game_main+0x3dc | [`godot/game.gd:151`](godot/game.gd#L151) | `func leave` | transcribed |
 | `game:0x80014ff4` game_main+0x420 | [`godot/game.gd:152`](godot/game.gd#L152) | `func leave` | transcribed |
 | `game:0x80015034` game_main+0x460 | [`godot/menu.gd:2753`](godot/menu.gd#L2753) | `func _quit` | transcribed |
-| `game:0x80015240` sub_80015240 | [`godot/audio.gd:167`](godot/audio.gd#L167) | `func music_start` | transcribed |
-| `game:0x800152f8` sub_800152f8 | [`godot/audio.gd:183`](godot/audio.gd#L183) | `func music_stop` | transcribed |
+| `game:0x80015240` sub_80015240 | [`godot/audio.gd:208`](godot/audio.gd#L208) | `func music_start` | transcribed |
+| `game:0x800152f8` sub_800152f8 | [`godot/audio.gd:224`](godot/audio.gd#L224) | `func music_stop` | transcribed |
 | `game:0x80015410` sound_play_3d | [`godot/sound.gd:92`](godot/sound.gd#L92) | `func sound_play_3d` | verified |
 | `game:0x80015654` sound_cue_at | [`godot/sound.gd:128`](godot/sound.gd#L128) | `func sound_cue_at` | verified |
 | `game:0x80015688` sound_cue_far | [`godot/sound.gd:133`](godot/sound.gd#L133) | `func cue_far` | verified |
-| `game:0x800156bc` audio_listener_set | [`godot/audio.gd:398`](godot/audio.gd#L398) | `func listen` | transcribed |
+| `game:0x800156bc` audio_listener_set | [`godot/audio.gd:439`](godot/audio.gd#L439) | `func listen` | transcribed |
 | `game:0x8001576c` sound_play_2d | [`godot/sound.gd:87`](godot/sound.gd#L87) | `func sound_play_2d` | verified |
 | `game:0x80015790` sound_play | [`godot/sound.gd:60`](godot/sound.gd#L60) | `func sound_play` | verified |
-| `game:0x80015908` vab_load_step | [`godot/audio.gd:194`](godot/audio.gd#L194) | `func load_pair` | partial |
-| `game:0x80015b9c` sound_pool_take | [`godot/audio.gd:294`](godot/audio.gd#L294) | `func pool_take` | verified |
-| `game:0x80015e18` vab_load+0x138 | [`godot/audio.gd:324`](godot/audio.gd#L324) | `func pool_load` | partial |
+| `game:0x80015908` vab_load_step | [`godot/audio.gd:235`](godot/audio.gd#L235) | `func load_pair` | partial |
+| `game:0x80015b9c` sound_pool_take | [`godot/audio.gd:335`](godot/audio.gd#L335) | `func pool_take` | verified |
+| `game:0x80015e18` vab_load+0x138 | [`godot/audio.gd:365`](godot/audio.gd#L365) | `func pool_load` | partial |
 | `game:0x80015f18` angle_approach | [`godot/ai.gd:1636`](godot/ai.gd#L1636) | `func angle_approach` | verified |
 | `game:0x80015fdc` approach | [`godot/ai.gd:362`](godot/ai.gd#L362) | `func approach` | verified |
 | `game:0x80016044` sub_80016044 | [`godot/effects.gd:3240`](godot/effects.gd#L3240) | `func vec_toward` | verified |
@@ -2503,8 +2505,9 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80018400` level_load+0xa8 | [`godot/objtable.gd:93`](godot/objtable.gd#L93) | `func cleared` | verified |
 | `game:0x800184e4` level_load+0x18c | [`godot/map.gd:51`](godot/map.gd#L51) | `func level_in` | transcribed |
 | `game:0x800188d4` level_load+0x57c | [`godot/levelin.gd:168`](godot/levelin.gd#L168) | `func entry5` | verified |
-| `game:0x80018b38` level_load+0x7e0 | [`godot/audio.gd:126`](godot/audio.gd#L126) | `func level_bank` | partial |
-| `game:0x80018b80` level_load+0x828 | [`godot/audio.gd:144`](godot/audio.gd#L144) | `func level_music` | partial |
+| `game:0x80018954` level_load+0x5fc | [`godot/audio.gd:131`](godot/audio.gd#L131) | `func level_bank` | transcribed |
+| `game:0x80018a98` level_load+0x740 | [`godot/audio.gd:152`](godot/audio.gd#L152) | `func _fade_step` | transcribed |
+| `game:0x80018b80` level_load+0x828 | [`godot/audio.gd:190`](godot/audio.gd#L190) | `func _music_read` | transcribed |
 | `game:0x80019004` sub_80019004 | [`godot/heap.gd:102`](godot/heap.gd#L102) | `func merge` | verified |
 | `game:0x80019088` sub_80019088 | [`godot/heap.gd:83`](godot/heap.gd#L83) | `func release` | verified |
 | `game:0x800190a8` sub_800190a8 | [`godot/heap.gd:122`](godot/heap.gd#L122) | `func find` | verified |
@@ -2714,7 +2717,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8002bb5c` set_button_item | [`godot/menu.gd:3487`](godot/menu.gd#L3487) | `func _set_button` | transcribed |
 | `game:0x8002bb84` equip_armour | [`godot/player.gd:970`](godot/player.gd#L970) | `func equip_armour` | verified |
 | `game:0x8002bdc0` equip_weapon | [`godot/player.gd:897`](godot/player.gd#L897) | `func equip_weapon` | verified |
-| `game:0x8002bf00` equip_weapon+0x140 | [`godot/audio.gd:227`](godot/audio.gd#L227) | `func weapon_bank` | verified |
+| `game:0x8002bf00` equip_weapon+0x140 | [`godot/audio.gd:268`](godot/audio.gd#L268) | `func weapon_bank` | verified |
 | `game:0x8002c040` swing_start | [`godot/weapon.gd:100`](godot/weapon.gd#L100) | `func start` | verified |
 | `game:0x8002c164` sub_8002c164 | [`godot/player.gd:1661`](godot/player.gd#L1661) | `func spell_aim` | verified |
 | `game:0x8002c30c` player_action | [`godot/player.gd:1935`](godot/player.gd#L1935) | `func _action` | verified |
@@ -2860,7 +2863,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800400ac` draw_model_at_eye | [`godot/sky.gd:101`](godot/sky.gd#L101) | `func _process` | transcribed |
 | `game:0x80040694` view_bits_at | [`godot/view.gd:219`](godot/view.gd#L219) | `func bits_at` | verified |
 | `game:0x80040708` view_bits_around | [`godot/view.gd:229`](godot/view.gd#L229) | `func bits_around` | verified |
-| `game:0x800408d0` sound_banks_keep | [`godot/audio.gd:276`](godot/audio.gd#L276) | `func keep_banks` | verified |
+| `game:0x800408d0` sound_banks_keep | [`godot/audio.gd:317`](godot/audio.gd#L317) | `func keep_banks` | verified |
 | `game:0x80040b9c` render_walk+0xb8 | [`godot/actors.gd:1341`](godot/actors.gd#L1341) | `func _shown` | transcribed |
 | `game:0x80040bac` render_walk+0xc8 | [`godot/view.gd:261`](godot/view.gd#L261) | `func creature_seen` | verified |
 | `game:0x80040c94` render_walk+0x1b0 | [`godot/actors.gd:650`](godot/actors.gd#L650) | `func _draw_basis` | transcribed |
@@ -3330,7 +3333,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80076da0` game_cos | [`godot/collision.gd:118`](godot/collision.gd#L118) | `func game_cos` | verified |
 | `game:0x80077c9c` sub_80077c9c | [`godot/menumodel.gd:280`](godot/menumodel.gd#L280) | `func mul` | verified |
 | `game:0x800796c0` rand | [`godot/actors.gd:1300`](godot/actors.gd#L1300) | `func _rand` | transcribed |
-| `game:0x800796c0` rand | [`godot/audio.gd:369`](godot/audio.gd#L369) | `func _rand` | transcribed |
+| `game:0x800796c0` rand | [`godot/audio.gd:410`](godot/audio.gd#L410) | `func _rand` | transcribed |
 | `open:0x80011e14` open_main | [`godot/opening.gd:170`](godot/opening.gd#L170) | `func _tick` | transcribed |
 | `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:99`](godot/opening.gd#L99) | `func _ready` | transcribed |
 | `open:0x80011ee0` open_main+0xcc | [`godot/opening.gd:248`](godot/opening.gd#L248) | `func _movie_tick` | transcribed |
