@@ -226,7 +226,7 @@ static func object_set_present(k: int, present: int, restore: int, forced: int) 
 	var cz := KFObjTable.s32(k, 0x1C) >> 11
 	var o := KFGrid.layer_at(cx, cz, KFObjTable.u8(k, 0))
 	var on := present != 0 or forced != 0
-	if o >= 0 and o < KFGrid.SIZE:
+	if o >= 0 and o < KFGrid.bytes.size():   # empty for a level built before gridNN.bin
 		KFGrid.bytes[o] = 0xFC if on else restore & 0xFF
 	for off in [0x30, 0x2E, 0x2C]:
 		KFObjTable.put(k, off, 2, 0x1000 if on else 0)

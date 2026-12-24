@@ -1563,7 +1563,10 @@ each one is also in its function's marker, as `partial` and what differs:
   `actors.gd _object_at` typed one a Dictionary, so a creature of opcode
   0x1a, which waits on a chest's state and its lid, never got the chest.
   Both untyped now; the same run gives no script error. All 28 levels' worlds
-  run 300 frames headless without one.
+  run 300 frames headless without one, and with USE before 25 of each
+  level's objects (`tools/usecheck.py`, kept since) none but levels 15 and
+  18, old builds without `gridNN.bin`, whose empty grid `object_set_present`
+  wrote past -- its guard asks the grid's size now. Build them again.
 * **The player's step the lob leads by** (`player.gd step`, 0x801b2600):
   read off `player_horizontal` and `player_vertical`, written where they
   write it, but no recording has the word -- the lob's checks draw it at

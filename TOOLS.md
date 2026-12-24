@@ -930,7 +930,22 @@ open_save`) through its box, its list -- on a blank card the "new" row alone
 after; the card's slot 1 believed, the place in it the player's, and the walk
 gone on from slot 24. Put back, the `views()` that kept a thing's first
 `+0` fails it, and so does a `_bytes()` that copies the objects into its own
-memory again.
+memory again. Since 2026-12-24 it also holds the objects' live light to the
+bake (`_object_light`), a node made as the game runs through walk.gd
+(`_made_node`) and a thing given through object_give to its end (`_given`).
+
+**`godot/usecheck.gd`, `tools/usecheck.py`** — the paths no check walks:
+each level built, its world headless, the player put before 25 of its
+objects in turn and USE pressed every 10 frames for 180, at 60 frames a
+second; the script errors each level raises, counted by where. `python3
+tools/usecheck.py` for every level, `python3 tools/usecheck.py 0 17` for
+some; a minute and more a level, so not a step of `build.py`. Run it after a
+change to how the port's parts hand rows to one another, and after a
+handover: four places that took a KFObjRec row for a Dictionary passed every
+check for a month, and its first run over level 0 found two of them (the old
+`loot.gd _heard` raises 409 errors). A death enters the level anew and the
+run goes on; a scene's movie holds the world to its end. A level built before
+`gridNN.bin` existed runs without its grid (it says so): build it again.
 
 Beside the table, `level3d.py` writes what the port's own loader
 (`godot/objplace.gd`) reads: `gridNN.bin`, the grid as `level_load` copies it

@@ -1968,7 +1968,7 @@ def project(lv, out="out/godot", start=(57, 4)):
                  # the sound: until 2026-11-16 these four were left to whatever
                  # copy the project already had, and a new audio.gd never reached it
                  "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",
-                 "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd", "titlecheck.gd",
+                 "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd", "titlecheck.gd", "usecheck.gd",
                  "grid.gd", "objplace.gd", "lighttable.gd", "map.gd", "seq.gd", "heap.gd",
                  "actortable.gd", "menumodel.gd", "interact.gd"):
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")

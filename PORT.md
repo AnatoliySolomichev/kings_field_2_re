@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1629 functions in 76 files: **784 reproduce
-code of the game** and 845 are the port's own
-(211 check, 48 data, 194 engine, 392 helper). 877 markers, 1704 addresses cited in
+1633 functions in 77 files: **784 reproduce
+code of the game** and 849 are the port's own
+(215 check, 48 data, 194 engine, 392 helper). 877 markers, 1704 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -2212,6 +2212,17 @@ The whole file is the port's own: **check** — the title's screen and what it h
 | [`entry3`](godot/triggers.gd#L137) | `game:0x8004a8f8` object_interpreter+0x38e8 | verified |
 | [`_level9`](godot/triggers.gd#L214) | — port's own, *helper*: level 9's entry 3, split out of entry3 | |
 | [`_level17`](godot/triggers.gd#L262) | — port's own, *helper*: level 17's entry 3, split out of entry3 | |
+
+### [`godot/usecheck.gd`](godot/usecheck.gd)
+
+The whole file is the port's own: **check** — the world's paths under USE, for script errors.
+
+| function | in the game | status |
+| --- | --- | --- |
+| [`_initialize`](godot/usecheck.gd#L40) | — port's own, *check*: the level's world put up, the card a file of the check's own | |
+| [`_process`](godot/usecheck.gd#L53) | — port's own, *check*: the opening scene ended, the targets chosen, then each in turn | |
+| [`_choose`](godot/usecheck.gd#L91) | — port's own, *check*: the targets, and the pad taken from the check | |
+| [`_before`](godot/usecheck.gd#L106) | — port's own, *check*: the player put before a target | |
 
 ### [`godot/useitem.gd`](godot/useitem.gd)
 

@@ -293,6 +293,10 @@ steps. So (agreed with the owner, 2026-11-16):
   check's output format, `tools/build.py`'s step list in a way that could
   drop a step, or something the selection cannot see (a file read by a
   path built at run time).
+* **`python3 tools/usecheck.py` after a handover** and after a change to how
+  the port's parts hand rows to one another: USE before every level's
+  objects headless, the script errors counted. It is not a step of
+  `--check` (a minute and more a level); exit 1 on any error.
 * **A failure the whole run finds** that `--changed` let through is fixed in
   a commit of its own, and the report says which commit it was in and why
   the selection missed it -- then `tools/build.py`'s selection is taught
