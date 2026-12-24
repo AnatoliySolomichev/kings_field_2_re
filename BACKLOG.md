@@ -54,7 +54,7 @@ finish, none of them blocking:
   the port's are where they are in the check's run. The save point opens the
   save screen now (object_interact's class `0x0e`, `menu.gd` `open_save`,
   `save_to_slot`): its box, the list with "new", "yes", the write and its two
-  answers' boxes. Not made: the music's pause around the screen. The
+  answers' boxes, and the music's pause around it (`_set_music_pause`). The
   card's ten boxes are each builder's own lines (`menu.gd card_box`, held
   byte for byte to the game's own); the card's state that chooses among
   them (`card_state`, `KFCard.check`) and the format (`card_format_question`,
@@ -156,16 +156,16 @@ record names (FORMATS.md, "Walking from one level into the next";
 `tools/crossing.py`, 2 of 2 crossings bp16 recorded). The port loads the other
 level's world (`worldNN.tscn`, for each level `tools/level3d.py` has built) and
 carries the player over (`godot/crossing.gd`); the comparison follows the game
-into it. Left: the level_state written for the level left, and the block's
-bytes 2..4 in the port. What each byte loads is read (FORMATS.md, "What the
+into it. What each byte of the block loads is read (FORMATS.md, "What the
 level block's five bytes load"): 0 the `FDAT.T` triple, 1 the `RTMD.T` entry,
 2 `RTIM.T`, 3 the sound bank, 4 the music. The port takes byte 1 for the
-level and loads none of 2..4, and of the game's 33 blocks only level 12's
-slots 143 and 144 tell the two apart: they change the textures alone, to
-`RTIM.T` 40 and 41; the port keeps level 12 as it stands there, as the game
-does, and since 2026-12-24 swaps the textures, over what the level the
-player came from left in VRAM (FORMATS.md, "What the level block's five
-bytes load"). The pads,
+level, and since 2026-12-24 byte 2's textures over what the level the player
+came from left in VRAM (of the game's 33 blocks only level 12's slots 143 and
+144 tell bytes 1 and 2 apart: they change the textures alone, to `RTIM.T` 40
+and 41; the port keeps level 12 as it stands there, as the game does), and
+bytes 3 and 4, the bank and the music, faded in as `level_load` does
+(`audio.gd level_bank`). The level left is written into the game's own
+stream (section 0). The pads,
 opcode 0xeb, which call `level_load` themselves, are in (FORMATS.md, "The
 pads that carry the player").
 
@@ -746,9 +746,9 @@ Eating heals. Left, roughly in order:
   a scene (1680 of 1680 runs of the overlays' own): the inns' nights, the
   four shrines -- the skill 20 on and `skill_unlock`, which sets the marks
   123..126 of scenes 12..15 (withdrawn: "nothing writes them, so the four
-  replay") -- and the other scenes' marks. Left: the sixteen frames a
-  shrine's objects take to go (they go at once; `+2`, `+5` and `+0x10` are
-  not kept), the volume and the music. `seq_lookup`'s two lines are marked
+  replay") -- and the other scenes' marks; the sixteen frames a shrine's
+  objects take to go are played over since 2026-12-24 (`loot.gd`
+  `_play_frames`). Left: the volume and the music. `seq_lookup`'s two lines are marked
   in `seq_state` (`godot/seq.gd`), which status/records' CONVERSATION -- not
   in the port -- reads. The
   inn's night goes through the machine as the game's does (2026-10-29):
@@ -801,11 +801,11 @@ Eating heals. Left, roughly in order:
   (FORMATS.md, "STORAGE"); of "system" (`menu_system`) the page and BUTTON
   CONFIG are in (FORMATS.md, "SYSTEM"), and LOAD with its boxes
   ("checking", "loading", the failure's, `sub_80020e6c` by save_load_slot's
-  answer) but for the music's pause and the directory's order (FORMATS.md,
-  "LOAD"); not the music's fade in QUIT
-  GAME's "please wait"; QUIT GAME itself is in (FORMATS.md, "QUIT GAME"). OPTION 2 is in
-  (FORMATS.md, "OPTION 2"), and OPTION 1 but for the sound it plays and
-  the music's volume (the brightness reaches the menus' text, and since
+  answer) and the music's pause, but for the directory's order (FORMATS.md,
+  "LOAD"); QUIT GAME is in (FORMATS.md, "QUIT GAME"), its "please wait"
+  fading the music since 2026-12-24. OPTION 2 is in
+  (FORMATS.md, "OPTION 2"), and OPTION 1 with the sample it plays and,
+  since 2026-12-24, the music's volume set as the slider moves (the brightness reaches the menus' text, and since
   2026-12-24 all that is drawn -- the world, the sky, the panel, the compass,
   the held weapon -- as the colour code render_frame makes of it, FORMATS.md
   "What the brightness brightens"; the shaders are not compiled by the
@@ -977,7 +977,8 @@ it would open:
   140 of 140 frames. What else levels 0 and 4 place is read too (FORMATS.md,
   "What else levels 0 and 4 place"): level 0's traps never run, 0xe6 is a
   depth bias and 0x1f an ambient sound -- nothing for the port -- and the
-  0xe1 triggers call the levels' own entry 3, which is not in the port.
+  0xe1 triggers call the levels' own entry 3, which is in the port too
+  (`godot/triggers.gd`, FORMATS.md "The trigger rectangles").
 * **the levers, opcode 0x53, and two of the things they move, 0x56 and 0x58 --
   read and in the port** (FORMATS.md, "Levers"): 7200 of 7200 frames of the
   game's own arms, all of RAM but the stack. The traps, 0x51 and 0x52, are in

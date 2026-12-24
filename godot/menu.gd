@@ -1155,7 +1155,7 @@ static func sound_page(o: Dictionary, lk: Dictionary, values: Array, row: int) -
 # (0x801b25db) while the screen is up; the music's plays it at the music's
 # while no music plays (gp + 0x170, "music_on"), else sets the music's
 # volume; the brightness makes the menu's noise.
-# @orig game:0x8001ec84 menu_sound  status:verified 160/160 -- the pad, the sliders, the bytes stored and the sounds, tools/ui.py sound_press, 160 of 160 runs as the game's own runs them whole (sound_check), what the sliders play among them; the self-test this to it; the music's volume it asks for the port has no music to set (KFMenu._heard drops it)
+# @orig game:0x8001ec84 menu_sound  status:verified 160/160 -- the pad, the sliders, the bytes stored and the sounds, tools/ui.py sound_press, 160 of 160 runs as the game's own runs them whole (sound_check), what the sliders play among them; the self-test this to it; the music's volume it asks for is set by _heard (SsSeqSetVol on the music's number)
 static func sound_press(st: Dictionary, press: int, cancel: int) -> bool:
 	var v: Array = st["values"]
 	var r := int(st["row"])

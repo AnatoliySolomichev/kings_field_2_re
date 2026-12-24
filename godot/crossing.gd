@@ -265,7 +265,7 @@ func _cross(hit: Dictionary) -> void:
 # object_trigger(0xff, 0xff, 0xff, b3, b4) for the block's last two bytes.
 # `extra`, a second trigger's level, is 0xff from both callers. In the port
 # the next world comes in with it (place_back, status_back, fades_back).
-# @orig game:0x80029188 level_enter_anew  status:partial -- the block and its level loaded, the player on the ground, sub_80030e14's frame, the fades with the world held; not what bytes 2..4 load (the textures, the sound bank, the music -- the port's object_trigger loads none of them, fire), nor `extra`'s trigger, which no caller asks; the light's frame is the new world's first
+# @orig game:0x80029188 level_enter_anew  status:partial -- the block and its level loaded, the player on the ground, sub_80030e14's frame, the fades with the world held, and bytes 2..4 as the new world comes in (the textures by _vram_in, the bank and the music by level_bank); not the block made 0x63 first, so the VRAM the textures go over is the crossing's came_from's, nor `extra`'s trigger, which no caller asks; the light's frame is the new world's first
 static func enter_anew(tree: SceneTree, b: Array) -> void:
 	KFGame.block = [int(b[0]), int(b[1]), int(b[2]), int(b[3]), int(b[4])]
 	if int(b[0]) != KFGame.level:

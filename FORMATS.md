@@ -6050,7 +6050,8 @@ x 0xac + 96 v / 128, y 0x3c, 26 apart. **Against the game's own code** over
 menu1 (`tools/ui.py sound_check`): 48 of 48 frames, half with the panel
 solid, and the screen run whole on scripted words, 160 of 160 runs -- the
 bytes stored and the text colours alike. In the port the brightness reaches
-the menus' text; the sound is not in the port.
+the menus' text (and all that is drawn, below); the sample plays, and since
+2026-12-24 the music's volume is set as the slider moves.
 
 **What the brightness brightens: all that is drawn.** `render_frame`'s first
 act (`0x800422bc`) puts the brightness byte into the colour word at
