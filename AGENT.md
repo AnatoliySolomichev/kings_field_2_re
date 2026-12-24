@@ -298,7 +298,8 @@ steps. So (agreed with the owner, 2026-11-16):
   objects headless, the script errors counted (`--fight`: before every
   creature, attack and magic; `--talk`: every conversation, its lines and
   services). It is not a step of `--check` (a minute and
-  more a level); exit 1 on any error.
+  more a level); exit 1 on any error. `-j 6 --out out/godot_uc`, over a
+  copy, runs six levels at once beside the rest of the work (TOOLS.md).
 * **A failure the whole run finds** that `--changed` let through is fixed in
   a commit of its own, and the report says which commit it was in and why
   the selection missed it -- then `tools/build.py`'s selection is taught

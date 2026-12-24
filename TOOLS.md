@@ -952,6 +952,19 @@ check for a month, and its first run over level 0 found two of them (the old
 run goes on; a scene's movie holds the world to its end. A level built before
 `gridNN.bin` existed runs without its grid (it says so): build it again.
 
+`-j N` runs N levels side by side, each its own headless Godot of about 650
+MB; `--out DIR` runs over a copy of `out/godot` (in the home directory --
+the snap's Godot has a /tmp of its own and finds nothing in ours), so that
+`build.py` may rebuild level 0 meanwhile:
+
+```
+cp -a out/godot out/godot_uc
+python3 tools/usecheck.py --out out/godot_uc -j 6            # and --fight, --talk
+```
+
+All three over the 28 levels, every one built afresh, took 422, 454 and
+123 seconds that way on 2026-12-24, and found no script error.
+
 Beside the table, `level3d.py` writes what the port's own loader
 (`godot/objplace.gd`) reads: `gridNN.bin`, the grid as `level_load` copies it
 off the disc (`objload.grid_of`), `placeNN.bin`, the level's 350 records
