@@ -2029,7 +2029,15 @@ answers 0. The twelve after `fixed_madd` came in on 2026-12-23 -- six when the
 port's two and three copies of each were folded into one (BACKLOG.md, "One
 routine, one copy") -- on a generator of their own so that the older cases
 stayed as they were. `has_item` found `KFLevelIn`'s answering the sum of the
-two counts, where the game answers 0 or 1.
+two counts, where the game answers 0 or 1. Three more since 2026-12-24, which
+the port had written inline where it used them: `sub_80016d0c` (b within
+`below` under a or `above` over it -- actor_behaviour's height test; the
+bounds a unit either side), `random_spread` (rand stood in, its two draws
+fed; an n past what a word's product holds) and `vec_madd_s16` (three
+words plus three halfwords, as the game holds them, times k) -- 300 of 300
+each, `KFCreatureAI.within`, `random_spread` and `vec_madd_s16` now at every
+place the port did them. Put back, the bound taken at `<=` fails 21, the
+product's low word not kept 34, the halfwords unsigned 230.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

@@ -46,6 +46,7 @@ INV_A, INV_B = 0x800C85E8, 0x800C867E        # the pack's two arrays, a byte a t
 PLAYER_IN_RECT = 0x80046884
 LOB_SOLVE, GAME_SQRT12 = 0x80017210, 0x8007458C
 MATRIX_FROM_ANGLES = 0x800166F4
+WITHIN, RANDOM_SPREAD, VEC_MADD_S16, RAND = 0x80016D0C, 0x80017108, 0x800175A8, 0x800796C0
 ACTOR_SET_ANIMATION, RENDER_FRAME = 0x8005C0D4, 0x800422B8
 SCREEN_CAPTURE, FRAME_BEGIN_3D, FRAME_END_3D = 0x8003DAEC, 0x80035630, 0x80035700
 DRAW_SYNC, LOAD_IMAGE, STORE_IMAGE, MOVE_IMAGE = 0x80079BA0, 0x80079DC8, 0x80079E2C, 0x80079E90
@@ -305,6 +306,48 @@ def cases(n=300, snap=SNAP):
     out["creature_type_damage"] = [[st, at, df, call(TYPE_DAMAGE, st, at, df)] for st, at, df in
                                    ((rg.randrange(0, 0x3E8), rg.choice((0, rg.randrange(0, 0x100))),
                                      rg.choice((0, rg.randrange(0, 0x400)))) for _ in range(n))]
+
+    # Three the port had written inline: sub_80016d0c, whether b lies within
+    # `below` under a or `above` over it (actor_behaviour's height test, the
+    # bounds a unit either side); random_spread, rand stood in and its two
+    # draws fed, the corners of rand's range among them and n past what a
+    # word's product holds; and vec_madd_s16 over three words, three
+    # halfwords as the game holds them and a k of any size, the words it
+    # leaves read signed
+    rows = []
+    for _ in range(n):
+        a = rg.randrange(-0x10000, 0x10000)
+        below = rg.choice((0, 0x6A4, rg.randrange(0x2000), rg.randrange(0x10000)))
+        above = rg.choice((0x834, 0, rg.randrange(0x2000)))
+        b = a + rg.choice((-below, -below - 1, -below + 1, above, above + 1, above - 1, 0,
+                           rg.randrange(-0x4000, 0x4000)))
+        rows.append([a, below, b, above, call(WITHIN, a, below, b, above)])
+    out["within"] = rows
+    draws = []
+    cpu.hooks[RAND] = lambda c: draws.pop(0)
+    rows = []
+    for _ in range(n):
+        k = rg.choice((0, 1, 0x64, 0x3E8, 0xFFFF, rg.randrange(0x10000),
+                       rg.randrange(-0x80000000, 0x80000000)))
+        r1 = rg.choice((0, 0x7FFF, rg.randrange(0x8000)))
+        r2 = rg.choice((0, 0x7FFF, rg.randrange(0x8000)))
+        draws[:] = [r1, r2]
+        rows.append([k, r1, r2, call(RANDOM_SPREAD, k)])
+    del cpu.hooks[RAND]
+    out["random_spread"] = rows
+    rows = []
+    for _ in range(n):
+        a = [rg.randrange(-0x80000000, 0x80000000) for _ in range(3)]
+        v = [rg.randrange(-0x8000, 0x8000) for _ in range(3)]
+        k = rg.choice((0, 1, -1, rg.randrange(-0x100, 0x100), rg.randrange(-0x10000, 0x10000),
+                       rg.randrange(-0x80000000, 0x80000000)))
+        _pos(cpu, SCRATCH, a)
+        for i in range(3):
+            cpu.wr(SCRATCH + 0x10 + 2 * i, 2, v[i] & 0xFFFF)
+        call(VEC_MADD_S16, SCRATCH, SCRATCH + 0x10, k, SCRATCH + 0x20)
+        rows.append(a + [x & 0xFFFF for x in v] + [k]
+                    + [s32(cpu.rd(SCRATCH + 0x20 + 4 * i, 4)) for i in range(3)] + [1])
+    out["vec_madd_s16"] = rows
 
     # actor_set_animation (0x8005c0d4), which script_interpreter plays the
     # talker's animation with: +0xc and +0x18 written, the clock stepped to

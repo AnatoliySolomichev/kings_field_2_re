@@ -1647,7 +1647,7 @@ static func object_aim(c: KFCollision, o_angles: Array, target: Vector3i, step: 
 		var far := c.isqrt(((ex >> 3) * (ex >> 3) + (ey >> 3) * (ey >> 3) + (ez >> 3) * (ez >> 3))
 			& 0xFFFFFFFF) << 3
 		var f := KFWeapon._trunc(far, speed)
-		t = Vector3i(target.x + step.x * f, target.y + step.y * f, target.z + step.z * f)
+		t = KFCreatureAI.vec_madd_s16(target, step, f)
 	return [vel, yaw]
 
 

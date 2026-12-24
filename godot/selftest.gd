@@ -3553,6 +3553,14 @@ func _routines() -> bool:
 					var vs: Array = KFCreatureAI.vec_scale(c[0], [c[1], c[2], c[3]])
 					got = 1 if (int(vs[0]) & 0xFFFF) == c[4] and (int(vs[1]) & 0xFFFF) == c[5] \
 						and (int(vs[2]) & 0xFFFF) == c[6] else 0
+				"within":
+					got = 1 if KFCreatureAI.within(c[0], c[1], c[2], c[3]) else 0
+				"random_spread":
+					var draws := [c[1], c[2]]
+					got = KFCreatureAI.random_spread(c[0], func() -> int: return int(draws.pop_front()))
+				"vec_madd_s16":
+					var vm := KFCreatureAI.vec_madd_s16(Vector3i(c[0], c[1], c[2]), Vector3i(c[3], c[4], c[5]), c[6])
+					got = 1 if vm == Vector3i(c[7], c[8], c[9]) else 0
 				"meter_gain":
 					got = KFWeapon.gain(c[0], c[1])
 				"creature_type_damage":

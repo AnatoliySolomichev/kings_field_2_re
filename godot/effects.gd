@@ -3569,7 +3569,7 @@ func _splash(point: int, n: int, spread: int, size: int, bob: int, wobble: int) 
 		pt.encode_s32(0, s32(point) + dx)
 		pt.encode_s32(4, surf)
 		pt.encode_s32(8, s32(point + 8) + dz)
-		var r := ((int(world.rand()) + int(world.rand()) - 0x8000) * wobble) >> 15
+		var r := KFCreatureAI.random_spread(wobble, Callable(world, "rand"))
 		var v := r + 0x1000
 		var vel := PackedByteArray()
 		vel.resize(8)
@@ -4160,8 +4160,8 @@ func aim(apitch: int, ayaw: int, target: Vector3i, speed: int, point: Vector3i,
 			return [s16v((v[0] * sp) >> 12), s16v((v[1] * sp) >> 12), s16v((v[2] * sp) >> 12), ang[1]]
 		var k := _trunc(coll.vec_length_3d(s32v(point.x - tg.x), s32v(point.y - tg.y),
 			s32v(point.z - tg.z)), speed)
-		tg = Vector3i(s32v(target.x + int(world.field("pvx")) * k),
-			s32v(target.y + int(world.field("pvy")) * k), s32v(target.z + int(world.field("pvz")) * k))
+		tg = KFCreatureAI.vec_madd_s16(target, Vector3i(int(world.field("pvx")),
+			int(world.field("pvy")), int(world.field("pvz"))), k)
 	return []
 
 
@@ -4301,7 +4301,7 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 					lob_a = 0x100
 				if n == 0:
 					break
-				target = player + step * (lob_t >> 6)
+				target = KFCreatureAI.vec_madd_s16(player, step, lob_t >> 6)
 			var a := aim(ap, ay, target, 0x320, point, 0xC00, s16v(lob_a))
 			for i in 3:
 				volley_left.encode_s16(2 * i, int(a[i]))

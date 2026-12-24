@@ -43,6 +43,34 @@ static func u16f(raw: Array, off: int) -> int:
 	return int(raw[off]) | (int(raw[off + 1]) << 8)
 
 
+# sub_80016d0c(a, below, b, above): whether b lies within `below` under a or
+# `above` over it -- under a, not more than `below` under; else not more
+# than `above` over. actor_behaviour asks it of the player's feet + 0xc8
+# against a creature's (+0x30), its height (+0x1e) under and 0x834 over.
+# @orig game:0x80016d0c sub_80016d0c  status:verified -- 300 of 300 calls of the game's own, the bounds a unit either side among them (tools/routines.py); the self-test this to it
+static func within(a: int, below: int, b: int, above: int) -> bool:
+	if b < a:
+		return not (b < s32(a - below))
+	return not (a < s32(b - above))
+
+
+# random_spread (0x80017108): ((rand() + rand() - 0x8000) * n) >> 15 -- at
+# most n either way, two rolls whatever n is, the product's low word as the
+# game's mult keeps it. A dying creature's gold, a splash's wobble.
+# @orig game:0x80017108 random_spread  status:verified -- 300 of 300 calls of the game's own, rand stood in and its two draws fed (tools/routines.py); the self-test this to it
+static func random_spread(n: int, roll: Callable) -> int:
+	var r := int(roll.call()) + int(roll.call()) - 0x8000
+	return s32(r * n) >> 15
+
+
+# vec_madd_s16 (0x800175a8): a[i] + v[i] * k for three words a and three
+# halfwords v, each product's low word, nothing shifted -- a target led by
+# the player's last step (0x801b2600) times the frames a shot takes.
+# @orig game:0x800175a8 vec_madd_s16  status:verified -- 300 of 300 calls of the game's own (tools/routines.py); the self-test this to it
+static func vec_madd_s16(a: Vector3i, v: Vector3i, k: int) -> Vector3i:
+	return Vector3i(s32(a.x + s16(v.x) * k), s32(a.y + s16(v.y) * k), s32(a.z + s16(v.z) * k))
+
+
 # @port helper -- the same, sign-extended
 static func s16f(raw: Array, off: int) -> int:
 	return s16(u16f(raw, off))
@@ -281,8 +309,7 @@ func score(a: Dictionary, rec: Array, dist: int, player: Vector3i) -> int:
 		4, 0x12, 0x17, 0x18, 0x84:
 			if int(a["eflags"]) & 0x100 or u16f(rec, 0x1A) < dist:
 				return 0
-			var y: int = a["py"]
-			if y - int(a["height"]) > player.y + 0xC8 or player.y + 0xC8 - 0x834 > y:
+			if not within(int(a["py"]), int(a["height"]), player.y + 0xC8, 0x834):   # 0x8004bc10
 				return 0
 			var brg := s16(coll.vec_angle(player.x - int(a["px"]), player.z - int(a["pz"])))
 			if not facing_test(s16(a["ry"]), brg, int(rec[0x10]) << 4):
@@ -1946,8 +1973,7 @@ func let_go_query(a: Dictionary, player: Vector3i) -> int:
 func drops(a: Dictionary, kind: Dictionary, raw: Array) -> Array:
 	var out := []
 	var g := int(kind.get("gold", 0))
-	var r := int(rand.call()) + int(rand.call()) - 0x8000
-	var amount := (g + ((r * g) >> 15)) & 0xFFFF
+	var amount := (g + random_spread(g, rand)) & 0xFFFF
 	if amount != 0:
 		var ang := (int(rand.call()) >> 3) & 0xFFFF
 		out.append({"type": 0x95, "amount": amount, "ring": 0x15E,
