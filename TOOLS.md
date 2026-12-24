@@ -2104,6 +2104,9 @@ half its velocity, over strewn places and velocities, 300 of 300 against
 `effects.gd _half_back` (rounded down rather than toward zero, the
 effects' runs fail 62 first); and `sprite_digit` for every byte, 256 of
 256 against `messages.gd sprite_digit` (not kept to a byte fails 224).
+And `rot_matrix_z`, matrix_from_angles' third, over strewn angles: 600 of
+600 against `collision.gd rot_matrix_z` (the sine's sign flipped, the
+self-test's light fails on its object cases first).
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

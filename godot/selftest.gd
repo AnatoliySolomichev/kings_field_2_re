@@ -3658,6 +3658,10 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "sound_end playing %d seq %d: godot %s %s %s, the game %s" % [c[0], c[1], str(spy.spy_log), str(ok_close), str(ok_slots), str(music_said)]
 					au0.free()
+				"rot_matrix_z":
+					got = 1 if str(Array(coll.rot_matrix_z(c[0]))) == str(c.slice(1, 10)) else 0
+					if got == 0 and first == "":
+						first = "rot_matrix_z(%d): godot %s, the game %s" % [c[0], str(Array(coll.rot_matrix_z(c[0]))), str(c.slice(1, 10))]
 				"sprite_digit":
 					got = KFMessages.sprite_digit(c[0])
 				"half_back":

@@ -393,7 +393,24 @@ def cases(n=300, snap=SNAP):
     out["object_in_view"] = in_view_cases(cpu, rg)
     out["half_back"] = half_back_cases(cpu, rg)
     out["sprite_digit"] = [[d, digit(cpu, d)] for d in range(256)]
+    out["rot_matrix_z"] = rot_z_cases(cpu, rg)
     return out
+
+
+ROT_MATRIX_Z = 0x80016680
+
+
+def rot_z_cases(cpu, rg, n=600):
+    """rot_matrix_z (0x80016680), the game's own: an angle -- the quarter
+    turns, either side of a halfword's limits, any word -- and the nine
+    halfwords it writes, as signed. Each row: the angle, the nine, and 1."""
+    rows = []
+    for _ in range(n):
+        a = rg.choice((0, 0x400, 0x800, 0xC00, 0xFFF, 0x7FFF, 0x8000, rg.randrange(0x1000),
+                       rg.randrange(0x10000), rg.randrange(1 << 32)))
+        call(cpu, ROT_MATRIX_Z, a, SCRATCH + 0xA00)
+        rows.append([s32(a)] + [s16(cpu.rd(SCRATCH + 0xA00 + 2 * i, 2)) for i in range(9)] + [1])
+    return rows
 
 
 HALF_BACK, CURRENT_EFFECT, SPRITE_DIGIT = 0x80056840, 0x801BA6F0, 0x80041F8C

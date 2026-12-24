@@ -157,6 +157,16 @@ func rot_matrix_y(a: int) -> PackedInt32Array:
 	return PackedInt32Array([c, 0, -s, 0, 0x1000, 0, s, 0, c])
 
 
+# rot_matrix_z (0x80016680): about z by one angle -- [cos, -sin, 0; sin,
+# cos, 0; 0, 0, 0x1000], the angle taken as a halfword and each entry
+# stored as one. matrix_from_angles' third.
+# @orig game:0x80016680 rot_matrix_z  status:verified 600/600 -- tools/routines.py, the game's own over strewn angles, the nine halfwords; the self-test this to it
+func rot_matrix_z(a: int) -> PackedInt32Array:
+	var s := game_sin(_s16(a))
+	var c := game_cos(_s16(a))
+	return PackedInt32Array([_s16(c), _s16(-s), 0, _s16(s), _s16(c), 0, 0, 0, 0x1000])
+
+
 # @orig game:0x80074840 ApplyMatrixLV  status:verified
 func apply_matrix(m: PackedInt32Array, v: PackedInt32Array) -> PackedInt32Array:
 	var out := PackedInt32Array([0, 0, 0])

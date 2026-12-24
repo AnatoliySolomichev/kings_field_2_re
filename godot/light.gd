@@ -111,10 +111,7 @@ static func blend(a: Array, b: Array, t: int) -> Array:
 # Ry(ay) . Rx(ax) . Rz(az), each product >> 12, as the game's integers.
 # @orig game:0x800166f4 matrix_from_angles  status:verified -- tools/routines.py, the game's own over random angles and the quarter turns, exactly; the self-test this to it
 static func matrix_from_angles(c: KFCollision, ax: int, ay: int, az: int) -> Array:
-	var sz := c.game_sin(az)
-	var cz := c.game_cos(az)
-	var rz := [cz, -sz, 0, sz, cz, 0, 0, 0, 0x1000]
-	var m := KFWeapon._mul(Array(c.rot_matrix_x(ax)), rz)
+	var m := KFWeapon._mul(Array(c.rot_matrix_x(ax)), Array(c.rot_matrix_z(az)))
 	return KFWeapon._mul(Array(c.rot_matrix_y(ay)), m)
 
 
