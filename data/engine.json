@@ -296,6 +296,12 @@
    "status": "done",
    "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
   },
+  "0x80027f2c": {
+   "name": "card_events_open",
+   "kind": "card",
+   "status": "done",
+   "port": "the card is the port's own file (card.gd, KFCard), read and written at once: no BIOS events -- card_events_open's four (OpenEvent SwCARD 4, 0x100, 0x2000, 0x8000) are not made"
+  },
   "0x80028034": {
    "name": "sub_80028034",
    "kind": "card",
@@ -313,6 +319,18 @@
    "kind": "card",
    "status": "done",
    "port": "card.gd: files and saves list the directory in slot order; write_card holds the files' bytes to 0x18000, three blocks left, as this does"
+  },
+  "0x80028c98": {
+   "name": "card_event_wait",
+   "kind": "card",
+   "status": "done",
+   "port": "the card is the port's own file (card.gd, KFCard), read and written at once: KFCard.check answers at once, where card_event_wait TestEvents the four in turn"
+  },
+  "0x80028d0c": {
+   "name": "card_events_clear",
+   "kind": "card",
+   "status": "done",
+   "port": "the card is the port's own file (card.gd, KFCard), read and written at once: no BIOS events to clear"
   },
   "0x800290d8": {
    "name": "sub_800290d8",
@@ -534,6 +552,30 @@
    "status": "done",
    "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's"
   },
+  "0x800614d4": {
+   "name": "sub_800614d4",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): str_play's stream set up -- the ring (0x80065e6c) and the decoder's callback (0x80073434), in a critical section"
+  },
+  "0x80061650": {
+   "name": "sub_80061650",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): str_play's next frame -- fetched (sub_800616dc), decoded, its sectors let go (0x80066028)"
+  },
+  "0x800616dc": {
+   "name": "sub_800616dc",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): str_play's frame off the stream (0x80065efc), the ring let go when it is not one"
+  },
+  "0x8006179c": {
+   "name": "sub_8006179c",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): str_play's frame sync -- the decoder's flag waited for, then the buffer and its rectangle swapped"
+  },
   "0x8006182c": {
    "name": "sub_8006182c",
    "kind": "disc",
@@ -656,6 +698,30 @@
    "status": "done",
    "port": "Godot starts the port (boot.gd)"
   },
+  "0x80013c94": {
+   "name": "sub_80013c94",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): play_movie's stream set up -- the decoder reset (sub_80014c00), its callback (sub_80014e30), the ring (0x8001efa4) and the stream (0x8001d96c); END.EXE's sub_8001208c instruction for instruction"
+  },
+  "0x80013e28": {
+   "name": "sub_80013e28",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): play_movie's next frame -- fetched (sub_80013ebc), decoded, the ring let go; END.EXE's sub_80012220"
+  },
+  "0x80013ebc": {
+   "name": "sub_80013ebc",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): play_movie's frame off the stream; END.EXE's sub_800122b4"
+  },
+  "0x80013f50": {
+   "name": "sub_80013f50",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): play_movie's frame sync, the decoder's flag waited for and the buffer swapped; END.EXE's sub_80012348"
+  },
   "0x80013fc8": {
    "name": "sub_80013fc8",
    "kind": "disc",
@@ -668,6 +734,12 @@
    "status": "done",
    "port": "card.gd reads the emulator's card files; there is no card to start or stop"
   },
+  "0x800140d4": {
+   "name": "sub_800140d4",
+   "kind": "card",
+   "status": "done",
+   "port": "the card is the port's own file (card.gd, KFCard), read and written at once: the four card events closed (CloseEvent) and the card's driver stopped -- none was opened"
+  },
   "0x80014124": {
    "name": "card_start",
    "kind": "card",
@@ -679,6 +751,30 @@
    "kind": "card",
    "status": "done",
    "port": "card.gd reads the emulator's card files; there is no card to start or stop"
+  },
+  "0x80014174": {
+   "name": "card_probe",
+   "kind": "card",
+   "status": "done",
+   "port": "the card is the port's own file (card.gd, KFCard), read and written at once: card_probe's write test (bu00:BASLUS-00255TEMP opened, closed and erased) has nothing to test -- KFCard.saves lists the card's files"
+  },
+  "0x80014438": {
+   "name": "sub_80014438",
+   "kind": "card",
+   "status": "done",
+   "port": "the card is the port's own file (card.gd, KFCard), read and written at once: card_probe's BIOS file call and its event, waited for"
+  },
+  "0x800144ac": {
+   "name": "sub_800144ac",
+   "kind": "card",
+   "status": "done",
+   "port": "the card is the port's own file (card.gd, KFCard), read and written at once: card_probe's BIOS file call and its event, waited for"
+  },
+  "0x800144f4": {
+   "name": "sub_800144f4",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: malloc's walk of heap_init's blocks, which nothing in the port allocates from"
   },
   "0x80014790": {
    "name": "heap_init",
@@ -775,6 +871,18 @@
    "kind": "movie",
    "status": "done",
    "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd)"
+  },
+  "0x80014d30": {
+   "name": "sub_80014d30",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's two mode bits (0x08000000, 0x02000000) set by the movie's and handed on (0x80014f5c); END.EXE's sub_80012afc"
+  },
+  "0x80014e30": {
+   "name": "sub_80014e30",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's out-callback hooked (0x8001f27c(1)); END.EXE's sub_80012bfc"
   }
  },
  "end": {
@@ -789,6 +897,30 @@
    "kind": "drawing",
    "status": "done",
    "port": "Godot's frame"
+  },
+  "0x8001208c": {
+   "name": "sub_8001208c",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's stream set up -- the decoder reset (sub_80012a48), its callback (sub_80012bfc), the ring (0x8001b330) and the stream (0x8001752c)"
+  },
+  "0x80012220": {
+   "name": "sub_80012220",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's next frame -- fetched (sub_800122b4), decoded, the ring let go (0x8001b4ec)"
+  },
+  "0x800122b4": {
+   "name": "sub_800122b4",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's frame off the stream (0x8001b3c0), the ring let go when it is not one"
+  },
+  "0x80012348": {
+   "name": "sub_80012348",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's frame sync, the decoder's flag waited for and the buffer swapped"
   },
   "0x800123c0": {
    "name": "sub_800123c0",
@@ -813,6 +945,18 @@
    "kind": "movie",
    "status": "done",
    "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd)"
+  },
+  "0x80012afc": {
+   "name": "sub_80012afc",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's two mode bits (0x08000000, 0x02000000) set by the movie's and handed on (0x80012d28)"
+  },
+  "0x80012bfc": {
+   "name": "sub_80012bfc",
+   "kind": "movie",
+   "status": "done",
+   "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's out-callback hooked (0x8001b608(1))"
   }
  },
  "boot": {

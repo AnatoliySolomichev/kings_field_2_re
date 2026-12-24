@@ -76,12 +76,12 @@ counted. In instructions:
 | executable | own code | the logic | of it done | the engine | of it done | all, as first counted | the library |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
-| open | 2736 | 2255 | **78.0%** | 481 | 100.0% | 64.3% | 17266 |
-| game | 77815 | 66835 | **90.7%** | 10980 | 74.2% | 77.9% | 19807 |
-| end | 680 | 572 | **66.5%** | 108 | 100.0% | 56.0% | 9286 |
-| **all** | 81346 | 69714 | **90.1%** | 11632 | 75.7% | 77.2% | 46359 |
+| open | 2736 | 1895 | **92.9%** | 841 | 100.0% | 64.3% | 17266 |
+| game | 77815 | 66592 | **91.0%** | 11223 | 74.8% | 77.9% | 19807 |
+| end | 680 | 400 | **95.1%** | 280 | 100.0% | 56.0% | 9286 |
+| **all** | 81346 | 68939 | **91.1%** | 12407 | 77.2% | 77.2% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-23 75.8% (logic 88.4%), 2026-12-23 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.6% (logic 89.3%), 2026-12-24 76.7% (logic 89.4%), 2026-12-24 76.7% (logic 89.5%), 2026-12-24 76.8% (logic 89.6%), 2026-12-24 76.9% (logic 89.7%), 2026-12-24 77.0% (logic 89.8%), 2026-12-24 77.0% (logic 89.9%), 2026-12-24 77.2% (logic 90.1%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-23 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.3% (logic 89.0%), 2026-12-24 76.6% (logic 89.3%), 2026-12-24 76.7% (logic 89.4%), 2026-12-24 76.7% (logic 89.5%), 2026-12-24 76.8% (logic 89.6%), 2026-12-24 76.9% (logic 89.7%), 2026-12-24 77.0% (logic 89.8%), 2026-12-24 77.0% (logic 89.9%), 2026-12-24 77.2% (logic 90.1%), 2026-12-24 77.2% (logic 91.1%).
 
 ## The engine, routine by routine
 
@@ -105,10 +105,19 @@ and to the markers -- a routine is the logic's or the engine's.
 | `open:0x80013464` cd_read_file | 86 | disc | done | Godot reads the files the tools took off the disc, at once |  |
 | `open:0x800135bc` sub_800135bc | 28 | drawing | done | Godot's textures |  |
 | `open:0x800136c8` entry_point | 4 | console | done | Godot starts the port (boot.gd) |  |
+| `open:0x80013c94` sub_80013c94 | 28 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): play_movie's stream set up -- the decoder reset (sub_80014c00), its callback (sub_80014e30), the ring (0x8001efa4) and the stream (0x8001d96c); END.EXE's sub_8001208c instruction for instruction |  |
+| `open:0x80013e28` sub_80013e28 | 37 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): play_movie's next frame -- fetched (sub_80013ebc), decoded, the ring let go; END.EXE's sub_80012220 |  |
+| `open:0x80013ebc` sub_80013ebc | 37 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): play_movie's frame off the stream; END.EXE's sub_800122b4 |  |
+| `open:0x80013f50` sub_80013f50 | 30 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): play_movie's frame sync, the decoder's flag waited for and the buffer swapped; END.EXE's sub_80012348 |  |
 | `open:0x80013fc8` sub_80013fc8 | 19 | disc | done | Godot reads the files the tools took off the disc, at once |  |
 | `open:0x80014014` card_init | 48 | card | done | card.gd reads the emulator's card files; there is no card to start or stop |  |
+| `open:0x800140d4` sub_800140d4 | 20 | card | done | the card is the port's own file (card.gd, KFCard), read and written at once: the four card events closed (CloseEvent) and the card's driver stopped -- none was opened |  |
 | `open:0x80014124` card_start | 10 | card | done | card.gd reads the emulator's card files; there is no card to start or stop |  |
 | `open:0x8001414c` card_stop | 10 | card | done | card.gd reads the emulator's card files; there is no card to start or stop |  |
+| `open:0x80014174` card_probe | 60 | card | done | the card is the port's own file (card.gd, KFCard), read and written at once: card_probe's write test (bu00:BASLUS-00255TEMP opened, closed and erased) has nothing to test -- KFCard.saves lists the card's files |  |
+| `open:0x80014438` sub_80014438 | 29 | card | done | the card is the port's own file (card.gd, KFCard), read and written at once: card_probe's BIOS file call and its event, waited for |  |
+| `open:0x800144ac` sub_800144ac | 18 | card | done | the card is the port's own file (card.gd, KFCard), read and written at once: card_probe's BIOS file call and its event, waited for |  |
+| `open:0x800144f4` sub_800144f4 | 61 | console | done | Godot's memory: malloc's walk of heap_init's blocks, which nothing in the port allocates from |  |
 | `open:0x80014790` heap_init | 16 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
 | `open:0x800147d0` malloc | 141 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
 | `open:0x80014b00` sub_80014b00 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
@@ -125,6 +134,8 @@ and to the markers -- a routine is the logic's or the engine's.
 | `open:0x80014be0` sub_80014be0 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
 | `open:0x80014bf0` sub_80014bf0 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
 | `open:0x80014c00` sub_80014c00 | 14 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd) |  |
+| `open:0x80014d30` sub_80014d30 | 31 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's two mode bits (0x08000000, 0x02000000) set by the movie's and handed on (0x80014f5c); END.EXE's sub_80012afc |  |
+| `open:0x80014e30` sub_80014e30 | 9 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's out-callback hooked (0x8001f27c(1)); END.EXE's sub_80012bfc |  |
 | `game:0x800144f8` entry_point | 39 | console | done | Godot starts the port (boot.gd) |  |
 | `game:0x80014508` entry_point+0x10 | 61 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
 | `game:0x800147e4` entry_point+0x2ec | 141 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
@@ -174,9 +185,12 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80027bb4` sub_80027bb4 | 54 | disc | done | nothing to do: it puts the CD's callback for the lists' reads in (0x80027ea8), and the port's read of a thing's model is at once -- KFMenuModel.read_done stands for the callback |  |
 | `game:0x80027c8c` sub_80027c8c | 63 | disc | done | KFMenuModel.close, the model let go and nothing picked (its stretch from +0x8), as every list of the port's goes; the read it waits for and the callbacks it puts back are Godot's, at once |  |
 | `game:0x80027d88` read_entry_c | 54 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80027f2c` card_events_open | 46 | card | done | the card is the port's own file (card.gd, KFCard), read and written at once: no BIOS events -- card_events_open's four (OpenEvent SwCARD 4, 0x100, 0x2000, 0x8000) are not made |  |
 | `game:0x80028034` sub_80028034 | 23 | card | done | card.gd's card is a file (PORT_CARD, else the emulator's): nothing to start, and the 0x6000 bytes are the file's own |  |
 | `game:0x80028090` sub_80028090 | 17 | card | done | card.gd's card is a file: nothing to stop or free |  |
 | `game:0x800281c4` sub_800281c4 | 117 | card | done | card.gd: files and saves list the directory in slot order; write_card holds the files' bytes to 0x18000, three blocks left, as this does |  |
+| `game:0x80028c98` card_event_wait | 29 | card | done | the card is the port's own file (card.gd, KFCard), read and written at once: KFCard.check answers at once, where card_event_wait TestEvents the four in turn |  |
+| `game:0x80028d0c` card_events_clear | 18 | card | done | the card is the port's own file (card.gd, KFCard), read and written at once: no BIOS events to clear |  |
 | `game:0x800290d8` sub_800290d8 | 44 | console | done | Godot frees the models with the world's scene when level_enter_anew changes it (KFCrossing.enter_anew); with the pause menu up the port lets go of nothing, nothing in it wanting the room: the 32 model_table slots of the level in hand from 0x22c + 32 * level, each block of the heap marked for giving back (sub_80019474) unless it is already |  |
 | `game:0x800350c0` sub_800350c0 | 15 | drawing | done | texture_scroll_add's, the same |  |
 | `game:0x800350fc` texture_scroll_add | 64 | drawing | done | scroll.gd's shader samples the water's page as the scroll leaves it -- the square game_main registers (its file's notes) |  |
@@ -212,6 +226,10 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80043940` resource_sweep | 28 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
 | `game:0x80043b38` sub_80043b38 | 32 | drawing | done | Godot's textures: the pages tools/rtim.py takes off the disc |  |
 | `game:0x80061364` sub_80061364 | 92 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's |  |
+| `game:0x800614d4` sub_800614d4 | 31 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): str_play's stream set up -- the ring (0x80065e6c) and the decoder's callback (0x80073434), in a critical section |  |
+| `game:0x80061650` sub_80061650 | 35 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): str_play's next frame -- fetched (sub_800616dc), decoded, its sectors let go (0x80066028) |  |
+| `game:0x800616dc` sub_800616dc | 48 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): str_play's frame off the stream (0x80065efc), the ring let go when it is not one |  |
+| `game:0x8006179c` sub_8006179c | 36 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): str_play's frame sync -- the decoder's flag waited for, then the buffer and its rectangle swapped |  |
 | `game:0x8006182c` sub_8006182c | 19 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `game:0x80061878` sub_80061878 | 7 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's |  |
 | `game:0x80061894` sub_80061894 | 33 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's |  |
@@ -228,10 +246,16 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80062304` sub_80062304 | 65 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `end:0x80011c60` sub_80011c60 | 20 | drawing | done | Godot's frame |  |
 | `end:0x80011cb0` sub_80011cb0 | 19 | drawing | done | Godot's frame |  |
+| `end:0x8001208c` sub_8001208c | 28 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's stream set up -- the decoder reset (sub_80012a48), its callback (sub_80012bfc), the ring (0x8001b330) and the stream (0x8001752c) |  |
+| `end:0x80012220` sub_80012220 | 37 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's next frame -- fetched (sub_800122b4), decoded, the ring let go (0x8001b4ec) |  |
+| `end:0x800122b4` sub_800122b4 | 37 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's frame off the stream (0x8001b3c0), the ring let go when it is not one |  |
+| `end:0x80012348` sub_80012348 | 30 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's frame sync, the decoder's flag waited for and the buffer swapped |  |
 | `end:0x800123c0` sub_800123c0 | 19 | disc | done | Godot reads the files the tools took off the disc, at once |  |
 | `end:0x800126a8` heap_init | 16 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
 | `end:0x80012a48` sub_80012a48 | 14 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd) |  |
 | `end:0x80012aac` sub_80012aac | 20 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd) |  |
+| `end:0x80012afc` sub_80012afc | 31 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's two mode bits (0x08000000, 0x02000000) set by the movie's and handed on (0x80012d28) |  |
+| `end:0x80012bfc` sub_80012bfc | 9 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's out-callback hooked (0x8001b608(1)) |  |
 
 ## Every function, file by file
 
