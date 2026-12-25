@@ -11875,7 +11875,14 @@ second class fails 35 of 63, one that turns the light the other way 54 of
 each shown creature's meshes the frame's light as instance parameters, and
 `scroll.gd`'s shader lights each face by its normal as `tools/level3d.py
 shade` does -- so a creature is lit by the cell it is in, flashes when it is
-hit and fades when the game fades it. `coll00.json` carries `tile_look` and
+hit and fades when the game fades it. What render_walk's creature loop hands
+the light -- the floor `+3`, the second class `+0x14`, how far `+0x16`, the
+angles or for the flag 0x20 none -- is held to the game's own loop too
+(`tools/routines.py creature_draw_cases`, the same 300 runs as the matrices,
+half the places in level 0's cells whose floors' classes differ): the light
+and colour matrices, the background and the fog's near and far, **300 of
+300 exactly** (`actors.gd light_of`); the light turned without the 0x800
+fails 124, the floor not asked 41, the flag's angles not zeroed 132. `coll00.json` carries `tile_look` and
 each cell's two classes.
 
 **An object's light.** render_walk's object loop (`$s0` is the record + 3)

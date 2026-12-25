@@ -612,9 +612,15 @@ def creature_draw_cases(cpu, rg, n=300):
     its scale +0x48..+0x4c the kinds' or any up to two, its place within
     0x4000 of an eye anywhere and a view strewn as in draw_matrix_cases,
     view_bits_at answering every bit -- over a1 afresh, the cases before
-    having left the creatures' table as they needed it. Each row: 1 for the flag, the three
-    angles, the scale, the place, the eye, the view's pitch, yaw and roll,
-    the GTE's rotation (nine) and translation (three), and 1."""
+    having left the creatures' table as they needed it -- and its floor +3,
+    second class +0x14 and how far +0x16 strewn (+3 not 0, which masks the
+    view's bits and is never drawn), half the places in the cells
+    whose two floors' classes differ, fog_range_set stood in for. Each row:
+    1 for the flag, the three angles, the scale, the place, the eye, the
+    view's pitch, yaw and roll, +3, +0x14, +0x16, the GTE's rotation (nine)
+    and translation (three), its light matrix (nine), colour matrix (nine)
+    and background (three), the near and far fog_range_set was handed, and
+    1."""
     import mipsrun
     # the snapshot as it was: the cases before this one leave the creatures'
     # table as they need it
@@ -628,8 +634,16 @@ def creature_draw_cases(cpu, rg, n=300):
     if slot is None:
         return []
     keep = bytes(cpu.rd(slot + i, 1) for i in range(ACTOR_STRIDE))
+    fogs = []
+
+    def fog(c):
+        fogs.append((c.r[4] & 0xFFFF, c.r[5] & 0xFFFF))
+        return 0
     cpu.hooks[VIEW_BITS_AT] = lambda c: 0xFF
-    cpu.hooks[FOG_RANGE_SET] = lambda c: 0
+    cpu.hooks[FOG_RANGE_SET] = fog
+    marked = [(cx, cz) for cz in range(80) for cx in range(80)
+              if (cpu.rd(LEVEL_GRID + cz * 800 + cx * 10 + 4, 1) ^ cpu.rd(LEVEL_GRID + cz * 800 + cx * 10 + 9, 1))
+              & 0x3F]
     rows = []
     for _ in range(n):
         for i, b in enumerate(keep):
@@ -648,7 +662,22 @@ def creature_draw_cases(cpu, rg, n=300):
         if rg.randrange(4) == 0:
             scale = [rg.randrange(0x100, 0x2000) for _k in range(3)]
         place = [eye[k] + rg.randrange(-0x4000, 0x4000) for k in range(3)]
-        cpu.wr(slot + 0x28, 4, (cpu.rd(slot + 0x28, 4) & ~0x23) | (0x20 if flag else 0))
+        if marked and rg.randrange(2) == 0:    # a cell whose floors differ, the eye near it
+            cx, cz = rg.choice(marked)
+            place[0], place[2] = (cx << 11) + rg.randrange(0x800), (cz << 11) + rg.randrange(0x800)
+            eye[0] = max(0, min(GRID_EDGE - 1, place[0] + rg.randrange(-0x3000, 0x3000)))
+            eye[2] = max(0, min(GRID_EDGE - 1, place[2] + rg.randrange(-0x3000, 0x3000)))
+            _pos(cpu, SCRATCH, eye + [0])
+            call(cpu, VIEW_POSE_SET, SCRATCH, SCRATCH + 0x10)
+        place[0] = max(0, min(GRID_EDGE - 1, place[0]))
+        place[2] = max(0, min(GRID_EDGE - 1, place[2]))
+        floor = rg.choice((2, 2, 1, rg.randrange(1, 256)))   # +3 masks the view's bits: 0 is never drawn
+        second = rg.choice((0x3E, 0x37, 0x3B, 0x32, 0xFF, rg.randrange(64)))
+        far = rg.choice((0x800, 0x800, 0x1000, 0, rg.randrange(0x10000)))
+        cpu.wr(slot + 3, 1, floor)
+        cpu.wr(slot + 0x14, 1, second)
+        cpu.wr(slot + 0x16, 2, far)
+        cpu.wr(slot + 0x28, 4, (cpu.rd(slot + 0x28, 4) & ~0x2023) | (0x20 if flag else 0))
         for k in range(3):
             cpu.wr(slot + 0x2C + 4 * k, 4, place[k] & 0xFFFFFFFF)
             cpu.wr(slot + 0x40 + 2 * k, 2, turn[k])
@@ -661,6 +690,7 @@ def creature_draw_cases(cpu, rg, n=300):
         cpu.r[23] = 0                      # its count: this creature alone
         cpu.r[29] = mipsrun.STACK - 0x100
         cpu.pc = CREATURE_DRAWS
+        del fogs[:]
         steps = 0
         while cpu.pc != MATRIX_SET:
             cpu.step()
@@ -668,9 +698,13 @@ def creature_draw_cases(cpu, rg, n=300):
             if steps > 200000 or cpu.pc == 0x80040DB0:
                 raise RuntimeError("the creature was not drawn")
         c = cpu.gc
-        rot = [s16(c[k // 2] >> (16 * (k & 1))) for k in range(9)]
-        rows.append([flag] + turn + scale + place + eye + view + rot
-                    + [s32(c[5]), s32(c[6]), s32(c[7]), 1])
+
+        def nine(base):
+            return [s16(c[base + k // 2] >> (16 * (k & 1))) for k in range(9)]
+        rows.append([flag] + turn + scale + place + eye + view + [floor, second, far]
+                    + nine(0) + [s32(c[5]), s32(c[6]), s32(c[7])]
+                    + nine(8) + nine(16) + [c[13] & 0xFFFFFFFF, c[14] & 0xFFFFFFFF, c[15] & 0xFFFFFFFF]
+                    + list(fogs[0]) + [1])
     for i, b in enumerate(keep):
         cpu.wr(slot + i, 1, b)
     del cpu.hooks[VIEW_BITS_AT]

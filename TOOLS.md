@@ -2140,7 +2140,11 @@ every model of the bank and any `+4` it has an object or an animation for:
 it), run until `draw_model_plain` has its matrix in the GTE, the flag 0x20
 set or not and the angles, the scale, the place and the view strewn: 300 of
 300 against `actors.gd draw_transform_of`; the flag drawn unturned in the
-world fails 157.
+world fails 157. The same runs hold the creatures' light: the floor, the
+second class and how far strewn, half the places in the cells whose floors'
+classes differ, the light and colour matrices, the background and the near
+and far exactly against `actors.gd light_of` -- 300 of 300; the floor not
+asked fails 41.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

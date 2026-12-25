@@ -3764,7 +3764,8 @@ func _routines() -> bool:
 							str(c.slice(13, 16)), c[16], c[17], c[18], c[19], str(dm_bad)]
 				"creature_draw":
 					# actors.gd draw_transform_of against the camera eye_basis makes,
-					# back in the eye's space and the game's axes, as draw_matrix
+					# back in the eye's space and the game's axes, as draw_matrix;
+					# its light as the effects' is
 					var ce := Transform3D(load("res://player.gd").eye_basis([c[13], c[14], c[15]]),
 						Vector3(c[10], -c[11], -c[12]) / 1000.0)
 					var ct: Transform3D = load("res://actors.gd").draw_transform_of(c[0] != 0,
@@ -3778,10 +3779,16 @@ func _routines() -> bool:
 					var cd_bad := []
 					for i in 3:
 						for j in 3:
-							if absf(crb[j][i] * 4096.0 - float(c[16 + 3 * i + j])) > crtol:
-								cd_bad.append("R%d%d %.1f/%d" % [i + 1, j + 1, crb[j][i] * 4096.0, c[16 + 3 * i + j]])
-						if absf(ctv[i] - float(c[25 + i])) > cttol:
-							cd_bad.append("TR%d %.1f/%d" % [i, ctv[i], c[25 + i]])
+							if absf(crb[j][i] * 4096.0 - float(c[19 + 3 * i + j])) > crtol:
+								cd_bad.append("R%d%d %.1f/%d" % [i + 1, j + 1, crb[j][i] * 4096.0, c[19 + 3 * i + j]])
+						if absf(ctv[i] - float(c[28 + i])) > cttol:
+							cd_bad.append("TR%d %.1f/%d" % [i, ctv[i], c[28 + i]])
+					# and actors.gd light_of over level 0's grid and table, exactly
+					var cl: Array = load("res://actors.gd").light_of(coll, c[0] != 0, Vector3i(c[1], c[2], c[3]),
+						c[16], c[17], c[18], c[7], c[9])
+					var cl_got: Array = Array(cl[0]) + Array(cl[1]) + Array(cl[2]) + Array(cl[3])
+					if str(cl_got) != str(c.slice(31, 54)):
+						cd_bad.append("light %s/%s" % [str(cl_got), str(c.slice(31, 54))])
 					got = 1 if cd_bad.is_empty() else 0
 					if got == 0 and first == "":
 						first = "creature_draw flag %d turn %s scale %s place %s eye %s view %s: godot/the game %s" % [c[0],

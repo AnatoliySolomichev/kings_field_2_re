@@ -1477,7 +1477,7 @@ var lit := {}                   # slot -> its meshes, and the light they were la
 # while its +0x13 asks for it (light.gd semi_rate), its materials' semi-
 # transparent twins at the GPU's rate. One that never woke through
 # actor_wake has its light (0x3e or 0x37, 0x800).
-# @orig game:0x80040cbc render_walk+0x1d8  status:transcribed -- the floor, the second class, how far and the angles into draw_model_plain; the light is KFLight's, verified
+# @port engine -- light_of's light into the creature's meshes, and its materials' semi-transparent twins at its rate
 func _light(k: int) -> void:
 	var a: Dictionary = actors[k]
 	if coll == null or coll.look.is_empty():
@@ -1485,12 +1485,10 @@ func _light(k: int) -> void:
 	var kind: Dictionary = kinds.get(int(a["kind"]), {})
 	var tint := int(a.get("b14", 0x3E if int(kind.get("model_byte", 0)) < 0x32 else 0x37))
 	var fade := int(a.get("fade", 0x800))
-	var rot := [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000]
-	if not int(a.get("eflags", 0)) & 0x20:
-		rot = KFLight.matrix_from_angles(coll, int(a.get("pitch", 0)) & 0xFFFF,
-			(int(a["ry"]) + 0x800) & 0xFFFF, int(a.get("roll", 0)) & 0xFFFF)
-	var cls := KFLight.cell_class(coll, int(a["px"]), int(a["pz"]), int(a.get("floor", 2)))
-	var key := [cls, tint & 0xFF, fade & 0xFFFF, rot]
+	var flag20 := int(a.get("eflags", 0)) & 0x20 != 0
+	var ang := Vector3i(int(a.get("pitch", 0)), int(a["ry"]), int(a.get("roll", 0)))
+	var key := [flag20, ang, int(a["px"]) >> 11, int(a["pz"]) >> 11, int(a.get("floor", 2)), tint & 0xFF,
+		fade & 0xFFFF]
 	var have: Array = lit.get(k, [])
 	if have.is_empty():
 		var meshes := []
@@ -1544,8 +1542,21 @@ func _light(k: int) -> void:
 	if str(have[1]) == str(key):
 		return
 	have[1] = key
-	var l: Array = KFLight.model_light(coll.look, cls, tint & 0xFF, fade & 0xFFFF, rot)
-	KFLight.apply(have[0], l)
+	KFLight.apply(have[0], light_of(coll, flag20, ang, int(a.get("floor", 2)), tint & 0xFF, fade & 0xFFFF,
+		int(a["px"]), int(a["pz"])))
+
+
+# What a creature is lit by (_light): KFLight.model_light of its cell's
+# class at its floor +3, blended toward the second class +0x14 by +0x16, the
+# light turned by its angles +0x40, +0x42 + 0x800, +0x44 -- or by none for
+# the flag 0x20, whose angles render_walk zeroes (0x80040c34).
+# @orig game:0x80040cbc render_walk+0x1d8  status:verified -- the floor, the second class, how far and the angles into draw_model_plain: tools/routines.py creature_draw_cases, 300 of 300 runs of the game's own creature loop, the light and colour matrices, the background and the fog's near and far exactly; the self-test
+static func light_of(c: KFCollision, flag20: bool, ang: Vector3i, floor_bits: int, second: int, far: int,
+		x: int, z: int) -> Array:
+	var rot := [0x1000, 0, 0, 0, 0x1000, 0, 0, 0, 0x1000]
+	if not flag20:
+		rot = KFLight.matrix_from_angles(c, ang.x & 0xFFFF, (ang.y + 0x800) & 0xFFFF, ang.z & 0xFFFF)
+	return KFLight.model_light(c.look, KFLight.cell_class(c, x, z, floor_bits), second, far, rot)
 
 
 # render_walk's marks for the banks (0x80040d2c): every creature it draws
