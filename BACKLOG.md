@@ -1888,6 +1888,22 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: a spell flew where the player faced, not where the
+view looked; and a cell with no floor held the player up (2026-12-25).** The
+player's whole frame, dozens in a row, beside the game's own
+`player_controller` (`tools/playframe.py`, 1280 of 1280 frames over eight
+levels, every field after each and every effect asked for). Three things the
+routine-by-routine checks could not see. A cast aims along `view_angles`
+(`0x801b2608`) as the last frame's end left it -- the facing with the
+knock-back's tilt, the pitch with the landing's nod, the roll -- and its effect
+is handed those three halves; the port took the bare facing and a roll of 0, so
+a spell cast while thrown back went straight (`seen` in player.gd now). The
+shots of a volley are numbered before the shot is counted off (`player_action`
+runs first, `0x8002ff88`); the port counted first, so fire storm's fires and the
+flame's grew by one number too few. And over a cell with no floor the surface is
+100000, a fall like any (`0x8002f1c0`); the port returned early and the player
+stood on air.
+
 **Found later, and fixed: magic and the square button missed three presses
 in four (2026-12-25).** The pad is read once a rendered frame in the port, and
 `player_turn`'s edges are tested once a game frame, fifteen a second. ATTACK,

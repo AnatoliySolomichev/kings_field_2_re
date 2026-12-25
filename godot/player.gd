@@ -168,6 +168,10 @@ var speed_mag := 0
 # 0x801b264c, the turn rate the ramp drives, and 0x801b2612, the facing itself
 var turn_rate := 0
 var facing := 0
+# view_angles (0x801b2608), the sums as the controller's end leaves them
+# (_end_view), unmasked: what the casts aim along and the effects are handed.
+# A cast in player_turn comes before this frame's turn, so it is last frame's.
+var seen := [0, 0, 0]
 # 0x801b265c and 0x801b265e, the button word player_controller read this frame
 # and the one of the frame before (_pad_frame)
 var buttons_now := 0
@@ -1257,7 +1261,7 @@ func _ramp(speed: int, pos: bool, neg: bool, cap: int, decay := 3) -> int:
 # cutscene_step (loot.gd scene_main); light_table_step. Until 2026-12-24 each
 # of those ticked on a clock of its own in the scene tree's order, which put
 # the player before the objects and the creatures before the doors.
-# @orig game:0x80030fcc player_controller  status:transcribed -- one frame in the game's order: the cell walked, sub_80030e14 (_status), the pause, the caps (_caps), the state's arm (_frame), then whatever the state the poison, the timers, the view and the spot test (_end_view), held_item_tick (_weapon) and what is worn (_worn); the player's grid_mark off and back not called, the port's marks being worked out from where things stand
+# @orig game:0x80030fcc player_controller  status:verified 1280/1280 -- tools/playframe.py, the game's own run whole over a scripted pad, 32 sequences of 40 frames on eight levels, every field after every frame (the self-test's the player's frames:), no creature awake, the effects, USE and the menu stood in for; one frame in the game's order: the cell walked, sub_80030e14 (_status), the pause, the caps (_caps), the state's arm (_frame), then whatever the state the poison, the timers, the view and the spot test (_end_view), held_item_tick (_weapon) and what is worn (_worn); the player's grid_mark off and back not called, the port's marks being worked out from where things stand
 func _tick(dir: Vector3, controller := true) -> void:
 	# @orig game:0x80014f24 game_main+0x350  status:verified -- the frame's first call, light_table_reset (lighttable.gd), over the port's tile_look
 	if not KFLightTable.source.is_empty():
@@ -1927,9 +1931,8 @@ func spawn(a1: int, kind: int, point: Array, args: Array) -> int:
 		elif a is String:
 			var b := PackedByteArray()
 			b.resize(8)
-			b.encode_s16(0, view_pitch_now())
-			b.encode_s16(2, facing)
-			b.encode_s16(4, 0)
+			for i in 3:
+				b.encode_s16(2 * i, int(seen[i]))
 			out.append(b)
 		else:
 			out.append(int(a))
@@ -1991,7 +1994,7 @@ func _magic_put(st: Dictionary, calls: Array) -> void:
 					fx.call("spawn", int(c[1]), int(c[2]), int(c[3]), pt,
 						[null, c[5]])
 			"action":
-				_action(st, int(c[1]))
+				_action(st, int(c[1]), (shots + 1) & 0xFF)     # before the shot is counted off
 
 
 # player_action (0x8002c30c), what an action -- a spell cast, a weapon's
@@ -2000,25 +2003,25 @@ func _magic_put(st: Dictionary, calls: Array) -> void:
 # magic state; their effects, timers and stats), the attacking ones
 # (_attack), and for the other 35 and anything past 0x4c, nothing.
 # @orig game:0x8002c30c player_action  status:verified -- every action 0..0x4c and four past the bound against the game's own over every snapshot (tools/magic.py whole_check: 1512 of 1512 attacking, 252 of 252 healing and protecting, 1638 of 1638 doing nothing); its table's 77 arms are 36, 6 and 35 to the end; the arms are the functions below and their own markers
-func _action(st: Dictionary, action: int) -> void:
+func _action(st: Dictionary, action: int, count := shots) -> void:
 	if action >= 0x4D:
 		return
 	var more := []
 	player_action(st, action, more)
 	_magic_put(st, more)
-	_attack(action)
+	_attack(action, count)
 
 
 # player_action's attacking arms on the player: the view, the place, the cast
 # offset and the shots as the arms read them, and the offset as they leave it.
 # @port helper -- attack_action on the player's fields, the player as its world
-func _attack(action: int) -> void:
+func _attack(action: int, count := shots) -> void:
 	if not (AIM_PLAIN.has(action) or action in [0x36, 0x0F, 0x07, 0x08, 0x0C, 0x0B,
 			0x13, 0x02, 0x01, 0x14, 0x47, 0x48, 0x49, 0x4A]):
 		return
-	var st := {"view": [view_pitch_now() & 0xFFFF, facing & 0xFFFF, 0], "pos": [gx, gy, gz],
+	var st := {"view": [int(seen[0]) & 0xFFFF, int(seen[1]) & 0xFFFF, int(seen[2])], "pos": [gx, gy, gz],
 		"off_x": cast_off[0], "off_y": cast_off[1], "off_z": cast_off[2], "off_w": 0,
-		"count": shots, "offsets": WEAPON_MARKS, "target": -1}
+		"count": count, "offsets": WEAPON_MARKS, "target": -1}
 	var calls := []
 	attack_action(st, action, self, coll, calls)
 	cast_off = [int(st["off_x"]), int(st["off_y"]), int(st["off_z"])]
@@ -2448,8 +2451,8 @@ static func _s32(v: int) -> int:
 # left in `buttons` -- masked by clear_movement_state or written by level 3's
 # smith as it may be -- and this frame's PadRead, with what was pressed on a
 # rendered frame since the last read, so no press is lost between two.
-# @orig game:0x80031120 player_controller+0x154  status:transcribed -- PadRead into buttons (0x801b265c)
-# @orig game:0x80031e84 player_controller+0xeb8  status:transcribed -- buttons into buttons_prev (0x801b265e) at the frame's end, here at the next one's start: nothing reads it between
+# @orig game:0x80031120 player_controller+0x154  status:verified 1280/1280 -- PadRead into buttons (0x801b265c): tools/playframe.py
+# @orig game:0x80031e84 player_controller+0xeb8  status:verified 1280/1280 -- tools/playframe.py, through every edge asked: buttons into buttons_prev (0x801b265e) at the frame's end, here at the next one's start: nothing reads it between
 func _pad_frame() -> void:
 	if KFPad.binding.is_empty():
 		KFPad.apply()
@@ -2503,7 +2506,7 @@ func _caps() -> void:
 # @orig game:0x80031b98 player_controller+0xbcc  status:verified -- state 0x10 after the walk: the push, the tilt spring, the end: tools/routines.py state_arm_cases, 300 of 300 frames of the game's own arm over strewn tilts, velocities, angles and speeds, what it calls but the spring and player_state_reset stood in for: every field after and the calls in order; the self-test through _frame
 # @orig game:0x80031c14 player_controller+0xc48  status:verified -- state 0x12, the stun: the same check, 300 of 300
 # @orig game:0x80031adc player_controller+0xb10  status:verified -- state 3: player_move, and player_state_reset when it stops: the same check, 300 of 300
-# @orig game:0x80030424 player_turn+0x608  status:transcribed -- a swing begins on the attack edge once the pause is over
+# @orig game:0x80030424 player_turn+0x608  status:verified 1280/1280 -- tools/playframe.py, the swings its pads begin: a swing begins on the attack edge once the pause is over
 func _frame(dir: Vector3) -> void:
 	match pstate:
 		0x11:
@@ -2640,6 +2643,9 @@ func _spin() -> void:
 # (sub_80030af8: state 5, the spin 0).
 # @orig game:0x80032028 player_controller+0x105c  status:transcribed -- the view's sums (_view, view_angles) and the spot test; grid_mark not called, the port's marks being worked out from where things stand
 func _end_view() -> void:
+	seen = [coll._s16(pitch + int(tilt[0]) + int(scene_tilt[0]) + dip),
+		coll._s16(facing + int(tilt[1]) + int(scene_tilt[1])),
+		coll._s16(roll + int(tilt[2]) + int(scene_tilt[2]))]
 	_view()
 	var an := get_node_or_null("../Actors")
 	if an == null or not an.has_method("spot_taken"):
@@ -2971,7 +2977,7 @@ func _bow(rec: PackedByteArray) -> void:
 	if fx == null:
 		return
 	var item: int = KFWeapon.BOWS[weapon_id][1]
-	var p := {"pos": [gx, gy, gz, 0], "view": view_angles(), "bob": bob, "crouch": crouch,
+	var p := {"pos": [gx, gy, gz, 0], "view": seen, "bob": bob, "crouch": crouch,
 		"hp": hp, "arrows": {item: int(inventory.a[item])}, "rand": func() -> int: return rand()}
 	var key := KFWeapon.MODEL_KEY + weapon_id
 	var verts := func(ph: int, c: int) -> Array:
@@ -4392,9 +4398,7 @@ func _move(dx: int, dz: int) -> void:
 	# the player where the landing put them
 	var surf: int = last_surface if landed else coll.surface(gx, gy, gz)
 	last_surface = surf
-	if surf == KFCollision.NO_SURFACE:
-		return
-	var d := surf - gy
+	var d := surf - gy                                # over a cell with no floor too: 100000, and a fall
 	if d < 0:                                         # the ground is above
 		if d < -0x400:
 			vstate = 0x20

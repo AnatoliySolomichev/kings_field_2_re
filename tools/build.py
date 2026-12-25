@@ -610,6 +610,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/against.py"],
         "the routines the port is held to byte for byte: the game's own over their cases",
         ["cases over the snapshots", "Traceback"]))
+    steps.append((["tools/playframe.py"],
+        "the player's whole frame, the game's own player_controller over a scripted pad",
+        ["sequences of the game's own", "Traceback"]))
     steps.append((["tools/knock.py", "--game"],
         "what a hit does to the player, against the game's own apply_damage and the three it calls",
         ["what a hit does to the player, against", "first difference"]))

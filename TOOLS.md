@@ -1004,6 +1004,27 @@ slot), and the world check's `the map:` line runs one frame of the player
 and leaves the level: the cell walked, the rectangle holding it seen, the
 walked cells zeroed.
 
+**`playframe.py`** — the player's whole frame, dozens in a row, the game's own
+`player_controller` against player.gd's `_tick`.
+
+```
+python3 tools/playframe.py                 the sequences, and what they went through
+python3 tools/playframe.py --export DIR    playframes.json, for godot/selftest.gd
+```
+
+Four sequences of 40 frames on each of eight levels as the game's own loader
+leaves them, no creature awake: the player strewn -- the place, the height, the
+weapon, the armour, the skills, two spells, the timers a hit leaves, a
+knock-back or a spin under way -- and a scripted pad that walks, turns, strafes,
+looks, strikes, casts and runs. `rand` goes by the port's rule from a seed; the
+sounds are logged; `effect_spawn`, `object_interact` and the menu are stood in
+for. The self-test's `the player's frames:` line gives a player.gd the same
+block and the same pad and holds every field of `MEM` and of its own
+`FRAME_FIELDS` to the game's after every frame; a sequence stops counting at
+its first difference, since what comes after is that one's. `KF_EACH=1` prints
+every sequence that differs. What it is for is what the other checks cannot
+see: the order the arms run in and what one frame leaves the next.
+
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.
 

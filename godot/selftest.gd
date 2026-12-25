@@ -1038,6 +1038,9 @@ func _init() -> void:
 	if not _knock():
 		quit(1)
 		return
+	if not _player_frames():
+		quit(1)
+		return
 	if not _against():
 		quit(1)
 		return
@@ -1372,6 +1375,195 @@ func _against() -> bool:
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0
+
+
+# The player's fields the block of the game's holds that MEM has no line for:
+# nothing before the whole frame's check had to be told of them. buttons_prev
+# is not among them: the port writes it as the next frame reads the pad.
+const FRAME_FIELDS := [
+	[0x801B24F4, 1, false, "magic_pause", -1], [0x801B2506, 2, false, "magic_meter", -1],
+	[0x801B2508, 2, false, "strong_hits", -1], [0x801B250A, 2, false, "practice", 0],
+	[0x801B250C, 2, false, "practice", 1], [0x801B250E, 2, false, "practice", 2],
+	[0x801B2510, 2, false, "practice", 3], [0x801B2512, 2, false, "practice", 4],
+	[0x801B2580, 4, false, "clock", -1], [0x801B25A6, 2, true, "wstate", "hit"],
+	[0x801B25A8, 2, true, "wstate", "sound"], [0x801B25AE, 1, false, "wstate", "phase"],
+	[0x801B25B2, 1, false, "wstate", "shots"], [0x801B25B3, 1, false, "wstate", "charged"],
+	[0x801B25EA, 1, false, "shots", -1], [0x801B25EB, 1, false, "shot_gap", -1],
+	[0x801B25EC, 1, false, "shot_delay", -1], [0x801B2630, 2, true, "cast_off", 0],
+	[0x801B2632, 2, true, "cast_off", 1], [0x801B2634, 2, true, "cast_off", 2],
+	[0x801B2608, 2, true, "seen", 0], [0x801B260A, 2, true, "seen", 1],
+	[0x801B260C, 2, true, "seen", 2], [0x801B2664, 2, true, "speed_cap", -1],
+	[0x801B2668, 2, true, "turn_cap", -1]]
+
+
+# the landing's sound is KFSound's (tools/sound.py); here, which one it asks for
+const FRAME_STAND_IN := """extends "res://player.gd"
+func _to_godot() -> void:
+	pass
+func _landed(v: int) -> void:
+	if v >= 0x140:
+		KFAudio.get_audio().heard.append(["sound_play_2d", 7, (mini(v - 0x140, 0x380) >> 3) + 0x20])
+"""
+
+
+# effects.gd as the casts see it: the kinds' records, and each spawn as the
+# game's is logged -- no slot had, as the game's stand-in answers
+const FRAME_EFFECTS := """extends Node
+var records := {}
+var log := []
+func collide_wrapper(_x: int, _y: int, _z: int, _r: int, _h: int) -> int:
+	return 0
+func spawn(a0: int, a1: int, kind: int, pt: PackedByteArray, args: Array) -> int:
+	var out := [a0, a1, kind, pt.decode_s32(0), pt.decode_s32(4), pt.decode_s32(8)]
+	for a in args:
+		out.append([a.decode_s16(0), a.decode_s16(2), a.decode_s16(4)] if a is PackedByteArray else a)
+	log.append(out)
+	return -1
+"""
+
+
+# The player's whole frame, sequence after sequence (tools/playframe.py): a
+# player.gd given the block the game's own player_controller began with, the
+# level it stood on, the same pad and the same rand, its _tick run frame by
+# frame, and after each every field of MEM and FRAME_FIELDS inside the block
+# held to the game's bytes, and the sounds without a place to its own. A
+# sequence stops at its first difference: what comes after is that one's.
+# @port check -- player.gd _tick against the game's own player_controller, frame after frame
+func _player_frames() -> bool:
+	if not FileAccess.file_exists("res://playframes.json"):
+		print("the player's frames: no cases (tools/playframe.py --export)")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://playframes.json"))
+	var base := int(d["base"])
+	var keep := [KFObjTable.bytes, KFObjTable.types, KFObjTable.level, KFPad.binding, KFPad.now, KFRand.next,
+		KFTalk.flags.duplicate(), KFGame.block.duplicate(), KFMap.walked.duplicate(), KFPad.move_type,
+		KFPad.action_type, KFGame.minutes, KFCard.kept.duplicate()]
+	var au := KFAudio.get_audio()
+	KFWeapon.load_from()
+	var gd := GDScript.new()
+	gd.source_code = FRAME_STAND_IN
+	gd.reload()
+	var fx = load("res://effects.gd").new()
+	fx.load_records()
+	var records: Dictionary = fx.records
+	fx.free()
+	var fxd := GDScript.new()
+	fxd.source_code = FRAME_EFFECTS
+	fxd.reload()
+	var spawns := 0
+	var n := 0
+	var ok := 0
+	var whole := 0
+	var first := ""
+	var level := -1
+	var cl: KFCollision
+	for s in d["sequences"]:
+		if int(s["level"]) != level:
+			level = int(s["level"])
+			cl = _move_coll(coll, d["levels"][level])
+		KFObjTable.bytes = (cl.get_meta("table") as PackedByteArray).duplicate()
+		KFObjTable.types = cl.get_meta("types")
+		var b: PackedByteArray = str(s["block"]).hex_decode()
+		var pl = gd.new()
+		pl.coll = cl
+		pl.have_coll = true
+		var top := Node.new()
+		var fxs = fxd.new()
+		fxs.name = "Effects"
+		fxs.records = records
+		top.add_child(pl)
+		top.add_child(fxs)
+		pl.equip.load_tables()
+		var fields := []
+		for e in pl.MEM + FRAME_FIELDS:
+			if int(e[0]) >= base and int(e[0]) + int(e[1]) <= base + b.size():
+				fields.append(e)
+		for e in pl.MEM_WORKED:
+			if int(e[0]) >= base and int(e[0]) + int(e[1]) <= base + b.size():
+				pl.mem_set(int(e[0]), _block_value(b, int(e[0]) - base, int(e[1]), bool(e[2])))
+		for e in fields:
+			_set_field(pl, e, _block_value(b, int(e[0]) - base, int(e[1]), bool(e[2])))
+		KFPad.binding = PackedInt32Array((s["bind"] as Array).map(func(v): return int(v)))
+		KFRand.next = int(s["seed"])
+		var why := ""
+		var f := 0
+		for fr in s["frames"]:
+			n += 1
+			if why != "":
+				continue
+			var ch: Array = fr[1]
+			for i in range(0, ch.size(), 2):
+				b[int(ch[i])] = int(ch[i + 1])
+			KFPad.now = int(fr[0])
+			fxs.log = []
+			au.heard = []
+			au.hearing = true
+			pl._tick(Vector3.ZERO)
+			au.hearing = false
+			for e in fields:
+				var want := _block_value(b, int(e[0]) - base, int(e[1]), bool(e[2]))
+				var got := _field(pl, e)
+				if got != want and why == "":
+					why = "0x%x (%s %s): the game %d, the port %d" % [int(e[0]), str(e[3]), str(e[4]), want, got]
+			var snd := []
+			for h in au.heard:
+				if str(h[0]) == "sound_play_2d":
+					snd.append([int(h[1]), int(h[2])])
+			var asked := (fr[2] as Array).map(func(v): return [int(v[0]), int(v[1])])
+			if why == "" and str(snd) != str(asked):
+				why = "the sounds: the game %s, the port %s" % [str(asked), str(snd)]
+			spawns += (fr[3] as Array).size()
+			if why == "" and (fr[3] as Array).size() != fxs.log.size():
+				why = "the effects: the game %s, the port %s" % [str(fr[3]), str(fxs.log)]
+			for i in (fxs.log.size() if why == "" else 0):
+				var ge: Array = fr[3][i]
+				var pe: Array = fxs.log[i]
+				for j in pe.size():
+					if pe[j] != null and why == "" and str(_whole(ge[j])) != str(pe[j]):
+						why = "an effect: the game %s, the port %s" % [str(ge), str(pe)]
+			if why == "":
+				ok += 1
+			elif first == "":
+				first = "level %d, weapon %d, frame %d, pad 0x%x: %s" % [
+					int(d["levels"][level]["level"]), int(s["weapon"]), f, int(fr[0]), why]
+			f += 1
+		whole += 1 if why == "" else 0
+		if why != "" and OS.get_environment("KF_EACH") != "":
+			print("    level %d weapon %d frame %d: %s" % [int(d["levels"][level]["level"]), int(s["weapon"]), f - 1, why])
+		top.free()
+	KFObjTable.bytes = keep[0]
+	KFObjTable.types = keep[1]
+	KFObjTable.level = keep[2]
+	KFPad.binding = keep[3]
+	KFPad.now = keep[4]
+	KFRand.next = keep[5]
+	KFTalk.flags = keep[6]
+	KFGame.block = keep[7]
+	KFMap.walked = keep[8]
+	KFPad.move_type = keep[9]
+	KFPad.action_type = keep[10]
+	KFGame.minutes = keep[11]
+	KFCard.kept = keep[12]
+	print("the player's frames: %d of %d frames of the game's own player_controller, %d of %d sequences whole, %d effects asked for" % [
+		ok, n, whole, (d["sequences"] as Array).size(), spawns])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == n
+
+
+# @port check -- a number out of JSON, or an array of them, as whole ones
+static func _whole(v):
+	return (v as Array).map(func(x): return int(x)) if v is Array else int(v)
+
+
+# @port check -- n little-endian bytes at i of a block, signed or not
+static func _block_value(b: PackedByteArray, i: int, n: int, signed: bool) -> int:
+	var v := 0
+	for j in n:
+		v |= b[i + j] << (8 * j)
+	if signed and v & (1 << (8 * n - 1)):
+		v -= 1 << (8 * n)
+	return v
 
 
 # The port's object table (objtable.gd) as level 0's comes in: every record
