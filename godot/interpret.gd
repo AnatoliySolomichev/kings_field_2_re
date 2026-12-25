@@ -15,8 +15,7 @@ extends RefCounted
 # object_signal -- was met a frame late whenever the module of the slot it
 # wrote had run already; in the game that is so only of a slot before it.
 #
-# Where a module keeps its objects apart from the table (doors.gd's rows, the
-# pedestals', the levers' and the traps' held_locks) the arm runs on those.
+# Every module's rows are views of the table's records (objrec.gd).
 # The arms written over the game's bytes (the levers, the lake) share one set
 # of them while they follow one another: taken out as the first with work to
 # do is met, put back before an arm that runs on anything else.
@@ -149,7 +148,7 @@ func arm(k: int, op: int) -> bool:
 # which the arm tests itself.
 # @port engine -- opcodes 0x53, 0x56 and 0x58 over the game's bytes
 func _lever(k: int, op: int) -> void:
-	var h: Dictionary = lt.held_locks[k]
+	var h = lt.held_locks[k]
 	if w == null and not KFLevers.busy(op, int(h["state"]), int(h["b39"]), int(h["scale"])):
 		return
 	KFLevers.arm(open()["m"], k)

@@ -274,7 +274,6 @@ func _objects() -> bool:
 		var pl = world.get_node("Player")
 		loot.rows[thing]["b0"] = 2
 		loot.rows[thing]["pos"] = Vector3i(int(pl.gx), int(pl.gy), int(pl.gz))
-		loot.table_sync()
 		walk.cull()
 		out_ok = hid and bool(walk.shown.get(thing, false))
 	print("the world: %d of %d objects as views() has them in the table; walk.gd's %d drawn of %d, %d otherwise than the table says, %d of %d first-frame records otherwise than then; a chest's thing (slot %d) %s, then drawn out at the feet %s" % [
@@ -616,8 +615,6 @@ func _made_node() -> bool:
 	# its +0 0, and nothing drawn, until the fall's arm lays the layer there
 	var hid: bool = KFObjTable.u8(made, 0) == 0
 	loot.row_arm(made)
-	loot.table_sync()
-	loot.table_sync()
 	var count_ok := KFObjTable.u16(made, 0x3C) == 0x1234
 	loot.counters = kept_counts
 	walk.cull()
@@ -686,7 +683,6 @@ func _levels_code() -> bool:
 	KFLevelIn.wr(m, at + 0x10, 0xABC, 2)
 	KFLevelIn.wr(m, at + 0x38, (lock + 1) & 0xFF)
 	var n: int = loot._bytes_back(w)
-	loot.table_sync()
 	var kept := KFObjTable.u16(k, 0x10) == 0xABC
 	var back := int(loot.views()[k]["lock"]) == ((lock + 1) & 0xFF) and KFObjTable.u8(k, 0x38) == ((lock + 1) & 0xFF)
 	print("the levels' code over the object table: slot %d read off the table %s; +0x10 written and kept %s; the lock written, back in loot.gd and round again %s; %d bytes changed" % [
@@ -756,10 +752,10 @@ func _trap_use() -> bool:
 	var swung := 0
 	for k in ks:
 		for j in ks:
-			var e: Dictionary = loot.held_locks[j]
+			var e = loot.held_locks[j]
 			e["state"] = 0
 			e["ha"] = 0
-		var d: Dictionary = loot.held_locks[k]
+		var d = loot.held_locks[k]
 		pl.flying = false
 		pl.gx = int(d["x"])
 		pl.gy = int(d["y"])
@@ -802,7 +798,6 @@ func _walk_order() -> bool:
 	if loot.interp == null:
 		loot.objects_frame()               # the walk made
 	for i in 5:
-		loot.table_sync()
 		loot.interp.log = []
 		var want: Array = KFObjects.walk_plan().map(func(q): return [int(q[0]), KFObjTable.u8(int(q[0]), 4)])
 		loot.objects_frame()

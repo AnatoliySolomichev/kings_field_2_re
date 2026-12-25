@@ -1194,13 +1194,12 @@ once. In order:
    writes `KFObjTable` itself), and since 2026-12-25 the records it touched
    are counted as they are written (`KFObjTable.writes`, `touched_since`)
    where a copy of the 26928 bytes was set beside the table, and `put_view`
-   writes a record in one pass: 4.5 ms a pair. And the flags, the pack, the
+   (`put_changed` now) writes a record in one pass: 4.5 ms a pair. And the flags, the pack, the
    figures, the HP and MP, the player's place and what is worn the levels'
    code reads and writes where the port keeps them (`loot.gd live_rd`,
-   `live_wr`), no longer copied in and set beside what came back. What is
-   left of it is `table_sync`, 2.7 ms -- `views()` makes every object's view
-   anew from the modules' own rows and finds, each frame it is asked -- which
-   goes when the modules keep their records in the table.)
+   `live_wr`), no longer copied in and set beside what came back. What was
+   left of it, `table_sync`, 2.7 ms, went on 2026-12-26: the modules keep
+   their records in the table.)
    The order itself: Player, Actors, Effects,
    Doors and Loot each ran on a clock of their own, in the scene's order (the
    player first, the objects after), where the game's is objects, player,
@@ -1384,12 +1383,10 @@ each one is also in its function's marker, as `partial` and what differs:
   nothing. Not run against the game whole: each piece is held on its own
   (PLAYTEST.md A83 for the spin). The player's two `grid_mark`s are not
   called, the port's marks being worked out from where things stand.
-* **The objects ask the view by their record as it stands -- through a
-  bridge.** `godot/walk.gd` reads the port's object table (`objtable.gd`,
+* **The objects ask the view by their record as it stands.** `godot/walk.gd` reads the port's object table (`objtable.gd`,
   the game's layout), which starts as the first frame leaves it
-  (`objload --table`, the loader byte for byte) and which `loot.gd
-  table_sync` brings up to date from its `views()` once a frame of the
-  game: a thing a chest gives is left out while it is hidden and drawn
+  (`objload --table`, the loader byte for byte) and which since
+  2026-12-26 is where every module keeps its objects' records: a thing a chest gives is left out while it is hidden and drawn
   where the view reaches once it is out (`worldcheck.gd`), where the first
   frame's `+0` and `+3` used to decide it -- and 29 objects of level 0 with
   nodes, the chests' things and the lifts among them, were never asked of
@@ -1403,15 +1400,11 @@ each one is also in its function's marker, as `partial` and what differs:
   `loot.gd`'s rows are views of them (`godot/objrec.gd`, each field at the
   offset its arm uses -- a fall's speed at `+0x3e`, its angle of rest at
   `+0x2a`, the bob's height at `+0x40`), and since 2026-12-26 so are the
-  pedestals' and `doors.gd`'s doors, lifts, gates and hidden walls. What is
-  left: the levers' and traps' `held_locks` still keep their own,
-  which the table is kept from once a frame -- each of them onto the table
-  in turn, and `views()` and `_bytes_back`'s object half going; the fields `views()` does not
-  carry stay what the first frame or the levels' code left; the drops and the things the level's code makes
+  pedestals' and `doors.gd`'s doors, lifts, gates and hidden walls,
+  the levers, the traps, the pads and the triggers. What is left: the drops and the things the level's code makes
   have no node `walk.gd` finds; and the port's view is built every rendered
   frame, the game's every one of its 15. The `+0` the levels' code writes
-  of an object with no row of its own is kept since 2026-12-23 (in its find
-  row, which `views()` reads): before, `table_sync` put the first frame's
+  of an object with no row of its own is kept since 2026-12-23: before, `table_sync` put the first frame's
   back on the next frame -- level 0's entry 5 hides objects 214, 111, 62,
   195 and 172 at a new game (`+0` 0), and the table showed them 2 again --
   and an object with a node of its own (FREED) is seen again when the code
@@ -1903,6 +1896,29 @@ A freeze of the game's own came out of it too: `player_horizontal` never
 returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
+
+**Found later, and fixed: what was dropped and left lies on the next level too (2026-12-26).**
+`level_load` takes every slot's opcode off (`+4` 0xff) and no more, the
+placement fills only the first 350, and `apply_level_state` returns at once
+for a level that was never left -- so gold or a thing dropped and not taken
+keeps its type and its place in slots 350..395, and lies at the same
+coordinates of the next level when that one is new. On a level visited before
+the stream says of all 396 slots what they hold, and clears it. The port
+forgot such things always; `loot.gd _left_over` gives each its row now, and
+`take_stream` clears every slot the stream says is empty. In `tools/worldframe.py`
+three sequences in ten come in with one to eight such things lying by a
+creature's home. Not done: a kind the level in hand has no model of is there,
+is found and taken, and is not drawn.
+
+**Found later, and fixed: the object table is the one place an object's record is kept (2026-12-26).**
+The levers, the slabs, the trees, the traps, the pads and the triggers were
+the last to keep copies of their own (`held_locks`, `fired`, the find rows),
+laid over the table once a frame by `table_sync`; they are views of the
+table's records now, `table_sync` and its bridge are gone, and `views()` reads
+the table. With it a fault of drawing went: a thing without a node ended
+`_draw` for the frame, and what came after it in slot order was not drawn.
+Over all 28 levels, four seeds of `tools/worldframe.py` (0x92 as it comes,
+0x93 `use`, 0x94 `item`, 0x95 `object`): 28 684 of 28 684 frames.
 
 **Found later, and fixed: the frame a teleport happens in (2026-12-26).** Level 7's
 teleports, woken, are in the sequences now (`tools/worldframe.py --only

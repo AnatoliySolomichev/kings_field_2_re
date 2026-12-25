@@ -22,7 +22,7 @@ const TURNS := {0x144: 0x80, 0x145: 0x100}
 # The warp as KFCrossing.warp takes it: warp_to's plan, from this record, with
 # no answer, no screen_fade and the tilt at 0x801b2618 left alone.
 # @orig game:0x8004a36c object_interpreter+0x335c  status:verified -- the arm's warp: the place, the facing, the block and the fades' arguments, tools/warps.py over 960 runs of the game's own, the self-test this to it; actors_retire_marked after the fade out is crossing.gd's (_fading), as for warp_to
-static func plan(d: Dictionary, block: Array, pitch: int) -> Dictionary:
+static func plan(d, block: Array, pitch: int) -> Dictionary:
 	var lv := int(d["lock"])
 	var same := lv == int(block[0])
 	var first := [NO_LEVEL, NO_LEVEL, lv, NO_LEVEL, NO_LEVEL] if same \
@@ -44,7 +44,7 @@ static func plan(d: Dictionary, block: Array, pitch: int) -> Dictionary:
 # Opcode 0xea's arm; tools/warps.py wrap_step. slide is world_slide. The arm's
 # loop over the records of 0xe7 is not here: no level places one.
 # @orig game:0x8004a5b8 object_interpreter+0x35a8  status:verified -- opcode 0xea's arm; tools/warps.py wrap_check, 320 of 320 runs of the game's own over the 8, the calls in order and all of RAM but the stack, the self-test this to it; grid_mark not called, the port's marks being worked out from where things stand
-static func wrap(d: Dictionary, w: Dictionary) -> void:
+static func wrap(d, w: Dictionary) -> void:
 	if not w["rect"].call(int(d["lock"]), int(d["b39"]), int(d["b3a"]), int(d["b3b"]), int(d["y"])):
 		d["b40"] = 0
 	elif int(d["b40"]) == 0:
@@ -59,7 +59,7 @@ static func _cells(v: int) -> int:
 # Opcode 0xeb's arm; tools/warps.py step. carry is the rest of it: every
 # pad's +0x40 1 and the warp.
 # @orig game:0x8004a2e0 object_interpreter+0x32d0  status:verified -- opcode 0xeb's arm; tools/warps.py, 960 of 960 runs of the game's own over the 16, the calls in order and all of RAM but the stack, the self-test this to it
-static func step(d: Dictionary, w: Dictionary) -> void:
+static func step(d, w: Dictionary) -> void:
 	if int(d["b3f"]) == 0:
 		return
 	if int(d["lock"]) != NO_LEVEL:

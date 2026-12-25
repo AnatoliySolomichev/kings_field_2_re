@@ -8,22 +8,13 @@ extends RefCounted
 # It starts as tools/objload.py leaves it after the first frame
 # (`Load(lv).first_frame().table()`, objtableNN.bin), whose loader part the
 # game's own load_object_placement holds byte for byte on every level
-# (objload --table: 753 984 of 753 984). The chests, the things, the seals
-# and the pedestals (loot.gd's rows) and the doors, lifts, gates and hidden
-# walls (doors.gd's) keep their records here already: what the port holds of
-# them are views (objrec.gd). Until the levers and the traps, whose
-# held_locks are apart, do too, loot.gd writes what its
-# views() has of every object into it once a frame of the game (put_view):
-# the place, the type, +0, the opcode, the state, the locks and the rest
-# use_item and the levels' code read -- and
-# what reads an object's record reads it here: walk.gd, which render_walk's
-# object loop is, by the record as it stands, not as the first frame left it;
-# and the levels' own code, whose reads and writes of an object KFLevelIn
-# routes here (loot.gd _bytes), so that it has every byte of a record and
-# what it writes of one stays.
-#
-# The fields views() does not carry -- +2, +5, +0x10, the X and Z angles --
-# stay as the first frame or the levels' code left them.
+# (objload --table: 753 984 of 753 984). It is
+# the one place the port keeps an object's record: the rows of loot.gd and
+# doors.gd, and the levers' and the traps' (held_locks), are views of it
+# (objrec.gd); walk.gd, which render_walk's object loop is, reads it as it
+# stands; the levels' own code, whose reads and writes of an object KFLevelIn
+# routes here (loot.gd _bytes), has every byte of a record and what it writes
+# of one stays.
 #
 # As a level comes in the port makes this table itself, as level_load does:
 # cleared, then the game's loader over the level's records (objplace.gd
@@ -40,9 +31,9 @@ const TYPES_BASE := 0x8018FB3C        # object_type_table: its 300 rows, then th
 const STRIDE := 0x44
 const COUNT := 396
 const SIZE := STRIDE * COUNT
-# put_view's fields: the view's name, the record's offset and the bytes. +0x3c
-# is a halfword for a thing dropped (its ring's count) and +0x3c and +0x3d a
-# byte each for the rest, so a view holds both, its b3d the halfword's top
+# loot.gd views()' fields: the row's name, the record's offset and the bytes.
+# +0x3c is a halfword for a thing dropped (its ring's count) and +0x3c and
+# +0x3d a byte each for the rest, so a row has both, b3d the halfword's top
 const VIEW_FIELDS := [["b0", 0, 1], ["b1", 1, 1], ["op", 4, 1], ["type", 6, 2], ["state", 8, 2],
 	["ha", 0xA, 2], ["height", 0xC, 2], ["x", 0x14, 4], ["y", 0x18, 4], ["z", 0x1C, 4],
 	["yaw", 0x26, 2], ["lock", 0x38, 1], ["b39", 0x39, 1], ["h3a", 0x3A, 2],
@@ -214,32 +205,14 @@ static func put(k: int, off: int, n: int, v: int) -> void:
 	_touch(k)
 
 
-# What loot.gd's views() keeps of object k, into its record at the game's
-# offsets: +0, +1, the opcode +4, the type +6 (0xff an empty slot), the state
-# +8, the clock +0xa, +0xc, the place +0x14..+0x1c, the yaw +0x26, the scale
-# +0x2c..+0x30, the lock +0x38, +0x39, +0x3a, +0x3c, +0x3d, +0x3e, +0x3f and
-# +0x40. A view of null is a slot the port has nothing in: its type 0xff.
-# @port engine -- the port's fields into the table, until each module keeps its objects here
-static func put_view(k: int, o) -> void:
-	var at := STRIDE * k
-	_touch(k)
-	if o == null:
-		bytes.encode_u16(at + 6, 0xFF)
-		bytes[at + 4] = 0xFF
-		return
-	var d: Dictionary = o
+# What the port's copies of the game's routines wrote of object k, handed to
+# them as a row of loot.gd's views(): the fields that differ from the row as
+# it went in (`was`), into the record; the scale into all three.
+# @port helper -- a row's changed fields back into its record
+static func put_changed(k: int, o: Dictionary, was: Dictionary) -> void:
 	for f in VIEW_FIELDS:
-		var v = d.get(f[0])
-		if v == null:
-			continue
-		match int(f[2]):
-			1:
-				bytes[at + int(f[1])] = int(v) & 0xFF
-			2:
-				bytes.encode_u16(at + int(f[1]), int(v) & 0xFFFF)
-			_:
-				bytes.encode_u32(at + int(f[1]), int(v) & 0xFFFFFFFF)
-	if d.has("scale"):
-		var sc := int(d["scale"]) & 0xFFFF
+		if int(o[f[0]]) != int(was[f[0]]):
+			put(k, int(f[1]), int(f[2]), int(o[f[0]]))
+	if int(o["scale"]) != int(was["scale"]):
 		for i in 3:
-			bytes.encode_u16(at + 0x2C + 2 * i, sc)
+			put(k, 0x2C + 2 * i, 2, int(o["scale"]))

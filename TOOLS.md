@@ -946,7 +946,7 @@ to end
 reaches: `level3d.py` ends by putting level 0's scene up headless, ending the
 scene it opens with, playing 240 frames and holding the port's parts to one
 another -- the object table (`godot/objtable.gd`, the game's layout, which
-`objtableNN.bin` starts and `loot.gd table_sync` keeps) as `views()` has every
+`objtableNN.bin` starts and the modules keep their records in) as `views()` has every
 object, `walk.gd`'s choice of what is drawn as the table says, the first
 frame's rule and the table's alike, and a chest's thing left out while hidden
 and drawn once it is out; and the levels' code over the table (`loot.gd
@@ -1100,7 +1100,8 @@ godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 
 Sixty frames a sequence: the player by a creature, before an object USE has an
 arm for, by an object with an arm or anywhere, a weapon in the hand -- the bows
-and their arrows among them -- and spells on the buttons, a scripted pad. Four
+and their arrows among them -- and spells on the buttons, a scripted pad. Three in
+ten come in with things the level before left in slots 350..379. Four
 in ten are fights: the player set down before a creature turns to the nearest one
 that is up, walks at it, strikes and casts, half of them a kill away from a level,
 some a blow away from death. After every frame the player's fields, the object table, the 200 creatures, the

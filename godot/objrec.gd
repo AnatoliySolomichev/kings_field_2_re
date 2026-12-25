@@ -138,6 +138,13 @@ static func set_angle(r, i: int, v: int) -> void:
 	r["angles"] = a
 
 
+# The record's three scales, all alike, and `scale`, what the port draws by.
+# @port helper -- +0x2c, +0x2e and +0x30 written together
+static func set_scale(d, v: int) -> void:
+	for key in ["scale", "sx", "sy", "sz"]:
+		d[key] = v
+
+
 # `key` of a row -- a dictionary's or a record's -- or `default`.
 # @port helper -- Dictionary.get(key, default) for either kind of row
 static func val(d, key, default = null):

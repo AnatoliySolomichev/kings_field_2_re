@@ -43,6 +43,14 @@ func _told(s: Dictionary) -> void:
 	LOOT.key_end[1] = -0x500
 
 
+# @port check -- the things of the level before, as the game's run had them in the table
+func _laid(s: Dictionary) -> void:
+	for k in s.get("laid", {}):
+		var b := str(s["laid"][k]).hex_decode()
+		for i in b.size():
+			KFObjTable.put(int(k), i, 1, b[i])
+
+
 # @port check -- one sequence: the frames until the first that differs
 func _run(s: Dictionary) -> bool:
 	KFGame.modal = false
@@ -54,10 +62,9 @@ func _run(s: Dictionary) -> bool:
 	for k in KFObjTable.COUNT if bool(s.get("woken", false)) else 0:
 		if KFObjTable.u8(k, 4) == KFTeleports.OP:
 			KFObjTable.put(k, 1, 1, 0x81)
-			loot.fired[k] = 0
-	loot.table_sync()
+			KFObjTable.put(k, 0x40, 1, 0)
 	var b: PackedByteArray = str(s["table"]).hex_decode()
-	var why := _differs(b, loot)
+	var why := _differs(b)
 	if why != "":
 		why = "as it comes in: " + why
 	var pack: PackedByteArray = str(s["pack"]).hex_decode()
@@ -128,8 +135,7 @@ func _run(s: Dictionary) -> bool:
 			if why == "":
 				why = _bytes_of("thing", pack, PackedByteArray(pl.inventory.a + pl.inventory.b))
 			if why == "":
-				loot.table_sync()
-				why = _differs(b, loot)
+				why = _differs(b)
 			if why == "":
 				why = _grid_differs(grid, pl, an)
 			if why == "" and _unset(eb, fx.m):

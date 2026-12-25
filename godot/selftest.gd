@@ -1773,8 +1773,8 @@ static func _block_value(b: PackedByteArray, i: int, n: int, signed: bool) -> in
 
 # The port's object table (objtable.gd) as level 0's comes in: every record
 # walk00.json has of the first frame -- its +0, +3, place, and its type's +0xc
-# and +2 -- read out of the table as walk.gd now reads it; and put_view's
-# fields written and read back at the game's offsets.
+# and +2 -- read out of the table as walk.gd now reads it; and a row of
+# loot.gd views()' fields written and read back at the game's offsets.
 func _objtable() -> bool:
 	if not KFObjTable.load_level(0):
 		print("the object table: no objtable00.bin")
@@ -1808,7 +1808,9 @@ func _objtable() -> bool:
 			"b40": rng.randi_range(0, 255), "scale": rng.randi_range(0, 0x2000),
 			"h3c": rng.randi_range(0, 0xFFFF)}
 		o["b3d"] = int(o["h3c"]) >> 8
-		KFObjTable.put_view(k, o)
+		var was: Dictionary = LOOT_GD._view_of(k)
+		o.merge(was)                       # the rest as it stands
+		KFObjTable.put_changed(k, o, was)
 		var back := [KFObjTable.u8(k, 0), KFObjTable.u8(k, 4), KFObjTable.u16(k, 6),
 			KFObjTable.u16(k, 8), KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x1C),
 			KFObjTable.s16(k, 0x26), KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x40),
@@ -1820,7 +1822,7 @@ func _objtable() -> bool:
 		if back != want:
 			bad += 1
 			if first == "":
-				first = "put_view of slot %d: %s back as %s" % [k, str(want), str(back)]
+				first = "put_changed of slot %d: %s back as %s" % [k, str(want), str(back)]
 	# object_mode through a loot row, as the chests and the seals call it: which
 	# byte it takes away is the type's class's, read off the level's type rows
 	var classes := 0

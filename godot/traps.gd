@@ -46,7 +46,7 @@ static var posed_cache := {}
 # The strike, once a meeting: +0x40 clear, it is set and actor_attack_player
 # called with the mask whole.
 # @orig game:0x80049a7c object_interpreter+0x2a6c  status:verified -- .L200; tools/traps.py, 3600 of 3600 frames of the game's own arms, actor_attack_player logged, the self-test this to it
-static func _hit(d: Dictionary, row: Dictionary, w: Dictionary, p: Array, mask: int) -> void:
+static func _hit(d, row: Dictionary, w: Dictionary, p: Array, mask: int) -> void:
 	if int(d["b40"]) != 0:
 		return
 	d["b40"] = 1
@@ -54,7 +54,7 @@ static func _hit(d: Dictionary, row: Dictionary, w: Dictionary, p: Array, mask: 
 
 
 # @port helper -- each vertex asked in turn, the first met struck, +0x40 cleared when none is
-static func _strike(d: Dictionary, row: Dictionary, w: Dictionary, verts: Array) -> void:
+static func _strike(d, row: Dictionary, w: Dictionary, verts: Array) -> void:
 	for v in verts:
 		var p: Array = w["vertex"].call(d, v)
 		var mask: int = w["query"].call(p, int(row["radius"]), int(row["height"]), QUERY)
@@ -65,14 +65,14 @@ static func _strike(d: Dictionary, row: Dictionary, w: Dictionary, verts: Array)
 
 
 # @port helper -- state 2's start, +0x38 0
-static func _rest(d: Dictionary) -> void:
+static func _rest(d) -> void:
 	d["state"] = 2
 	d["b1"] = 1
 	d["ha"] = 0
 
 
 # @port helper -- state 2's clock; its end, with +0x38 0xff, state 3
-static func _end_rest(d: Dictionary) -> void:
+static func _end_rest(d) -> void:
 	d["ha"] = (int(d["ha"]) + REST_STEP) & 0xFFFF
 	if int(d["ha"]) >= THE_END:
 		d["ha"] = THE_END
@@ -82,7 +82,7 @@ static func _end_rest(d: Dictionary) -> void:
 
 
 # @port helper -- state 3's clock; under 0, 0 and state 0
-static func _back(d: Dictionary) -> void:
+static func _back(d) -> void:
 	d["ha"] = (int(d["ha"]) - REST_STEP) & 0xFFFF
 	if int(d["ha"]) & 0x8000:
 		d["state"] = 0
@@ -91,7 +91,7 @@ static func _back(d: Dictionary) -> void:
 
 # Opcode 0x51's arm; tools/traps.py swing.
 # @orig game:0x80049188 object_interpreter+0x2178  status:verified -- opcode 0x51's arm; tools/traps.py, 3600 of 3600 frames of the game's own arms over all 94 traps, the calls in order and all of RAM but the stack, the self-test this to it; its sounds played where it stands (loot.gd _act, trap_world's sound)
-static func swing(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
+static func swing(d, row: Dictionary, w: Dictionary) -> void:
 	var st := int(d["state"])
 	var step := int(d["b3a"]) << (4 if int(d["type"]) == BIG_STEP_TYPE else 2)
 	var verts := [int(row["v0"]), int(row["v1"])]
@@ -142,7 +142,7 @@ static func swing(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 
 # Opcode 0x52's arm; tools/traps.py pop.
 # @orig game:0x80049888 object_interpreter+0x2878  status:verified -- opcode 0x52's arm; tools/traps.py, among the 3600 frames, the self-test this to it; its sounds played where it stands (loot.gd _act, trap_world's sound)
-static func pop(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
+static func pop(d, row: Dictionary, w: Dictionary) -> void:
 	var st := int(d["state"])
 	var step := int(d["b3a"]) << 2
 	var sound := int(row["sound"])
@@ -189,9 +189,9 @@ static func pop(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 
 
 # @port helper -- 0x55's .L207: out of the world where it stands
-static func _gone(d: Dictionary) -> void:
+static func _gone(d) -> void:
 	d["state"] = 2
-	d["scale"] = 0
+	KFObjRec.set_scale(d, 0)
 	d["ha"] = 0
 
 
@@ -199,7 +199,7 @@ static func _gone(d: Dictionary) -> void:
 # left, gathering it from the centre with +0x43 still 1, and the cell it is
 # making for, losing it to the centre, where +0x42's bit 0 turns over.
 # @port helper -- .L211's stretch of opcode 0x55's arm, split out of roll
-static func _roll_speed(d: Dictionary, row: Dictionary) -> int:
+static func _roll_speed(d, row: Dictionary) -> int:
 	var fast := int(row["tile"]) << 4
 	var back := int(d["b42"]) & WAY_BACK != 0
 	var way := -1 if back else 1
@@ -229,7 +229,7 @@ static func _roll_speed(d: Dictionary, row: Dictionary) -> int:
 # Opcode 0x55's arm; tools/traps.py roll. +0x40 is cleared here and never set:
 # it strikes every frame it touches.
 # @orig game:0x80049b40 object_interpreter+0x2b30  status:verified -- opcode 0x55's arm; tools/traps.py, the game's own over both of level 18's, the calls in order and all of RAM but the stack, the self-test this to it; its sounds played where it stands (trap_world's sound)
-static func roll(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
+static func roll(d, row: Dictionary, w: Dictionary) -> void:
 	var st := int(d["state"])
 	var step := int(d["b3a"]) << 3
 	var tone := int(row["sound"]) + 0x1F0
@@ -238,7 +238,7 @@ static func roll(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 			_gone(d)
 			return
 		d["state"] = 1
-		d["scale"] = 0x1000
+		KFObjRec.set_scale(d, 0x1000)
 		d["ha"] = 0
 		d["b40"] = 0
 		w["sound"].call(tone)
@@ -266,14 +266,14 @@ static func roll(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 			d["ha"] = THE_END
 			if int(d["lock"]) == 0xFF:
 				d["state"] = 3
-				d["scale"] = 0
+				KFObjRec.set_scale(d, 0)
 	elif st == 3:
 		_back(d)
 
 
 # Opcode 0x5a's arm; tools/traps.py gate.
 # @orig game:0x800496b8 object_interpreter+0x26a8  status:verified -- opcode 0x5a's arm; tools/traps.py, the game's own over both of level 18's gates, the calls in order and all of RAM but the stack, the self-test this to it; its sounds played where it stands (trap_world's sound); a yaw other than a quarter turn reads the stack in the game and is 0x800's here, and no gate has one
-static func gate(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
+static func gate(d, row: Dictionary, w: Dictionary) -> void:
 	var st := int(d["state"])
 	if st == 0:
 		if int(d["lock"]) == 0:
@@ -313,7 +313,7 @@ static func gate(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
 # the u16 at +0x3c, or with the u16 at +0x3a 0xffff its own on by the u16 at
 # +0x38.
 # @orig game:0x8004b168 object_interpreter+0x4158  status:verified -- opcode 0x32's arm; tools/traps.py, the game's own over both, the calls in order and all of RAM but the stack, the self-test this to it
-static func follow(d: Dictionary, w: Dictionary) -> void:
+static func follow(d, w: Dictionary) -> void:
 	if int(d["state"]) != 0:
 		return
 	var who := int(d["b3a"]) | (int(d["b3b"]) << 8)
@@ -324,7 +324,7 @@ static func follow(d: Dictionary, w: Dictionary) -> void:
 
 
 # @port helper -- the arm by the object's opcode
-static func step(d: Dictionary, row: Dictionary, w: Dictionary) -> void:
+static func step(d, row: Dictionary, w: Dictionary) -> void:
 	match int(d["op"]):
 		SWING_OP:
 			swing(d, row, w)
@@ -352,7 +352,7 @@ static func posed(model: int, anim: int, clock: int) -> Array:
 # clock, each axis by the scale, turned by the angles with the yaw a half turn
 # on, from the object's place.
 # @orig game:0x80046760 object_vertex_point  status:verified -- tools/traps.py point, the game's own run for every strike of the 3600 frames, the self-test this to it
-static func point(c: KFCollision, d: Dictionary, model: int, vertex: int) -> Array:
+static func point(c: KFCollision, d, model: int, vertex: int) -> Array:
 	var vs := posed(model, int(d["b1"]), int(d["ha"]))
 	var v := [0, 0, 0]
 	if vertex < vs.size():

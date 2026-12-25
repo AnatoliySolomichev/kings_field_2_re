@@ -174,6 +174,28 @@ def _changed(was, now):
             for i in range(o, min(o + 256, len(now))) if now[i] != was[i] for v in (i, now[i])]
 
 
+def _left_over(rf, cpu):
+    """Things the level before left in the slots past the placement's, as
+    level_load has them -- the opcode off, the rest as they lay -- on the
+    ground by a creature's home: {slot: the record}."""
+    if rf.random() < 0.7:
+        return {}
+    kinds = [t for t in range(0xFF) if cpu.rd(R.OBJECT_TYPES + 24 * t, 1) == 0x40]
+    homes = [a for a in (R.ACTOR_TABLE + R.ACTOR_STRIDE * k for k in range(200)) if cpu.rd(a, 1) in (0, 1, 2, 5)]
+    laid = {}
+    for k in rf.sample(range(350, 380), rf.randrange(1, 9)):
+        at, a = O.TABLE + O.STRIDE * k, rf.choice(homes) if homes else 0
+        x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) if a else 0x8000 for i in range(3))
+        for off, n, v in ((0, 1, rf.choice((1, 2))), (1, 1, 0x80), (4, 1, 0xFF), (5, 1, 0xFF), (6, 2, rf.choice(kinds)),
+                          (0x14, 4, x + rf.randrange(-0x400, 0x400)), (0x18, 4, y), (0x1C, 4, z + rf.randrange(-0x400, 0x400)),
+                          (0x24, 2, 0x400), (0x26, 2, rf.randrange(0x1000)), (0x2C, 2, 0x1000), (0x2E, 2, 0x1000),
+                          (0x30, 2, 0x1000), (0x38, 1, 0xFF), (0x3A, 2, rf.randrange(100)), (0x3C, 2, rf.randrange(9)),
+                          (0x40, 4, 0xFFFFFFFF)):
+            cpu.wr(at + off, n, v & 0xFFFFFFFF if n == 4 else v)
+        laid[k] = bytes(cpu.rd(at + i, 1) for i in range(O.STRIDE)).hex()
+    return laid
+
+
 def _job(job):
     lv, n, seed, most, only = job
     rg = random.Random((seed * 100 + lv) * 100 + n)
@@ -311,6 +333,7 @@ def _job(job):
     for k in range(effects.COUNT):
         cpu.ram[o + effects.STRIDE * k] = 0xFF
     O._creatures(cpu, lv)
+    laid = _left_over(rf, cpu)
     O._comes_in(cpu, lv)
     # the player: a weapon, what is worn, the skills and the meters, as playframe's
     weapon = rg.choice(P.WEAPONS)
@@ -441,7 +464,7 @@ def _job(job):
            "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
            "flags": was["flags"].hex(), "told": told.hex(),
-           "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": grid, "woken": woken, "held": [], "frames": []}
+           "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": grid, "woken": woken, "laid": laid, "held": [], "frames": []}
 
     def frame(w):
         st["pad"] = w

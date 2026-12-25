@@ -8,18 +8,13 @@ extends SceneTree
 #   python3 tools/objectframe.py --export out/godot [LEVEL ...]
 #   godot-4 --headless --path out/godot --script res://objectcheck.gd [-- LEVEL ...]
 #
-# A sequence stops at its first difference. What the port keeps beside the
-# table is read from where it keeps it (the traps' and the pads' fields,
-# loot.gd held_locks); what is not compared, and why, is `_spared`.
+# A sequence stops at its first difference. What is not compared, and why, is
+# `_spared`.
 #
 # @port-file check -- the objects' frames against the game's own
 # @exe game
 
 const STRIDE := 0x44
-# held_locks' keys and where the game has them: [key, offset, bytes]
-const HELD := [["b40", 0x40, 1], ["ha", 0xA, 2], ["x", 0x14, 4], ["z", 0x1C, 4], ["b0", 0, 1], ["b1", 1, 1],
-	["b42", 0x42, 1], ["b43", 0x43, 1], ["state", 8, 2], ["lock", 0x38, 1], ["scale", 0x2C, 2], ["yaw", 0x26, 2]]
-
 # a creature's fields as a level comes in, before anything wakes it: [the key, offset, bytes]
 const CREATURE := [["cat", 0, 1], ["st", 9, 1], ["px", 0x2C, 4], ["py", 0x30, 4], ["pz", 0x34, 4],]
 
@@ -50,6 +45,12 @@ func _counted() -> String:
 
 # @port check -- the story so far, for a check whose sequences have one (framecheck.gd)
 func _told(_s: Dictionary) -> void:
+	pass
+
+
+# What the slots past the placement's hold as the level comes in; framecheck.gd's.
+# @port check -- a level's come-in without leftovers here
+func _laid(_s: Dictionary) -> void:
 	pass
 
 
@@ -85,6 +86,9 @@ func _process(_dt: float) -> bool:
 			KFRand.next = int(gone["back"][1])
 		KFGame.modal = false
 		KFObjTable.bytes.fill(0)             # a free slot keeps the level before's bytes, in the game as here
+		KFObjTable.objects_clear()
+		if gone.is_empty():
+			_laid(queue[0])
 		world = load("res://world%02d.tscn" % level).instantiate()
 		root.add_child(world)
 		world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -151,8 +155,7 @@ func _left() -> String:
 func _back() -> String:
 	var loot = world.get_node("Loot")
 	loot.objects_frame()
-	loot.table_sync()
-	var why := _differs(str(gone["back"][2]).hex_decode(), loot)
+	var why := _differs(str(gone["back"][2]).hex_decode())
 	if why == "":
 		why = _creatures(str(gone["back"][6]).hex_decode())
 	gone = {}
@@ -176,9 +179,8 @@ func _run(s: Dictionary) -> bool:
 	pl.shielded = 1                         # blows turned away: player_take_hit is stood in for in the game's runs
 	loot.objects_frame()                    # the first pass whole: _first_frame runs only its state 0s
 	var b: PackedByteArray = str(s["table"]).hex_decode()
-	loot.table_sync()
 	KFRand.next = int(s["seed"])
-	var why := _differs(b, loot)
+	var why := _differs(b)
 	if why != "":
 		why = "as it comes in: " + why
 	var f := 0
@@ -196,11 +198,10 @@ func _run(s: Dictionary) -> bool:
 			loot.objects_frame()
 			if at != null and int(at[4]) != 0:
 				loot._interact(0)
-			loot.table_sync()
 			var ch: Array = fr[1]
 			for i in range(0, ch.size(), 2):
 				b[int(ch[i])] = int(ch[i + 1])
-			why = _differs(b, loot)
+			why = _differs(b)
 			if why == "" and KFRand.next != int(fr[2]):
 				why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[2]), KFRand.next]
 			var p: Array = fr[3]
@@ -243,14 +244,8 @@ func _creatures(b: PackedByteArray) -> String:
 
 # The table as the port has it now against the game's bytes.
 # @port check -- every byte of the 396 records but the spared, or "" when alike
-func _differs(b: PackedByteArray, loot) -> String:
-	var t := KFObjTable.bytes.duplicate()
-	for k in loot.held_locks:
-		var d: Dictionary = loot.held_locks[k]
-		for e in HELD:
-			if d.has(e[0]) and loot.trap_rows.has(k):
-				for i in int(e[2]):
-					t[STRIDE * int(k) + int(e[1]) + i] = (int(d[e[0]]) >> (8 * i)) & 0xFF
+func _differs(b: PackedByteArray) -> String:
+	var t := KFObjTable.bytes
 	if t == b:
 		return ""
 	var out := []

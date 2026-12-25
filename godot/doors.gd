@@ -540,7 +540,7 @@ static func lift_step(d, clear: Callable, stamp: Callable,
 			if sound.is_valid():
 				sound.call()            # 0x80047118 (3), 0x800472d4 (4), 0x80047488 (5)
 			stamp.call(1, 1)
-			_scale(d, 0x1000)
+			KFObjRec.set_scale(d, 0x1000)
 		d["counter"] = (int(d["counter"]) + LIFT_RATE) & 0xFFFF
 		if int(d["counter"]) == LIFT_PASSABLE:
 			stamp.call(0, 1)
@@ -560,16 +560,9 @@ static func lift_step(d, clear: Callable, stamp: Callable,
 		stamp.call(1, 0)
 		d["counter"] = 0
 		d["state"] = 0
-		_scale(d, 0)
+		KFObjRec.set_scale(d, 0)
 	else:
 		d["state"] = (st + 1) & 0xFFFF
-
-
-# The record's three scales, all alike; `scale` is what the port draws by.
-# @port helper -- +0x2c, +0x2e and +0x30 written together
-static func _scale(d, v: int) -> void:
-	for key in ["scale", "sx", "sy", "sz"]:
-		d[key] = v
 
 
 # collide_query(x, y, z, 0x700, 0xc80, 0xc0) is 0: no awake creature within
@@ -673,7 +666,7 @@ static func wall_step(d, inside: Callable, stamp: Callable) -> void:
 			return
 		stamp.call(1)
 		d["state"] = 1
-		_scale(d, 0x1000)
+		KFObjRec.set_scale(d, 0x1000)
 		return
 	if st == 0x20:
 		d["counter"] = (int(d["counter"]) + 0x80) & 0xFFFF
@@ -683,7 +676,7 @@ static func wall_step(d, inside: Callable, stamp: Callable) -> void:
 		d["counter"] = 0
 		d["state"] = 0
 		stamp.call(0)
-		_scale(d, 0)
+		KFObjRec.set_scale(d, 0)
 		return
 	if st == 0x63:
 		return
@@ -836,7 +829,7 @@ func follow(slot: int, op: int, state: int, counter: int, third: int) -> void:
 			if open != bool(KFObjRec.val(d, "open", false)):
 				_stamp(d, 0 if open else 2)
 		else:
-			_scale(d, third)
+			KFObjRec.set_scale(d, third)
 			var tile := state != 0
 			var shape := (state == 1 and counter >= LIFT_PASSABLE) \
 				or (state >= 2 and state <= LIFT_WAIT)

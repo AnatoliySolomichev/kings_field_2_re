@@ -166,7 +166,6 @@ var teleports := []                # the slots of opcode 0xe8: level 7's telepor
 var marks := []                    # the slots of opcodes 0xe6, 0x12 and 0x16: the depth bias and the clocks (godot/objects.gd)
 var scene_records := []            # scenes.json: seq_data's sixteen records of 52 bytes
 var lake_words := []               # the seventeen words level 2's switch reads (lake.json)
-var fired := {}                    # slot -> a trigger's +0x40: fired, until the player steps out
 # What was opened, taken, dropped and set down goes where the game keeps it,
 # the level's stream (KFLevelState): out of it when the level loads, into the
 # level's table when it is left. The epoch this scene was made in, so that one
@@ -200,12 +199,11 @@ static func clear_drop_counts() -> void:
 var pedestals: Array = []
 var key_templates := {}
 var finds := {}
-var held_locks := {}               # slot -> {op, state, lock}: an object a pedestal or a key asks of
+var held_locks := {}               # slot -> its record (_held_of): the levers', the traps', and an object a pedestal or a key asks of
 var levers := []                   # the slots of opcodes 0x53, 0x56 and 0x58 (levers.gd)
 var lever_rows := {}               # slot -> lootNN.json's row, with its node and skin
 var traps := []                    # the slots of the traps (traps.gd) and the pads (warps.gd)
 var trap_rows := {}                # slot -> what the arms read of its type, its nodes and skin
-var door_slots := {}               # doors.gd's and the other leaves', whose records are the table's own
 var trap_world := {}               # what the arms ask of the world
 var interp: KFInterpret = null     # object_interpreter's walk over them all (interpret.gd)
 
@@ -262,8 +260,6 @@ func _ready() -> void:
 		pedestals.append(KFObjRec.wrap(int(pd["slot"]), own))
 	for f in doc.get("find", []):
 		finds[int(f[0])] = (f as Array).map(func(v): return int(v))
-		if not came.is_empty() and f.size() > 10 and KFObjTable.u8(int(f[0]), 4) == 9:
-			finds[int(f[0])][10] = 9           # until the first frame, whose hiding it is
 		if f.size() > 10 and int(f[10]) == KFTriggers.OP:
 			triggers.append(int(f[0]))
 		if f.size() > 10 and int(f[10]) in [KFLake.OP_STAMP, KFLake.OP_SWITCH]:
@@ -337,13 +333,7 @@ func _ready() -> void:
 	KFLevelState.apply_table(table, d, classes, _rand_fn())
 	KFLevelState.tables[lv] = table
 	take_stream(d)
-	var dn := get_node_or_null("../Doors")
-	if dn:
-		dn.take_stream(d)
-		for o in dn.doors + dn.lifts + dn.gates + dn.walls:
-			door_slots[int(o["slot"])] = true
-			if o.has("px"):
-				door_slots[int(o["partner"])] = true
+	_left_over()
 	KFScenes.reset()                       # level_load's, before the level's own hooks
 	loaded = true
 	call_deferred("_come_in")
@@ -356,21 +346,6 @@ func _ready() -> void:
 func _come_in() -> void:
 	_level_in()
 	_first_frame()
-	table_sync()
-
-
-# The port's objects into its object table (objtable.gd) as the game would
-# hold them: every one views() has, a trigger's +0x40 as it stands. Once a
-# frame of the game, which is as often as the game's own table changes.
-# @port engine -- views() into KFObjTable, until each module keeps its objects there
-func table_sync(objs := []) -> void:
-	if objs.is_empty():
-		objs = views()
-	for k in objs.size():
-		var o = objs[k]
-		if o != null and fired.has(k) and not rows.has(k) and not door_slots.has(k):
-			o["b40"] = int(fired[k])
-		KFObjTable.put_view(k, o)
 
 
 # The level's own entry 5 (KFLevelIn.entry5) as it comes in, over the
@@ -399,8 +374,7 @@ func _level_in() -> void:
 # (0x801b25ee), the player's place, view and state, what is worn, the
 # creatures' +0, +3, +9 and place -- and every object's whole record, which
 # is the port's object table itself ("objtable": KFLevelIn reads and writes
-# it there), brought up to date from views() first; only the type rows
-# find_object reads are copied in.
+# it there); only the type rows find_object reads are copied in.
 # @port engine -- the port's fields as the game's bytes, the object table as it is
 func _bytes() -> Dictionary:
 	# the flags, the pack, the figures, the HP and MP, drop_count_gold, the
@@ -418,10 +392,9 @@ func _bytes() -> Dictionary:
 			KFLevelIn.wr(m, KFLevelIn.A(k, 0x2C), int(c["px"]), 4)
 			KFLevelIn.wr(m, KFLevelIn.A(k, 0x30), int(c["py"]), 4)
 			KFLevelIn.wr(m, KFLevelIn.A(k, 0x34), int(c["pz"]), 4)
-	# the objects are the port's object table itself, brought up to date:
-	# the levels' code reads and writes every byte of a record there
+	# the objects are the port's object table itself: the levels' code reads
+	# and writes every byte of a record there
 	var objs := views()
-	table_sync(objs)
 	m["objtable"] = true
 	for k in objs.size():
 		var o = objs[k]
@@ -568,11 +541,8 @@ static func _with_byte(v: int, i: int, b: int) -> int:
 # What the levels' own code wrote, back where the port keeps it: the flags,
 # the pack, the warp's byte, the creatures' categories, floors and states
 # (actors.gd), and of every record that changed in the object table -- which
-# keeps all of it -- what the modules keep of their own: an object's lock,
-# state and +0x39 (_write_view), its type --
-# 0xff gone -- into the find rows and the things', its view byte into the
-# things', a trigger's +0x40, an object's +0x3f, an object's place (a gate
-# moved), drop_count_gold, the five skills (a shrine's), the HP and the MP
+# keeps all of it -- what is drawn and walked into of one: gone, seen again or
+# moved; drop_count_gold, the five skills (a shrine's), the HP and the MP
 # (an inn's night). The number of bytes it changed of the port's memory and wrote into the table.
 # @port engine -- the game's bytes back into the port's fields
 func _bytes_back(w: Dictionary) -> int:
@@ -640,43 +610,14 @@ func _bytes_back(w: Dictionary) -> int:
 			continue
 		var typ: int = KFLevelIn.rd(m, KFLevelIn.O(k, 6), 2)
 		var b0: int = KFLevelIn.rd(m, KFLevelIn.O(k))
-		o["op"] = KFLevelIn.rd(m, KFLevelIn.O(k, 4))
-		o["state"] = KFLevelIn.rd(m, KFLevelIn.O(k, 8), 2)
-		o["b0"] = b0
-		if o.has("scale"):
-			o["scale"] = KFLevelIn.rd(m, KFLevelIn.O(k, KFLevers.SCALE), 2)
-		o["lock"] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x38))
-		o["b39"] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x39))
-		o["b3f"] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3F))
-		if o.has("b1"):
-			o["b1"] = KFLevelIn.rd(m, KFLevelIn.O(k, 1))
-			o["ha"] = KFLevelIn.rd(m, KFLevelIn.O(k, 0xA), 2)
-		_write_view(k, o)
-		if not rows.has(k):                 # a row's is its arm's own: a spring, a count, a height
-			fired[k] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x40))
 		var x: int = KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x14), 4))
 		if x != int(o["x"]):
 			_move_x(k, x)
 		if finds.has(k):
-			finds[k][2] = typ
-			if (finds[k] as Array).size() > 13:
-				finds[k][13] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3A), 2)
-			if (finds[k] as Array).size() > 14:
-				finds[k][14] = b0           # kept, or views() hands the first frame's back
-			if (finds[k] as Array).size() > 20:
-				# what object_interact and the levels' entry 0 ask of a page,
-				# a lever or a barrel not yet brought (+0x3e and +0x3c 0)
-				finds[k][16] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3D))
-				finds[k][19] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3C))
-				finds[k][20] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3E))
 			if typ == 0xFF or (b0 == 0 and _find_node(k) != null):
 				_free_find(k)
 			elif _find_node(k) != null:
 				_show_find(k)
-		if rows.has(k):
-			if typ == 0xFF:
-				rows[k]["type"] = GONE
-			rows[k]["b0"] = b0
 	var an := get_node_or_null("../Actors")
 	if an != null and an.has_method("refresh"):
 		an.refresh()
@@ -727,30 +668,18 @@ func _find_node(k: int) -> Node3D:
 # charm's own is switched off too (`off`: its +0 0); the other has no find row.
 # @port engine -- an object's +6 0xff where the port keeps it: its find row or the table, its node, its circle
 func object_gone(k: int, off := false) -> void:
-	if finds.has(k):
-		finds[k][2] = 0xFF
-		if off and finds[k].size() > 14:
-			finds[k][14] = 0
+	if off:
+		KFObjTable.put(k, 0, 1, 0)
 	KFObjTable.put(k, 6, 2, 0xFF)
 	_free_find(k)
 	KFInfo.note("object %d gone" % k)
 
 
 # An object's x moved by the levels' own code (level 4's gate 115, which its
-# entry 3 puts on the side the player crossed from): the find row, a door's
-# or a gate's place (doors.gd) and the thing's.
-# @port helper -- an object's +0x14 where the port keeps it
+# entry 3 puts on the side the player crossed from): its +0x14, by itself.
+# @port helper -- an object's +0x14 in its record
 func _move_x(k: int, x: int) -> void:
-	if finds.has(k):
-		finds[k][3] = x
-	if rows.has(k):
-		var p: Vector3i = rows[k]["pos"]
-		rows[k]["pos"] = Vector3i(x, p.y, p.z)
-	var dn := get_node_or_null("../Doors")
-	if dn:
-		for d in dn.doors + dn.lifts + dn.gates + dn.walls:
-			if int(d["slot"]) == k:
-				d["x"] = x
+	KFObjTable.put(k, 0x14, 4, x)
 
 
 # The calls the levels' own code makes that the port acts out: stamp_rect
@@ -847,9 +776,9 @@ func trigger_arm(k: int) -> void:
 	var inside := KFObjects.player_in_rect(player.gx, player.gz, int(f[3]) >> 11,
 		int(f[5]) >> 11, int(f[11]), int(f[12]), player.gy, int(f[4]))
 	if not inside:
-		fired[k] = 0
+		KFObjTable.put(k, 0x40, 1, 0)
 		return
-	if int(fired.get(k, 0)):
+	if KFObjTable.u8(k, 0x40) != 0:
 		return
 	var lv: int = player._level()
 	KFTalk.load_level(lv)
@@ -863,8 +792,7 @@ func trigger_arm(k: int) -> void:
 
 
 # Opcode 0xe6's depth bias or a clock of 0x12 and 0x16 (objects.gd) over
-# slot k of the table; +0x40, which views() would put back as the loader
-# left it, kept in `fired` as the triggers' is.
+# slot k of the table.
 # @port engine -- a mark's arm over the port's table
 func mark_arm(k: int) -> void:
 	if KFObjTable.u8(k, 4) == 0xE6:
@@ -872,7 +800,6 @@ func mark_arm(k: int) -> void:
 	else:
 		var au := KFAudio.get_audio()
 		KFObjects.clock(k, au.blanks if au else 0)
-	fired[k] = KFObjTable.u8(k, 0x40)
 
 
 # @port data -- scenes.json: seq_data's sixteen records, which tools/scenes.py reads off FDAT entry 97
@@ -1190,10 +1117,6 @@ func _first_frame() -> void:
 	for k in KFObjTable.COUNT:
 		if KFObjTable.u8(k, 4) == 9:
 			KFObjects.hide_named(k)
-			if finds.has(k):
-				finds[k][10] = 0xFF
-			if held_locks.has(k):
-				held_locks[k]["op"] = 0xFF
 			continue
 		if not rows.has(k):
 			continue
@@ -1236,19 +1159,13 @@ func take_stream(d: Dictionary) -> void:
 		var row: Array = ops[s]
 		var op := int(row[0])
 		if op == 0xFF:
-			if rows.has(s):
-				rows[s]["type"] = GONE
-			elif finds.has(s):
-				finds[s][2] = 0xFF
+			KFObjTable.put(s, 6, 2, GONE)
+			if finds.has(s) and not rows.has(s):
 				_free_find(s)
 		elif op == 0xFD:
-			if rows.has(s):
-				rows[s]["lock"] = int(row[1])
-			elif lever_rows.has(s) or trap_rows.has(s):
-				held_locks[s]["lock"] = int(row[1])
+			KFObjTable.put(s, 0x38, 1, int(row[1]))
 		elif op == 0xF5:
-			if lever_rows.has(s):
-				held_locks[s]["b39"] = int(row[1])
+			KFObjTable.put(s, 0x39, 1, int(row[1]))
 		elif op == 0xF4:
 			for pd in pedestals:
 				if int(pd["slot"]) == s:
@@ -1307,6 +1224,20 @@ func _made(s: int, t: Dictionary) -> void:
 	KFInfo.note("save: type %d made again in slot %d" % [typ, s])
 
 
+# What the last level left in the slots past the placement's 350: level_load
+# takes every slot's opcode off (+4 0xff) and no more, so a thing dropped there
+# and not taken is in the next level too, at the same place -- unless that one
+# has been visited, whose stream says of all 396 slots what they hold. One the
+# level's build has no model of is there without a node.
+# @port helper -- a row for each such thing, whose record is the table's
+func _left_over() -> void:
+	for k in range(KFObjPlace.SLOTS, KFObjTable.COUNT):
+		var typ := KFObjTable.u16(k, 6)
+		if typ != GONE and not rows.has(k):
+			_new_key(k, typ)
+			KFInfo.note("level in: slot %d still holds type %d of the level before" % [k, typ])
+
+
 # What the chests, the things and the pedestals are as the level is left, into
 # its table: a thing taken is an empty slot, and so is an object the level's
 # code freed (a shrine's); the rest their type, kind, place, yaw and lock --
@@ -1333,7 +1264,7 @@ func _into_table() -> void:
 	if table.is_empty():
 		return
 	for k in finds:
-		if int(finds[k][2]) == 0xFF and not rows.has(k) and k < table.size():
+		if KFObjTable.u16(k, 6) == GONE and not rows.has(k) and k < table.size():
 			table[k] = null                # freed by the level's code: a shrine's
 	for k in rows:
 		var r = rows[k]
@@ -1498,7 +1429,6 @@ func _process(dt: float) -> void:
 		while acc >= 1.0 / TICK_HZ and not fountain.is_empty():
 			acc -= 1.0 / TICK_HZ
 			_fountain_tick()
-			table_sync()
 		_draw()
 		return
 	if not give.is_empty():
@@ -1513,7 +1443,6 @@ func _process(dt: float) -> void:
 			press = 0
 			if not give_step(give, p & KFPad.binding[KFPad.USE] if not KFPad.binding.is_empty() else 0, p != 0):
 				_give_done()
-			table_sync()
 		_draw()
 		return
 	if not gifts.is_empty() and not KFGame.modal:
@@ -1623,7 +1552,6 @@ func level_frame() -> void:
 		return
 	_tick()
 	_heard()
-	table_sync()
 
 
 # The seals' and the pedestals' sounds this frame, where each stands.
@@ -2431,19 +2359,28 @@ func _given(k: int) -> void:
 	_bytes_back(w)
 
 
-# A lever's, a tree's or a slab's row: what the record starts with kept in
-# held_locks, which views() lays over the find rows, and its node.
+# The record in slot k as the traps', the pads' and the levers' arms name its
+# bytes: `ha` the clock at +0xa, `b3a` on for +0x3a on, the angles one by one.
+# @port helper -- a record as held_locks has it, a view of the object table's
+static func _held_of(k: int) -> KFObjRec:
+	var names := {"ha": [k, 0xA, 2, false], "x": [k, 0x14, 4, true], "y": [k, 0x18, 4, true],
+		"z": [k, 0x1C, 4, true], "ax": [k, 0x24, 2, true], "yaw": [k, 0x26, 2, true],
+		"az": [k, 0x28, 2, true], "scale": [k, 0x2C, 2, false], "b39": [k, 0x39, 1, false],
+		"b3a": [k, 0x3A, 1, false], "b3b": [k, 0x3B, 1, false], "b3c": [k, 0x3C, 1, false],
+		"b3d": [k, 0x3D, 1, false], "b3e": [k, 0x3E, 1, false], "b3f": [k, 0x3F, 1, false],
+		"b40": [k, 0x40, 1, false], "b42": [k, 0x42, 1, false], "b43": [k, 0x43, 1, false]}
+	return KFObjRec.wrap(k, {"slot": k}, names)
+
+
+# A lever's, a tree's or a slab's row: its record (held_locks) and its node.
 # @port data -- lootNN.json's lever row
 func _lever_row(row: Dictionary, objs: Node) -> void:
 	var k := int(row["slot"])
-	var f: Array = finds[k]
-	held_locks[k] = {"op": int(f[10]), "state": int(f[18]), "lock": int(f[11]), "b3f": int(f[17]),
-		"b1": int(row["anim"]), "ha": 0, "b0": int(f[14]), "b39": int(f[12]),
-		"scale": int(row["scale"])}
+	held_locks[k] = _held_of(k)
 	levers.append(k)
 	lever_rows[k] = {"node": objs.find_child("l%03d" % k, true, false) if objs else null,
 		"model": int(row["model"]), "anim": int(row["anim"]), "radius": int(row["radius"]),
-		"skin": {}, "drawn": []}
+		"tree": KFObjTable.u8(k, 4) == KFLevers.TREE_OP, "skin": {}, "drawn": []}
 
 
 # A lever or a slab at its clock (the animation +1 names, as a lift door's); a
@@ -2452,14 +2389,14 @@ func _lever_row(row: Dictionary, objs: Node) -> void:
 # @orig game:0x8003e34c draw_model_plain  status:partial -- the model at its clock or its scale
 func _draw_lever(k: int) -> void:
 	var r: Dictionary = lever_rows[k]
-	var h: Dictionary = held_locks[k]
+	var h = held_locks[k]
 	var now := [int(h["op"]), int(h["b0"]), int(h["scale"]), int(h["ha"]), int(h["lock"])]
 	if now == r["drawn"]:
 		return
 	r["drawn"] = now
 	var nd: Node3D = r["node"]
 	var on := int(h["op"]) != 0xFF and int(h["b0"]) != 0
-	if int(finds[k][10]) == KFLevers.TREE_OP:
+	if bool(r["tree"]):
 		var s := int(h["scale"])
 		var circle := (int(r["radius"]) * int(h["lock"])) / 128
 		player.coll.object_moved(k, on and circle != 0, circle)
@@ -2478,21 +2415,13 @@ func _draw_lever(k: int) -> void:
 		KFAnim.animate(r["skin"], int(r["anim"]), int(h["ha"]))
 
 
-# A trap's row: the record kept in held_locks, which views() lays over the find
-# rows and the arms run on, and its nodes -- the model, and the cell's own tile
+# A trap's row: its record (held_locks), which the arms run on, and its nodes -- the model, and the cell's own tile
 # if it is one that comes and goes (tNNN in the level's mesh).
 # @port data -- lootNN.json's trap row
 func _trap_row(row: Dictionary, objs: Node) -> void:
 	var k := int(row["slot"])
 	var f: Array = finds[k]
-	var a: Array = row["angles"]
-	var h3a := int(f[13])
-	held_locks[k] = {"slot": k, "op": int(f[10]), "type": int(f[2]), "state": int(f[18]), "ha": 0,
-		"b0": int(f[14]), "b1": int(row["anim"]), "lock": int(f[11]), "b39": int(f[12]),
-		"b3a": h3a & 0xFF, "b3b": h3a >> 8, "b3c": int(f[19]), "b3d": int(f[16]),
-		"b3e": int(f[20]), "b3f": int(f[17]), "b40": int(f[15]), "b42": int(row["b42"]),
-		"b43": int(row["b43"]), "x": int(f[3]), "y": int(f[4]), "z": int(f[5]),
-		"ax": int(a[0]), "yaw": int(a[1]), "az": int(a[2]), "scale": int(row["scale"])}
+	held_locks[k] = _held_of(k)
 	traps.append(k)
 	var r := {"v0": int(row["v0"]), "v1": int(row["v1"]), "v16": int(row["v16"]),
 		"radius": int(row["radius"]), "height": int(row["height"]), "att": row["att"],
@@ -2515,7 +2444,7 @@ func _trap_world() -> void:
 	trap_world = {
 		"rect": func(cx: int, cz: int, w: int, h: int, y: int) -> bool:
 			return KFObjects.player_in_rect(player.gx, player.gz, cx, cz, w, h, player.gy, y),
-		"vertex": func(d: Dictionary, v: int) -> Array:
+		"vertex": func(d, v: int) -> Array:
 			return KFTraps.point(player.coll, d, int(trap_rows[int(d["slot"])]["model"]), v),
 		"query": func(p: Array, r: int, h: int, flags: int) -> int:
 			return int(fx.collide_query(int(p[0]), int(p[1]), int(p[2]), r, h, flags)) if fx else 0,
@@ -2523,8 +2452,8 @@ func _trap_world() -> void:
 			if fx:
 				fx.trap_hit(mask, att, pct, p),
 		"sound": func(tone: int) -> void:     # object_sound at the trap being run
-			var d: Dictionary = trap_world.get("at", {})
-			if not d.is_empty():
+			var d = trap_world.get("at")
+			if d != null:
 				KFAudio.get_audio().object([int(d["x"]), int(d["y"]), int(d["z"])], tone),
 		"stamp": func(b0: int, sx: int, sz: int, dx: int, dz: int, w: int, h: int, ang: int,
 				mask: int) -> void:
@@ -2550,19 +2479,9 @@ func _trap_world() -> void:
 # trap's held scale, a row's sx, sy and sz, and the collision's upper copy of
 # the tile. objects_forced_present is only ever cleared: 0.
 # @port engine -- KFObjPlace.object_set_present on the trap's record, its held scale and the collision's copy kept with it
-func _trap_present(d: Dictionary, on: int, tile: int) -> void:
+func _trap_present(d, on: int, tile: int) -> void:
 	var k := int(d["slot"])
-	KFObjTable.put(k, 0x14, 4, int(d["x"]))     # the record as the trap stands now
-	KFObjTable.put(k, 0x1C, 4, int(d["z"]))
-	KFObjTable.put(k, 0, 1, int(d["b0"]))
 	KFObjPlace.object_set_present(k, on, tile, 0)
-	var v := KFObjTable.u16(k, 0x2C)
-	d["scale"] = v
-	if rows.has(k):
-		var r = rows[k]
-		r["sx"] = v
-		r["sy"] = v
-		r["sz"] = v
 	_cell_tile(int(d["x"]) >> 11, int(d["z"]) >> 11, int(d["b0"]))
 
 
@@ -2617,7 +2536,7 @@ func follow(list: Array) -> void:
 			if r.has("baked"):
 				r["size"] = float(int(e[7])) / 4096.0 / float(r["baked"])
 		if held_locks.has(k) and (lever_rows.has(k) or trap_rows.has(k)):
-			var h: Dictionary = held_locks[k]
+			var h = held_locks[k]
 			h["op"] = int(e[1])
 			h["state"] = int(e[2])
 			h["ha"] = int(e[3])
@@ -2666,7 +2585,7 @@ func _unfollow(k: int) -> void:
 
 # The rest of a pad's arm: every pad's +0x40 1, and the warp (crossing.gd).
 # @port engine -- opcode 0xeb's warp handed to the crossing, as warp_to's is
-func _carry(d: Dictionary) -> void:
+func _carry(d) -> void:
 	for k in traps:
 		if int(held_locks[k]["op"]) == KFWarps.OP:
 			held_locks[k]["b40"] = 1
@@ -2697,7 +2616,7 @@ func _slide(dx: int, dz: int) -> void:
 # (false): a pad further on would see the player gone and clear its own +0x40.
 # @port engine -- a trap's arm over the port's fields; false once a warp holds the world
 func trap_arm(k: int) -> bool:
-	var d: Dictionary = held_locks[k]
+	var d = held_locks[k]
 	var op := int(d["op"])
 	trap_world["at"] = d
 	if op in KFTraps.OPS:
@@ -2713,7 +2632,7 @@ func trap_arm(k: int) -> bool:
 # A trap at its clock, the animation +1 names, while it has a scale; posed only
 # within NEAR of the player. The cell's own tile stands in while it is away.
 # @orig game:0x8003e34c draw_model_plain  status:partial -- the model at its clock
-func _draw_trap(k: int, d: Dictionary) -> void:
+func _draw_trap(k: int, d) -> void:
 	var r: Dictionary = trap_rows[k]
 	var on := int(d["op"]) != 0xFF and int(d["scale"]) != 0
 	if r["tiles"]:
@@ -2936,7 +2855,7 @@ func _sage_page(doc: Node, page: int) -> void:
 # follows (_talk_next); the light's frames (0x8005d948) played before
 # anything goes on (_light); smith_choose, which level 3's arm 1 asks for,
 # holds the call until it answers (talking's "wait", _choose_back). An
-# object's +0, +0x3f and scale go back with its lock and state (_write_view):
+# object's +0, +0x3f and scale go back with its lock and state:
 # level 17's arm 0 puts the pad, object 63, on its floor (+0 2) as it sets
 # story flag 0x52, where only coming into the level again showed it. The pad word an arm
 # stores (level 3's arm 1, after smith_choose) is player.gd's buttons_now. The play clock is the
@@ -2985,10 +2904,7 @@ func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 		var o = objs[k]
 		if o == null or before[k] == null:
 			continue
-		for f in ["lock", "state", "b39", "op", "b0", "b3f", "scale"]:
-			if int(o.get(f, -1)) != int(before[k].get(f, -1)):
-				_write_view(k, o)
-				break
+		KFObjTable.put_changed(k, o, before[k])
 	var recalc := false
 	for call in calls:
 		match str(call[0]):
@@ -3141,10 +3057,7 @@ func use_item(id: int) -> void:
 			continue
 		if before[k] == null:
 			continue
-		for f in ["lock", "state", "b39"]:
-			if int(o[f]) != int(before[k][f]):
-				_write_view(k, o)
-				break
+		KFObjTable.put_changed(k, o, before[k])
 	var recalc := false
 	var warp := {}
 	var frames := []
@@ -3206,125 +3119,38 @@ func use_item(id: int) -> void:
 			cr.warp(warp)
 
 
-# Every object as use_item's find_object and its arms see it, slot by slot:
-# lootNN.json's find rows, over them what this file, doors.gd and the
-# pedestals keep now -- a thing made or taken, a lock turned, a door's yaw,
-# a thing's +0 (which this left at the first frame's until the object table
-# came to be kept from it: a thing out of its chest stayed hidden there).
+# Every object the port has as use_item's find_object and its arms see it,
+# slot by slot: the object table's record, and of its type's row the class,
+# the reach and the top.
 # @port helper -- the port's objects as KFUseItem's world rows
 func views() -> Array:
 	var out := []
-	out.resize(396)
+	out.resize(KFObjTable.COUNT)
 	for k in finds:
-		var f: Array = finds[k]
-		out[k] = {"slot": k, "cls": int(f[1]), "type": int(f[2]), "x": int(f[3]),
-			"y": int(f[4]), "z": int(f[5]), "yaw": KFWeapon.s16(int(f[6])), "height": int(f[7]),
-			"reach": int(f[8]), "top": int(f[9]), "op": int(f[10]) if f.size() > 10 else 0xFF,
-			"state": 0, "lock": int(f[11]) if f.size() > 11 else 0xFF,
-			"b39": int(f[12]) if f.size() > 12 else 0xFF, "h3a": int(f[13]) if f.size() > 13 else 0xFFFF,
-			"h3c": 0, "b0": int(f[14]) if f.size() > 14 else 0,
-			"b40": int(f[15]) if f.size() > 15 else 0xFF,
-			"b3d": int(f[16]) if f.size() > 16 else 0xFF,
-			"b3f": int(f[17]) if f.size() > 17 else 0xFF, "clk": 0,
-			"b1": KFObjTable.u8(k, 1), "ha": KFObjTable.u16(k, 0xA),
-			"b3e": int(f[20]) if f.size() > 20 else 0xFF}
-		if f.size() > 19:
-			out[k]["state"] = int(f[18])
-			out[k]["h3c"] = int(f[19]) & 0xFF | int(out[k]["b3d"]) << 8
+		out[k] = _view_of(k)
 	for k in rows:
-		var r = rows[k]
-		var p: Vector3i = r["pos"]
 		if out[k] == null:
-			out[k] = {"slot": k, "cls": int(r["cls"]), "reach": int(r["reach"]),
-				"top": int(r["top"]), "yaw": 0, "height": 0, "op": int(KFObjRec.val(r, "op", 0xFF)),
-				"b39": 0xFF, "h3a": 0xFFFF, "b0": 0, "b40": 0xFF, "b3d": 0xFF, "b3f": 0xFF,
-				"clk": 0}
-		out[k]["type"] = int(r["type"])
-		out[k]["b0"] = int(r["b0"])          # a thing's +0 moves (object_mode); the find row's is the first frame's
-		out[k]["x"] = p.x
-		out[k]["y"] = p.y
-		out[k]["z"] = p.z
-		out[k]["lock"] = int(KFObjRec.val(r, "lock", 0xFF))
-		out[k]["state"] = int(KFObjRec.val(r, "state", 0))
-		# a thing's count, the halfword spawn wrote: read whole, or this view,
-		# laid back over the table every frame, takes its top byte off
-		out[k]["h3c"] = KFObjTable.u16(k, 0x3C)
-		out[k]["b3d"] = KFObjTable.u8(k, 0x3D)
-		if r.has("ring"):
-			out[k]["b39"] = int(r["ring"])
-		if r is KFObjRec:
-			# the record is the table's own: what its arm keeps there -- the
-			# lid's spring, the seal's count, a bobbing thing's height, the
-			# clock -- handed back as it stands, not as the placement had it
-			_as_table(out[k], k)
-	for pd in pedestals:
-		var k := int(pd["slot"])
-		if out[k] == null:
-			continue
-		_as_table(out[k], k)
-		out[k]["lock"] = int(pd["lock"])
-		out[k]["state"] = int(pd["state"])
-	for k in door_slots:
-		if out[k] != null:
-			_as_table(out[k], k)
-			out[k]["state"] = KFObjTable.u16(k, 8)
-			out[k]["lock"] = KFObjTable.u8(k, 0x38)
-	for k in held_locks:
-		if out[k] == null or door_slots.has(k):
-			continue
-		out[k]["op"] = int(held_locks[k]["op"])
-		out[k]["state"] = int(held_locks[k]["state"])
-		out[k]["lock"] = int(held_locks[k]["lock"])
-		for key in ["b3f", "b1", "ha", "b0", "b39", "scale"]:
-			if held_locks[k].has(key):
-				out[k][key] = int(held_locks[k][key])
+			out[k] = _view_of(k)
 	return out
 
 
-# Slot k's row of views() as its record stands, for one the table itself keeps.
-# @port helper -- a world row's bytes out of the table
-static func _as_table(o: Dictionary, k: int) -> void:
-	o["yaw"] = KFObjTable.s16(k, 0x26)          # a thing made here has no find row to say it
-	o["height"] = KFObjTable.u16(k, 0xC)
-	for q in [["b1", 1, 1], ["ha", 0xA, 2], ["b39", 0x39, 1], ["h3a", 0x3A, 2],
-			["b3e", 0x3E, 1], ["b3f", 0x3F, 1], ["b40", 0x40, 1]]:
-		o[q[0]] = KFObjTable.u8(k, q[1]) if q[2] == 1 else KFObjTable.u16(k, q[1])
-
-
-# What use_item wrote of an object, into what keeps it: a pedestal's lock,
-# state and place in the ring, a chest's or a thing's lock and state, a
-# door's, a lift's, a gate's or a wall's lock and state (doors.gd), and for
-# an object the port does not move, its held lock.
-# @port helper -- a world row's lock, state and +0x39 back where the port keeps them
-func _write_view(k: int, o: Dictionary) -> void:
-	for pd in pedestals:
-		if int(pd["slot"]) == k:
-			pd["lock"] = int(o["lock"])
-			pd["state"] = int(o["state"])
-			pd["ring"] = int(o["b39"])
-			return
-	if rows.has(k):
-		rows[k]["lock"] = int(o["lock"])
-		rows[k]["state"] = int(o["state"])
-		if rows[k].has("ring"):
-			rows[k]["ring"] = int(o["b39"])
-		return
-	if door_slots.has(k):
-		KFObjTable.put(k, 0x38, 1, int(o["lock"]))
-		KFObjTable.put(k, 8, 2, int(o["state"]))
-		return
-	var g = _gate_of(k)
-	g["lock"] = int(o["lock"])
-	g["state"] = int(o["state"])
-	g["b3f"] = int(o.get("b3f", 0xFF))
-	if o.has("b1"):
-		g["b1"] = int(o["b1"])
-		g["ha"] = int(o["ha"])
-	if lever_rows.has(k) or trap_rows.has(k):
-		g["op"] = int(o["op"])
-		g["b0"] = int(o["b0"])
-		g["b39"] = int(o["b39"])
-		g["scale"] = int(o["scale"])
+# @port helper -- slot k's row of views()
+static func _view_of(k: int) -> Dictionary:
+	var t := KFObjTable.u16(k, 6)
+	var o := {"slot": k, "cls": KFObjTable.type_u8(t, 0), "reach": KFObjTable.type_u16(t, 6),
+		"top": KFObjTable.type_u16(t, 8), "clk": 0}
+	for f in KFObjTable.VIEW_FIELDS:
+		var at := int(f[1])
+		match int(f[2]):
+			1:
+				o[f[0]] = KFObjTable.u8(k, at)
+			2:
+				o[f[0]] = KFObjTable.u16(k, at)
+			_:
+				o[f[0]] = KFObjTable.s32(k, at)
+	o["yaw"] = KFWeapon.s16(int(o["yaw"]))
+	o["scale"] = KFObjTable.u16(k, 0x2C)
+	return o
 
 
 # The awake creatures as use_item's truth glass and the levels' entry 2 look
@@ -3410,12 +3236,11 @@ func _new_key(slot: int, item: int) -> void:
 		if old:
 			(old as Node).queue_free()
 		slots.erase(slot)
-	var tp: Dictionary = key_templates.get(item, {})
-	var t: Dictionary = tp.get("row", {})
-	var r := {"slot": slot, "cls": 0x40, "type": item, "kind": int(t.get("kind", 0)),
-		"reach": int(t.get("reach", 0)), "top": int(t.get("top", 0)),
-		"c": int(t.get("c", 0)), "e": int(t.get("e", 0)), "skin": {}, "model": 0,
-		"link": 0, "node": null}
+	var tp: Dictionary = key_templates.get(item, templates.get(item, {}))
+	var r := {"slot": slot, "cls": KFObjTable.type_u8(item, 0), "type": item, "kind": KFObjTable.type_u8(item, 1),
+		"reach": KFObjTable.type_u16(item, 6), "top": KFObjTable.type_u16(item, 8),
+		"c": KFWeapon.s16(KFObjTable.type_u16(item, 0xC)), "e": KFWeapon.s16(KFObjTable.type_u16(item, 0xE)),
+		"skin": {}, "model": 0, "link": 0, "node": null}
 	var tn = tp.get("node")
 	if tn:
 		var nd := (tn as Node3D).duplicate() as Node3D
@@ -3515,7 +3340,7 @@ func _pedestal(p) -> void:
 		if ichrius_step(p, key, player.coll):
 			for k in teleports:
 				_gate_of(k)["b1"] = 0x81
-				fired[k] = 0
+				KFObjTable.put(k, 0x40, 1, 0)
 			KFInfo.note("pedestal: Ichrius' key rests on slot %d, and the %d teleports wake" % [
 				int(p["slot"]), teleports.size()])
 		return
@@ -3550,7 +3375,7 @@ static func ichrius_step(p, key, c: KFCollision) -> bool:
 # KFTeleports.fade_arm instead, and its fades are not acted.
 # @port engine -- a teleport's arm over the port's bytes
 func teleport_arm(k: int) -> void:
-	if int(fired.get(k, KFObjTable.u8(k, 0x40))) != 1 and not KFObjects.player_in_rect(
+	if KFObjTable.u8(k, 0x40) != 1 and not KFObjects.player_in_rect(
 			player.gx, player.gz, KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39),
 			KFObjTable.u8(k, 0x3A), KFObjTable.u8(k, 0x3B)):
 		return
@@ -3610,10 +3435,7 @@ func _gate_of(slot: int):
 			if int(d["slot"]) == slot:
 				return d
 	if not held_locks.has(slot):
-		var f: Array = finds.get(slot, [])
-		held_locks[slot] = {"op": int(f[10]) if f.size() > 11 else 0xFF,
-			"state": int(f[18]) if f.size() > 18 else 0,
-			"lock": int(f[11]) if f.size() > 11 else 0xFF}
+		held_locks[slot] = _held_of(slot)
 	return held_locks[slot]
 
 
@@ -3866,7 +3688,7 @@ func _give_done() -> void:
 func _draw() -> void:
 	for k in slots:
 		var r = rows[k]
-		var nd: Node3D = r["node"]
+		var nd: Node3D = r.get("node")
 		if nd == null:
 			continue
 		nd.visible = int(r["b0"]) != 0 and int(r["type"]) != GONE
