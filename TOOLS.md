@@ -2235,7 +2235,10 @@ table laid with three patterns and the drop counters not 0, every byte it
 changes and the counters, 3 of 3 against `objtable.gd objects_clear` and
 `loot.gd clear_drop_counts`. And `announce` (`announce_cases`): the
 message ring, its put index and the amounts and the code and value
-strewn, 400 of 400 against `messages.gd announce`.
+strewn, 400 of 400 against `messages.gd announce`. And `actor_wake`
+(`wake_cases`): on a machine of its own, `rand` and `grid_mark` stood in
+for, a creature's every field it might touch and its kind's strewn, 300 of
+300 against `ai.gd wake` -- what it clears, what it leaves, the light.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

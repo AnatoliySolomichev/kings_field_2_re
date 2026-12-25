@@ -432,6 +432,7 @@ def cases(n=300, snap=SNAP):
     out["free_slot"] = free_slot_cases(rg)
     out["objects_clear"] = objects_clear_cases()
     out["announce"] = announce_cases(cpu, rg)
+    out["actor_wake"] = wake_cases(rg)
     return out
 
 
@@ -1913,6 +1914,49 @@ def announce_cases(cpu, rg, n=400):
         cpu.wr(MESSAGE_RING + i, 1, keep[i])
         cpu.wr(MESSAGE_AMOUNTS + 2 * i, 2, keep[9 + i])
     cpu.wr(MESSAGE_PUT, 1, keep[8])
+    return rows
+
+
+ACTOR_WAKE, GRID_MARK = 0x8004B698, 0x80033C4C
+WAKE_FIELDS = (("anim", 0xC, 1), ("clock", 0x18, 2), ("vst", 0xD, 1), ("op", 0xE, 1), ("phase", 0xF, 1),
+               ("rec", 0x60, 4), ("vx", 0x50, 2), ("vy", 0x52, 2), ("vz", 0x54, 2), ("turn", 0x58, 2),
+               ("b14", 0x14, 1), ("fade", 0x16, 2), ("b13", 0x13, 1), ("radius", 0x1C, 2), ("height", 0x1E, 2),
+               ("prev", 0x10, 1), ("step", 0x66, 2), ("aim", 0x64, 2), ("sub", 0x70, 2), ("n72", 0x72, 2))
+
+
+def wake_cases(rg, n=300):
+    """actor_wake (0x8004b698), the game's own, on a machine of its own (it
+    lays kinds over the entity table), rand and grid_mark stood in for: a
+    creature laid at scratch, every field it might touch strewn, and its
+    kind's model byte, radius, height and flags (+0x34). Each row: the
+    model byte, radius, height and flags, then each of WAKE_FIELDS before
+    and after, in turn, and 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    cpu.hooks[RAND] = lambda c: 0x1234
+    cpu.hooks[GRID_MARK] = lambda c: 0
+    act = SCRATCH + 0x600
+    rows = []
+    for _ in range(n):
+        k = rg.randrange(0x20)
+        kind = ENTITY_TABLE + 120 * k
+        model = rg.choice((0x31, 0x32, rg.randrange(0x100)))
+        radius, height = rg.randrange(0x10000), rg.randrange(0x10000)
+        flags = rg.choice((0, 0x80, 0x10, 0x90, rg.randrange(1 << 32)))
+        cpu.wr(kind, 1, model)
+        cpu.wr(kind + 0x12, 2, radius)
+        cpu.wr(kind + 0x14, 2, height)
+        cpu.wr(kind + 0x34, 4, flags)
+        cpu.wr(act + 2, 1, k)
+        cpu.wr(act + 5, 1, rg.randrange(0x100))
+        before = []
+        for name, off, size in WAKE_FIELDS:
+            v = rg.randrange(1 << (8 * size))
+            cpu.wr(act + off, size, v)
+            before.append(v)
+        call(cpu, ACTOR_WAKE, act)
+        after = [cpu.rd(act + off, size) for name, off, size in WAKE_FIELDS]
+        rows.append([model, radius, height, flags & 0xFFFFFFFF] + [v for pair in zip(before, after) for v in pair] + [1])
     return rows
 
 

@@ -2112,19 +2112,25 @@ static func volley(raw: Array, a: Dictionary) -> Array:
 	return fired
 
 
-# What actor_wake leaves, with the entrance behaviour switched in: the AI
-# bytes cleared, and the light it is drawn with -- the second class (+0x14)
-# 0x3e for a model under 0x32, else 0x37, half of the way (+0x16 0x800),
-# +0x13 0 or, for flag 0x80, with 7 (0x8004b6f0).
-# @orig game:0x8004b698 actor_wake  status:transcribed -- the AI bytes cleared and the light's three bytes; its random yaw is actors.gd _spawn's rand; the cells it marks (grid_mark +1) are worked out where they are asked, actors.gd marks_cell over where each awake creature stands, since the port keeps no unmarking as a creature moves -- not written into KFGrid
+# What actor_wake leaves, with the entrance behaviour switched in: the
+# animation, its clock, the vertical state, the opcode, the velocities and
+# the turn 0, the phase 0xff and no record, and the light it is drawn with --
+# the second class (+0x14) 0x3e for a model under 0x32, else 0x37, half of
+# the way (+0x16 0x800), +0x13 0 or, for flag 0x80, with 7 (0x8004b6f0). The
+# opcode before, the clock's step, the aim and the behaviour's own state
+# (+0x70, +0x72) are left as they were -- 0 for a creature the port has not
+# woken before.
+# @orig game:0x8004b698 actor_wake  status:verified -- the fields cleared and the light's three bytes: tools/routines.py wake_cases, 300 of 300 calls of the game's own with rand and grid_mark stood in for, over a creature whose every field it might touch is strewn, and its kind's; the self-test. Its copy of the kind is actortable.gd copy_kind's, its random yaw actors.gd _spawn's rand, its +0x11 0 a byte the port does not keep; the cells it marks (grid_mark +1) are worked out where they are asked, actors.gd marks_cell over where each awake creature stands, since the port keeps no unmarking as a creature moves -- not written into KFGrid
 # With `entry` actor_activate's entrance after it, which a part (category 3
 # or 4) does not take; true when an entrance was switched in -- with none,
 # actor_activate picks at once (actors.gd _woken).
 # @orig game:0x8004c3f8 actor_activate+0x208  status:transcribed -- the entrance behaviour switched in
 static func wake(a: Dictionary, kind: Dictionary, entry := true) -> bool:
-	for k in ["vx", "vz", "vy", "vst", "turn", "op", "prev", "anim", "clock",
-			"step", "aim", "sub", "n72", "flee", "cut"]:
+	for k in ["vx", "vz", "vy", "vst", "turn", "op", "anim", "clock"]:
 		a[k] = 0
+	for k in ["prev", "step", "aim", "sub", "n72", "flee", "cut"]:
+		if not a.has(k):
+			a[k] = 0
 	a["b14"] = 0x3E if int(kind.get("model_byte", 0)) < 0x32 else 0x37
 	a["fade"] = 0x800
 	a["b13"] = (int(a.get("b13", 0)) | 7) if int(a.get("eflags", 0)) & 0x80 else 0

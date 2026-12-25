@@ -3925,6 +3925,31 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"actor_wake":
+					# ai.gd wake, without the entrance, over a creature whose kind's
+					# flags actor_copy_kind has put in +0x28 first, as the game's does
+					var wk_names := ["anim", "clock", "vst", "op", "phase", "rec", "vx", "vy", "vz", "turn",
+						"b14", "fade", "b13", "radius", "height", "prev", "step", "aim", "sub", "n72"]
+					var wk := {"eflags": c[3]}
+					for i in wk_names.size():
+						wk[wk_names[i]] = c[4 + 2 * i]
+					wk["rec"] = null if c[4 + 2 * 5] == 0 else [0x12]
+					KFCreatureAI.wake(wk, {"model_byte": c[0], "radius": c[1], "height": c[2], "behaviours": []}, false)
+					var wk_got := []
+					var wk_want := []
+					for i in wk_names.size():
+						var wv = wk[wk_names[i]]
+						if wk_names[i] == "rec":
+							wv = 0 if wv == null else c[4 + 2 * 5]
+						wk_got.append(int(wv) & (0xFF if i in [0, 2, 3, 4, 10, 12, 15] else (0xFFFFFFFF if i == 5 else 0xFFFF)))
+						wk_want.append(c[5 + 2 * i])
+					got = 1 if wk_got == wk_want else 0
+					if got == 0 and first == "":
+						var wk_diff := []
+						for i in wk_names.size():
+							if wk_got[i] != wk_want[i]:
+								wk_diff.append("%s godot %d the game %d" % [wk_names[i], wk_got[i], wk_want[i]])
+						first = "actor_wake %s: %s" % [str(c.slice(0, 4)), ", ".join(wk_diff)]
 				"announce":
 					# messages.gd announce over the ring, its put index and the
 					# amounts, put back after
