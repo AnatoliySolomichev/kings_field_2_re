@@ -1517,6 +1517,11 @@ each one is also in its function's marker, as `partial` and what differs:
   for its bank and music apart, and nothing when they are in hand, where the
   port began the music again; and that a warp inside a level can change
   both, where the port changed neither. Checked headless on levels 13 and 12.
+* **Flags 0x86 + n are "been on level n" -- 2026-12-25.** The six flags the
+  conversations read and no writer was known for are `object_trigger`'s
+  (`tools/questgraph.py`: 43 of 43 have a writer now). The port has set them
+  at a crossing since the crossings went in, and since the item below at a
+  warp, a load and a death too.
 * **The ways into a level are the game's -- 2026-12-25.**
   `enter_current_level` and `level_enter_anew` whole over the same machine
   (`levelload.gd enter`, `anew`; the third of `level_change_cases`, 120 of

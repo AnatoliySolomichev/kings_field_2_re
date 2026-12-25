@@ -32,13 +32,17 @@ number comes from the object's own placement record rather than from an
 instruction, so no constant scan can see it. Those records are not decoded
 (BACKLOG item 2).
 
-The flags with no writer found are **135, 137, 140, 143, 144 and 147**.
-**Withdrawn:** this said nine, with 123, 124 and 126, and called it a settled
+Every flag a conversation reads has its writer. The last six -- 135, 137,
+140, 143, 144 and 147 -- are `object_trigger`'s: 0x86 + n is "been on level
+n", set by every change of level that is asked for (`0x80017f20`; the flag's
+number out of a register, which no walk resolves). So Quist's e8 waits for a
+visit to levels 1, 3 and 10, level 12's e6 for 1 and 6, level 3's e7 for 9,
+level 1's e11 for 13.
+**Withdrawn:** that these six had no writer; and before it this said nine, with 123, 124 and 126, and called it a settled
 negative because "no routine forms the array's base and then indexes it by a
 register". `skill_unlock` forms `story_flags + 0x7b` and indexes that by the
-skill (`writes_in_game_exe` names it now): the scan looked for the base
-itself, so an offset base can hide a write from it, and the six left are no
-more than not found.
+skill, `object_trigger` `story_flags + 0x86` by the level
+(`writes_in_game_exe` names both): the scan looked for the base itself.
 
 **Withdrawn:** "doors, chests and levers write flags through the object
 interpreter, and the flag's number comes from the object's placement record".
@@ -67,6 +71,7 @@ import strings                                                       # noqa: E40
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FLAGS = 0x801BA988
 FLAG_SPAN = 0x100
+VISITED, LEVELS = 0x86, 28        # story_flags' "been on level n"
 ITEM_ROW = 10              # the string table's row for item 0
 
 
@@ -170,6 +175,10 @@ def writes_in_game_exe():
     # skill's first spell, and of the shrines' scenes 12..15 (tools/scenes.py)
     for k in range(5):
         out[0x7B + k].add("skill_unlock")
+    # object_trigger (0x80017f20) likewise, through story_flags + 0x86 + the
+    # level block it is asked for: been on that level
+    for k in range(LEVELS):
+        out[VISITED + k].add("object_trigger")
     # `save_restore` copies the whole array back from the card, so it writes
     # every index and says nothing about any of them.
     return {k: sorted(v) for k, v in out.items() if v != {"save_restore"}}

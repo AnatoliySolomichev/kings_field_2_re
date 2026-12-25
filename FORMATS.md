@@ -8408,6 +8408,16 @@ level 12 again. Since 2026-12-25 the two routines are the port's whole
 of 140 whole changes): the machine says what to load, in order, and
 `crossing.gd` and `audio.gd` do it.
 
+**Been on a level, 2026-12-25.** Every change `object_trigger` begins sets
+story flag `0x86 + n` for its level block's first byte (`0x80017f20`), and
+raises flag 0 to it. That is the writer of the six flags the conversations
+read and nothing was known to write (135, 137, 140, 143, 144, 147: levels 1,
+3, 6, 9, 10 and 13), so what those people say changes once the player has
+been there -- and level 0 counts only from the first way back to it, since a
+new game goes in by `enter_current_level`, which sets none. The snapshots
+hold it: none of the 19 on level 0 before a crossing has one, the 3 on level
+4 have flag 0x8a and flag 0 at 4.
+
 **Withdrawn, 2026-12-25:** that level 12's slots 0 and 3, `(12, 12, 12, 4,
 6)`, bring its own textures back after 143 or 144, and level 13's slot 0,
 `(13, 13, 13, 1, 1)`, its music after slot 103's `(ff, ff, ff, 1, 20)`. Their
@@ -9488,6 +9498,7 @@ Every piece of code that reaches `0x801ba988`, and what it does there:
 | `script_interpreter+0x240` | opcode `0xf7`, the assignment |
 | `script_prescan+0xa0` | the same conditional again, read ahead of the interpreter |
 | `object_trigger+0x284` | **`flags[0] = max(flags[0], destination level)`** |
+| `object_trigger+0x2a8` | **`flags[0x86 + destination level] = 1`**: been there |
 | `reset_story_flags` | zeroes `0x40` bytes at the base and more at `+0x100`; called at new game |
 | `save_serialise+0x4d8` | copies the array **out** to the save buffer |
 | `save_restore+0x4e4` | copies it back **in** |

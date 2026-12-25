@@ -3097,8 +3097,8 @@ hiding it. `tools/ovdis.py` follows control flow into switch arms and finds
 edge is `solid` when both agree, `partial` when only the walker saw it — the
 level is known, the condition is not — `native` when `GAME.EXE` writes it
 rather than any level, and `missing` when nothing writes it anywhere here.
-Of the 43: **32 solid, 0 partial, 5 native, 6 missing** (the run of
-2026-10-29).
+Of the 43: **32 solid, 0 partial, 11 native, 0 missing** (the run of
+2026-12-25).
 
 **Withdrawn: "the nine are a settled negative -- no routine forms the
 array's base and then indexes it by a register".** `skill_unlock`
@@ -3107,8 +3107,10 @@ before the store; the scan looked for the base itself. So 123, 124 and 126
 are written -- each the mark of a skill's first spell, and of the shrines'
 scenes (FORMATS.md, "The scenes") -- and the conversations of levels 2, 9 and
 13 that read them can be reached. The six left, **135, 137, 140, 143, 144
-and 147**, are no writer this project has found, which is all that can be
-said of them now: an offset base can hide a write the same way.
+and 147**, had no writer until 2026-12-25: `object_trigger` forms
+`story_flags + 0x86` and adds the level block it is asked for, so flag
+0x86 + n is "been on level n" (FORMATS.md, "What the level block's five
+bytes load").
 
 **Withdrawn:** "doors, chests and levers write the flag, and its number comes
 from the object's placement record". There is no such write anywhere.
