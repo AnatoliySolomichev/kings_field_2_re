@@ -43,16 +43,16 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1770 functions in 80 files: **852 reproduce
-code of the game** and 918 are the port's own
-(224 check, 50 data, 226 engine, 418 helper). 952 markers, 1875 addresses cited in
+1772 functions in 80 files: **853 reproduce
+code of the game** and 919 are the port's own
+(224 check, 50 data, 227 engine, 418 helper). 953 markers, 1876 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
 | open | 293 | 15 | 4 | 20002 | 1865 (9%) |
-| game | 859 | 481 | 391 | 97622 | 68737 (70%) |
+| game | 859 | 481 | 392 | 97622 | 68737 (70%) |
 | end | 167 | 6 | 0 | 9966 | 388 (3%) |
 
 Those percentages are of *all* the code in the image, which includes
@@ -945,14 +945,16 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`s16v`](godot/effects.gd#L4212) | — port's own, *helper*: sign-extended halfword | |
 | [`volley_fire`](godot/effects.gd#L4251) | `game:0x8004f5b8` actor_animation_effects+0x1a4 | verified |
 | [`_draw_all`](godot/effects.gd#L4383) | `game:0x8004165c` render_walk+0xb78 | partial |
-| [`object_of`](godot/effects.gd#L4438) | `game:0x8003ee30` draw_model_plain+0xae4 | verified |
-| [`_object`](godot/effects.gd#L4444) | — port's own, *engine*: the object object_of names shown, the model's others hidden | |
-| [`_light`](godot/effects.gd#L4469) | — port's own, *engine*: light_of's light into the effect's meshes, in the world's shader, at KFLight.semi_rate's rate (the flags +9, verified) | |
-| [`light_of`](godot/effects.gd#L4520) | `game:0x80041744` render_walk+0xc60 | verified |
-| [`_row_material`](godot/effects.gd#L4538) | `game:0x80037dd8` model_prims_semi+0x1ec | transcribed |
-| [`load_pages`](godot/effects.gd#L4560) | — port's own, *data*: the effects' four-bit pages and CLUT rows of the level | |
-| [`page_image`](godot/effects.gd#L4584) | — port's own, *engine*: the texels and the palette into the RGBA a material samples | |
-| [`draw_transform`](godot/effects.gd#L4632) | `game:0x800416d8` render_walk+0xbf4 | verified |
+| [`object_of`](godot/effects.gd#L4440) | `game:0x8003ee30` draw_model_plain+0xae4 | verified |
+| [`_object`](godot/effects.gd#L4446) | — port's own, *engine*: the object object_of names shown, the model's others hidden | |
+| [`_pose`](godot/effects.gd#L4462) | `game:0x8003ee44` draw_model_plain+0xaf8 | transcribed |
+| [`_put`](godot/effects.gd#L4482) | — port's own, *engine*: a material onto an effect's surface, skinned or not | |
+| [`_light`](godot/effects.gd#L4513) | — port's own, *engine*: light_of's light into the effect's meshes, in the world's shader, at KFLight.semi_rate's rate (the flags +9, verified) | |
+| [`light_of`](godot/effects.gd#L4564) | `game:0x80041744` render_walk+0xc60 | verified |
+| [`_row_material`](godot/effects.gd#L4582) | `game:0x80037dd8` model_prims_semi+0x1ec | transcribed |
+| [`load_pages`](godot/effects.gd#L4604) | — port's own, *data*: the effects' four-bit pages and CLUT rows of the level | |
+| [`page_image`](godot/effects.gd#L4628) | — port's own, *engine*: the texels and the palette into the RGBA a material samples | |
+| [`draw_transform`](godot/effects.gd#L4676) | `game:0x800416d8` render_walk+0xbf4 | verified |
 
 ### [`godot/ending.gd`](godot/ending.gd)
 
@@ -2963,7 +2965,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800357e8` view_pose_set | [`godot/player.gd:3682`](godot/player.gd#L3682) | `func eye_basis` | partial |
 | `game:0x80035ca4` model_prims | [`godot/compass.gd:145`](godot/compass.gd#L145) | `func _draw` | transcribed |
 | `game:0x80035ca4` model_prims | [`godot/menumodel.gd:362`](godot/menumodel.gd#L362) | `func draw` | verified |
-| `game:0x80037dd8` model_prims_semi+0x1ec | [`godot/effects.gd:4537`](godot/effects.gd#L4537) | `func _row_material` | transcribed |
+| `game:0x80037dd8` model_prims_semi+0x1ec | [`godot/effects.gd:4581`](godot/effects.gd#L4581) | `func _row_material` | transcribed |
 | `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:193`](godot/scroll.gd#L193) | `func _swap` | transcribed |
 | `game:0x8003c1b8` draw_terrain+0x1e8 | [`godot/doors.gd:692`](godot/doors.gd#L692) | `func _draw_lift` | transcribed |
 | `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:144`](godot/compass.gd#L144) | `func _draw` | transcribed |
@@ -2987,7 +2989,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003e34c` draw_model_plain | [`godot/props.gd:157`](godot/props.gd#L157) | `func _draw_all` | partial |
 | `game:0x8003e584` draw_model_plain+0x238 | [`godot/light.gd:46`](godot/light.gd#L46) | `func cell_class` | verified |
 | `game:0x8003e690` draw_model_plain+0x344 | [`godot/light.gd:120`](godot/light.gd#L120) | `func model_light` | verified |
-| `game:0x8003ee30` draw_model_plain+0xae4 | [`godot/effects.gd:4437`](godot/effects.gd#L4437) | `func object_of` | verified |
+| `game:0x8003ee30` draw_model_plain+0xae4 | [`godot/effects.gd:4439`](godot/effects.gd#L4439) | `func object_of` | verified |
+| `game:0x8003ee44` draw_model_plain+0xaf8 | [`godot/effects.gd:4461`](godot/effects.gd#L4461) | `func _pose` | transcribed |
 | `game:0x8003eec4` draw_model_plain+0xb78 | [`godot/light.gd:159`](godot/light.gd#L159) | `func semi_rate` | verified |
 | `game:0x800400ac` draw_model_at_eye | [`godot/sky.gd:106`](godot/sky.gd#L106) | `func _process` | transcribed |
 | `game:0x80040694` view_bits_at | [`godot/view.gd:223`](godot/view.gd#L223) | `func bits_at` | verified |
@@ -3011,8 +3014,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800415b8` render_walk+0xad4 | [`godot/walk.gd:258`](godot/walk.gd#L258) | `func step` | transcribed |
 | `game:0x8004165c` render_walk+0xb78 | [`godot/effects.gd:4382`](godot/effects.gd#L4382) | `func _draw_all` | partial |
 | `game:0x8004167c` render_walk+0xb98 | [`godot/view.gd:276`](godot/view.gd#L276) | `func effect_seen` | verified |
-| `game:0x800416d8` render_walk+0xbf4 | [`godot/effects.gd:4631`](godot/effects.gd#L4631) | `func draw_transform` | verified |
-| `game:0x80041744` render_walk+0xc60 | [`godot/effects.gd:4519`](godot/effects.gd#L4519) | `func light_of` | verified |
+| `game:0x800416d8` render_walk+0xbf4 | [`godot/effects.gd:4675`](godot/effects.gd#L4675) | `func draw_transform` | verified |
+| `game:0x80041744` render_walk+0xc60 | [`godot/effects.gd:4563`](godot/effects.gd#L4563) | `func light_of` | verified |
 | `game:0x800418e4` render_walk+0xe00 | [`godot/props.gd:125`](godot/props.gd#L125) | `func tick` | verified |
 | `game:0x80041988` render_walk+0xea4 | [`godot/props.gd:159`](godot/props.gd#L159) | `func _draw_all` | verified |
 | `game:0x80041ad4` hud_sprite | [`godot/hud.gd:62`](godot/hud.gd#L62) | `func _switch` | transcribed |

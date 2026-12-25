@@ -7496,8 +7496,11 @@ header it keeps at `0x1f800024` or `model_animate`'s answer, over every model
 of the bank and any `+4` it has an object or an animation for: **300 of
 300** (`effects.gd object_of`). The port had baked each model's objects into
 one node and drew all of a fire ball's frames at once; it bakes a node per
-object now (`mNNN_K`) and shows the one chosen. The pose of the three
-animated ones is not in yet.
+object now (`mNNN_K`) and shows the one chosen, and the first of the three
+animated ones posed by `+4` at `+0x14` (`effects.gd _pose`, through
+`KFAnim`, whose export carries walwind's and shudom's animations beside
+flame's head's since 2026-12-25; the self-test's 613 animation frames hold
+their vertices to `tools/anim.py`'s).
 
 **`sub_8002aa54`** is the cure: bit 1 the curse and 2 the darkness (the level
 cut to 0x40, the timer 0, so it ramps out), either of them the poison, 1 or 4

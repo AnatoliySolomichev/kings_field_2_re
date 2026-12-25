@@ -4379,7 +4379,7 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 # (draw_transform).
 # A slot whose +8 & 3 is 1 or 3 is drawn only while the frame's view_table
 # byte at its +0x18 has a bit of its +0xa (KFView.effect_seen); 2 anywhere.
-# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model and its object (object_of, verified), the place, the turn and the scale against each of the four matrices (draw_transform, verified), the view's test (view.gd effect_seen, verified), the light and the rate (light_of, verified), and +0xe, the palette row (_row_material); not the pose of the three animated models
+# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model and its object (object_of, verified), the place, the turn and the scale against each of the four matrices (draw_transform, verified), the view's test (view.gd effect_seen, verified), the light and the rate (light_of, verified), and +0xe, the palette row (_row_material), and the first object posed (_pose)
 func _draw_all() -> void:
 	var live := {}
 	var v := KFView.frame
@@ -4413,6 +4413,7 @@ func _draw_all() -> void:
 			continue
 		node.visible = seen
 		_object(node, m[s + 4])
+		_pose(k, s, node, model)
 		node.transform = draw_transform(m[s + 8], Vector3i(u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C)),
 			Vector3i(s16(s + 0x30), s16(s + 0x32), s16(s + 0x34)),
 			Vector3i(s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)), eye, pitch)
@@ -4425,6 +4426,7 @@ func _draw_all() -> void:
 				(n[0] as Node).queue_free()
 			nodes.erase(k)
 			lit.erase(k)
+			skins.erase(k)
 
 
 # The object of the model an effect is drawn as (draw_model_plain,
@@ -4434,7 +4436,7 @@ func _draw_all() -> void:
 # a model with animations (0x51, 0x5a, 0x5b), its own for any other. Past
 # the model's `count` objects the game reads on past its table; the port
 # shows the first.
-# @orig game:0x8003ee30 draw_model_plain+0xae4  status:verified -- the object from 0x80, the first through model_animate below: tools/routines.py effect_object_cases, 300 of 300 runs of the game's own over the bank's models; the self-test; not yet the pose of the three animated models
+# @orig game:0x8003ee30 draw_model_plain+0xae4  status:verified -- the object from 0x80, the first through model_animate below: tools/routines.py effect_object_cases, 300 of 300 runs of the game's own over the bank's models; the self-test; the pose is _pose's
 static func object_of(anim: int, count: int) -> int:
 	var k := anim & 0x7F if anim >= 0x80 else 0
 	return k if k < count else 0
@@ -4446,6 +4448,48 @@ static func _object(node: Node3D, anim: int) -> void:
 	var k := object_of(anim, n)
 	for i in n:
 		(node.get_child(i) as Node3D).visible = i == k
+
+
+var skins := {}                    # slot -> [its node, the KFAnim skin of its first object]
+
+
+# An effect's first object posed (draw_model_plain, 0x8003ee44): under 0x80,
+# +4 is the animation and +0x14 its clock, model_animate's, on the three of
+# the bank's models that have animations -- flame's head (0x51), walwind
+# (0x5a) and shudom (0x5b), whose arms turn +0x14 0x80 a frame. A skin made
+# anew takes the light again (_light), its surfaces being its own.
+# @orig game:0x8003ee44 draw_model_plain+0xaf8  status:transcribed -- model_animate of the first object by +4 and +0x14 for +4 under 0x80; the vertices KFAnim's (model_animate, verified)
+func _pose(k: int, s: int, node: Node3D, model: int) -> void:
+	var anim := m[s + 4]
+	var key := BANK_KEY + model
+	if anim >= 0x80 or not KFAnim.models.has(key) or node.get_child_count() == 0:
+		return
+	var sk = skins.get(k)
+	if sk == null or sk[0] != node:
+		var made := KFAnim.skin(node.get_child(0) as Node3D, key)
+		if made.is_empty():
+			return
+		sk = [node, made]
+		skins[k] = sk
+		lit.erase(k)
+	KFAnim.animate(sk[1], anim, u16(s + 0x14))
+
+
+# A surface's material, where KFAnim's skin keeps it when the surface is a
+# skin's -- the skin makes its surfaces again at each pose, which drops a
+# node's override -- and as the node's override when not.
+# @port engine -- a material onto an effect's surface, skinned or not
+func _put(k: int, mi: MeshInstance3D, i: int, bm: Material) -> void:
+	var sk = skins.get(k)
+	if sk != null:
+		for part in (sk[1] as Dictionary)["parts"]:
+			if part["mesh"] == mi.mesh:
+				part["surfaces"][i]["material"] = bm
+				var own: ArrayMesh = part["mesh"]
+				if i < own.get_surface_count():
+					own.surface_set_material(i, bm)
+				return
+	mi.set_surface_override_material(i, bm)
 
 
 var lit := {}                      # slot -> [its node, its meshes, [mesh, surface, world material, its own]..., the rate, the light's key, the palette row]
@@ -4483,7 +4527,7 @@ func _light(k: int, s: int, node: Node3D, eye_cell: Array) -> void:
 				if cur is BaseMaterial3D and (cur as BaseMaterial3D).albedo_texture != null \
 						and scroll != null and scroll.has_method("world_of"):
 					var w: ShaderMaterial = scroll.call("world_of", cur)
-					mi.set_surface_override_material(i, w)
+					_put(k, mi, i, w)
 					base.append([mi, i, w, cur])
 		have = [node, meshes, base, -2, null, 0]
 		lit[k] = have
@@ -4501,7 +4545,7 @@ func _light(k: int, s: int, node: Node3D, eye_cell: Array) -> void:
 				bm = _row_material(scroll, b[3] as BaseMaterial3D, row, bm)
 			if rate >= 0 and scroll != null and scroll.has_method("semi_of"):
 				bm = scroll.call("semi_of", bm, rate)
-			(b[0] as MeshInstance3D).set_surface_override_material(int(b[1]), bm)
+			_put(k, b[0] as MeshInstance3D, int(b[1]), bm)
 	var key := [m[s + 8] & 0xC, u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C), m[s + 0xA], m[s + 0xC],
 		u16(s + 0x12), s32(s + 0x18) >> 11, s32(s + 0x20) >> 11, eye_cell]
 	if str(have[4]) == str(key):
