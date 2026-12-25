@@ -64,7 +64,7 @@ static func is_line(op: int) -> bool:
 
 
 # The start of a call: the speaker, script_prescan and the retry scan.
-# @orig game:0x8005c308 script_interpreter  status:verified -- the entry: 21 of 21 calls bp21 caught start at the game's pc (tools/talk.py); the talking animation (+1, +8 and +0x11, +0xe) is loot.gd's _talk_begin_anim and _talk_end_anim, the voice KFSeq's, the services of +0x12 loot.gd _talk_next's
+# @orig game:0x8005c308 script_interpreter  status:verified -- the entry: whole through begin, advance, closed, first_anims, last_anim and service: 860 of 860 calls of the game's own over every level's 43 conversations, the flags, the pc and the presses strewn (tools/against.py); 21 of 21 calls bp21 caught (tools/talk.py). The frames, the pages and the menus are loot.gd's _talk_next's
 static func begin(level: int, entity: int, sc: Dictionary, model: int) -> Dictionary:
 	var key := "%d/%d" % [level, entity]
 	if not states.has(key):
@@ -95,7 +95,7 @@ static func begin(level: int, entity: int, sc: Dictionary, model: int) -> Dictio
 # line of a talker whose kind (the entity's +0) is not 0x2b is heard, as the
 # line is reached: seq_lookup(kind, line) (KFSeq).
 # @orig game:0x8005c3f8 script_interpreter+0xf0  status:verified -- the ops and the lines: 21 of 21 calls bp21 caught, op for op (tools/talk.py), and the self-test
-# @orig game:0x8005c5c4 script_interpreter+0x2bc  status:transcribed -- seq_lookup(the entity's +0, the line) for a kind other than 0x2b, before render_frame and load_entry
+# @orig game:0x8005c5c4 script_interpreter+0x2bc  status:verified -- seq_lookup(the entity's +0, the line) for a kind other than 0x2b, before render_frame and load_entry: tools/against.py script_interpreter, 860 of 860
 static func advance(c: Dictionary, hook: Callable = Callable()) -> int:
 	if bool(c["done"]):
 		return -1
@@ -189,13 +189,52 @@ static func _step(c: Dictionary) -> bool:
 
 
 # The end of a call: the pc kept, the speaker this actor.
-# @orig game:0x8005c654 script_interpreter+0x34c  status:partial -- the pc and the speaker; +0x12's services and the end animation are loot.gd's (_talk_next, _talk_end_anim)
+# @port helper -- the end of a call: .L25's speaker, the pc where it stands
 static func _end(c: Dictionary, why: String) -> int:
 	c["done"] = true
 	c["why"] = why
 	(c["st"] as Dictionary)["pc"] = int(c["pc"])
 	speaker = int(c["model"])
 	return -1
+
+
+# The actor_set_animation calls before a call's first line, for a talker `a`
+# whose header `h` names an animation (+1 not 0xff): the one it is in played
+# to clock 0 by its own step (+0x66) when its clock is not 0, then the
+# header's from 0 to 0xfff by +8. Each [the animation, from, to, the step].
+# @orig game:0x8005c568 script_interpreter+0x260  status:verified -- tools/against.py script_interpreter, 860 of 860 whole calls of the game's own over every level's conversations
+static func first_anims(h: Dictionary, a: Dictionary) -> Array:
+	if int(h.get("anim", 0xFF)) == 0xFF:
+		return []
+	var out := []
+	if int(a.get("clock", 0)) & 0xFFFF != 0:
+		out.append([int(a.get("anim", 0x80)) & 0xFF, int(a["clock"]), 0, int(a.get("step", 0))])
+	out.append([int(h["anim"]), 0, 0xFFF, int(h.get("anim_arg", 0))])
+	return out
+
+
+# The end's, once a first line started one: the header's +0x11, unless 0xff,
+# from 0 to 0xfff by +0xe, after which the talker's +0xc is what it was.
+# @orig game:0x8005c778 script_interpreter+0x470  status:verified -- the same 860 calls
+static func last_anim(h: Dictionary) -> Array:
+	if int(h.get("end_anim", 0xFF)) == 0xFF:
+		return []
+	return [[int(h["end_anim"]), 0, 0xFFF, int(h.get("end_arg", 0))]]
+
+
+# What the header's +0x12 opens as a call ends (.L19): ["shop", n], ["sage"]
+# -- of the level alone, sub-state 4 of 0x801b2530 -- ["inn", n], or [].
+# 0x10 and 0x20 only draw a frame bare.
+# @orig game:0x8005c654 script_interpreter+0x34c  status:verified -- the same 860 calls
+static func service(svc: int, wis: int) -> Array:
+	match svc & 0xF0:
+		0x00:
+			return ["shop", svc & 0xF]
+		0x30:
+			return ["sage"] if wis == 4 else []
+		0x40:
+			return ["inn", svc & 0xF]
+	return []
 
 
 # The level's own entry 7 (level_hooks + 0x1c), which cutscene_step's phase

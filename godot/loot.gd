@@ -2728,17 +2728,17 @@ func _talk_next() -> void:
 	# .L19, the end of the call: the service of the header's +0x12
 	var svc := int(talking["sc"]["header"]["service"])
 	talking = {}
-	var sage := svc != KFTalk.NO_SERVICE and svc & 0xF0 == 0x30 \
-		and int(player.character.get("wis", 0)) == 4
-	if svc != KFTalk.NO_SERVICE and (svc & 0xF0 == 0x00 or svc & 0xF0 == 0x40 or sage):
+	var opens := KFTalk.service(svc, int(player.character.get("wis", 0)))
+	if not opens.is_empty():
 		var menu = get_node_or_null("../UI/Menu")
 		if menu != null:
-			if svc & 0xF0 == 0x00:
-				menu.open_shop(svc & 0xF)
-			elif sage:
-				menu.open_sage(player.inventory.a)
-			else:
-				menu.open_inn(svc & 0xF)
+			match str(opens[0]):
+				"shop":
+					menu.open_shop(int(opens[1]))
+				"sage":
+					menu.open_sage(player.inventory.a)
+				"inn":
+					menu.open_inn(int(opens[1]))
 			after_service = true
 			return
 	if _talk_end_anim():
@@ -2759,9 +2759,8 @@ func _talk_begin_anim(entry: int) -> bool:
 	var a: Dictionary = talker
 	talk_saved = int(a.get("anim", 0x80)) & 0xFF
 	var frames := []
-	if int(a.get("clock", 0)) & 0xFFFF != 0:
-		frames += _anim_frames(a, talk_saved, int(a["clock"]), 0, int(a.get("step", 0)))
-	frames += _anim_frames(a, int(talk_header["anim"]), 0, 0xFFF, int(talk_header.get("anim_arg", 0)))
+	for f in KFTalk.first_anims(talk_header, a):
+		frames += _anim_frames(a, int(f[0]), int(f[1]), int(f[2]), int(f[3]))
 	if frames.is_empty():
 		return false
 	var an = get_node_or_null("../Actors")
@@ -2780,11 +2779,11 @@ func _talk_end_anim() -> bool:
 	var started := talk_saved >= 0
 	var saved := talk_saved
 	talk_saved = -1
-	if not started or talker == null or int(talk_header.get("end_anim", 0xFF)) == 0xFF:
+	var last := KFTalk.last_anim(talk_header)
+	if not started or talker == null or last.is_empty():
 		return false
 	var a: Dictionary = talker
-	var frames := _anim_frames(a, int(talk_header["end_anim"]), 0, 0xFFF,
-		int(talk_header.get("end_arg", 0)))
+	var frames := _anim_frames(a, int(last[0][0]), int(last[0][1]), int(last[0][2]), int(last[0][3]))
 	var an = get_node_or_null("../Actors")
 	if frames.is_empty() or an == null or not an.has_method("play_talk"):
 		a["anim"] = saved

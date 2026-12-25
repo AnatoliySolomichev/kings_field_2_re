@@ -724,6 +724,90 @@ def make_lid(rng, cpu):
     return [k]
 
 
+SCRIPT_SPEAKER, STORY_FLAGS, SCRIPT_STATE = 0x801BAA2E, 0x801BA988, 0x801B2530
+SCRIPT_KIND = 77                     # an entity's row the cases lay a talker in
+_talks = []
+
+
+def make_script(rng, cpu):
+    """script_interpreter whole over every conversation of the disc, one after
+    another: the block laid in the argument area, an entity's row and an
+    actor of it; the story flags the script tests at the value it asks or
+    not, the pc one a call or some leave (tools/talk.py), the retry flag,
+    the speaker, the actor's clock, step and animation strewn; at each line
+    the buttons with USE or without (extra.uses), the shop, the sage and the
+    inn with an answer (extra.answer), the level's entry 4 logged."""
+    import escript
+    import talk
+    if not _talks:
+        for lv, k, rec, h, code in escript.conversations():
+            _talks.append((lv, k, rec[0], dict(h), bytes(code)))
+    made = getattr(make_script, "made", 0)
+    make_script.made = made + 1
+    lv, k, kind, h, code = _talks[made % len(_talks)]
+    flags = [0] * 256
+    for i in range(len(code) - 3):
+        if code[i] == 0xF9:
+            flags[code[i + 1]] = rng.choice((code[i + 2], code[i + 2], 0, 1, rng.randrange(256)))
+        if code[i] == 0xFE or code[i] == 0xF9:
+            for j in range(i + 1, min(i + 4, len(code))):
+                if rng.random() < 0.3:
+                    flags[code[j]] = rng.randrange(3)
+    state = {"pc": 0, "retry": 0}
+    sc = {"code": list(code) + [0xFF], "header": h}
+    fl, sp = list(flags), -1
+    for _ in range(rng.randrange(5)):
+        try:
+            _s, _h, sp, _w = talk.call(sc, state, fl, sp, 9, lambda i: rng.random() < 0.7)
+        except IndexError:
+            state = {"pc": 0, "retry": 0}
+            break
+    if rng.random() < 0.6:
+        flags = fl
+    if 0xF0 in code[state["pc"]:] and rng.random() < 0.3:      # set by 0xf0 alone, so one lies ahead
+        state["retry"] = 1
+    svc = h["service"]
+    if rng.random() < 0.15:
+        svc = rng.choice((0xFF, 0x03, 0x10, 0x21, 0x30, 0x42, 0x55))
+    block = bytes([0x70, h["anim"]]) + bytes(6) + h["anim_arg"].to_bytes(2, "little") + bytes(2) \
+        + h["talk"].to_bytes(2, "little") + h["end_arg"].to_bytes(2, "little") \
+        + bytes([state["pc"] & 0xFF, h["end_anim"], svc, state["retry"]]) + code + b"\xff"
+    for i, b in enumerate(block):
+        put(cpu, ARGS + i, 1, b)
+    a = ACTOR_TABLE + ACTOR_STRIDE * 5
+    row = ENTITY_TABLE + 120 * SCRIPT_KIND
+    model = rng.choice((9, 9, 0x31))
+    for at, w, v in ((row, 1, kind), (row + 0x38, 4, ARGS), (a + 1, 1, model), (a + 2, 1, SCRIPT_KIND),
+                     (a + 0xC, 1, rng.randrange(256)), (a + 0x18, 2, rng.choice((0, 0, rng.randrange(0x1000)))),
+                     (a + 0x66, 2, rng.randrange(0x200)), (SCRIPT_SPEAKER, 1, rng.choice((9, 0x31, 0xFF))),
+                     (SCRIPT_STATE, 2, rng.choice((4, 4, 0, 3)))):
+        put(cpu, at, w, v)
+    for i in range(128):
+        put(cpu, STORY_FLAGS + i, 1, flags[i])
+    use = cpu.rd(0x80081876, 2)
+    answer = rng.choice((-1, 0, 3))
+    cpu.extra = {"header": dict(h, service=svc), "code": list(code) + [0xFF], "uses": [], "answer": answer,
+                 "flags": flags[:128], "actor": [model, cpu.rd(a + 0xC, 1), cpu.rd(a + 0x18, 2), cpu.rd(a + 0x66, 2)],
+                 "kind": kind, "speaker": cpu.rd(SCRIPT_SPEAKER, 1), "wis": cpu.rd(SCRIPT_STATE, 2),
+                 "pc": state["pc"], "retry": state["retry"]}
+
+    def page(c):
+        c.calls.append(["load_entry", c.r[4], c.r[5]])
+        if c.r[4] == 7:
+            held = rng.random() < 0.7
+            cpu.extra["uses"].append(int(held))
+            mipsrun.CPU.wr(c, 0x801B265C, 2, (use if held else 0) | rng.choice((0, 0x10)))   # the pad, not the routine's
+        return 0
+    cpu.hooks[0x800441D4] = page
+    cpu.hooks[0x8005C0D4] = lambda c: c.calls.append(
+        ["animate", c.r[5], _s16(c.r[6] & 0xFFFF), _s16(c.r[7] & 0xFFFF), c.rd(c.r[29] + 0x10, 4)]) or 0
+    cpu.hooks[cpu.rd(cpu.rd(0x8018FAE0, 4) + 0x10, 4)] = lambda c: c.calls.append(["hook", c.r[5]]) or 0
+    cpu.hooks[0x80021AAC] = lambda c: (c.calls.append(["sage"]), answer & 0xFFFFFFFF)[1]
+    cpu.hooks[0x8002200C] = lambda c: (c.calls.append(["inn", c.r[4]]), answer & 0xFFFFFFFF)[1]
+    cpu.more_context = [(a, ACTOR_STRIDE), (SCRIPT_SPEAKER, 1)]
+    return [a]
+
+
 COLLIDE_QUERY = 0x80033F38
 STAMP_TABLE = 0x800443C8
 
@@ -2441,6 +2525,9 @@ SPECS = {s.name: s for s in (
          make_reset_story, per=1),
     Spec("object_lerp", 0x8005BEE0, "static", "loot.gd object_lerp", make_object_lerp,
          ram=lambda: level_ram(0), per=420),
+    Spec("script_interpreter", 0x8005C308, "static", "talk.gd begin, advance, closed", make_script,
+         {0x800422B8: (None, 0), 0x80030568: (None, 0), 0x800608EC: ("seq_lookup", 2),
+          0x80021114: ("shop", 1), 0x8002B6F0: (None, 0)}, per=860, ram=lambda: level_ram(0)),
     Spec("object_give", 0x8005DB30, "objtable", "loot.gd give_step", make_object_give,
          {0x80041EEC: ("announce", lambda c: [c.r[4], c.r[5]] if c.r[4] == 0x19 else [c.r[4]]), 0x80018CD0: (None, 0), 0x80015A48: (None, 0),
           0x8002B6F0: ("clear", 0)},

@@ -34,9 +34,11 @@ extends Node
 # it: 18000 to 22000 on most of level 0, which is the black beyond ten cells in
 # the game's screenshots and the distance the port used to draw to 400 metres.
 # tools/level3d.py puts each vertex's near and far in UV2 and this shader, now
-# on every material of the world, does the fade. One difference it owns: the
-# game takes one t per face, the mean of its three vertices, and this blends
-# per vertex.
+# on every material of the world, does the fade, a t to a vertex -- as the
+# game's tile_prims (0x80039d50) does for every tile but the nearest, DPCS once
+# a corner. The one difference it owns: the tiles draw_tmd_object draws, those
+# within two cells of the eye, and the models' faces take one t a face, the
+# mean of their three or four corners'.
 #
 # F2 turns the darkening off and on -- the port's own switch, not the game's,
 # for seeing what the black hides.
@@ -195,7 +197,7 @@ func _ready() -> void:
 # The shader it hands each material is the depth cue below and the scroll's
 # sampling; the blend modes are the GPU's semi-transparency rates.
 # @orig game:0x80035358 fog_range_set  status:transcribed -- near and far per class, which tools/level3d.py puts in UV2
-# @orig game:0x8003abfc draw_tmd_object+0xf8  status:transcribed -- t per vertex, capped at 0x1f0f, none from near 0x7d00; the game takes one t per face
+# @orig game:0x8003abfc draw_tmd_object+0xf8  status:transcribed -- t per vertex, capped at 0x1f0f, none from near 0x7d00, as tile_prims (0x80039d50) blends it corner by corner; the nearest tiles and the models take the mean of the face's corners
 func _swap(n: Node, shaders: Dictionary) -> void:
 	_shaders = shaders
 	if n is MeshInstance3D and n.mesh:

@@ -1859,6 +1859,82 @@ func _level_state_of(inp: Dictionary) -> Array:
 	return [pairs, talks, table]
 
 
+# script_interpreter's case: KFTalk's begin, advance and closed over the
+# case's block as loot.gd's _talk_next walks them, the animations and the
+# service's screen by first_anims, last_anim and service; the calls held to
+# the game's in order, the lines heard where the game asks seq_lookup.
+# @port check -- a whole call of script_interpreter through talk.gd
+func _against_script(c: Dictionary, _inp: Dictionary, outmem: Dictionary) -> int:
+	var ex: Dictionary = c["extra"]
+	var keep := [KFTalk.flags.duplicate(), KFTalk.speaker, KFTalk.states.duplicate(true)]
+	var flags := []
+	flags.resize(KFTalk.FLAG_COUNT)
+	flags.fill(0)
+	for i in 128:
+		flags[i] = int(ex["flags"][i])
+	KFTalk.flags = flags.duplicate()
+	KFTalk.speaker = int(ex["speaker"])
+	KFTalk.states = {"99/77": {"pc": int(ex["pc"]), "retry": int(ex["retry"])}}
+	var act: Array = ex["actor"]
+	var model := int(act[0])
+	var a := {"anim": int(act[1]), "clock": int(act[2]), "step": int(act[3])}
+	var h: Dictionary = ex["header"]
+	var kind := int(ex["kind"])
+	var made := []
+	var t := KFTalk.begin(99, 77, {"code": ex["code"], "header": h, "kind": 0x2B}, model)
+	var started := false
+	var i := 0
+	var hook := func(x: int) -> void: made.append(["hook", x])
+	for _n in 2000:
+		var entry := KFTalk.advance(t, hook)
+		if entry < 0:
+			break
+		if not started and int(h["anim"]) != 0xFF:
+			started = true
+			for f in KFTalk.first_anims(h, a):
+				made.append(["animate"] + (f as Array))
+		if kind != 0x2B:
+			made.append(["seq_lookup", kind, entry - int(h["talk"])])
+		made.append(["load_entry", 7, entry & 0xFFFF])
+		KFTalk.closed(t, int(ex["uses"][i]) == 1 if i < (ex["uses"] as Array).size() else false)
+		i += 1
+	var svc: Array = KFTalk.service(int(h["service"]), int(ex["wis"]))
+	if not svc.is_empty():
+		made.append(svc)
+		if str(svc[0]) == "sage" and int(ex["answer"]) != -1:
+			made.append(["load_entry", 6, 0x1E8 + int(ex["answer"])])
+	if started:
+		for f in KFTalk.last_anim(h):
+			made.append(["animate"] + (f as Array))
+	var want := []
+	for e in c["calls"]:
+		want.append((e as Array).map(func(v): return v if v is String else int(v)))
+	made = made.map(func(e): return (e as Array).map(func(v): return v if v is String else int(v)))
+	if str(made) != str(want):
+		static_why = "the calls: the game %s, the port %s" % [str(want), str(made)]
+	var out := _runs(c["out"])
+	var st: Dictionary = KFTalk.states["99/77"]
+	var after := [[0x801FF010, int(st["pc"]) & 0xFF, int(ex["pc"]) & 0xFF],
+		[0x801FF013, int(st["retry"]), int(ex["retry"])],
+		[0x801BAA2E, KFTalk.speaker & 0xFF, int(ex["speaker"])], [0x801BA984, 1, 1], [0x801BA985, 0, 0],
+		[0x801BA986, 0, 0], [0x801BA987, 0, 0]]
+	for k in 128:
+		after.append([0x801BA988 + k, int(KFTalk.flags[k]), int(flags[k])])
+	if started and int(h["end_anim"]) != 0xFF:
+		after.append([0x80185DA8 + 0x88 * 5 + 0xC, int(act[1]), int(act[1])])
+	if not svc.is_empty() and str(svc[0]) == "inn" and int(ex["answer"]) != -1:
+		after.append([0x801E824C, 1, 1])
+		after.append([0x801E824D, 0, 0])
+		after.append([0x801E8260, int(svc[1]) & 3, -1])
+	for w in after:
+		if int(w[1]) != int(w[2]) or out.has(int(w[0])):
+			outmem[int(w[0])] = int(w[1])
+	KFTalk.flags = keep[0]
+	KFTalk.speaker = keep[1]
+	KFTalk.states = keep[2]
+	return 0
+
+
 # The card's boxes' builders, each the box of KFMenu.card_box it answers for.
 const CARD_BUILDERS := {"sub_8001fe9c": "required", "sub_8001ff94": "vacant",
 	"sub_8002090c": "probe", "sub_8002098c": "no_card", "sub_80020a84": "failed",
@@ -1954,6 +2030,8 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				outmem[int(a[2]) + i] = int(got[1][i]) & 0xFF
 		return got[0]
 	match name:
+		"script_interpreter":
+			return _against_script(c, inp, outmem)
 		"object_lerp":
 			# the six arguments: the record, from, to, the angles from and to, t
 			var vec := func(p: int):
