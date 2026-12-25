@@ -441,6 +441,7 @@ def cases(n=300, snap=SNAP):
     out["creature_query"] = creature_query_cases(rg)
     out["scene_state"] = scene_state_cases(cpu, rg)
     out["map_tables"] = map_tables_cases(rg)
+    out["object_trigger"], out["level_load"] = level_change_cases(rg)
     return out
 
 
@@ -2314,6 +2315,177 @@ def map_tables_cases(rg, n=8):
             rows.append([which, lv] + seen + walked + rects + [cpu.rd(MAP_SEEN + i, 1) for i in range(640)]
                         + [cpu.rd(MAP_WALKED + i, 1) for i in range(800)] + [1])
     return rows
+
+
+OBJECT_TRIGGER, LEVEL_LOAD = 0x80017C78, 0x80018358
+MUSIC_BYTE, SEQ_HANDLE, STORY_FLAGS = 0x801B25DC, 0x801B0A08, 0x801BA988
+# godot/levelload.gd FIELDS: where the game keeps each and its width
+LEVEL_FIELDS = ((0x8018FAD4, 2), (0x8018FAD6, 2), (0x8018FADD, 1), (0x8018FAE9, 1), (0x8018FAEA, 1),
+                (0x8018FAEB, 1), (0x8018FAF0, 2), (0x801B0A04, 4), (0x801B0A0C, 4), (MUSIC_BYTE, 1),
+                (STORY_FLAGS, 1))
+LEVEL_BLOCKS = tuple(0x8018FAD8 + i for i in range(5)) + tuple(0x8018FAE4 + i for i in range(5)) \
+    + tuple(0x8018FAED + i for i in range(3))
+# the calls the two make, by the names levelload.gd logs them under
+LEVEL_CALLS = ("music_start", "res_upload_wait", "map_mark_seen", "walked_zero", "level_state_write",
+               "visited", "read", "grid", "shapes", "world_shift", "kinds", "entity_table_init",
+               "actor_table_build", "type_rows", "load_object_placement", "level_props_init",
+               "map_rects", "apply_level_state", "cutscene_reset", "entry5", "vram_stream", "seq_vol",
+               "seq_stop", "seq_close", "vab_load")
+LEVEL_COPIES = {0x801D4464: "grid", 0x801E4464: "shapes", 0x8018C7E8: "kinds", 0x8019175C: "type_rows",
+                0x801BA6FC: "map_rects"}
+READ_LEADS = {0x800182E0: 1, 0x800182F8: 2, 0x80018310: 3, 0x80018328: 4, 0x80018340: 6}
+
+
+def level_change_cases(rg, n=420):
+    """A change of level, the game's own: object_trigger (0x80017c78) and
+    level_load (0x80018358) on a machine of their own, what they call stood
+    in for and logged in order -- the reads, the copies out of them by where
+    they go, the loader's routines, the music's -- and a read's callback run
+    when the machine next waits for it (res_upload_wait) or, between two
+    calls of level_load, as a coin falls. A copy of the entry 3n + 1's
+    chain of lengths is laid in the read's buffer. The other things freed
+    (free_object_resource, free_resource, the models') are stood in for and
+    not logged, being Godot's in the port, and so is grid_mark.
+
+    A row of object_trigger's: the five bytes and the shift's three, the
+    machine's row before (LEVEL_FIELDS, the read under way's phase, the
+    blocks), then after, the calls' count and each as [name, how many
+    arguments, them], and 1: at rest and at every phase of a change under
+    way, the bytes asked drawn from those in hand, those pending, 0xff and
+    others. A row of level_load's: the row before, the number of calls of
+    it, for each whether the read came in first and the row after; then the
+    calls and 1: whole changes from phase 0."""
+    import mipsrun
+    ram = open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read()
+    cpu = mipsrun.CPU(ram)
+    calls, due = [], [-1]
+
+    def log(name, *args):
+        calls.append([LEVEL_CALLS.index(name), len(args)] + [s32(a) for a in args])
+
+    def arrive():
+        if due[0] >= 0:
+            cpu.wr(0x8018FAD6, 2, due[0])
+            due[0] = -1
+
+    def on(addr, fn):
+        cpu.hooks[addr] = lambda c: (fn(c.r), 0)[1]
+
+    def read(r):
+        log("read", r[4], r[5])
+        due[0] = READ_LEADS[r[7]]
+    on(0x80019D48, read)
+    on(0x80018F5C, lambda r: log(LEVEL_COPIES[r[4]]))
+    on(0x80018FBC, lambda r: log("walked_zero") if (r[4], r[5], r[6]) == (MAP_WALKED, 0, 0xC8)
+       else (_ for _ in ()).throw(RuntimeError("block_zero 0x%x" % r[4])))
+    on(0x80019538, lambda r: (log("res_upload_wait"), arrive()))
+    on(0x80017AA4, lambda r: log("world_shift", r[4], r[5], r[6]))
+    on(0x8001BEA8, lambda r: log("map_mark_seen"))
+    on(0x8005EFD4, lambda r: log("level_state_write", r[4]))
+    on(0x8005F444, lambda r: log("apply_level_state", r[4]))
+    on(0x80018C60, lambda r: log("vram_stream", r[4], r[5]))
+    on(0x80015CE0, lambda r: log("vab_load", r[4], r[5], r[6]))
+    on(0x80015240, lambda r: log("music_start"))
+    on(0x800677E8, lambda r: log("seq_vol", r[5], r[6]))
+    on(0x80071F9C, lambda r: log("seq_stop"))
+    on(0x80072CE8, lambda r: log("seq_close"))
+    for addr, name in ((0x80053084, "entity_table_init"), (0x800530F8, "actor_table_build"),
+                       (0x80044D9C, "load_object_placement"), (0x80043A08, "level_props_init"),
+                       (0x80061918, "cutscene_reset")):
+        on(addr, lambda r, name=name: log(name))
+    for addr in (0x80043894, 0x80019518, 0x80033C4C, 0x800795C0, 0x8001947C, 0x80019474):
+        on(addr, lambda r: None)
+    entry5 = SCRATCH + 0xF00                    # the level's hooks, their +0x14 this
+    on(entry5, lambda r: log("entry5"))
+    hooks = SCRATCH + 0xE00
+    cpu.wr(hooks + 0x14, 4, entry5)
+    for i in range(6):                          # the chain in the read's buffer: each link 4 bytes long
+        cpu.wr(0x801C17A4 + 8 * i, 4, 4)
+
+    def put(row):
+        for (a, w), v in zip(LEVEL_FIELDS, row):
+            cpu.wr(a, w, v)
+        due[0] = row[len(LEVEL_FIELDS)]
+        for a, v in zip(LEVEL_BLOCKS, row[len(LEVEL_FIELDS) + 1:]):
+            cpu.wr(a, 1, v)
+        cpu.wr(0x8018FAE0, 4, hooks)
+        cpu.wr(0x8009C214 + 0x1E8, 4, hooks)
+        for k in range(0x100):
+            cpu.wr(STORY_FLAGS + 0x86 + k, 1, 0)
+
+    def got():
+        return [cpu.rd(a, w) for a, w in LEVEL_FIELDS] + due + [cpu.rd(a, 1) for a in LEVEL_BLOCKS]
+
+    def fresh(phase, reading):
+        pool = [0, 1, 4, 5, 12, 0x63]
+        hand = [rg.choice(pool) for _ in range(5)]
+        pend = [rg.choice(pool + [0xFF] * 4) for _ in range(5)]
+        if rg.random() < 0.3:
+            pend[4] = rg.choice((99, 100, 120, 200, 0xFE))
+        sh = [0x7F, 0x7F, 0x7F] if rg.random() < 0.4 else [rg.randrange(0x100) for _ in range(3)]
+        vol = rg.choice((0, 1, 2, 5, 9, rg.randrange(0x18)))
+        return [1, 0xF0 if reading else phase, rg.choice(pool), rg.randrange(2), rg.randrange(2), rg.randrange(2),
+                rg.choice((0, 3, 8, vol)), rg.randrange(2), rg.randrange(2), vol, rg.randrange(0x20),
+                rg.choice((1, 2, 3, 4, 6)) if reading else -1] + hand + pend + sh
+
+    trig, load = [], []
+    for _ in range(n):
+        reading = rg.random() < 0.4
+        row = fresh(rg.randrange(6), reading)
+        at = len(LEVEL_FIELDS) + 1
+        hand, pend = row[at:at + 5], row[at + 5:at + 10]
+        if rg.random() < 0.4:
+            row[0], row[1], row[at - 1] = 0, rg.randrange(8), -1
+        how = rg.randrange(5)
+        if how == 0:
+            ask = list(hand)
+        elif how == 1:
+            ask = list(pend)
+        else:
+            ask = [rg.choice((h, p, 0xFF, 0xFF, rg.choice((0, 1, 4, 13)))) for h, p in zip(hand, pend)]
+        for i in range(5):
+            if how < 2 and rg.random() < 0.25:
+                ask[i] = rg.choice((0xFF, 0xFF, 2))
+        if rg.random() < 0.05:
+            ask[4] = 0xC8
+        sh = [0x7F, 0x7F, 0x7F] if rg.random() < 0.6 else [rg.randrange(0x100) for _ in range(3)]
+        del calls[:]
+        put(row)
+        # the eight arguments, four of them on the stack
+        sp = mipsrun.STACK - 0x100
+        for i, v in enumerate([ask[4]] + sh):
+            cpu.wr(sp + 0x10 + 4 * i, 4, v)
+        cpu.r[4:8] = ask[:4]
+        cpu.r[29], cpu.r[31] = sp, 0x80000000
+        cpu.pc = OBJECT_TRIGGER
+        steps = 0
+        while cpu.pc != 0x80000000:
+            if cpu.pc in cpu.hooks:
+                cpu.r[2] = cpu.hooks[cpu.pc](cpu)
+                cpu.pc = cpu.r[31]
+                continue
+            cpu.step()
+            steps += 1
+            if steps > 3000000:
+                raise RuntimeError("object_trigger ran away")
+        seen = [k for k in range(0x100) if cpu.rd(STORY_FLAGS + 0x86 + k, 1)]
+        if seen:                                # the one flag it sets, after the level left's calls
+            calls.append([LEVEL_CALLS.index("visited"), 1, seen[0]])
+        trig.append(ask + sh + row + got() + [len(calls)] + [v for c in calls for v in c] + [1])
+    for _ in range(n // 3):
+        row = fresh(0, False)
+        del calls[:]
+        put(row)
+        frames = []
+        while cpu.rd(0x8018FAD4, 2) and len(frames) < 200:
+            came = 1 if rg.random() < 0.7 else 0
+            if came:
+                arrive()
+            cpu.call(LEVEL_LOAD)
+            frames.append([came] + got())
+        load.append(row + [len(frames)] + [v for f in frames for v in f] + [len(calls)]
+                    + [v for c in calls for v in c] + [1])
+    return trig, load
 
 
 ROT_MATRIX_Z = 0x80016680

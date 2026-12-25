@@ -116,8 +116,12 @@ def player_in_rect(p, cx, cz, w, h, y):
 
 def target(block, current):
     """The block a trigger asks for, its 0xff bytes taken from the one in
-    hand -- and whether that is a change at all."""
+    hand -- and whether that is a change at all: of a block that names its
+    first byte object_trigger compares that byte alone, its other four taken
+    for the ones in hand (tools/routines.py level_change_cases runs it)."""
     want = [c if b == 0xFF else b for b, c in zip(block, current)]
+    if block[0] != 0xFF:
+        return want, block[0] != current[0]
     return want, want != list(current)
 
 

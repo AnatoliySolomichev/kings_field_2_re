@@ -56,11 +56,10 @@ var listener_extra := 0               # 0x801b0a1c, camera_pose's unwritten four
 var listener_layer := 0               # 0x801b0a20, select_cell_layer's offset (0 or 5)
 var listener_angles := [0, 0, 0, 0]   # 0x801b0a22..29: pitch, yaw, roll, and the byte pair after
 var music_playing := 0                # 0x801b0a04: sub_80015240 makes it 1, the stops 0
-var music_cue := 0xFF                 # the level block's byte 4 the music was asked as (0xff none)
 var music_seq := -1                   # 0x801b0a08: the number SsSeqOpen gave the music
 var music_loaded := false             # 0x801b0a0c: a sequence read into the music's buffer
 var fade_vol := 0                     # 0x8018faf0: the music's volume as level_load fades it
-var fade_next := []                   # bytes 3 and 4 waiting for the fade; [] none
+var changing: KFLevelLoad = null      # level_load's phases 4 to 6 under way: the bank and the music
 var fade_blanks := 0                  # vertical blanks into the game's frame (four a frame)
 var yaw := 0                          # 0x801b0a24, the yaw sound_play_3d reads
 var chunk_of := {}                    # slot -> the chunk its bank is in (sound_banks +0)
@@ -151,8 +150,7 @@ func sound_init() -> void:
 	music_playing = 0
 	music_seq = 0                     # 0x801b0a08, zeroed with the block
 	music_loaded = false
-	music_cue = 0xFF
-	fade_next = []
+	changing = null
 	listener = [0, 0, 0]
 	listener_extra = 0
 	listener_layer = 0
@@ -200,82 +198,75 @@ static func chip_reset() -> void:
 
 # The level's bank and music, as level_load takes the block's bytes 3 and 4
 # -- `asked`, the block as the crossing asked it with its 0xff, or the
-# block's own: both 0xff, nothing; else state 5 (0x80018a70): the music's
-# buffer no longer good (0x801b0a0c 0), and the music playing faded out a
-# frame of the game's at a time (_fade_step), and only then the bank, byte 3
-# + 1 into slot 1 (vab_load(2, n + 1, 1)), and the music, byte 4
-# (_music_read). So a new bank with byte 4 0xff leaves the music stopped,
-# as in the game. The port keeps a bank already in the slot where the game
-# reads it again, which comes to the same bank under the same vab id.
-# @orig game:0x80018954 level_load+0x5fc  status:transcribed -- the test of bytes 3 and 4, state 5's start (0x801b0a0c 0, the fade's volume the music byte), the bank after the fade (0x80018b54..0x80018b7c)
+# block's own: both 0xff, nothing; else level_load's machine from phase 4 on
+# (KFLevelLoad.sound_change), a step a frame of the game's: the music playing
+# faded out, and only then the bank, byte 3 + 1 into slot 1, and the music,
+# byte 4. So a new bank with byte 4 0xff leaves the music stopped, as in the
+# game. The game's world is the old level's while it runs; the port's is the
+# new one's already.
+# @port engine -- level_load's phases 4 to 6 begun over the port's sound
 func level_bank(block: Array, asked := []) -> void:
 	var b: Array = asked if asked.size() >= 5 else block
 	if b.size() < 5:
 		return
-	var b3 := int(b[3]) & 0xFF
-	var b4 := int(b[4]) & 0xFF
-	if b3 == 0xFF and b4 == 0xFF:
+	if int(b[3]) & 0xFF == KFLevelLoad.KEEP and int(b[4]) & 0xFF == KFLevelLoad.KEEP:
 		return
-	music_loaded = false                       # 0x80018a8c
-	fade_vol = int(KFGame.sound[1]) & 0xFFFF   # 0x80018a94: from the music byte
-	fade_next = [b3, b4]
-	if music_playing != 1:
-		_after_fade()
+	# one under way that moves a byte this one leaves alone is run to its end
+	# first, as object_trigger waits for it
+	while changing != null and ((int(b[3]) & 0xFF == KFLevelLoad.KEEP and int(changing.pending[3]) != KFLevelLoad.KEEP)
+			or (int(b[4]) & 0xFF == KFLevelLoad.KEEP and int(changing.pending[4]) != KFLevelLoad.KEEP)):
+		_change_step()
+	changing = KFLevelLoad.sound_change(int(b[3]), int(b[4]))
+	music_loaded = false                       # 0x80018a8c, as the phase turns 5
+	if music_playing == 0:
+		_change_step()
 
 
-# The fade out level_load runs a step a frame of the game's (state 5's
-# 0x80018a98..0x80018b34): the volume 2 lower, held to 0, SsSeqSetVol at it
-# both sides; at 0 the music stopped and closed (SsSeqStop, SsSeqClose,
-# 0x801b0a04 0), then the bank and the music (_after_fade). The game's world
-# is the old level's while it reads; the port's is the new one's already.
-# @orig game:0x80018a98 level_load+0x740  status:transcribed -- the fade: down by 2 a frame (four vertical blanks), SsSeqSetVol, at 0 stopped and closed; the world the new level's in the port while it runs
-func _fade_step() -> void:
-	if fade_next.is_empty():
+# A step of the change under way, a frame of the game's; a read is in at once.
+# @port engine -- KFLevelLoad.step over the port's sound, its calls acted
+func _change_step() -> void:
+	while changing != null:
+		changing.volume = int(KFGame.sound[1])
+		changing.playing = music_playing
+		changing.calls = []
+		changing.step()
+		fade_vol = changing.fade
+		for call in changing.calls:
+			_change_call(call)
+		music_loaded = changing.music_in != 0 and changing.phase == 6
+		if changing.busy == 0:
+			changing = null
+		elif changing.due >= 0:
+			changing.arrive()
+			continue
 		return
-	if music_playing == 1:
-		fade_vol -= 2
-		if KFLibSnd.s16(fade_vol) <= 0:
-			fade_vol = 0
-		lib.seq_set_vol(music_seq, fade_vol, fade_vol)
-		if fade_vol != 0:
-			return
-		lib.seq_stop(music_seq)
-		lib.seq_close(music_seq)
-		music_playing = 0
-	_after_fade()
 
 
-# After the fade: byte 3, the bank, into slot 1 unless 0xff; byte 4, the
-# music, read and started unless 0xff (level_load's 0x80018b54..0x80018c20).
-# @port helper -- state 5's end, the bank then the music
-func _after_fade() -> void:
-	if fade_next.is_empty():
-		return
-	var b3 := int(fade_next[0])
-	var b4 := int(fade_next[1])
-	fade_next = []
-	if b3 != 0xFF:
-		var pair := b3 + 1
-		if int(loaded.get(1, -1)) != pair:
-			load_pair(1, pair)
-	if b4 != 0xFF:
-		music_cue = b4
-		_music_read(b4)
-
-
-# Byte 4 = n's sequence: VAB.T entry 0x222 + n % 100 read into the music's
-# buffer (0x80018be0; the port's sound/seqNN.seq) and for n under 100 started
-# (0x80018c0c: 0x801b0a0c 1, sub_80015240).
-# @orig game:0x80018b80 level_load+0x828  status:transcribed -- byte 4: the sequence read and, under 100, started
-func _music_read(n: int) -> void:
-	music_loaded = false
-	var path := "res://sound/seq%02d.seq" % (n % 100)
-	if not FileAccess.file_exists(path):
-		return
-	lib.seq_data = FileAccess.get_file_as_bytes(path)
-	if n < 100:
-		music_loaded = true
-		music_start()
+# One call of phases 5 and 6 (KFLevelLoad): the sequence's volume, its stop
+# and close, the bank into the level's slot -- one already there is kept,
+# where the game reads it again, which comes to the same bank under the same
+# vab id -- and VAB.T's sequence read into the music's buffer
+# (sound/seqNN.seq).
+# @port engine -- the calls level_load makes of the sound, acted
+func _change_call(call: Array) -> void:
+	match str(call[0]):
+		"seq_vol":
+			lib.seq_set_vol(music_seq, int(call[1]), int(call[2]))
+		"seq_stop":
+			lib.seq_stop(music_seq)
+		"seq_close":
+			lib.seq_close(music_seq)
+			music_playing = 0
+		"vab_load":
+			if int(loaded.get(int(call[3]), -1)) != int(call[2]):
+				load_pair(int(call[3]), int(call[2]))
+		"read":
+			var path := "res://sound/seq%02d.seq" % (int(call[2]) - KFLevelLoad.SEQUENCES)
+			lib.seq_data = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) \
+				else PackedByteArray()
+		"music_start":
+			music_loaded = not lib.seq_data.is_empty()
+			music_start()
 
 
 # sub_80015240: with the music on (OPTION's music byte, 0x801b25dc --
@@ -615,7 +606,7 @@ func _blank() -> void:
 	blanks = (blanks + 1) & 0xFFFFFFFF
 	fade_blanks = (fade_blanks + 1) & 3
 	if fade_blanks == 0:
-		_fade_step()
+		_change_step()
 	KFGame.vblank_tick(blanks)
 	spu.vblank()
 	lib.spu.clear()

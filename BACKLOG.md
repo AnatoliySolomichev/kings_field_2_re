@@ -1505,7 +1505,18 @@ each one is also in its function's marker, as `partial` and what differs:
   are the ones in hand, and RTIM.T 40 or 41 goes into VRAM over what the
   level the player came from left (`retextures`, FORMATS.md). Checked
   headless: from 4 the bricks, slot 144 the moss, 143 the bricks again,
-  slot 0 nothing; from 5 the other way.
+  slot 0 nothing; from 5 the other way. (Slot 0 asks for nothing there at
+  all: the next item.)
+* **A change of level is the game's machine -- 2026-12-25.** `object_trigger`
+  and `level_load` whole (`godot/levelload.gd`; `level_change_cases`, 420 of
+  420 and 140 of 140), `crossing.gd` acting its levels and textures and
+  `audio.gd` its bank and music. It found that a block naming its first byte
+  is compared by that byte alone, so level 12's slots 0 and 3 and level 13's
+  slot 0 do nothing where the port brought the level's own textures and
+  music back (`tools/crossing.py target` had it so too); that a warp asks
+  for its bank and music apart, and nothing when they are in hand, where the
+  port began the music again; and that a warp inside a level can change
+  both, where the port changed neither. Checked headless on levels 13 and 12.
 * **The music -- begun, 2026-12-24.** The 23 sequences (`VAB.T` 546..568,
   level block byte 4) are in the project and read (`godot/music.gd`, 23 of
   23 alike with `tools/vab.py`), and the voices they would key are in

@@ -36,6 +36,7 @@ static func plan(d: Dictionary, block: Array, pitch: int) -> Dictionary:
 		"pos": [(int(d["b3b"]) << 11) + 0x400, -(int(d["b3d"]) << 7),
 			(int(d["b3c"]) << 11) + 0x400],
 		"facing": (-(int(d["b3e"]) << 4)) & 0xFFF, "pitch": pitch, "answer": 0,
+		"sound": [int(d["b39"]), int(d["b3a"])],
 		"out": [1, 0, 0x1000, 0x100], "back": [[1, 0x1000, 0x1000, 0], [1, 0x1000, 0, -0x100]],
 		"clear": false, "tilt": false}
 

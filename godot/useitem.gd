@@ -523,6 +523,7 @@ static func warp_plan(i: int, block: Array, pitch: int) -> Dictionary:
 		"pos": [(int(rec[3]) << 11) + 0x400, -(int(rec[5]) << 7), z],
 		"facing": (-(int(rec[6]) | (int(rec[7]) << 8))) & 0xFFF, "pitch": pitch,
 		"answer": 1 if i < 0xC else 0,
+		"sound": [0xFF, 0xFF] if i == 0xD else [int(rec[1]), int(rec[2])],
 		"out": [1, 0, 0x1000, 0x100] if i < 0xC or i == 0xD else [],
 		"back": [] if i == 0xD else [[1, 0x1000, 0x1000, 0], [1, 0x1000, 0, -0x100]],
 		"clear": i != 0xD}

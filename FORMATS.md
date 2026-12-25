@@ -8279,12 +8279,24 @@ y - 0xc80, not below y + 0x800). If so, `object_trigger_args` calls
 bytes -- the five at `0x8018fad8`, 0xff "as it is", each a thing to load
 ("What the level block's five bytes load", below) -- and a
 **shift in cells**. `object_trigger` starts a change only when none is under
-way (`0x8018fad4`) and the block is not the one in hand: the pending block at
-`0x8018fae4`, the shift at `0x8018faed`, `level_load`'s state machine at 0.
+way (`0x8018fad4`) -- or once the one under way is out of its road -- and the
+block is not the one in hand: the pending block at `0x8018fae4`, the shift at `0x8018faed`, `level_load`'s state machine at 0.
 When `level_load` has the new grid it calls `world_shift(+0x40 * 2048,
 -(+0x42 * 128), +0x41 * 2048)` -- unless the first is 0x7f -- over the player,
 the effects, the objects and the creatures, so the player walks on where the
 new level has the same ground; the level is current a hundred frames later.
+
+**"Not the one in hand" is the first byte alone, when the block names it.**
+`object_trigger` lays the five asked over the five in hand only for a block
+whose first byte is 0xff; for one that names it, it compares that byte and
+takes the other four for the ones in hand (`tools/routines.py
+level_change_cases`, 420 of 420 runs of the game's own). So a crossing that
+"keeps the level" with all five bytes does nothing at all on its level,
+whatever its bank, music and textures say. Two more rules of the same
+routine: a fifth byte of 0xc8 is no change, the music started if it is not
+playing; and a change asked for while another is under way waits for it --
+to its end when that one moves a byte this one leaves alone, else until the
+read on its way is in -- unless it would put back a byte that one leaves.
 
 **The shift is in the placement record.** `load_object_placement`'s arm for
 class 0xe0 (`0x80045668`) reads p[+0xa], p[+8] and p[+0xc] -- which put any
@@ -8341,12 +8353,13 @@ each that is not `0xff` and then commits each into the current block
 | 3 | `0x8018fae7` | the sound bank, `VAB.T` pair n + 1 -- entries 2n + 2 and 2n + 3, the header and its samples -- into slot 1 (`vab_load(2, n + 1, 1)`) | `0x80018b78` |
 | 4 | `0x8018fae8` | the music, `VAB.T` entry `0x222` + n % 100 (`read_archive_entry(2, ..)`), started (`sub_80015240`) when n is under 100 | `0x80018be0`, `0x80018c20` |
 
-The game's crossings carry 33 distinct blocks (`tools/crossing.py`), and all
-but two give the first three bytes one n -- level 4's `[4, 4, 4, 13, 15]`. The
-two are level 12's slots 143 and 144, at cells (47, 30..32) and (53,
+The game's crossings carry 33 distinct blocks (`tools/crossing.py`), and those
+that name a level give the first three bytes one n -- level 4's `[4, 4, 4,
+13, 15]`. Two change the textures alone: level 12's slots 143 and 144, at cells (47, 30..32) and (53,
 30..32): `(ff, ff, 40, ff, ff)` and `(ff, ff, 41, ff, ff)`, the textures
 alone changed, to `RTIM.T` 40 or 41, and the level, its objects and its
-creatures left as they are. Each of the two loads one CLUT (row 486, 0x7980)
+creatures left as they are. (Level 13's slots 103 and 104 and level 17's 6 and 7
+name the bank and the music alone.) Each of the two loads one CLUT (row 486, 0x7980)
 and one 128 by 128 block of page 6 (VRAM (384, 128)) -- 40 a wall of stone
 blocks, 41 a mossy rock -- and `RTIM.T` 12 loads neither, though level 12's
 terrain draws much of itself from them (two materials, 63 000 vertices, and
@@ -8379,10 +8392,22 @@ byte 0 or 1 loads that level's world; on levels 4, 11, 12 and 26 the
 materials draw with the set the pair names (`crossing.gd came_from`,
 `vram_set`, `scroll.gd retexture`), held headless entering each from each
 neighbour and from none known, and on 12 over slots 144, 143 and 0 in turn. The other 31 blocks come out the
-same. Level 12's two keep the world as it stands, as the game does, and
-record the block; the textures are not swapped (the port builds a level with
-one set), and of bytes 3 and 4 only what `audio.gd level_bank` takes is
-loaded (BACKLOG.md §1). Until 2026-12-24 they loaded level 12 again.
+same (`object_trigger` never asks for slot 0's block on level 12: withdrawn
+below). Level 12's two keep the world as it stands, as the game does, and
+record the block; the textures are swapped (`scroll.gd retexture`), and
+bytes 3 and 4 are `audio.gd level_bank`'s. Until 2026-12-24 they loaded
+level 12 again. Since 2026-12-25 the two routines are the port's whole
+(`godot/levelload.gd`, `object_trigger` 420 of 420 calls, `level_load` 140
+of 140 whole changes): the machine says what to load, in order, and
+`crossing.gd` and `audio.gd` do it.
+
+**Withdrawn, 2026-12-25:** that level 12's slots 0 and 3, `(12, 12, 12, 4,
+6)`, bring its own textures back after 143 or 144, and level 13's slot 0,
+`(13, 13, 13, 1, 1)`, its music after slot 103's `(ff, ff, ff, 1, 20)`. Their
+first byte is the level in hand, so `object_trigger` returns: the textures
+stay until the other column is crossed or the level is left, and the music
+20 until slot 104 asks for 1. The port and `tools/crossing.py target` had
+compared all five.
 
 ### The sounds: `VAB.T`'s banks and sequences
 

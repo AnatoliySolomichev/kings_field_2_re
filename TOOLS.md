@@ -2265,7 +2265,13 @@ scenes' small routines (`scene_state_cases`): `cutscene_reset` and
 and `player_state`'s state 8. And the map's tables where the game
 zeroes them (`map_tables_cases`): as a level is left, as a game starts and
 as a level comes in, the game's own stretches over strewn tables, 24 of 24
-against `map.gd leave`, `clear` and `level_in`, every byte.
+against `map.gd leave`, `clear` and `level_in`, every byte. And a change of
+level whole (`level_change_cases`): `object_trigger` over strewn blocks in
+hand, asked and pending, at rest and at every phase, 420 of 420, and
+`level_load` a call at a time from the change begun to its end, with reads
+in and still on their way, 140 of 140, against `levelload.gd trigger` and
+`step` -- every call in order with its arguments, the level block and the
+music's words.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

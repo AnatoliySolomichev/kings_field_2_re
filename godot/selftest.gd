@@ -17,6 +17,12 @@ extends SceneTree
 # @port-file check -- the self-test; it runs the port's copies, it is not one
 # @exe game
 
+# the calls of a change of level, in tools/routines.py LEVEL_CALLS' order
+const LEVEL_CALLS := ["music_start", "res_upload_wait", "map_mark_seen", "walked_zero", "level_state_write",
+	"visited", "read", "grid", "shapes", "world_shift", "kinds", "entity_table_init",
+	"actor_table_build", "type_rows", "load_object_placement", "level_props_init",
+	"map_rects", "apply_level_state", "cutscene_reset", "entry5", "vram_stream", "seq_vol",
+	"seq_stop", "seq_close", "vab_load"]
 const LOOT_GD := preload("res://loot.gd")   # game_basis, against the game's matrix_from_angles
 const EFFECTS_GD := preload("res://effects.gd")   # player_near (sub_8002b80c), static
 
@@ -3953,6 +3959,37 @@ func _routines() -> bool:
 							mt_at += 1
 						first = "map_tables %d, level %d: first byte apart %d, godot %d, the game %d" % [c[0], c[1], mt_at,
 							int(mt_got[mt_at]), int(mt_want[mt_at])]
+				"object_trigger", "level_load":
+					# levelload.gd over the case's machine: the row after, and
+					# every call in order by the name the case has it under
+					var ll := KFLevelLoad.new()
+					var ll_n: int = ll.row().size()
+					var ll_at := ll_n
+					var ll_ok := true
+					if name == "object_trigger":
+						ll.set_row(c.slice(8, 8 + ll_n))
+						ll.trigger(c.slice(0, 5), c.slice(5, 8))
+						ll_at = 8 + 2 * ll_n
+						ll_ok = ll.row() == c.slice(8 + ll_n, ll_at)
+					else:
+						ll.set_row(c.slice(0, ll_n))
+						ll_at += 1
+						for i in int(c[ll_n]):
+							if int(c[ll_at]):
+								ll.arrive()
+							ll.step()
+							ll_ok = ll_ok and ll.row() == c.slice(ll_at + 1, ll_at + 1 + ll_n)
+							ll_at += 1 + ll_n
+					var ll_want := []
+					var ll_p := ll_at + 1
+					for i in int(c[ll_at]):
+						ll_want.append([LEVEL_CALLS[int(c[ll_p])]] + c.slice(ll_p + 2, ll_p + 2 + int(c[ll_p + 1])))
+						ll_p += 2 + int(c[ll_p + 1])
+					# object_trigger's flag is noted last: the case's machine finds it after
+					var ll_got: Array = ll.calls
+					got = 1 if ll_ok and str(ll_got) == str(ll_want) else 0
+					if got == 0 and first == "":
+						first = "%s %s: godot %s %s, the game %s" % [name, str(c.slice(0, 8 + ll_n)), str(ll.row()), str(ll_got), str(c.slice(8 + ll_n)) if name == "object_trigger" else str(ll_want)]
 				"scene_state":
 					# scenes.gd reset over the three it sets, put back after; and
 					# player_state's state 8 over the bytes it might touch

@@ -26,7 +26,7 @@ const TICK_HZ := 15.0
 
 var player: Node
 var trig: Array = []
-var asked := {}                     # the change object_trigger was asked for this frame, {trigger, block}
+var asked := {}                     # the change object_trigger began this frame, {trigger, change}
 var acc := 0.0
 var refused := {}                   # level -> true: not built, said once
 # warp_to's fades while they run (fade_frames): the screen's bytes still to
@@ -171,34 +171,55 @@ func _process(dt: float) -> void:
 
 
 # Opcode 0xe0's arm for the crossing in slot k (interpret.gd calls it as the
-# walk comes to it): object_trigger, which does nothing while a change is
-# under way.
-# @port engine -- one slot of fire, the change it asks for kept for _process
+# walk comes to it): the player in its cells and within its height,
+# object_trigger (KFLevelLoad.trigger) with the record's block and shift; a
+# change it begins is kept for _process.
+# @orig game:0x8004a7f8 object_interpreter+0x37e8  status:verified -- opcode 0xe0's arm, through object_trigger_args; tools/crossing.py fires on the two frames bp16 crossed on and nowhere else; the block's test is KFLevelLoad.trigger's, held to the game's own
 func arm(k: int) -> void:
 	if not asked.is_empty() or player == null:
 		return
 	for t in trig:
-		if int(t["slot"]) == k:
-			asked = fire([t], Vector3i(player.gx, player.gy, player.gz), KFGame.block)
-			return
-
-
-# The arm over the level's crossings, in slot order: the first the player
-# stands in whose block is not the one in hand -- {trigger, block} -- or {}.
-# @orig game:0x8004a7f8 object_interpreter+0x37e8  status:verified -- opcode 0xe0's arm, through object_trigger_args; tools/crossing.py fires on the two frames bp16 crossed on and nowhere else
-# @orig game:0x80017c78 object_trigger  status:transcribed -- a change starts when nothing is under way and the block is not the one in hand; the map's marks and the level_state of the level left are loot.gd _exit_tree's and KFLevelState's, the story flags 0 (highest level block) and 0x86 + block are written in _cross, bytes 3 and 4 (the sound bank and the music) go to audio.level_bank in _ready, or at once when the level stays, and byte 2 (RTIM.T) comes with the other level's world, or alone into VRAM when the level stays (level 12's slots 143 and 144: _cross, vram_set, scroll.gd retexture, over what the level the player came from left -- since 2026-12-24)
-static func fire(ts: Array, p: Vector3i, current: Array) -> Dictionary:
-	for t in ts:
-		if not KFObjects.player_in_rect(p.x, p.z, int(t["cx"]), int(t["cz"]),
-				int(t["w"]), int(t["h"]), p.y, int(t["y"])):
+		if int(t["slot"]) != k:
 			continue
-		var want := []
-		for i in 5:
-			var b := int(t["block"][i])
-			want.append(int(current[i]) if b == NO_LEVEL else b)
-		if want != current:
-			return {"trigger": t, "block": want}
-	return {}
+		if not KFObjects.player_in_rect(player.gx, player.gz, int(t["cx"]), int(t["cz"]),
+				int(t["w"]), int(t["h"]), player.gy, int(t["y"])):
+			return
+		var c := change(t["block"], shift_bytes(t["shift"]))
+		if c.busy != 0:
+			asked = {"trigger": t, "change": c}
+		elif not c.calls.is_empty():           # its byte 4 0xc8: the music again, no change
+			KFAudio.get_audio().music_start()
+		return
+
+
+# object_trigger over the port's block in hand: the change it begins, busy 1,
+# or one that is none, busy 0.
+# @port helper -- KFLevelLoad.trigger with the port's fields
+static func change(block: Array, by: Array) -> KFLevelLoad:
+	var c := KFLevelLoad.new()
+	c.hand = KFLevelLoad.block_of(KFGame.block)
+	c.playing = KFAudio.get_audio().music_playing
+	c.highest = int(KFTalk.flags[0]) if not KFTalk.flags.is_empty() else 0
+	c.trigger(block, by)
+	return c
+
+
+# @port helper -- a crossing's shift as the record's three bytes, 0x7f for none
+static func shift_bytes(shift) -> Array:
+	if shift == null:
+		return [KFLevelLoad.NO_SHIFT, KFLevelLoad.NO_SHIFT, KFLevelLoad.NO_SHIFT]
+	return [int(shift[0]) & 0xFF, int(shift[1]) & 0xFF, int(shift[2]) & 0xFF]
+
+
+# The last two bytes of a warp's block, asked for by an object_trigger of
+# their own (0xff, 0xff, 0xff, b3, b4) once the level is in: the block
+# level_bank is to be handed, its bytes 0xff when that comes to what is in
+# hand and so changes nothing -- the music plays on.
+# @port helper -- KFLevelLoad.trigger's answer for the bank and the music alone
+static func sound_asked(sound: Array) -> Array:
+	var c := change([KFLevelLoad.KEEP, KFLevelLoad.KEEP, KFLevelLoad.KEEP, int(sound[0]), int(sound[1])],
+		shift_bytes(null))
+	return c.pending if c.busy != 0 else KFLevelLoad.block_of([])
 
 
 # world_shift's three, whole cells across and along and 128s of height the
@@ -211,57 +232,65 @@ static func shifted(p: Vector3i, shift) -> Vector3i:
 		p.z + (int(shift[1]) << 11))
 
 
-# A block whose first two bytes are the ones in hand -- level 12's slots 143
-# and 144, (ff, ff, 40, ff, ff) and (ff, ff, 41, ff, ff) -- changes no level:
-# object_trigger keeps current_level_block and current_level for their 0xff
-# and level_load loads only what the other bytes name, the textures here, the
-# level, its objects and its creatures left as they stand. So the world stays,
-# the block is recorded, and an RTIM.T entry other than the one in hand goes
-# into VRAM: one of the level's sets (vram_set, scroll.gd retexture), or the
-# level's own again -- slots 0 and 3, (12, 12, 12, 4, 6) -- which touches
-# none of what a set does.
-# @port engine -- the other level's world loaded, the player carried over and shifted; the world kept for a block of the same level, its texture set loaded
+# The change carried out (KFLevelLoad.run), and what level_load's calls
+# bring in acted. A block that names no level -- level 12's slots 143 and
+# 144, (ff, ff, 40, ff, ff) and (ff, ff, 41, ff, ff), levels 13's and 17's of
+# the music alone -- reads no grid: the world stays, a texture entry
+# goes into VRAM over what is there (vram_set, scroll.gd retexture), and the
+# bank and the music go to audio.gd. A block whose first byte is the one in
+# hand never gets here: object_trigger asks nothing of its other four, so
+# level 12's slots 0 and 3 (12, 12, 12, 4, 6) leave a set 143 or 144 laid,
+# and level 13's edges the music slot 103 chose. Until 2026-12-25 the port
+# compared all five and put both back.
+# @port engine -- the other level's world loaded, the player carried over and shifted; the world kept for a block that names no level, its texture set loaded
 func _cross(hit: Dictionary) -> void:
-	var want: Array = hit["block"]
-	if int(want[0]) == int(KFGame.block[0]) and int(want[1]) == int(KFGame.block[1]):
-		var e := int(want[2])
-		var loads := e != int(KFGame.block[2]) and not retex.is_empty() \
-			and (retex["sets"] as Dictionary).has("-1,%d" % e)
-		KFInfo.note("crossing: level %d's slot %d, block %s: the same level, kept%s" % [
-			player._level(), int(hit["trigger"]["slot"]), str(want),
-			", RTIM.T %d into VRAM" % e if loads else ""])
-		KFGame.block = want
-		KFAudio.get_audio().level_bank(want, hit["trigger"]["block"])
-		if loads:
-			vram_set = str(e)
-			var sc := get_node_or_null("../Scroll")
-			if sc != null and sc.has_method("retexture"):
-				sc.retexture()
+	var t: Dictionary = hit["trigger"]
+	var c: KFLevelLoad = hit["change"]
+	var block: Array = t["block"]
+	var names := int(c.pending[0]) != KFLevelLoad.KEEP
+	c.run()
+	if not names:
+		KFInfo.note("crossing: level %d's slot %d, block %s: the same level, kept" % [
+			player._level(), int(t["slot"]), str(c.hand)])
+		KFGame.block = c.hand
+		_same_level(c, block)
 		return
-	var lv := int(want[1])
+	var lv := int(c.hand[1])
 	var scene := "res://world%02d.tscn" % lv
 	if not ResourceLoader.exists(scene):
 		if not refused.has(lv):
 			refused[lv] = true
 			KFInfo.note("crossing: level %d is not built (python3 tools/level3d.py %d)" % [lv, lv])
 		return
-	var t: Dictionary = hit["trigger"]
 	var p := shifted(Vector3i(player.gx, player.gy, player.gz), t["shift"])
 	KFInfo.note("crossing: level %d's slot %d into level %d, block %s, shift %s" % [
-		player._level(), int(t["slot"]), lv, str(want), str(t["shift"])])
+		player._level(), int(t["slot"]), lv, str(c.hand), str(t["shift"])])
 	player.carry_over(p)
 	# story_flags[0] the highest level block and 0x86 + block the level visited
-	var blk := int(want[0]) & 0xFF
 	if KFTalk.flags.size() < 0x100:
 		KFTalk.flags.resize(0x100)
-	if int(KFTalk.flags[0]) < blk:
-		KFTalk.flags[0] = blk
-	KFTalk.flags[0x86 + (blk & 0x7F)] = 1
-	KFGame.block = want
+	KFTalk.flags[0] = c.highest
+	KFTalk.flags[0x86 + (int(c.hand[0]) & 0x7F)] = 1
+	KFGame.block = c.hand
 	came_from = player._level()
-	block_asked = (t["block"] as Array).duplicate()
+	block_asked = block.duplicate()
 	KFGame.level = lv
 	get_tree().change_scene_to_file(scene)
+
+
+# What a change that names no level brings in: RTIM.T's entry into VRAM, one
+# of the level's sets, or its own again; and the bank and the music.
+# @port engine -- vram_stream's and phase 5's calls acted on the world as it stands
+func _same_level(c: KFLevelLoad, block: Array) -> void:
+	for call in c.calls:
+		if str(call[0]) == "vram_stream" and not retex.is_empty():
+			var e := int(call[2])
+			vram_set = str(e) if (retex["sets"] as Dictionary).has("-1,%d" % e) else ""
+			KFInfo.note("crossing: RTIM.T %d into VRAM" % e)
+			var sc := get_node_or_null("../Scroll")
+			if sc != null and sc.has_method("retexture"):
+				sc.retexture()
+	KFAudio.get_audio().level_bank(c.hand, block)
 
 
 # level_enter_anew (0x80029188) (b0, b1, b2, b3, b4, extra): a level
@@ -485,6 +514,7 @@ func _jump(plan: Dictionary) -> void:
 		player.tilt = [0, 0, 0]
 		player.tilt_vel = [0, 0, 0]
 	player.scene_tilt = [0, 0, 0]         # 0x801b2620..24, warp_to's and the pads' alike
+	block_asked = sound_asked(plan.get("sound", [0xFF, 0xFF]))
 	KFGame.block = (plan["block"] as Array).map(func(v): return int(v))
 	KFInfo.note("warp: level %d, cell (%d, %d), facing 0x%x, block %s" % [lv, at.x >> 11,
 		at.z >> 11, int(plan["facing"]), str(KFGame.block)])
@@ -494,6 +524,8 @@ func _jump(plan: Dictionary) -> void:
 		player.gz = at.z
 		player.rotation.y = float(player.facing) * TAU / 4096.0
 		player._to_godot()
+		KFAudio.get_audio().level_bank(KFGame.block, block_asked)
+		block_asked = []
 		var an := get_node_or_null("../Actors")
 		if an:
 			an.spawn_anywhere = true

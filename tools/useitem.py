@@ -1866,8 +1866,8 @@ def warp_plan(i, block, pitch):
     object_trigger calls (an 0xff byte keeps the byte in hand, as the
     crossings' do), whether the level was the one in hand, the place, the
     facing (0..0xfff), the pitch and the answer, the fade out and the fades
-    back (fade_frames' arguments, the step signed) and whether screen_fade
-    clears it after -- or {} for a record that does nothing. `block` is the
+    back (fade_frames' arguments, the step signed), `sound` the two bytes the
+    last object_trigger asks for, and whether screen_fade clears it after -- or {} for a record that does nothing. `block` is the
     five bytes in hand."""
     f = {a: 0 for a, _n in WARP_FIELDS}
     f[PLAYER_ANGLES] = pitch & 0xFFFF
@@ -1878,6 +1878,9 @@ def warp_plan(i, block, pitch):
     for c in calls:
         if c[0] == "trigger":
             b = [cur if v == 0xFF else v for cur, v in zip(b, c[1:6])]
+    # the bank and the music asked for apart, once the level is in
+    sound = next((list(c[4:6]) for c in reversed(calls)
+                  if c[0] == "trigger" and tuple(c[1:4]) == (0xFF, 0xFF, 0xFF)), [0xFF, 0xFF])
     out, back, loaded = [], [], False
     for c in calls:
         if c[0] == "upload":
@@ -1887,7 +1890,7 @@ def warp_plan(i, block, pitch):
     return {"level": b[1], "block": b, "same": f[SPAWN_ANYWHERE] == 1,
             "pos": [s32(f[PLAYER_POS]), s32(f[PLAYER_POS + 4]), s32(f[PLAYER_POS + 8])],
             "facing": f[PLAYER_ANGLES + 2] & 0xFFF, "pitch": s16(f[PLAYER_ANGLES]),
-            "answer": f[ANSWER], "out": out[0] if out else [], "back": back,
+            "answer": f[ANSWER], "sound": sound, "out": out[0] if out else [], "back": back,
             "clear": ("screen_fade", 0xFF, 0, 0, 0) in calls}
 
 
