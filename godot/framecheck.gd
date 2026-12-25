@@ -15,6 +15,7 @@ extends "res://objectcheck.gd"
 
 const ST := preload("res://selftest.gd")
 const TORNADO := 0x0F
+const SPEAKER := 0xA6
 const LOOT := preload("res://loot.gd")
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
 
@@ -35,6 +36,7 @@ func _told(s: Dictionary) -> void:
 	for i in told.size():
 		KFTalk.flags[i] = told[i]
 	LOOT.clear_drop_counts()                   # the things made so far: none
+	KFScenes.reset()
 
 
 # @port check -- one sequence: the frames until the first that differs
@@ -77,6 +79,7 @@ func _run(s: Dictionary) -> bool:
 	var eb: PackedByteArray = str(s["effects"]).hex_decode()
 	var flags: PackedByteArray = str(s["flags"]).hex_decode()
 	var f := 0
+	var scened := false                     # a scene keeps its number, its count and the view in player_velocity's halves
 	for fr in s["frames"]:
 		n += 1
 		if why == "":
@@ -89,15 +92,18 @@ func _run(s: Dictionary) -> bool:
 			KFPad.now = int(fr[0])
 			pl._tick(Vector3.ZERO)
 			_pump(pl, loot, an, fr[8], fr[10])
+			scened = scened and not int(pl.pstate) in [3, 5, 0x10] or int(pl.pstate) in [7, 8, 9]
 			for e in fields:
 				var want := ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2]))
 				var got := ST._field(pl, e)
-				if got != want and why == "":
+				if got != want and why == "" and not (scened and str(e[3]) == "push"):
 					why = "the player's 0x%x (%s %s): the game %d, the port %d" % [int(e[0]), str(e[3]), str(e[4]), want, got]
 			if why == "":
 				why = _creatures_awake(ab, an)
 			if why == "":
-				why = _bytes_of("story flag", flags, PackedByteArray(KFTalk.flags))
+				var told := PackedByteArray(KFTalk.flags)
+				told[SPEAKER] = KFTalk.speaker & 0xFF      # script_speaker lies among them; the port keeps it apart
+				why = _bytes_of("story flag", flags, told)
 			if why == "":
 				why = _bytes_of("thing", pack, PackedByteArray(pl.inventory.a + pl.inventory.b))
 			if why == "":
@@ -142,12 +148,13 @@ func _run(s: Dictionary) -> bool:
 func _pump(pl, loot, an, pages: Array, menus: Array) -> void:
 	var doc = world.get_node_or_null("UI/Document")
 	var menu = world.get_node_or_null("UI/Menu")
+	var cr = world.get_node_or_null("Crossing")
 	var at := 0
 	var reads := 0                              # the pad's since a thing's flight began
 	for i in 3000:
-		if pl.held_at == 0:
+		if pl.held_at == 0 and not (KFGame.modal and pl._holds()):
 			return
-		if not KFGame.modal and not pl._holds():   # the scene's order: the player, the creatures, Loot, the UI
+		if not KFGame.modal and not pl._holds():   # the scene's order: the player, the creatures, Loot, the crossing, the UI
 			pl._tick(Vector3.ZERO)
 			continue
 		reads = reads + 1 if not loot.give.is_empty() else 0
@@ -169,12 +176,19 @@ func _pump(pl, loot, an, pages: Array, menus: Array) -> void:
 				menu._use(thing)
 			else:
 				menu._answer(-1)
+		elif menu != null and str(menu.state) == "inn":
+			menu._step(KFPad.menu_buttons[0 if int(menus.pop_front()) == 0 else 1])
 		elif menu != null and str(menu.state) != "":   # a menu, cancelled as it comes up
 			KFPad.now = 0 if i % 12 != 11 else KFPad.menu_buttons[1] if menu.state != "pause" else KFPad.binding[KFPad.PAUSE]
 			KFPad.releasing = false
 			menu._process(1.0 / 15.0)
 		an._process(1.0 / 15.0)
 		loot._process(1.0 / 15.0)
+		if cr.scene_held:
+			if cr.movie != null:                # to its end at once
+				cr._movie_done()
+			else:
+				cr._fading(1.0 / 15.0)          # not _process: the new game's movie node is still there, never run
 
 
 const KFPlayerBlock := 0x801B24E0

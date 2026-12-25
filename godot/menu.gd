@@ -2874,7 +2874,7 @@ func open_shop(n: int) -> void:
 
 # The service at a conversation's end that is an inn (+0x12's high nibble
 # 4): render_frame_bare, then the inn's question; its 0 starts the night.
-# @orig game:0x8005c6e0 script_interpreter+0x3d8  status:transcribed -- .L24: the inn's service, and the scene it starts (n & 3); and menu_inn's noise as its page is up (0x8002209c)
+# @orig game:0x8005c6e0 script_interpreter+0x3d8  status:verified -- .L24: the inn's service, and the scene it starts (n & 3): three nights taken in tools/worldframe.py --only scene, 20 160 of 20 160 frames of the game's own loop over the nine levels with one (framecheck.gd); and menu_inn's noise as its page is up (0x8002209c)
 func open_inn(n: int) -> void:
 	KFGame.modal = true
 	_set_aside()

@@ -1328,8 +1328,9 @@ func _tick(dir: Vector3, controller := true) -> void:
 # effects, the level's code. The port's holds are the nodes' (loot.gd _process,
 # menu.gd), so the frame stops where it stands and _process ends it once
 # nothing holds. Until 2026-12-25 the rest ran at once, before the thing was
-# taken, and the level's code not at all that frame. A crossing's fade
-# (crossing.gd) is not among them: the world it leaves ends with it.
+# taken, and the level's code not at all that frame. A scene's movie and its
+# fades are among them; a crossing's fade (crossing.gd) is not: the world it
+# leaves ends with it.
 var held_at := 0                     # where the frame cut short goes on: 1 the controller, 2 its caps and arm, 3 the turn past the button's thing, 4 the menu's test, 5 the end; 0 none
 var held_controller := true
 var thing_due := false               # held in the button's thing, the rest of player_turn still to come
@@ -1351,6 +1352,9 @@ func _holds() -> bool:
 	var lt := get_node_or_null("../Loot")
 	var m := get_node_or_null("../UI/Menu")
 	var an := get_node_or_null("../Actors")
+	var cr := get_node_or_null("../Crossing")
+	if cr != null and bool(cr.get("scene_held")):
+		return true
 	return (lt != null and lt.has_method("_inside") and lt._inside()) or (m != null and str(m.get("state")) != "") \
 		or (an != null and an.get("statue") != null and not an.statue.is_empty())
 
@@ -2748,7 +2752,7 @@ func _spin_start() -> void:
 # music is paused on the last frame, and up again on the way back, where it
 # plays on from the first. Until 2026-12-25 the port left both out, and the
 # music played on under every scene.
-# @orig game:0x80031444 player_controller+0x478  status:transcribed -- state 8: cutscene_step and the fade back; MoveImage is Godot's
+# @orig game:0x80031444 player_controller+0x478  status:verified -- state 8: cutscene_step and the fade back: tools/worldframe.py --only scene, 20 160 of 20 160 frames of the game's own loop over the nine levels with one, 31 movies (stood in for) and three of them an inn's night (framecheck.gd); MoveImage is Godot's
 func _scene_frame() -> void:
 	var lt := get_node_or_null("../Loot")
 	var rec: PackedByteArray = lt.scene_record(scene_arg) if lt and lt.has_method("scene_record") \

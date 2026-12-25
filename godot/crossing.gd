@@ -202,6 +202,7 @@ func arm(k: int) -> void:
 			return
 		var c := change(t["block"], shift_bytes(t["shift"]))
 		if c.busy != 0:
+			_visited(c)                        # object_trigger's own, in the frame; the change is _process's
 			asked = {"trigger": t, "change": c}
 		elif not c.calls.is_empty():           # its byte 4 0xc8: the music again, no change
 			KFAudio.get_audio().music_start()
@@ -401,10 +402,16 @@ func leave(word: int, vsyncs: int, runs: Array, scene := -1) -> void:
 	fade_plan = {"word": word, "scene": scene}
 
 
+# A scene's movie or its fades are up: frames inside the player's state 7 or 8
+# or cutscene_step, which the frame under way waits for (player.gd _holds).
+var scene_held := false
+
+
 # A scene's walk ending in a fade (player.gd, state 7's +0xa): its frames,
 # the world held.
 # @port engine -- a scene's fade, then nothing
 func scene_fade(runs: Array) -> void:
+	scene_held = true
 	_fade(runs, "none")
 
 
@@ -412,6 +419,7 @@ func scene_fade(runs: Array) -> void:
 # then the fade back (`runs`) and, for 0x82, screen_fade(0xff).
 # @port engine -- the scene's movie, then its fade back
 func scene_movie(n: int, runs: Array, clear: bool) -> void:
+	scene_held = true
 	fade_plan = {"runs": runs, "clear": clear}
 	if n < 0:
 		_fade(runs, "clear" if clear else "none")
@@ -442,6 +450,8 @@ func _movie(n: int, then: String) -> void:
 	var path := movie_path(n)
 	movie_then = then
 	KFGame.modal = true
+	if player != null:
+		player.clear_movement()             # str_play's second call (0x80060d40)
 	KFInfo.note("scene %d: %s" % [n, path.get_file()])
 	if not ResourceLoader.exists(path):
 		KFInfo.note("%s is not transcoded (python3 tools/opening.py video)" % path.get_file())
@@ -543,6 +553,8 @@ func _fading(dt: float) -> void:
 					KFGame.leave(get_tree(), int(fade_plan.get("word", 0)))
 			"clear":
 				KFGame.screen_fade(0xFF, 0, 0, 0)
+		if movie == null and fade_then == "":
+			scene_held = false
 		return
 
 

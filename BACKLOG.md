@@ -1903,6 +1903,20 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the frame a scene's movie and fades stand in (2026-12-25).**
+The scenes run whole in the frames' check now (`tools/worldframe.py --only
+scene`): the player set down where one of the nine begins, or an inn's night
+taken, the walk there, the movie stood in for, the fades, the walk back and what
+the level's entry 7 does after. Two things came of it. The movie and the fades
+are frames inside the player's state 7 or 8, and the rest of the frame -- the
+timers, the creatures, the effects, the level's code -- comes after them; the
+port ran the player's part under the movie and left the others out of that frame
+(`crossing.gd scene_held`, `player.gd _holds`). And `str_play` clears the
+movement as it begins (`0x80060d40`): a walk held into a scene does not go on
+out of it. A crossing notes the level it goes to in the frame that asks for it,
+too (`object_trigger`), and not in the next. 20 160 of 20 160 frames, 31 movies,
+three nights.
+
 **Found later, and fixed: a thing used, inside its frame (2026-12-25).** The
 pause menu and the button's thing run in the whole loop's frames now
 (`tools/worldframe.py --only item`: the menu hands back a thing of the pack or a
