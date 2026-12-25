@@ -8616,7 +8616,7 @@ GAME.EXE's `0x80067894`) -- silences the chip; and a game's start brings it
 all up again (`sub_8001509c`). In the port since 2026-12-24: `menu.gd`
 `_heard` acts the wait's steps, `KFGame.shutdown` and `KFAudio.sound_end`
 the exits, `KFAudio.chip_reset` the next executable's SsInit, and
-`KFAudio.sound_init` the start. Not yet: SsSetMVol, the chip's main volume.
+`KFAudio.sound_init` the start. The chip's main volume (SsSetMVol) since 2026-12-25.
 
 **The creatures' banks come and go with the view.** `render_walk` marks,
 for every creature it draws ("What render_walk asks of it", above), its
@@ -9028,9 +9028,12 @@ What the port does not do that the chip does: Gaussian interpolation (Godot
 resamples linearly), the reverb (the tones' mode & 4, `0x8009f100`), the
 noise, pitch modulation, a loop's filter state on its second pass (the
 sample is decoded once), and the envelope between blanks (Godot's players
-take it at each). The main volume (SsSetMVol, `0x800699d8`: 0 in
-`sub_8001509c`, `0x7f` at game_main's `0x80014da4` and in `sub_80015240`)
-is taken as whole, and `sub_8001509c`'s reverb is not in the port: its type
+take it at each). The main volume is in since 2026-12-25 (SsSetMVol,
+`0x800699d8`: each side by 129, 15 bits, `0x7f` the whole, into `0x1f801d80`
+and `0x1f801d82` at once, not on the tick): 0 in `sub_8001509c`, `0x7f` at
+game_main's `0x80014da4` and in `sub_80015240`, 0 in `sub_80015354`, and by
+steps in the scenes' walks (`player_controller`'s states 7 and 9), in
+`str_play` and in level 25's ending. `sub_8001509c`'s reverb is not in the port: its type
 4 (`0x80067b60`, SsUtSetReverbType), on (`0x80067b20`, SsUtReverbOn) and
 its depth `0x28` each side (`0x80067c10`, SsUtSetReverbDepth: 32767 *
 0x28 / 0x7f, into libspu's reverb attributes with mask 6 through

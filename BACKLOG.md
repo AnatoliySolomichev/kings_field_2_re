@@ -1550,8 +1550,11 @@ each one is also in its function's marker, as `partial` and what differs:
   (`sub_80015354`, `KFAudio.sound_end`), QUIT GAME's wait fading the music
   out first, and OPEN.EXE's and END.EXE's SsInit silence what still sounds
   (`KFAudio.chip_reset`): the level's music had played on under the
-  title's. Left: SsSetMVol, the chip's main
-  volume; the reverb `sub_8001509c` sets (type 4, depth 0x28: the port's
+  title's. SsSetMVol, the chip's main volume, is in since 2026-12-25
+  (`libsnd.gd main_volume`, 300 of 300; `spu.gd` holds its two registers):
+  0 as a game's sound comes up, whole as the game begins and with every
+  music started, down with level 25's ending, 0 at the exits. Left: the
+  reverb `sub_8001509c` sets (type 4, depth 0x28: the port's
   chip has none); and a player's ear (PLAYTEST A.110). Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
   no sequence on the disc reaches; they are left out (`control_arm`'s and
   `get_seq_data`'s markers).

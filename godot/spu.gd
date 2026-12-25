@@ -10,7 +10,8 @@ extends Node
 # offsets from 0x1f801c00): +0 +2 the volumes (0x4000 the whole), +4 the
 # pitch (0x1000 the sample's own 44100 a second), +6 the sample's address / 8,
 # +8 +0xa the ADSR; 0x188/0x18a key on, 0x18c/0x18e key off, 0x198/0x19a
-# the reverb's voices, 0x194/0x196 the noise's.
+# the reverb's voices, 0x194/0x196 the noise's; 0x180/0x182 the main volume,
+# left and right, 15 bits and signed (0x4000 the whole).
 #
 # A key-on starts the voice's envelope from 0 in its attack; it rises, decays
 # to the sustain level, holds or moves as the sustain says, and a key-off
@@ -26,8 +27,9 @@ extends Node
 # first samples come round with the first pass's filter state; Godot
 # resamples linearly where the SPU interpolates over four; the envelope
 # reaches Godot's players at each vertical blank, not each sample; the
-# reverb and the noise are not here; the pitch's modulation is not; the main
-# volume is taken as whole.
+# reverb and the noise are not here; the pitch's modulation is not; and a
+# movie's sound, which on the console passes the main volume with the voices,
+# is Godot's own player's.
 
 const RATE := 44100
 const VBLANK := 735                  # samples a vertical blank, 44100 / 60
@@ -44,7 +46,7 @@ var sample: Array = []               # the sample each voice plays, or {}
 var samples := {}                    # address / 8 -> {"stream", "length", "loop"}
 var players: Array = []              # [left, right] AudioStreamPlayers a voice
 var reverb := 0
-var master := 1.0
+var main := PackedInt32Array([0x3FFF, 0x3FFF])   # the main volume's two registers
 
 
 # @port engine -- the voices, and two players each on a bus that keeps only its own ear: all before the tree has it, so the sound can be asked for at once
@@ -108,6 +110,10 @@ func write(off: int, value: int) -> void:
 			_pitch(v)
 		return
 	match off:
+		0x180, 0x182:
+			main[(off - 0x180) >> 1] = value
+			for v in VOICES:
+				_gain(v)
 		0x188, 0x18A:
 			var base := 0 if off == 0x188 else 16
 			for b in 16:
@@ -155,10 +161,11 @@ func _pitch(v: int) -> void:
 
 
 # SpuInit, as SsInit runs it: every voice silent at once, its registers and
-# its envelope 0. The samples stay where they were put: the chip's memory is
+# its envelope 0, the main volume 0. The samples stay where they were put: the chip's memory is
 # not cleared.
 # @port engine -- the chip reset, its voices off
 func reset() -> void:
+	main = PackedInt32Array([0, 0])
 	for v in VOICES:
 		phase[v] = OFF
 		level[v] = 0
@@ -195,7 +202,15 @@ func vblank() -> void:
 		_gain(v)
 
 
-# @port engine -- the voice's two volumes times its envelope, onto its players
+# The main volume's register as a share of the whole: its 15 bits signed, a
+# negative one the wave upside down, as loud.
+# @port engine -- psx-spx's main volume in its fixed mode
+static func main_gain(reg: int) -> float:
+	var v := reg & 0x7FFF
+	return absi(v - 0x8000 if v & 0x4000 else v) / 16384.0
+
+
+# @port engine -- the voice's two volumes times its envelope and the main volume, onto its players
 func _gain(v: int) -> void:
 	var on := phase[v] != OFF
 	var e := level[v] / 32768.0
@@ -207,7 +222,7 @@ func _gain(v: int) -> void:
 			continue
 		var reg := regs[v * 8 + i]
 		var g := (reg & 0x7FFF) / 16384.0 if (reg & 0x8000) == 0 else 0.0
-		ap.volume_db = linear_to_db(maxf(g * e * master, 0.00001))
+		ap.volume_db = linear_to_db(maxf(g * e * main_gain(main[i]), 0.00001))
 
 
 # The ADSR's four parts: [shift, step, exponential, decreasing] for the

@@ -440,6 +440,8 @@ def cases(n=300, snap=SNAP):
     out["creature_probe"] = probe_floor_cases(rg)
     out["creature_query"] = creature_query_cases(rg)
     out["scene_state"] = scene_state_cases(cpu, rg)
+    out["main_volume"] = main_volume_cases(cpu, random.Random(0x699D8))
+    out["music_start"] = music_start_cases(cpu, random.Random(0x15240))
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"] = level_change_cases(rg)
@@ -2517,6 +2519,76 @@ def opening_music_cases(cpu, rg, n=50):
                 cpu.step()
             assert len(log) < 2
             rows.append([which, s1] + row + (log[0] if log else [0, 0]) + [1])
+    for a, w, v in keep:
+        cpu.wr(a, w, v)
+    return rows
+
+
+SET_MVOL, MAIN_LEFT, MAIN_RIGHT = 0x800699D8, 0x1F801D80, 0x1F801D82
+
+
+def main_volume_cases(cpu, rg, n=300):
+    """SsSetMVol (0x800699d8), the library's own with libspu's
+    SpuSetCommonAttr (0x80069a28) under it: 0 to 0x7f and any halfword each
+    side, the two registers strewn before. Each row: the two sides, the two
+    registers' halfwords after, and 1."""
+    rows, regs = [], {}
+    rd, wr = cpu.rd, cpu.wr
+    cpu.wr = lambda a, w, v: regs.__setitem__(a & 0x1FFFFFFF, v & 0xFFFF) \
+        if a & 0x1FFFF000 == 0x1F801000 else wr(a, w, v)
+    cpu.rd = lambda a, w: regs.get(a & 0x1FFFFFFF, 0) if a & 0x1FFFF000 == 0x1F801000 else rd(a, w)
+    try:
+        for _ in range(n):
+            lr = [rg.choice((0, 0x7F, rg.randrange(0x80), rg.randrange(-0x8000, 0x8000))) for _i in range(2)]
+            regs.update({MAIN_LEFT: 0x5A5A, MAIN_RIGHT: 0x5A5A})
+            call(cpu, SET_MVOL, *lr)
+            rows.append(lr + [regs[MAIN_LEFT], regs[MAIN_RIGHT], 1])
+    finally:
+        del cpu.wr, cpu.rd
+    return rows
+
+
+MUSIC_START, MUSIC_STOP_AT = 0x80015240, 0x800152F8
+# what the two call, by audio.gd music_plan's names, and how many arguments
+MUSIC_CALLS = {0x8006F488: (1, "open", 2), 0x800677E8: (2, "set_vol", 3), 0x80071A7C: (3, "play", 3),
+               0x800699D8: (4, "volume", 2), 0x80071F9C: (5, "stop", 1), 0x80072CE8: (6, "close", 1)}
+
+
+def music_start_cases(cpu, rg, n=200):
+    """sub_80015240 and sub_800152f8, the music started and stopped, the
+    game's own with the library stood in for and logged: the music byte
+    (0x801b25dc), the word that a sequence is read (0x801b0a0c), the level's
+    bank (0x801b0a38), the word that the music plays (0x801b0a04), its
+    number (0x801b0a08) and what SsSeqOpen answers, strewn. Each row: 1 for
+    the start, 0 for the stop, those six, the playing and the number after,
+    the calls' count and each as [code, three arguments, s16], and 1.
+    SsSeqOpen's first argument is the buffer's address, 0 here."""
+    log, answer = [], [0]
+    at = ((MUSIC_BYTE, 1), (0x801B0A0C, 4), (0x801B0A38, 2), (0x801B0A04, 4), (SEQ_HANDLE, 2))
+    keep = [(a, w, cpu.rd(a, w)) for a, w in at]
+
+    def on(code, name, k):
+        def hook(c):
+            args = [s16(c.r[4 + i]) for i in range(k)]
+            log.append([code] + ([0] + args[1:] if name == "open" else args) + [0] * (3 - k))
+            return answer[0] if name == "open" else 0
+        return hook
+    for a, (code, name, k) in MUSIC_CALLS.items():
+        cpu.hooks[a] = on(code, name, k)
+    rows = []
+    for _ in range(n):
+        for start in (1, 0):
+            vals = [rg.choice((0, 1, 0x50, 0xFF)), rg.choice((0, 1, 1)), rg.choice((0xFFFF, 0, 1, rg.randrange(16))),
+                    rg.choice((0, 1, 1, 2)), rg.randrange(0x10000)]
+            answer[0] = rg.choice((0, 1, 2, -1))
+            for (a, w), v in zip(at, vals):
+                cpu.wr(a, w, v)
+            del log[:]
+            call(cpu, MUSIC_START if start else MUSIC_STOP_AT)
+            rows.append([start] + vals + [answer[0], cpu.rd(0x801B0A04, 4), cpu.rd(SEQ_HANDLE, 2), len(log)]
+                        + [v for c in log for v in c] + [1])
+    for a in MUSIC_CALLS:
+        del cpu.hooks[a]
     for a, w, v in keep:
         cpu.wr(a, w, v)
     return rows

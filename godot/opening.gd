@@ -196,7 +196,7 @@ func _process(dt: float) -> void:
 # -- here the library as SsInit leaves it, a KFLibSnd with the pitch table
 # (sound.json's, GAME.EXE's: OPEN.EXE has the same bytes at 0x8003faa8, and
 # the menu's two notes read nothing round it), and the chip.
-# @orig open:0x80012644 init_sound  status:partial -- the library and the chip made; not the main volume (0 here, 0x7f as the title comes in: KFSpu takes it as whole), the reverb (the port's chip has none) or the CD's mixing
+# @orig open:0x80012644 init_sound  status:partial -- the library and the chip made; the main volume 0; not the reverb (the port's chip has none) or the CD's mixing
 func _init_sound() -> void:
 	KFAudio.chip_reset()              # SsInit's SpuInit: the console has one chip
 	snd_lib = KFLibSnd.new()
@@ -207,6 +207,18 @@ func _init_sound() -> void:
 	snd_spu = KFSpu.new()
 	snd_spu.name = "KFSpu"
 	add_child(snd_spu)
+	_main_volume(0)
+
+
+# spu_master_volume(v, v): SsSetMVol, OPEN.EXE's own copy (0x80020edc) -- 0 as init_sound brings the sound up, 0x7f as a movie begins
+# (play_movie, 0x80013814) and as the title comes in (0x80011f50), 0 as the
+# choice is made and the program ends (0x8001237c).
+# @port engine -- KFLibSnd.main_volume's two registers written into the opening's chip
+func _main_volume(v: int) -> void:
+	if snd_spu == null:
+		return
+	for x in KFLibSnd.main_volume(v, v):
+		snd_spu.write(int(x[0]), int(x[1]))
 
 
 # sub_800126ac, once, after load_opening_data: the TIMs into video memory
@@ -301,6 +313,7 @@ func _tick() -> void:
 			if frames >= 90:
 				state = DONE
 				if shell:
+					_main_volume(0)       # 0x8001237c
 					shell.next_exe = shell.GAME
 					shell.overlay_arg = 0
 					shell.overlay_returned()
@@ -312,6 +325,7 @@ func _start_movie(idx: int) -> void:
 	movie = idx
 	frames = 0
 	playing = false
+	_main_volume(0x7F)                # 0x80013814
 	var r := movie_rect(idx)          # 0x80013854: sub_80013b6c(idx)
 	video.position = Vector2(0, int(r[0]))
 	video.size = Vector2(640, int(r[1]))
@@ -391,6 +405,7 @@ func _fade_in() -> void:
 	drawn_a = []
 	drawn_b = []
 	entries_drawn = false
+	_main_volume(0x7F)                # 0x80011f50
 	music.volume_db = 0.0
 	_start_title_music()
 

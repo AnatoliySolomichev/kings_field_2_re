@@ -1200,6 +1200,14 @@ func sep_pause(seq: int, sep: int) -> void:
 	r.encode_u32(0x90, (r.decode_u32(0x90) & 0xFFFFFFFE & 0xFFFFFFF7) | 2)
 
 
+# SsSetMVol (0x800699d8): the chip's main volume, each side's halfword by 129
+# -- 0x7f is 0x3fff, the whole -- its 15 bits into 0x1f801d80 and 0x1f801d82
+# at once, not with the tick. The writes, as `spu` holds the tick's.
+# @orig game:0x800699d8 sub_800699d8  status:verified -- tools/routines.py main_volume_cases, 300 of 300 calls of the library's own with libspu's SpuSetCommonAttr under it: the two registers' halfwords; the self-test this to it
+static func main_volume(left: int, right: int) -> Array:
+	return [[0x180, (129 * s16(left)) & 0x7FFF], [0x182, (129 * s16(right)) & 0x7FFF]]
+
+
 # cue_sound (0x8007311c), SsSeqPause: SsSepPause of sub-sequence 0.
 # @orig game:0x8007311c cue_sound  status:verified -- whole: tools/libsnd.py seq_pause, with SsSepPause's; the self-test this to it
 func seq_pause(seq: int) -> void:

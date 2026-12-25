@@ -98,6 +98,7 @@ func _init_game() -> void:
 	KFGame.new_options()                  # sub_8002b64c, init_level_state's last call
 	KFCard.kept = {}
 	KFCard.loaded = null
+	au.main_volume(0x7F)                  # SsSetMVol, the block's last call (0x80014da4)
 
 
 # game_main after read_overlay_arg2: a slot means save_loaded_fixup -- over

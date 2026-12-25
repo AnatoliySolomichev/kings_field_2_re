@@ -136,12 +136,13 @@ func _init() -> void:
 # and 0x80181964. The port, whose sound lives the whole run, had carried a
 # game's banks, music and pools into the next. init_level_state then puts
 # pair 0 into slot 0 (load_pair, as _init_game asks).
-# @orig game:0x8001509c sub_8001509c  status:partial -- what the port keeps of the game's fields, as the block_zero and it leave them, and the library and the chip as they come up (a KFLibSnd anew, KFSpu.reset); not the main volume (the chip takes it as whole), the reverb (the chip has none), the CD's mixing, the ten halfwords at 0x801b0fc4, or the buffers' addresses (Godot's)
+# @orig game:0x8001509c sub_8001509c  status:partial -- what the port keeps of the game's fields, as the block_zero and it leave them, the library and the chip as they come up (a KFLibSnd anew, KFSpu.reset) and the main volume 0; not the reverb (the chip has none), the CD's mixing, the ten halfwords at 0x801b0fc4, or the buffers' addresses (Godot's)
 func sound_init() -> void:
 	var pitch := lib.pitch_table
 	lib = KFLibSnd.new()
 	lib.pitch_table = pitch
 	spu.reset()
+	main_volume(0)                    # SsSetMVol(0, 0) (0x800150b0)
 	slots = {}
 	chunk_of = {}
 	loaded = {}
@@ -170,8 +171,9 @@ func sound_init() -> void:
 # word that says the music plays is left: the next game's block_zero clears
 # it. The voices still sounding go on: the next executable's SsInit is what
 # stops them (chip_reset).
-# @orig game:0x80015354 sub_80015354  status:verified -- tools/routines.py sound_end_cases, 40 of 40 runs of the game's own over the music's words and the 0xb3 slots strewn, the library logged: the music's calls, the banks closed, the slots left and SsEnd; the self-test this to it; the main volume not acted (the chip takes it as whole)
+# @orig game:0x80015354 sub_80015354  status:verified -- tools/routines.py sound_end_cases, 40 of 40 runs of the game's own over the music's words and the 0xb3 slots strewn, the library logged: the music's calls, the banks closed, the slots left and SsEnd; the self-test this to it, the main volume's call aside
 func sound_end() -> void:
+	main_volume(0)                    # 0x8001536c
 	if music_playing == 1:
 		lib.seq_set_vol(music_seq, 0, 0)
 		lib.seq_stop(music_seq)
@@ -273,31 +275,59 @@ func _change_call(call: Array) -> void:
 # KFGame.sound[1]), a sequence read (0x801b0a0c) and the level's bank open
 # (slot 1's vab id, 0x801b0a38): SsSeqOpen of the music's buffer with that
 # bank, SsSeqSetVol at the music byte both sides, SsSeqPlay for ever (loops
-# 0), 0x801b0a04 1, and SsSetMVol(0x7f, 0x7f) -- the chip's main volume,
-# which the port's KFSpu keeps at full.
-# @orig game:0x80015240 sub_80015240  status:transcribed -- whole but SsSetMVol (0x800699d8), the chip's main volume at full in the port
+# 0), 0x801b0a04 1, and SsSetMVol(0x7f, 0x7f), the chip's main volume whole.
+# @orig game:0x80015240 sub_80015240  status:verified -- tools/routines.py music_start_cases, 200 of 200 runs of the game's own over the music byte, the word that a sequence is read, the level's bank and the number SsSeqOpen answers: the calls in order, the two words after; the self-test this to it through music_plan
 func music_start() -> void:
-	var on := int(KFGame.sound[1]) & 0xFF
-	var vab := int(slots.get(1, -1))
-	if on == 0 or not music_loaded or vab == -1:
-		return
-	music_seq = lib.seq_open(KFLibSnd.SEQ_AT, vab)
-	if music_seq < 0:
-		return
-	lib.seq_set_vol(music_seq, on, on)
-	lib.seq_play(music_seq, 1, 0)
-	music_playing = 1
+	for c in music_plan(true, int(KFGame.sound[1]) & 0xFF, music_loaded, int(slots.get(1, -1)), music_playing, music_seq):
+		_music_call(c)
+
+
+# What music_start and music_stop call, in order, by the state they find.
+# SsSeqOpen's answer goes into 0x801b0a08 whatever it is and the calls after
+# it take it from there (null here), -1 too.
+# @port helper -- the two routines' calls as data
+static func music_plan(start: bool, on: int, read: bool, vab: int, playing: int, seq: int) -> Array:
+	if start:
+		if on == 0 or not read or vab == -1:
+			return []
+		return [["open", vab], ["set_vol", null, on, on], ["play", null, 1, 0], ["playing", 1], ["volume", 0x7F, 0x7F]]
+	if playing != 1:
+		return []
+	return [["stop", seq], ["close", seq], ["playing", 0]]
+
+
+# @port engine -- one of music_plan's calls, over the port's library
+func _music_call(c: Array) -> void:
+	match str(c[0]):
+		"open":
+			music_seq = lib.seq_open(KFLibSnd.SEQ_AT, int(c[1]))
+		"set_vol" when music_seq >= 0:
+			lib.seq_set_vol(music_seq, int(c[2]), int(c[3]))
+		"play" when music_seq >= 0:
+			lib.seq_play(music_seq, int(c[2]), int(c[3]))
+		"stop":
+			lib.seq_stop(int(c[1]))
+		"close":
+			lib.seq_close(int(c[1]))
+		"playing":
+			music_playing = int(c[1])
+		"volume":
+			main_volume(int(c[1]))
+
+
+# SsSetMVol(v, v), as every caller of the game's asks it.
+# @port engine -- KFLibSnd.main_volume's two registers written into the chip
+func main_volume(v: int) -> void:
+	for x in KFLibSnd.main_volume(v, v):
+		spu.write(int(x[0]), int(x[1]))
 
 
 # sub_800152f8: the music playing stopped (SsSeqStop) and closed
 # (SsSeqClose), 0x801b0a04 0.
-# @orig game:0x800152f8 sub_800152f8  status:transcribed -- whole
+# @orig game:0x800152f8 sub_800152f8  status:verified -- the same check's other half, 200 of 200: the word and the number strewn; through music_plan
 func music_stop() -> void:
-	if music_playing != 1:
-		return
-	lib.seq_stop(music_seq)
-	lib.seq_close(music_seq)
-	music_playing = 0
+	for c in music_plan(false, 0, false, -1, music_playing, music_seq):
+		_music_call(c)
 
 
 # Pair `pair` into `slot`: what the slot held closed, the header opened at
@@ -485,8 +515,8 @@ func _rand() -> int:
 # The calls KFSound's routines and the levels' code made, carried out: a
 # key-on to libsnd, the music's -- ["music", SsSeqSetVol's, SsSeqStop's or
 # SsSeqClose's address, the handle, ...] (KFTicks.MUSIC_STOP) -- to its
-# sequence, a VSync a vertical blank's wait for what follows it. The master
-# volume ("volume", SsSetMVol) the port's chip keeps at full.
+# sequence, a VSync a vertical blank's wait for what follows it, and the main
+# volume's ("volume", SsSetMVol).
 # @port engine -- the library's calls of a KFSound routine or a level's code acted out, a VSync as a blank's wait
 func run(w: Dictionary) -> void:
 	var calls: Array = w["calls"]
@@ -495,7 +525,7 @@ func run(w: Dictionary) -> void:
 		match String(c[0]):
 			"vsync":
 				wait += 1
-			"key_on", "music":
+			"key_on", "music", "volume":
 				if wait == 0:
 					_call(c)
 				else:
@@ -506,6 +536,9 @@ func run(w: Dictionary) -> void:
 func _call(c: Array) -> void:
 	if String(c[0]) == "key_on":
 		lib.key_on(int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5]), int(c[6]), int(c[7]))
+		return
+	if String(c[0]) == "volume":
+		main_volume(int(c[1]))
 		return
 	var h := KFLibSnd.s16(int(c[2]))
 	match int(c[1]):

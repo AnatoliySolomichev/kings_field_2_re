@@ -2273,7 +2273,11 @@ in and still on their way, 140 of 140, against `levelload.gd trigger` and
 `step` -- every call in order with its arguments, the level block and the
 music's words. And `game_main` either side of a new game's scene
 (`opening_music_cases`): the music paused and played on, 100 of 100 against
-`menu.gd pause_music`, which `cutscene.gd` acts there.
+`menu.gd pause_music`, which `cutscene.gd` acts there. The chip's main
+volume (`main_volume_cases`: SsSetMVol to the two registers, 300 of 300
+against `libsnd.gd main_volume`), and the music started and stopped
+(`music_start_cases`: `sub_80015240` and `sub_800152f8`, 400 of 400 against
+`audio.gd music_plan`).
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

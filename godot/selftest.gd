@@ -3990,6 +3990,29 @@ func _routines() -> bool:
 					got = 1 if ll_ok and str(ll_got) == str(ll_want) else 0
 					if got == 0 and first == "":
 						first = "%s %s: godot %s %s, the game %s" % [name, str(c.slice(0, 8 + ll_n)), str(ll.row()), str(ll_got), str(c.slice(8 + ll_n)) if name == "object_trigger" else str(ll_want)]
+				"main_volume":
+					var mv := KFLibSnd.main_volume(int(c[0]), int(c[1]))
+					got = 1 if str(mv) == str([[0x180, int(c[2])], [0x182, int(c[3])]]) else 0
+				"music_start":
+					# audio.gd music_plan, the number SsSeqOpen answers laid where
+					# the calls after it take it
+					var ms := KFAudio.music_plan(int(c[0]) == 1, int(c[1]), int(c[2]) != 0, KFLibSnd.s16(int(c[3])),
+						int(c[4]), KFLibSnd.s16(int(c[5])))
+					var ms_play := int(c[4])
+					var ms_seq := KFLibSnd.s16(int(c[5]))
+					var ms_got := []
+					for x in ms:
+						if str(x[0]) == "playing":
+							ms_play = int(x[1])
+							continue
+						if str(x[0]) == "open":
+							ms_seq = int(c[6])
+						var ms_a: Array = [0, int(x[1])] if str(x[0]) == "open" \
+							else x.slice(1).map(func(v): return ms_seq if v == null else int(v))
+						ms_got += [["open", "set_vol", "play", "volume", "stop", "close"].find(str(x[0])) + 1] \
+							+ ms_a + [0, 0, 0].slice(ms_a.size())
+					got = 1 if ms_got == c.slice(10, 10 + 4 * int(c[9])) and ms_play == int(c[7]) \
+						and ms_seq == KFLibSnd.s16(int(c[8])) else 0
 				"opening_music":
 					# cutscene.gd _music's calls; $s1 is whether there is a scene at all
 					var om: Array = KFMenu.pause_music(int(c[2]), int(c[3]), int(c[4]), int(c[0]) == 1) if int(c[1]) == 1 else []
