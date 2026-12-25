@@ -1877,6 +1877,17 @@ or more off); the port works the marks out where they are asked
 fence are held to the game's own (`tools/routines.py creature_query_cases`,
 600 of 600 over level 0); the rest stays `partial`.
 
+**Found later, and half fixed: a drop ring's count is a halfword
+(2026-12-25).** spawn_thing and spawn_gold write the ring's count at
++0x3c with `sh`, and find_free_slot reads it with `lhu`; the port's row
+field `count` (`objrec.gd`) is one byte, so past 256 drops in a ring the
+oldest slot could be taken for a newer one. `loot.gd` writes and reads the
+halfword in the table now (its free_slot held to the game's own, 223 of
+223 ten-slot calls in `free_slot_cases`; the one-byte reading fails 79).
+**Open:** `useitem.gd`'s world objects carry +0x3c as `h3c`, one byte in
+`objtable.gd VIEW_FIELDS` beside `b3d`, so the Orladin arm's gold drops read
+the low byte alone; its free_slot is right over the halfword it is handed.
+
 Settled in the same pass rather than listed: a copy of `in_oriented_rect` in
 `objcoll.gd` that nothing called, with arithmetic that was not the game's
 (removed -- `collision.gd` has the faithful one); `_tick` and `_spring` in

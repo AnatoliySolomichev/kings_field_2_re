@@ -4146,10 +4146,27 @@ func _routines() -> bool:
 					var fs_a := KFLevelIn.free_slot({"mem": fs_mem}, c[0], fs_n, c[2])
 					var fs_b := KFUseItem.free_slot({"objects": fs_objs}, c[0], fs_n, c[2])
 					var fs_want := int(c[3 + 2 * fs_n])
-					got = 1 if fs_a == fs_want and fs_b == fs_want else 0
+					var fs_c := fs_want
+					if fs_n == 10:
+						# loot.gd's, over its rows of the object table's slots, put back after
+						var fs_keep: PackedByteArray = KFObjTable.bytes.duplicate()
+						if KFObjTable.bytes.size() != KFObjTable.SIZE:
+							KFObjTable.bytes.resize(KFObjTable.SIZE)
+						var fs_lo = LOOT_GD.new()
+						var fs_rows := {}
+						for i in fs_n:
+							var fs_k := int(c[0]) + i
+							KFObjTable.put(fs_k, 6, 2, int(c[3 + i]))
+							KFObjTable.put(fs_k, 0x3C, 2, int(c[3 + fs_n + i]))
+							fs_rows[fs_k] = KFObjRec.wrap(fs_k, {})
+						fs_lo.rows = fs_rows
+						fs_c = fs_lo.free_slot(c[0], c[2])
+						fs_lo.free()
+						KFObjTable.bytes = fs_keep
+					got = 1 if fs_a == fs_want and fs_b == fs_want and fs_c == fs_want else 0
 					if got == 0 and first == "":
-						first = "free_slot from %d, %d of them, counter %d: levelin.gd %d, useitem.gd %d, the game %d" % [c[0],
-							fs_n, c[2], fs_a, fs_b, fs_want]
+						first = "free_slot from %d, %d of them, counter %d: levelin.gd %d, useitem.gd %d, loot.gd %d, the game %d" % [
+							c[0], fs_n, c[2], fs_a, fs_b, fs_c, fs_want]
 				"actor_move_3d":
 					# ai.gd move_3d, StubAI's fly_query answering the four in turn
 					var m3 := StubAI.new()

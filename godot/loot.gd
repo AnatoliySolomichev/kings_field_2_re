@@ -1631,6 +1631,7 @@ func spawn(d: Dictionary) -> void:
 	else:
 		r["node"] = null
 	rows[made] = KFObjRec.wrap(made, r)
+	KFObjTable.put(made, 0x3C, 2, int(counters[ring]))   # the count a halfword (sh), as find_free_slot reads it
 	slots.append(made)
 	slots.sort()
 	KFInfo.note("drop: type %d%s in slot %d" % [typ,
@@ -1639,8 +1640,9 @@ func spawn(d: Dictionary) -> void:
 
 # find_free_slot (0x80046034): of the ten slots from `start`, the first whose
 # type is 0xff -- never used, or taken -- else the oldest by the count at its
-# +0x3c, `count` minus it, mod 0x10000. -1 when every one is as new as now.
-# @orig game:0x80046034 find_free_slot  status:transcribed
+# +0x3c, a halfword as spawn writes it, `count` minus it, mod 0x10000; a
+# count of -1 never takes the oldest. -1 when every one is as new as now.
+# @orig game:0x80046034 find_free_slot  status:verified -- the ten slots its callers ask: tools/routines.py free_slot_cases, every one of ten slots of the 400 calls of the game's own (the counter -1 among them, the counts past a byte); the self-test. Its +0x3c was the row's one byte before 2026-12-25, which after 256 drops in a ring could take a newer slot for the oldest
 func free_slot(start: int, count: int) -> int:
 	var oldest := -1
 	var age := 0
@@ -1648,7 +1650,9 @@ func free_slot(start: int, count: int) -> int:
 		var k := start + i
 		if not rows.has(k) or int(rows[k]["type"]) == GONE:
 			return k
-		var dv := count - int(rows[k].value("count", 0))
+		if count == -1:
+			continue
+		var dv := count - KFObjTable.u16(k, 0x3C)
 		if dv < 0:
 			dv += 0x10000
 		if age < dv:
@@ -2941,6 +2945,7 @@ func _gift(t: int) -> void:
 		tn.get_parent().add_child(nd)
 		r["node"] = nd
 	rows[made] = KFObjRec.wrap(made, r)
+	KFObjTable.put(made, 0x3C, 2, int(counters[0x15E]))   # the count a halfword, as the gold ring's
 	slots.append(made)
 	slots.sort()
 	KFInfo.note("gift: type %d made in slot %d" % [t, made])
