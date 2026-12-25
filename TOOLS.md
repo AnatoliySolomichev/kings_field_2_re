@@ -1042,6 +1042,27 @@ state of all 200 slots, each `player_take_hit` with its arguments, the volleys
 and the word `rand` stands at -- a draw too many anywhere shows at once.
 `player_take_hit`, the volley and `actor_vertex_point` are stood in for.
 
+**`objectframe.py`** — the same for the objects: the game's own
+`object_interpreter` against the level's scene, run by `godot/objectcheck.gd`.
+
+```
+python3 tools/objectframe.py                          level 0's sequences, and what they went through
+python3 tools/objectframe.py --export DIR [LEVEL ...] objectframes.json, for godot/objectcheck.gd
+                             [--seed N] [--sequences N]
+godot-4 --headless --path DIR --script res://objectcheck.gd [-- LEVEL ...]
+```
+
+Eight sequences of 240 frames on level 0, after the level's own entry 5 and one
+frame far from everything: every 60 frames the player is set down where USE
+reaches a thing that answers it, and USE pressed, or by, on or in the rectangle
+of any object with an arm. After every frame all 396 records of 68 bytes, the
+place `rand` stands at and the player's place are held to the game's; what is
+not held, and why, is `objectcheck.gd _spared`. `effect_spawn`,
+`player_take_hit` and what USE calls outside the table are stood in for, and a
+USE that would hold the world -- a thing taken, a sign read -- is not pressed.
+The build has level 0's scene alone; for the others build theirs into DIR
+(`tools/level3d.py N --level-only`) and name the levels to both.
+
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.
 

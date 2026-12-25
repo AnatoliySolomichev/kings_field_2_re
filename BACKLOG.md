@@ -1888,6 +1888,34 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: five places where the objects' frame was not the
+game's (2026-12-25).** The game's own `object_interpreter` run beside the
+port's level scene (`tools/objectframe.py`, `godot/objectcheck.gd`): the
+player set down by things, on them and in their rectangles, USE pressed, and
+after every frame the whole table of 396 records, `rand` and the player's
+place compared. It runs on level 0 in the build, 1920 of 1920 frames, and ran
+whole over all 28 levels as it was made, 38520 of 38520. What it found:
+
+* what the level's entry 5 hides answered USE all the same: an inscription
+  (`+0x3e` 0), a barrel or a lever (`+0x3c` 0) not yet brought. Level 0's
+  slots 111, 177, 182 and 214, levels 6, 9 (249, 262), 10 (the lever 90) and
+  22 (28, 95): the port kept those bytes as the disc has them;
+* a chest's lid, a bobbing thing and a seal keep their own state at `+0x40`,
+  and once a frame the port's last copy of the byte went over it: the lid's
+  speed, the height a thing bobs about, and the frames since the key set off
+  for its seal -- which so never counted to the end: the key hung at the seal;
+* the seal's thing gets its depth bias back to 0 as the seal takes it and as
+  it lets it go (`object_mode` 3, `0x80048774`);
+* a door asks which way the player looks (`0x801aec5e`, `0x801b260a`), the
+  view with the tilt a knock-back gives it; the port asked the body's facing,
+  so a door opened while the player was reeling pushed them or not by the
+  wrong angle. A thing handed over is laid out along the same yaw
+  (`spawn_object`).
+
+And one thing that is the game's: clearing the table between levels
+(`sub_8004485c`) marks the slots free and leaves the rest of the bytes, so a
+free record holds what the level before had there. The port does the same.
+
 **Found later, and fixed: a page in a chest could not be read once the chest
 was open (2026-12-25).** `object_mode` (`0x80044900`) takes a chest's thing
 away and gives it back by the class of its type row: a page's (class `0x0d`)

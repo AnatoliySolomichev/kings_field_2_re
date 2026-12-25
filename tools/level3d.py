@@ -2135,6 +2135,7 @@ CASE_EXPORTS = (("against", "the cases against the game's own"),
                 ("routines", "the routine cases"),
                 ("playframe", "the player's frames"),
                 ("actorframe", "the creatures' frames"),
+                ("objectframe", "the objects' frames"),
                 ("effects", "the effect cases"),
                 ("libsnd", "the libsnd cases"),
                 ("guide", "the guide's pages"),
@@ -2174,6 +2175,9 @@ def case_export(name, out):
     elif name == "actorframe":
         import actorframe
         actorframe.export(out)
+    elif name == "objectframe":
+        import objectframe
+        objectframe.export(out)
     elif name == "effects":
         import effects
         effects.export(out)
@@ -2639,10 +2643,10 @@ def verify(out="out/godot"):
     # And then make it answer a question, because loading cleanly only says the
     # syntax is intact. `selftest.gd` replays the frames `tools/movement.py`
     # produced and prints how many of them the GDScript copy reproduced.
-    # The running world and the title's screen run beside it: each only reads
+    # The running world, the title's screen and the objects' frames run beside it: each only reads
     # the project, and keeps its card file under a name of its own.
     from concurrent.futures import ThreadPoolExecutor
-    pool = ThreadPoolExecutor(3)
+    pool = ThreadPoolExecutor(4)
 
     def script(name):
         return pool.submit(subprocess.run, [godot, "--headless", "--path", out,
@@ -2650,7 +2654,7 @@ def verify(out="out/godot"):
                            capture_output=True, text=True, timeout=900)
     has_world = os.path.exists(f"{out}/world00.tscn")
     test = script("selftest")
-    world, title = (script("worldcheck"), script("titlecheck")) if has_world else (None, None)
+    world, title, objects = map(script, ("worldcheck", "titlecheck", "objectcheck")) if has_world else (None,) * 3
     r = test.result()
     # a script error mid-way is a failure even when the counts come out: one
     # once made a check run over an empty table and say only that it differed
@@ -2692,6 +2696,16 @@ def verify(out="out/godot"):
             errors += "SCRIPT ERROR" in line
         if r.returncode != 0 or errors:
             print("the title's screen does not come through")
+            return False
+        # and its objects frame by frame beside the game's own object_interpreter (objectcheck.gd)
+        r = objects.result()
+        errors = 0
+        for line in (r.stdout + r.stderr).splitlines():
+            if line.startswith(("the objects' frames:", "  first")) or "SCRIPT ERROR" in line:
+                print("   " + line.strip())
+            errors += "SCRIPT ERROR" in line
+        if r.returncode != 0 or errors:
+            print("the objects' frames are not the game's")
             return False
     print("godot loads the project cleanly")
     return True

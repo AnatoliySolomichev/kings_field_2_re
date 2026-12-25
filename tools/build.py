@@ -616,6 +616,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/actorframe.py"],
         "the creatures' whole frame, the game's own actor_tick_driver about a walking player",
         ["sequences of the game's own", "Traceback"]))
+    steps.append((["tools/objectframe.py"],
+        "the objects' whole frame, the game's own object_interpreter over a level's table",
+        ["sequences of the game's own", "Traceback"]))
     steps.append((["tools/knock.py", "--game"],
         "what a hit does to the player, against the game's own apply_damage and the three it calls",
         ["what a hit does to the player, against", "first difference"]))

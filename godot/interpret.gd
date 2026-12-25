@@ -68,7 +68,7 @@ func op_at(k: int) -> int:
 # what an arm writes of a later slot that one's arm sees in the same frame.
 # It stops where the port has to let frames go by that the game runs inside
 # the arm (a pad's warp).
-# @orig game:0x80047010 object_interpreter  status:transcribed -- whole: the walk in slot order and the switch, each arm its module's, held to the game's own (PORT.md lists them); worldcheck.gd holds the order to KFObjects.walk_plan, which is held to the game's own; current_object and current_object_type (0x80198394, 0x80198390) are the arms' arguments here
+# @orig game:0x80047010 object_interpreter  status:verified -- tools/objectframe.py: 1920 of 1920 frames of the game's own over level 0, the 396 records, rand and the player's place after each (38520 of 38520 over all 28 levels as it was made); each arm its module's, held to the game's own one by one (PORT.md lists them); worldcheck.gd holds the order to KFObjects.walk_plan; current_object and current_object_type (0x80198394, 0x80198390) are the arms' arguments here
 func walk() -> void:
 	for k in KFObjTable.COUNT:
 		var op := op_at(k)
@@ -83,7 +83,7 @@ func walk() -> void:
 
 # One slot's arm: the switch at 0x800470bc over the modules. False when the
 # walk is to stop.
-# @orig game:0x800470bc object_interpreter+0xac  status:transcribed -- the switch, arm for arm as KFObjects.arm_of (236 of 236 opcodes against the game's own table) names them; 0x08, 0x11, 0x31, 0x57 and 0x59, which no level places, are not called from here
+# @orig game:0x800470bc object_interpreter+0xac  status:verified -- the switch, arm for arm as KFObjects.arm_of (236 of 236 opcodes against the game's own table) names them, and through the objects' frames (tools/objectframe.py); 0x08, 0x11, 0x31, 0x57 and 0x59, which no level places, are not called from here
 func arm(k: int, op: int) -> bool:
 	if op in KFLevers.OPS:
 		_lever(k, op)

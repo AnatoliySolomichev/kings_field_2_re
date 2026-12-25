@@ -268,9 +268,11 @@ func _process(dt: float) -> void:
 		_draw_lift(d)
 
 
+# The yaw the arms keep and ask about is the view's (0x801aec5e, as the last
+# picture was drawn, and 0x801b260a): the player's `seen`, tilts and all.
 # @port helper -- hands swing_step the player, the doorway test and the stamps
 func _step(d: Dictionary) -> void:
-	var w := {"x": player.gx, "z": player.gz, "facing": player.facing,
+	var w := {"x": player.gx, "z": player.gz, "facing": int(player.seen[1]),
 		"saved": int(d["push"]), "stf": player.stf_speed, "fwd": player.fwd_speed}
 	swing_step(d, w, player.coll, func() -> bool: return _swing_clear(d),
 		func(k: int) -> void: _stamp(d, k), func() -> void: KFAudio.get_audio().door(d))
@@ -363,8 +365,8 @@ func _swing_clear(d: Dictionary) -> bool:
 
 # @port helper -- hands double_step the player, the doorway test and the stamps
 func _double(d: Dictionary) -> void:
-	var w := {"x": player.gx, "z": player.gz, "facing": player.facing,
-		"view": int(player.view_angles()[1]), "saved": int(saved[int(d["op"])]),
+	var w := {"x": player.gx, "z": player.gz, "facing": int(player.seen[1]),
+		"view": int(player.seen[1]), "saved": int(saved[int(d["op"])]),
 		"stf": player.stf_speed, "fwd": player.fwd_speed}
 	double_step(d, w, player.coll, func() -> bool: return _double_clear(d),
 		func(k: int) -> void: _stamp(d, k), func() -> void: KFAudio.get_audio().door(d))

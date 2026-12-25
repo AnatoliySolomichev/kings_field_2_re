@@ -340,7 +340,7 @@ func table_sync(objs := []) -> void:
 		objs = views()
 	for k in objs.size():
 		var o = objs[k]
-		if o != null and fired.has(k):
+		if o != null and fired.has(k) and not rows.has(k):
 			o["b40"] = int(fired[k])
 		KFObjTable.put_view(k, o)
 
@@ -629,7 +629,8 @@ func _bytes_back(w: Dictionary) -> int:
 			o["b1"] = KFLevelIn.rd(m, KFLevelIn.O(k, 1))
 			o["ha"] = KFLevelIn.rd(m, KFLevelIn.O(k, 0xA), 2)
 		_write_view(k, o)
-		fired[k] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x40))
+		if not rows.has(k):                 # a row's is its arm's own: a spring, a count, a height
+			fired[k] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x40))
 		var x: int = KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x14), 4))
 		if x != int(o["x"]):
 			_move_x(k, x)
@@ -639,6 +640,12 @@ func _bytes_back(w: Dictionary) -> int:
 				finds[k][13] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3A), 2)
 			if (finds[k] as Array).size() > 14:
 				finds[k][14] = b0           # kept, or views() hands the first frame's back
+			if (finds[k] as Array).size() > 20:
+				# what object_interact and the levels' entry 0 ask of a page,
+				# a lever or a barrel not yet brought (+0x3e and +0x3c 0)
+				finds[k][16] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3D))
+				finds[k][19] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3C))
+				finds[k][20] = KFLevelIn.rd(m, KFLevelIn.O(k, 0x3E))
 			if typ == 0xFF or (b0 == 0 and _find_node(k) != null):
 				_free_find(k)
 			elif _find_node(k) != null:
@@ -1923,7 +1930,7 @@ static func _fade(r) -> void:
 # and the key goes, the seal unseen; the thing lifts 0x30 a frame for 0x1f
 # frames, takes opcode 0x10 with its height at +0x40, and is free to take.
 # tools/seals.py seal_step.
-# @orig game:0x8004847c object_interpreter+0x146c  status:verified -- 7600 of 7600 frames of the game's own arm over levels 14, 16 and 17, every seal opened in play and before, every field of the seal, the thing and the key (tools/seals.py); its object_sound at the key's arrival (heard); not the fade drawn (+2, +5, +0x10) or +0xe
+# @orig game:0x8004847c object_interpreter+0x146c  status:verified -- 7600 of 7600 frames of the game's own arm over levels 14, 16 and 17, every seal opened in play and before, every field of the seal, the thing and the key (tools/seals.py); its object_sound at the key's arrival (heard); not the fade drawn (+2, +5, +0x10); the thing's +0xe through the objects' frames (tools/objectframe.py)
 static func seal_step(s, a, b, c: KFCollision) -> void:
 	var st := int(s["state"])
 	if st == 0:
@@ -1933,6 +1940,7 @@ static func seal_step(s, a, b, c: KFCollision) -> void:
 			s["state"] = 8
 		else:
 			thing_mode(a, 0, 0)
+			thing_mode(a, 3, 0)            # .L104, the chests' own
 			s["state"] = 1
 	elif st == 1:
 		if int(s["lock"]) == OPENED:
@@ -1987,6 +1995,7 @@ static func seal_step(s, a, b, c: KFCollision) -> void:
 			s["state"] = 7
 	elif st == 7:
 		thing_mode(a, 2, 0)
+		thing_mode(a, 3, 0)                # 0x80048774
 		s["op"] = 0xFF
 		s["state"] = 8
 
@@ -2961,7 +2970,7 @@ func _gift(t: int) -> void:
 		"c": int(tr.get("c", 0)), "e": int(tr.get("e", 0)), "lock": FREE, "b0": 2, "b1": 0x80,
 		"bias": 0, "inside": 0, "op": 0xFF, "state": 0, "vel": 0, "rest": 0, "angles": [0, 0, 0],
 		"skin": {}, "model": 0,
-		"pos": gift_place(c, Vector3i(player.gx, player.gy, player.gz), int(player.facing))}
+		"pos": gift_place(c, Vector3i(player.gx, player.gy, player.gz), int(player.seen[1]))}
 	r["node"] = null
 	if templates.has(t) and templates[t]["node"]:
 		var tn: Node3D = templates[t]["node"]
@@ -3168,6 +3177,13 @@ func views() -> Array:
 		out[k]["b3d"] = KFObjTable.u8(k, 0x3D)
 		if r.has("ring"):
 			out[k]["b39"] = int(r["ring"])
+		if r is KFObjRec:
+			# the record is the table's own: what its arm keeps there -- the
+			# lid's spring, the seal's count, a bobbing thing's height, the
+			# clock -- handed back as it stands, not as the placement had it
+			for q in [["b1", 1, 1], ["ha", 0xA, 2], ["b39", 0x39, 1], ["h3a", 0x3A, 2],
+					["b3e", 0x3E, 1], ["b3f", 0x3F, 1], ["b40", 0x40, 1]]:
+				out[k][q[0]] = KFObjTable.u8(k, q[1]) if q[2] == 1 else KFObjTable.u16(k, q[1])
 	var dn := get_node_or_null("../Doors")
 	if dn:
 		for d in dn.doors + dn.lifts + dn.gates + dn.walls:
