@@ -528,7 +528,10 @@ func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
 	return q
 
 
-# @orig game:0x80033f38 collide_query  status:partial -- the floor alone, at a creature's size, for actor_move_horizontal's probes
+# collide_wrapper_actor as actor_move_horizontal's two probes ask it, and
+# collision_surface read after: the floor at the creature's size, with its
+# flags' two bits.
+# @orig game:0x80033d08 collide_wrapper_actor  status:verified -- the surface it leaves, at a creature's radius and height and flags: tools/routines.py probe_floor_cases, 600 of 600 calls of the game's own over level 0's collision, half at its water's cells; the self-test
 func _floor_at(a: Dictionary, x: int, z: int) -> int:
 	var keep_r := coll.radius
 	var keep_b := coll.body

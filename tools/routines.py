@@ -437,6 +437,7 @@ def cases(n=300, snap=SNAP):
     out["volley"] = volley_cases(cpu, rg)
     out["collide_surface"] = surface_cases(rg)
     out["creature_surface"] = creature_surface_cases(rg)
+    out["creature_probe"] = probe_floor_cases(rg)
     return out
 
 
@@ -2139,6 +2140,44 @@ def creature_surface_cases(rg, n=600):
         fl = rg.choice((0, 0x4000, 0x8000, 0xC000))
         got = call(cpu, COLLIDE_SURFACE, x, y, z, r, h | (fl << 16))
         rows.append([x, y, z, r, h, fl, got, s32(cpu.rd(LAYER_BASE, 4)), cpu.rd(LAYER_OFFSET, 2), 1])
+    return rows
+
+
+COLLIDE_WRAPPER_ACTOR, COLLISION_SURFACE = 0x80033D08, 0x801E6474
+
+
+def probe_floor_cases(rg, n=600):
+    """collide_wrapper_actor (0x80033d08) as actor_move_horizontal's two
+    probes ask it and read collision_surface after: a creature's radius and
+    its height with its flags' two bits in the top, the game's own over
+    level 0's collision as the snapshot holds it, on a machine of its own --
+    half the places at the water's cells, half strewn over the grid, heights
+    about the floors. Each row: x, y, z, the radius, the height, the flags,
+    the surface, and 1."""
+    import mipsrun
+    lvl = json.load(open(os.path.join(ROOT, "out", "godot", "coll00.json")))
+    cells, shapes = lvl["cells"], lvl["shapes"]
+    water = []
+    for i in range(0, len(cells), 3):
+        sh = shapes.get(str(cells[i]))
+        if sh and any(int(ins[0]) == 0x18 for ins in sh.get("ins", [])):
+            water.append(i // 6)
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    rows = []
+    for _ in range(n):
+        if rg.random() < 0.5:
+            cell = rg.choice(water)
+            x = ((cell % 80) << 11) + rg.randrange(0x800)
+            z = ((cell // 80) << 11) + rg.randrange(0x800)
+        else:
+            x, z = rg.randrange(80 << 11), rg.randrange(80 << 11)
+        grid = LEVEL_GRID + (z >> 11) * 800 + (x >> 11) * 10
+        y = -(cpu.rd(grid + rg.choice((1, 6)), 1) << 7) + rg.choice((0, -1, 1, rg.randrange(-0x800, 0x400)))
+        r = rg.choice((0x100, 0x200, 0x320, rg.randrange(0x40, 0x600)))
+        h = rg.choice((0x400, 0x6A4, rg.randrange(0x100, 0x1000)))
+        fl = rg.choice((0, 0, 0x4000, 0x8000, 0xC000))
+        call(cpu, COLLIDE_WRAPPER_ACTOR, x, y, z, r, h | (fl << 16))
+        rows.append([x, y, z, r, h, fl, s32(cpu.rd(COLLISION_SURFACE, 4)), 1])
     return rows
 
 

@@ -3925,6 +3925,15 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"creature_probe":
+					# ai.gd _floor_at over level 0's collision for a creature of the
+					# case's size and flags
+					var cp := KFCreatureAI.new()
+					cp.coll = coll
+					got = cp._floor_at({"py": c[1], "radius": c[3], "height": c[4], "eflags": c[5]}, c[0], c[2])
+					want = c[6]
+					if got != want and first == "":
+						first = "creature_probe %s: godot %d, the game %d" % [str(c.slice(0, 6)), got, want]
 				"creature_surface":
 					# ai.gd v_surface over level 0's collision for a creature whose
 					# flags carry the two bits
