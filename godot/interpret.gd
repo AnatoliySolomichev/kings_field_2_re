@@ -105,7 +105,7 @@ func arm(k: int, op: int) -> bool:
 		return true
 	close()
 	if own.has(k):
-		var d: Dictionary = own[k]
+		var d = own[k]                  # a pedestal's is its record
 		if op in DOOR_OPS:
 			if int(d["state"]) != 0:
 				dr._double(d) if op in DOUBLE_OPS else dr._step(d)

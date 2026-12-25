@@ -485,6 +485,7 @@ def key_cases():
 SILVIERA_KEY, PEDESTAL = 141, 0x101
 KEY_RING, KEY_RING_SIZE = 380, 16       # pedestal_put_key's find_free_slot(0x17c, 0x10)
 KEY_START, KEY_END = (0, -0x600, 0x190), (0, -0x500, 0)   # 0x8009c318, 0x8009c320
+CORRIDOR_KEY, CORRIDOR_LEVEL, CORRIDOR_REST = 0x86, 23, -0x480    # the arm writes KEY_END's height for this one (gp+0x10e)
 KEY_FRAMES = 20                         # the arm's last argument to object_use_state
 KEY_OP, AT_REST, NO_KEY = 0x70, 0x63, 0xFF
 
@@ -499,7 +500,7 @@ def put_key(p, item, ring):
             "angles": [0, 0, 0], "b0": 0, "b1": 0x80, "link": 0}
 
 
-def use_state(p, key):
+def use_state(p, key, end=KEY_END):
     """object_use_state (0x80046914) as opcode 0x18's arm calls it, with
     (0x8009c318, 0x8009c320, 0, 20). At state 0 with a lock other than 0xff
     the key is set up -- init_object_record, opcode 0x70, the pedestal's +0,
@@ -522,7 +523,7 @@ def use_state(p, key):
     p["n"] = (p["n"] + 1) & 0xFF
     t = (p["n"] << 12) // KEY_FRAMES
     a = weapon.vec_rotate(p["angles"], KEY_START)
-    b = weapon.vec_rotate(p["angles"], KEY_END)
+    b = weapon.vec_rotate(p["angles"], end)
     key["pos"] = [lerp(a[i], b[i], t) + p["pos"][i] for i in range(3)]
     if p["n"] < KEY_FRAMES:
         return False
@@ -531,31 +532,33 @@ def use_state(p, key):
     return True
 
 
-def pedestal_step(p, key, gate):
+def pedestal_step(p, key, gate, end=KEY_END):
     """One frame of opcode 0x18's arm (0x8004aeb8): the pedestal `p` (slot,
     state, lock, ring, n, pos, angles, b0, tail), its key -- the object in
     slot 380 + its ring -- and the object its tail[3] names, `gate` (lock).
     A pedestal not at state 0 whose key is gone (taken: the type 0xff) goes
     back to state 0 with the lock 0xff, and the gate loses its mask (tail[5],
     or tail[2] when that is 0xff); then use_state, and on the frame the key
-    comes to rest the gate's lock takes tail[2]. True on that frame."""
+    comes to rest the gate's lock takes tail[2]. True on that frame. `end` is
+    0x8009c320 as it stands: before all this the arm makes its height
+    CORRIDOR_REST for a key 0x86 on level 23, and nothing puts it back."""
     t = p["tail"]
     if p["state"] != 0 and key is not None and key["type"] == NO_KEY:
         p["lock"], p["state"] = 0xFF, 0
         gate["lock"] &= ~(t[5] if t[5] != 0xFF else t[2]) & 0xFF
-    if key is None or not use_state(p, key):
+    if key is None or not use_state(p, key, end):
         return False
     gate["lock"] |= t[2]
     return True
 
 
-def pedestal_run(p, gate, item=SILVIERA_KEY, ring=0, frames=KEY_FRAMES + 2):
+def pedestal_run(p, gate, item=SILVIERA_KEY, ring=0, frames=KEY_FRAMES + 2, end=KEY_END):
     """The key put on `p` and the frames after, as [(state, n, key x, y, z,
     the key's +0x38, the gate's lock)]."""
     key = put_key(p, item, ring)
     rows = []
     for _ in range(frames):
-        pedestal_step(p, key, gate)
+        pedestal_step(p, key, gate, end)
         rows.append((p["state"], p["n"], *key["pos"], key["lock"], gate["lock"]))
     return rows, key
 
@@ -723,6 +726,7 @@ def pedestal_check(out=sys.stdout, verbose=False):
 
 
 PEDESTAL_PUT_KEY = 0x8005C7E8
+CURRENT_LEVEL_BLOCK = 0x8018FAD8
 
 
 def pedestal_game_runs(snap="silv1"):
@@ -732,21 +736,29 @@ def pedestal_game_runs(snap="silv1"):
     pedestal_put_key, then the opcode-0x18 arm frame by frame -- with
     object_use_state, vec_rotate and its MVMVA -- and last the key taken (its
     type 0xff) for the reset. For pedestals 108 (a half turn), 192 (none) and
-    110 (a quarter): [(slot, frames alike, frames)]."""
+    110 (a quarter); and over level 23 in one machine, one after another, two
+    of its own with the corridor's key and one with Silviera's after them,
+    which rests where the corridor's left the height:
+    [(slot, frames alike, frames)]."""
     import mipsrun
     path = os.path.join(ROOT, "out", "snap", snap + ".ram")
     if not os.path.exists(path):
         return []
-    ram = open(path, "rb").read()
-    out = []
+    import seals
+    ram, own = open(path, "rb").read(), mipsrun.object_cpu(seals.level_ram(CORRIDOR_LEVEL))
+    own.wr(CURRENT_LEVEL_BLOCK, 1, CORRIDOR_LEVEL)
+    out, end = [], KEY_END
     ot, stride = mipsrun.OBJECT_TABLE, mipsrun.OBJECT_STRIDE
-    for slot in (108, 192, 110):
-        cpu = mipsrun.object_cpu(ram)
+    for slot, item in ((108, SILVIERA_KEY), (192, SILVIERA_KEY), (110, SILVIERA_KEY),
+                       (88, CORRIDOR_KEY), (93, CORRIDOR_KEY), (89, SILVIERA_KEY)):
+        cpu = own if slot in (88, 89, 93) else mipsrun.object_cpu(ram)
+        if item == CORRIDOR_KEY:
+            end = (KEY_END[0], CORRIDOR_REST, KEY_END[2])
         rec = ot + stride * slot
         if cpu.rd(rec + 0x38, 1) != 0xFF:
             continue
         raw = bytes(cpu.rd(rec + i, 1) for i in range(stride))
-        ped = {"slot": slot, "state": 0, "lock": SILVIERA_KEY,
+        ped = {"slot": slot, "state": 0, "lock": item,
                "ring": 0xFF, "n": raw[0x40],
                "pos": list(struct.unpack_from("<3i", raw, 0x14)),
                "angles": list(struct.unpack_from("<3h", raw, 0x24)),
@@ -754,11 +766,11 @@ def pedestal_game_runs(snap="silv1"):
         gslot = ped["tail"][3]
         grec = ot + stride * gslot
         gate = {"lock": cpu.rd(grec + 0x38, 1)}
-        cpu.wr(rec + 0x38, 1, SILVIERA_KEY)          # use_item: the lock, the state
+        cpu.wr(rec + 0x38, 1, item)                  # use_item: the lock, the state
         cpu.wr(rec + 8, 2, 0)
-        cpu.call(PEDESTAL_PUT_KEY, rec, SILVIERA_KEY)
+        cpu.call(PEDESTAL_PUT_KEY, rec, item)
         ring = cpu.rd(rec + 0x39, 1)
-        key = put_key(ped, SILVIERA_KEY, ring)
+        key = put_key(ped, item, ring)
         krec = ot + stride * (KEY_RING + ring)
         alike = n = 0
         for f in range(KEY_FRAMES + 4):
@@ -766,7 +778,7 @@ def pedestal_game_runs(snap="silv1"):
                 cpu.wr(krec + 6, 2, NO_KEY)
                 key["type"] = NO_KEY
             mipsrun.object_arm(cpu, slot)
-            pedestal_step(ped, key, gate)
+            pedestal_step(ped, key, gate, end)
             game = (cpu.rd(rec + 8, 2), cpu.rd(rec + 0x38, 1), cpu.rd(rec + 0x40, 1),
                     [mipsrun.s32(cpu.rd(krec + 0x14 + 4 * i, 4)) for i in range(3)],
                     cpu.rd(krec + 4, 1), cpu.rd(krec + 0x38, 1), cpu.rd(krec + 0x40, 2),
@@ -789,7 +801,7 @@ def pedestal_game_check(out=sys.stdout):
     alike = sum(r[1] for r in runs)
     n = sum(r[2] for r in runs)
     print(f"  {alike} of {n} frames of the game's own pedestal arm and object_use_state, "
-          f"run over silv1 by tools/mipsrun.py from its own pedestal_put_key, are "
+          f"run over silv1 and level 23 by tools/mipsrun.py from its own pedestal_put_key, are "
           f"pedestal_step's -- the pedestal's state, lock and count, the key's place, "
           f"opcode, +0x38, +0x40 and angles, the gate's lock; pedestals "
           f"{', '.join(str(r[0]) for r in runs)}, each to rest and then the key taken",
@@ -893,19 +905,24 @@ def export(out_dir):
         falls.append({"op": op, "drop": drop, "vel": vel, "rest": rest,
                       "frames": [list(f) for f in fall_path(op, drop, vel, rest)]})
     # level 4's pedestal 108 (cell (33,23)), turned 0x800, and one at no
-    # turn, each to rest and then the key taken back: the reset
+    # turn, each to rest and then the key taken back: the reset. And one with
+    # the corridor's key on level 23, and Silviera's on level 4 after it
     pedestals = []
-    for pos, ang, tail in (([68072, -14080, 48000], [0, 2048, 0], [255, 255, 2, 91, 255, 2, 255, 255]),
-                           ([60952, -14080, 50304], [0, 0, 0], [255, 255, 1, 91, 255, 1, 255, 255]),
-                           ([12000, -18688, 133000], [0, 1024, 0], [255, 255, 3, 92, 255, 255, 255, 255])):
+    low = (KEY_END[0], CORRIDOR_REST, KEY_END[2])
+    for pos, ang, tail, item, lv, end in (
+            ([68072, -14080, 48000], [0, 2048, 0], [255, 255, 2, 91, 255, 2, 255, 255], SILVIERA_KEY, 4, KEY_END),
+            ([60952, -14080, 50304], [0, 0, 0], [255, 255, 1, 91, 255, 1, 255, 255], SILVIERA_KEY, 4, KEY_END),
+            ([12000, -18688, 133000], [0, 1024, 0], [255, 255, 3, 92, 255, 255, 255, 255], SILVIERA_KEY, 4, KEY_END),
+            ([128624, -20224, 137216], [0, 3072, 0], [255, 255, 1, 91, 255, 1, 255, 255], CORRIDOR_KEY, 23, low),
+            ([68072, -14080, 48000], [0, 2048, 0], [255, 255, 2, 91, 255, 2, 255, 255], SILVIERA_KEY, 4, low)):
         ped = {"slot": 108, "state": 0, "lock": 0xFF, "ring": 0xFF, "n": 0xFF, "pos": pos,
                "angles": ang, "b0": 2, "tail": tail}
         gate = {"lock": 0xFC}
-        rows, key = pedestal_run(ped, gate)
+        rows, key = pedestal_run(ped, gate, item, end=end)
         key["type"] = NO_KEY                      # taken back
-        pedestal_step(ped, key, gate)
+        pedestal_step(ped, key, gate, end)
         rows.append((ped["state"], ped["n"], *key["pos"], ped["lock"], gate["lock"]))
-        pedestals.append({"pos": pos, "angles": ang, "tail": tail,
+        pedestals.append({"pos": pos, "angles": ang, "tail": tail, "key": item, "level": lv,
                           "frames": [list(r) for r in rows]})
     doc = {"lid": [list(r) for r in lid_cycle()],
            "big": [list(r) for r in big_cycle()], "flights": flights,

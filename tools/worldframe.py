@@ -89,6 +89,8 @@ CUTSCENE_RESET, SCENE_OP, PAD_OP, GOLD, INN_PRICE = 0x80061918, 0xE4, 0xEB, 0x80
 # fade_frames, res_wait, MoveImage, DrawSync, SsSetMVol, SsSeqPause and SsSeqReplay: the frames and the sound of a scene
 SCENERY = (0x80046C00, 0x80019AB4, 0x80079E90, 0x80079BA0, 0x800699D8, 0x8007311C, 0x80067ACC)
 HOME = {0x82: 4, 0x83: 17, 0x84: 5, **{PLACES + i: i for i in range(12)}}      # the things that take the player to a level, and which
+PEDESTALS = {0x101: 0x8D, 0x102: 0x88, 0x13F: 0x86, 0x140: 0x85}      # their types, and the key each holds
+FACED = 0x140                        # the one that asks to be faced
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
@@ -363,8 +365,13 @@ def _job(job):
         face, talk = movement.vec_angle(R.s32(R.s32(cpu.rd(a + 0x2C, 4)) - x), R.s32(R.s32(cpu.rd(a + 0x34, 4)) - z)) & 0xFFF, True
     elif answering and how < 0.6:
         k = rg.choice(answering[rg.choice(sorted(answering))])
+        free = [k for k in range(O.COUNT) if cpu.rd(O.TABLE + O.STRIDE * k + 6, 2) in PEDESTALS]
         if only == "item" and lv in WANTED and rg.random() < 0.5:
             st["wants"], k = rg.choice(WANTED[lv])
+        elif only == "item" and free and rg.random() < 0.5:
+            faced = [k for k in free if cpu.rd(O.TABLE + O.STRIDE * k + 6, 2) == FACED]
+            k = rg.choice(faced if faced and rg.random() < 0.6 else free)
+            st["wants"] = PEDESTALS[cpu.rd(O.TABLE + O.STRIDE * k + 6, 2)]
         elif only == "item":
             k = rg.choice([k] + [k for k in range(O.COUNT) if cpu.rd(O.TABLE + O.STRIDE * k + 6, 2) != 0xFF
                                  and cpu.rd(O.TABLE + O.STRIDE * k + 0x38, 1) in THINGS] * 2)
@@ -373,6 +380,10 @@ def _job(job):
             cpu.wr(PACK + st["wants"], 1, 1)
         (x, y, z), face = O._before(rg, cpu, k)
         before = True
+        if only == "item" and cpu.rd(O.TABLE + O.STRIDE * k + 6, 2) == FACED:
+            face, far = cpu.rd(O.TABLE + O.STRIDE * k + 0x26, 2) + 0x800 + rg.randrange(-0x140, 0x140) & 0xFFF, rg.randrange(0x300, 0x600)
+            x = R.s32(cpu.rd(O.TABLE + O.STRIDE * k + 0x14, 4)) - (movement.game_cos(face + 0x400) * far >> 12)
+            z = R.s32(cpu.rd(O.TABLE + O.STRIDE * k + 0x1C, 4)) - (movement.game_sin(face + 0x400) * far >> 12)
     elif creatures and how < 0.85:
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))

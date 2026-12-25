@@ -1903,6 +1903,24 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a key on its pedestal, byte for byte (2026-12-25).**
+`tools/worldframe.py --only item` now stands before free pedestals with their
+key in the pack (`PEDESTALS`), and found four things. The arm of opcode 0x18
+**writes the height a key rests at**: a key of the corridor (`0x86`) on level
+23 makes `0x8009c322` -0x480 in place of the -0x500 GAME.EXE's data has
+(`0x8004af24`), and nothing puts it back, so every pedestal after it, on any
+level, has its key 0x80 lower until GAME.EXE is loaded again; the port's key
+stood 0x80 too high (`loot.gd key_end`). `pedestal_put_key` writes the type
+and `+0x38` and no more, and `init_object_record` leaves `+8`, the place,
+`+0x2a` and `+0x39` on alone, where the port gave a made key a whole new
+record. The pedestals' rows are the object table's own records now, with
+their count at `+0x40` among them. And the harness pressed USE on a thing in
+flight one frame late: the flight reads the pad once before its first frame.
+The yaw of a taken thing was left out of the comparison and hid it; it is
+compared now. 6849 of 6849 frames over the eight levels with pedestals or
+seals, seed 0x51, all four kinds of key put down, and 10 167 of 10 167 over all
+levels, seed 0x61.
+
 **Found later, and fixed: a hit's mark on a creature that sleeps (2026-12-25).**
 A creature woken takes its kind's flags over again (`actor_copy_kind`, `+0x28`
 from the kind's `+0x34`), as it takes its health and its bytes. The port

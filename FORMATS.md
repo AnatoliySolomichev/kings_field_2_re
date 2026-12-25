@@ -4017,6 +4017,12 @@ state 1                  the count + 1; the key at the pedestal plus
 the object `+0x3b` names: a gate (opcode 2, "A gate"), which USE then opens.
 So the key comes down from 0x600 above and 0x190 in front of the pedestal to
 0x500 above it in twenty frames, and the gate is open to USE from the last.
+**The height is written over.** Before all of it the arm asks for a key of
+the corridor (`0x86`) in the slot on level 23 (`current_level_block`, or
+`pending_level` while a change is on) and stores -0x480 at `0x8009c322`
+(gp+0x10e, `0x8004af24`), the Y of the second vector, where GAME.EXE's data has
+-0x500. Nothing else writes it: from then on every pedestal's key comes to rest
+at 0x480, Silviera's on level 4 too, until GAME.EXE comes off the disc again.
 **Checked**: replayed from `silv1`'s pedestal and gate, the model ends where
 `silv2` has them -- the pedestal at 0x63 with its count at 20, the key at the
 pedestal's x and z and 0x500 above, its angles the pedestal's and its scale
@@ -4028,7 +4034,9 @@ runs the game's own `pedestal_put_key` and then the arm, with
 pedestals 108, 192 and 110 (a half, no and a quarter turn), each to rest and
 then with the key taken -- **72 of 72** frames are `pedestal_step`'s: the
 pedestal's state, lock and count, the key's place, opcode, `+0x38`, `+0x40`
-and angles, and the gate's lock (`tools/chests.py pedestal_game_check`). The key's own opcode, `0x70`, is one the
+and angles, and the gate's lock (`tools/chests.py pedestal_game_check`) -- and
+**72 of 72** over level 23, two pedestals with the corridor's key and
+Silviera's on a third after them. The key's own opcode, `0x70`, is one the
 executable hands to `level_hooks + 0x24` -- level 4's is `jr $ra`, so the key
 just stands there.
 

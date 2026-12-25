@@ -83,7 +83,14 @@ const LIGHT_ARROWS := 0x94
 const KEY_RING := 380              # pedestal_put_key's find_free_slot(0x17c, 0x10, -1)
 const KEY_RING_SIZE := 16
 const KEY_START := [0, -0x600, 0x190]   # 0x8009c318: where the key is set down, turned by the pedestal
-const KEY_END := [0, -0x500, 0]         # 0x8009c320: where it comes to rest
+# 0x8009c320, where it comes to rest: GAME.EXE's data, which the arm writes --
+# a key of the corridor (0x86) on a pedestal of level 23 makes the height
+# CORRIDOR_REST, and it stays so for every pedestal after, on any level, until
+# GAME.EXE comes off the disc again (loadscreen.gd _init_game)
+static var key_end := [0, -0x500, 0]
+const CORRIDOR_KEY := 0x86
+const CORRIDOR_LEVEL := 23
+const CORRIDOR_REST := -0x480           # gp+0x10e, 0x8004af24
 const KEY_FRAMES := 20             # the arm's last argument to object_use_state
 const KEY_OP := 0x70               # the key on a pedestal: level_hooks+0x24, which on level 4 does nothing
 const AT_REST := 0x63
@@ -246,11 +253,12 @@ func _ready() -> void:
 			pd[key] = int(v) if typeof(v) == TYPE_FLOAT else v
 		pd["angles"] = (pd["angles"] as Array).map(func(v): return int(v))
 		pd["tail"] = (pd["tail"] as Array).map(func(v): return int(v))
-		pd["lock"] = int(pd["tail"][0])
-		pd["ring"] = int(pd["tail"][1])
-		pd["state"] = 0
-		pd["n"] = 0
-		pedestals.append(pd)
+		# its place, angles, +0, opcode, state, lock, ring and count are the table's
+		var own := {}
+		for key in ["slot", "tail", "reach", "top"]:
+			if pd.has(key):
+				own[key] = pd[key]
+		pedestals.append(KFObjRec.wrap(int(pd["slot"]), own))
 	for f in doc.get("find", []):
 		finds[int(f[0])] = (f as Array).map(func(v): return int(v))
 		if not came.is_empty() and f.size() > 10 and KFObjTable.u8(int(f[0]), 4) == 9:
@@ -617,21 +625,7 @@ func _bytes_back(w: Dictionary) -> int:
 		if o == null:
 			var made := KFLevelIn.rd(m, KFLevelIn.O(k, 6), 2)
 			if key_templates.has(made):     # level 17's thing, as its entry 5 makes it
-				# its bytes first: the row _new_key makes is a view of the table
-				var b0k := KFLevelIn.rd(m, KFLevelIn.O(k))
-				var bias := KFLevelIn.rd(m, KFLevelIn.O(k, 0xE), 2)
-				var at := Vector3i(KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x14), 4)),
-					KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x18), 4)),
-					KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x1C), 4)))
-				var ang := [KFLevelIn.rd(m, KFLevelIn.O(k, 0x24), 2),
-					KFLevelIn.rd(m, KFLevelIn.O(k, 0x26), 2), KFLevelIn.rd(m, KFLevelIn.O(k, 0x28), 2)]
-				_new_key(k, made, KFLevelIn.rd(m, KFLevelIn.O(k, 0x38)),
-					KFLevelIn.rd(m, KFLevelIn.O(k, 0x3C), 2))
-				rows[k]["b0"] = b0k
-				rows[k]["pos"] = at
-				rows[k]["angles"] = ang
-				rows[k]["bias"] = bias
-				rows[k]["base"] = 0
+				_new_key(k, made)               # its bytes are in the table
 				KFInfo.note("bytes: slot %d made, a thing of type 0x%x" % [k, made])
 			else:
 				KFInfo.note("bytes: slot %d made, not in the port" % k)
@@ -3123,13 +3117,15 @@ func use_item(id: int) -> void:
 		if o == null:
 			continue
 		if o.get("made", false):
-			_new_key(k, int(o["type"]), int(o["lock"]), int(o["h3c"]))
-			if int(o["b0"]) != 0 and rows.has(k):   # level 17's thing: up, at its place
+			KFLevelIn.init_record({"mem": {}, "objtable": true}, k)
+			KFObjTable.put(k, 0x38, 1, int(o["lock"]))
+			KFObjTable.put(k, 0x3C, 2, int(o["h3c"]))       # find_free_slot's
+			_new_key(k, int(o["type"]))
+			if int(o["b0"]) != 0:                # level 17's thing: up, at its place
 				rows[k]["b0"] = int(o["b0"])
 				rows[k]["pos"] = Vector3i(int(o["x"]), int(o["y"]), int(o["z"]))
 				rows[k]["angles"] = [0, int(o["yaw"]) & 0xFFFF, 0]
 				rows[k]["bias"] = -0x64 & 0xFFFF
-				rows[k]["base"] = 0
 			KFInfo.note("use: an object made in slot %d, type 0x%x" % [k, int(o["type"])])
 			continue
 		if before[k] == null:
@@ -3249,11 +3245,7 @@ func views() -> Array:
 			# the record is the table's own: what its arm keeps there -- the
 			# lid's spring, the seal's count, a bobbing thing's height, the
 			# clock -- handed back as it stands, not as the placement had it
-			out[k]["yaw"] = KFObjTable.s16(k, 0x26)     # a thing made here has no find row to say it
-			out[k]["height"] = KFObjTable.u16(k, 0xC)
-			for q in [["b1", 1, 1], ["ha", 0xA, 2], ["b39", 0x39, 1], ["h3a", 0x3A, 2],
-					["b3e", 0x3E, 1], ["b3f", 0x3F, 1], ["b40", 0x40, 1]]:
-				out[k][q[0]] = KFObjTable.u8(k, q[1]) if q[2] == 1 else KFObjTable.u16(k, q[1])
+			_as_table(out[k], k)
 	var dn := get_node_or_null("../Doors")
 	if dn:
 		for d in dn.doors + dn.lifts + dn.gates + dn.walls:
@@ -3267,9 +3259,9 @@ func views() -> Array:
 		var k := int(pd["slot"])
 		if out[k] == null:
 			continue
+		_as_table(out[k], k)
 		out[k]["lock"] = int(pd["lock"])
 		out[k]["state"] = int(pd["state"])
-		out[k]["b39"] = int(pd["ring"])
 	for k in held_locks:
 		if out[k] == null:
 			continue
@@ -3280,6 +3272,16 @@ func views() -> Array:
 			if held_locks[k].has(key):
 				out[k][key] = int(held_locks[k][key])
 	return out
+
+
+# Slot k's row of views() as its record stands, for one the table itself keeps.
+# @port helper -- a world row's bytes out of the table
+static func _as_table(o: Dictionary, k: int) -> void:
+	o["yaw"] = KFObjTable.s16(k, 0x26)          # a thing made here has no find row to say it
+	o["height"] = KFObjTable.u16(k, 0xC)
+	for q in [["b1", 1, 1], ["ha", 0xA, 2], ["b39", 0x39, 1], ["h3a", 0x3A, 2],
+			["b3e", 0x3E, 1], ["b3f", 0x3F, 1], ["b40", 0x40, 1]]:
+		o[q[0]] = KFObjTable.u8(k, q[1]) if q[2] == 1 else KFObjTable.u16(k, q[1])
 
 
 # What use_item wrote of an object, into what keeps it: a pedestal's lock,
@@ -3378,7 +3380,7 @@ static func key_test(r, kind: String, key: int) -> int:
 # and +0x38 0, and the pedestal's +0x39 its place in the ring. The object is
 # a copy of the key's hidden qNNN node; object_use_state places it.
 # @orig game:0x8005c7e8 pedestal_put_key  status:verified -- silv1 to silv2 (tools/chests.py): the ring's first slot, free before, holds the key's type after, and the pedestal's +0x39 names it
-func _put_key(pd: Dictionary, item: int) -> void:
+func _put_key(pd, item: int) -> void:
 	var made := -1
 	for i in KEY_RING_SIZE:
 		if not rows.has(KEY_RING + i) or int(rows[KEY_RING + i]["type"]) == GONE:
@@ -3387,14 +3389,18 @@ func _put_key(pd: Dictionary, item: int) -> void:
 	if made < 0:
 		return
 	pd["ring"] = made - KEY_RING
-	_new_key(made, item, 0, 0)
+	KFObjTable.put(made, 0x38, 1, 0)
+	_new_key(made, item)
 
 
-# A key's own object in `slot` -- init_object_record's, its type the key's,
-# +0x38 `lock`, +0x3c `count` -- a copy of the key's hidden qNNN node; what
-# was in the slot before goes. object_use_state places it.
+# A key's own object in `slot`: its type the key's, and what the game does not
+# keep in a record -- a copy of the key's hidden qNNN node; what was in the
+# slot before goes. The record's other bytes are the caller's, or stay as the
+# slot's last thing left them: init_object_record itself passes over +8,
+# +0x14..+0x20, +0x2a, +0x39..+0x3b and +0x3e on, and pedestal_put_key does
+# not call it. object_use_state places the key.
 # @port helper -- the row and the node of a key put on a pedestal
-func _new_key(slot: int, item: int, lock: int, count: int) -> void:
+func _new_key(slot: int, item: int) -> void:
 	if rows.has(slot):
 		var old = rows[slot].get("node")
 		if old:
@@ -3404,19 +3410,15 @@ func _new_key(slot: int, item: int, lock: int, count: int) -> void:
 	var t: Dictionary = tp.get("row", {})
 	var r := {"slot": slot, "cls": 0x40, "type": item, "kind": int(t.get("kind", 0)),
 		"reach": int(t.get("reach", 0)), "top": int(t.get("top", 0)),
-		"c": int(t.get("c", 0)), "e": int(t.get("e", 0)), "lock": lock, "b0": 0,
-		"b1": 0x80, "inside": 0, "op": 0xFF, "state": 0, "vel": 0, "rest": 0,
-		"angles": [0, 0, 0], "skin": {}, "model": 0, "link": 0, "pos": Vector3i.ZERO,
-		"count": count, "n": 0xFF, "base": -1, "b2": 0, "b5": 0xFF, "fade": 0, "node": null}
+		"c": int(t.get("c", 0)), "e": int(t.get("e", 0)), "skin": {}, "model": 0,
+		"link": 0, "node": null}
 	var tn = tp.get("node")
 	if tn:
 		var nd := (tn as Node3D).duplicate() as Node3D
 		nd.name = "k%03d" % slot
 		(tn as Node3D).get_parent().add_child(nd)
 		r["node"] = nd
-	KFLevelIn.init_record({"mem": {}, "objtable": true}, slot)
 	rows[slot] = KFObjRec.wrap(slot, r)
-	KFObjTable.put(slot, 0x3C, 2, count)
 	slots.append(slot)
 	slots.sort()
 
@@ -3428,9 +3430,11 @@ func _new_key(slot: int, item: int, lock: int, count: int) -> void:
 # its mask (tail[5], or tail[2] when that is 0xff); then object_use_state,
 # and on the frame the key comes to rest the gate's lock takes tail[2]. True
 # on that frame. tools/chests.py pedestal_step.
-# @orig game:0x8004aeb8 object_interpreter+0x3ea8  status:verified -- 72 of 72 frames of the game's own arm, run over silv1 by tools/mipsrun.py (three pedestals, to rest and the key taken), as tools/chests.py pedestal_step, whose end silv2 holds; not the type-0x86 key's view on level 23 (gp+0x10e)
-static func pedestal_step(p, key, gate, c: KFCollision) -> bool:
+# @orig game:0x8004aeb8 object_interpreter+0x3ea8  status:verified -- 72 of 72 frames of the game's own arm, run over silv1 by tools/mipsrun.py (three pedestals, to rest and the key taken), as tools/chests.py pedestal_step, whose end silv2 holds; 72 of 72 over level 23 with the corridor's key, whose height it writes (gp+0x10e), and Silviera's after it; `pending_level` 23 during a change is not asked, the port's levels changing at once; the self-test this to it
+static func pedestal_step(p, key, gate, c: KFCollision, lv := -1) -> bool:
 	var t: Array = p["tail"]
+	if key != null and int(key["type"]) == CORRIDOR_KEY and lv == CORRIDOR_LEVEL:
+		key_end[1] = CORRIDOR_REST
 	if int(p["state"]) != 0 and key != null and int(key["type"]) == GONE:
 		p["lock"] = FREE
 		p["state"] = 0
@@ -3452,9 +3456,9 @@ static func pedestal_step(p, key, gate, c: KFCollision) -> bool:
 # up and the key stands at the pedestal plus fixed_madd from `from` to `to`,
 # both turned by the pedestal's angles, count / 20 of the way. At 20 the
 # key's +0x38 is 0xff, free to take, the state 0x63, and the answer true.
-# @orig game:0x80046914 object_use_state  status:transcribed -- with the pedestals' arguments: 72 frames of the game's own code with Silviera's, and silv2's end; 3240 with Orladin's (tools/seals.py), the compared fields held; init_object_record's scale (+0x2c..+0x30 0x1000), +0xa (counter) and +0x10 (fade), +0xe for the key types 0x85 (-0xdc) and 0x88 (0x64), the pedestal's slot at the key's +0x40 (spring, beside extra `link`), and the sound's level-change rule (KFGame.level_change_busy 0 here) are in; vab/the rule's busy state is the port's
+# @orig game:0x80046914 object_use_state  status:verified -- tools/worldframe.py --only item, before free pedestals of the four kinds with their keys in the pack, seed 0x51: 6849 of 6849 frames over levels 4, 7, 12, 14, 15, 16, 17 and 23, every byte of the pedestal's record and the key's; and as tools/chests.py and tools/seals.py have it, 144 and 3240 frames of the game's own arms; its fifth argument, which every caller gives 0, is not taken, and the sound's test is of KFGame.level_change_busy, 0 in the port
 static func use_state(p, key, c: KFCollision,
-		from: Array = KEY_START, to: Array = KEY_END) -> bool:
+		from: Array = KEY_START, to: Array = key_end) -> bool:
 	if int(p["state"]) == 0:
 		if int(p["lock"]) == FREE:
 			return false
@@ -3500,7 +3504,7 @@ static func use_state(p, key, c: KFCollision,
 
 
 # @port helper -- a pedestal's frame: its key out of the rows, its gate out of doors.gd
-func _pedestal(p: Dictionary) -> void:
+func _pedestal(p) -> void:
 	var ring := int(p["ring"])
 	var key = rows.get(KEY_RING + ring) if ring < KEY_RING_SIZE else null
 	if int(p["op"]) == KFTeleports.PEDESTAL_OP:
@@ -3513,7 +3517,7 @@ func _pedestal(p: Dictionary) -> void:
 		return
 	var gate := _gate_of(int(p["tail"][3]))
 	var was := int(p["state"])
-	if pedestal_step(p, key, gate, player.coll):
+	if pedestal_step(p, key, gate, player.coll, int(KFGame.level)):
 		KFInfo.note("pedestal: the key stands on slot %d, and the lock of slot %d is %d" % [
 			int(p["slot"]), int(p["tail"][3]), int(gate["lock"])])
 	elif was != 0 and int(p["state"]) == 0:

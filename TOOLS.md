@@ -1120,7 +1120,7 @@ on, on a pad of its own level, or before a talker whose inn's night is taken, `s
 in for -- 130 frames see one to its end; `spell` is a fight with ACTION alone, `item` the pause menu every
 thirteenth frame handing back a thing of the pack (`item_consume` first, as
 `menu_use_item` has it) or a spell, a thing on the button, the PAUSE screen now and
-then, before an object the thing is for. The words a frame's first
+then, before an object the thing is for or a free pedestal with its key in the pack. The words a frame's first
 effect finds on the stack, which a fire wall strikes about (FORMATS.md, "Fire
 wall"), are compared while a creature is awake.
 What a slot holds off the game's stack is `framecheck.gd _left_over` and

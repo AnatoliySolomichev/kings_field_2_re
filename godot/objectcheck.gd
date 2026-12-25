@@ -278,7 +278,7 @@ func _spared(op: int, typ: int, i: int) -> bool:
 		return i in DOOR_BYTES
 	if op == 0x62 and (i == 0x3A or i == 0x3B):      # rand's, and the scene draws of its own before it
 		return true
-	if op == 0xFF and KFObjTable.type_u8(typ, 0) in [0, 1, 0x1B, 0xFF]:
+	if op == 0xFF and typ != 0xFF and KFObjTable.type_u8(typ, 0) in [0, 1, 0x1B, 0xFF]:
 		return i in [1, 0xE, 0xF, 0x26, 0x27]
 	if op == 0x1F or op == 0x16 or op == 0x12:
 		return i == 0x40 or i == 0x41

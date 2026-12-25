@@ -37,6 +37,7 @@ func _told(s: Dictionary) -> void:
 		KFTalk.flags[i] = told[i]
 	LOOT.clear_drop_counts()                   # the things made so far: none
 	KFScenes.reset()
+	LOOT.key_end[1] = -0x500
 
 
 # @port check -- one sequence: the frames until the first that differs
@@ -162,7 +163,7 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 			continue
 		reads = reads + 1 if not loot.give.is_empty() else 0
 		KFPad.prev = KFPad.now
-		KFPad.now = KFPad.binding[KFPad.USE] if reads % 60 == 59 else 0
+		KFPad.now = KFPad.binding[KFPad.USE] if reads % 60 == 58 else 0   # the flight reads it once before its first frame
 		if doc != null and doc.is_open():       # shut as the game's run shut it: in the wait by that button, or its fade in
 			KFPad.now = 0
 			var by := int(pages[at]) if at < pages.size() else 0x8000
