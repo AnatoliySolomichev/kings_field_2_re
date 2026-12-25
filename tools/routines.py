@@ -420,6 +420,7 @@ def cases(n=300, snap=SNAP):
     out["item_list"] = item_list_cases(cpu, rg)
     out["flash_frames"] = flash_cases(cpu, rg)
     out["world_shift"] = shift_cases(rg)
+    out["list_place"] = list_place_cases(cpu, rg)
     return out
 
 
@@ -1432,6 +1433,33 @@ def shift_cases(rg, n=300):
             if steps > 200000:
                 raise RuntimeError("world_shift ran away")
         rows.append(place + sh + [s32(cpu.rd(PLAYER_POS + 4 * k, 4)) for k in range(3)] + [1])
+    return rows
+
+
+LIST_PLACE = 0x80027728
+
+
+def list_place_cases(cpu, rg, n=300):
+    """list_place (0x80027728), the game's own: a list laid at scratch -- its
+    count +0x1e, its rows +0x1f, and what it held before, the first row
+    shown +0x20, the selection +0x21 and the bar's row +0x22 -- and the
+    index strewn: an empty list, fewer things than rows, indices past the
+    count, under 0 and past a byte among them. Each row: the count, the
+    rows, the three before, the index, the three after, and 1."""
+    s = SCRATCH + 0x600
+    rows = []
+    for _ in range(n):
+        count = rg.choice((0, 1, 2, 3, 4, 5, 10, rg.randrange(0x100)))
+        nrows = rg.choice((3, 4, 10, rg.randrange(1, 12)))
+        before = [rg.randrange(0x100) for _ in range(3)]
+        index = rg.choice((0, 1, count - 1, count, count + 1, rg.randrange(max(count, 1)), rg.randrange(0x100),
+                           rg.randrange(-0x100, 0x200)))
+        cpu.wr(s + 0x1E, 1, count)
+        cpu.wr(s + 0x1F, 1, nrows)
+        for k in range(3):
+            cpu.wr(s + 0x20 + k, 1, before[k])
+        call(cpu, LIST_PLACE, s, index)
+        rows.append([count, nrows] + before + [index] + [cpu.rd(s + 0x20 + k, 1) for k in range(3)] + [1])
     return rows
 
 

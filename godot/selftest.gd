@@ -3925,6 +3925,14 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"list_place":
+					# menu.gd place over a list's five fields
+					var lp := {"count": c[0], "rows": c[1], "first": c[2], "sel": c[3], "sel_row": c[4]}
+					KFMenu.place(lp, c[5])
+					var lp_got := [int(lp["first"]) & 0xFF, int(lp["sel"]) & 0xFF, int(lp["sel_row"]) & 0xFF]
+					got = 1 if lp_got == c.slice(6, 9) else 0
+					if got == 0 and first == "":
+						first = "list_place %s: godot %s, the game %s" % [str(c.slice(0, 6)), str(lp_got), str(c.slice(6, 9))]
 				"world_shift":
 					# crossing.gd shifted, the crossing's shift its three bytes as
 					# signed, none for 0x7f in the first

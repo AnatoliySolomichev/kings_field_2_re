@@ -2201,7 +2201,9 @@ against `fountains.gd flash_frames` -- each frame's colour, the count, and
 the share and mode `player.gd flash_frame` adds at. And a crossing's
 shift (`shift_cases`): `level_load`'s stretch from `0x800184ec` through
 `world_shift`, on a machine of its own, `crossing_shift`'s three bytes and
-the player's place strewn, 300 of 300 against `crossing.gd shifted`.
+the player's place strewn, 300 of 300 against `crossing.gd shifted`. And
+`list_place` (`list_place_cases`): a list's count, rows and what it held
+before and the index strewn, 300 of 300 against `menu.gd place`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

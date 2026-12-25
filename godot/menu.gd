@@ -569,7 +569,6 @@ static func item_list(inv: PackedByteArray, first := FIRST_THING, last := LAST_T
 # ui_menu_label(0, 0) and sub_80027728: the list under "use item" -- x 27,
 # y 147, three rows -- its selection held to it, the first row and the bar.
 # @orig game:0x80027688 ui_menu_label  status:verified -- the list's place in inv1 and inv2
-# @orig game:0x80027728 list_place  status:transcribed
 static func use_item_list(inv: PackedByteArray, selected: int) -> Dictionary:
 	var l := item_list(inv)
 	var title: Array = data["labels"][0][0][2]
@@ -580,18 +579,26 @@ static func use_item_list(inv: PackedByteArray, selected: int) -> Dictionary:
 	return s
 
 
-# @port helper -- sub_80027728's arithmetic: the selection, the first row shown, the bar's row
+# list_place: the selection held to the list, the first row shown and the
+# bar's row worked out from it; the index as its low byte, an empty list left
+# as it was.
+# @orig game:0x80027728 list_place  status:verified -- tools/routines.py list_place_cases, 300 of 300 calls of the game's own over strewn counts, rows, indices and what the list held before; the self-test
 static func place(s: Dictionary, selected: int) -> void:
-	var n := int(s["count"])
-	var sel := mini(selected, n - 1) if n > 0 else 0
+	var n := int(s["count"]) & 0xFF
+	if n == 0:
+		return
+	var rows := int(s["rows"]) & 0xFF
+	var sel := selected & 0xFF
+	if n - 1 < sel:
+		sel = n - 1
 	s["sel"] = sel
-	if n - sel < int(s["rows"]):
-		if n < int(s["rows"]):
+	if n - sel < rows:
+		if n < rows:
 			s["first"] = 0
 			s["sel_row"] = sel
 		else:
-			s["first"] = n - int(s["rows"])
-			s["sel_row"] = sel - int(s["first"])
+			s["first"] = n - rows
+			s["sel_row"] = sel - (n - rows)
 	else:
 		s["first"] = sel
 		s["sel_row"] = 0
