@@ -3925,6 +3925,29 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"free_slot":
+					# levelin.gd's and useitem.gd's free_slot over the same slots, the
+					# one as the records' bytes, the other as the world's objects
+					var fs_n := int(c[1])
+					var fs_mem := {}
+					var fs_objs := []
+					fs_objs.resize(396)
+					for i in fs_n:
+						var fs_k := int(c[0]) + i
+						var fs_t := int(c[3 + i])
+						var fs_h := int(c[3 + fs_n + i])
+						fs_mem[KFLevelIn.O(fs_k, 6)] = fs_t & 0xFF
+						fs_mem[KFLevelIn.O(fs_k, 7)] = fs_t >> 8
+						fs_mem[KFLevelIn.O(fs_k, 0x3C)] = fs_h & 0xFF
+						fs_mem[KFLevelIn.O(fs_k, 0x3D)] = fs_h >> 8
+						fs_objs[fs_k] = {"type": fs_t, "h3c": fs_h}
+					var fs_a := KFLevelIn.free_slot({"mem": fs_mem}, c[0], fs_n, c[2])
+					var fs_b := KFUseItem.free_slot({"objects": fs_objs}, c[0], fs_n, c[2])
+					var fs_want := int(c[3 + 2 * fs_n])
+					got = 1 if fs_a == fs_want and fs_b == fs_want else 0
+					if got == 0 and first == "":
+						first = "free_slot from %d, %d of them, counter %d: levelin.gd %d, useitem.gd %d, the game %d" % [c[0],
+							fs_n, c[2], fs_a, fs_b, fs_want]
 				"actor_move_3d":
 					# ai.gd move_3d, StubAI's fly_query answering the four in turn
 					var m3 := StubAI.new()

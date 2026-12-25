@@ -158,14 +158,17 @@ static func signal_all(m: Dictionary, sig: int) -> void:
 				wr(m, O(k, int(at[0])), int(o[at[1]]))
 
 
-# find_free_slot (0x80046034) over the records' bytes: the slot, or -1.
-# @orig game:0x80046034 find_free_slot  status:verified -- through level 17's entry 5, tools/levelin.py against the overlay's own code
+# find_free_slot (0x80046034) over the records' bytes: the slot, or -1; a
+# counter of -1 never takes the oldest.
+# @orig game:0x80046034 find_free_slot  status:verified -- through level 17's entry 5, tools/levelin.py against the overlay's own code; and tools/routines.py free_slot_cases, 400 of 400 calls of the game's own over strewn rings, counts, counters (-1 among them), types and ages; the self-test
 static func free_slot(m: Dictionary, start: int, count: int, counter: int) -> int:
 	var chosen := -1
 	var age := 0
 	for k in range(start, start + count):
 		if rd(m, O(k, 6), 2) == 0xFF:
 			return k
+		if counter == -1:
+			continue
 		var d := counter - rd(m, O(k, 0x3C), 2)
 		if d < 0:
 			d += 0x10000

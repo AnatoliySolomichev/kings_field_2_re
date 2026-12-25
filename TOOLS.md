@@ -2227,6 +2227,10 @@ for, each answering a strewn word, 600 of 600 against `ai.gd walk_home`,
 `fly_move` and `fly_to`. And `actor_move_3d` (`move3d_cases`):
 `collide_query` stood in for, answering four strewn words in turn, a
 creature's place and velocities strewn, 400 of 400 against `ai.gd move_3d`.
+And `find_free_slot` (`free_slot_cases`): on a machine of its own, the
+start, the count, the counter (-1 among them) and each slot's type and age
+strewn, 400 of 400 against `levelin.gd free_slot` and `useitem.gd
+free_slot` both.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

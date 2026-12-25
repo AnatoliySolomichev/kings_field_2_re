@@ -429,6 +429,7 @@ def cases(n=300, snap=SNAP):
     out["actor_moves"] = moves_cases(cpu, rg)
     out["flier_moves"] = flier_cases(cpu, rg)
     out["actor_move_3d"] = move3d_cases(cpu, rg)
+    out["free_slot"] = free_slot_cases(rg)
     return out
 
 
@@ -1811,6 +1812,39 @@ def move3d_cases(cpu, rg, n=400):
         cpu.hooks.pop(COLLIDE_QUERY, None)
     else:
         cpu.hooks[COLLIDE_QUERY] = keep_hook
+    return rows
+
+
+FIND_FREE_SLOT, OBJECT_TABLE = 0x80046034, 0x80191A5C
+
+
+def free_slot_cases(rg, n=400):
+    """find_free_slot (0x80046034), the game's own, on a machine of its own
+    (it lays the object table): the start -- the rings the game asks, 350,
+    360, 370 and 380, and others -- the count of slots, 10, 16 and others,
+    and the counter, -1 (pedestal_put_key's) among them; each slot's type
+    (+6) 0xff or not and its +0x3c strewn, about the counter. Each row: the
+    start, the count, the counter, the types, the +0x3cs, the slot it
+    answers (-1 for none), and 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    rows = []
+    for _ in range(n):
+        count = rg.choice((10, 10, 16, rg.randrange(1, 17)))
+        start = rg.choice((0x15E, 0x168, 0x172, 0x17C, rg.randrange(0, 396 - count)))
+        counter = rg.choice((-1, rg.randrange(0x10000), rg.randrange(0x10)))
+        free = rg.random() < 0.4
+        types = [0xFF if free and rg.random() < 0.2 else rg.choice((0, 1, 0x95, 0x1FF, rg.randrange(0x10000)))
+                 for _ in range(count)]
+        types = [0xFE if t == 0xFF and not free else t for t in types]
+        ages = [rg.choice((counter & 0xFFFF, (counter - 1) & 0xFFFF, (counter + 1) & 0xFFFF, rg.randrange(0x10000)))
+                for _ in range(count)]
+        for i in range(count):
+            r = OBJECT_TABLE + 0x44 * (start + i)
+            cpu.wr(r + 6, 2, types[i])
+            cpu.wr(r + 0x3C, 2, ages[i])
+        got = call(cpu, FIND_FREE_SLOT, start, count, counter) & 0xFFFFFFFF
+        rows.append([start, count, counter] + types + ages + [-1 if got == 0 else (got - OBJECT_TABLE) // 0x44, 1])
     return rows
 
 

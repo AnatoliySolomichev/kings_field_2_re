@@ -841,7 +841,7 @@ static func find_object(w: Dictionary, start: int, c: KFCollision) -> int:
 # find_free_slot (0x80046034) over the world: of `count` slots from `start`,
 # the first whose type is 0xff, else the oldest by `counter` minus its +0x3c,
 # mod 0x10000; -1 when none is older than now, where the game's answer is 0.
-# @orig game:0x80046034 find_free_slot  status:verified -- through use_item's Orladin arm, tools/useitem.py among 2800 runs of the game's own
+# @orig game:0x80046034 find_free_slot  status:verified -- through use_item's Orladin arm, tools/useitem.py among 2800 runs of the game's own; and tools/routines.py free_slot_cases, 400 of 400 calls of the game's own over strewn rings, counts, counters (-1 among them), types and ages; the self-test
 static func free_slot(w: Dictionary, start: int, count: int, counter: int) -> int:
 	var chosen := -1
 	var age := 0
