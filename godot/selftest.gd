@@ -3925,6 +3925,30 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"volley":
+					# ai.gd volley over a record of the case's list; its plain entries
+					# [e, word], its 0x8002 and 0x8004 [e, a, b, c, word]
+					var vl_n := int(c[1])
+					var vl_raw := []
+					vl_raw.resize(0x1A)
+					vl_raw.fill(0)
+					for i in vl_n:
+						var vl_h := int(c[2 + i])
+						vl_raw.append(vl_h & 0xFF)
+						vl_raw.append(vl_h >> 8)
+					var vl_a := {"n72": c[0]}
+					var vl_fired: Array = KFCreatureAI.volley(vl_raw, vl_a)
+					var vl_got := [vl_fired.size()]
+					for f in vl_fired:
+						if (f as Array).size() == 2:
+							vl_got += [int(f[0]), 0, 0, 0, int(f[1])]
+						else:
+							vl_got += [-1 if int(f[0]) == 0x8002 else -2, int(f[1]), int(f[2]), int(f[3]), int(f[4])]
+					vl_got.append(int(vl_a["n72"]) & 0xFFFF)
+					var vl_want: Array = c.slice(2 + vl_n, c.size() - 1)
+					got = 1 if vl_got == vl_want else 0
+					if got == 0 and first == "":
+						first = "volley from %d over %s: godot %s, the game %s" % [c[0], str(c.slice(2, 2 + vl_n)), str(vl_got), str(vl_want)]
 				"actor_tint":
 					# ai.gd _untint and _fade_out on a creature's light bytes
 					var ti := {"b13": c[3], "b14": c[4], "fade": c[5], "eflags": c[2]}

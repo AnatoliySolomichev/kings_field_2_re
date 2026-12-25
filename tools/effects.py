@@ -245,26 +245,31 @@ def volley(raw, n72):
     def word(k):
         o = 0x1A + 2 * k
         return struct.unpack_from("<H", raw, o)[0] if o + 2 <= len(raw) else 0
-    fired, left, i = [], 1, n72
+    fired, left = [], 1
+    n = n72 & 0xFFFF                      # +0x72 as each entry takes it (lhu)
+    i = n - 0x10000 if n & 0x8000 else n  # where the list is read, off +0x72 once (lh)
     while left:
         e = struct.unpack_from("<H", raw, 0x1A + 2 * i)[0]
         i += 1
+        n0, n = n, (n + 1) & 0xFFFF
         if e == 0x8000:
-            i = 0
+            i = n = 0
         elif e == 0x8001:
             left = struct.unpack_from("<H", raw, 0x1A + 2 * i)[0]
             i += 1
+            n = (n0 + 2) & 0xFFFF
         elif e == 0x8003:
-            i += 1 + struct.unpack_from("<H", raw, 0x1A + 2 * i)[0]
+            i += 1 + struct.unpack_from("<H", raw, 0x1A + 2 * i)[0]   # +0x72 counts the 0x8003 alone
         elif e in (0x8002, 0x8004):
-            fired.append((e, struct.unpack_from("<3h", raw, 0x1A + 2 * i),
+            fired.append((e, struct.unpack_from("<3h" if e == 0x8002 else "<3H", raw, 0x1A + 2 * i),
                           word(i + 5) if e == 0x8002 else None))
             i += 3
+            n = (n0 + 4) & 0xFFFF
             left -= 1
         else:
             fired.append((None, e, word(i + left + 1)))
             left -= 1
-    return fired, i
+    return fired, n
 
 
 def spawn_spore(point, pct):

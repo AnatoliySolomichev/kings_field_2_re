@@ -434,6 +434,7 @@ def cases(n=300, snap=SNAP):
     out["announce"] = announce_cases(cpu, rg)
     out["actor_wake"] = wake_cases(rg)
     out["actor_tint"] = tint_cases(cpu, rg)
+    out["volley"] = volley_cases(cpu, rg)
     return out
 
 
@@ -2000,6 +2001,81 @@ def tint_cases(cpu, rg, n=200):
             rows.append([which, model, flags, b13, b14, fade, cpu.rd(act + 0x13, 1), cpu.rd(act + 0x14, 1),
                          cpu.rd(act + 0x16, 2), 1])
     cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+VOLLEY_AT, VOLLEY_END, ANIM_EFFECTS = 0x80052484, 0x800525E0, 0x8004F414
+
+
+def volley_cases(cpu, rg, n=300):
+    """actor_tick's volley (0x80052484 to 0x800525e0), the game's own with
+    actor_animation_effects stood in for -- each call caught: its code (an
+    entry, -1 for an 0x8002, -2 for an 0x8004), its three arguments and the
+    halfword two on from the pointer it is handed (0 for an 0x8004) -- over
+    a record laid at scratch as $s4 whose list at +0x1a is strewn with
+    plain entries, 0x8000, 0x8001 n (n 1 to 3), 0x8003 n with n words and
+    0x8002/0x8004 with three, plain entries after it, and the creature's
+    +0x72 at an entry's start. Each row: +0x72, the list's length, the
+    list, how many calls, each call's five, +0x72 after, and 1."""
+    import mipsrun
+    act, rec = SCRATCH + 0x600, SCRATCH + 0x700
+    fires = []
+
+    def effects(c):
+        code, sp = s32(c.r[6]), c.r[29]
+        if code == -1:
+            fires.append([-1, s32(c.r[7]), s32(c.rd(sp + 0x10, 4)), s32(c.rd(sp + 0x14, 4)),
+                          c.rd(c.rd(sp + 0x18, 4) + 4, 2)])
+        elif code == -2:
+            fires.append([-2, c.r[7] & 0xFFFFFFFF, c.rd(sp + 0x10, 4), c.rd(sp + 0x14, 4), 0])
+        else:
+            fires.append([code, 0, 0, 0, c.rd(c.r[7] + 4, 2)])
+        return 0
+
+    keep = cpu.hooks.get(ANIM_EFFECTS)
+    cpu.hooks[ANIM_EFFECTS] = effects
+    rows = []
+    while len(rows) < n:
+        def plain():
+            return rg.randrange(0x7FFF)
+        lst, starts = [plain()], [0]
+        length = rg.randrange(2, 20)
+        while len(lst) < length:
+            starts.append(len(lst))
+            r = rg.random()
+            if r < 0.4:
+                lst.append(plain())
+            elif r < 0.5:
+                lst.append(0x8000)
+            elif r < 0.62:
+                lst += [0x8001, rg.randrange(1, 4)]
+            elif r < 0.75:
+                k = rg.randrange(0, 3)
+                lst += [0x8003, k] + [plain() for _ in range(k)]
+            else:
+                lst += [rg.choice((0x8002, 0x8004))] + [rg.randrange(0x10000) for _ in range(3)]
+        lst += [plain() for _ in range(16)]
+        n72 = rg.choice(starts)
+        for i, h in enumerate(lst):
+            cpu.wr(rec + 0x1A + 2 * i, 2, h)
+        cpu.wr(act + 0x72, 2, n72)
+        fires.clear()
+        cpu.r[19], cpu.r[20], cpu.r[17] = act, rec, 1       # $s3 the creature, $s4 the record, $s1 1
+        cpu.r[29] = mipsrun.STACK - 0x200
+        cpu.pc = VOLLEY_AT
+        steps = 0
+        while cpu.pc != VOLLEY_END and steps < 50000:
+            cpu.step()
+            steps += 1
+        if cpu.pc != VOLLEY_END:
+            continue
+        rows.append([n72, len(lst)] + lst + [len(fires)] + [v for f in fires for v in f]
+                    + [cpu.rd(act + 0x72, 2), 1])
+    cpu.r[29] = mipsrun.STACK
+    if keep is None:
+        cpu.hooks.pop(ANIM_EFFECTS, None)
+    else:
+        cpu.hooks[ANIM_EFFECTS] = keep
     return rows
 
 

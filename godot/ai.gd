@@ -2082,33 +2082,48 @@ static func _word(raw: Array, k: int) -> int:
 # carries last the word further down the list that the arms 0x55 and 0x76
 # read through the pointer actor_animation_effects is handed: a plain
 # entry's at the entry + the entries left less one, two on; an 0x8002's two
-# after its three (0x8004's is the stack's, 0 here).
-# @orig game:0x80052484 actor_tick+0x23dc  status:transcribed -- a label inside actor_tick; tools/effects.py volley
+# after its three (0x8004's is the stack's, 0 here). An 0x8002's three are
+# signed, an 0x8004's not. +0x72 goes on by one an entry, two for 0x8001
+# and four for 0x8002 and 0x8004, but by one alone for an 0x8003 and the
+# words it skips: the next volley reads from there.
+# @orig game:0x80052484 actor_tick+0x23dc  status:verified -- a label inside actor_tick: tools/routines.py volley_cases, 300 of 300 runs of the game's own stretch to 0x800525e0 with actor_animation_effects stood in for, over strewn lists of every entry; the self-test (and tools/effects.py volley)
 static func volley(raw: Array, a: Dictionary) -> Array:
 	var fired := []
 	var left := 1
-	var i := int(a.get("n72", 0))
+	var n := int(a.get("n72", 0)) & 0xFFFF   # +0x72 as each entry takes it (lhu) and puts it back
+	var i := s16(n)                          # where the list is read, off +0x72 once (lh)
 	var guard := 0
-	while left > 0 and guard < 64:
+	while left > 0 and guard < 0x1000:
 		guard += 1
 		var e := u16f(raw, 0x1A + 2 * i)
 		i += 1
+		var n0 := n
+		n = (n0 + 1) & 0xFFFF
 		if e == 0x8000:
 			i = 0
+			n = 0
 		elif e == 0x8001:
 			left = u16f(raw, 0x1A + 2 * i)
 			i += 1
+			n = (n0 + 2) & 0xFFFF
 		elif e == 0x8003:
-			i += 1 + u16f(raw, 0x1A + 2 * i)
-		elif e == 0x8002 or e == 0x8004:
+			i += 1 + u16f(raw, 0x1A + 2 * i)   # read on past them; +0x72 counts the 0x8003 alone
+		elif e == 0x8002:
 			fired.append([e, s16f(raw, 0x1A + 2 * i), s16f(raw, 0x1C + 2 * i), s16f(raw, 0x1E + 2 * i),
-				_word(raw, i + 5) if e == 0x8002 else 0])
+				_word(raw, i + 5)])
 			i += 3
+			n = (n0 + 4) & 0xFFFF
+			left -= 1
+		elif e == 0x8004:
+			# handed on as they are (lhu), where 0x8002's are sign-extended
+			fired.append([e, u16f(raw, 0x1A + 2 * i), u16f(raw, 0x1C + 2 * i), u16f(raw, 0x1E + 2 * i), 0])
+			i += 3
+			n = (n0 + 4) & 0xFFFF
 			left -= 1
 		else:
 			fired.append([e, _word(raw, i + left + 1)])
 			left -= 1
-	a["n72"] = i
+	a["n72"] = n
 	return fired
 
 

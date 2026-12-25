@@ -2241,7 +2241,10 @@ for, a creature's every field it might touch and its kind's strewn, 300 of
 300 against `ai.gd wake` -- what it clears, what it leaves, the light. And
 two stretches of `actor_tick` (`tint_cases`): the tint taken off and the
 fading, first frame and later, over a creature's model byte, flags and
-light bytes, 600 of 600 against `ai.gd _untint` and `_fade_out`.
+light bytes, 600 of 600 against `ai.gd _untint` and `_fade_out`. And the
+volley (`volley_cases`): `actor_tick`'s stretch from `0x80052484` with
+`actor_animation_effects` stood in for, each call caught, over strewn lists
+of every entry, 300 of 300 against `ai.gd volley`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
