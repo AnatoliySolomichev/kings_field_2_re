@@ -10,9 +10,13 @@ class_name KFLevelIn
 # stamp_rect lays -- and every level ends by writing its number into story
 # flag 0x85. So it is written here as it is there, over the game's own
 # addresses: `m` is {"mem": {address: byte}, "calls": []}, rd and wr read and
-# write it, and godot/loot.gd fills it from the port's fields and puts back
-# what changed. tools/levelin.py is the same in Python, held to the
-# overlays' own code; the self-test holds this to it.
+# write it. In the running world godot/loot.gd hands it more: the object
+# table is KFObjTable itself ("objtable"), and the flags, the pack, the
+# figures, the HP and MP, the player's place and what is worn are read and
+# written where the port keeps them ("live": loot.gd live_rd, live_wr), so
+# that only the creatures' bytes and the type rows are copied in and what
+# changed of them put back. tools/levelin.py is the same in Python, held to
+# the overlays' own code; the self-test holds this to it.
 #
 # @exe game
 
@@ -48,30 +52,37 @@ static func F(k: int) -> int:
 	return FLAGS + k
 
 
-# @port helper -- n bytes at a, little-endian; what the caller did not fill reads 0, and the object table's bytes are KFObjTable's when the memory says so ("objtable")
+# @port helper -- n bytes at a, little-endian: the object table's KFObjTable's when the memory says so ("objtable"), a byte the run wrote its own, a field the port keeps its live_rd's when the memory has one ("live"), and what nobody filled 0
 static func rd(m: Dictionary, a: int, n := 1) -> int:
 	var mem: Dictionary = m["mem"]
 	var table: bool = m.get("objtable", false)
+	var live = m.get("live")
 	var v := 0
 	for i in n:
 		var b: int
 		if table and KFObjTable.has(a + i):
 			b = KFObjTable.rd(a + i, 1)        # the object table is the port's own, in the game's layout
-		else:
+		elif mem.has(a + i) or live == null:
 			b = int(mem.get(a + i, 0))
+		else:
+			b = live.live_rd(a + i)            # a field the port keeps, where it keeps it
+			if b < 0:
+				b = 0
 		v |= b << (8 * i)
 	return v
 
 
-# @port helper -- v into n bytes at a, the object table's into KFObjTable when the memory says so
+# @port helper -- v into n bytes at a: the object table's into KFObjTable when the memory says so, a field the port takes back into it through live_wr ("live"), any other kept for the run
 static func wr(m: Dictionary, a: int, v: int, n := 1) -> void:
 	var mem: Dictionary = m["mem"]
 	var table: bool = m.get("objtable", false)
+	var live = m.get("live")
 	for i in n:
+		var b := (v >> (8 * i)) & 0xFF
 		if table and KFObjTable.has(a + i):
-			KFObjTable.wr(a + i, 1, (v >> (8 * i)) & 0xFF)
-		else:
-			mem[a + i] = (v >> (8 * i)) & 0xFF
+			KFObjTable.wr(a + i, 1, b)
+		elif live == null or not live.live_wr(a + i, b):
+			mem[a + i] = b                      # one the port does not take back, kept for the run
 
 
 # A frame of the game the levels' code runs inline (render_frame in its own

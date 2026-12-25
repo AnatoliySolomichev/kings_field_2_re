@@ -372,37 +372,10 @@ func _level_in() -> void:
 # find_object reads are copied in.
 # @port engine -- the port's fields as the game's bytes, the object table as it is
 func _bytes() -> Dictionary:
-	var ch: Dictionary = player.character
+	# the flags, the pack, the figures, the HP and MP, drop_count_gold, the
+	# warp's byte, the player's place, view and state, what is worn and the
+	# music are read and written where the port keeps them (live_rd, live_wr)
 	var m := {"mem": {}, "calls": [], "frames": []}
-	for k in KFTalk.FLAG_COUNT:
-		KFLevelIn.wr(m, KFLevelIn.F(k), int(KFTalk.flags[k]))
-	var inv: KFItems = player.inventory
-	for i in 0x96:
-		KFLevelIn.wr(m, KFLevelIn.INV_A + i, int(inv.a[i]))
-		KFLevelIn.wr(m, KFLevelIn.INV_B + i, int(inv.b[i]))
-	KFLevelIn.wr(m, KFLevelIn.STAT36, int(ch.get("stat36", 20)), 2)
-	var grow: Array = ch.get("grow", [0, 0, 0, 0, 0])
-	for k in 5:
-		KFLevelIn.wr(m, KFLevelIn.SKILLS + 2 * k, int(grow[k]), 2)
-	KFLevelIn.wr(m, KFLevelIn.PLAYER_LEVEL, int(ch.get("level", 1)))
-	KFLevelIn.wr(m, KFScenes.HP, int(player.hp), 2)
-	KFLevelIn.wr(m, KFScenes.HP_MAX, int(player.hp_max), 2)
-	KFLevelIn.wr(m, KFScenes.MP, int(player.mp), 2)
-	KFLevelIn.wr(m, KFScenes.MP_MAX, int(ch.get("mp_max", player.mp)), 2)
-	KFLevelIn.wr(m, KFLevelIn.DROP_COUNT, int(counters[0x15E]), 2)
-	KFLevelIn.wr(m, KFTriggers.WARPED, int(player.warped))
-	KFLevelIn.wr(m, KFTriggers.PLAYER_POS, player.gx, 4)
-	KFLevelIn.wr(m, KFTriggers.PLAYER_POS + 4, player.gy, 4)
-	KFLevelIn.wr(m, KFTriggers.PLAYER_POS + 8, player.gz, 4)
-	KFLevelIn.wr(m, KFTriggers.PLAYER_STATE, int(player.pstate))
-	KFLevelIn.wr(m, KFTicks.VIEW_YAW, player.coll._s16(player.facing + int(player.tilt[1])), 2)
-	for slot in 7:
-		KFLevelIn.wr(m, 0x801B25D4 + slot, int(player.worn[slot]))
-	KFLevelIn.wr(m, KFDeaths.IN_HAND, int(player.weapon_id))
-	KFLevelIn.wr(m, KFTicks.MUSIC_VOLUME, int(KFGame.sound[1]))
-	var au := KFAudio.get_audio()
-	KFLevelIn.wr(m, KFTicks.MUSIC_ON, int(au.music_playing), 4)      # 0x801b0a04
-	KFLevelIn.wr(m, KFTicks.MUSIC, int(au.music_seq) & 0xFFFF, 2)    # 0x801b0a08, the sequence's number
 	var an := get_node_or_null("../Actors")
 	var list: Array = an.get("actors") if an != null and an.get("actors") != null else []
 	for k in 200:
@@ -427,8 +400,132 @@ func _bytes() -> Dictionary:
 			KFLevelIn.wr(m, row, int(o["cls"]))
 			KFLevelIn.wr(m, row + 6, int(o["reach"]), 2)
 			KFLevelIn.wr(m, row + 8, int(o["top"]), 2)
+	m["live"] = self                      # the copies made, the rest is read where it is
 	return {"m": m, "before": (m["mem"] as Dictionary).duplicate(), "mark": KFObjTable.writes,
 		"bytes_mark": KFObjTable.bytes_written, "objs": objs, "list": list}
+
+
+# A byte of the game's memory the levels' own code reads, out of the field
+# the port keeps it in, as _bytes used to copy them all in first: the story
+# flags, the pack's two arrays, stat 36 and the five skills, the level, the
+# HP, MP and their most, drop_count_gold, the warp's byte (0x801b25ee), the
+# player's place, state and view's yaw, what is worn and in hand, and the
+# music's volume, playing word and sequence. -1 for any other.
+# @port engine -- the game's addresses read out of the port's fields
+func live_rd(a: int) -> int:
+	if a >= KFLevelIn.FLAGS and a < KFLevelIn.FLAGS + KFTalk.FLAG_COUNT:
+		var k := a - KFLevelIn.FLAGS
+		return int(KFTalk.flags[k]) & 0xFF if k < KFTalk.flags.size() else 0
+	var inv: KFItems = player.inventory
+	if a >= KFLevelIn.INV_A and a < KFLevelIn.INV_A + 0x96:
+		return int(inv.a[a - KFLevelIn.INV_A]) & 0xFF
+	if a >= KFLevelIn.INV_B and a < KFLevelIn.INV_B + 0x96:
+		return int(inv.b[a - KFLevelIn.INV_B]) & 0xFF
+	var ch: Dictionary = player.character
+	if a >= KFLevelIn.SKILLS and a < KFLevelIn.SKILLS + 10:
+		var grow: Array = ch.get("grow", [0, 0, 0, 0, 0])
+		return _byte_of(int(grow[(a - KFLevelIn.SKILLS) / 2]), (a - KFLevelIn.SKILLS) & 1)
+	for f in [[KFLevelIn.STAT36, 2], [KFScenes.HP, 2], [KFScenes.HP_MAX, 2], [KFScenes.MP, 2],
+			[KFScenes.MP_MAX, 2], [KFLevelIn.DROP_COUNT, 2], [KFTicks.VIEW_YAW, 2],
+			[KFTicks.MUSIC_ON, 4], [KFTicks.MUSIC, 2], [KFTriggers.PLAYER_POS, 4],
+			[KFTriggers.PLAYER_POS + 4, 4], [KFTriggers.PLAYER_POS + 8, 4]]:
+		if a >= int(f[0]) and a < int(f[0]) + int(f[1]):
+			return _byte_of(_live_field(int(f[0])), a - int(f[0]))
+	if a >= 0x801B25D4 and a < 0x801B25DB:
+		return int(player.worn[a - 0x801B25D4]) & 0xFF
+	match a:
+		KFLevelIn.PLAYER_LEVEL:
+			return int(ch.get("level", 1)) & 0xFF
+		KFTriggers.WARPED:
+			return int(player.warped) & 0xFF
+		KFTriggers.PLAYER_STATE:
+			return int(player.pstate) & 0xFF
+		KFDeaths.IN_HAND:
+			return int(player.weapon_id) & 0xFF
+		KFTicks.MUSIC_VOLUME:
+			return int(KFGame.sound[1]) & 0xFF
+	return -1
+
+
+# @port helper -- the field live_rd reads a word or a halfword at `at` of
+func _live_field(at: int) -> int:
+	var ch: Dictionary = player.character
+	var au := KFAudio.get_audio()
+	match at:
+		KFLevelIn.STAT36:
+			return int(ch.get("stat36", 20))
+		KFScenes.HP:
+			return int(player.hp)
+		KFScenes.HP_MAX:
+			return int(player.hp_max)
+		KFScenes.MP:
+			return int(player.mp)
+		KFScenes.MP_MAX:
+			return int(ch.get("mp_max", player.mp))
+		KFLevelIn.DROP_COUNT:
+			return int(counters[0x15E])
+		KFTicks.VIEW_YAW:
+			return player.coll._s16(player.facing + int(player.tilt[1]))
+		KFTicks.MUSIC_ON:
+			return int(au.music_playing)
+		KFTicks.MUSIC:
+			return int(au.music_seq)
+		KFTriggers.PLAYER_POS:
+			return int(player.gx)
+		KFTriggers.PLAYER_POS + 4:
+			return int(player.gy)
+		KFTriggers.PLAYER_POS + 8:
+			return int(player.gz)
+	return 0
+
+
+# @port helper -- byte i of v, little-endian
+static func _byte_of(v: int, i: int) -> int:
+	return (v >> (8 * i)) & 0xFF
+
+
+# A byte the levels' own code writes, into the field the port keeps it in,
+# as _bytes_back used to put them all back after: the story flags, the
+# pack, the warp's byte, the five skills, drop_count_gold, the HP and the MP
+# (an inn's night). False for any other: the run keeps it.
+# @port engine -- the game's addresses written into the port's fields
+func live_wr(a: int, b: int) -> bool:
+	if a >= KFLevelIn.FLAGS and a < KFLevelIn.FLAGS + KFTalk.FLAG_COUNT:
+		var k := a - KFLevelIn.FLAGS
+		if k < KFTalk.flags.size():
+			KFTalk.flags[k] = b
+		return true
+	var inv: KFItems = player.inventory
+	if a >= KFLevelIn.INV_A and a < KFLevelIn.INV_A + 0x96:
+		inv.a[a - KFLevelIn.INV_A] = b
+		return true
+	if a >= KFLevelIn.INV_B and a < KFLevelIn.INV_B + 0x96:
+		inv.b[a - KFLevelIn.INV_B] = b
+		return true
+	if a == KFTriggers.WARPED:
+		player.warped = b
+		return true
+	if a >= KFLevelIn.SKILLS and a < KFLevelIn.SKILLS + 10:
+		var grow: Array = player.character.get("grow", [0, 0, 0, 0, 0])
+		var k := (a - KFLevelIn.SKILLS) / 2
+		grow[k] = _with_byte(int(grow[k]), (a - KFLevelIn.SKILLS) & 1, b)
+		player.character["grow"] = grow
+		return true
+	if a >= KFLevelIn.DROP_COUNT and a < KFLevelIn.DROP_COUNT + 2:
+		counters[0x15E] = _with_byte(int(counters[0x15E]), a - KFLevelIn.DROP_COUNT, b)
+		return true
+	if a >= KFScenes.HP and a < KFScenes.HP + 2:
+		player.hp = _with_byte(int(player.hp), a - KFScenes.HP, b)
+		return true
+	if a >= KFScenes.MP and a < KFScenes.MP + 2:
+		player.mp = _with_byte(int(player.mp), a - KFScenes.MP, b)
+		return true
+	return false
+
+
+# @port helper -- v, a halfword, with its byte i set to b
+static func _with_byte(v: int, i: int, b: int) -> int:
+	return (v & ~(0xFF << (8 * i)) & 0xFFFF) | ((b & 0xFF) << (8 * i))
 
 
 # What the levels' own code wrote, back where the port keeps it: the flags,
