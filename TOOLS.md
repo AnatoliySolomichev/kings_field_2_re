@@ -2123,8 +2123,14 @@ loaded the GTE (`0x8003ee00`), each of the four `+8 & 0xc` with strewn
 places, turns and scales: 400 of 400 against `effects.gd draw_transform`
 through the camera `player.gd eye_basis` makes, back in the eye's space
 (the rotation within 20 of 4096, the translation within three thousandths of
-the distance); hand_matrix's pitch left out fails 77, the view's 0x800
-left out 100, the eye's space drawn as the screen's 100.
+the distance); hand_matrix's pitch left out fails 73, the view's 0x800
+left out 100, the eye's space drawn as the screen's 100. The same runs hold
+the light, `fog_range_set` stood in for: the floor, the second class, how
+far and `player_layer` strewn, half the places (for 0xc the eyes) in
+level 0's 166 cells whose two floors' classes differ, the light and colour
+matrices, the background and the near and far exactly against `effects.gd
+light_of` -- 400 of 400; 0xc lit by the place fails 23, the floor not
+asked 34.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

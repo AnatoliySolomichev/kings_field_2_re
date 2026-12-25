@@ -4421,7 +4421,7 @@ var lit := {}                      # slot -> [its node, its meshes, [mesh, surfa
 # every primitive semi-transparent at the rate & 3 (KFLight.semi_rate): 5,
 # nearly every effect's, adds it all to what is behind. A primitive with no
 # texture keeps the bake's light.
-# @orig game:0x80041744 render_walk+0xc60  status:transcribed -- the floor, the second class, how far, the turn and the flags each arm hands draw_model_plain; its light is KFLight.model_light's and its walker KFLight.semi_rate's, both verified
+# @port engine -- light_of's light into the effect's meshes, in the world's shader, at KFLight.semi_rate's rate (the flags +9, verified)
 func _light(k: int, s: int, node: Node3D, eye_cell: Array) -> void:
 	if coll == null or coll.look.is_empty():
 		return
@@ -4454,19 +4454,29 @@ func _light(k: int, s: int, node: Node3D, eye_cell: Array) -> void:
 			if rate >= 0 and scroll != null and scroll.has_method("semi_of"):
 				bm = scroll.call("semi_of", bm, rate)
 			(b[0] as MeshInstance3D).set_surface_override_material(int(b[1]), bm)
-	var mode := m[s + 8] & 0xC
-	var cls: int
-	if mode == 0xC:
-		cls = KFLight.cell_class(coll, int(eye_cell[0]), int(eye_cell[1]), int(eye_cell[2]))
-	else:
-		cls = KFLight.cell_class(coll, s32(s + 0x18), s32(s + 0x20), m[s + 0xA])
-	var rot := KFLight.matrix_from_angles(coll, u16(s + 0x28), (u16(s + 0x2A) + (0x800 if mode == 0 else 0)) & 0xFFFF,
-		u16(s + 0x2C))
-	var key := [cls, m[s + 0xC], u16(s + 0x12), rot]
+	var key := [m[s + 8] & 0xC, u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C), m[s + 0xA], m[s + 0xC],
+		u16(s + 0x12), s32(s + 0x18) >> 11, s32(s + 0x20) >> 11, eye_cell]
 	if str(have[4]) == str(key):
 		return
 	have[4] = key
-	KFLight.apply(have[1], KFLight.model_light(coll.look, cls, m[s + 0xC], u16(s + 0x12), rot))
+	KFLight.apply(have[1], light_of(coll, m[s + 8], Vector3i(u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C)),
+		m[s + 0xA], m[s + 0xC], u16(s + 0x12), s32(s + 0x18), s32(s + 0x20), eye_cell))
+
+
+# What an effect is lit by (_light): KFLight.model_light of its class -- its
+# cell's at the floor `floor_bits` (+0xa), or with no matrix the eye's cell
+# at player_layer, `eye_cell` [x, z, floor] -- blended toward `second`
+# (+0xc) by `far` (+0x12), the light turned by the effect's own turn, 0x800
+# on the yaw for the view's matrix.
+# @orig game:0x80041744 render_walk+0xc60  status:verified -- the floor, the second class, how far and the turn each arm hands draw_model_plain, and draw_model_plain's cell for none (0x8003e600): tools/routines.py draw_matrix_cases, 400 of 400 runs of the game's own, the light and colour matrices, the background and the fog's near and far exactly, over level 0's grid and table; the self-test
+static func light_of(c: KFCollision, mode: int, ang: Vector3i, floor_bits: int, second: int, far: int,
+		x: int, z: int, eye_cell: Array) -> Array:
+	var k := mode & 0xC
+	var cls := KFLight.cell_class(c, int(eye_cell[0]), int(eye_cell[1]), int(eye_cell[2])) if k == 0xC \
+		else KFLight.cell_class(c, x, z, floor_bits)
+	var rot := KFLight.matrix_from_angles(c, ang.x & 0xFFFF, (ang.y + (0x800 if k == 0 else 0)) & 0xFFFF,
+		ang.z & 0xFFFF)
+	return KFLight.model_light(c.look, cls, second, far, rot)
 
 
 # The four matrices +8 & 0xc chooses (0x800416d8), each draw_model_plain's

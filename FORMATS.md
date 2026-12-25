@@ -7434,8 +7434,8 @@ back into the eye's space through the port's camera (`player.gd
 eye_basis`), the rotation within 20 of 4096 a unit of scale and the
 translation within three thousandths of the distance -- the game's own
 `RotMatrix` is good to about a five-hundredth. A pitch left out of 8 fails
-77 of them, the 0x800 left out of 0 all 100 of its, 0xc drawn as 4 all 100,
-the camera's pitch the other way 228. The port draws all four since
+73 of them, the 0x800 left out of 0 all 100 of its, 0xc drawn as 4 all 100,
+the camera's pitch the other way 227. The port draws all four since
 2026-12-25 (`effects.gd draw_transform`); before, 4 went as the world's and
 0xc not at all, so no mark or sparkle was ever seen -- nor could they be:
 the port baked 24 models of the resident bank for the effects, the ones the
@@ -7462,7 +7462,15 @@ at the draw as the creatures are lit (the world's shader,
 `render_walk` puts at `0x1f800084` and every primitive walker adds to the
 primitive's CLUT: a palette row further down the page (0x40 a row) -- the
 spore's 0x40, the marks' 0x80 and 0xc0, a burst's `args << 6`, and some
-that flip between two rows every frame.
+that flip between two rows every frame. **Against the game's own**: the
+same 400 runs as the matrices, the floor, the second class, how far and
+`player_layer` strewn and half the places (for 0xc the eyes) in the 166
+cells of level 0 whose floors' classes differ -- its lower floor is class
+0 everywhere -- the light matrix, the colour matrix and the background in
+the GTE and the near and far `fog_range_set` is handed: **400 of 400,
+exactly** (`effects.gd light_of` over the port's grid and table, which are
+`a1`'s byte for byte). 0xc lit by the place's cell fails 23, the light's
+turn without the 0x800 89, the floor not asked 34.
 
 **`sub_8002aa54`** is the cure: bit 1 the curse and 2 the darkness (the level
 cut to 0x40, the timer 0, so it ramps out), either of them the poison, 1 or 4

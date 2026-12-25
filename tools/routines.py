@@ -403,26 +403,59 @@ def cases(n=300, snap=SNAP):
 
 VIEW_POSE_SET, EFFECT_SLOTS, VIEW_BITS_AT = 0x800357E8, 0x801B80EC, 0x80040694
 EFFECT_DRAWS, EFFECT_DRAWN, MATRIX_SET = 0x8004165C, 0x800418E4, 0x8003EE00
+FOG_RANGE_SET, PLAYER_LAYER, LEVEL_GRID = 0x80035358, 0x801B2644, 0x801D4464
+GRID_EDGE = 80 << 11          # the level's grid, 80 cells of 2048 a side
 
 
 def draw_matrix_cases(cpu, rg, n=400):
     """render_walk's effect loop (0x8004165c) over one slot, the game's own
     as far as draw_model_plain has its matrix in the GTE (0x8003ee00): a
-    view laid by view_pose_set (an eye anywhere, a pitch either way, any
-    yaw, a roll now and then), and slot 0 drawn by each of the four matrices
-    +8 & 0xc chooses -- at a place within 0x4000 of the eye (the view's
-    subtraction is in halfwords), or for 0xc a place in front of it --
-    turned by any halfwords and scaled by the effects' scales or any up to
-    two, view_bits_at answering every bit. Each row: +8, the turn, the
-    scale, the place, the eye, the view's pitch, yaw and roll, the GTE's
-    rotation (nine) and translation (three), and 1."""
+    view laid by view_pose_set (an eye anywhere on the level's grid, a pitch
+    either way, any yaw, a roll now and then), and slot 0 drawn by each of
+    the four matrices +8 & 0xc chooses -- at a place within 0x4000 of the eye
+    and on the grid (the view's subtraction is in halfwords), or for 0xc a
+    place in front of it; half the time the place, or for 0xc the eye, in a
+    cell whose two floors' classes differ -- turned by any halfwords and scaled by the
+    effects' scales or any up to two, its floor +0xa (the view's mask too,
+    so not 0 where +8 & 3 asks the view), second class +0xc and how far
+    +0x12 strewn and player_layer 0 or 5, view_bits_at answering every bit
+    and fog_range_set stood in for. Each row: +8, the turn, the
+    scale, the place, the eye, the view's pitch, yaw and roll, +0xa, +0xc,
+    +0x12, player_layer, the GTE's rotation (nine) and translation
+    (three), its light matrix (nine), colour matrix (nine) and background
+    (three), the near and far fog_range_set was handed, and 1."""
     import mipsrun
     rows = []
+    fogs = []
+
+    def fog(c):
+        fogs.append((c.r[4] & 0xFFFF, c.r[5] & 0xFFFF))
+        return 0
     cpu.hooks[VIEW_BITS_AT] = lambda c: 0xFF
+    cpu.hooks[FOG_RANGE_SET] = fog
+    # the cells whose two floors' classes differ: on level 0 the lower is 0
+    # everywhere and the upper in 166 cells not, so a place drawn anywhere
+    # would ask neither the cell nor the floor
+    marked = [(cx, cz) for cz in range(80) for cx in range(80)
+              if (cpu.rd(LEVEL_GRID + cz * 800 + cx * 10 + 4, 1) ^ cpu.rd(LEVEL_GRID + cz * 800 + cx * 10 + 9, 1))
+              & 0x3F]
+
+    def in_marked():
+        cx, cz = rg.choice(marked)
+        return [(cx << 11) + rg.randrange(0x800), (cz << 11) + rg.randrange(0x800)]
+
+    def on_grid(v):
+        return max(0, min(GRID_EDGE - 1, v))
     for i in range(n):
-        mode = (1, 5, 9, 0xE)[i % 4] | rg.choice((0, 0, 0x10, 0xF0))
-        eye = [rg.randrange(-0x40000, 0x40000), rg.randrange(-0x6000, 0x1000),
-               rg.randrange(-0x40000, 0x40000)]
+        low = rg.choice((1, 1, 2, 3))          # 1 and 3 ask the view, 2 does not
+        mode = low | (0, 4, 8, 0xC)[i % 4] | rg.choice((0, 0, 0x10, 0xF0))
+        eye = [rg.randrange(0, GRID_EDGE), rg.randrange(-0x6000, 0x1000), rg.randrange(0, GRID_EDGE)]
+        aim = marked and rg.randrange(2) == 0
+        if aim and mode & 0xC == 0xC:          # the eye's own cell lights it
+            eye[0], eye[2] = in_marked()
+        elif aim:                              # the place's, the eye near it
+            px, pz = in_marked()
+            eye[0], eye[2] = on_grid(px + rg.randrange(-0x3000, 0x3000)), on_grid(pz + rg.randrange(-0x3000, 0x3000))
         view = [rg.choice((0, 0x100, -0x100, rg.randrange(-0x400, 0x400))),
                 rg.randrange(0x1000), rg.choice((0, 0, 0, rg.randrange(-0x200, 0x200)))]
         _pos(cpu, SCRATCH, eye + [0])
@@ -432,17 +465,30 @@ def draw_matrix_cases(cpu, rg, n=400):
         if mode & 0xC == 0xC:
             place = [rg.randrange(-0x400, 0x400), rg.randrange(-0x400, 0x400),
                      rg.randrange(-0x100, 0x1000)]
+        elif aim:
+            place = [px, eye[1] + rg.randrange(-0x4000, 0x4000), pz]
         else:
             place = [eye[k] + rg.randrange(-0x4000, 0x4000) for k in range(3)]
+            place[0] = on_grid(place[0])
+            place[2] = on_grid(place[2])
         turn = [rg.choice((0, 0x400, 0x800, rg.randrange(0x1000), rg.randrange(0x10000)))
                 for _k in range(3)]
         scale = [rg.choice((0x100, 0x1000, 0x1800, rg.randrange(0x40, 0x2000))) for _k in range(3)]
+        # +0xa is the view's mask as well as the floor: 0 is never drawn where
+        # the view is asked
+        floor = rg.choice((2, 2, 1, 0 if low == 2 else 4, rg.randrange(1, 256)))
+        second = rg.choice((0x34, 0x34, 0x33, 0x32, 0x39, 0xFF, rg.randrange(64)))
+        far = rg.choice((0x1000, 0x1000, 0x800, 0x400, 0, rg.randrange(0x10000)))
+        layer = rg.choice((0, 5))
         s = EFFECT_SLOTS
         for k in range(0x4C):
             cpu.wr(s + k, 1, 0)
         cpu.wr(s + 3, 1, rg.choice((0x18, 0x24, 0x2F, 0x37)))
         cpu.wr(s + 8, 1, mode)
-        cpu.wr(s + 0xA, 1, 0xFF)
+        cpu.wr(s + 0xA, 1, floor)
+        cpu.wr(s + 0xC, 1, second)
+        cpu.wr(s + 0x12, 2, far)
+        cpu.wr(PLAYER_LAYER, 2, layer)
         for k in range(3):
             cpu.wr(s + 0x18 + 4 * k, 4, place[k] & 0xFFFFFFFF)
             cpu.wr(s + 0x28 + 2 * k, 2, turn[k])
@@ -451,19 +497,25 @@ def draw_matrix_cases(cpu, rg, n=400):
         cpu.r[23] = 0                      # its count: slot 0 alone
         cpu.r[29] = mipsrun.STACK - 0x100   # its frame, the stack arguments it lays
         cpu.pc = EFFECT_DRAWS
+        del fogs[:]
         steps = 0
         while cpu.pc not in (MATRIX_SET, EFFECT_DRAWN):
             cpu.step()
             steps += 1
             if steps > 200000:
                 raise RuntimeError("the effect's draw ran away")
-        if cpu.pc != MATRIX_SET:
-            raise RuntimeError(f"slot 0 with +8 {mode:#x} was not drawn")
+        if cpu.pc != MATRIX_SET or len(fogs) != 1:
+            raise RuntimeError(f"slot 0 with +8 {mode:#x} was not drawn, or asked the fog {len(fogs)} times")
         c = cpu.gc
-        rot = [s16(c[k // 2] >> (16 * (k & 1))) for k in range(9)]
-        rows.append([mode] + turn + scale + place + eye + view + rot
-                    + [s32(c[5]), s32(c[6]), s32(c[7]), 1])
+
+        def nine(base):
+            return [s16(c[base + k // 2] >> (16 * (k & 1))) for k in range(9)]
+        rows.append([mode] + turn + scale + place + eye + view + [floor, second, far, layer]
+                    + nine(0) + [s32(c[5]), s32(c[6]), s32(c[7])]
+                    + nine(8) + nine(16) + [c[13] & 0xFFFFFFFF, c[14] & 0xFFFFFFFF, c[15] & 0xFFFFFFFF]
+                    + list(fogs[0]) + [1])
     del cpu.hooks[VIEW_BITS_AT]
+    del cpu.hooks[FOG_RANGE_SET]
     cpu.r[29] = mipsrun.STACK
     return rows
 
