@@ -1184,7 +1184,15 @@ once. In order:
    rows -- a door, a chest, a trap -- or `_bytes_back` would put the copy's
    stale state of a touched door over the step its arm took meanwhile.
    What unblocks it is the levels' code reading the port's state where it
-   is asked (a lazy memory behind `KFLevelIn.rd`) instead of a copy.)
+   is asked (a lazy memory behind `KFLevelIn.rd`) instead of a copy. The
+   object table already is that (`m["objtable"]`: the levels' code reads and
+   writes `KFObjTable` itself), and since 2026-12-25 the records it touched
+   are counted as they are written (`KFObjTable.writes`, `touched_since`)
+   where a copy of the 26928 bytes was set beside the table, and `put_view`
+   writes a record in one pass: 4.5 ms a pair. What is left of it is
+   `table_sync`, 2.7 ms -- `views()` makes every object's view anew from the
+   modules' own rows and finds, each frame it is asked -- which goes when the
+   modules keep their records in the table.)
    The order itself: Player, Actors, Effects,
    Doors and Loot each ran on a clock of their own, in the scene's order (the
    player first, the objects after), where the game's is objects, player,

@@ -427,8 +427,8 @@ func _bytes() -> Dictionary:
 			KFLevelIn.wr(m, row, int(o["cls"]))
 			KFLevelIn.wr(m, row + 6, int(o["reach"]), 2)
 			KFLevelIn.wr(m, row + 8, int(o["top"]), 2)
-	return {"m": m, "before": (m["mem"] as Dictionary).duplicate(), "table": KFObjTable.bytes.duplicate(),
-		"objs": objs, "list": list}
+	return {"m": m, "before": (m["mem"] as Dictionary).duplicate(), "mark": KFObjTable.writes,
+		"bytes_mark": KFObjTable.bytes_written, "objs": objs, "list": list}
 
 
 # What the levels' own code wrote, back where the port keeps it: the flags,
@@ -439,7 +439,7 @@ func _bytes() -> Dictionary:
 # 0xff gone -- into the find rows and the things', its view byte into the
 # things', a trigger's +0x40, an object's +0x3f, an object's place (a gate
 # moved), drop_count_gold, the five skills (a shrine's), the HP and the MP
-# (an inn's night). The number of bytes it changed.
+# (an inn's night). The number of bytes it changed of the port's memory and wrote into the table.
 # @port engine -- the game's bytes back into the port's fields
 func _bytes_back(w: Dictionary) -> int:
 	var m: Dictionary = w["m"]
@@ -452,12 +452,10 @@ func _bytes_back(w: Dictionary) -> int:
 	for a in mem:
 		if not before.has(a) or int(before[a]) != int(mem[a]):
 			changed.append(int(a))
-	var touched := {}
-	var was: PackedByteArray = w.get("table", KFObjTable.bytes)
-	for i in mini(was.size(), KFObjTable.bytes.size()):
-		if was[i] != KFObjTable.bytes[i]:
-			changed.append(KFObjTable.BASE + i)
-			touched[i / KFObjTable.STRIDE] = true
+	# the records written since the run began, not a copy of the table to
+	# set beside it: a record written its own bytes again is read back as it
+	# stands, which changes nothing
+	var touched := KFObjTable.touched_since(int(w.get("mark", KFObjTable.writes)))
 	for a: int in changed:
 		if a >= KFLevelIn.FLAGS and a < KFLevelIn.FLAGS + KFTalk.FLAG_COUNT:
 			KFTalk.flags[a - KFLevelIn.FLAGS] = int(mem[a])
@@ -552,7 +550,9 @@ func _bytes_back(w: Dictionary) -> int:
 	var an := get_node_or_null("../Actors")
 	if an != null and an.has_method("refresh"):
 		an.refresh()
-	return changed.size()
+	# the bytes it changed of the port's memory, and those it wrote into the
+	# table (a write of a byte's own value counted too)
+	return changed.size() + KFObjTable.bytes_written - int(w.get("bytes_mark", KFObjTable.bytes_written))
 
 
 # An object the levels' own code freed (+6 0xff) out of sight: its node,
@@ -848,7 +848,8 @@ func _scene_run(pre: Callable, run_step: bool, runs: Array, clear: bool) -> void
 	var m: Dictionary = w["m"]
 	_scene_in(m)
 	w["before"] = (m["mem"] as Dictionary).duplicate()
-	w["table"] = KFObjTable.bytes.duplicate()
+	w["mark"] = KFObjTable.writes
+	w["bytes_mark"] = KFObjTable.bytes_written
 	pre.call(m)
 	if run_step:
 		KFScenes.step(m, func(n: int, k: int) -> void:
@@ -966,12 +967,10 @@ func _tick() -> void:
 	for a in mem:
 		if before.has(a) and int(before[a]) != int(mem[a]):
 			kept += 1
-	var was: PackedByteArray = w["table"]
-	for i in was.size():
-		kept += int(was[i] != KFObjTable.bytes[i])
+	var records := KFObjTable.touched_since(int(w["mark"])).size()
 	_bytes_back(w)
-	if kept:
-		KFInfo.note("tick: level %d's entry 1, %d bytes" % [lv, kept])
+	if kept or records:
+		KFInfo.note("tick: level %d's entry 1, %d bytes and %d records" % [lv, kept, records])
 	var calls: Array = w["m"]["calls"]
 	if calls.is_empty():
 		return

@@ -39,8 +39,21 @@ const TYPES_BASE := 0x8018FB3C        # object_type_table: its 300 rows, then th
 const STRIDE := 0x44
 const COUNT := 396
 const SIZE := STRIDE * COUNT
+# put_view's fields: the view's name, the record's offset and the bytes
+const VIEW_FIELDS := [["b0", 0, 1], ["b1", 1, 1], ["op", 4, 1], ["type", 6, 2], ["state", 8, 2],
+	["ha", 0xA, 2], ["height", 0xC, 2], ["x", 0x14, 4], ["y", 0x18, 4], ["z", 0x1C, 4],
+	["yaw", 0x26, 2], ["lock", 0x38, 1], ["b39", 0x39, 1], ["h3a", 0x3A, 2],
+	["h3c", 0x3C, 1], ["b3d", 0x3D, 1], ["b3e", 0x3E, 1], ["b3f", 0x3F, 1],
+	["b40", 0x40, 1]]
 
 static var bytes := PackedByteArray()
+# Every write into a record counted, and each record's count at its last:
+# what the levels' own code touched in a run is the records written past
+# the count its run began at (loot.gd _bytes, _bytes_back), with no copy of
+# the table to set beside it.
+static var writes := 0
+static var written := PackedInt64Array()
+static var bytes_written := 0          # and every byte, for the count a run wrote
 static var types := PackedByteArray()  # the type rows, 24 bytes each: object_type_table's 300, the level's 32
 static var level := -1
 
@@ -142,6 +155,26 @@ static func wr(a: int, n: int, v: int) -> void:
 	var o := a - BASE
 	for i in n:
 		bytes[o + i] = (v >> (8 * i)) & 0xFF
+	bytes_written += n
+	_touch(o / STRIDE)
+
+
+# @port helper -- record k counted as written
+static func _touch(k: int) -> void:
+	if written.size() != COUNT:
+		written.resize(COUNT)
+	writes += 1
+	if k >= 0 and k < COUNT:
+		written[k] = writes
+
+
+# @port helper -- the records written past the count `mark`, as slot -> true
+static func touched_since(mark: int) -> Dictionary:
+	var t := {}
+	for k in mini(written.size(), COUNT):
+		if written[k] > mark:
+			t[k] = true
+	return t
 
 
 # @port helper -- a byte of record k at off
@@ -174,6 +207,8 @@ static func put(k: int, off: int, n: int, v: int) -> void:
 	var o := STRIDE * k + off
 	for i in n:
 		bytes[o + i] = (v >> (8 * i)) & 0xFF
+	bytes_written += n
+	_touch(k)
 
 
 # What loot.gd's views() keeps of object k, into its record at the game's
@@ -183,18 +218,25 @@ static func put(k: int, off: int, n: int, v: int) -> void:
 # +0x40. A view of null is a slot the port has nothing in: its type 0xff.
 # @port engine -- the port's fields into the table, until each module keeps its objects here
 static func put_view(k: int, o) -> void:
+	var at := STRIDE * k
+	_touch(k)
 	if o == null:
-		put(k, 6, 2, 0xFF)
-		put(k, 4, 1, 0xFF)
+		bytes.encode_u16(at + 6, 0xFF)
+		bytes[at + 4] = 0xFF
 		return
 	var d: Dictionary = o
-	for f in [["b0", 0, 1], ["b1", 1, 1], ["op", 4, 1], ["type", 6, 2], ["state", 8, 2],
-			["ha", 0xA, 2], ["height", 0xC, 2], ["x", 0x14, 4], ["y", 0x18, 4], ["z", 0x1C, 4],
-			["yaw", 0x26, 2], ["lock", 0x38, 1], ["b39", 0x39, 1], ["h3a", 0x3A, 2],
-			["h3c", 0x3C, 1], ["b3d", 0x3D, 1], ["b3e", 0x3E, 1], ["b3f", 0x3F, 1],
-			["b40", 0x40, 1]]:
-		if d.has(f[0]):
-			put(k, int(f[1]), int(f[2]), int(d[f[0]]))
+	for f in VIEW_FIELDS:
+		var v = d.get(f[0])
+		if v == null:
+			continue
+		match int(f[2]):
+			1:
+				bytes[at + int(f[1])] = int(v) & 0xFF
+			2:
+				bytes.encode_u16(at + int(f[1]), int(v) & 0xFFFF)
+			_:
+				bytes.encode_u32(at + int(f[1]), int(v) & 0xFFFFFFFF)
 	if d.has("scale"):
+		var sc := int(d["scale"]) & 0xFFFF
 		for i in 3:
-			put(k, 0x2C + 2 * i, 2, int(d["scale"]))
+			bytes.encode_u16(at + 0x2C + 2 * i, sc)
