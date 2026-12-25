@@ -22,6 +22,7 @@ const VIEW_YAW := 0x801B260A           # view_angles + 2, s16
 const FEET := 0x801B25D8               # equip_armour's slot 3
 const SKILL_3 := 0x801B251E
 const FLICKER := 0x8009C21C            # level 0's word: +1 or -1, 16 a step
+static var flicker := 1                # it, 1 in GAME.EXE's own data and never put back
 const FAR := 0x191                     # 401: 20 cells, squared
 const BOOTS := 0x4B                    # the aquarian boots
 const SWITCH := 82                     # level 2's switch, opcode 0xa6

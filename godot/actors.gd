@@ -127,7 +127,9 @@ func take_rows(rows: Array) -> void:
 		a["st"] = DORMANT
 		a["ry"] = a["yaw"]
 		a["floor"] = int(a["layer"])     # +3, the floor it stands on: actor_spawn's, then actor_move_vertical's
-		_home(a)
+		a["px"] = a["x"]                 # where actor_table_build stood it
+		a["py"] = a["y"]
+		a["pz"] = a["z"]
 		actors[a["slot"]] = a
 
 
@@ -400,8 +402,8 @@ func _pass(px: int, pz: int) -> void:
 	if player:                  # what actor_behaviour and actor_tick read past the creature
 		ai.swing = int(player.get("wstate")["clock"])
 		ai.paralysis = int(player.get("caps")["paralysis"])
-		if player.has_method("view_angles"):
-			ai.view_yaw = int(player.call("view_angles")[1])
+		if player.get("seen") != null:
+			ai.view_yaw = int(player.get("seen")[1])      # 0x801b260a, not wrapped to a turn
 	ai.level = maxi(KFGame.level, 0)
 	ai.count = frame
 	if not ai.object_at.is_valid():
@@ -409,6 +411,8 @@ func _pass(px: int, pz: int) -> void:
 	if not ai.leader_of.is_valid():
 		ai.leader_of = Callable(self, "_leader")
 		ai.vertex_point = Callable(self, "vertex_offset")
+		ai.launch = Callable(self, "_launch")
+		ai.deal_blow = Callable(self, "_blow")
 		ai.spot_at = Callable(self, "_spot_for_ai")
 		ai.marked_at = Callable(self, "_marked_for_ai")
 	var awake := []
@@ -436,7 +440,7 @@ func _pass(px: int, pz: int) -> void:
 		# counted as it ticks, whatever becomes of it: until 2026-12-25 one
 		# that died was left out, and every one after it chose a frame early
 		n += 1
-		var blow := ai.tick(a, kind, p, awake)
+		ai.tick(a, kind, p, awake)      # its blows and volleys where its arm calls them (_blow, _launch)
 		if a.has("heard"):
 			_heard(a)
 		if a.has("cued"):               # sound_cue_at of an arm's own (0x1c)
@@ -444,9 +448,6 @@ func _pass(px: int, pz: int) -> void:
 			for c in a["cued"]:
 				au.cue(int(c[0]), [int(a["px"]), int(a["py"]), int(a["pz"])], int(c[1]))
 			a.erase("cued")
-		if a.has("fired"):
-			_launch(a, kind, a["fired"])
-			a.erase("fired")
 		if a.has("drop"):
 			var lt := get_node_or_null("../Loot")
 			if lt:
@@ -467,8 +468,6 @@ func _pass(px: int, pz: int) -> void:
 		if a.get("dormant", false):  # a part whose leader is not awake (the tail's +9 0)
 			a.erase("dormant")
 			_state(k, DORMANT, "its leader is not awake")
-		for b in blow:                  # actor_blow, each as the arm called it
-			_blow(a, b)
 		if a.has("hits"):               # player_take_hit of an arm's own (0x1c, 0x1e)
 			if player != null and player.has_method("take_struck"):
 				for h in a["hits"]:
@@ -624,21 +623,22 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 		return
 	var pct := KFCreatureAI.u16f(raw, 0x18) & 0xFF
 	var who := actors.find(a)
+	var angles := [int(a.get("pitch", 0)), int(a["ry"]), int(a.get("roll", 0))]      # +0x40: a flier aims down its own pitch
 	for f in fired:
 		var w: Array
 		var vertex := -1
 		if f.size() == 5 and int(f[0]) == 0x8002:
 			# a2 = -1: the offset the entry carries, turned by the creature's
 			# own angles (+0x40, no half turn) through vec_rotate
-			w = KFWeapon.vec_rotate(coll, int(a.get("pitch", 0)) & 0xFFFF, int(a["ry"]) & 0xFFFF,
-				int(a.get("roll", 0)) & 0xFFFF, [int(f[1]), int(f[2]), int(f[3])])
+			w = KFWeapon.vec_rotate(coll, int(angles[0]) & 0xFFFF, int(angles[1]) & 0xFFFF,
+				int(angles[2]) & 0xFFFF, [int(f[1]), int(f[2]), int(f[3])])
 		elif f.size() == 2:
 			vertex = int(f[0])
 			w = vertex_offset(a, vertex)
 		elif f.size() == 5 and int(f[0]) == 0x8004:
 			var pt: Array = limb_point(a, int(f[1]), int(f[2]), int(f[3]),
 				Vector3i(int(player.get("gx")), int(player.get("gy")), int(player.get("gz"))))
-			if not bool(fx.call("volley_fire", arm, pct, pt[0], [0, int(a["ry"]), 0], 0, who, -2,
+			if not bool(fx.call("volley_fire", arm, pct, pt[0], angles, 0, who, -2,
 					int(f[4]), pt[1])):
 				KFInfo.note("volley: arm 0x%x is not in the port" % arm)
 			continue
@@ -648,7 +648,7 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 			int(a["pz"]) + int(w[2]))
 		if arm == 0x27 and int(fx.call("field", "paralysis")) != 0:
 			a["eflags"] = int(a.get("eflags", 0)) | 0x100     # 0x8004f6bc
-		if not bool(fx.call("volley_fire", arm, pct, point, [0, int(a["ry"]), 0], 0, who, vertex,
+		if not bool(fx.call("volley_fire", arm, pct, point, angles, 0, who, vertex,
 				int(f[f.size() - 1]))):
 			KFInfo.note("volley: arm 0x%x is not in the port" % arm)
 
@@ -1440,11 +1440,28 @@ func _leader(a: Dictionary):
 	return actors[j]
 
 
-# @port helper -- back to its placement, where actor_spawn puts it when it wakes
+# A creature at its placement, its height off the floor as it is now -- as the
+# level's table is made, and again each time it wakes, dies or is left behind:
+# over ground the level has moved since (a lift, a floor let down) it stands on
+# the ground, not where the level came in with it. Until 2026-12-25 the port
+# kept the height of the level coming in.
+# @orig game:0x8004b560 actor_stand_at_home  status:verified -- KFActorTable.stand_at_home's arithmetic (every creature of every level, tools/against.py) over the slot's own fields; tools/worldframe.py's frames hold it as creatures wake
 func _home(a: Dictionary) -> void:
-	a["px"] = a["x"]
-	a["py"] = a["y"]
-	a["pz"] = a["z"]
+	if coll == null or not a.has("cx"):
+		a["px"] = a["x"]
+		a["py"] = a["y"]
+		a["pz"] = a["z"]
+		return
+	a["px"] = (int(a["cx"]) << 11) + int(a["fx"])
+	a["pz"] = (int(a["cz"]) << 11) + int(a["fz"])
+	var y := coll.at_cell(int(a["layer"]), int(a["px"]), int(a["pz"]), int(a["radius"]), int(a["height"]))
+	if y >= 0:
+		y = 0
+	if int(a["eflags"]) & KFActorTable.ON_BASE:
+		y = coll.scratch
+	if not int(a["eflags"]) & KFActorTable.FOLLOWER:
+		y += int(a["h"])
+	a["py"] = y
 
 
 # The game's rand, the one sequence every caller moves along (KFRand).

@@ -129,7 +129,7 @@ static func vertices(model: int, anim: int, clock: int) -> Array:
 # {} when the model has no animation.
 # @port engine -- makes a node's meshes movable, each vertex matched to the model's
 static func skin(node: Node3D, model: int) -> Dictionary:
-	if not models.has(model):
+	if not models.has(model) or (models[model]["anims"] as Array).is_empty():
 		return {}
 	var base: Array = models[model]["base"]
 	var where := {}

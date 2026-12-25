@@ -894,7 +894,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 			walk_to(a, s16(brg), speed, u16f(raw, 0x1E), grip, int(kind["turn_accel"]), 4,
 				others, player)
 			if clock_passed(a, u16f(raw, 0x18)):
-				blow.append(blow_args(raw))
+				_deal(blow, a, blow_args(raw))
 			_done(a, kind, player)
 		0x13:                           # 0x80051d1c, a guard
 			if int(a["phase"]) == 0:
@@ -1038,7 +1038,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 				int(raw[0xD]), int(kind["turn_accel"]), 6, others, player)
 			clock(a, s16f(raw, 8))
 			if clock_passed(a, u16f(raw, 0x18)):
-				blow.append(blow_args(raw))
+				_deal(blow, a, blow_args(raw))
 			_done(a, kind, player)
 		0x14:                           # 0x80051dd8, backing away, +0x12 loops
 			if int(a["phase"]) == 0:
@@ -1070,10 +1070,10 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 				a["sub"] = s16(int(a["sub"]) + u16f(raw, 0x28))
 				if u16f(raw, 0x26) < int(a["sub"]):
 					a["sub"] = 0
-				blow.append(blow_args(raw, 0xE, 0x80))
+				_deal(blow, a, blow_args(raw, 0xE, 0x80))
 			var t2 := u16f(raw, 0x2A)   # the other at +0x2a, its own from +0x1c
 			if t2 != 0 and clock_passed(a, t2):
-				blow.append(blow_args(raw, 0x1C))
+				_deal(blow, a, blow_args(raw, 0x1C))
 			_done(a, kind, player)
 			brake(a, int(raw[0xD]), 0xA, others, player)
 		0xB:                            # 0x800517f8, a flier's lunge at the player
@@ -1364,7 +1364,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 				start_anim(a, int(raw[1]))
 			clock(a, s16f(raw, 8))
 			if clock_passed(a, u16f(raw, 0x18)):
-				blow.append(blow_args(raw))
+				_deal(blow, a, blow_args(raw))
 			if int(a["clock"]) >= 0xFFF:
 				finish(a, kind, player)
 			brake(a, int(raw[0xD]), 0xA, others, player)
@@ -1384,7 +1384,10 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 				a["sub"] = (int(a["sub"]) + u16f(raw, 0x12)) & 0xFFFF
 				if u16f(raw, 0x10) < s16(int(a["sub"])):
 					a["sub"] = 0
-				a["fired"] = volley(raw, a)     # actors.gd launches them
+				if launch.is_valid():           # actors.gd _launch, from where the creature is now
+					launch.call(a, kind, volley(raw, a))
+				else:
+					a["fired"] = volley(raw, a)
 				a["c74"] = (int(a.get("c74", 0)) + 1) & 0xFFFF   # 0x800525e0: the volleys fired
 			if int(a["clock"]) >= 0xFFF:
 				finish(a, kind, player)
@@ -1503,6 +1506,14 @@ static func blow_args(raw: Array, at := 0xE, flag := 0) -> Array:
 # @orig game:0x8004e31c sub_8004e31c  status:transcribed -- tools/ai.py fly_state, which the game's own actor_tick holds (arm_check, 0xf0 and 0x1d)
 static func fly_state(a: Dictionary) -> void:
 	a["vst"] = 0x60
+
+
+# @port helper -- actor_blow there and then, or into the tick's answer
+func _deal(blow: Array, a: Dictionary, args: Array) -> void:
+	if deal_blow.is_valid():
+		deal_blow.call(a, args)
+	else:
+		blow.append(args)
 
 
 # player_take_hit as an arm calls it itself (0xb, 0x1c, 0x1e, 0x84): its
@@ -1987,6 +1998,12 @@ func _tail(a: Dictionary, kind: Dictionary, player := Vector3i.ZERO, others := [
 # (actor_vertex_point): actors.gd's.
 var leader_of: Callable
 var vertex_point: Callable
+# What an arm does to the world where it does it, before the creature brakes
+# and moves on: launch(a, kind, the volley's entries) actor_animation_effects,
+# deal_blow(a, its arguments) actor_blow -- actors.gd's. Unset, the tick hands
+# them back ("fired", its answer) for whoever asked.
+var launch: Callable
+var deal_blow: Callable
 
 
 # actor_tick's tail for a part (0x80052c28). Category 3: its floor 0, so it

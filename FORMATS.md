@@ -5441,8 +5441,8 @@ the model's rolls and leave its RAM, all of it but the stack.
 self-test against the model, `entry 1`), and `loot.gd _tick` runs it every
 frame of the game after the triggers, over the port's bytes (`_bytes` now
 carries the creatures' places and the view's yaw, `_bytes_back` an object's
-`+0x3f`). Not in the port: level 0's flicker (object 158's `+0x10` and the
-word are not kept, nor drawn). What level 2's seventeen do with their state
+`+0x3f`), level 0's flicker among them: the word is 1 in GAME.EXE's own data
+and nothing puts it back. What level 2's seventeen do with their state
 is the next section.
 
 **The rest of level_overlay_tick** is one branch, on any level: story flag
@@ -10860,7 +10860,10 @@ height `entity+0x14`, flags `entity+0x34`) and `actor_stand_at_home`
 `collide_at_cell` on the chosen floor, kept only if negative, plus the height —
 except that entity flag `0x400` stands it at the floor's base height instead and
 flag `0x10` (a follower) adds no height. A follower that is not category 3
-becomes category 4.
+becomes category 4. The height is not the table's for good:
+`actor_stand_at_home` runs again each time a creature wakes, is left behind,
+dies or is retired, so over a floor the level has moved since it was entered
+it stands on the floor as it is now.
 
 The whole of it, as the game's own holds the port's copy
 (`godot/actortable.gd`; `tools/against.py`, every byte of the 200 slots on
@@ -11115,7 +11118,8 @@ the disc reaches is read now, the fliers' last (0xc, 0xd and their twins
                 the chest's yaw, 0x800 down, and up by 0x100 a frame for 8.
                 Levels 0 (objects 202 and 215), 12 and 15
 0x1f  fade      +0x80 counts: at 0 with +0xe set, turned from the view (yaw
-                0x801b260a + 0x800) and switched into its volley (0x19); then
+                0x801b260a + 0x800, the halfword as it is, past a whole turn
+                or not) and switched into its volley (0x19); then
                 flag 0x1000000 off, the blend 0x32 at 1 and +0x16 up by 0xc0
                 a frame, and at 0x26 the death branch by its category --
                 without the level's entry 19, which a death (3) asks first

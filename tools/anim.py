@@ -387,7 +387,8 @@ def export(out_dir, lv=0):
     import actors
     doc = {"_note": "MO.T entries as 0x800431e8 reads them; tools/anim.py",
            "models": {}, "cases": []}
-    wanted = [(m, None) for m in sorted({a["model"] for a in actors.table(lv) if a})]
+    creatures = {a["model"] for a in actors.table(lv) if a}
+    wanted = [(m, None) for m in sorted(creatures)]
     # every weapon: the equipment screen can put any in hand (equip_weapon)
     wanted += [(WEAPON_KEY + w, w) for w in range(0x22)]
     # the resident models with animations (flame's head, walwind, shudom)
@@ -414,10 +415,12 @@ def export(out_dir, lv=0):
                   load(m) if w is None else load_weapon(w))
         except Exception:
             continue
-        if mo.nanim == 0:
+        # a creature with no animation -- a cannon of level 16, a statue -- is
+        # here for its vertices, which its volleys leave from
+        if mo.nanim == 0 and m not in creatures:
             continue
         segs = [mo.anim(k) for k in range(mo.nanim)]
-        npose = max(max([s[2]] + s[3]) for sg in segs for s in sg) + 1
+        npose = max([max([s[2]] + s[3]) for sg in segs for s in sg], default=-1) + 1
         poses = []
         for p in range(npose):
             flat = []

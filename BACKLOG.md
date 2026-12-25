@@ -1888,6 +1888,22 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: where a creature's throw leaves from and goes, where
+it wakes, and level 0's flicker (2026-12-25).** The whole loop's frames
+(tools/worldframe.py) again. A volley was aimed as if the creature's pitch were
+0: every flier's throw -- effect_aim turns the aim down by how far the
+creature's own pitch is off it, and the port handed it `[0, yaw, 0]`. The
+volley and the blow were dealt after the tick, once the creature had braked and
+moved on, where the game deals them inside it. A creature whose model has no
+animation (level 16's cannons, model 107, and others on 14 levels) was not
+exported to the project's animations, so its volley left from its feet and not
+from the vertex of its muzzle. And `actor_stand_at_home` takes the floor as it
+is each time a creature wakes; the port put it back at the height the level came
+in with, 2560 units too high where level 6's own code stamps a lower floor
+every frame (cell 62, 54). Opcode 0x1f's turn from the
+view keeps the halfword past a whole turn. Level 0's flicker (object 158) runs:
+its word at 0x8009c21c is kept between frames.
+
 **Found later, and fixed: the steep slopes across a corner, a hidden wall's
 floor and what a trap's blow carries (2026-12-25).** Three things the whole
 loop's frames (tools/worldframe.py) stopped at. Shape opcodes 0x32, 0x33 and

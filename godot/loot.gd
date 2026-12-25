@@ -439,7 +439,7 @@ func live_rd(a: int) -> int:
 		return _byte_of(int(grow[(a - KFLevelIn.SKILLS) / 2]), (a - KFLevelIn.SKILLS) & 1)
 	for f in [[KFLevelIn.STAT36, 2], [KFScenes.HP, 2], [KFScenes.HP_MAX, 2], [KFScenes.MP, 2],
 			[KFScenes.MP_MAX, 2], [KFLevelIn.DROP_COUNT, 2], [KFTicks.VIEW_YAW, 2],
-			[KFTicks.MUSIC_ON, 4], [KFTicks.MUSIC, 2], [KFTriggers.PLAYER_POS, 4],
+			[KFTicks.MUSIC_ON, 4], [KFTicks.MUSIC, 2], [KFTicks.FLICKER, 4], [KFTriggers.PLAYER_POS, 4],
 			[KFTriggers.PLAYER_POS + 4, 4], [KFTriggers.PLAYER_POS + 8, 4]]:
 		if a >= int(f[0]) and a < int(f[0]) + int(f[1]):
 			return _byte_of(_live_field(int(f[0])), a - int(f[0]))
@@ -482,6 +482,8 @@ func _live_field(at: int) -> int:
 			return int(au.music_playing)
 		KFTicks.MUSIC:
 			return int(au.music_seq)
+		KFTicks.FLICKER:
+			return KFTicks.flicker
 		KFTriggers.PLAYER_POS:
 			return int(player.gx)
 		KFTriggers.PLAYER_POS + 4:
@@ -525,6 +527,10 @@ func live_wr(a: int, b: int) -> bool:
 		return true
 	if a >= KFLevelIn.DROP_COUNT and a < KFLevelIn.DROP_COUNT + 2:
 		counters[0x15E] = _with_byte(int(counters[0x15E]), a - KFLevelIn.DROP_COUNT, b)
+		return true
+	if a >= KFTicks.FLICKER and a < KFTicks.FLICKER + 4:
+		var i := 8 * (a - KFTicks.FLICKER)
+		KFTicks.flicker = KFTicks.s32((KFTicks.flicker & ~(0xFF << i) | b << i) & 0xFFFFFFFF)
 		return true
 	if a >= KFScenes.HP and a < KFScenes.HP + 2:
 		player.hp = _with_byte(int(player.hp), a - KFScenes.HP, b)
@@ -1026,8 +1032,8 @@ func _lake_words() -> Array:
 # the bytes _bytes takes out of the port, and what it wrote put back: the
 # creatures' categories, states and floors, the flags, level 2's lake (the
 # switch's state and +0x40, the seventeen's state and +0x3f, which _lake then
-# lays). Level 0's object 158 +0x10 and the word at 0x8009c21c are not kept,
-# so its flicker does not run. The finale's warp on is crossing.gd's warp
+# lays), level 0's flicker (object 158's +0x10 and the word at 0x8009c21c, kept
+# from frame to frame since 2026-12-25). The finale's warp on is crossing.gd's warp
 # with warp_to's plan for record 0xd and scene 7 for the next scene to play
 # first; its short ending is _ended. The music's calls -- turned down a
 # vertical blank at a time, stopped and closed -- go to KFAudio.run, each on
@@ -3576,7 +3582,7 @@ func _give(r, at: int, gift := false) -> bool:
 		return false
 	var view: int = player.view_pitch_now()
 	give = give_start(r, Vector3i(player.gx, player.gy, player.gz), view,
-		int(player.view_angles()[1]) & 0xFFFF, player.coll)
+		int(player.seen[1]) & 0xFFFF, player.coll)
 	give["gift"] = gift
 	give["resume"] = at + 1
 	give["items"] = player.inventory
