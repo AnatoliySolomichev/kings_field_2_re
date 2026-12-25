@@ -1063,9 +1063,34 @@ not held, and why, is `objectcheck.gd _spared`. `effect_spawn`,
 USE that would hold the world -- a thing taken, a sign read -- is not pressed.
 Each sequence ends with the level left and come back to: a few things taken and
 a few made, `level_state_write`, the loader, `apply_level_state`, entry 5 and
-the first pass, the stream's object section and the table held again.
+the first pass, the creatures and the conversations, the stream and the table
+held again.
 The build has level 0's scene alone; for the others build theirs into DIR
 (`tools/level3d.py N --level-only`) and name the levels to both.
+
+**`worldframe.py`** — all of it at once: what `game_main`'s loop calls, in its
+order, the game's own, against the port's scene run by `player.gd _tick`
+(`godot/framecheck.gd`).
+
+```
+python3 tools/worldframe.py                          level 0's sequences, and what they went through
+python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
+                            [--seed N] [--sequences N]
+godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
+```
+
+Sixty frames a sequence: the player by a creature, by an object with an arm or
+anywhere, a weapon in the hand and spells on the buttons, a scripted pad. After
+every frame the player's fields, the object table, the 200 creatures, the
+effects' 128 slots byte for byte and where `rand` stands. Only `rand`, the
+sounds, `PadRead` and `model_ptr` (which gives the disc's models) are stood in
+for, so what one part hands another -- a volley's vertex and pitch, a blow's
+push, a drop out of the dead -- is under check here as nowhere else. USE is not
+pressed; a sequence ends where the level asks for a scene, a warp or a page.
+What a slot holds off the game's stack is `framecheck.gd _left_over` and
+`_unset`. The build runs level 0's eight; a wide run is a seed of its own over
+levels built into DIR, `KF_EACH=1` for every sequence's first difference:
+2026-12-25, 13 090 of 13 090 frames over 27 levels.
 
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.

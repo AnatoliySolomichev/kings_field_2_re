@@ -38,6 +38,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import actorframe                                                    # noqa: E402
 import against                                                       # noqa: E402
 import ai                                                            # noqa: E402
 import barrels                                                       # noqa: E402
@@ -52,6 +53,7 @@ LEVELS = (0,)
 SEED, SEQUENCES, USES, FRAMES = 0x0B1, 8, 4, 60
 TABLE, STRIDE, COUNT = R.OBJECT_TABLE, R.OBJECT_STRIDE, 396
 INTERPRETER, INTERACT, RESET_STORY_FLAGS = 0x80047010, 0x8005E2D0, 0x8005EA64
+LEVEL_BLOCK = 0x8018FAD8
 FLAGS, PACK = 0x801BA988, 0x800C85E8
 EFFECT_SPAWN, BLOCK_ZERO = 0x80053C84, 0x80018FBC
 HELD = ("object_give", "load_entry", "flash", "menu_save", "script_interpreter")
@@ -132,15 +134,34 @@ def _taken_and_made(rg, cpu):
     return taken, made
 
 
+def _in_hand(cpu, lv):
+    """The level block in hand and the level loaded: what the level's own code
+    and player_recalc_stats ask which level it is."""
+    for i, v in enumerate((lv, lv, lv, 0xFF, 0xFF, lv)):
+        cpu.wr(LEVEL_BLOCK + i, 1, v)
+
+
+def _creatures(cpu, lv):
+    """The level's creatures as level_load makes them: the kinds and the
+    conversations, and actor_table_build over the level's records."""
+    blob = ai.entity_blob(lv)
+    o = ai.ENTITY_TABLE & 0x1FFFFF
+    cpu.ram[o:o + len(blob)] = blob
+    o = R.ACTOR_TABLE & 0x1FFFFF
+    cpu.ram[o:o + R.ACTOR_STRIDE * 200] = bytes(R.ACTOR_STRIDE * 200)      # no other level's bytes
+    cpu.call(actorframe.CLEAR)
+    cpu.call(actorframe.BUILD, mipsrun.FDAT_BUFFER + cpu.rd(mipsrun.FDAT_BUFFER, 4) + 8)
+
+
 def _back(cpu, lv, st, rg):
-    """The level left and come back to: level_state_write over what the
-    sequence left -- no creature and no conversation in it, their own checks'
-    -- then the level as it comes off the disc, load_object_placement,
-    apply_level_state, entry 5 and the first pass. The stream's object section,
-    the seed, the table, and what was taken and made."""
-    for k in range(200):
-        cpu.wr(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1, 0xFF)
-    cpu.wr(levelstate.ENTITY_TABLE, 1, 0xFF)
+    """The level left and come back to: some of its creatures
+    killed, level_state_write over that and what the sequence left, then the
+    level as it comes off the disc, actor_table_build, load_object_placement,
+    apply_level_state, entry 5 and the first pass. The stream, the seed, the
+    table, what was taken and made, who was dead and the creatures' table."""
+    dead = [k for k in range(200) if cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1) != 0xFF and rg.random() < 0.2]
+    for k in dead:
+        cpu.wr(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 9, 1, 3)
     taken, made = _taken_and_made(rg, cpu)
     for a in (levelstate.WRITE, BLOCK_ZERO):       # what USE's cases stand in for is the game's here
         cpu.hooks.pop(a, None)
@@ -155,13 +176,15 @@ def _back(cpu, lv, st, rg):
         cpu.ram[o:o + n] = m[o:o + n]
     for i in range(3):
         cpu.wr(R.PLAYER_POS + 4 * i, 4, 0)
-    for k in range(200):
-        cpu.wr(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 9, 1, 0)
+    _in_hand(cpu, lv)
+    _creatures(cpu, lv)
     seed = st["next"] = rg.randrange(1 << 32)
     cpu.call(mipsrun.LOAD_OBJECT_PLACEMENT, mipsrun.FDAT_BUFFER + placement.BLOCK)
     cpu.call(levelstate.APPLY, lv)
     _comes_in(cpu, lv)
-    return [levelstate.encode(m)[2:].hex(), seed, _table(cpu).hex(), taken, made]
+    o = R.ACTOR_TABLE & 0x1FFFFF
+    return [levelstate.encode(m).hex(), seed, _table(cpu).hex(), taken, made, dead,
+            bytes(cpu.ram[o:o + R.ACTOR_STRIDE * 200]).hex()]
 
 
 def _job(job):
@@ -199,10 +222,10 @@ def _job(job):
     cpu.call(RESET_STORY_FLAGS)
     cpu.ram[PACK & 0x1FFFFF:(PACK & 0x1FFFFF) + 300] = bytes(300)
     cpu.wr(0x8018FAD4, 2, 0)
+    _in_hand(cpu, lv)
     for i in range(3):                   # far from everything while the level comes in
         cpu.wr(R.PLAYER_POS + 4 * i, 4, 0)
-    for k in range(200):
-        cpu.wr(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 9, 1, 0)
+    _creatures(cpu, lv)
     _comes_in(cpu, lv)
     answering, working = {}, {}
     for k in range(COUNT):

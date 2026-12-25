@@ -619,6 +619,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/objectframe.py"],
         "the objects' whole frame, the game's own object_interpreter over a level's table",
         ["sequences of the game's own", "Traceback"]))
+    steps.append((["tools/worldframe.py"],
+        "the world's whole frame, the game's own main loop over a scripted pad",
+        ["sequences of the game's own", "Traceback"]))
     steps.append((["tools/knock.py", "--game"],
         "what a hit does to the player, against the game's own apply_damage and the three it calls",
         ["what a hit does to the player, against", "first difference"]))

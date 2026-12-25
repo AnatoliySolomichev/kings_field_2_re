@@ -1263,7 +1263,7 @@ func _ramp(speed: int, pos: bool, neg: bool, cap: int, decay := 3) -> int:
 # the player before the objects and the creatures before the doors.
 # @orig game:0x80030fcc player_controller  status:verified 1280/1280 -- tools/playframe.py, the game's own run whole over a scripted pad, 32 sequences of 40 frames on eight levels, every field after every frame (the self-test's the player's frames:), no creature awake, the effects, USE and the menu stood in for; one frame in the game's order: the cell walked, sub_80030e14 (_status), the pause, the caps (_caps), the state's arm (_frame), then whatever the state the poison, the timers, the view and the spot test (_end_view), held_item_tick (_weapon) and what is worn (_worn); the player's grid_mark off and back not called, the port's marks being worked out from where things stand
 func _tick(dir: Vector3, controller := true) -> void:
-	# @orig game:0x80014f24 game_main+0x350  status:verified -- the frame's first call, light_table_reset (lighttable.gd), over the port's tile_look
+	# @orig game:0x80014f24 game_main+0x350  status:verified -- the loop's calls up to the drawing, in its order, the first light_table_reset (lighttable.gd) over the port's tile_look: tools/worldframe.py, 480 of 480 frames of the game's own on level 0, every field of the player, the objects, the creatures and the effects after each; framecheck.gd
 	if not KFLightTable.source.is_empty():
 		coll.look = KFLightTable.reset(coll.look)
 	KFGame.render_flags_reset()
@@ -3862,6 +3862,11 @@ static func eye_basis(va: Array) -> Basis:
 # on goes to 0x801b2600 and 0x801b2604 (0x8002ec7c) -- `step`, which a
 # creature's lob leads the player by; called twice a frame, the strafe last,
 # so that is the strafe's.
+#
+# One place differs, on purpose: with the diagonal's turn taken, both parts of
+# the step at 0 and a diagonal wall still in the way -- the player already
+# inside one -- the game's own never returns (0x8002ebd4, 0x8002ebf8 back to
+# 0x8002ebc4), and the console hangs. This one stays where it is.
 # @orig game:0x8002e3f8 player_horizontal  status:verified -- tools/routines.py player_move_cases, 480 of 480 steps of the game's own on eight levels, their objects and strewn creatures in the way, its own queries; the self-test; tools/replay.py: 124 891 of 125 116 ground frames
 func _horizontal(angle: int, dist: int) -> void:
 	var s4: int = (coll.game_cos(angle) * dist) >> 12

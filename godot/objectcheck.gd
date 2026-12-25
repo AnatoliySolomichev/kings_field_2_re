@@ -22,7 +22,10 @@ const DOORS := [0, 1, 2, 3, 4, 5, 0x1B, 0x54]
 const DOOR_BYTES := [1, 0xA, 0xB, 0xE, 0xF, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x40, 0x41, 0x42, 0x43]
 # held_locks' keys and where the game has them: [key, offset, bytes]
 const HELD := [["b40", 0x40, 1], ["ha", 0xA, 2], ["x", 0x14, 4], ["z", 0x1C, 4], ["b0", 0, 1], ["b1", 1, 1],
-	["b42", 0x42, 1], ["b43", 0x43, 1], ["state", 8, 2], ["lock", 0x38, 1], ["scale", 0x2C, 2]]
+	["b42", 0x42, 1], ["b43", 0x43, 1], ["state", 8, 2], ["lock", 0x38, 1], ["scale", 0x2C, 2], ["yaw", 0x26, 2]]
+
+# a creature's fields as a level comes in, before anything wakes it: [the key, offset, bytes]
+const CREATURE := [["cat", 0, 1], ["st", 9, 1], ["px", 0x2C, 4], ["py", 0x30, 4], ["pz", 0x34, 4],]
 
 var world: Node
 var level := 0
@@ -37,10 +40,21 @@ var gone := {}                        # the sequence whose level has been left
 var first := ""
 
 
+# @port check -- the sequences' file
+func _file() -> String:
+	return "res://objectframes.json"
+
+
+# @port check -- what the counts are of
+func _counted() -> String:
+	return "the objects' frames: %d of %d frames of the game's own object_interpreter over the whole table, %d of %d sequences whole; %d of %d levels left and come back to" % [
+		ok, n, whole, seqs, came, returns]
+
+
 # @port check -- the level's sequences
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var d = JSON.parse_string(FileAccess.get_file_as_string("res://objectframes.json"))
+	var d = JSON.parse_string(FileAccess.get_file_as_string(_file()))
 	for s in d["sequences"]:
 		if args.is_empty() or str(int(s["level"])) in args:
 			queue.append(s)
@@ -52,8 +66,7 @@ func _initialize() -> void:
 func _process(_dt: float) -> bool:
 	if world == null:
 		if queue.is_empty() and gone.is_empty():
-			print("the objects' frames: %d of %d frames of the game's own object_interpreter over the whole table, %d of %d sequences whole; %d of %d levels left and come back to" % [
-				ok, n, whole, seqs, came, returns])
+			print(_counted())
 			if first != "":
 				print("  first difference: " + first)
 			quit(0 if ok == n and n > 0 and came == returns else 1)
@@ -85,6 +98,8 @@ func _process(_dt: float) -> bool:
 			for k in s["back"][3]:            # a few things taken, and a few made
 				if loot.rows.has(int(k)):
 					loot.rows[int(k)]["type"] = 0xFF
+			for k in s["back"][5]:
+				world.get_node("Actors").actors[int(k)]["st"] = 3
 			for m in s["back"][4]:
 				var row: Array = (m as Array).map(func(v): return int(v))
 				loot._made(row[0], KFLevelState.made(row.slice(1), func() -> int: return 0))
@@ -103,23 +118,23 @@ func _process(_dt: float) -> bool:
 	return false
 
 
-# The stream the level is written into as it is left, its object section
-# (tools/objectframe.py _back): the creatures and the conversations, which
-# the game's run has none of, aside.
+# The stream the level is written into as it is left (tools/objectframe.py
+# _back), whole: the creatures, the conversations and the objects.
 # @port check -- level_state_write's stream against the game's own
 func _left() -> String:
-	KFLevelState.actor_parts[level] = []
 	KFLevelState.flush()
-	var b := KFLevelState.stream(level)
-	var i := 1
-	while i < b.size() and b[i] != KFLevelState.END:
-		i += 3
 	var want: PackedByteArray = str(gone["back"][0]).hex_decode()
-	var got := b.slice(i + 1, i + 1 + want.size())
+	var got := KFLevelState.stream(level).slice(0, want.size())
 	if got == want:
 		return ""
-	var g: Array = KFLevelState.decode(PackedByteArray([0xFF, 0xFF]) + want)["slots"]
-	var p: Array = KFLevelState.decode(PackedByteArray([0xFF, 0xFF]) + got)["slots"]
+	var gd := KFLevelState.decode(want)
+	var pd := KFLevelState.decode(got)
+	for part in ["actors", "talks"]:
+		if str(gd[part]) != str(pd[part]):
+			return "level %d, sequence %d, as it is left, %s: the game %s, the port %s" % [level, seqs - queue.size(),
+				part, str(gd[part]).left(300), str(pd[part]).left(300)]
+	var g: Array = gd["slots"]
+	var p: Array = pd["slots"]
 	var out := []
 	for k in mini(g.size(), p.size()):
 		if str(g[k]) != str(p[k]):
@@ -134,6 +149,8 @@ func _back() -> String:
 	loot.objects_frame()
 	loot.table_sync()
 	var why := _differs(str(gone["back"][2]).hex_decode(), loot)
+	if why == "":
+		why = _creatures(str(gone["back"][6]).hex_decode())
 	gone = {}
 	if why == "":
 		came += 1
@@ -198,6 +215,26 @@ func _run(s: Dictionary) -> bool:
 	if first == "" or OS.get_environment("KF_EACH") != "":
 		first += ("" if first == "" else "\n    ") + why
 	return false
+
+
+# The creatures as the level came in, every slot's.
+# @port check -- the fields of CREATURE of all 200 slots against the game's table
+func _creatures(b: PackedByteArray) -> String:
+	var an := world.get_node("Actors")
+	for k in 200:
+		var o := 0x88 * k
+		var a = an.actors[k]
+		if (b[o] == 0xFF) != (a == null):
+			return "creature %d: the game's category 0x%x, the port has %s" % [k, b[o], "none" if a == null else "one"]
+		if a == null:
+			continue
+		for e in CREATURE:
+			var want := b[o + int(e[1])] if int(e[2]) == 1 else (
+				b.decode_u16(o + int(e[1])) if int(e[2]) == 2 else b.decode_s32(o + int(e[1])))
+			var got := int(a[e[0]]) & (0xFF if int(e[2]) == 1 else 0xFFFF) if int(e[2]) < 4 else int(a[e[0]])
+			if got != want:
+				return "creature %d's %s, +0x%x: the game 0x%x, the port 0x%x" % [k, e[0], e[1], want, got]
+	return ""
 
 
 # The table as the port has it now against the game's bytes.

@@ -1,0 +1,168 @@
+extends "res://objectcheck.gd"
+# The world run frame by frame beside the game's own loop: a level's scene put
+# up, its player given the block, the pack and the pad tools/worldframe.py's
+# had, player.gd's _tick -- game_main's order -- run once for each of its
+# frames, and after each the player's fields, the object table, the creatures,
+# the effects' 128 slots and where rand stands held to the game's.
+#
+#   python3 tools/worldframe.py --export out/godot [LEVEL ...]
+#   godot-4 --headless --path out/godot --script res://framecheck.gd [-- LEVEL ...]
+#
+# A sequence stops at its first difference; KF_EACH=1 prints each one's.
+#
+# @port-file check -- the world's frames against the game's own
+# @exe game
+
+const ST := preload("res://selftest.gd")
+
+
+# @port check -- the sequences' file
+func _file() -> String:
+	return "res://worldframes.json"
+
+
+# @port check -- what the counts are of
+func _counted() -> String:
+	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole" % [ok, n, whole, seqs]
+
+
+# @port check -- one sequence: the frames until the first that differs
+func _run(s: Dictionary) -> bool:
+	KFGame.modal = false
+	var loot = world.get_node("Loot")
+	var pl = world.get_node("Player")
+	var an = world.get_node("Actors")
+	var fx = world.get_node("Effects")
+	loot.objects_frame()                    # the first pass whole, as objectcheck.gd's
+	loot.table_sync()
+	var b: PackedByteArray = str(s["table"]).hex_decode()
+	var why := _differs(b, loot)
+	if why != "":
+		why = "as it comes in: " + why
+	var pack: PackedByteArray = str(s["pack"]).hex_decode()
+	pl.inventory = KFItems.new()
+	pl.inventory.a = pack.slice(0, 150)
+	pl.inventory.b = pack.slice(150, 300)
+	var base := KFPlayerBlock
+	var block: PackedByteArray = str(s["block"]).hex_decode()
+	var fields := []
+	for e in pl.MEM + ST.FRAME_FIELDS:
+		if int(e[0]) >= base and int(e[0]) + int(e[1]) <= base + block.size():
+			fields.append(e)
+	for e in pl.MEM_WORKED:
+		if int(e[0]) >= base and int(e[0]) + int(e[1]) <= base + block.size():
+			pl.mem_set(int(e[0]), ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2])))
+	for e in fields:
+		ST._set_field(pl, e, ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2])))
+	KFPad.binding = PackedInt32Array((s["bind"] as Array).map(func(v): return int(v)))
+	KFRand.next = int(s["seed"])
+	an.frame = 0
+	KFTicks.flicker = 1
+	an.spawn_anywhere = int(s["anywhere"]) != 0
+	var ab := str(s["actors"]).hex_decode()
+	var eb: PackedByteArray = str(s["effects"]).hex_decode()
+	var f := 0
+	for fr in s["frames"]:
+		n += 1
+		if why == "":
+			_patch(block, fr[2])
+			_patch(b, fr[3])
+			_patch(ab, fr[4])
+			_patch(eb, fr[5])
+			KFPad.now = int(fr[0])
+			pl._tick(Vector3.ZERO)
+			for e in fields:
+				var want := ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2]))
+				var got := ST._field(pl, e)
+				if got != want and why == "":
+					why = "the player's 0x%x (%s %s): the game %d, the port %d" % [int(e[0]), str(e[3]), str(e[4]), want, got]
+			if why == "":
+				why = _creatures_awake(ab, an)
+			if why == "":
+				loot.table_sync()
+				why = _differs(b, loot)
+			if why == "" and _unset(eb, fx.m):
+				n -= 1
+				break
+			if why == "" and fx.m != eb:
+				why = _effects(eb, fx.m)
+			if why == "" and KFRand.next != int(fr[1]):
+				why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[1]), KFRand.next]
+			if why == "" and KFGame.modal:
+				why = "the port holds the world, the game does not"
+			if why == "":
+				ok += 1
+			else:
+				why = "level %d, weapon %d, sequence %d frame %d: %s" % [level, int(s["weapon"]), seqs - queue.size(), f, why]
+		f += 1
+	if why == "":
+		whole += 1
+		return true
+	if first == "" or OS.get_environment("KF_EACH") != "":
+		first += ("" if first == "" else "\n    ") + why
+	return false
+
+
+const KFPlayerBlock := 0x801B24E0
+
+
+# @port check -- [index, byte, ...] into a block
+static func _patch(b: PackedByteArray, ch: Array) -> void:
+	for i in range(0, ch.size(), 2):
+		b[int(ch[i])] = int(ch[i + 1])
+
+
+# @port check -- the category and the state of every slot, every field of one awake
+func _creatures_awake(b: PackedByteArray, an) -> String:
+	for k in 200:
+		var a = an.actors[k]
+		if a == null:
+			continue
+		var o := 0x88 * k
+		var up: bool = int(b[o]) != 0xFF and int(b[o + 9]) == 1
+		for j in (ST.ACTOR_FIELDS.size() if up else 2):
+			var e: Array = ST.ACTOR_FIELDS[j]
+			var want := ST._block_value(b, o + int(e[1]), int(e[2]), false)
+			var got := int(a.get(e[0], 0)) & ((1 << (8 * int(e[2]))) - 1)
+			if got != want:
+				return "creature %d op 0x%x %s (+0x%x): the game %d, the port %d" % [
+					k, int(b[o + 0xE]), str(e[0]), int(e[1]), want, got]
+	return ""
+
+
+# What of a slot is whatever the game's stack held: +0x24..+0x27, the fourth
+# word of a place, and +0x3e, the fourth half of a velocity -- effect_spawn
+# copies all four, and what a creature's or a cast's code makes there has
+# three -- and the whole velocity of a lightning's bolt, its glow and spheres
+# (0x72, 0x7e, 0x80; 0x70; 0x16; 0x13, 0x29, 0x2d), which 0x8005932c on hands on unset.
+# @port check -- whether byte i of a slot whose +1 is `kind` is left out
+static func _left_over(kind: int, i: int) -> bool:
+	return (i >= 0x24 and i <= 0x27) or i == 0x3E or i == 0x3F \
+		or ((i == 0xD or i >= 0x38 and i <= 0x3D) and kind in [0x70, 0x72, 0x7E, 0x80, 0x16, 0x13, 0x29, 0x2D])
+
+
+# A burst (+1 0x14) spawned with a life off the stack -- flash's and triple
+# fang's second, effects.gd at 0x80059ba8 -- lasts as long as that says, so the
+# sequence says nothing from there on.
+# @port check -- whether a burst's life, +0x10, is not the port's
+static func _unset(want: PackedByteArray, got: PackedByteArray) -> bool:
+	for k in 128:
+		var o := 0x4C * k
+		if want[o] != 0xFF and want[o + 1] == 0x14 and want.decode_u16(o + 0x10) != got.decode_u16(o + 0x10):
+			return true
+	return false
+
+
+# @port check -- the first of the 128 slots that differs, and its bytes that do
+func _effects(want: PackedByteArray, got: PackedByteArray) -> String:
+	for k in 128:
+		var o := 0x4C * k
+		if want.slice(o, o + 0x4C) == got.slice(o, o + 0x4C):
+			continue
+		var out := []
+		for i in 0x4C:
+			if want[o + i] != got[o + i] and not _left_over(want[o + 1], i):
+				out.append("+0x%x %x/%x" % [i, want[o + i], got[o + i]])
+		if not out.is_empty():
+			return "effect %d, kind 0x%x (the game/the port): %s" % [k, want[o + 1], " ".join(out.slice(0, 12))]
+	return ""

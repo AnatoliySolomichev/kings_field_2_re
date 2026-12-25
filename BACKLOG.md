@@ -1888,6 +1888,21 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later: the whole loop beside the game's own (2026-12-25).**
+tools/worldframe.py runs what `game_main`'s loop calls -- the level's objects,
+the player, the creatures, the effects, the overlay's tick and the light table
+-- in its order, sixty frames at a time over a scripted pad, and
+godot/framecheck.gd holds the port's `_tick` to every byte that matters after
+each: level 0's 480 of 480 in the build, 13 090 of 13 090 over 27 levels in a
+wide run. Everything the two entries below fix came out of it. What it does not
+reach: USE (tools/objectframe.py has it), scenes, warps and pages, and the
+sequences of levels 25 and 27 the harness has no room for the models of.
+
+A freeze of the game's own came out of it too: `player_horizontal` never
+returns when the player is inside a diagonal wall and has no step left to try
+(0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
+anywhere). The port stays where it is.
+
 **Found later, and fixed: where a creature's throw leaves from and goes, where
 it wakes, and level 0's flicker (2026-12-25).** The whole loop's frames
 (tools/worldframe.py) again. A volley was aimed as if the creature's pitch were
