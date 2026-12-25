@@ -2266,7 +2266,12 @@ queries: a creature's step (`creature_step_cases`, `actor_move_horizontal`,
 900 of 900 against `ai.gd move_horizontal`), and the player's step and
 height on eight levels as the game's loader leaves them
 (`player_move_cases`, `player_horizontal` and `player_vertical`, 480 of 480
-each against `player.gd _horizontal`, `_move` and `_bob`; the levels' grids,
+each against `player.gd _horizontal`, `_move` and `_bob`, and a throw's
+move and the place a level is entered at, `player_move` 480 of 480 against
+`_push` and `place_player_on_terrain` 240 of 240; the points of a
+creature's body (`creature_point_cases`, `actor_vertex_point` and
+`sub_8004eee0`, 400 of 400) and its blow (`actor_blow_cases`, 400 of 400
+with `player_take_hit`'s twelve arguments); the levels' grids,
 shapes and object tables go with the cases). And two of the
 scenes' small routines (`scene_state_cases`): `cutscene_reset` and
 `player_in_scene` over strewn bytes, 400 of 400 against `scenes.gd reset`

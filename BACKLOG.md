@@ -1655,8 +1655,9 @@ each one is also in its function's marker, as `partial` and what differs:
   --arms`, FORMATS.md "The rest of the arms"), the fliers' among them, and
   the tail's part for a follower (`--tail`, "A part and its leader"). A
   part's hit passed to its leader (`actors.gd hit_slot`) and a follower's
-  push handed to its leader are tools/hit.py's, transcribed: no snapshot has
-  a part to try them on. Opcode 0x85, levels 25's and 27's entry 17, is in. Of the arms
+  push handed to its leader are held to the game's own since 2026-12-25, a
+  snapshot's creature made another's (tools/hit.py `_tie`; level 3's slots
+  4, 46 and 50 are parts). Opcode 0x85, levels 25's and 27's entry 17, is in. Of the arms
   no record holds -- all fourteen -- are in and held to the game's own the
   same way, a record changed to their opcode (FORMATS.md, "The arms no
   record reaches"), and `actor_tick` is whole. 0x84 reads its list on past
@@ -1956,6 +1957,18 @@ alone): a creature of a radius past 0x800 -- the kinds of levels 5 and 11 of
 2400 and level 17's of 4096 -- is let nearer than it was. And the player's
 own marks, which `effects.gd collide_query` took without the 0x800, so that
 an effect a step from the player across a cell's edge passed them by.
+
+**Found later, and fixed: a volley left a tilted creature from its level
+place (2026-12-25).** A volley's 0x8002 entry, an offset of its own -- most
+kinds that throw have one -- is turned by all three of the creature's angles
+(`vec_rotate` over +0x40, `0x8004f48c`); the port turned it by the yaw
+alone, so a flier diving or tumbling threw from where it would have held
+level. Held with it (`creature_point_cases`, 400 of 400): `actor_vertex_point`
+and `sub_8004eee0`, the point spells take hold of a creature by, with its
+kind's mark turned; `actor_blow` whole with what it hands `player_take_hit`
+(`actor_blow_cases`, 400 of 400); and the player's own `player_move` and
+`place_player_on_terrain` (`player_move_cases`, 480 of 480 and 240 of 240),
+which agreed.
 
 **Found later, and fixed: a landing's crouch outlived the ground
 (2026-12-25).** `player_vertical` and `player_horizontal` whole, with their

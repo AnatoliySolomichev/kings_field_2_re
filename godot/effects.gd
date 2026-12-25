@@ -3471,7 +3471,7 @@ func actor_size(t: int) -> Array:
 # its place; 1 its place plus its kind's mark (entity +0xc..+0x10); 2 that
 # mark turned by its angles plus its place -- written at `off`, whose fourth
 # word is the frame's; 3 the 16 bytes at address 2, here nothing.
-# @orig game:0x8004eee0 sub_8004eee0  status:transcribed -- whole: mode 2 turns the mark by pitch, yaw and roll at +0x40..44 (actors.gd keeps pitch and roll), mode 3 answers zeros; modes 0 and 1 held through freeze and thedek, tools/effects.py spell_hit_check (every snapshot's creature is a 0)
+# @orig game:0x8004eee0 sub_8004eee0  status:verified -- modes 0, 1 and 2, the mark turned by pitch, yaw and roll: tools/routines.py creature_point_cases, 200 of 200 of the game's own; the self-test; mode 3, which no kind has, answers zeros where the game answers address 2
 func actor_target(t: int, off: int) -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(16)
@@ -3489,15 +3489,19 @@ func actor_target(t: int, off: int) -> PackedByteArray:
 	var an := get_node_or_null("../Actors")
 	var kd: Dictionary = an.get("kinds").get(int(a["kind"]), {}) if an else {}
 	var mark: Array = kd.get("mark", [0, 0, 0])
+	var v := mark_at(coll, mode, a, mark)
+	for i in 3:
+		tick_frame.encode_s32(off + 4 * i, int(v[i]))
+	return tick_frame.slice(off, off + 16)
+
+
+# @port helper -- sub_8004eee0's modes 1 and 2: the kind's mark, turned by the creature's angles for 2, on its place
+static func mark_at(c: KFCollision, mode: int, a: Dictionary, mark: Array) -> Array:
 	var v := [int(mark[0]), int(mark[1]), int(mark[2])]
 	if mode == 2:
-		var r := KFWeapon.vec_rotate(coll, int(a.get("pitch", 0)) & 0xFFFF,
+		v = KFWeapon.vec_rotate(c, int(a.get("pitch", 0)) & 0xFFFF,
 			int(a["ry"]) & 0xFFFF, int(a.get("roll", 0)) & 0xFFFF, v)
-		v = [int(r[0]), int(r[1]), int(r[2])]
-	tick_frame.encode_s32(off, s32v(v[0] + int(a["px"])))
-	tick_frame.encode_s32(off + 4, s32v(v[1] + int(a["py"])))
-	tick_frame.encode_s32(off + 8, s32v(v[2] + int(a["pz"])))
-	return tick_frame.slice(off, off + 16)
+	return [s32v(int(v[0]) + int(a["px"])), s32v(int(v[1]) + int(a["py"])), s32v(int(v[2]) + int(a["pz"]))]
 
 
 # What kind 0x55 asks of the creature holding it (0x800572d0): nothing unless

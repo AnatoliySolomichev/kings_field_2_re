@@ -3099,7 +3099,7 @@ static func fall_damage(v: int) -> int:
 # the most), the effect (+0x11) -- the five magic attacks 0, the scales 0x1000
 # and 10, and its own point raised by lift << 5. `args` is actor_blow's eight
 # (ai.gd blow_args).
-# @orig game:0x8004d348 actor_blow+0xf4  status:transcribed -- the call: the three attacks and the effect it was handed, the rest 0
+# @orig game:0x8004d348 actor_blow+0xf4  status:verified -- the call, the three attacks and the effect it was handed and the rest 0: tools/routines.py actor_blow_cases, 400 of 400 of the game's own; the self-test
 func take_blow(a: Dictionary, args: Array) -> void:
 	var attacks := [int(args[4]), int(args[5]), int(args[6]), 0, 0, 0, 0, 0]
 	var at := Vector3i(int(a["px"]), int(a["py"]) - (int(args[2]) << 5),
@@ -3221,7 +3221,7 @@ const SHAKES := [[-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0], [1, -1], [0, -1],
 # more than 0x5000 below: player_throw and 0x801b25ed 1, a fall to death
 # (0x8002f3a4). Where the player moved, plane_depth_check (0x8002f59c).
 # The answer: true where it stopped (1), false where it moved (0).
-# @orig game:0x8002f320 player_move  status:transcribed -- tools/knock.py: 83 of 83 frames of the recorded knock-backs; the fall to death (0x8002f3a4) read, no recording falls so far
+# @orig game:0x8002f320 player_move  status:verified -- tools/routines.py player_move_cases, 480 of 480 throws of the game's own on eight levels, objects, creatures, steps and the fall to death (0x8002f3a4) in the way, its own queries, plane_depth_check aside (verified alone); the self-test; and tools/knock.py: 83 of 83 frames of the recorded knock-backs
 func _push() -> bool:
 	var nx: int = gx + int(push[0])
 	var ny: int = gy + int(push[1])
@@ -4118,7 +4118,7 @@ func view_pitch_now() -> int:
 # collide_at_cell finds at the player's x and z on the layer 0x801b2644 names
 # (5 the upper, 0 the lower), spawn_anywhere, the vertical state, its speed
 # and the player's state 0, clear_movement_state.
-# @orig game:0x8002b760 place_player_on_terrain  status:transcribed -- not grid_mark of the player's cells (the port keeps no player in the grid)
+# @orig game:0x8002b760 place_player_on_terrain  status:verified -- tools/routines.py player_move_cases, 240 of 240 places of the game's own on eight levels, on either layer; the self-test; not grid_mark of the player's cells (the port keeps no player in the grid: the marks are worked out where they are asked)
 func place_on_terrain() -> void:
 	clock = 0                       # 0x8002b774
 	gy = coll.at_cell(2 if layer != 0 else 1, gx, gz)

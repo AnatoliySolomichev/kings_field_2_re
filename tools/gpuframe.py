@@ -106,13 +106,16 @@ def decode(words):
             n = {0x34: 3, 0x3C: 4, 0x24: 3}[cmd & 0xFC]
             shaded = cmd & 0xFC != 0x24
             step = 3 if shaded else 2
-            pts, uvs = [], []
+            pts, uvs, rgbs = [], [], []
             clut = tpage = 0
             for k in range(n):
-                # FT3: colour, then (xy, uv) per corner; GT3/GT4: colour, xy,
-                # uv for the first corner and (colour, xy, uv) for the rest
-                xy = words[i + 1 + step * k] if not shaded or k == 0 else words[i + step * k]
-                uv = words[i + 2 + step * k] if not shaded or k == 0 else words[i + 1 + step * k]
+                # FT3: colour, then (xy, uv) per corner; GT3/GT4: (colour, xy,
+                # uv) each. Until 2026-12-25 the corners of a GT3 past the
+                # first were read a word early, a colour for a place.
+                xy = words[i + 1 + step * k]
+                uv = words[i + 2 + step * k]
+                if shaded or k == 0:
+                    rgbs.append(words[i + step * k] & 0xFFFFFF)
                 pts.append(struct.unpack("<hh", struct.pack("<I", xy)))
                 uvs.append((uv & 0xFF, (uv >> 8) & 0xFF))
                 if k == 0:
@@ -121,8 +124,8 @@ def decode(words):
                     tpage = uv >> 16
             out.append({"kind": {0x34: "gt3", 0x3C: "gt4", 0x24: "ft3"}[cmd & 0xFC],
                         "pts": pts, "uvs": uvs, "clut": clut, "tpage": tpage,
-                        "semi": bool(cmd & 2)})
-            i += 1 + (3 * n - 1 if shaded else 2 * n)
+                        "rgbs": rgbs, "semi": bool(cmd & 2)})
+            i += 3 * n if shaded else 1 + 2 * n
         elif cmd == 0x00:                            # a NOP word
             i += 1
         elif cmd & 0xFC == 0x28:                     # POLY_F4

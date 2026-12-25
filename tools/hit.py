@@ -284,6 +284,20 @@ def _level_hook(ram):
                                           + 0x48) & MASK)[0]
 
 
+def _tie(ram, c):
+    """A case's creature made another's: `tie` 1 a part (category 3) of it,
+    2 its follower (+0x28 bit 0x10), 3 both, as level 3's parts are -- its
+    +0x22 the other's slot. The other's own ties are taken off."""
+    if not c["tie"]:
+        return
+    a, b = ACTORS + STRIDE * c["slot"], ACTORS + STRIDE * c["leader"]
+    struct.pack_into("<h", ram, (a + 0x22) & MASK, c["leader"])
+    for p, part, bit in ((a, c["tie"] & 1, c["tie"] >> 1), (b, 0, 0)):
+        ram[p & MASK] = 3 if part else 1
+        f = struct.unpack_from("<I", ram, (p + 0x28) & MASK)[0]
+        struct.pack_into("<I", ram, (p + 0x28) & MASK, f & ~0x10 | bit << 4)
+
+
 def _cases(ram, rng, n):
     awake = [k for k in range(N) if ram[(ACTORS + STRIDE * k + 9) & MASK] == 1]
     out = []
@@ -301,7 +315,10 @@ def _cases(ram, rng, n):
                 z + rng.randrange(-0x800, 0x800)),
             "weapon": rng.choice((0, 0, 0x1F, 0x20)),
             "hp": rng.choice((None, 1, 5, 40)),
-            "seed": rng.randrange(1 << 30)})
+            "seed": rng.randrange(1 << 30), "tie": 0, "leader": -1})
+        others = [k for k in awake if k != slot]
+        if others and rng.randrange(4) == 0:
+            out[-1].update(tie=rng.randrange(1, 4), leader=rng.choice(others))
     return out
 
 
@@ -320,6 +337,9 @@ def check(out=sys.stdout, per=60):
         for c in _cases(base, rng, per):
             ram = bytearray(base)
             ram[WEAPON & MASK] = c["weapon"]
+            _tie(ram, c)
+            if c["tie"]:
+                tally["tied to another"] = tally.get("tied to another", 0) + 1
             a = ACTORS + STRIDE * c["slot"]
             if c["hp"] is not None:
                 struct.pack_into("<H", ram, (a + 0x1A) & MASK, c["hp"])
@@ -399,11 +419,18 @@ def _actor_dict(r, a, kind_list):
             "rec": kind_list.index(rec) if rec in kind_list else -1}
 
 
+def _kind_dict(r, ram, kind, klist):
+    return {"defence": [r.u16(kind + 0x20 + 2 * i) for i in range(8)],
+            "exp": r.s16(kind + 0x1E), "weight": r.u8(kind + 2),
+            "arc_back": r.s16(kind + 0x18),
+            "behaviours": [list(ram[q & MASK:(q & MASK) + 0x20]) for q in klist]}
+
+
 def export(out_dir, n=400):
     """hitcheck.json: actor_take_hit's cases in godot/actors.gd's form -- the
     creature's fields, its kind's defence, experience, weight and behaviours,
-    the hit, rand's seed -- and what the model leaves, for the self-test.
-    Parts and followers, which the port does not pass on, are left out."""
+    the hit, rand's seed -- and what the model leaves, for the self-test; a
+    creature tied to another (_tie) with the other's fields and kind."""
     import json
     import random
     import memcard
@@ -418,8 +445,18 @@ def export(out_dir, n=400):
         ram = bytearray(base)
         a = ACTORS + STRIDE * c["slot"]
         r = Ram(ram)
-        if r.u8(a) == 3 or r.u32(a + 0x28) & 0x10 or r.u8(a + 9) != 1:
+        if not c["tie"] and (r.u8(a) == 3 or r.u32(a + 0x28) & 0x10) or r.u8(a + 9) != 1:
             continue
+        _tie(ram, c)
+        if c["tie"]:
+            b = ACTORS + STRIDE * c["leader"]
+            other = ENTITY + 120 * r.u8(b + 2)
+            olist = []
+            for i in range(16):
+                q = r.u32(other + 0x38 + 4 * i)
+                if q == 0:
+                    break
+                olist.append(q)
         # a spell with no point (bortecth's) is kept: the game reads the point
         # from address 0, whose words every snapshot holds 0, and so does this
         if c["hp"] is not None:
@@ -441,11 +478,12 @@ def export(out_dir, n=400):
         if c["point"]:
             pt = SCRATCH
             struct.pack_into("<3i", ram, pt & MASK, *c["point"])
-        kdict = {"defence": [r.u16(kind + 0x20 + 2 * i) for i in range(8)],
-                 "exp": r.s16(kind + 0x1E), "weight": r.u8(kind + 2),
-                 "arc_back": r.s16(kind + 0x18),
-                 "behaviours": [list(ram[q & MASK:(q & MASK) + 0x20]) for q in klist]}
+        kdict = _kind_dict(r, ram, kind, klist)
         before = _actor_dict(r, a, klist)
+        tied = {}
+        if c["tie"]:
+            tied = {"tie": c["tie"], "leader": _actor_dict(r, b, olist),
+                    "leader_kind": _kind_dict(r, ram, other, olist)}
         kills = [r.u8(KILL_FLAG), r.u8(KILL_COUNT)]
         calls = []
         lcg = levelstate.Lcg(c["seed"])
@@ -456,6 +494,9 @@ def export(out_dir, n=400):
                     "seed": c["seed"], "kills": kills,
                     "after": _actor_dict(r, a, klist), "kills_after": [r.u8(KILL_FLAG), r.u8(KILL_COUNT)],
                     "calls": sorted({k[0] for k in calls})})
+        if tied:
+            tied["leader_after"] = _actor_dict(r, b, olist)
+            out[-1].update(tied)
     path = os.path.join(out_dir, "hitcheck.json")
     with open(path, "w") as fh:
         json.dump({"_note": "actor_take_hit as tools/hit.py has it (whose model the game's "

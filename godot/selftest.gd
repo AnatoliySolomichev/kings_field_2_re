@@ -108,8 +108,17 @@ var caps := {"paralysis": 0}
 # landing's sound
 const MOVE_STAND_IN := """extends "res://player.gd"
 var log := []
+var eyed := true
+var struck := []
+func _hit(a: Array, effect: int, scale: int, pct: int, at: Vector3i, _has_at := true) -> void:
+	struck = [a[0], a[1], a[2], effect, a[3], a[4], a[5], a[6], a[7], scale, pct, at.x, at.y, at.z]
 func _landed(v: int) -> void:
 	log.append_array([1, v])
+func _plane_depth() -> void:
+	if eyed:
+		super()
+func _to_godot() -> void:
+	pass
 func _apply_damage(dmg: int, _by: bool, _from: Vector3i, _effect: int, _throwing := Callable()) -> void:
 	log.append_array([2, dmg])
 func _throw(_v) -> void:
@@ -3662,6 +3671,14 @@ var move_pl = null
 var move_level := -1
 
 
+# @port check -- a player.gd of MOVE_STAND_IN's
+static func _move_player():
+	var gd := GDScript.new()
+	gd.source_code = MOVE_STAND_IN
+	gd.reload()
+	return gd.new()
+
+
 # A level's collision as tools/routines.py move_level lays it out, with the
 # tables every level has from `from`, and the level's objects beside it.
 # @port check -- a KFCollision out of a case's level
@@ -4441,14 +4458,11 @@ func _routines() -> bool:
 					got = 1 if cs_got == c.slice(19, 24) else 0
 					if got == 0 and first == "":
 						first = "creature_step %s: godot %s, the game %s" % [str(c.slice(0, 19)), str(cs_got), str(c.slice(19, 24))]
-				"player_step", "player_height":
+				"player_step", "player_height", "player_push", "player_place":
 					# player.gd _horizontal, or _move and _bob, on the level the row
 					# names, its objects the table's
 					if move_pl == null:
-						var mv_gd := GDScript.new()
-						mv_gd.source_code = MOVE_STAND_IN
-						mv_gd.reload()
-						move_pl = mv_gd.new()
+						move_pl = _move_player()
 					if move_level != c[0]:
 						move_level = c[0]
 						move_pl.coll = _move_coll(coll, doc["move_levels"][c[0]])
@@ -4469,6 +4483,22 @@ func _routines() -> bool:
 						move_pl._horizontal(c[mv_i], c[mv_i + 1])
 						mv_i += 2
 						mv_got = [move_pl.gx, move_pl.gz, move_pl.layer, KFWeapon.s16(move_pl.step.x), KFWeapon.s16(move_pl.step.z)]
+					elif name == "player_push":
+						move_pl.push = c.slice(mv_i, mv_i + 3)
+						move_pl.fell = 0
+						move_pl.log = []
+						move_pl.eyed = false
+						var mv_a: bool = move_pl._push()
+						mv_i += 3
+						mv_got = [int(mv_a), move_pl.gx, move_pl.gy, move_pl.gz] + move_pl.push + [move_pl.fell, move_pl.log.size() / 2]
+					elif name == "player_place":
+						move_pl.vstate = c[mv_i]
+						move_pl.vvel = c[mv_i + 1]
+						move_pl.clock = c[mv_i + 2]
+						move_pl.eyed = false
+						move_pl.place_on_terrain()
+						mv_i += 3
+						mv_got = [move_pl.gx, move_pl.gy, move_pl.gz, move_pl.vstate, move_pl.vvel, move_pl.pstate, move_pl.clock]
 					else:
 						move_pl.vstate = c[mv_i]
 						move_pl.vvel = c[mv_i + 1]
@@ -4489,6 +4519,40 @@ func _routines() -> bool:
 					got = 1 if str(mv_got) == str(c.slice(mv_i, c.size() - 1)) else 0
 					if got == 0 and first == "":
 						first = "%s %s: godot %s, the game %s" % [name, str(c.slice(0, mv_i)), str(mv_got), str(c.slice(mv_i))]
+				"creature_point":
+					# actors.gd vertex_offset over the level's models, or effects.gd's
+					# mark of a creature
+					if KFAnim.models.is_empty():
+						KFAnim.load_from("res://anim00.json")
+					if spot_an == null:
+						spot_an = load("res://actors.gd").new()
+						spot_an.coll = coll
+					var cpt := {"model": c[1], "anim": c[2], "clock": c[3], "scale3": c.slice(5, 8), "pitch": c[8], "ry": c[9],
+						"roll": c[10], "radius": c[11], "height": c[12], "kind": -1, "px": c[14], "py": c[15], "pz": c[16]}
+					var cpt_got: Array = spot_an.vertex_offset(cpt, c[4])
+					if int(c[0]) == 1:
+						cpt_got = [c[14], c[15], c[16]] if int(c[13]) == 0 else EFFECTS_GD.mark_at(coll, c[13], cpt, c.slice(17, 20))
+					got = 1 if str(cpt_got.map(func(v): return int(v))) == str(c.slice(20, 23)) else 0
+					if got == 0 and first == "":
+						first = "creature_point %s: godot %s, the game %s" % [str(c.slice(0, 20)), str(cpt_got), str(c.slice(20, 23))]
+				"actor_blow":
+					# actors.gd _blow onto a player.gd whose _hit is logged
+					if spot_an == null:
+						spot_an = load("res://actors.gd").new()
+						spot_an.coll = coll
+					if move_pl == null:
+						move_pl = _move_player()
+					move_pl.gx = c[4]
+					move_pl.gy = c[5]
+					move_pl.gz = c[6]
+					move_pl.struck = []
+					spot_an.player = move_pl
+					spot_an._blow({"px": c[0], "py": c[1], "pz": c[2], "ry": c[3]}, c.slice(7, 15))
+					spot_an.player = null
+					var ab_got: Array = [1 if not move_pl.struck.is_empty() else 0] + move_pl.struck
+					got = 1 if str(ab_got) == str(c.slice(15, c.size() - 1)) else 0
+					if got == 0 and first == "":
+						first = "actor_blow %s: godot %s, the game %s" % [str(c.slice(0, 15)), str(ab_got), str(c.slice(15))]
 				"creature_probe":
 					# ai.gd _floor_at over level 0's collision for a creature of the
 					# case's size and flags
@@ -5485,6 +5549,7 @@ func _creature_hits() -> bool:
 	an.level = -1
 	var ok := 0
 	var n := 0
+	var tied := 0
 	var first := ""
 	var keep_flags: Array = KFTalk.flags.duplicate()
 	KFTalk.flags.resize(KFTalk.FLAG_COUNT)
@@ -5498,19 +5563,31 @@ func _creature_hits() -> bool:
 		a["rec"] = kind["behaviours"][ri] if ri >= 0 else null
 		an.kinds = {0: kind}
 		an.actors = [a]
+		var led := {}
+		if c.has("tie"):              # another's part (1), its follower (2) or both
+			var lk: Dictionary = _ints(c["leader_kind"])
+			an.kinds[1] = lk
+			led = _ints(c["leader"])
+			led["kind"] = 1
+			led["rec"] = lk["behaviours"][int(led["rec"])] if int(led["rec"]) >= 0 else null
+			an.actors.append(led)
+			a["cat"] = 3 if int(c["tie"]) & 1 else 1
+			a["leader"] = 1
 		KFRand.next = int(c["seed"])     # the game's one sequence, as the case's model starts it
 		KFTalk.flags[0x79] = int(c["kills"][0])
 		KFTalk.flags[0x7A] = int(c["kills"][1])
 		var pt = null
 		if c["point"] != null:
 			pt = Vector3i(int(c["point"][0]), int(c["point"][1]), int(c["point"][2]))
-		var dmg := KFWeapon.creature_damage(int(c["stat"]), _ints(c["att"]), kind["defence"],
-			int(c["strength"]))
+		var dmg := KFWeapon.creature_damage(int(c["stat"]), _ints(c["att"]),
+			an.kinds[int(an.actors[an.hit_slot(0)]["kind"])]["defence"], int(c["strength"]))
+		var hurt: Dictionary = an.actors[an.hit_slot(0)]
+		var had := int(hurt["hp"])
 		var out: Dictionary = an.take_hit_flags(0, dmg, int(c["strength"]), int(c["flags"]), pt)
 		var want: Dictionary = _ints(c["after"])
 		var calls := []
-		if int(out.get("exp", 0)) != 0 or (int(out.get("damage", 0)) > 0 and int(a["hp"]) == 0
-				and int(c["actor"]["hp"]) != 0 and (int(c["flags"]) & 0xC0) == 0x40):
+		if int(out.get("exp", 0)) != 0 or (int(out.get("damage", 0)) > 0 and int(hurt["hp"]) == 0
+				and had != 0 and (int(c["flags"]) & 0xC0) == 0x40):
 			calls.append("exp")
 		if bool(out.get("practice", false)):
 			calls.append("practice")
@@ -5523,6 +5600,17 @@ func _creature_hits() -> bool:
 		got["rec"] = (kind["behaviours"] as Array).find(a["rec"]) if a["rec"] != null else -1
 		var same: bool = str(got) == str(want) and str(calls) == str(c["calls"]) \
 			and [int(KFTalk.flags[0x79]), int(KFTalk.flags[0x7A])] == _ints(c["kills_after"])
+		if c.has("tie"):
+			var lw: Dictionary = _ints(c["leader_after"])
+			var lg := {}
+			for k in lw:
+				lg[k] = led.get(k, 0)
+			lg["rec"] = (an.kinds[1]["behaviours"] as Array).find(led["rec"]) if led["rec"] != null else -1
+			if str(lg) != str(lw):
+				same = false
+				got["leader"] = lg
+				want["leader"] = lw
+			tied += 1
 		n += 1
 		if same:
 			ok += 1
@@ -5531,7 +5619,8 @@ func _creature_hits() -> bool:
 				str(calls), str(want), str(c["calls"])]
 	KFTalk.flags = keep_flags
 	an.free()
-	print("creature hits: %d of %d as tools/hit.py takes them (whose model the game's own holds)" % [ok, n])
+	print("creature hits: %d of %d as tools/hit.py takes them (whose model the game's own holds), %d of them on another's part or follower" % [
+		ok, n, tied])
 	if first != "":
 		print("  first difference: " + first.substr(0, 1000))
 	return ok == n

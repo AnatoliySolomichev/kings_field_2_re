@@ -616,8 +616,8 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 		if f.size() == 5 and int(f[0]) == 0x8002:
 			# a2 = -1: the offset the entry carries, turned by the creature's
 			# own angles (+0x40, no half turn) through vec_rotate
-			w = KFWeapon.vec_rotate(coll, 0, int(a["ry"]) & 0xFFF, 0,
-				[int(f[1]), int(f[2]), int(f[3])])
+			w = KFWeapon.vec_rotate(coll, int(a.get("pitch", 0)) & 0xFFFF, int(a["ry"]) & 0xFFFF,
+				int(a.get("roll", 0)) & 0xFFFF, [int(f[1]), int(f[2]), int(f[3])])
 		elif f.size() == 2:
 			vertex = int(f[0])
 			w = vertex_offset(a, vertex)
@@ -665,7 +665,7 @@ func limb_point(a: Dictionary, va: int, vb: int, t: int, player_at: Vector3i) ->
 # off its place; with no model (0, -height >> 1, -radius) unscaled. Where a
 # volley's plain entry fires from, where kind 0x55 sits while it charges, and
 # where a part stands on its leader (ai.gd follow).
-# @orig game:0x8004ede0 actor_vertex_point  status:transcribed -- tools/effects.py actor_vertex holds the game's own (volley_check, foe-0x55); the vertex is KFAnim's
+# @orig game:0x8004ede0 actor_vertex_point  status:verified -- tools/routines.py creature_point_cases, 200 of 200 of the game's own over level 0's models posed and still, and none, the scales and the three angles strewn; the self-test; the vertex is KFAnim's
 func vertex_offset(a: Dictionary, vertex: int) -> Array:
 	var m := int(a["model"])
 	var kind: Dictionary = kinds.get(int(a["kind"]), {})
@@ -732,7 +732,7 @@ func _draw_basis(a: Dictionary) -> Basis:
 # the player within reach << 6 of the creature raised by lift << 5, not
 # nearer than near << 6, and inside arc << 4 of its yaw (0x8004d254). What it
 # does to the player is damage.gd's and player.gd's.
-# @orig game:0x8004d254 actor_blow  status:transcribed -- the reach, the near and the arc; the damage is the caller's
+# @orig game:0x8004d254 actor_blow  status:verified -- the reach, the near and the arc, and what it hands player_take_hit: tools/routines.py actor_blow_cases, 400 of 400 blows of the game's own strewn about the bounds; the self-test
 func _blow(a: Dictionary, args: Array) -> void:
 	if player == null:
 		return
@@ -792,7 +792,7 @@ func _spot(q: Vector3i) -> int:
 # A part (category 3) passes a hit to the creature its +0x22 names, before
 # the damage is reckoned against a kind (actor_take_hit, 0x8004c728): the
 # blow finds the part, its leader is struck.
-# @orig game:0x8004c728 actor_take_hit+0xc0  status:transcribed -- tools/hit.py's, which the game's own holds; no snapshot has a part to try it on
+# @orig game:0x8004c728 actor_take_hit+0xc0  status:verified -- tools/hit.py, 1260 of 1260 hits of the game's own, 323 on a creature made another's part, its follower or both; the self-test this to it, 104 of its 400
 func hit_slot(k: int) -> int:
 	var a = actors[k] if k >= 0 and k < actors.size() else null
 	if a != null and int(a.get("cat", 0)) == 3 and int(a.get("leader", -1)) >= 0:
@@ -849,7 +849,7 @@ const KILL_COUNT := 0x7A
 # else the first behaviour of op 2 the damage reaches and its chance allows,
 # bit 0x200000 and +0x84 0 for one it does not reach; then the push and
 # vertical state 0x10. {damage, exp, strong, practice, special, hp}.
-# @orig game:0x8004c668 actor_take_hit  status:verified -- tools/hit.py, 1260 of 1260 hits of the game's own on the snapshots' creatures, every flag path, a spell with no point among them (its point read from address 0, 0 in every snapshot); the self-test this to it; a part passing it to its leader (hit_slot) and a follower's push handed to its leader transcribed from tools/hit.py, no snapshot having one; F3's test (KFGame.test, the port's) gives the player's hit all of the HP and no way round it
+# @orig game:0x8004c668 actor_take_hit  status:verified -- tools/hit.py, 1260 of 1260 hits of the game's own on the snapshots' creatures, every flag path, a spell with no point among them (its point read from address 0, 0 in every snapshot); the self-test this to it, a part passing it to its leader (hit_slot) and a follower's push handed to its leader among them; F3's test (KFGame.test, the port's) gives the player's hit all of the HP and no way round it
 func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point, attacks := []) -> Dictionary:
 	var a: Dictionary = actors[k]
 	if int(a.get("model", 0)) in UNHIT:

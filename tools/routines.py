@@ -446,7 +446,10 @@ def cases(n=300, snap=SNAP):
     out["scene_walk"] = scene_walk_cases(cpu, random.Random(0x315F4))
     out["creature_others"] = creature_others_cases(random.Random(0x33F38))
     out["creature_step"] = creature_step_cases(random.Random(0x4DBC8))
-    out["player_step"], out["player_height"] = player_move_cases(0x2E3F8)
+    out["creature_point"] = creature_point_cases(random.Random(0x4EDE0))
+    out["actor_blow"] = actor_blow_cases(cpu, random.Random(0x4D254))
+    (out["player_step"], out["player_height"], out["player_push"],
+     out["player_place"]) = player_move_cases(0x2E3F8)
     out["drop"] = drop_cases(cpu, random.Random(0x46294))
     out["actor_activate"] = activate_cases(cpu, random.Random(0x4C1F0))
     out["actor_spawn"] = actor_spawn_cases(cpu, random.Random(0x4B868))
@@ -2400,10 +2403,119 @@ def creature_step_cases(rg, n=900):
     return rows
 
 
+ACTOR_VERTEX_POINT, ACTOR_TARGET, ACTOR_BLOW = 0x8004EDE0, 0x8004EEE0, 0x8004D254
+ENTITY_TABLE, PLAYER_TAKE_HIT = 0x8018C7E8, 0x8002AB18
+
+
+def creature_point_cases(rg, n=400):
+    """actor_vertex_point and sub_8004eee0, the game's own, over an actor with
+    its model one of the snapshot's level's (or none loaded), its animation,
+    clock, scales, angles, size and flags strewn, and the entity's mark.
+    Each row: which (0 the vertex, 1 the target), the model, the animation,
+    the clock, the vertex, the three scales, the three angles, the radius,
+    the height, flags & 3, the actor's place and the mark's three; the point
+    -- for a target the place it answers -- and 1. A target of flags 3,
+    which the game answers with address 2, is left out."""
+    import anim
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    there = {}
+    for k in range(200):
+        a = ACTOR_TABLE + ACTOR_STRIDE * k
+        m = cpu.rd(a + 1, 1)
+        p = cpu.rd(anim.MODEL_TABLE + 4 * (m + 0x80), 4)
+        if cpu.rd(a + 9, 1) != 0xFF and 0x80000000 <= p < 0x80200000:
+            there[m] = anim.Model(bytes(cpu.ram[p & 0x1FFFFF:]))
+    used = {cpu.rd(ACTOR_TABLE + ACTOR_STRIDE * k + 1, 1) for k in range(200)}
+    empty = [m for m in range(0x70) if m not in used and cpu.rd(anim.MODEL_TABLE + 4 * (m + 0x80), 4) == 0]
+    me, out = ACTOR_TABLE, 0x801FB000
+    ent = ENTITY_TABLE + 120 * 5
+    rows = []
+    for i in range(n):
+        which = i & 1
+        m = rg.choice(sorted(there)) if not empty or rg.random() < 0.9 else rg.choice(empty)
+        md = there.get(m)
+        an = rg.choice((0x80, rg.randrange(md.nanim) if md is not None and md.nanim else 0x80))
+        clock, vx = rg.randrange(0x1000), rg.randrange(md.nvert) if md is not None else 0
+        scale = [rg.choice((0x1000, rg.randrange(0x400, 0x1C00))) for _ in range(3)]
+        ang = [rg.choice((0, rg.randrange(0x1000), rg.randrange(0x10000))) for _ in range(3)]
+        r, h, fl = rg.randrange(0x40, 0x600), rg.randrange(0x100, 0x1000), rg.choice((0, 1, 1, 2, 2, 2))
+        at = [rg.randrange(-0x8000, 0x28000) for _ in range(3)]
+        mark = [rg.randrange(-0x600, 0x600) for _ in range(3)]
+        cpu.wr(me + 1, 1, m)
+        cpu.wr(me + 2, 1, 5)
+        cpu.wr(me + 0xC, 1, an)
+        cpu.wr(me + 0x18, 2, clock)
+        cpu.wr(me + 0x1C, 2, r)
+        cpu.wr(me + 0x1E, 2, h)
+        cpu.wr(me + 0x28, 4, fl)
+        for k in range(3):
+            cpu.wr(me + 0x2C + 4 * k, 4, at[k] & 0xFFFFFFFF)
+            cpu.wr(me + 0x40 + 2 * k, 2, ang[k])
+            cpu.wr(me + 0x48 + 2 * k, 2, scale[k])
+            cpu.wr(ent + 0xC + 2 * k, 2, mark[k] & 0xFFFF)
+        p = out
+        if which == 0:
+            cpu.call(ACTOR_VERTEX_POINT, me, vx, out)
+        else:
+            p = cpu.call(ACTOR_TARGET, me, out)
+        rows.append([which, m, an, clock, vx] + scale + ang + [r, h, fl] + at + mark
+                    + [s32(cpu.rd(p + 4 * k, 4)) for k in range(3)] + [1])
+    return rows
+
+
+def actor_blow_cases(cpu, rg, n=400):
+    """actor_blow, the game's own, player_take_hit stood in for and its
+    arguments kept: the creature and the player strewn about each other, the
+    creature's yaw, and the eight arguments an arm hands over. Each row: the
+    creature's place and yaw, the player's place, the eight; the answer and,
+    where it struck, player_take_hit's eleven and the place its twelfth
+    points at; and 1."""
+    me, hits = ACTOR_TABLE, []
+
+    def take(c):
+        sp = c.r[29]
+        at = c.rd(sp + 0x2C, 4)
+        hits.append([c.r[4 + k] & 0xFFFFFFFF for k in range(4)] + [c.rd(sp + 0x10 + 4 * k, 4) for k in range(7)]
+                    + [s32(c.rd(at + 4 * k, 4)) for k in range(3)])
+        return 0
+
+    keep = bytes(cpu.ram[me & 0x1FFFFF:(me & 0x1FFFFF) + ACTOR_STRIDE])
+    keep_at = [cpu.rd(PLAYER_POS + 4 * k, 4) for k in range(3)]
+    keep_cur = cpu.rd(CURRENT_ACTOR, 4)
+    cpu.wr(CURRENT_ACTOR, 4, me)
+    cpu.hooks[PLAYER_TAKE_HIT] = take
+    rows = []
+    for _ in range(n):
+        at = [rg.randrange(0x4000, 0x24000), rg.randrange(-0x5000, 0), rg.randrange(0x4000, 0x24000)]
+        reach = rg.choice((0x18, 0x30, 0x40, rg.randrange(0x100)))
+        to = [at[0] + rg.randrange(-0xC00, 0xC00), at[1] + rg.choice((0, rg.randrange(-0xA00, 0xA00))),
+              at[2] + rg.randrange(-0xC00, 0xC00)]
+        yaw = rg.randrange(0x1000)
+        args = [rg.choice((0, 0, 0, rg.randrange(0x20))), reach, rg.choice((0, 0x10, 0x40, rg.randrange(0x100))),
+                rg.choice((0x20, 0x40, 0x80, 0xFF, rg.randrange(0x100)))] + [rg.randrange(0x200) for _ in range(3)] \
+            + [rg.randrange(0x100)]
+        for k in range(3):
+            cpu.wr(me + 0x2C + 4 * k, 4, at[k] & 0xFFFFFFFF)
+            cpu.wr(PLAYER_POS + 4 * k, 4, to[k] & 0xFFFFFFFF)
+        cpu.wr(me + 0x42, 2, yaw)
+        del hits[:]
+        got = cpu.call(ACTOR_BLOW, *args)
+        rows.append(at + [yaw] + to + args + [got] + [v for h in hits for v in h] + [1])
+    del cpu.hooks[PLAYER_TAKE_HIT]
+    cpu.ram[me & 0x1FFFFF:(me & 0x1FFFFF) + ACTOR_STRIDE] = keep
+    cpu.wr(CURRENT_ACTOR, 4, keep_cur)
+    for k in range(3):
+        cpu.wr(PLAYER_POS + 4 * k, 4, keep_at[k])
+    return rows
+
+
 PLAYER_VERTICAL, APPLY_DAMAGE, LANDING_SOUND, PLAYER_THROW = 0x8002ED60, 0x8002A6F4, 0x8002ED1C, 0x80030A6C
 PLANE_DEPTH_CHECK, WALKING_EFFECT, PLAYER_STEP, PLAYER_STATE = 0x80028D54, 0x801B25E0, 0x801B2600, 0x801B25E5
 PLAYER_VERTICAL_FIELDS = ((0x801B25E8, 1), (0x801B2656, 2), (0x801B2654, 2), (0x801B2628, 2), (0x801B2650, 2),
                           (0x801B2652, 2), (0x801B264A, 2))     # vstate, vvel, crouch, nod, bob, its phase, the step
+PLAYER_MOVE, PLACE_PLAYER = 0x8002F320, 0x8002B760
+PLAYER_VELOCITY, PLAYER_FELL, PLAYER_CLOCK = 0x801B266C, 0x801B25ED, 0x801B2580
 MOVE_LEVELS = (0, 2, 4, 7, 11, 13, 17, 23)
 _move_levels = []        # those levels as the loader leaves them, which player_move_cases' rows name
 
@@ -2432,11 +2544,11 @@ def move_level(cpu, lv):
 
 
 def _move_job(job):
-    """player_move_cases on one level: (the level, the steps, the heights)."""
+    """player_move_cases on one level: (the level, then its four rows' lists)."""
     import mipsrun
     seed, li, lv, per = job
     rg = random.Random(seed * 100 + li)
-    steps, heights = [], []
+    steps, heights, pushes, places = [], [], [], []
     cpu = mipsrun.level_cpu(lv)
     level = move_level(cpu, lv)
     for k in range(200):
@@ -2456,9 +2568,9 @@ def _move_job(job):
         t = cpu.rd(a + 6, 2)
         if t != 0xFF and cpu.rd(a, 1) and (cpu.rd(OBJECT_TYPES + 24 * t + 4, 2) or cpu.rd(a + 3, 1) & 4):
             solid.append(a)
-    done = {0: 0, 1: 0}
+    done = {0: 0, 1: 0, 2: 0, 3: per // 2}
     while min(done.values()) < per:
-        which = 0 if done[0] < per else 1
+        which = next(k for k in done if done[k] < per)
         if solid and rg.random() < 0.65:
             a = rg.choice(solid)
             x = s32(cpu.rd(a + 0x14, 4)) + rg.randrange(-0x600, 0x600)
@@ -2499,6 +2611,23 @@ def _move_job(job):
         if which == 0:
             head += [rg.randrange(0x1000), rg.choice((0, 0x30, 0xC9, 0x150, -0xC9, rg.randrange(-0x190, 0x190)))]
             run = (PLAYER_HORIZONTAL, head[-2], head[-1] & 0xFFFFFFFF)
+        elif which == 2:
+            v = [rg.randrange(-0x1C2, 0x1C3), rg.choice((1, 1, 0x21, -0xC8, 0x12C, rg.randrange(-0xC8, 0x600))),
+                 rg.randrange(-0x1C2, 0x1C3)]
+            if rg.random() < 0.1:
+                v = [w // 12 for w in v]
+            for i, w in enumerate(v):
+                cpu.wr(PLAYER_VELOCITY + 2 * i, 2, w & 0xFFFF)
+            cpu.wr(PLAYER_FELL, 1, 0)
+            head += v
+            run = (PLAYER_MOVE,)
+        elif which == 3:
+            fields = [rg.randrange(0x100), rg.randrange(-0x500, 0x500), rg.randrange(0x2000)]
+            for (at, w), v in zip(PLAYER_VERTICAL_FIELDS, fields[:2]):
+                cpu.wr(at, w, v & ((1 << 8 * w) - 1))
+            cpu.wr(PLAYER_CLOCK, 4, fields[2])
+            head += fields
+            run = (PLACE_PLAYER,)
         else:
             fields = [rg.choice((0, 0, 0x10, 0x20, 0x40, 0x40, 0x50)), 0, 0, 0, rg.randrange(0x60),
                       rg.randrange(0x1000), rg.choice((0, 0xC8, 0xC9, 0x150))]
@@ -2513,7 +2642,7 @@ def _move_job(job):
             head += fields + [walking]
             run = (PLAYER_VERTICAL,)
         try:
-            cpu.call(*run, limit=400_000)
+            answer = cpu.call(*run, limit=400_000)
             hang = False
         except mipsrun.Stop:
             cpu.r[29] = mipsrun.STACK
@@ -2528,11 +2657,18 @@ def _move_job(job):
             if (p[0] - x, p[2] - z) == (sx, sz) and len(crowd) == 0 and rg.random() < 0.6:
                 continue                             # a clear step
             steps.append(head + [p[0], p[2], cpu.rd(PLAYER_LAYER, 2), sx, sz, 1])
+        elif which == 2:
+            pushes.append(head + [answer] + p + [s16(cpu.rd(PLAYER_VELOCITY + 2 * i, 2)) for i in range(3)]
+                          + [cpu.rd(PLAYER_FELL, 1), len(log) // 2, 1])
+        elif which == 3:
+            call(cpu, GRID_MARK, x, z, 0x320, -1)        # the mark it leaves of the player
+            places.append(head + p + [cpu.rd(at, w) for at, w in PLAYER_VERTICAL_FIELDS[:2]]
+                          + [cpu.rd(PLAYER_STATE, 1), cpu.rd(PLAYER_CLOCK, 4), 1])
         else:
             after = [cpu.rd(at, w) if w == 1 else s16(cpu.rd(at, w)) for at, w in PLAYER_VERTICAL_FIELDS[:-1]]
             heights.append(head + [p[1], sy] + after + [len(log) // 2] + log + [1])
         done[which] += 1
-    return level, steps, heights
+    return level, steps, heights, pushes, places
 
 
 def player_move_cases(seed, levels=MOVE_LEVELS, per=60):
@@ -2542,19 +2678,24 @@ def player_move_cases(seed, levels=MOVE_LEVELS, per=60):
     creatures near, one of them now and then of the flag 4 that lets the
     player through. player_vertical's height, state, speed, crouch, nod and
     bob strewn too, apply_damage, landing_sound and player_throw stood in for
-    and logged and plane_depth_check left out. (the steps' rows, the
-    heights' rows), each: the level's index in _move_levels, x, y, z,
+    and logged and plane_depth_check left out. player_move, thrown at a
+    strewn velocity, and place_player_on_terrain the same way. (the steps'
+    rows, the heights', the throws', the places'), each: the level's index in _move_levels, x, y, z,
     player_state, the layer, the count of creatures and six numbers each --
     x, y, z, radius, height, flags; then for a step the angle and the
     distance, and x, z, the layer and the two halves of 0x801b2600 after; for
     a height the seven fields and the walking effect, and after it y, the
     step's y, the seven fields but the last and the log's count and pairs --
-    1 the sound's speed, 2 the damage, 3 a throw -- and 1."""
+    1 the sound's speed, 2 the damage, 3 a throw; for a throw the velocity,
+    and what it answers, x, y, z, the velocity, 0x801b25ed and how many times
+    player_throw after; for a place the state of the height, its velocity and
+    player_clock, and x, y, z, those two, player_state and the clock after;
+    and 1."""
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(4) as pool:
         made = list(pool.map(_move_job, [(seed, li, lv, per) for li, lv in enumerate(levels)]))
     _move_levels[:] = [m[0] for m in made]
-    return [r for m in made for r in m[1]], [r for m in made for r in m[2]]
+    return tuple([r for m in made for r in m[k]] for k in (1, 2, 3, 4))
 
 
 CUTSCENE_RESET, PLAYER_IN_SCENE = 0x80061918, 0x800307F4
