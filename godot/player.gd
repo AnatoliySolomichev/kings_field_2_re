@@ -1169,8 +1169,10 @@ func _process(dt: float) -> void:
 	# the renderer's frame rate does not change how anything moves; in F1's
 	# flight, or with no collision read, the world's frame goes on without the
 	# player's controller.
+	if held_at != 0:                  # the end of the frame a hold cut short
+		_tick(dir)
 	acc = minf(acc + dt, 0.25)
-	while acc >= 1.0 / TICK_HZ:
+	while acc >= 1.0 / TICK_HZ and not KFGame.modal:
 		acc -= 1.0 / TICK_HZ
 		_tick(dir, have_coll and not flying)
 	_render_clock(dt)                 # game_main's sixteenth, after each frame's logic
@@ -1264,14 +1266,22 @@ func _ramp(speed: int, pos: bool, neg: bool, cap: int, decay := 3) -> int:
 # @orig game:0x80030fcc player_controller  status:verified 1280/1280 -- tools/playframe.py, the game's own run whole over a scripted pad, 32 sequences of 40 frames on eight levels, every field after every frame (the self-test's the player's frames:), no creature awake, the effects, USE and the menu stood in for; one frame in the game's order: the cell walked, sub_80030e14 (_status), the pause, the caps (_caps), the state's arm (_frame), then whatever the state the poison, the timers, the view and the spot test (_end_view), held_item_tick (_weapon) and what is worn (_worn); the player's grid_mark off and back not called, the port's marks being worked out from where things stand
 func _tick(dir: Vector3, controller := true) -> void:
 	# @orig game:0x80014f24 game_main+0x350  status:verified -- the loop's calls up to the drawing, in its order, the first light_table_reset (lighttable.gd) over the port's tile_look: tools/worldframe.py, 480 of 480 frames of the game's own on level 0, every field of the player, the objects, the creatures and the effects after each; framecheck.gd
-	if not KFLightTable.source.is_empty():
-		coll.look = KFLightTable.reset(coll.look)
-	KFGame.render_flags_reset()
+	var from := held_at             # a frame a hold cut short goes on from there, and no other starts
+	held_at = 0
+	if from == 0:
+		if not KFLightTable.source.is_empty():
+			coll.look = KFLightTable.reset(coll.look)
+		KFGame.render_flags_reset()
+	else:
+		controller = held_controller
+	held_controller = controller
 	var lt := get_node_or_null("../Loot")
-	if lt and lt.has_method("objects_frame"):
+	if from < 1 and lt and lt.has_method("objects_frame"):
 		lt.objects_frame()          # object_interpreter, slot by slot (interpret.gd)
+		if _held(1):
+			return
 	var an := get_node_or_null("../Actors")
-	if controller:                  # not in F1's flight, the port's own, where the world goes on
+	if from < 2 and controller:     # not in F1's flight, the port's own, where the world goes on
 		KFMap.walk(gx, gz)          # player_controller's first: the cell walked (map.gd)
 		creatures = an.solid() if an and an.has_method("solid") else []
 		_status()                   # sub_80030e14
@@ -1279,6 +1289,9 @@ func _tick(dir: Vector3, controller := true) -> void:
 		_pause_test()
 		_caps()
 		_frame(dir)
+		if _held(2):
+			return
+	if controller:
 		_poison()
 		_timers()
 		_end_view()
@@ -1296,6 +1309,31 @@ func _tick(dir: Vector3, controller := true) -> void:
 	# @orig game:0x80014f8c game_main+0x3b8  status:verified -- the thirteenth, light_table_step, after the scene's step
 	if not KFLightTable.source.is_empty():
 		coll.look = KFLightTable.step(coll.look)
+
+
+# USE and the menu hold the world inside the call that asks for them: the
+# flight of a thing taken, a page, a talk, the menu are frames object_interact
+# or pause_menu draw themselves, and when they are done the frame that was
+# under way goes on -- the rest of player_controller, the creatures, the
+# effects, the level's code. The port's holds are the nodes' (loot.gd _process,
+# menu.gd), so the frame stops where it stands and _process ends it once
+# nothing holds. Until 2026-12-25 the rest ran at once, before the thing was
+# taken, and the level's code not at all that frame. A crossing's fade
+# (crossing.gd) is not among them: the world it leaves ends with it.
+var held_at := 0                     # where the frame cut short goes on: 1 the controller, 2 its end; 0 none
+var held_controller := true
+
+
+# @port engine -- whether what the frame has just done holds the world; if so, where the frame goes on
+func _held(at: int) -> bool:
+	if not KFGame.modal:
+		return false
+	var lt := get_node_or_null("../Loot")
+	var m := get_node_or_null("../UI/Menu")
+	if (lt != null and lt.has_method("_holding") and lt._holding()) or (m != null and str(m.get("state")) != ""):
+		held_at = at
+		return true
+	return false
 
 
 # The end of player_controller (0x80031e78), whatever the state: the poison

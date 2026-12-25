@@ -1903,6 +1903,19 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the frame a hold cuts short (2026-12-25).** A thing
+taken, a page, a fountain and the menu hold the world inside the call that asks
+for them, and when they are done the frame that was under way goes on: the end
+of `player_controller`, the creatures, the effects, the level's code. The port
+ran all that at once, before the thing was taken, and the level's code not at
+all that frame. The frame now stops where it stands and ends when nothing holds
+(`player.gd held_at`), and none of the next begins under a hold even when the
+clock owes two. After a sign's page the walk goes on and the speeds are as they
+were -- `clear_movement_state` is `use_item`'s and the conversations', not that
+arm's; the port cleared them. The whole loop's frames take things, read pages
+and drink now (tools/worldframe.py `--only use`): 5600 of 5600 over all 28
+levels, 41 things, 3 pages, 4 lights.
+
 **Found later, and fixed: an arrow's strong blow, and what a kill works out
 (2026-12-25).** The whole loop's frames with a player that fights
 (tools/worldframe.py: turned to the nearest creature that is up, walked at it,

@@ -1094,6 +1094,7 @@ order, the game's own, against the port's scene run by `player.gd _tick`
 python3 tools/worldframe.py                          level 0's sequences, and what they went through
 python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
                             [--seed N] [--sequences N] [--frames N]
+                            [--only fight|use|creature|object]
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
@@ -1106,10 +1107,11 @@ some a blow away from death. After every frame the player's fields, the object t
 effects' 128 slots byte for byte and where `rand` stands. Only `rand`, the
 sounds, `PadRead` and `model_ptr` (which gives the disc's models) are stood in
 for, so what one part hands another -- a volley's vertex and pitch, a blow's
-push, a drop out of the dead -- is under check here as nowhere else. A USE that
-would hold the world (a thing taken, a page, a talk, the save menu) is not
-pressed, the frame run again without it; a sequence ends where the level asks
-for a scene, a warp or a page.
+push, a drop out of the dead -- is under check here as nowhere else. A thing
+taken, a page and a fountain hold the world and run whole inside their frame; a
+USE that would talk or save is not pressed, the frame run again without it. A
+sequence ends where the level asks for a scene, a warp or a page. `--only
+fight|use|creature|object` makes every sequence begin that way.
 What a slot holds off the game's stack is `framecheck.gd _left_over` and
 `_unset`. The build runs level 0's eight; a wide run is a seed of its own over
 levels built into DIR, `KF_EACH=1` for every sequence's first difference:

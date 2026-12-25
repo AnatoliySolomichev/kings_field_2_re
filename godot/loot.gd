@@ -1473,9 +1473,10 @@ func _process(dt: float) -> void:
 		if not reading.is_open():
 			reading = null
 			KFGame.modal = false
-			player.clear_movement()
-			if resume >= 0:                # a page use_item showed resumes nothing
+			if resume >= 0:                # object_interact's (0x8005e818): the walk on, the speeds as they were
 				_interact(resume, true)
+			else:                          # use_item's, which resumes nothing
+				player.clear_movement()
 		return
 	if not fountain.is_empty():
 		acc = minf(acc + dt, 0.25)

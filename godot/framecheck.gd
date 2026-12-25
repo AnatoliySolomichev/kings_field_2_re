@@ -73,6 +73,7 @@ func _run(s: Dictionary) -> bool:
 			_patch(eb, fr[5])
 			KFPad.now = int(fr[0])
 			pl._tick(Vector3.ZERO)
+			_pump(pl, loot)
 			for e in fields:
 				var want := ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2]))
 				var got := ST._field(pl, e)
@@ -107,6 +108,24 @@ func _run(s: Dictionary) -> bool:
 	if first == "" or OS.get_environment("KF_EACH") != "":
 		first += ("" if first == "" else "\n    ") + why
 	return false
+
+
+# A hold's own frames -- a thing's flight, a page, a fountain -- as the nodes
+# run them, USE pressed now and then as the game's run had it, and the rest of
+# the frame it was inside.
+# @port check -- loot.gd's and the page's frames until nothing holds, then the frame's end
+func _pump(pl, loot) -> void:
+	var doc = world.get_node_or_null("UI/Document")
+	for i in 900:
+		if pl.held_at == 0:
+			return
+		KFPad.prev = KFPad.now
+		KFPad.now = KFPad.binding[KFPad.USE] if i % 20 == 19 else 0
+		if doc != null:
+			doc._process(1.0 / 15.0)
+		loot._process(1.0 / 15.0)
+		if not KFGame.modal:
+			pl._tick(Vector3.ZERO)
 
 
 const KFPlayerBlock := 0x801B24E0
