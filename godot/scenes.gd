@@ -58,7 +58,7 @@ static var record := 0
 # cutscene_reset (0x80061918): no scene -- the number 0xff, the phase 0,
 # pending -1 -- as game_main, level_load (before the level's own hooks),
 # enter_current_level and a new character after a death leave the machine.
-# @orig game:0x80061918 cutscene_reset  status:transcribed
+# @orig game:0x80061918 cutscene_reset  status:verified -- tools/routines.py scene_state_cases, 200 of 200 calls of the game's own over a strewn number, phase and pending; the self-test
 static func reset() -> void:
 	number = 0xFF
 	phase = 0
@@ -75,7 +75,7 @@ static func s16(v: int) -> int:
 # number; 7 and 9 also zero the walk's count and keep the view's eight bytes.
 # @orig game:0x80030810 player_to_scene  status:verified -- state 7, through tools/scenes.py step_check (the game's own run)
 # @orig game:0x80030864 player_from_scene  status:verified -- state 9, through step_check
-# @orig game:0x800307f4 player_in_scene  status:transcribed -- state 8, the state and the scene
+# @orig game:0x800307f4 player_in_scene  status:verified -- state 8, the state and the scene, and nothing else of the walk's count, the eight bytes kept or the view's: tools/routines.py scene_state_cases, 200 of 200 calls of the game's own over strewn bytes and scene numbers; the self-test
 static func player_state(m: Dictionary, st: int, n: int) -> void:
 	KFLevelIn.wr(m, PLAYER_STATE, st)
 	KFLevelIn.wr(m, SCENE_ARG, n)

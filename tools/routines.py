@@ -439,6 +439,7 @@ def cases(n=300, snap=SNAP):
     out["creature_surface"] = creature_surface_cases(rg)
     out["creature_probe"] = probe_floor_cases(rg)
     out["creature_query"] = creature_query_cases(rg)
+    out["scene_state"] = scene_state_cases(cpu, rg)
     return out
 
 
@@ -2219,6 +2220,46 @@ def creature_query_cases(rg, n=600):
         fl = rg.choice((0, 0, 0x4000, 0x8000, 0xC000))
         mask = call(cpu, COLLIDE_QUERY, x, y, z, r, h | (fl << 16), 0x93)
         rows.append([x, y, z, r, h, fl, mask, s32(cpu.rd(COLLISION_SURFACE, 4)), 1])
+    return rows
+
+
+CUTSCENE_RESET, PLAYER_IN_SCENE = 0x80061918, 0x800307F4
+CUTSCENE_PENDING, CUTSCENE_PHASE, CUTSCENE_NUMBER = 0x801E824E, 0x801E824C, 0x801E8260
+SCENE_BYTES = (0x801B25E5, 0x801B266C, 0x801B266D) + tuple(0x801B266E + i for i in range(8)) \
+    + tuple(0x801B2610 + i for i in range(8))
+
+
+def scene_state_cases(cpu, rg, n=200):
+    """Two of the scenes' small routines, the game's own: cutscene_reset
+    over a strewn number, phase and pending, and player_in_scene over a
+    strewn scene number, past a byte now and then, with the player's state,
+    the state's scene, the walk's count, the eight bytes kept and the
+    view's eight strewn; all put back after. Each row: which (0 the reset,
+    1 player_in_scene), the scene number (0 for the reset), the bytes
+    before, the bytes after, and 1 -- for the reset the bytes are the
+    number, the phase and the pending."""
+    keep = [cpu.rd(a, 1) for a in SCENE_BYTES] + [cpu.rd(CUTSCENE_PENDING, 2), cpu.rd(CUTSCENE_PHASE, 2),
+                                                 cpu.rd(CUTSCENE_NUMBER, 1)]
+    rows = []
+    for _ in range(n):
+        number, phase, pending = rg.randrange(0x100), rg.randrange(0x10000), rg.randrange(0x10000)
+        cpu.wr(CUTSCENE_NUMBER, 1, number)
+        cpu.wr(CUTSCENE_PHASE, 2, phase)
+        cpu.wr(CUTSCENE_PENDING, 2, pending)
+        call(cpu, CUTSCENE_RESET)
+        rows.append([0, 0, number, phase, pending, cpu.rd(CUTSCENE_NUMBER, 1), cpu.rd(CUTSCENE_PHASE, 2),
+                     cpu.rd(CUTSCENE_PENDING, 2), 1])
+        scene = rg.choice((0, 1, 7, rg.randrange(0x100), rg.randrange(0x10000)))
+        before = [rg.randrange(0x100) for _ in SCENE_BYTES]
+        for a, v in zip(SCENE_BYTES, before):
+            cpu.wr(a, 1, v)
+        call(cpu, PLAYER_IN_SCENE, scene)
+        rows.append([1, scene] + before + [cpu.rd(a, 1) for a in SCENE_BYTES] + [1])
+    for a, v in zip(SCENE_BYTES, keep):
+        cpu.wr(a, 1, v)
+    cpu.wr(CUTSCENE_PENDING, 2, keep[-3])
+    cpu.wr(CUTSCENE_PHASE, 2, keep[-2])
+    cpu.wr(CUTSCENE_NUMBER, 1, keep[-1])
     return rows
 
 

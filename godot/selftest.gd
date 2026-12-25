@@ -3925,6 +3925,40 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"scene_state":
+					# scenes.gd reset over the three it sets, put back after; and
+					# player_state's state 8 over the bytes it might touch
+					if int(c[0]) == 0:
+						var sc_keep := [KFScenes.number, KFScenes.phase, KFScenes.pending]
+						KFScenes.number = c[2]
+						KFScenes.phase = c[3]
+						KFScenes.pending = c[4]
+						KFScenes.reset()
+						var sc_got := [KFScenes.number & 0xFF, KFScenes.phase & 0xFFFF, KFScenes.pending & 0xFFFF]
+						KFScenes.number = sc_keep[0]
+						KFScenes.phase = sc_keep[1]
+						KFScenes.pending = sc_keep[2]
+						got = 1 if sc_got == c.slice(5, 8) else 0
+						if got == 0 and first == "":
+							first = "cutscene_reset %s: godot %s, the game %s" % [str(c.slice(2, 5)), str(sc_got), str(c.slice(5, 8))]
+					else:
+						var sb_at := [KFScenes.PLAYER_STATE, KFScenes.SCENE_ARG, KFScenes.WALK]
+						for i in 8:
+							sb_at.append(KFScenes.SAVED + i)
+						for i in 8:
+							sb_at.append(KFScenes.VIEW + i)
+						var sb_mem := {}
+						for i in sb_at.size():
+							sb_mem[sb_at[i]] = c[2 + i]
+						var sb_m := {"mem": sb_mem}
+						KFScenes.player_state(sb_m, 8, c[1])
+						var sb_got := []
+						for a in sb_at:
+							sb_got.append(KFLevelIn.rd(sb_m, a))
+						got = 1 if sb_got == c.slice(2 + sb_at.size(), 2 + 2 * sb_at.size()) else 0
+						if got == 0 and first == "":
+							first = "player_in_scene %d: godot %s, the game %s" % [c[1], str(sb_got),
+								str(c.slice(2 + sb_at.size(), 2 + 2 * sb_at.size()))]
 				"creature_query":
 					# ai.gd _query over level 0's collision, no other creature and the
 					# player far off
