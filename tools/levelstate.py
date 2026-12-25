@@ -502,8 +502,8 @@ def game_check(out=sys.stdout, scrambles=3):
         skip = set(range(lo, hi)) | {x & MASK for a0 in (0x801E6464, 0x801E646E, 0x801E6470)
                                      for x in range(a0, a0 + 4)}
         game = cpu.ram
-        diff = [i for i in range(len(before)) if (game[i] != mine[i]) and i not in skip]
-        moved = sum(1 for i in range(len(before)) if game[i] != before[i] and i not in skip)
+        diff = [i for i in mipsrun.differ(game, mine) if i not in skip]
+        moved = sum(1 for i in mipsrun.differ(game, before) if i not in skip)
         n += 1
         changed += moved
         if not diff:

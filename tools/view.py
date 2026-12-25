@@ -671,8 +671,7 @@ def object_check(out=sys.stdout, per_level=8, seed=0x0B1):
             sb = lambda s, ram=before: struct.unpack_from(          # noqa: E731
                 "<H", ram, (ambient.SOUND_RECORDS & 0x1FFFFF) + 10 * s)[0]
             m_drawn, m_marks, m_sounds = object_loop(want, table, ox, oz, vblank, sb)
-            bad = [i for i in range(len(want)) if want[i] != cpu.ram[i] and not lo <= i < hi] \
-                if want != cpu.ram else []
+            bad = mipsrun.differ(want, cpu.ram, lo, hi)
             g_marks = {i: 1 for i in range(0x124, 0x290) if cpu.scratch[i]}
             m_marks = {i: v for i, v in m_marks.items() if 0x124 <= i < 0x290}
             same = not bad and g_drawn == m_drawn and g_marks == m_marks and g_sounds == m_sounds

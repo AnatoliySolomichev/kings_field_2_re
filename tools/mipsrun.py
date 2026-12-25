@@ -43,6 +43,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mipsfast                                                       # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 GP = 0x8009C214
@@ -62,6 +63,19 @@ class Stop(Exception):
 def s32(v):
     v &= 0xFFFFFFFF
     return v - 0x100000000 if v & 0x80000000 else v
+
+
+def differ(a, b, lo=0, hi=0):
+    """The offsets at which two blocks of memory differ, lo..hi left out: a
+    page at a time, so that two RAMs all but alike take no time."""
+    if a == b:
+        return []
+    out = []
+    for o in range(0, len(a), 4096):
+        x, y = a[o:o + 4096], b[o:o + 4096]
+        if x != y:
+            out += [o + i for i in range(len(x)) if x[i] != y[i] and not lo <= o + i < hi]
+    return out
 
 
 class CPU:
@@ -120,13 +134,13 @@ class CPU:
             self.r[4 + i] = v & 0xFFFFFFFF
         self.r[31] = RETURN
         self.pc = addr
-        n0 = self.steps
-        while self.pc != RETURN:
-            if self.steps - n0 > limit:
-                raise Stop(f"more than {limit} steps in {addr:#x}")
-            self.step()
+        self.until(frozenset((RETURN,)), limit, f"more than {limit} steps in {addr:#x}")
         self.r[29] = STACK
         return self.r[2]
+
+    def until(self, ends, limit=20_000_000, say="too many steps"):
+        """step() until pc is one of `ends`, by way of tools/mipsfast.py."""
+        mipsfast.run(self, ends, limit, CPU, Stop, say)
 
     def _hooked(self):
         fn = self.hooks.get(self.pc)
@@ -446,11 +460,7 @@ def object_arm(cpu, slot, limit=2_000_000):
     r[29] = STACK - 0x120
     cpu.wr(r[29] + 0xC8, 4, 0x18C)
     cpu.pc = cpu.rd(OBJECT_OP_TABLE + 4 * op, 4)
-    n0 = cpu.steps
-    while cpu.pc not in OBJECT_CONTINUE:
-        if cpu.steps - n0 > limit:
-            raise Stop(f"more than {limit} steps in slot {slot}'s arm")
-        cpu.step()
+    cpu.until(frozenset(OBJECT_CONTINUE), limit, f"more than {limit} steps in slot {slot}'s arm")
     r[29] = STACK
 
 

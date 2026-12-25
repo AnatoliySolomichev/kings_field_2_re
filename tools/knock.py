@@ -611,8 +611,7 @@ def game_check(out=sys.stdout, per=60, seed=0x4B1):
             for a, (size, v) in want_w.items():
                 o = a & 0x1FFFFF
                 want[o:o + size] = (v & ((1 << (8 * size)) - 1)).to_bytes(size, "little")
-            bad = [i for i in range(len(want)) if want[i] != cpu.ram[i]
-                   and not lo <= i < hi and i not in skip] if want != cpu.ram else []
+            bad = [i for i in mipsrun.differ(want, cpu.ram, lo, hi) if i not in skip]
             same = not bad and heard == want_heard and len(seq) == len(seq2)
             n += 1
             ok += same

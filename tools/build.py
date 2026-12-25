@@ -477,6 +477,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/crossing.py", "--check"],
         "the crossings between levels, against what was played",
         ["crossings the model makes", "routines object_trigger"]))
+    steps.append((["tools/mipsfast.py"],
+        "the machine's stretches, against its own step",
+        ["random stretches", "differs"]))
     steps.append((["tools/mipsrun.py", "--check"],
         "the game's own code, run over a snapshot",
         ["exactly", "NOT"]))

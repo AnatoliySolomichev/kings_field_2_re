@@ -1992,8 +1992,7 @@ def tail_check(out=sys.stdout, per=40, seed=0x3C3):
                 m_calls.append(("mark", a["x"], a["z"], a["radius"], 1))
             _part_into(want, pa, a)
             lo, hi = (mipsrun.STACK - 0x1000) & 0x1FFFFF, mipsrun.STACK & 0x1FFFFF
-            bad = [i for i in range(len(want)) if want[i] != cpu.ram[i] and not lo <= i < hi] \
-                if want != cpu.ram else []
+            bad = mipsrun.differ(want, cpu.ram, lo, hi)
             same = not bad and calls == m_calls
             n += 1
             ok += same

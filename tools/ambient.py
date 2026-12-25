@@ -167,12 +167,7 @@ def check(out=sys.stdout, per=24, seed=0x1F0):
                 cpu.r[29] = mipsrun.STACK - 0x200
                 cpu.wr(cpu.r[29] + 0x60, 4, vblank)
                 cpu.pc = START
-                steps = 0
-                while cpu.pc not in (END, END_PLAYED):
-                    cpu.step()
-                    steps += 1
-                    if steps > 20000:
-                        raise RuntimeError("the zone ran away")
+                cpu.until(frozenset((END, END_PLAYED)), 20000, "the zone ran away")
                 z = of_record(before[at:at + mipsrun.OBJECT_STRIDE])
 
                 def slot_of(sound, ram=before):
@@ -183,8 +178,7 @@ def check(out=sys.stdout, per=24, seed=0x1F0):
                 marks = bytearray(SLOTS)
                 if mark is not None:
                     marks[mark] = 1
-                bad = [i for i in range(len(want)) if want[i] != cpu.ram[i] and not lo <= i < hi] \
-                    if want != cpu.ram else []
+                bad = mipsrun.differ(want, cpu.ram, lo, hi)
                 same = (not bad and bytes(cpu.scratch[MARKS:MARKS + SLOTS]) == bytes(marks)
                         and played == ([sound] if sound else []))
                 n += 1

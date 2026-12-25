@@ -4711,8 +4711,7 @@ def _call(cpu, addr, args, stack=()):
         cpu.r[4 + i] = v & 0xFFFFFFFF
     cpu.r[31] = mipsrun.RETURN
     cpu.pc = addr
-    while cpu.pc != mipsrun.RETURN:
-        cpu.step()
+    cpu.until(frozenset((mipsrun.RETURN,)))
     cpu.r[29] = mipsrun.STACK
     return cpu.r[2]
 
@@ -4777,6 +4776,8 @@ def _take_leftovers(game, m):
     slot spawned over one later starts from the same bytes as the game's."""
     o = SLOTS & MASK
     for k in range(COUNT):
+        if game[o + STRIDE * k + 1] not in (TRAIL, SPLASH, BLAST, RAY, BREATH):
+            continue
         x = game[o + STRIDE * k:o + STRIDE * (k + 1)]
         for i in range(STRIDE):
             if _leftover(x, i):

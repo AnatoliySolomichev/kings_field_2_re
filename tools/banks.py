@@ -232,8 +232,7 @@ def check(out=sys.stdout, per=60, seed=0x91):
                     struct.pack_into("<I", want, r + 8, CHUNKS + 8 * chunk)
                     struct.pack_into("<H", want, r + 4, slot)
                     struct.pack_into("<I", want, r + 0xC, chip)
-            bad = [i for i in range(len(want)) if want[i] != cpu.ram[i] and not lo <= i < hi] \
-                if want != cpu.ram else []
+            bad = mipsrun.differ(want, cpu.ram, lo, hi)
             same = not bad and g_calls == m_calls
             n += 1
             ok += same

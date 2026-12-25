@@ -293,8 +293,7 @@ def vertex_check(out=sys.stdout, per=60):
             cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7] = sl, anim, clock, vertex
             cpu.r[31] = mipsrun.RETURN
             cpu.pc = MODEL_VERTEX
-            while cpu.pc != mipsrun.RETURN:
-                cpu.step()
+            cpu.until(frozenset((mipsrun.RETURN,)))
             got = tuple(s16(cpu.rd(outp + 2 * i, 2)) for i in range(3))
             want = tuple(model_vertex(mo, anim, clock, vertex))
             n += 1

@@ -874,6 +874,24 @@ of 13 057 frames** (fields, screen records, lighting records) -- and
 `export`/`export_tick` write `takehit.json` and `statuscheck.json` for the
 self-test. FORMATS.md, "What a hit leaves behind".
 
+**`mipsfast.py`** — what makes `mipsrun.py` quick, five to twenty times.
+
+```
+python3 tools/mipsfast.py           3000 random stretches run both ways
+```
+
+`CPU.exec` takes an instruction apart every time it is met; this takes a
+stretch of code apart once, writes the Python that does the same, compiles it
+and calls it from then on -- in memory, as the check runs, and kept nowhere.
+`CPU.call` and `CPU.until(ends, limit, say)` go through it, `CPU.step` is the
+one instruction it always was: a check of the game's own code that walks to an
+address should call `until` and not step in a loop. A hook or a watch is met
+where it stands, a stretch's bytes are compared with RAM's at each entry, and a
+machine with a `rd`, `wr`, `step` or `exec` of its own (a trace, a chip's
+registers) runs by `step` alone. `KF_SLOW_CPU=1` turns it off: the seven
+exports made both ways are the same bytes. `mipsrun.differ(a, b, lo, hi)`
+compares two RAMs a page at a time, for the checks that hold all of it.
+
 **`magic.py`** — casting.
 
 ```
