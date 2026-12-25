@@ -410,6 +410,8 @@ def cases(n=300, snap=SNAP):
     out["fall_damage"] = fall_cases(cpu, rg)
     out["camera_pose"] = pose_cases(cpu, rg)
     out["actor_clocks"] = clock_cases(cpu, rg)
+    out["blow_probe"] = probe_cases(cpu, rg)
+    out["give_point"] = give_point_cases(cpu, rg)
     return out
 
 
@@ -1090,6 +1092,65 @@ def clock_cases(cpu, rg, n=300):
                 cpu.wr(act + 0x18, 2, clock)
                 cpu.wr(act + 0x66, 2, step)
                 rows.append([which, clock, step, t, call(cpu, CLOCK_PASSED, act, t), 0, 1])
+    return rows
+
+
+PROBE_AT, PROBE_END = 0x8002DBD8, 0x8002DCB4
+
+
+def probe_cases(cpu, rg, n=400):
+    """held_item_tick's probe step (0x8002dbd8..0x8002dcb4), the game's own
+    stretch: the weapon record's reach +0x1a, the player's pitch and facing
+    strewn -- the record laid at scratch as $s3. Each row: the pitch, the
+    facing, the reach, the quarter step it keeps at sp+0x58..+0x60, and 1."""
+    import mipsrun
+    rec = SCRATCH + 0x700
+    rows = []
+    for _ in range(n):
+        pitch = rg.choice((0, 0x2BC, 0xD44, rg.randrange(-0x2BC, 0x2BD) & 0xFFF, rg.randrange(0x1000)))
+        facing = rg.choice((0, 0x400, 0x800, 0xC00, rg.randrange(0x1000)))
+        reach = rg.choice((0x400, 0x600, 0x800, 0xA00, 0xE10, rg.randrange(0x100, 0xE10), rg.randrange(0x1000)))
+        cpu.wr(rec + 0x1A, 2, reach)
+        cpu.wr(PITCH, 2, pitch)
+        cpu.wr(FACING, 2, facing)
+        sp = mipsrun.STACK - 0x200
+        cpu.r[19] = rec                    # $s3, the weapon's record
+        cpu.r[29] = sp
+        cpu.pc = PROBE_AT
+        steps = 0
+        while cpu.pc != PROBE_END:
+            cpu.step()
+            steps += 1
+            if steps > 5000:
+                raise RuntimeError("the probe ran away")
+        rows.append([pitch, facing, reach] + [s32(cpu.rd(sp + 0x58 + 4 * k, 4)) for k in range(3)] + [1])
+    cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+GIVE_POINT = 0x8005BE28
+
+
+def give_point_cases(cpu, rg, n=400):
+    """object_give_point (0x8005be28), the game's own: the offset (x, y, z),
+    the pitch, the facing, dy and dz and the player's place strewn -- the
+    offsets object_give hands it (0, 0x1f4, 0x5dc and -0x1f4, 0x1f4, 0) and
+    any, the sums within a halfword as the routine keeps them. Each row:
+    x, y, z, the pitch, the facing, dy, dz, the player's place, the point it
+    wrote, and 1."""
+    rows = []
+    for _ in range(n):
+        off = rg.choice(([0, 0x1F4, 0x5DC], [-0x1F4, 0x1F4, 0],
+                         [rg.randrange(-0x800, 0x800), rg.randrange(-0x800, 0x800), rg.randrange(-0x800, 0x800)]))
+        dy, dz = rg.randrange(-0x400, 0x400), rg.randrange(-0x400, 0x400)
+        pitch = rg.choice((0, 0xFFF, rg.randrange(0x1000)))
+        facing = rg.randrange(0x1000)
+        place = [rg.randrange(-0x40000, 0x40000), rg.randrange(-0x10000, 0x1000), rg.randrange(-0x40000, 0x40000)]
+        for k in range(3):
+            cpu.wr(PLAYER_POS + 4 * k, 4, place[k] & 0xFFFFFFFF)
+        out = SCRATCH + 0x800 + 0x40
+        call(cpu, GIVE_POINT, off[0], off[1], off[2], pitch, facing, dy, dz, out)
+        rows.append(off + [pitch, facing, dy, dz] + place + [s32(cpu.rd(out + 4 * k, 4)) for k in range(3)] + [1])
     return rows
 
 

@@ -2173,7 +2173,12 @@ stood in for: 1084 of 1084 against `player.gd fall_damage`. And
 strewn, 300 of 300 against `game.gd camera_pose`. And the creatures'
 clocks (`clock_cases`): `actor_clock`, its wrapping twin and
 `actor_clock_passed` over strewn clocks, rates, steps and times, 900 of 900
-against `ai.gd clock`, `clock_loop` and `clock_passed`.
+against `ai.gd clock`, `clock_loop` and `clock_passed`. And the blow's
+probe step (`probe_cases`): `held_item_tick`'s stretch from `0x8002dbd8`
+over strewn pitches, facings and reaches, 400 of 400 against `weapon.gd
+probe`. And `object_give_point` (`give_point_cases`): the offset, the
+pitch, the facing, dy, dz and the place strewn, 400 of 400 against `loot.gd
+eye_point`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

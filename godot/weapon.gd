@@ -394,7 +394,7 @@ static func bow(w: Dictionary, rec: PackedByteArray, weapon: int, attack_held: b
 
 # The quarter step the probe walks (0x8002dbd8): the reach turned by the view,
 # its Y scaled by (0xe10 - reach) / 1800.
-# @orig game:0x8002dbd8 held_item_tick+0x938  status:transcribed -- a label inside held_item_tick
+# @orig game:0x8002dbd8 held_item_tick+0x938  status:verified -- a label inside held_item_tick; tools/routines.py probe_cases, 400 of 400 runs of the game's own stretch over strewn pitches, facings and reaches, the quarter step it keeps; the self-test
 static func probe(c: KFCollision, pitch: int, facing: int, reach: int) -> Array:
 	var v := vec_rotate(c, s16(-pitch), facing, 0, [0, 0, reach])
 	var y := _trunc((0xE10 - reach) * int(v[1]), 1800)

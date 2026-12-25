@@ -3519,7 +3519,7 @@ func _give(r, at: int) -> bool:
 # call of give_step draws one -- the flight in (t = 0, 0x200 .. 0x1000), the
 # spin, and on a press the turn back and the flight back, or on USE the flight
 # away to the side. tools/chests.py give_frames is the same.
-# @orig game:0x8005be28 object_give_point  status:transcribed -- the point ahead of the eye, and the one to the side
+# @orig game:0x8005be28 object_give_point  status:verified -- the point ahead of the eye, and the one to the side: tools/routines.py give_point_cases, 400 of 400 calls of the game's own over strewn offsets, pitches, facings, dy, dz and places -- dy in the offset before the turn and again after it; the self-test
 static func eye_point(c: KFCollision, player: Vector3i, pitch: int, facing: int,
 		v: Array, dy: int) -> Vector3i:
 	var r := KFWeapon.vec_rotate(c, KFWeapon.s16(-pitch), facing, 0, v)

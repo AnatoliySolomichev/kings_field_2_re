@@ -3903,6 +3903,20 @@ func _routines() -> bool:
 					got = 1 if c_got == c.slice(4, 6) else 0
 					if got == 0 and first == "":
 						first = "actor_clocks %s: godot %s, the game %s" % [str(c.slice(0, 4)), str(c_got), str(c.slice(4, 6))]
+				"blow_probe":
+					var bp: Array = KFWeapon.probe(coll, c[0], c[1], c[2])
+					var bp_got := [int(bp[0]), int(bp[1]), int(bp[2])]
+					got = 1 if bp_got == c.slice(3, 6) else 0
+					if got == 0 and first == "":
+						first = "blow_probe pitch %d facing %d reach %d: godot %s, the game %s" % [c[0], c[1], c[2],
+							str(bp_got), str(c.slice(3, 6))]
+				"give_point":
+					var gp: Vector3i = load("res://loot.gd").eye_point(coll, Vector3i(c[7], c[8], c[9]), c[3], c[4],
+						[c[0], c[1] + c[5], c[2] + c[6]], c[5])
+					got = 1 if [gp.x, gp.y, gp.z] == c.slice(10, 13) else 0
+					if got == 0 and first == "":
+						first = "give_point %s pitch %d facing %d dy %d dz %d at %s: godot %s, the game %s" % [str(c.slice(0, 3)),
+							c[3], c[4], c[5], c[6], str(c.slice(7, 10)), str(gp), str(c.slice(10, 13))]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)
