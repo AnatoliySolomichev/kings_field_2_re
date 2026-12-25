@@ -38,7 +38,7 @@ static var level := 0                    # level_loaded
 
 # What game_main's block_zero leaves (0x80014d00): no rectangle of any
 # level seen.
-# @orig game:0x80014cf8 game_main+0x124  status:transcribed -- map_seen_bits zeroed with the rest of the tables at the start
+# @orig game:0x80014cf8 game_main+0x124  status:verified -- map_seen_bits zeroed with the rest of the tables at the start, and the walked cells before it: tools/routines.py map_tables_cases, 8 of 8 runs of the game's own stretch from 0x80014ce0 over strewn tables; the self-test
 static func clear() -> void:
 	seen = PackedByteArray()
 	seen.resize(32 * 20)
@@ -48,7 +48,7 @@ static func clear() -> void:
 
 # The level's rectangles in, as level_load copies them, and the walked
 # cells zeroed, as it zeroes them (0x800184e4).
-# @orig game:0x800184e4 level_load+0x18c  status:transcribed -- the walked cells zeroed as a level comes in; level_map_rects off maprects.bin, which is block 5 of the level's entry 3n + 1 as level_load copies it
+# @orig game:0x800184e4 level_load+0x18c  status:verified -- the walked cells zeroed as a level comes in, the seen kept: tools/routines.py map_tables_cases, 8 of 8 runs of the game's own stretch from 0x800184d8 over strewn tables; the self-test. level_map_rects off maprects.bin, which is block 5 of the level's entry 3n + 1 as level_load copies it, not compared there
 static func level_in(lv: int) -> void:
 	if seen.size() != 32 * 20:
 		clear()
@@ -124,7 +124,7 @@ static func mark_seen() -> PackedByteArray:
 # What the three callers do as the level is left: map_mark_seen, then the
 # walked cells zeroed (block_zero(0x801b594c, 0, 0xc8)), before
 # level_state_write.
-# @orig game:0x80017ed0 object_trigger+0x258  status:transcribed -- map_mark_seen and the walked cells zeroed before level_state_write, as the level is left; object_interact's (0x8005e9d0) and player_controller's (0x80031dd0) the same
+# @orig game:0x80017ed0 object_trigger+0x258  status:verified -- map_mark_seen and the walked cells zeroed before level_state_write, as the level is left: tools/routines.py map_tables_cases, 8 of 8 runs of the game's own stretch to 0x80017eec over strewn seen bits, walked cells, rectangles inside the grid and levels -- every byte of both tables; the self-test. object_interact's (0x8005e9d0) and player_controller's (0x80031dd0) the same
 static func leave() -> void:
 	if rects.size() != SLOTS * 4:
 		return

@@ -440,6 +440,7 @@ def cases(n=300, snap=SNAP):
     out["creature_probe"] = probe_floor_cases(rg)
     out["creature_query"] = creature_query_cases(rg)
     out["scene_state"] = scene_state_cases(cpu, rg)
+    out["map_tables"] = map_tables_cases(rg)
     return out
 
 
@@ -2260,6 +2261,58 @@ def scene_state_cases(cpu, rg, n=200):
     cpu.wr(CUTSCENE_PENDING, 2, keep[-3])
     cpu.wr(CUTSCENE_PHASE, 2, keep[-2])
     cpu.wr(CUTSCENE_NUMBER, 1, keep[-1])
+    return rows
+
+
+MAP_SEEN, MAP_RECTS, MAP_LEVEL = 0x801B56CC, 0x801BA6FC, 0x8018FADD
+MAP_STRETCHES = ((0, 0x80017ED0, 0x80017EEC),      # object_trigger+0x258: map_mark_seen, the walked zeroed
+                 (1, 0x80014CE0, 0x80014D08),      # game_main+0x10c: the walked and the seen zeroed
+                 (2, 0x800184D8, 0x800184EC))      # level_load+0x180: the walked zeroed
+
+
+def map_tables_cases(rg, n=8):
+    """The map's tables where the game zeroes them, its own stretches on a
+    machine of their own: as a level is left (object_trigger, 0x80017ed0 to
+    0x80017eec: map_mark_seen, then the walked cells zeroed), as a game
+    starts (game_main, 0x80014ce0 to 0x80014d08: the walked cells and
+    map_seen_bits) and as a level comes in (level_load, 0x800184d8 to
+    0x800184ec: the walked cells) -- over map_seen_bits (640 bytes), the
+    walked cells (800), level_map_rects (640, each inside the grid) and
+    level_loaded strewn. Each
+    row: which (0 leave, 1 start, 2 in), the level, the three tables
+    before, the seen and the walked after, and 1."""
+    import mipsrun
+    ram = open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read()
+    rows = []
+    for _ in range(n):
+        for which, at, end in MAP_STRETCHES:
+            cpu = mipsrun.CPU(ram)
+            lv = rg.randrange(32)
+            seen = [rg.randrange(0x100) if rg.random() < 0.3 else 0 for _ in range(640)]
+            walked = [rg.randrange(0x100) if rg.random() < 0.1 else 0 for _ in range(800)]
+            rects = []
+            for _ in range(160):              # inside the grid, as a level's are: x, z, then the extent, in halves
+                x0, z0 = rg.randrange(70), rg.randrange(70)
+                w, h = rg.randrange(min(10, 80 - x0)), rg.randrange(min(10, 80 - z0))
+                rects += [2 * x0 + rg.randrange(2), 2 * z0 + rg.randrange(2), 2 * w + rg.randrange(2),
+                          2 * h + rg.randrange(2)]
+            for i, v in enumerate(seen):
+                cpu.wr(MAP_SEEN + i, 1, v)
+            for i, v in enumerate(walked):
+                cpu.wr(MAP_WALKED + i, 1, v)
+            for i, v in enumerate(rects):
+                cpu.wr(MAP_RECTS + i, 1, v)
+            cpu.wr(MAP_LEVEL, 1, lv)
+            cpu.r[29] = mipsrun.STACK - 0x200
+            cpu.pc = at
+            steps = 0
+            while cpu.pc != end:
+                cpu.step()
+                steps += 1
+                if steps > 2000000:
+                    raise RuntimeError("the map's stretch ran away")
+            rows.append([which, lv] + seen + walked + rects + [cpu.rd(MAP_SEEN + i, 1) for i in range(640)]
+                        + [cpu.rd(MAP_WALKED + i, 1) for i in range(800)] + [1])
     return rows
 
 

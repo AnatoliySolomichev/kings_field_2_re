@@ -2258,7 +2258,10 @@ probes ask it (`probe_floor_cases`), half at the water, 600 of 600 against
 600 of 600 against `ai.gd _query`'s tiles and fence. And two of the
 scenes' small routines (`scene_state_cases`): `cutscene_reset` and
 `player_in_scene` over strewn bytes, 400 of 400 against `scenes.gd reset`
-and `player_state`'s state 8.
+and `player_state`'s state 8. And the map's tables where the game
+zeroes them (`map_tables_cases`): as a level is left, as a game starts and
+as a level comes in, the game's own stretches over strewn tables, 24 of 24
+against `map.gd leave`, `clear` and `level_in`, every byte.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

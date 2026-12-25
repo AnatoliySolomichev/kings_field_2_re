@@ -3925,6 +3925,34 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"map_tables":
+					# map.gd leave, clear and level_in's zeroing over the case's
+					# tables, the port's put back after
+					var mt_keep := [KFMap.seen.duplicate(), KFMap.walked.duplicate(), KFMap.rects.duplicate(), KFMap.level]
+					KFMap.seen = PackedByteArray(c.slice(2, 642))
+					KFMap.walked = PackedByteArray(c.slice(642, 1442))
+					KFMap.rects = PackedByteArray(c.slice(1442, 2082))
+					KFMap.level = c[1]
+					match int(c[0]):
+						0:
+							KFMap.leave()
+						1:
+							KFMap.clear()
+						_:
+							KFMap.level_in(c[1])       # its rectangles are the disc's, not compared
+					var mt_got := Array(KFMap.seen) + Array(KFMap.walked)
+					KFMap.seen = mt_keep[0]
+					KFMap.walked = mt_keep[1]
+					KFMap.rects = mt_keep[2]
+					KFMap.level = mt_keep[3]
+					var mt_want: Array = c.slice(2082, 2082 + 1440)
+					got = 1 if mt_got == mt_want else 0
+					if got == 0 and first == "":
+						var mt_at := 0
+						while mt_at < 1440 and int(mt_got[mt_at]) == int(mt_want[mt_at]):
+							mt_at += 1
+						first = "map_tables %d, level %d: first byte apart %d, godot %d, the game %d" % [c[0], c[1], mt_at,
+							int(mt_got[mt_at]), int(mt_want[mt_at])]
 				"scene_state":
 					# scenes.gd reset over the three it sets, put back after; and
 					# player_state's state 8 over the bytes it might touch
