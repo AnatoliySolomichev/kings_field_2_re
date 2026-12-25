@@ -1287,9 +1287,19 @@ func _tick(dir: Vector3, controller := true) -> void:
 		_status()                   # sub_80030e14
 		_pad_frame()
 		_pause_test()
-		_caps()
-		_frame(dir)
 		if _held(2):
+			return
+	if from < 4 and controller:
+		if from < 3:
+			_caps()
+		thing_due = false
+		menu_due = false
+		_frame(dir, from == 3)
+		if _held(3 if thing_due else 4 if menu_due else 5):
+			return
+	if from == 4:
+		_use_and_menu(true)
+		if _held(5):
 			return
 	if controller:
 		_poison()
@@ -1320,8 +1330,10 @@ func _tick(dir: Vector3, controller := true) -> void:
 # nothing holds. Until 2026-12-25 the rest ran at once, before the thing was
 # taken, and the level's code not at all that frame. A crossing's fade
 # (crossing.gd) is not among them: the world it leaves ends with it.
-var held_at := 0                     # where the frame cut short goes on: 1 the controller, 2 its end; 0 none
+var held_at := 0                     # where the frame cut short goes on: 1 the controller, 2 its caps and arm, 3 the turn past the button's thing, 4 the menu's test, 5 the end; 0 none
 var held_controller := true
+var thing_due := false               # held in the button's thing, the rest of player_turn still to come
+var menu_due := false                # held in object_interact, the menu's own test still to come
 
 
 # @port engine -- whether what the frame has just done holds the world; if so, where the frame goes on
@@ -2125,8 +2137,9 @@ func _spell_records() -> Dictionary:
 # no weapon in hand or while paralysed (0x801b2568); following the emulator,
 # the swing is the game's (ghost.gd).
 # @orig game:0x8002fe1c player_turn  status:verified -- whole, tools/magic.py turn_check: 1260 of 1260 frames of the game's own over every snapshot, the calls in order (cast_spell, item_consume, use_item, player_action, weapon_may_cast, swing_start), magic's fields, the combination's place and table; its stretches are the functions it calls here, each with its own marker
-func _player_turn() -> void:
-	_cast_buttons()
+func _player_turn(on := false) -> bool:
+	if not _cast_buttons(on):
+		return false
 	var rest := _use()
 	if rest and weapon_id < KFWeapon.records.size() and not KFGame.follow:
 		var rec: PackedByteArray = KFWeapon.records[weapon_id]
@@ -2141,20 +2154,23 @@ func _player_turn() -> void:
 			KFWeapon.start(wstate, rec, magic_meter, ph)
 			if ph == 1:
 				KFInfo.note("player: the combination -- the weapon's second swing")
+	return true
 
 
 # player_turn's buttons (0x8002fe1c on): the action button's edge casts magic
 # A unless the weapon's own magic is firing (0x801b25b2, its shots left) or a
 # combination is under way (0x801b25aa); the square button's (bind_map) the
 # button's spell, or uses its thing (button_calls). Then the pending action.
+# False when the thing holds the world -- a page, a talk, a level's scene, frames
+# inside use_item -- and the pending action and the rest wait for it (`on`).
 # @port helper -- the casting buttons and the pending action on the player's fields, as _player_turn runs them
-func _cast_buttons() -> void:
+func _cast_buttons(on := false) -> bool:
 	var st := _magic_state()
 	var calls := []
 	var recs := _spell_records()
-	if _hit_slot(KFPad.ACTION) and int(wstate.get("shots", 0)) == 0 and int(combo["time"]) == 0:
+	if not on and _hit_slot(KFPad.ACTION) and int(wstate.get("shots", 0)) == 0 and int(combo["time"]) == 0:
 		cast_spell(st, spell_a, recs, calls)
-	if _hit_slot(KFPad.MAP):
+	if not on and _hit_slot(KFPad.MAP):
 		var held := int(inventory.a[item_b]) if item_b >= 0 and item_b < inventory.a.size() else 0
 		var todo := button_calls(spell_b, item_b, held)
 		var thing := false
@@ -2177,9 +2193,13 @@ func _cast_buttons() -> void:
 						var lt := get_node_or_null("../Loot")
 						if lt:
 							lt.use_item(int(c[1]))
+			if KFGame.modal and _holds():
+				thing_due = true
+				return false
 			st = _magic_state()
 	pending_tick(st, calls)
 	_magic_put(st, calls)
+	return true
 
 
 # The square button's edge (0x8002fef8): the button's spell (0x801b25ac)
@@ -2301,7 +2321,7 @@ func _dark_hold() -> void:
 # set, cast as the menu goes -- after the screen behind it is put back and
 # before sub_800305d8's clear_movement_state. It waits as the pending action
 # for player_turn, as a button's cast does.
-# @orig game:0x8001a978 pause_menu+0x204  status:transcribed
+# @orig game:0x8001a978 pause_menu+0x204  status:verified -- tools/worldframe.py --only item, 31 534 of 31 534 frames of the game's own loop over all 28 levels (framecheck.gd), a fifth of its menus a spell of the thirty-two
 func cast_from_menu(spell: int) -> void:
 	var st := _magic_state()
 	var calls := []
@@ -2552,7 +2572,7 @@ func _caps() -> void:
 # @orig game:0x80031c14 player_controller+0xc48  status:verified -- state 0x12, the stun: the same check, 300 of 300
 # @orig game:0x80031adc player_controller+0xb10  status:verified -- state 3: player_move, and player_state_reset when it stops: the same check, 300 of 300
 # @orig game:0x80030424 player_turn+0x608  status:verified 1280/1280 -- tools/playframe.py, the swings its pads begin: a swing begins on the attack edge once the pause is over
-func _frame(dir: Vector3) -> void:
+func _frame(dir: Vector3, on := false) -> void:     # `on`: past the button's thing, which held the world
 	match pstate:
 		0x11:
 			_dying()
@@ -2572,10 +2592,13 @@ func _frame(dir: Vector3) -> void:
 				_knock_end()
 			_use_and_menu()
 		5:
-			_spin()
+			_spin(on)
+			if thing_due:
+				return
 			_use_and_menu()
 		0, 4, 0x10:
-			_player_turn()
+			if not _player_turn(on):
+				return
 			# The controller's own order, off its call list: player_turn (the
 			# button edges), player_look (the turn and the pitch), player_walk
 			# (the speeds), then player_vertical or player_move. So the facing
@@ -2665,8 +2688,9 @@ func _vertical(mag: int) -> void:
 # player_velocity's first halfword, 0x80 on a frame, and once round -- 32
 # frames -- the roll 0 and player_state_reset.
 # @orig game:0x80031afc player_controller+0xb30  status:verified -- state 5, the spin: tools/routines.py state_arm_cases, 300 of 300 frames of the game's own arm over strewn tilts, velocities, angles and speeds, what it calls but the spring and player_state_reset stood in for: every field after and the calls in order; the self-test through _frame
-func _spin() -> void:
-	_player_turn()
+func _spin(on := false) -> void:
+	if not _player_turn(on):
+		return
 	_turn()
 	var mag := _walk()
 	bob = 0
@@ -4226,7 +4250,7 @@ func clear_movement() -> void:
 # slot (bind_pause, START) held -- not newly pressed: the screen lets every
 # button go before it ends -- calls sub_8001a634, the PAUSE screen (menu.gd
 # pause_screen), after which the frame goes on.
-# @orig game:0x80031128 player_controller+0x15c  status:transcribed -- the two tests and their calls
+# @orig game:0x80031128 player_controller+0x15c  status:verified -- the two tests and their calls, the PAUSE screen before the rest of the frame: tools/worldframe.py --only item, 31 534 of 31 534 frames of the game's own loop over all 28 levels (framecheck.gd)
 func _pause_test() -> void:
 	if KFPad.binding.is_empty():
 		KFPad.apply()
@@ -4296,16 +4320,24 @@ static func menu_answered(answer: int, b0: int, b3: int, b4: int) -> Array:
 # the doors among the rest), and the menu menu.gd's (pause, which runs
 # pause_calls and, once the menu answers, menu_answered).
 # @port engine -- use_and_menu's calls acted out on the port's nodes
-func _use_and_menu() -> void:
+func _use_and_menu(used := false) -> void:
 	if KFPad.binding.is_empty():
 		KFPad.apply()
-	for c in use_and_menu(pstate, buttons_now, buttons_prev, int(KFPad.binding[KFPad.USE]),
+	for c in use_and_menu(pstate, buttons_now, buttons_prev, 0 if used else int(KFPad.binding[KFPad.USE]),
 			int(KFPad.binding[KFPad.MENU_SLOT]), int(wstate["clock"])):
 		match str(c[0]):
 			"object_interact":
 				var n := get_node_or_null("../Loot")
 				if n != null and n.has_method("use"):
 					n.use()
+				# the menu's test after it, on the word as it is by then: a
+				# conversation and a thing taken mask the menu's button away
+				# (clear_movement), a sign leaves it
+				if KFGame.modal and _holds():
+					menu_due = true
+				else:
+					_use_and_menu(true)
+				return
 			"pause":
 				var m := get_node_or_null("../UI/Menu")
 				if m != null and m.has_method("pause"):

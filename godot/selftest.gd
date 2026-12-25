@@ -58,8 +58,9 @@ const STATE_ARM_STAND_IN := """extends "res://player.gd"
 var moved := 0
 var bob_left := 0
 var log := []
-func _player_turn() -> void:
+func _player_turn(_on := false) -> bool:
 	log.append(1)
+	return true
 func _turn() -> void:
 	log.append(2)
 func _walk() -> int:
@@ -71,7 +72,7 @@ func _push() -> bool:
 func _vertical(_mag: int) -> void:
 	log.append(5)
 	bob = bob_left
-func _use_and_menu() -> void:
+func _use_and_menu(_used := false) -> void:
 	pass
 """
 # actor_tick_driver's: actors.gd with the waking stood in for, the machine

@@ -15,6 +15,7 @@ extends "res://objectcheck.gd"
 
 const ST := preload("res://selftest.gd")
 const TORNADO := 0x0F
+const LOOT := preload("res://loot.gd")
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
 
 
@@ -26,6 +27,14 @@ func _file() -> String:
 # @port check -- what the counts are of
 func _counted() -> String:
 	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words" % [ok, n, whole, seqs, lefts]
+
+
+# @port check -- the story's flags as the game's level came in with them
+func _told(s: Dictionary) -> void:
+	var told: PackedByteArray = str(s["told"]).hex_decode()
+	for i in told.size():
+		KFTalk.flags[i] = told[i]
+	LOOT.clear_drop_counts()                   # the things made so far: none
 
 
 # @port check -- one sequence: the frames until the first that differs
@@ -79,7 +88,7 @@ func _run(s: Dictionary) -> bool:
 			_patch(pack, fr[7])
 			KFPad.now = int(fr[0])
 			pl._tick(Vector3.ZERO)
-			_pump(pl, loot, an, fr[8])
+			_pump(pl, loot, an, fr[8], fr[10])
 			for e in fields:
 				var want := ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2]))
 				var got := ST._field(pl, e)
@@ -130,7 +139,7 @@ func _run(s: Dictionary) -> bool:
 # what shut the game's (tools/worldframe.py page), and the rest of
 # the frame it was inside.
 # @port check -- loot.gd's and the page's frames until nothing holds, then the frame's end
-func _pump(pl, loot, an, pages: Array) -> void:
+func _pump(pl, loot, an, pages: Array, menus: Array) -> void:
 	var doc = world.get_node_or_null("UI/Document")
 	var menu = world.get_node_or_null("UI/Menu")
 	var at := 0
@@ -151,8 +160,17 @@ func _pump(pl, loot, an, pages: Array) -> void:
 				KFPad.now = by if by != 0 else 0x8000
 				at += 1
 			doc._process(1.0 / 15.0)
-		if menu != null and str(menu.state) != "":   # a menu, cancelled as it comes up
-			KFPad.now = KFPad.menu_buttons[1] if i % 12 == 11 else 0
+		if menu != null and str(menu.state) == "main":   # the pause menu, answered as the game's was
+			var thing := int(menus.pop_front()) if not menus.is_empty() else -1
+			if thing & 0x1000 and thing > 0:
+				pl.cast_from_menu(thing & 0xFFF)
+				thing = -1
+			if thing >= 0:
+				menu._use(thing)
+			else:
+				menu._answer(-1)
+		elif menu != null and str(menu.state) != "":   # a menu, cancelled as it comes up
+			KFPad.now = 0 if i % 12 != 11 else KFPad.menu_buttons[1] if menu.state != "pause" else KFPad.binding[KFPad.PAUSE]
 			KFPad.releasing = false
 			menu._process(1.0 / 15.0)
 		an._process(1.0 / 15.0)
@@ -198,11 +216,13 @@ func _creatures_awake(b: PackedByteArray, an) -> String:
 # word of a place, and +0x3e, the fourth half of a velocity -- effect_spawn
 # copies all four, and what a creature's or a cast's code makes there has
 # three -- and the whole velocity of a lightning's bolt, its glow and spheres
-# (0x72, 0x7e, 0x80; 0x70; 0x16; 0x13, 0x29, 0x2d), which 0x8005932c on hands on unset.
+# (0x72, 0x7e, 0x80; 0x70; 0x16; 0x13, 0x29, 0x2d), which 0x8005932c on hands on
+# unset, and of the six cast on oneself (0x17, 0x19 to 0x1c, 0x1e), player_action's
+# sp+0x40 (0x8002cd2c on).
 # @port check -- whether byte i of a slot whose +1 is `kind` is left out
 static func _left_over(kind: int, i: int) -> bool:
 	return (i >= 0x24 and i <= 0x27) or i == 0x3E or i == 0x3F \
-		or ((i == 0xD or i >= 0x38 and i <= 0x3D) and kind in [0x70, 0x72, 0x7E, 0x80, 0x16, 0x13, 0x29, 0x2D])
+		or ((i == 0xD or i >= 0x38 and i <= 0x3D) and kind in [0x70, 0x72, 0x7E, 0x80, 0x16, 0x13, 0x29, 0x2D, 0x17, 0x19, 0x1A, 0x1B, 0x1C, 0x1E])
 
 
 # A burst (+1 0x14) spawned with a life off the stack -- flash's and triple

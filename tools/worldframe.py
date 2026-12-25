@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|spell|talk|use|creature|object]
+                                [--only fight|spell|talk|use|item|creature|object]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -22,8 +22,9 @@ them does what it does.
 
 Stood in for: rand (the port's rule from a seed), the sounds, PadRead, and
 the menus -- the save's, a shop's, the sage's, the inn's and the smith's are
-cancelled as they come up (MENUS), where a thing taken, a page, a fountain or a
-conversation runs whole inside its own frame; and a sequence ends where the
+cancelled as they come up (MENUS), the pause menu answered with a thing or a
+spell (pause), where a thing taken, a page, a fountain or a conversation runs
+whole inside its own frame; and a sequence ends where the
 level's code asks for a scene, a warp or a page. level_load is not called:
 nothing is asked of it. The models are the disc's, given to model_ptr as they
 are asked for (_models), so the strikes' and the volleys' vertices are the
@@ -60,18 +61,26 @@ LOOP = (0x800341E8, 0x80034180, O.INTERPRETER, P.PLAYER_CONTROLLER, 0x80052E5C, 
         0x8005EB20, 0x80061940, 0x80034300)
 SPAWN_ANYWHERE, ACTOR_FRAMES = 0x801B24F2, 0x8018FAC8
 MODEL_TABLE, MODEL_PTR, HEAP, HEAP_END = 0x801A92B0, 0x800405E8, 0x80120000, 0x8014F000
-SOUNDS = (0x8001576C, 0x80015410, 0x80015790, 0x80015654, 0x80015688)
+SOUNDS = (0x8001576C, 0x80015410, 0x80015790, 0x80015654, 0x80015688, 0x8002792C)      # ui_sound the last
+WARP_TO = 0x8005C864
 PACK = O.PACK
 MENUS = {0x8002008C: 0, 0x80021114: 0, 0x80021AAC: -1, 0x8002200C: -1, 0x80021D94: -1}   # the save's, a shop's, the sage's, the inn's, the smith's, and what each answers cancelled
 GIVE, LOAD_ENTRY, SEQ_LOOKUP = 0x8005DB30, 0x800441D4, 0x800608EC      # run whole; the page shut at once; no speech
-FLASH, RENDER_FRAME, UPLOADS = 0x8005D948, 0x800422B8, (0x80018CD0, 0x80015A48)
+FLASH, RENDER_FRAME, POSE_CACHE_FLUSH, UPLOADS = 0x8005D948, 0x800422B8, 0x800438E0, (0x80018CD0, 0x80015A48, 0x80019538)
 EXP, EXP_NEXT = 0x801B24E4, 0x801B24E8
 BUTTONS = 0x801B265C
 EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and where in it a fire wall's offset is left
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
-ONLY = {"fight": 0, "spell": 0, "talk": 0.4, "use": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
+ONLY = {"fight": 0, "spell": 0, "talk": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
 ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
+PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD
+PAUSE_SCREEN, PAUSE = 0x8001A634, 13
+THINGS, SPELL_USED, PLACES = range(0x65, 0x96), 0x1000, 0x96     # what USE ITEM hands on, a spell's mark, Ichrius' key's places
+WANTED = {4: ((0x7B, 141),), 6: ((0x80, 0x5B), (0x80, 0x53)), 8: ((0x81, 0x34),), 17: ((0x8F, 0xB),)}   # the thing a level's own code wants, and before what
+ENDING = 0x65                        # the flag level_overlay_tick begins the finale on
+TOLD = (0, 0, 0.1, 0.4, 0.8)          # how many of the story's flags are up as the level comes in
+BUSY, PENDING = 0x8018FAD4, 0x8018FAE4        # level_change_busy, and the block asked for, its first byte the level's grid
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
@@ -132,6 +141,10 @@ def _at_them(cpu, bind, rg, magic=False):
     return w
 
 
+class Ends(Exception):
+    """The frame under way leaves the level."""
+
+
 def _seen(cpu, k):
     a, n = WATCHED[k]
     return bytes(cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + n])
@@ -141,7 +154,7 @@ def _job(job):
     lv, n, seed, most, only = job
     rg = random.Random((seed * 100 + lv) * 100 + n)
     cpu = mipsrun.level_cpu(lv)
-    st = {"next": 1, "pad": 0, "held": [], "pages": [], "left": []}
+    st = {"next": 1, "pad": 0, "held": [], "pages": [], "left": [], "menus": [], "wants": -1}
 
     def rand(_c):
         st["next"] = (st["next"] * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
@@ -167,7 +180,7 @@ def _job(job):
         c.watch[ra] = done
     cpu.hooks[mipsrun.PAD_READ] = pad
     cpu.watch[GIVE] = give
-    for a in (RENDER_FRAME,) + UPLOADS:
+    for a in (RENDER_FRAME, POSE_CACHE_FLUSH) + UPLOADS:
         cpu.hooks[a] = lambda c: 0
     cpu.hooks[SEQ_LOOKUP] = lambda c: 0xFFFFFFFF
 
@@ -185,6 +198,37 @@ def _job(job):
         cpu.hooks[a] = lambda c, v=v: st["held"].append("menu") or v
     cpu.watch[FLASH] = lambda c: st["held"].append("light")
 
+    def pause(c):
+        """pause_menu's answer: nothing, a spell cast, or a thing of the pack
+        -- eaten first as menu_use_item's end has it (0x8001adc0)."""
+        def run(a, v):
+            keep, pc = list(c.r), c.pc
+            c.r[29] -= 0x800
+            c.call(a, v)
+            c.r[:], c.pc = keep, pc
+        held = [i for i in THINGS if c.rd(PACK + i, 1)]
+        cells = [R.s32(c.rd(R.PLAYER_POS + i, 4)) for i in (0, 8)]
+        cx, cz = (int(v / 2048) for v in cells)
+        thing, how = -1, rg.random()
+        if how < 0.2:
+            thing = SPELL_USED | rg.randrange(0x20)
+            run(CAST_SPELL, thing & 0xFFF)
+        elif held and how < 0.9:
+            thing = st["wants"] if st["wants"] in held and rg.random() < 0.6 else rg.choice(held)
+            if thing == 0x85 and lv not in (25, 27) and not (lv == 7 and 0x3E <= cx < 0x47 and cz < 0xC):
+                thing = PLACES + rg.randrange(12)
+            if 0x68 <= thing <= 0x78 and not (lv == 2 and 10 <= cx < 14 and 38 <= cz < 43 and thing in (0x68, 0x6B, 0x6C, 0x6D)):
+                run(ITEM_CONSUME, thing)
+        st["held"].append("menu")
+        st["menus"].append(thing)
+        return -1 if thing & SPELL_USED else thing
+    cpu.hooks[PAUSE_MENU] = pause
+    cpu.hooks[PAUSE_SCREEN] = lambda c: st["held"].append("menu")
+
+    def warp(_c):
+        raise Ends
+    cpu.hooks[WARP_TO] = warp
+
     def first_effect(c):
         """The three halfwords the frame's first effect finds left on the stack."""
         if not st["left"] and any(c.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1) != 0xFF
@@ -193,7 +237,13 @@ def _job(job):
     cpu.watch[EFFECT_TICK] = first_effect
     cpu.hooks[MODEL_PTR] = _models(lv, cpu)
     cpu.call(O.RESET_STORY_FLAGS)
-    cpu.wr(0x8018FAD4, 2, 0)
+    rf = random.Random((seed * 100 + lv) * 1000 + n + 1)       # the story so far: a new game's, or some of its flags up
+    p = rf.choice(TOLD)
+    for i in range(128):
+        if rf.random() < p and i != ENDING:
+            cpu.wr(O.FLAGS + i, 1, 1)
+    told = _seen(cpu, "flags")
+    cpu.wr(BUSY, 2, 0)
     O._in_hand(cpu, lv)
     for i in range(3):
         cpu.wr(R.PLAYER_POS + 4 * i, 4, 0)
@@ -230,10 +280,12 @@ def _job(job):
         cpu.wr(EXP, 4, max(cpu.rd(EXP_NEXT, 4) - rg.randrange(1, 12), 0))
     if rg.random() < 0.15:
         cpu.wr(0x801B24FC, 2, rg.randrange(1, 12))
-    if rg.random() < 0.4:                      # and a pack: the keys, and enough of a thing to have no room for more
+    if only == "item" or rg.random() < 0.4:    # and a pack: the keys, and enough of a thing to have no room for more
         for i in range(150):
             if rg.random() < 0.4:
                 cpu.wr(PACK + i, 1, rg.choice((1, 1, 2, 9, 99)))
+    if only == "item":
+        cpu.wr(ITEM_B, 1, rg.choice((0x65, rg.choice(THINGS))))      # the truth glass, whose page comes mid-turn
     creatures = [k for k in range(200) if cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1) in (0, 1, 2, 5)]
     working = [k for k in range(O.COUNT) if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) != 0xFF]
     answering = {}                             # by class, so that a level's many of one leave room for its few
@@ -257,7 +309,16 @@ def _job(job):
         x, z = x - (movement.game_cos(face + 0x400) * far >> 12), z - (movement.game_sin(face + 0x400) * far >> 12)
         face, talk = movement.vec_angle(R.s32(R.s32(cpu.rd(a + 0x2C, 4)) - x), R.s32(R.s32(cpu.rd(a + 0x34, 4)) - z)) & 0xFFF, True
     elif answering and how < 0.6:
-        (x, y, z), face = O._before(rg, cpu, rg.choice(answering[rg.choice(sorted(answering))]))
+        k = rg.choice(answering[rg.choice(sorted(answering))])
+        if only == "item" and lv in WANTED and rg.random() < 0.5:
+            st["wants"], k = rg.choice(WANTED[lv])
+        elif only == "item":
+            k = rg.choice([k] + [k for k in range(O.COUNT) if cpu.rd(O.TABLE + O.STRIDE * k + 6, 2) != 0xFF
+                                 and cpu.rd(O.TABLE + O.STRIDE * k + 0x38, 1) in THINGS] * 2)
+            st["wants"] = cpu.rd(O.TABLE + O.STRIDE * k + 0x38, 1)
+        if only == "item" and st["wants"] in THINGS:
+            cpu.wr(PACK + st["wants"], 1, 1)
+        (x, y, z), face = O._before(rg, cpu, k)
         before = True
     elif creatures and how < 0.85:
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
@@ -279,11 +340,11 @@ def _job(job):
     cpu.call(R.GRID_MARK, x, z, 0x320, 1)
     bind = [cpu.rd(P.BINDINGS + 2 * i, 2) for i in range(14)]
     st["use"] = bind[P.USE]
-    words = [w & ~bind[P.MAP] for w in P.pad_script(rg, bind, most)]
+    words = [w & ~bind[P.MAP] if only != "item" else w | bind[MENU] * (f % 13 == 2) | bind[PAUSE] * (rg.random() < 0.03) for f, w in enumerate(P.pad_script(rg, bind, most))]
     if talk:                                   # USE, and again for the lines after
         words = [bind[P.USE] if f % 9 == 4 else 0 for f in range(most)]
     if before:                                 # stood still and USE pressed at once
-        words[:5] = [0, bind[P.USE], bind[P.USE], 0, 0]
+        words[:5] = [0, bind[P.USE], bind[P.USE], 0, 0] if only != "item" else [0, 0, bind[MENU], 0, 0]
     st["next"] = rg.randrange(1 << 32)
     cpu.wr(ACTOR_FRAMES, 4, 0)
     anywhere = int(fight or talk) or rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
@@ -293,7 +354,7 @@ def _job(job):
            "speaker": cpu.rd(against.SCRIPT_SPEAKER, 1),
            "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
-           "flags": was["flags"].hex(),
+           "flags": was["flags"].hex(), "told": told.hex(),
            "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "held": [], "frames": []}
 
     def frame(w):
@@ -308,14 +369,16 @@ def _job(job):
             if fight:
                 w = _at_them(cpu, bind, rg, only == "spell")
             frame(w)
-            if cpu.rd(R.PLAYER_STATE, 1) == WARPED:       # a pad's or a scene's: the crossing's from here
-                break
+            if cpu.rd(R.PLAYER_STATE, 1) == WARPED or cpu.rd(BUSY, 2) and cpu.rd(PENDING, 1) != 0xFF:
+                break                                     # a pad's, a scene's or a crossing's from here
             now = {k: _seen(cpu, k) for k in WATCHED}
             seq["held"] += st["held"]
-            pages, left, st["pages"], st["held"], st["left"] = st["pages"], st["left"], [], [], []
+            pages, left, menus, st["pages"], st["held"], st["left"], st["menus"] = st["pages"], st["left"], st["menus"], [], [], [], []
             seq["frames"].append([w, st["next"]] + [[v for i in range(len(now[k])) if now[k][i] != was[k][i]
-                                                     for v in (i, now[k][i])] for k in WATCHED] + [pages, left])
+                                                     for v in (i, now[k][i])] for k in WATCHED] + [pages, left, menus])
             was = now
+    except Ends:
+        cpu.r[29] = mipsrun.STACK
     except (mipsrun.Stop, AssertionError) as e:
         cpu.r[29] = mipsrun.STACK
         print(f"level {lv}: the sequence ends at frame {len(seq['frames'])}: {e}", file=sys.stderr)

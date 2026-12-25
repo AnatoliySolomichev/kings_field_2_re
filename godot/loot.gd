@@ -98,6 +98,7 @@ const SEAL_FRAMES := 0x28
 const SEAL_SPIN := 0x100           # the key's yaw a frame as it rises
 const SEAL_WAIT := 0x15
 const SEAL_RAISE := 0x7530         # the key brought up from below the floor
+const SEAL_KEY_BIAS := -0xB4       # and its +0xe, so that it is drawn over the seal
 const FADE_BITS := 5               # +2's low bits: semi-transparent, at rate 1
 const FADE_LIGHT := 0x32           # +5: the lighting class the model blends towards by +0x10
 const SEAL_FADE_FROM := 0x400
@@ -618,6 +619,7 @@ func _bytes_back(w: Dictionary) -> int:
 			if key_templates.has(made):     # level 17's thing, as its entry 5 makes it
 				# its bytes first: the row _new_key makes is a view of the table
 				var b0k := KFLevelIn.rd(m, KFLevelIn.O(k))
+				var bias := KFLevelIn.rd(m, KFLevelIn.O(k, 0xE), 2)
 				var at := Vector3i(KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x14), 4)),
 					KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x18), 4)),
 					KFTriggers.s32(KFLevelIn.rd(m, KFLevelIn.O(k, 0x1C), 4)))
@@ -628,6 +630,8 @@ func _bytes_back(w: Dictionary) -> int:
 				rows[k]["b0"] = b0k
 				rows[k]["pos"] = at
 				rows[k]["angles"] = ang
+				rows[k]["bias"] = bias
+				rows[k]["base"] = 0
 				KFInfo.note("bytes: slot %d made, a thing of type 0x%x" % [k, made])
 			else:
 				KFInfo.note("bytes: slot %d made, not in the port" % k)
@@ -717,11 +721,15 @@ func _find_node(k: int) -> Node3D:
 
 # An object a scene of the game's frees at its end -- a statue on block 6
 # (actors.gd statue_frame), level 4's charm's two (["gone"]): its type 0xff
-# -- find_object passes it by, nothing draws it, object_collide skips it.
-# @port engine -- an object's +6 0xff where the port keeps it: its find row, its node, its circle
-func object_gone(k: int) -> void:
+# -- find_object passes it by, nothing draws it, object_collide skips it. The
+# charm's own is switched off too (`off`: its +0 0); the other has no find row.
+# @port engine -- an object's +6 0xff where the port keeps it: its find row or the table, its node, its circle
+func object_gone(k: int, off := false) -> void:
 	if finds.has(k):
 		finds[k][2] = 0xFF
+		if off and finds[k].size() > 14:
+			finds[k][14] = 0
+	KFObjTable.put(k, 6, 2, 0xFF)
 	_free_find(k)
 	KFInfo.note("object %d gone" % k)
 
@@ -1978,7 +1986,7 @@ static func _fade(r) -> void:
 # and the key goes, the seal unseen; the thing lifts 0x30 a frame for 0x1f
 # frames, takes opcode 0x10 with its height at +0x40, and is free to take.
 # tools/seals.py seal_step.
-# @orig game:0x8004847c object_interpreter+0x146c  status:verified -- 7600 of 7600 frames of the game's own arm over levels 14, 16 and 17, every seal opened in play and before, every field of the seal, the thing and the key (tools/seals.py); its object_sound at the key's arrival (heard); not the fade drawn (+2, +5, +0x10); the thing's +0xe through the objects' frames (tools/objectframe.py)
+# @orig game:0x8004847c object_interpreter+0x146c  status:verified -- 7600 of 7600 frames of the game's own arm over levels 14, 16 and 17, every seal opened in play and before, every field of the seal, the thing and the key (tools/seals.py); its object_sound at the key's arrival (heard); not the fade drawn (+2, +5, +0x10); the thing's +0xe through the objects' frames (tools/objectframe.py), the key's through worldframe.py --only item
 static func seal_step(s, a, b, c: KFCollision) -> void:
 	var st := int(s["state"])
 	if st == 0:
@@ -1997,6 +2005,7 @@ static func seal_step(s, a, b, c: KFCollision) -> void:
 			b["lock"] = 0
 			var q: Vector3i = b["pos"]
 			b["pos"] = Vector3i(q.x, q.y - SEAL_RAISE, q.z)
+			b["bias"] = SEAL_KEY_BIAS & 0xFFFF     # 0x8004853c
 			s["state"] = 2
 	elif st == 2:
 		var ang: Array = s["angles"]
@@ -2174,7 +2183,7 @@ static func big_step(d, mode: Callable, present := Callable()) -> void:
 # (_give; a thing taken -- gold at once -- ends the walk, .L13), a page read
 # (_read), the save screen (_save_point), a fountain's light (_fountain).
 # The level's own entry 0 comes last (_entry0): the barrels and the like.
-# @orig game:0x8005e2d0 object_interact  status:transcribed -- the talker (script_interpreter), then KFInteract.next_arm's walk, held whole to the game's own (tools/against.py object_interact), over _bytes, its arms with frames acted out between its calls -- the frames inside the game's one call are the port's own suspensions
+# @orig game:0x8005e2d0 object_interact  status:verified -- the talker (script_interpreter), then KFInteract.next_arm's walk, held whole to the game's own (tools/against.py object_interact), over _bytes, its arms with frames acted out between its calls -- the frames inside the game's one call are the port's own suspensions; what they leave is the game's: tools/worldframe.py --only use, talk and item, 39 248 of 39 248 frames of the whole loop, the talks, the pages, the fountains, the saves and the things taken in theirs (framecheck.gd)
 func _interact(from: int, talked := false) -> void:
 	var c: KFCollision = player.coll
 	var px: int = player.gx
@@ -2329,13 +2338,13 @@ func _fountain_tick() -> void:
 				if not KFLightTable.source.is_empty():
 					player.coll.look = KFLightTable.step(player.coll.look)
 			"frame_e14":
-				# the frame: the object's light up 0x100 to 0xfff (sub_80030e14's
-				# own work is player.gd's every frame)
+				# the frame: sub_80030e14, and the object's light up 0x100 to 0xfff
+				player._status()
 				var k := int(fountain.get("obj", -1))
 				if k >= 0:
 					fountain["frames"].append({"slot": k, "h10": mini(KFObjTable.u16(k, 0x10) + 0x100, 0xFFF)})
 			"gone":
-				object_gone(int(call[1]))
+				object_gone(int(call[1]), int(call[1]) == KFUseItem.LEVEL4_SLOT)
 			"announce":
 				KFMessages.announce(int(call[1]))
 			"fly":
@@ -3119,6 +3128,8 @@ func use_item(id: int) -> void:
 				rows[k]["b0"] = int(o["b0"])
 				rows[k]["pos"] = Vector3i(int(o["x"]), int(o["y"]), int(o["z"]))
 				rows[k]["angles"] = [0, int(o["yaw"]) & 0xFFFF, 0]
+				rows[k]["bias"] = -0x64 & 0xFFFF
+				rows[k]["base"] = 0
 			KFInfo.note("use: an object made in slot %d, type 0x%x" % [k, int(o["type"])])
 			continue
 		if before[k] == null:
@@ -3614,8 +3625,9 @@ func _give(r, at: int, gift := false) -> bool:
 		player.gold += int(r["inside"])
 		KFInfo.note("gold: %d from slot %d, %d in all" % [int(r["inside"]), int(r["slot"]), player.gold])
 		return false
-	var view: int = player.view_pitch_now()
-	give = give_start(r, Vector3i(player.gx, player.gy, player.gz), view,
+	# 0x801b2608 and 0x801b260a as the frame before left them: this frame's look is in
+	# the pitch and the facing already, and not in the view yet
+	give = give_start(r, Vector3i(player.gx, player.gy, player.gz), int(player.seen[0]),
 		int(player.seen[1]) & 0xFFFF, player.coll)
 	give["gift"] = gift
 	give["resume"] = at + 1

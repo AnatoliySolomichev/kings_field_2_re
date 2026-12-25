@@ -1903,6 +1903,28 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a thing used, inside its frame (2026-12-25).** The
+pause menu and the button's thing run in the whole loop's frames now
+(`tools/worldframe.py --only item`: the menu hands back a thing of the pack or a
+spell, before what each level's own code wants it for), and they showed eight
+things. (1) `player_turn` uses the button's thing first, so a page the truth
+glass opens comes before the run, the turn and the walk of that frame, and the
+button that shuts it says whether USE is held for them; the port ran them before
+the page. (2) USE and the menu's button on one frame: after a sign's page the
+menu comes up as well; the port forgot it. (3) The PAUSE screen comes before the
+frame's own work and not after it. The frame has five places to stop at now
+(`player.gd held_at`). (4) `object_give` starts from the view's pitch as the
+frame before left it (`0x801b2608`), not from this frame's look: a unit off now
+and then. (5) A seal's key rises with a depth bias of -0xb4 (`0x8004853c`), so
+that it is drawn over the seal. (6) Level 17's thing by the portrait has one of
+-0x64, and +0x40 0, both as it is used and as the level comes in with it there. (7) Level 4's charm: the darkness and the flash go on through its
+sixteen frames of light (`sub_80030e14`), and (8) object 159 is gone at the end
+and the charm's own +0 0 -- the port left the first standing in the table.
+31 534 of 31 534 frames over all 28 levels, some 2300 menus. The six spells cast
+on oneself have a velocity off the stack that nothing reads. The levels come in
+with a story so far as well now -- none, a tenth, two fifths or four fifths of
+the flags up -- 11 715 of 11 715 frames.
+
 **Found later, and fixed: after a save, a shop and the rest (2026-12-25).** Three
 things the menus asked for from the world left behind them. (1) A second copy of
 the level's music: each of the eight screens keeps the music byte as it comes up

@@ -51,6 +51,11 @@ func _counted() -> String:
 		ok, n, whole, seqs, came, returns]
 
 
+# @port check -- the story so far, for a check whose sequences have one (framecheck.gd)
+func _told(_s: Dictionary) -> void:
+	pass
+
+
 # @port check -- the level's sequences
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -74,6 +79,7 @@ func _process(_dt: float) -> bool:
 		if gone.is_empty():
 			level = int(queue[0]["level"])
 			KFLevelState.reset_story_flags(KFItems.new())     # a new game's
+			_told(queue[0])
 			KFGame.level = level
 			KFGame.block = [level, level, level, 0xFF, 0xFF]
 			KFCard.port_card = "user://objectcheck_card.mcd"

@@ -1094,7 +1094,7 @@ order, the game's own, against the port's scene run by `player.gd _tick`
 python3 tools/worldframe.py                          level 0's sequences, and what they went through
 python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
                             [--seed N] [--sequences N] [--frames N]
-                            [--only fight|spell|talk|use|creature|object]
+                            [--only fight|spell|talk|use|item|creature|object]
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
@@ -1114,8 +1114,11 @@ a menu -- the save, a shop, the sage, the inn, the smith -- is cancelled as it
 comes up, the port's by its own cancel, and no second sequence may be open after
 it. The nodes run in the scene's order while something holds. The story flags and the pack are
 compared too. A sequence ends where the level asks for a scene, a warp or a
-page. `--only fight|spell|talk|use|creature|object` makes every sequence begin
-that way; `spell` is a fight with ACTION alone. The words a frame's first
+page. `--only fight|spell|talk|use|item|creature|object` makes every sequence
+begin that way; `spell` is a fight with ACTION alone, `item` the pause menu every
+thirteenth frame handing back a thing of the pack (`item_consume` first, as
+`menu_use_item` has it) or a spell, a thing on the button, the PAUSE screen now and
+then, before an object the thing is for. The words a frame's first
 effect finds on the stack, which a fire wall strikes about (FORMATS.md, "Fire
 wall"), are compared while a creature is awake.
 What a slot holds off the game's stack is `framecheck.gd _left_over` and
@@ -1123,7 +1126,9 @@ What a slot holds off the game's stack is `framecheck.gd _left_over` and
 levels built into DIR, `KF_EACH=1` for every sequence's first difference:
 2026-12-25, 13 090 of 13 090 frames over 27 levels, and with USE and the bows
 6473 of 6473 over all 28; conversations, 13 060 of 13 060, 1297 pages; spells, 6407 of 6407;
-menus, 4432 of 4432 (33 saves) and 5850 of 5850 (27 services).
+menus, 4432 of 4432 (33 saves) and 5850 of 5850 (27 services);
+things used, 31 534 of 31 534; with some of the story's flags up as the level
+comes in (two sequences in five begin with none), 11 715 of 11 715.
 
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.
