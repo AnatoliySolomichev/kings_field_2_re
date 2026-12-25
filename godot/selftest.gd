@@ -3925,6 +3925,32 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"flier_moves":
+					# ai.gd walk_home, fly_move and fly_to, StubAI's move_horizontal and
+					# fly_query answering as the game's two were made to
+					var fm := StubAI.new()
+					fm.coll = coll
+					fm.answers = [c[11]]
+					fm.fly = [c[12]]
+					var fa := {"px": c[1], "py": c[2], "pz": c[3], "vst": c[4], "vx": KFCreatureAI.s16(c[5]),
+						"vy": KFCreatureAI.s16(c[6]), "vz": KFCreatureAI.s16(c[7]), "pitch": KFCreatureAI.s16(c[8]),
+						"ry": KFCreatureAI.s16(c[9]), "turn": KFCreatureAI.s16(c[10])}
+					var fm_ans := 0
+					match int(c[0]):
+						0:
+							fm_ans = fm.walk_home(fa, c[13], c[14], c[15], c[16], c[17], c[18], c[19], c[20], [], Vector3i.ZERO)
+						1:
+							fm_ans = fm.fly_move(fa, c[13], c[14], c[15], [], Vector3i.ZERO)
+						_:
+							fm_ans = fm.fly_to(fa, [c[13], c[14]], c[15], c[16], c[17], c[18], c[19], [], Vector3i.ZERO)
+					var fq: Array = fm.asked_q[0] if fm.asked_q.size() > 0 else [0, 0, 0]
+					var fm_got := [int(fa["px"]), int(fa["py"]), int(fa["pz"]), int(fa["vx"]) & 0xFFFF,
+						int(fa["vy"]) & 0xFFFF, int(fa["vz"]) & 0xFFFF, int(fa["pitch"]) & 0xFFFF, int(fa["ry"]) & 0xFFFF,
+						int(fa["turn"]) & 0xFFFF, fm.steps.size(), int(fm.steps[0][0]) if fm.steps.size() > 0 else -1,
+						fm.asked_q.size(), int(fq[0]), int(fq[1]), int(fq[2]), fm_ans]
+					got = 1 if fm_got == c.slice(21, 37) else 0
+					if got == 0 and first == "":
+						first = "flier_moves %s: godot %s, the game %s" % [str(c.slice(0, 21)), str(fm_got), str(c.slice(21, 37))]
 				"actor_moves":
 					# ai.gd brake, drive and walk_to, StubAI's move_horizontal standing
 					# in for actor_move_horizontal as the game's was stood in for

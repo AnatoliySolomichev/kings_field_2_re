@@ -1389,7 +1389,7 @@ def fly_move(a, lvl, speed, accel, flags, others=(), player=None):
     a["vy"] = s16(approach(s16(a["vy"]), t[1], st[1]))
     a["vz"] = s16(approach(s16(a["vz"]), t[2], st[2]))
     r = move_horizontal(a, lvl, flags, others, player)
-    got = 1 if s32w(r) > 0 else 0
+    got = 1 if s32w(r) != 0 else 0          # sltu: any answer but 0
     ny = s32w(s16(a["vy"]) + a["y"])
     if fly_query(a, lvl, a["x"], ny, a["z"], others, player) == 0:
         a["y"] = ny

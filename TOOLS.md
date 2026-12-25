@@ -2220,7 +2220,11 @@ base height `query` takes from it. And `actor_brake`, `actor_drive` and
 `actor_walk_to` (`moves_cases`): `actor_move_horizontal` stood in for, a
 creature's state, velocity, yaw and rate and the arguments strewn, 900 of
 900 against `ai.gd brake`, `drive` and `walk_to`, with the self-test's
-`StubAI` standing in for the move.
+`StubAI` standing in for the move. And the walk home, a flier's move and
+its flight (`flier_cases`): `sub_8004eaf0`, `sub_8004ec08` and
+`sub_8004ed50` with `actor_move_horizontal` and `collide_query` stood in
+for, each answering a strewn word, 600 of 600 against `ai.gd walk_home`,
+`fly_move` and `fly_to`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

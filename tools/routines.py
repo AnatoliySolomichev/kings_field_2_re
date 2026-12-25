@@ -427,6 +427,7 @@ def cases(n=300, snap=SNAP):
     out["actor_switch_op"] = switch_op_cases(rg)
     out["cell_layer"] = cell_layer_cases(cpu, rg)
     out["actor_moves"] = moves_cases(cpu, rg)
+    out["flier_moves"] = flier_cases(cpu, rg)
     return out
 
 
@@ -1673,6 +1674,99 @@ def moves_cases(cpu, rg, n=300):
         cpu.hooks.pop(ACTOR_MOVE_H, None)
     else:
         cpu.hooks[ACTOR_MOVE_H] = keep_hook
+    return rows
+
+
+WALK_HOME, FLY_MOVE, FLY_TO, COLLIDE_QUERY = 0x8004EAF0, 0x8004EC08, 0x8004ED50, 0x80033F38
+
+
+def flier_cases(cpu, rg, n=200):
+    """sub_8004eaf0 (the walk home), sub_8004ec08 (a flier's move) and
+    sub_8004ed50 (its flight to an aim), the game's own with
+    actor_move_horizontal and collide_query stood in for -- each answering
+    a strewn word, the move's flags and the query's place caught: a
+    creature laid at scratch as the current actor, its place, vertical
+    state, three velocities, pitch, yaw and turn rate strewn, and the
+    arguments. Each row: which (0 home, 1 move, 2 flight), x, y, z, the
+    state, vx, vy, vz, pitch, yaw, rate, the move's answer, the query's,
+    eight arguments, then x, y, z, vx, vy, vz, pitch, yaw and rate after,
+    how often the move was asked and its flags (-1), how often the query
+    and its x, y, z (0s), the answer, and 1."""
+    act, aim = SCRATCH + 0x600, SCRATCH + 0x700
+    moved, asked = [], []
+    answer = {"move": 0, "query": 0}
+
+    def move(c):
+        moved.append(c.r[5])
+        return answer["move"]
+
+    def query(c):
+        asked.append([s32(c.r[4]), s32(c.r[5]), s32(c.r[6])])
+        return answer["query"]
+
+    keep = {a: cpu.hooks.get(a) for a in (ACTOR_MOVE_H, COLLIDE_QUERY)}
+    keep_actor = cpu.rd(CURRENT_ACTOR, 4)
+    cpu.wr(CURRENT_ACTOR, 4, act)
+    cpu.hooks[ACTOR_MOVE_H] = move
+    cpu.hooks[COLLIDE_QUERY] = query
+
+    def small():
+        return rg.choice((0, 1, -1, rg.randrange(-0x40, 0x40), rg.randrange(-0x200, 0x200), rg.randrange(-0x8000, 0x8000)))
+
+    rows = []
+    for _ in range(n):
+        for which in (0, 1, 2):
+            place = [rg.randrange(80 << 11), rg.randrange(-0x8000, 0x4000), rg.randrange(80 << 11)]
+            vst = rg.choice((0, 0x60, 0x30))
+            vel = [small() & 0xFFFF for _ in range(3)]
+            pitch, yaw, rate = rg.randrange(0x10000), rg.randrange(0x10000), small() & 0xFFFF
+            answer["move"] = rg.choice((0, 0, 1, 0x13, 0x100, -1, -0x80000000))
+            answer["query"] = rg.choice((0, 0, 1, 0x10, 0x80, -1))
+            flags = rg.choice((0x93, 3, rg.randrange(0x100)))
+            if which == 0:
+                near = rg.random() < 0.5
+                x = place[0] + (rg.randrange(-0x180, 0x180) if near else rg.randrange(-0x4000, 0x4000))
+                z = place[2] + (rg.randrange(-0x180, 0x180) if near else rg.randrange(-0x4000, 0x4000))
+                args = [x, z, rg.choice((0x10, 0x30, rg.randrange(0x100))), rg.choice((0x40, 0x80, rg.randrange(0x200))),
+                        rg.choice((-1, 0xFFFF, rg.randrange(0x1000), rg.randrange(0x10000))),
+                        rg.choice((1, 4, 8, rg.randrange(0x40))), rg.choice((4, 8, 0x10, rg.randrange(0x40))), flags]
+            elif which == 1:
+                args = [rg.choice((0, 0x10, 0x30, rg.randrange(-0x100, 0x200), rg.randrange(0x10000))),
+                        rg.choice((1, 4, 8, rg.randrange(0x40), rg.randrange(0x10000))), flags, 0, 0, 0, 0, 0]
+            else:
+                args = [rg.randrange(0x10000), rg.randrange(0x10000), rg.choice((0, 0x10, 0x30, rg.randrange(-0x100, 0x200))),
+                        rg.choice((0x40, 0x80, rg.randrange(0x200))), rg.choice((1, 4, 8, rg.randrange(0x40))),
+                        rg.choice((4, 8, 0x10, rg.randrange(0x40))), flags, 0]
+            for k in range(3):
+                cpu.wr(act + 0x2C + 4 * k, 4, place[k] & 0xFFFFFFFF)
+            cpu.wr(act + 0xD, 1, vst)
+            for k in range(3):
+                cpu.wr(act + 0x50 + 2 * k, 2, vel[k])
+            cpu.wr(act + 0x40, 2, pitch)
+            cpu.wr(act + 0x42, 2, yaw)
+            cpu.wr(act + 0x58, 2, rate)
+            moved.clear()
+            asked.clear()
+            if which == 0:
+                ans = call(cpu, WALK_HOME, *args)
+            elif which == 1:
+                ans = call(cpu, FLY_MOVE, act + 0x40, *args[:3])
+            else:
+                cpu.wr(aim, 2, args[0])
+                cpu.wr(aim + 2, 2, args[1])
+                ans = call(cpu, FLY_TO, aim, *args[2:7])
+            q0 = asked[0] if asked else [0, 0, 0]
+            rows.append([which] + place + [vst] + vel + [pitch, yaw, rate, answer["move"], answer["query"]] + args
+                        + [s32(cpu.rd(act + 0x2C + 4 * k, 4)) for k in range(3)]
+                        + [cpu.rd(act + 0x50 + 2 * k, 2) for k in range(3)]
+                        + [cpu.rd(act + 0x40, 2), cpu.rd(act + 0x42, 2), cpu.rd(act + 0x58, 2),
+                           len(moved), moved[0] if moved else -1, len(asked)] + q0 + [ans, 1])
+    cpu.wr(CURRENT_ACTOR, 4, keep_actor)
+    for a, f in keep.items():
+        if f is None:
+            cpu.hooks.pop(a, None)
+        else:
+            cpu.hooks[a] = f
     return rows
 
 

@@ -1478,7 +1478,7 @@ func lob_to(a: Dictionary, flag: int, tx: int, ty: int, tz: int, g: int, v: int)
 # Home: the bearing to (x, z); within 0x259 of it (|dx| + |dz|) and off
 # `last` by more than 0x320 either way -- `last` not -1 -- it stops there and
 # answers -1; else walk_to that bearing and answer it, 0..0xfff.
-# @orig game:0x8004eaf0 sub_8004eaf0  status:transcribed -- tools/ai.py walk_home, which the game's own actor_tick holds (arm_check, 0x1b)
+# @orig game:0x8004eaf0 sub_8004eaf0  status:verified -- its own code, actor_move_horizontal stood in for: tools/routines.py flier_cases, 200 of 200 calls of the game's own over a creature's strewn place, velocity, yaw and rate and the home, near and far, and arguments handed it; the self-test (and tools/ai.py walk_home, which the game's own actor_tick holds, arm_check, 0x1b)
 func walk_home(a: Dictionary, x: int, z: int, speed: int, most: int, last: int, accel: int,
 		turn_accel: int, flags: int, others: Array, player: Vector3i) -> int:
 	var dx := lo32(x - int(a["px"]))
@@ -1708,9 +1708,9 @@ static func angle_approach(a: int, b: int, step: int) -> int:
 
 # The velocity, all three axes, towards `speed` along the direction of the
 # pitch (+0x40) and yaw by `accel` along the same; actor_move_horizontal for
-# the ground plane (1 if it answers more than 0), then the height by the
+# the ground plane (1 if it answers other than 0), then the height by the
 # vertical velocity unless collide_query says no there (2).
-# @orig game:0x8004ec08 sub_8004ec08  status:transcribed -- tools/ai.py fly_move, which the game's own holds (arm_check)
+# @orig game:0x8004ec08 sub_8004ec08  status:verified -- its own code, actor_move_horizontal and collide_query stood in for, each answering a strewn word: tools/routines.py flier_cases, 200 of 200 calls of the game's own -- the three velocities, the height, the move's flags, the query's place, the answer; the self-test (and tools/ai.py fly_move, arm_check)
 func fly_move(a: Dictionary, speed: int, accel: int, flags: int, others: Array,
 		player: Vector3i) -> int:
 	var d := coll.direction_from_angles(int(a.get("pitch", 0)), int(a["ry"]))
@@ -1721,7 +1721,7 @@ func fly_move(a: Dictionary, speed: int, accel: int, flags: int, others: Array,
 	a["vy"] = s16(approach(s16(int(a["vy"])), t[1], st[1]))
 	a["vz"] = s16(approach(s16(int(a["vz"])), t[2], st[2]))
 	var r := move_horizontal(a, flags, others, player)
-	var got := 1 if lo32(r) > 0 else 0
+	var got := 1 if lo32(r) != 0 else 0      # sltu: any answer but 0
 	var ny := lo32(s16(int(a["vy"])) + int(a["py"]))
 	if fly_query(a, int(a["px"]), ny, int(a["pz"]), others, player) == 0:
 		a["py"] = ny
@@ -1732,7 +1732,7 @@ func fly_move(a: Dictionary, speed: int, accel: int, flags: int, others: Array,
 
 # The yaw turned towards target's second angle, the pitch towards its first
 # by 8, and fly_move.
-# @orig game:0x8004ed50 sub_8004ed50  status:transcribed -- tools/ai.py fly_to, which the game's own holds (arm_check)
+# @orig game:0x8004ed50 sub_8004ed50  status:verified -- actor_turn, the pitch by 8 and sub_8004ec08, the move and the query stood in for: tools/routines.py flier_cases, 200 of 200 calls of the game's own; the self-test (and tools/ai.py fly_to, arm_check)
 func fly_to(a: Dictionary, target: Array, speed: int, most: int, accel: int, turn_accel: int,
 		flags: int, others: Array, player: Vector3i) -> int:
 	turn(a, s16(int(target[1])), most, turn_accel)
