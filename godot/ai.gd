@@ -1514,8 +1514,9 @@ func move_3d(a: Dictionary, others: Array, player: Vector3i) -> int:
 	return r
 
 
-# @orig game:0x8004c068 kind_behaviour_with_op  status:verified -- 300 of 300 calls of the game's own (tools/routines.py), sixteen slots at random with an empty one among them or none
+# @orig game:0x8004c068 kind_behaviour_with_op  status:verified -- 300 of 300 calls of the game's own (tools/routines.py), sixteen slots at random with an empty one among them or none, the opcode asked past a byte now and then: its low byte is what is sought (andi)
 static func with_op(kind: Dictionary, op: int) -> Variant:
+	op &= 0xFF
 	for rec in kind["behaviours"]:
 		if int(rec[0]) == op:
 			return rec
@@ -1962,7 +1963,7 @@ func follow(a: Dictionary, lead: Dictionary, kind: Dictionary, player: Vector3i)
 
 
 # actor_switch_op: the kind's first behaviour with that opcode switched in.
-# @orig game:0x8004c0b0 actor_switch_op  status:transcribed
+# @orig game:0x8004c0b0 actor_switch_op  status:verified -- tools/routines.py switch_op_cases, 300 of 300 calls of the game's own over a kind's sixteen slots of strewn opcodes and the opcode asked, past a byte now and then; the self-test
 func switch_op(a: Dictionary, kind: Dictionary, op: int) -> void:
 	switch_to(a, with_op(kind, op))
 

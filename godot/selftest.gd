@@ -3925,6 +3925,18 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"actor_switch_op":
+					# ai.gd switch_op over the records before the first empty slot
+					var so_beh := []
+					for i in c[17]:
+						so_beh.append([c[1 + i]])
+					var so := {"op": c[19], "phase": c[20], "prev": c[21], "rec": [0x12]}
+					KFCreatureAI.new().switch_op(so, {"behaviours": so_beh}, c[18])
+					var so_slot := -1 if so["rec"] == null else so_beh.find(so["rec"])
+					var so_got := [int(so["op"]), int(so["phase"]), int(so["prev"]), so_slot]
+					got = 1 if so_got == c.slice(22, 26) else 0
+					if got == 0 and first == "":
+						first = "actor_switch_op %s: godot %s, the game %s" % [str(c.slice(0, 22)), str(so_got), str(c.slice(22, 26))]
 				"rand_score":
 					# ai.gd rand_score with its rand the two numbers the game's had
 					var rs_vals := [c[0], c[1]]

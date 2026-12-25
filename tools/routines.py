@@ -277,7 +277,7 @@ def cases(n=300, snap=SNAP):
     for _ in range(n):
         ops = [rg.choice((0, 1, 2, 3, 5, 6, 0x15, 0x1A, 0x70)) for _ in range(16)]
         empty = rg.choice((16, 16, rg.randrange(16)))
-        want = rg.choice(ops + [rg.randrange(0x100)])
+        want = rg.choice(ops + [rg.randrange(0x100), rg.choice(ops) | rg.randrange(1, 0x100) << 8])
         for i in range(16):
             cpu.wr(recs + 0x20 * i, 1, ops[i])
             cpu.wr(kind + 0x38 + 4 * i, 4, 0 if i == empty else recs + 0x20 * i)
@@ -424,6 +424,7 @@ def cases(n=300, snap=SNAP):
     out["equip_names"] = equip_names_cases(cpu, rg)
     out["actor_turn"] = turn_cases(cpu, rg)
     out["rand_score"] = rand_score_cases(cpu, rg)
+    out["actor_switch_op"] = switch_op_cases(rg)
     return out
 
 
@@ -1538,6 +1539,43 @@ def rand_score_cases(cpu, rg, n=300):
         cpu.hooks.pop(RAND, None)
     else:
         cpu.hooks[RAND] = keep
+    return rows
+
+
+ACTOR_SWITCH_OP, ENTITY_TABLE = 0x8004C0B0, 0x8018C7E8
+
+
+def switch_op_cases(rg, n=300):
+    """actor_switch_op (0x8004c0b0), the game's own, on a machine of its own
+    (it lays kinds over the entity table): a creature laid at scratch whose
+    +2 names a kind, the kind's sixteen slots of records of strewn opcodes,
+    the list now and then cut short, and the opcode asked for, past a byte
+    now and then. Each row: the kind, the sixteen opcodes, the empty slot
+    (16 for none), the opcode asked, the creature's opcode, phase and opcode
+    before, the three after, the slot of the record +0x60 holds (-1 for
+    none), and 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    act, recs = SCRATCH + 0x600, SCRATCH + 0x300
+    rows = []
+    for _ in range(n):
+        k = rg.randrange(0x20)
+        kind = ENTITY_TABLE + 120 * k
+        ops = [rg.choice((0, 1, 2, 3, 5, 6, 0x15, 0x1A, 0x70)) for _ in range(16)]
+        empty = rg.choice((16, rg.randrange(17), rg.randrange(6)))
+        for i in range(16):
+            cpu.wr(recs + 0x20 * i, 1, ops[i])
+            cpu.wr(kind + 0x38 + 4 * i, 4, 0 if i == empty else recs + 0x20 * i)
+        op = rg.choice(ops + [rg.randrange(0x100), rg.choice(ops) | rg.randrange(1, 0x100) << 8])
+        before = [rg.randrange(0x100) for _ in range(3)]
+        cpu.wr(act + 2, 1, k)
+        for j in range(3):
+            cpu.wr(act + 0xE + j, 1, before[j])
+        cpu.wr(act + 0x60, 4, 0x12345678)
+        call(cpu, ACTOR_SWITCH_OP, act, op)
+        held = cpu.rd(act + 0x60, 4)
+        rows.append([k] + ops + [empty, op] + before + [cpu.rd(act + 0xE + j, 1) for j in range(3)]
+                    + [-1 if held == 0 else (held - recs) // 0x20, 1])
     return rows
 
 

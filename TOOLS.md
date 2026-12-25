@@ -2209,7 +2209,11 @@ seven worn strewn, 300 of 300 against `menu.gd equip_names`, name for name.
 And `actor_turn` (`turn_cases`): a creature's yaw and turn rate and the
 aim, the most and the step strewn, 600 of 600 against `ai.gd turn`. And
 `rand_score` (`rand_score_cases`): `rand` stood in for by two strewn
-numbers and x strewn, 300 of 300 against `ai.gd rand_score`.
+numbers and x strewn, 300 of 300 against `ai.gd rand_score`. And
+`actor_switch_op` (`switch_op_cases`): on a machine of its own, a kind's
+sixteen slots and the opcode asked strewn, 300 of 300 against `ai.gd
+switch_op`; `kind_behaviour_with_op`'s cases ask past a byte now and then,
+where only the low byte is sought.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

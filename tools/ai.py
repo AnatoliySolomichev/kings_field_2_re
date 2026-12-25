@@ -1539,7 +1539,7 @@ def set_anim(a, anim):
 
 def with_op(kind, op):
     """kind_behaviour_with_op (0x8004c068): the first record with the opcode."""
-    return next((b for b in kind["behaviours"] if b["op"] == op), None)
+    return next((b for b in kind["behaviours"] if b["op"] == op & 0xFF), None)
 
 
 def _lo32(v):
