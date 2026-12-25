@@ -2244,7 +2244,12 @@ fading, first frame and later, over a creature's model byte, flags and
 light bytes, 600 of 600 against `ai.gd _untint` and `_fade_out`. And the
 volley (`volley_cases`): `actor_tick`'s stretch from `0x80052484` with
 `actor_animation_effects` stood in for, each call caught, over strewn lists
-of every entry, 300 of 300 against `ai.gd volley`.
+of every entry, 300 of 300 against `ai.gd volley`. And `collide_surface`
+(`surface_cases`): the game's own over level 0's collision as the snapshot
+holds it, places, heights, radii and heights strewn, 600 of 600 against
+`collision.gd surface_of` over the port's level 0 -- the surface and the
+layer (always the second on level 0, whose cells keep their height there
+alone).
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

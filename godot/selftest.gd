@@ -3925,6 +3925,13 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"collide_surface":
+					# collision.gd surface_of over level 0's collision, which the
+					# snapshot's is
+					var cs: Array = coll.surface_of(c[0], c[1], c[2], c[3], c[4])
+					got = 1 if [int(cs[0]), int(cs[1])] == c.slice(5, 7) else 0
+					if got == 0 and first == "":
+						first = "collide_surface %s: godot %s, the game %s" % [str(c.slice(0, 5)), str(cs), str(c.slice(5, 7))]
 				"volley":
 					# ai.gd volley over a record of the case's list; its plain entries
 					# [e, word], its 0x8002 and 0x8004 [e, a, b, c, word]

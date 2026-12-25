@@ -435,6 +435,7 @@ def cases(n=300, snap=SNAP):
     out["actor_wake"] = wake_cases(rg)
     out["actor_tint"] = tint_cases(cpu, rg)
     out["volley"] = volley_cases(cpu, rg)
+    out["collide_surface"] = surface_cases(rg)
     return out
 
 
@@ -2076,6 +2077,32 @@ def volley_cases(cpu, rg, n=300):
         cpu.hooks.pop(ANIM_EFFECTS, None)
     else:
         cpu.hooks[ANIM_EFFECTS] = keep
+    return rows
+
+
+COLLIDE_SURFACE = 0x80033B10
+
+
+def surface_cases(rg, n=600):
+    """collide_surface (0x80033b10), the game's own -- select_cell_layer and
+    tile_collision within -- over level 0's collision as the snapshot holds
+    it, on a machine of its own: places strewn over the grid, heights about
+    either layer's floor, and radii and heights the callers hand (the
+    player's 0x320 and 0x6a4 among them). Each row: x, y, z, the radius,
+    the height, the surface it answers, the layer it took (2 for the upper,
+    collision_layer_offset not 0; else 1), and 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    rows = []
+    for _ in range(n):
+        x, z = rg.randrange(80 << 11), rg.randrange(80 << 11)
+        cell = LEVEL_GRID + (z >> 11) * 800 + (x >> 11) * 10
+        floor = -(cpu.rd(cell + rg.choice((1, 6)), 1) << 7)
+        y = floor + rg.choice((0, -1, 1, rg.randrange(-0x800, 0x400), rg.randrange(-0x4000, 0x4000)))
+        r = rg.choice((0x320, 0x100, 0x200, rg.randrange(0x40, 0x800)))
+        h = rg.choice((0x6A4, 0x400, rg.randrange(0x100, 0x1000)))
+        got = call(cpu, COLLIDE_SURFACE, x, y, z, r, h)
+        rows.append([x, y, z, r, h, got, 2 if cpu.rd(LAYER_OFFSET, 2) != 0 else 1, 1])
     return rows
 
 

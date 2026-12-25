@@ -976,7 +976,7 @@ func at_cell(sel: int, x: int, z: int, r := -1, h := -1) -> int:
 
 
 # 0x80033b10: the nearest surface alone, the way player_vertical asks for it.
-# @orig game:0x80033b10 collide_surface  status:transcribed
+# @orig game:0x80033b10 collide_surface  status:verified -- the same query as surface_of's at the player's radius and height, which its cases ask among others (tools/routines.py surface_cases); the self-test
 func surface(x: int, y: int, z: int) -> int:
 	return int(query(x, y, z, y - 0x500)["floor"])
 
@@ -985,7 +985,7 @@ func surface(x: int, y: int, z: int) -> int:
 # and the height they hand it -- their type's +4 and +8 -- where surface()
 # takes the player's; and the layer it took, as the arms read it after
 # (collision_layer_offset not 0: the upper, 2; else 1). [floor, layer].
-# @orig game:0x80033b10 collide_surface  status:transcribed -- the radius and the height as given; the layer out of the cell it read
+# @orig game:0x80033b10 collide_surface  status:verified -- the radius and the height as given; the layer out of the cell it read: tools/routines.py surface_cases, 600 of 600 calls of the game's own over level 0's collision as the snapshot holds it -- places strewn over the grid, heights about either layer's floor, strewn radii and heights -- the surface and the layer (level 0's cells keep their height in the second layer alone, so the layer is 2 throughout; select_cell_layer's own cases strew both); the self-test over the port's level 0
 func surface_of(x: int, y: int, z: int, r: int, h: int) -> Array:
 	var was := [radius, body]
 	radius = r
