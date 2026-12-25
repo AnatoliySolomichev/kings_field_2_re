@@ -1631,6 +1631,10 @@ func _against_table(r: Dictionary) -> Array:
 				calls.append((x as Array).map(func(v): return v if v is String else int(v)))
 		if why == "" and str(calls) != str(made):
 			why = "the calls: the game %s, the port %s" % [str(calls), str(made)]
+			for i in mini(calls.size(), made.size()):    # where they part, when they are many
+				if calls.size() > 3 and str(calls[i]) != str(made[i]):
+					why = "call %d of %d, %d: the game %s, the port %s" % [i, calls.size(), made.size(), str(calls[i]), str(made[i])]
+					break
 		if why == "":
 			ok += 1
 		elif first == "":
@@ -2448,6 +2452,84 @@ func _written_pending(inp: Dictionary, c: Dictionary, run: Callable) -> Dictiona
 	return got
 
 
+# object_give's case: the thing the table's or made as _gift makes it,
+# give_test, the gold or the frames through give_start and give_step with the
+# pad's words as loot.gd's _process reads them, the pack and the gold by the
+# bytes after.
+# @port check -- a whole object_give through loot.gd's parts of it
+func _against_give(c: Dictionary, inp: Dictionary, made: Array) -> void:
+	var ex: Dictionary = c["extra"]
+	var around := _runs(c["around"])
+	var k := int(ex["slot"])
+	var typ := int(ex["type"])
+	var gift := int(ex["gift"]) == 1
+	var at := Vector3i(_value(around, 0x801B25F0, 4, true, 0), _value(around, 0x801B25F4, 4, true, 0),
+		_value(around, 0x801B25F8, 4, true, 0))
+	for i in 24:
+		KFObjTable.types[24 * typ + i] = int(around[KFObjTable.TYPES_BASE + 24 * typ + i])
+	if gift:
+		LOOT_GD.gift_record(k, typ, LOOT_GD.gift_place(coll, at, _value(around, 0x801AEC5E, 2, false, 0)))
+	var r := KFObjRec.new()
+	r.k = k
+	r.extra = {"kind": KFObjTable.type_u8(typ, 1), "c": KFWeapon.s16(KFObjTable.type_u16(typ, 0xC)),
+		"e": KFWeapon.s16(KFObjTable.type_u16(typ, 0xE))}
+	var gate := {}
+	var g := int(ex["gate"])
+	if g >= 0:
+		gate = {"op": KFObjTable.u8(g, 4), "state": KFObjTable.u16(g, 8)}
+	var inv := KFItems.new()
+	var keep_level: int = KFItems.level
+	KFItems.level = -1
+	var a := PackedInt32Array()
+	for i in 300:
+		a.append(int(around[0x800C85E8 + i]))
+	for i in KFItems.COUNT:
+		inv.a[i] = a[i]
+		inv.b[i] = a[0x96 + i]
+	var gold := _value(around, 0x801B2534, 4, false, 0)
+	KFRand.next = int(ex["seed"])
+	var how: int = LOOT_GD.give_test(r, _value(around, 0x801B2612, 2, false, 0),
+		int(around[0x8018FAD8]), gate)
+	if how == 1:
+		made.append(["announce", 0x19, KFObjTable.u16(k, 0x3A)])
+		gold = (gold + KFObjTable.u16(k, 0x3A)) & 0xFFFFFFFF
+		r["type"] = 0xFF
+	elif how == 2:
+		var f: Dictionary = LOOT_GD.give_start(r, at, _value(around, 0x801B2608, 2, false, 0),
+			_value(around, 0x801B260A, 2, false, 0), coll)
+		f["gift"] = gift
+		f["items"] = inv
+		var pad: Array = ex["pad"]
+		var i := 1
+		while true:
+			var was := int(pad[i - 1]) if i - 1 < pad.size() else 0
+			var now := int(pad[i]) if i < pad.size() else 0
+			var press := now if was == 0 else 0
+			i += 1
+			inv.last_message = -1
+			var on: bool = LOOT_GD.give_step(f, press & int(ex["use"]), press != 0)
+			if inv.last_message == KFItems.FULL_MESSAGE:
+				made.append(["announce", KFItems.FULL_MESSAGE])
+			if not on:
+				break
+			made.append(["frame", KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x18), KFObjTable.s32(k, 0x1C),
+				KFObjTable.u16(k, 0x24), KFObjTable.u16(k, 0x26), KFObjTable.u16(k, 0x28),
+				KFObjTable.u16(k, 0xE), int(f["pitch"]) & 0xFFFF])
+		if bool(f["taken"]):
+			r["type"] = 0xFF
+		made.append(["clear"])
+	KFItems.level = keep_level
+	var after := _runs(c["out"])
+	for i in KFItems.COUNT:
+		for w in [[0x800C85E8 + i, inv.a[i]], [0x800C85E8 + 0x96 + i, inv.b[i]]]:
+			var want: int = int(after.get(w[0], around[w[0]]))
+			if int(w[1]) != want:
+				made.append(["the pack at 0x%x: %d, the game %d" % [w[0], w[1], want]])
+	var want_gold: int = _value(after, 0x801B2534, 4, false, 0) if after.has(0x801B2534) else _value(around, 0x801B2534, 4, false, 0)
+	if want_gold != gold:
+		made.append(["the gold %d, the game %d" % [gold, want_gold]])
+
+
 # How the port's arm is run for a case of the arm: a view of the slot's
 # record, and what loot.gd hands it besides.
 # @port check -- the case's slot into the port's arm
@@ -2515,6 +2597,8 @@ func _against_arm(name: String, c: Dictionary, inp: Dictionary, made: Array) -> 
 						KFObjTable.put(k, 0x2C + 2 * i, 2, int(d["scale"]))
 			KFObjTable.put(k, 8, 2, int(d["state"]))
 			KFObjTable.put(k, 0xA, 2, int(d["counter"]))
+		"object_give":
+			_against_give(c, inp, made)
 		"object_interpreter 0x01":
 			var t := KFObjTable.u16(k, 6)
 			var d := {"state": KFObjTable.u16(k, 8), "counter": KFObjTable.u16(k, 0x40),

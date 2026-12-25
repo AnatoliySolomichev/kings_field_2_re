@@ -2945,7 +2945,7 @@ func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 # the eye as any thing's (_give), and the thing left lying where it was made
 # if it is put back. The model is the type's drop template when the level has
 # one (as a drop's); the new record's +0xe starts 0.
-# @orig game:0x8005db30 object_give  status:transcribed -- whole: the new object's set-up (a0 0), the view's yaw (player.gd view_angles) and the drop template for its model
+# @orig game:0x8005db30 object_give  status:verified -- the new object's set-up (a0 0; gift_place, gift_record): tools/against.py, 600 of 600 whole runs of the game's own over levels 0, 1, 7 and 14, things and gifts, each frame's record and pitch, the pack, the gold and the banners; the slot is free_slot's, the model the drop's template
 func _gift(t: int) -> void:
 	var made := free_slot(0x15E, int(counters[0x15E]))
 	if made < 0:
@@ -2956,15 +2956,13 @@ func _gift(t: int) -> void:
 			(old as Node).queue_free()
 		slots.erase(made)
 	var c: KFCollision = player.coll
-	var yaw := (((int(player.view_angles()[1]) + 0x1000) & 0xFFF) - 0xC00) & 0xFFF
 	var tr: Dictionary = templates[t]["row"] if templates.has(t) else {}
 	var r := {"slot": made, "cls": 0x40, "type": t, "kind": int(tr.get("kind", 0)),
 		"reach": int(tr.get("reach", 0)), "top": int(tr.get("top", 0)),
 		"c": int(tr.get("c", 0)), "e": int(tr.get("e", 0)), "lock": FREE, "b0": 2, "b1": 0x80,
 		"bias": 0, "inside": 0, "op": 0xFF, "state": 0, "vel": 0, "rest": 0, "angles": [0, 0, 0],
 		"skin": {}, "model": 0,
-		"pos": Vector3i(player.gx + ((c.game_cos(yaw) << 10) >> 12), player.gy - 0x400,
-			player.gz + ((c.game_sin(yaw) << 10) >> 12))}
+		"pos": gift_place(c, Vector3i(player.gx, player.gy, player.gz), int(player.facing))}
 	r["node"] = null
 	if templates.has(t) and templates[t]["node"]:
 		var tn: Node3D = templates[t]["node"]
@@ -2973,11 +2971,32 @@ func _gift(t: int) -> void:
 		tn.get_parent().add_child(nd)
 		r["node"] = nd
 	rows[made] = KFObjRec.wrap(made, r)
+	gift_record(made, t, r["pos"])
 	slots.append(made)
 	slots.sort()
 	KFInfo.note("gift: type %d made in slot %d" % [t, made])
-	if not _give(rows[made], -2):
+	if not _give(rows[made], -2, true):
 		KFInfo.note("gift: type %d not given" % t)
+
+
+# Where object_give puts a thing it makes: 0x400 up from the player and 0x400
+# out along the facing (0x801aec5e) less 0xc00.
+# @orig game:0x8005dbe4 object_give+0xb4  status:verified -- through tools/against.py's object_give, 600 of 600 whole runs of the game's own
+static func gift_place(c: KFCollision, player: Vector3i, facing: int) -> Vector3i:
+	var yaw := KFWeapon.s16(facing) - 0xC00
+	return Vector3i(player.x + ((c.game_cos(yaw) << 10) >> 12), player.y - 0x400,
+		player.z + ((c.game_sin(yaw) << 10) >> 12))
+
+
+# The record of a thing object_give makes: init_object_record's, the type,
+# +0 2, opcode 0xff, +0x38 0xff, the angles 0 and the place.
+# @orig game:0x800448b8 init_object_record  status:verified -- through the same runs, every byte of the record
+static func gift_record(k: int, typ: int, pos: Vector3i) -> void:
+	for w in [[0, 1, 2], [1, 1, 0x80], [2, 1, 0], [4, 1, 0xFF], [5, 1, 0xFF], [6, 2, typ], [0xA, 2, 0],
+			[0xE, 2, 0], [0x10, 2, 0], [0x24, 2, 0], [0x26, 2, 0], [0x28, 2, 0], [0x2C, 2, 0x1000],
+			[0x2E, 2, 0x1000], [0x30, 2, 0x1000], [0x38, 1, 0xFF], [0x14, 4, pos.x], [0x18, 4, pos.y],
+			[0x1C, 4, pos.z], [0x20, 4, 0]]:        # +0x20 player_pos' fourth word, which nothing sets
+		KFObjTable.put(k, int(w[0]), int(w[1]), int(w[2]))
 
 
 # use_item (0x8005cbe0) for the thing `id` (godot/useitem.gd): the world
@@ -3506,22 +3525,15 @@ func _gate_of(slot: int) -> Dictionary:
 # object_give (0x8005db30) up to its own frames: not a thing whose +0x38 is
 # not 0xff; gold counted at once; anything else starts the flight. True when
 # the walk is to wait for it.
-# @orig game:0x8005db30 object_give  status:transcribed -- whole: the lock, gold, the key on a pedestal kept while its gate moves (.L3), the type 0x85 facing test on level 7 (.L4), and the flight with +0xe approaching the type row's +0x10 and left at it (.L5); tools/chests.py give_frames holds the frames to the game's own
-func _give(r, at: int) -> bool:
-	if int(r["lock"]) != FREE:
-		return false
-	# .L4: on level 7 a type 0x85 is taken only when the player faces it
-	# within 0x100 of the angle opposite its own
-	if int(r["type"]) == 0x85 and KFGame.level == 7:
-		if not KFCreatureAI.facing_test(player.facing, (int(r["angles"][1]) + 0x800) & 0xFFF, 0x100):
-			return false
-	# a key standing on a pedestal (opcode 0x70) stays while the object the
-	# pedestal serves is a gate on the move
+# @orig game:0x8005db30 object_give  status:verified -- whole, through give_test, give_start, give_step and _decide: tools/against.py, 600 of 600 whole runs of the game's own over levels 0, 1, 7 and 14, things and gifts, each frame's record and pitch, the pack, the gold and the banners
+func _give(r, at: int, gift := false) -> bool:
+	var g := {}
 	if int(r["op"]) == KEY_OP and int(r["type"]) in PEDESTAL_KEYS:
-		var g := _gate_of(_pedestal_target(int(KFObjRec.val(r, "link", 0))))
-		if int(g.get("op", 0)) == 2 and int(g.get("state", 0)) != 0:
-			return false
-	if int(r["kind"]) == GOLD_KIND:
+		g = _gate_of(_pedestal_target(int(KFObjRec.val(r, "link", 0))))
+	var how := give_test(r, int(player.facing), int(KFGame.level), g)
+	if how == 0:
+		return false
+	if how == 1:
 		KFMessages.announce(GOLD, int(r["inside"]))
 		r["type"] = GONE
 		player.gold += int(r["inside"])
@@ -3529,7 +3541,8 @@ func _give(r, at: int) -> bool:
 		return false
 	var view: int = player.view_pitch_now()
 	give = give_start(r, Vector3i(player.gx, player.gy, player.gz), view,
-		int(player.facing), player.coll)
+		int(player.view_angles()[1]) & 0xFFFF, player.coll)
+	give["gift"] = gift
 	give["resume"] = at + 1
 	give["items"] = player.inventory
 	KFInfo.note("take: item %d from slot %d flies to the eye -- USE takes it" % [
@@ -3537,6 +3550,26 @@ func _give(r, at: int) -> bool:
 	press = 0
 	KFGame.modal = true
 	return true
+
+
+# What object_give does of the thing `r`: 0 nothing, 1 the gold counted, 2
+# the flight. Not a thing whose +0x38 is not 0xff; a key standing on a
+# pedestal (opcode 0x70) stays while `gate`, the object the pedestal serves,
+# is a gate on the move (.L3); on level 7 a type 0x85 is taken only when the
+# player faces it within 0x100 of the angle opposite its own (.L4).
+# @orig game:0x8005dc5c object_give+0x12c  status:verified -- through tools/against.py's object_give, 600 of 600 whole runs of the game's own
+static func give_test(r, facing: int, lv: int, gate: Dictionary) -> int:
+	if int(r["lock"]) != FREE:
+		return 0
+	if int(r["kind"]) == GOLD_KIND:
+		return 1
+	if int(r["op"]) == KEY_OP and int(r["type"]) in PEDESTAL_KEYS:
+		if int(gate.get("op", 0)) == 2 and int(gate.get("state", 0)) != 0:
+			return 0
+	elif int(r["type"]) == 0x85 and lv == 7:
+		if not KFCreatureAI.facing_test(KFWeapon.s16(facing + 0x800), KFWeapon.s16(int(r["angles"][1])), 0x100):
+			return 0
+	return 2
 
 
 # object_give's frames, a step at a time: give_start sets them up, and every
@@ -3599,12 +3632,14 @@ static func _w32(v: int) -> int:
 
 # One frame of object_give. `pressed` says a button went down since the last
 # frame, `use` that USE did. False when it has drawn its last frame.
-# @orig game:0x8005dda4 object_give+0x274  status:transcribed -- the frames: the flight, the spin, give_item, the turn back and the flight out (tools/chests.py give_frames)
+# @orig game:0x8005dda4 object_give+0x274  status:verified -- the frames: the flight, the spin, the turn back and the flight out, 600 of 600 whole runs (tools/against.py)
 static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 	var r = g["row"]
 	while true:
 		match int(g["phase"]):
 			0, 1:                       # the flight in, then the spin
+				if int(g["phase"]) == 1:
+					r["bias"] = int(g["e1"]) & 0xFFFF      # 0x8005df98, before the pad is read
 				if pressed:
 					pressed = false
 					_decide(g, use != 0)
@@ -3618,7 +3653,6 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 					g["t"] = t + FLIGHT
 					if t + FLIGHT > 0x1000:
 						g["phase"] = 1
-						r["bias"] = int(g["e1"]) & 0xFFFF
 				else:
 					var ang: Array = r["angles"]
 					ang[1] = (int(ang[1]) + SPIN) & 0xFFFF
@@ -3640,18 +3674,27 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 				if t < 0:
 					return false
 				object_lerp(r, g["from"], g["to"], g["a_from"], g["a_to"], t)   # 0x8005e228
+				r["bias"] = KFCreatureAI.approach(0 if bool(g["taken"]) else KFWeapon.s16(int(g["e0"])),
+					KFWeapon.s16(int(g["e1"])), t >> 4) & 0xFFFF   # 0x8005e254
 				g["pitch"] = KFCreatureAI.angle_lerp(int(g["s7"]), int(g["s3"]), t)
 				g["t"] = t - FLIGHT
 				return true
+			_:                          # a gift with no room for it: gone, no frame more
+				return false
 	return false
 
 
 # object_give's .L14: USE takes it if give_item has room -- arrows bring
 # 4 to 9 more, light arrows 4 -- else, or for any other button, it goes back.
-# @orig game:0x8005dff0 object_give+0x4c0  status:transcribed -- the decision and give_item, the level's entry 6 inside it (items.gd); the arrows' extra by the game's rand (KFRand)
+# A gift -- a thing object_give made itself -- any button takes, and with no
+# room for it it is gone (.L23 to .L29), with no flight. Until 2026-12-25 it
+# lay down before the player both ways.
+# @orig game:0x8005dff0 object_give+0x4c0  status:verified -- the decision and give_item, the arrows' extra by the game's rand (KFRand): the same 600 runs, the level's entry 6 stood in for (items.gd's own check holds it)
 static func _decide(g: Dictionary, use: bool) -> void:
 	var r = g["row"]
 	var take := false
+	var gift := bool(g.get("gift", false))
+	use = use or gift
 	if use and g.has("items"):
 		var items: KFItems = g["items"]
 		take = items.give_item(int(r["type"]))
@@ -3672,6 +3715,9 @@ static func _decide(g: Dictionary, use: bool) -> void:
 			[-0x1F4, 0x1F4, 0], 0)
 		g["s3"] = int(g["pitch"])          # .L27 reads the view's pitch again
 		_out(g, pocket, (r["angles"] as Array).duplicate())
+	elif gift:
+		g["taken"] = true
+		g["phase"] = 4
 	else:
 		g["s3"] = int(g["pitch"])
 		g["phase"] = 2

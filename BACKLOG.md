@@ -1888,6 +1888,16 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: a gift handed over was laid on the floor
+(2026-12-25).** `object_give` run whole beside the port's (`tools/against.py`,
+600 of 600 runs over four levels, frame by frame). A thing it makes itself --
+what a talker or a level's own code gives, by its type alone -- is taken by
+**any** button, not USE alone (`0x8005dff0`: the saved type is not -1), and
+with both counts at 99 it is **gone** after the banner (`.L23` to `.L29`); the
+port sent it back to lie before the player both ways. Besides, the record's
+`+0xe` goes back with the flight out as it came, where the port left it at
+the type row's `+0x10`, and the pitch and the yaw it flies by are the view's.
+
 **Found later, and fixed: collide_query's 0x40 does not keep whom it met
 (2026-12-25).** Run whole as the effects, the traps and the doors ask it --
 nine flag words over eight levels, their objects, strewn creatures and the

@@ -885,6 +885,109 @@ def make_player_near(rng, cpu):
     return [ARGS, yaw & 0xFFFFFFFF, r, cone]
 
 
+PAD_READ, RENDER_FRAME, MODEL_PTR = 0x800785AC, 0x800422B8, 0x800405E8
+FIND_FREE_SLOT, LEVEL_HOOKS = 0x80046034, 0x8018FAE0
+VIEW_ANGLES, PLAYER_FACING_NOW, GOLD_WORD = 0x801B2608, 0x801AEC5E, 0x801B2534
+INVENTORY_A, INVENTORY_B, LEVEL_BYTE = 0x800C85E8, 0x800C867E, 0x8018FAD8
+
+
+def make_object_give(rng, cpu):
+    """object_give whole, over a level's things (class 0x40): one of them
+    handed over, or -- one time in three -- a type alone, a gift, made in a
+    slot find_free_slot is said to answer; its lock, the gold, a key on its
+    pedestal with the gate's state, a type 0x85 on level 7, its place and
+    angles, the player's place, pitch and yaw, the two counts of the pack
+    strewn. The pad is a script: held or not as it comes, then nothing, then
+    a button at a frame of the flight or the spin, USE or another (extra.pad,
+    a word a read). render_frame is asked for the record as it would draw it
+    -- the place, the angles, +0xe -- and the view's pitch."""
+    things = [k for k in range(396) if (lambda a: cpu.rd(a + 6, 2) < 0xFF and cpu.rd(a, 1)
+              and cpu.rd(OBJECT_TYPES + 24 * cpu.rd(a + 6, 2), 1) == 0x40)(OBJECT + 68 * k)]
+    k = rng.choice(things)
+    at = OBJECT + mipsrun.OBJECT_STRIDE * k
+    gift = rng.random() < 0.34
+    typ = cpu.rd(at + 6, 2)
+    level = cpu.rd(LEVEL_BYTE, 1)
+    link = None
+    if gift:
+        k = rng.randrange(350, 360)
+        at = OBJECT + mipsrun.OBJECT_STRIDE * k
+        for o in range(68):
+            put(cpu, at + o, 1, rng.randrange(256))
+        typ = rng.choice((typ, 0x74, 0x93, 0x94, 0x52, 0x83, 0x95))
+    else:
+        put(cpu, at + 0x38, 1, rng.choice((0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE, 0)))
+        typ = rng.choice((typ, typ, typ, 0x93, 0x94, 0x95, 0x85, 0x86, 0x8D))
+        put(cpu, at + 6, 2, typ)
+        if typ == 0x85:
+            level = rng.choice((7, 7, level))
+            put(cpu, LEVEL_BYTE, 1, level)
+        if typ in (0x86, 0x8D):
+            put(cpu, at + 4, 1, rng.choice((0x70, 0x70, 0xFF)))
+            ped, gate = rng.sample(range(100, 300), 2)
+            put(cpu, at + 0x40, 2, ped)
+            put(cpu, OBJECT + 68 * ped + 0x3B, 1, gate & 0xFF)
+            gate &= 0xFF
+            if ped != k and gate != k and gate != ped:
+                put(cpu, OBJECT + 68 * gate + 4, 1, rng.choice((2, 2, 3)))
+                put(cpu, OBJECT + 68 * gate + 8, 2, rng.choice((0, 1, 2)))
+            link = gate
+        for o in range(3):
+            put(cpu, at + 0x24 + 2 * o, 2, rng.randrange(0x1000))
+        put(cpu, at + 0xE, 2, rng.choice((0, 0xC8, rng.randrange(-0x200, 0x200))))
+        put(cpu, at + 0x3A, 2, rng.randrange(0x400))
+    x, y, z = (mipsrun.s32(cpu.rd(at + 0x14 + 4 * i, 4)) for i in range(3)) if not gift else (
+        rng.randrange(0x4000, 0x24000), -rng.randrange(0x4000), rng.randrange(0x4000, 0x24000))
+    for i, v in enumerate((x + rng.randrange(-0xA00, 0xA00), y + rng.randrange(-0x400, 0x800),
+                           z + rng.randrange(-0xA00, 0xA00))):
+        put(cpu, POS + 4 * i, 4, v)
+    yaw = rng.randrange(0x1000)
+    put(cpu, VIEW_ANGLES, 2, rng.choice((0, 0, 0xFFF, 0x100, 0xE80, rng.randrange(-0x400, 0x400))))
+    put(cpu, VIEW_ANGLES + 2, 2, yaw)
+    put(cpu, PLAYER_FACING_NOW, 2, yaw)
+    put(cpu, PLAYER_FACING, 2, yaw if rng.random() < 0.5 or typ != 0x85 else
+        cpu.rd(at + 0x26, 2) + 0x800 + rng.randrange(-0x180, 0x180))
+    room = rng.choice(((3, 0), (99, 5), (99, 99), (99, 99), (0x5F, 0), (0x62, 98), (0x5B, 0)))
+    put(cpu, INVENTORY_A + (typ & 0xFF), 1, room[0])
+    put(cpu, INVENTORY_B + (typ & 0xFF), 1, room[1])
+    for t in (0x93, 0x94):
+        cpu.rd(INVENTORY_A + t, 1)
+    use = cpu.rd(0x80081876, 2)
+    press = rng.choice((use, use, use, 0x10, use | 0x10))
+    held = rng.choice((0, 0, use, 0x4000))
+    script = [held] * rng.randrange(1, 5) + [0] * rng.choice((1, 3, 9, 10, 14, 25)) + [press]
+    cpu.extra = {"pad": [], "use": use, "slot": k, "gift": int(gift), "type": typ, "gate": -1 if link is None else link}
+
+    def pad(c):
+        n = len(cpu.extra["pad"])
+        v = script[n] if n < len(script) else press
+        cpu.extra["pad"].append(v)
+        return v
+    cpu.hooks[PAD_READ] = pad
+    seed = [rng.randrange(1 << 32)]
+    cpu.extra["seed"] = seed[0]
+
+    def roll(c):                                 # the BIOS's rand, KFRand's rule
+        seed[0] = (seed[0] * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
+        return (seed[0] >> 16) & 0x7FFF
+    cpu.hooks[RAND] = roll
+
+    def frame(c):
+        c.calls.append(["frame"] + [mipsrun.s32(c.rd(at + 0x14 + 4 * i, 4)) for i in range(3)]
+                       + [c.rd(at + 0x24 + 2 * i, 2) for i in range(3)] + [c.rd(at + 0xE, 2)]
+                       + [c.rd(VIEW_ANGLES, 2)])
+        return 0
+    cpu.hooks[RENDER_FRAME] = frame
+    cpu.hooks[FIND_FREE_SLOT] = lambda c: at
+    cpu.hooks[MODEL_PTR] = lambda c: (c.wr(c.r[5], 4, 1), 0)[1]
+    cpu.hooks[cpu.rd(cpu.rd(LEVEL_HOOKS, 4) + 0x18, 4)] = lambda c: 0
+    t = typ & 0xFF
+    cpu.more_context = [(at, 68), (INVENTORY_A, 300), (GOLD_WORD, 4), (POS, 12), (VIEW_ANGLES, 6),
+                        (PLAYER_FACING_NOW, 2), (PLAYER_FACING, 2), (LEVEL_BYTE, 1),
+                        (OBJECT_TYPES + 24 * typ, 24)]
+    return [0 if gift else at, typ]
+
+
 # object_interact's walk, the arms with frames of their own stood in for
 INTERACT_STAND = {
     0x80041EEC: ("announce", 1),
@@ -2314,6 +2417,10 @@ SPECS = {s.name: s for s in (
          make_reset_story, per=1),
     Spec("object_lerp", 0x8005BEE0, "static", "loot.gd object_lerp", make_object_lerp,
          ram=lambda: level_ram(0), per=420),
+    Spec("object_give", 0x8005DB30, "objtable", "loot.gd give_step", make_object_give,
+         {0x80041EEC: ("announce", lambda c: [c.r[4], c.r[5]] if c.r[4] == 0x19 else [c.r[4]]), 0x80018CD0: (None, 0), 0x80015A48: (None, 0),
+          0x8002B6F0: ("clear", 0)},
+         ram=lambda: [level_ram(lv) for lv in (0, 1, 7, 14)], per=150),
     Spec("sub_80046dcc", 0x80046DCC, "static", "loot.gd object_aim", make_aim,
          ram=lambda: level_ram(0), per=300, ret=True),
     Spec("sub_8002b80c", 0x8002B80C, "static", "effects.gd player_near", make_player_near,
