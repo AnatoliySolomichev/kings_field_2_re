@@ -65,14 +65,6 @@ func _menus_as(m: Dictionary) -> void:
 	KFGame.shop0 = str(m["shop"]).hex_decode()
 
 
-# @port check -- the things of the level before, as the game's run had them in the table
-func _laid(s: Dictionary) -> void:
-	for k in s.get("laid", {}):
-		var b := str(s["laid"][k]).hex_decode()
-		for i in b.size():
-			KFObjTable.put(int(k), i, 1, b[i])
-
-
 # @port check -- one sequence: the frames until the first that differs
 func _run(s: Dictionary) -> bool:
 	KFGame.modal = false

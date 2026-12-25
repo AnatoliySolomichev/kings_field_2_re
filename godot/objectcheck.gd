@@ -48,12 +48,6 @@ func _told(_s: Dictionary) -> void:
 	pass
 
 
-# What the slots past the placement's hold as the level comes in; framecheck.gd's.
-# @port check -- a level's come-in without leftovers here
-func _laid(_s: Dictionary) -> void:
-	pass
-
-
 # @port check -- the level's sequences
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -87,8 +81,6 @@ func _process(_dt: float) -> bool:
 		KFGame.modal = false
 		KFObjTable.bytes.fill(0)             # a free slot keeps the level before's bytes, in the game as here
 		KFObjTable.objects_clear()
-		if gone.is_empty():
-			_laid(queue[0])
 		world = load("res://world%02d.tscn" % level).instantiate()
 		root.add_child(world)
 		world.process_mode = Node.PROCESS_MODE_DISABLED

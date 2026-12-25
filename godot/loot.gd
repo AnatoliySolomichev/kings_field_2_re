@@ -334,7 +334,6 @@ func _ready() -> void:
 	KFLevelState.apply_table(table, d, classes, _rand_fn())
 	KFLevelState.tables[lv] = table
 	take_stream(d)
-	_left_over()
 	KFScenes.reset()                       # level_load's, before the level's own hooks
 	loaded = true
 	call_deferred("_come_in")
@@ -1229,20 +1228,6 @@ func _made(s: int, t: Dictionary) -> void:
 	slots.append(s)
 	slots.sort()
 	KFInfo.note("save: type %d made again in slot %d" % [typ, s])
-
-
-# What the last level left in the slots past the placement's 350: level_load
-# takes every slot's opcode off (+4 0xff) and no more, so a thing dropped there
-# and not taken is in the next level too, at the same place -- unless that one
-# has been visited, whose stream says of all 396 slots what they hold. One the
-# level's build has no model of is there without a node.
-# @port helper -- a row for each such thing, whose record is the table's
-func _left_over() -> void:
-	for k in range(KFObjPlace.SLOTS, KFObjTable.COUNT):
-		var typ := KFObjTable.u16(k, 6)
-		if typ != GONE and not rows.has(k):
-			_new_key(k, typ)
-			KFInfo.note("level in: slot %d still holds type %d of the level before" % [k, typ])
 
 
 # What the chests, the things and the pedestals are as the level is left, into

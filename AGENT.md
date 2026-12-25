@@ -1143,6 +1143,11 @@ Do not rediscover these.
   lists every marker whose status rose since REF and whether its
   function's code changed with it -- read it before believing a handover's
   figure.
+* **A state a check lays down by hand has to be one the game can come to.** Things
+  put into slots 350..395 just before a level's first frame agreed with the port
+  frame for frame -- and the game clears those slots a step earlier, in a pass
+  the check never ran. Before a check stands in for a routine's result, run that
+  routine whole once, from the state before it.
 
 ---
 

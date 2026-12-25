@@ -76,8 +76,7 @@ static func load_level(lv: int) -> bool:
 # slots of object_table marked free -- +4 0xff, the type halfword +6 0x00ff
 # (so the 46 past the loader's 350 are type 0xff), and +0x34..+0x3c zeroed
 # (the three scale halves, +0x38..+0x3b and +0x3c..+0x3f) -- and the three
-# drop counters (0x8019839a, 9c, 9e) zeroed. The 46 last slots' +6 0xff every
-# snapshot has come from here, not level_load.
+# drop counters (0x8019839a, 9c, 9e) zeroed.
 # @orig game:0x8004485c sub_8004485c  status:verified -- the 396 slots' fields here, the drop counters loot.gd clear_drop_counts': tools/routines.py objects_clear_cases, the game's own over a table laid with three patterns, every byte it changes and the three counters, 3 of 3; the self-test. Every snapshot's table has its bytes (tools/objload.py --table, 753984 of 753984 bytes over 28 levels)
 static func objects_clear() -> void:
 	if bytes.size() != SIZE:
@@ -96,13 +95,17 @@ static func objects_clear() -> void:
 
 # What level_load leaves in the table before the loader (0x80018400): every
 # slot's opcode 0xff over what was there -- the last level's records, or the
-# cleared table the first time. The level's type rows with it.
-# @orig game:0x80018400 level_load+0xa8  status:verified -- every slot's +4 0xff over the table as it stands; the 46 last slots' +6 0xff are sub_8004485c's at game_main's start, kept by objects_clear; tools/objload.py --table, 753984 of 753984 bytes over 28 levels
+# cleared table the first time -- and, as the new level is stood up
+# (0x80018664..0x800186d0), every slot's type 0xff, the 46 past the
+# placement's with it: nothing dropped lies on the next level. The level's type rows with it.
+# @orig game:0x80018400 level_load+0xa8  status:verified -- every slot's +4 0xff over the table as it stands, and +0x33c's +6; tools/objload.py --table, 753984 of 753984 bytes over 28 levels
 static func cleared(lv: int) -> void:
 	if bytes.size() != SIZE:
 		objects_clear()
 	for k in COUNT:
 		bytes[STRIDE * k + 4] = 0xFF
+		bytes[STRIDE * k + 6] = 0xFF
+		bytes[STRIDE * k + 7] = 0
 	level = lv
 	var tp := "res://objtypes%02d.bin" % lv
 	types = FileAccess.get_file_as_bytes(tp) if FileAccess.file_exists(tp) else PackedByteArray()

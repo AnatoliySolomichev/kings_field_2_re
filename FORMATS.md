@@ -2823,12 +2823,11 @@ Every offset below is now one the game itself uses.
 the smallest `+0x3c`. Five routines allocate through it, among them
 `spawn_object` and `spawn_gold`.
 
-What lies in slots 350..395 outlives a change of level: `level_load`
-(`0x80018400`) writes only `+0x04` `0xff` over the 396 slots, the placement
-fills 0..349, and `apply_level_state` (`0x8005f444`) returns at once for a
-level with no stream. So a thing dropped and not taken lies at the same place
-of a level not visited before, its opcode gone; the stream of one that was
-visited clears the slot (`0xff` into `+0x06`).
+Nothing lies there from one level to the next. `level_load` writes `+0x04`
+`0xff` over the 396 slots as it begins (`0x80018400`) and, as it stands the
+new level up, `+0x06` `0xff` over all 396 as well (`0x80018694`) -- its own
+run whole, from one level into another with things in slots 350, 353 and 390,
+leaves the three free (2026-12-26).
 
 Everything from +0x38 up is a **union the class byte selects between**, so no
 single name fits a field across all types. Trees keep round numbers 120–230 in

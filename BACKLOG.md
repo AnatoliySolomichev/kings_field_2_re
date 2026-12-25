@@ -1917,18 +1917,13 @@ so it has no mark. The port worked its marks out from who is awake; what the
 code leaves goes into the collision's `drift` now (`loot.gd _bytes_back`).
 Level 13's creature 30, as object 20 goes: 22 945 of 22 945 frames.
 
-**Found later, and fixed: what was dropped and left lies on the next level too (2026-12-26).**
-`level_load` takes every slot's opcode off (`+4` 0xff) and no more, the
-placement fills only the first 350, and `apply_level_state` returns at once
-for a level that was never left -- so gold or a thing dropped and not taken
-keeps its type and its place in slots 350..395, and lies at the same
-coordinates of the next level when that one is new. On a level visited before
-the stream says of all 396 slots what they hold, and clears it. The port
-forgot such things always; `loot.gd _left_over` gives each its row now, and
-`take_stream` clears every slot the stream says is empty. In `tools/worldframe.py`
-three sequences in ten come in with one to eight such things lying by a
-creature's home. Not done: a kind the level in hand has no model of is there,
-is found and taken, and is not drawn.
+**Said wrong, and taken back: what was dropped does not lie on the next level (2026-12-26).**
+For one commit (`149ea78`) the port kept a thing dropped in slots 350..395 on
+the way into a level not visited before, on the strength of `level_load`'s
+first pass over the table, which takes the opcodes off and leaves the types.
+Its stand-up pass (`0x80018664..0x800186d0`) marks all 396 types 0xff; the
+check that agreed had laid the things down after the point where the game
+clears them. `KFObjTable.cleared` writes both passes now.
 
 **Found later, and fixed: the object table is the one place an object's record is kept (2026-12-26).**
 The levers, the slabs, the trees, the traps, the pads and the triggers were

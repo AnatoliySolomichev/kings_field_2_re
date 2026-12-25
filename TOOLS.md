@@ -1100,8 +1100,7 @@ godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 
 Sixty frames a sequence: the player by a creature, before an object USE has an
 arm for, by an object with an arm or anywhere, a weapon in the hand -- the bows
-and their arrows among them -- and spells on the buttons, a scripted pad. Three in
-ten come in with things the level before left in slots 350..379. Four
+and their arrows among them -- and spells on the buttons, a scripted pad. Four
 in ten are fights: the player set down before a creature turns to the nearest one
 that is up, walks at it, strikes and casts, half of them a kill away from a level,
 some a blow away from death. After every frame the player's fields, the object table, the 200 creatures, the
