@@ -406,6 +406,7 @@ def cases(n=300, snap=SNAP):
     out["player_look"] = look_cases(cpu, rg)
     out["vec_rotate"] = vec_rotate_cases(cpu, rg)
     out["creature_damage"] = creature_damage_cases(cpu, rg)
+    out["creature_knock"] = knock_cases(cpu, rg)
     return out
 
 
@@ -951,6 +952,52 @@ def creature_damage_cases(cpu, rg, n=400):
             if steps > 20000 or cpu.pc == mipsrun.RETURN:
                 raise RuntimeError("actor_take_hit made no damage")
         rows.append([stat] + attacks + defence + [strength, s32(cpu.rd(cpu.r[29] + 0x30, 4)), 1])
+    return rows
+
+
+KNOCK_AT, KNOCK_END = 0x8004CCFC, 0x8004CE70
+
+
+def knock_cases(cpu, rg, n=400):
+    """actor_take_hit's push (0x8004ccfc..0x8004ce70), the game's own stretch
+    over a creature laid at scratch: the weight (its kind's +2, under 0xf0
+    to push), the damage at sp+0x30, the point the blow came from and the
+    creature's place and height strewn, its +0x28 without 0x10 (no leader).
+    Each row: the damage, the weight, the point, the place, the height, 1 if
+    it pushed, the push at +0x50..+0x54 (0 when not), and 1."""
+    import mipsrun
+    rows = []
+    act = SCRATCH + 0x400
+    pt = SCRATCH + 0x4A0
+    for _ in range(n):
+        dmg = rg.choice((0, 1, 50, 200, 0x7FFF, rg.randrange(0x800), rg.randrange(0x10000)))
+        weight = rg.choice((1, 0x10, 0x40, 0xEF, 0xF0, 0xFF, rg.randrange(1, 0x100)))
+        place = [rg.randrange(-0x40000, 0x40000), rg.randrange(-0x8000, 0x1000), rg.randrange(-0x40000, 0x40000)]
+        point = [place[k] + rg.randrange(-0x2000, 0x2000) for k in range(3)]
+        height = rg.choice((0, 0x400, 0x800, rg.randrange(0x1000)))
+        for k in range(3):
+            cpu.wr(act + 0x2C + 4 * k, 4, place[k] & 0xFFFFFFFF)
+            cpu.wr(pt + 4 * k, 4, point[k] & 0xFFFFFFFF)
+            cpu.wr(act + 0x50 + 2 * k, 2, 0)
+        cpu.wr(act + 0x1E, 2, height)
+        cpu.wr(act + 0x28, 4, 0)
+        sp = mipsrun.STACK - 0x200
+        cpu.wr(sp + 0x30, 4, dmg)
+        cpu.wr(sp + 0x60, 4, pt)
+        cpu.r[16] = weight                 # $s0, the weight
+        cpu.r[18] = act                    # $s2, the creature
+        cpu.r[29] = sp
+        cpu.pc = KNOCK_AT
+        steps = 0
+        while cpu.pc != KNOCK_END:
+            cpu.step()
+            steps += 1
+            if steps > 20000:
+                raise RuntimeError("the push ran away")
+        pushed = 1 if weight < 0xF0 else 0
+        rows.append([dmg, weight] + point + place + [height, pushed]
+                    + [s16(cpu.rd(act + 0x50 + 2 * k, 2)) for k in range(3)] + [1])
+    cpu.r[29] = mipsrun.STACK
     return rows
 
 

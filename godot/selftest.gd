@@ -3868,6 +3868,13 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "creature_damage stat %d attacks %s defence %s strength %d: godot %d, the game %d" % [c[0],
 							str(c.slice(1, 9)), str(c.slice(9, 17)), c[17], cdm, c[18]]
+				"creature_knock":
+					var kn: Array = KFWeapon.knock(coll, c[0], c[1], Vector3i(c[2], c[3], c[4]), Vector3i(c[5], c[6], c[7]), c[8])
+					var kn_got := [0 if kn.is_empty() else 1] + ([0, 0, 0] if kn.is_empty() else [int(kn[0]), int(kn[1]), int(kn[2])])
+					got = 1 if str(kn_got) == str(c.slice(9, 13)) else 0
+					if got == 0 and first == "":
+						first = "creature_knock damage %d weight %d point %s place %s height %d: godot %s, the game %s" % [c[0], c[1],
+							str(c.slice(2, 5)), str(c.slice(5, 8)), c[8], str(kn_got), str(c.slice(9, 13))]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)

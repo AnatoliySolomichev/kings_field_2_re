@@ -431,10 +431,11 @@ static func creature_damage(stat: int, attacks: Array, defence: Array, strength:
 	return (_trunc(p, 5000) + 0x80) >> 4
 
 
-# The push a hit gives a creature (0x8004cc10), from the player's point to its
+# The push a hit gives a creature (0x8004ccfc), from the player's point to its
 # middle: isqrt(isqrt(dmg << 11)) << 10, over the weight, << 5, over the weight
 # again, at most 0x200; X and Z >> 3, Y >> 6. Empty for a weight of 0xf0 or more.
-# @orig game:0x8004cc10 actor_take_hit+0x5a8  status:transcribed -- a label inside actor_take_hit
+# (This was filed at 0x8004cc10, the flinch's loop before it.)
+# @orig game:0x8004ccfc actor_take_hit+0x694  status:verified -- tools/routines.py knock_cases, 400 of 400 runs of the game's own stretch to 0x8004ce70 over strewn damages, weights, points, places and heights, the push at +0x50..+0x54; the self-test
 static func knock(c: KFCollision, dmg: int, weight: int, point: Vector3i,
 		pos: Vector3i, height: int) -> Array:
 	if weight >= 0xF0:

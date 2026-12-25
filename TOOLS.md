@@ -2162,7 +2162,10 @@ the symbols call ApplyMatrixLV takes three halfwords -- 600 of 600 against
 (`creature_damage_cases`): `actor_take_hit` run until its damage is made,
 over a1 afresh, the stat, the attacks, the kind's defences and the
 strength strewn: 400 of 400 against `weapon.gd creature_damage`; the
-product taken whole, past a word, fails 25.
+product taken whole, past a word, fails 25. And the push it gives
+(`knock_cases`): the stretch from `0x8004ccfc` over a creature laid at
+scratch, the damage, the weight, the point, the place and the height
+strewn: 400 of 400 against `weapon.gd knock`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

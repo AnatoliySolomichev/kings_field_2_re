@@ -12189,7 +12189,10 @@ Either way a kind lighter than 0xf0 (+2) is pushed away from the player's
 point 0x3e8 above the feet: `isqrt(isqrt(dmg << 11)) << 10`, over the weight,
 `<< 5`, over the weight again, at most 0x200, X and Z `>> 3`, Y `>> 6`, and
 the creature goes into vertical state 0x10 -- a hop, which the shared tail's
-`brake(accel << 1, 0xa)` carries while it is off the ground.
+`brake(accel << 1, 0xa)` carries while it is off the ground. The push
+(`0x8004ccfc..0x8004ce70`) is held to the game's own stretch over strewn
+damages, weights, points, places and heights (`tools/routines.py
+knock_cases`): **400 of 400** against `weapon.gd knock`.
 
 **Checked against the recording** `emu/bp25.lua` made -- swings at the air and
 at creatures from the front and the side: **817 of 817** frames of the weapon
