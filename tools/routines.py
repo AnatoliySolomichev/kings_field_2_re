@@ -448,6 +448,7 @@ def cases(n=300, snap=SNAP):
     out["drop"] = drop_cases(cpu, random.Random(0x46294))
     out["actor_activate"] = activate_cases(cpu, random.Random(0x4C1F0))
     out["actor_spawn"] = actor_spawn_cases(cpu, random.Random(0x4B868))
+    out["strong_blow"] = strong_blow_cases(cpu, random.Random(0x2A074))
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"], out["way_in"] = level_change_cases(rg)
@@ -2789,6 +2790,33 @@ def actor_spawn_cases(cpu, rg, n=300):
     cpu.hooks.update(was)
     for i, v in enumerate(keep):
         cpu.wr(me + i, 1, v)
+    return rows
+
+
+STRONG_BLOW, STRONG_BLOWS, STAT_36 = 0x8002A074, 0x801B2508, 0x801B2516
+
+
+def strong_blow_cases(cpu, rg, n=300):
+    """strong_blow, the game's own, over the count and stat 36 strewn, about
+    100 and 999: announce and player_recalc_stats stood in for. Each row: the
+    count and the stat before and after, the calls' count and each -- the
+    banner announce is handed, or 0x100 for player_recalc_stats -- and 1."""
+    keep = [(a, cpu.rd(a, 2)) for a in (STRONG_BLOWS, STAT_36)]
+    was, log = dict(cpu.hooks), []
+    cpu.hooks[ANNOUNCE] = lambda c: log.append(c.r[4]) or 0
+    cpu.hooks[0x80029500] = lambda c: log.append(0x100) or 0
+    rows = []
+    for _ in range(n):
+        row = [rg.choice((98, 99, 100, 0xFFFF, rg.randrange(100))), rg.choice((997, 998, 999, 1000, rg.randrange(999)))]
+        cpu.wr(STRONG_BLOWS, 2, row[0])
+        cpu.wr(STAT_36, 2, row[1])
+        del log[:]
+        call(cpu, STRONG_BLOW)
+        rows.append(row + [cpu.rd(STRONG_BLOWS, 2), cpu.rd(STAT_36, 2), len(log)] + log + [1])
+    cpu.hooks.clear()
+    cpu.hooks.update(was)
+    for a, v in keep:
+        cpu.wr(a, 2, v)
     return rows
 
 

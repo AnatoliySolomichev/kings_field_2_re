@@ -1517,6 +1517,11 @@ each one is also in its function's marker, as `partial` and what differs:
   for its bank and music apart, and nothing when they are in hand, where the
   port began the music again; and that a warp inside a level can change
   both, where the port changed neither. Checked headless on levels 13 and 12.
+* **Four of the player's small routines, held to the game's own --
+  2026-12-25.** `strong_blow` (`strong_blow_cases`, 300 of 300) announces
+  "Strength Up" (banner 1) as the hundredth strong blow raises stat 36, which the port had
+  left out; `player_state_reset`, `player_tilt_spring` and the spin's start
+  (`sub_80030af8`) through `tools/against.py`, 420 of 420 each, as they were.
 * **When a creature appears, held to the game's own -- 2026-12-25.**
   `actor_activate` (`activate_cases`, 1500 of 1500 calls) and `actor_spawn`
   (`actor_spawn_cases`, 300 of 300). The rule was right; the spawn left out

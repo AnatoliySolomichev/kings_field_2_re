@@ -358,6 +358,33 @@ def make_vertical_pre(rng, cpu):
     return []
 
 
+# The player's block but the view's sums (0x801b2608..260e), which the game
+# works out at player_controller's end and the port whenever it asks, so that
+# a tilt changed changes them.
+TILTED = [(0x801B24F0, 0x118), (0x801B2610, 0x70)]
+
+
+def make_player_alone(rng, cpu):
+    """The player strewn as for the hits, and what player_state_reset puts
+    away: the two speeds, the nod, the scene's three angles."""
+    _player(rng, cpu)
+    for a in (0x801B2646, 0x801B2648, 0x801B2628, 0x801B2620, 0x801B2622, 0x801B2624):
+        put(cpu, a, 2, rng.randrange(0x10000))
+    return []
+
+
+def make_tilt_spring(rng, cpu):
+    """The player strewn, and the three tilts and their velocities: about
+    the spring's 4 either side of 0, at rest, and anywhere."""
+    _player(rng, cpu)
+    for i in range(3):
+        v = rng.choice((0, rng.randrange(-9, 10), rng.randrange(-0x100, 0x100), rng.randrange(-0x8000, 0x8000)))
+        put(cpu, 0x801B2618 + 2 * i, 2, v)
+        put(cpu, TILT_VEL + 2 * i, 2, rng.choice((0, -v, rng.randrange(-9, 10), rng.randrange(-0x100, 0x100),
+                                                  rng.randrange(-0x8000, 0x8000))))
+    return []
+
+
 def make_drain_heal(rng, cpu):
     """The player strewn as for the hits (HP and its most among them), and
     what weapon 0x1f's blow rolls, 1 to 9 -- or a step past either end."""
@@ -2171,6 +2198,11 @@ SPECS = {s.name: s for s in (
          {SOUND_PLAY_2D: ("sound_play_2d", 2)}, allow=PADS, context=PLAYER_BLOCK),
     Spec("player_restore", 0x8002B3A8, "player.gd", "_restore", make_restore,
          allow={**PADS, **RESTORE_ALLOW}, context=PLAYER_BLOCK),
+    Spec("player_state_reset", 0x8003078C, "player.gd", "_knock_end", make_player_alone,
+         allow={0x801B262A + i: "the view nod's other two, which nothing in the port sets" for i in range(4)},
+         context=TILTED),
+    Spec("player_tilt_spring", 0x8003047C, "player.gd", "_tilt", make_tilt_spring, context=TILTED),
+    Spec("sub_80030af8", 0x80030AF8, "player.gd", "_spin_start", make_player_alone, context=PLAYER_BLOCK),
     Spec("clear_movement_state", 0x8002B6F0, "player.gd", "clear_movement",
          make_clear_movement, context=PLAYER_BLOCK),
     Spec("item_consume", 0x8001B254, "player.gd", "item_consume", make_item_consume,

@@ -1261,7 +1261,10 @@ func _against() -> bool:
 						seen[a + i] = true
 						if out.has(a + i) and int(out[a + i]) != ((v >> (8 * i)) & 0xFF) and why == "":
 							why = "0x%x: the game left 0x%02x, the port 0x%02x" % [a + i, int(out[a + i]), (v >> (8 * i)) & 0xFF]
-				elif v != int(before[j]) and why == "":
+				# one worked out (view_yaw) goes with what it is worked out of: held
+				# still only where the case has it
+				elif v != int(before[j]) and why == "" and (e.size() > 3 or _touches(around, a, size)
+						or _touches(inp, a, size)):
 					why = "0x%x: the game left it alone, the port made it %d (was %d)" % [a, v, int(before[j])]
 			for k in out:
 				if not seen.has(k) and not allow.has(str(k)) and why == "":
@@ -2465,6 +2468,12 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 			pl._restore()
 		"clear_movement_state":
 			pl.clear_movement()
+		"player_state_reset":
+			pl._knock_end()
+		"player_tilt_spring":
+			pl._tilt()
+		"sub_80030af8":
+			pl._spin_start()
 		"item_consume":
 			pl.item_consume(int(a[0]))
 		"save_loaded_fixup":
@@ -4165,6 +4174,14 @@ func _routines() -> bool:
 					got = 1 if str(act_got) == str(c.slice(15, c.size() - 1)) else 0
 					if got == 0 and first == "":
 						first = "actor_activate %s: godot %s, the game %s" % [str(c.slice(0, 15)), str(act_got), str(c.slice(15))]
+				"strong_blow":
+					var sb_st := {"count": c[0], "stat": c[1]}
+					var sb_got := []
+					for x in (load("res://player.gd") as GDScript).strong_blow(sb_st):
+						sb_got.append(int(x[1]) if str(x[0]) == "announce" else 0x100)
+					got = 1 if [int(sb_st["count"]), int(sb_st["stat"]), sb_got.size()] + sb_got == c.slice(2, c.size() - 1) else 0
+					if got == 0 and first == "":
+						first = "strong_blow %s: godot %s %s" % [str(c), str(sb_st), str(sb_got)]
 				"opening_music":
 					# cutscene.gd _music's calls; $s1 is whether there is a scene at all
 					var om: Array = KFMenu.pause_music(int(c[2]), int(c[3]), int(c[4]), int(c[0]) == 1) if int(c[1]) == 1 else []

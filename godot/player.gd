@@ -2634,16 +2634,23 @@ func _spin() -> void:
 # creature there whose +0x28 has 8 spins the player from state 0
 # (sub_80030af8: state 5, the spin 0).
 # @orig game:0x80032028 player_controller+0x105c  status:transcribed -- the view's sums (_view, view_angles) and the spot test; grid_mark not called, the port's marks being worked out from where things stand
-# @orig game:0x80030af8 sub_80030af8  status:transcribed -- state 5 from state 0, the spin from 0
 func _end_view() -> void:
 	_view()
 	var an := get_node_or_null("../Actors")
 	if an == null or not an.has_method("spot_taken"):
 		return
 	var k: int = an.spot_taken(gx, gy, gz, 1, 0x6A4)
-	if k != -1 and int(an.actors[k].get("eflags", 0)) & 8 and pstate == 0:
-		pstate = 5
-		push[0] = 0
+	if k != -1 and int(an.actors[k].get("eflags", 0)) & 8:
+		_spin_start()
+
+
+# The spin begun, from state 0 alone: state 5, the angle 0.
+# @orig game:0x80030af8 sub_80030af8  status:verified -- tools/against.py, 420 of 420 cases of the game's own over the player strewn; the self-test
+func _spin_start() -> void:
+	if pstate != 0:
+		return
+	pstate = 5
+	push[0] = 0
 
 
 # A scene's frame of the player's (states 7, 8, 9), the record at seq_data +
@@ -2992,7 +2999,7 @@ func view_angles() -> Array:
 # character -- against the creature, and what comes back: experience through
 # award_exp, and a strong blow counted towards the stat (0x8002a074, one in
 # a hundred).
-# @orig game:0x8002a074 strong_blow  status:transcribed -- a strong blow counted, one in a hundred to stat 36; the strike is actors.gd's, the experience levelup.gd's
+# @port engine -- the strike actors.gd's, a strong one counted (strong_blow), the experience levelup.gd's
 func _blow(rec: PackedByteArray, strength: int, push_back: bool) -> void:
 	var an := get_node_or_null("../Actors")
 	if an == null or not an.has_method("strike"):
@@ -3005,12 +3012,33 @@ func _blow(rec: PackedByteArray, strength: int, push_back: bool) -> void:
 	if r.is_empty():
 		return
 	if bool(r.get("strong", false)):
-		strong_hits += 1
-		if strong_hits >= 100:           # 0x8002a074
-			strong_hits = 0
-			character["stat36"] = mini(int(character["stat36"]) + 1, 999)
-			recalc_stats()
+		var st := {"count": strong_hits, "stat": int(character["stat36"])}
+		var calls := strong_blow(st)
+		strong_hits = int(st["count"])
+		character["stat36"] = int(st["stat"])
+		for c in calls:
+			if str(c[0]) == "announce":
+				KFMessages.announce(int(c[1]))
+			else:
+				recalc_stats()
 	_award(r)
+
+
+# strong_blow (0x8002a074): a strong blow counted; the hundredth is one more
+# to stat 36, the count 0 again and the stats worked out -- and announced, by
+# banner 1, unless the stat was at its 999. Until 2026-12-25 the port said
+# nothing. The calls it makes, over `st`'s count and stat.
+# @orig game:0x8002a074 strong_blow  status:verified -- tools/routines.py strong_blow_cases, 300 of 300 calls of the game's own over strewn counts and stats, announce and player_recalc_stats stood in for: both after and the calls in order; the self-test
+static func strong_blow(st: Dictionary) -> Array:
+	st["count"] = (int(st["count"]) + 1) & 0xFFFF
+	if int(st["count"]) < 100:
+		return []
+	st["stat"] = (int(st["stat"]) + 1) & 0xFFFF
+	st["count"] = 0
+	if int(st["stat"]) < 1000:
+		return [["announce", 1], ["recalc"]]
+	st["stat"] = 999
+	return [["recalc"]]
 
 
 # What an effect's hit on a creature leaves the player (actor_take_hit's calls
@@ -3356,7 +3384,7 @@ func _query31(x: int, y: int, z: int) -> Dictionary:
 
 # 0x8003047c: each tilt driven back to 0 by the spring at 0x80016168 -- within
 # 4 of it and no faster than 8, snap; else 8 towards it and 4 of friction.
-# @orig game:0x8003047c player_tilt_spring  status:transcribed -- a shake of 0x2a lasts 28 frames, both recorded knock-backs
+# @orig game:0x8003047c player_tilt_spring  status:verified -- tools/against.py, 420 of 420 cases of the game's own over tilts and velocities strewn, the snap's bound among them; the self-test; and a shake of 0x2a lasts 28 frames, both recorded knock-backs
 func _tilt() -> void:
 	for i in 3:
 		tilt_vel[i] = coll._s16(_spring(coll._s16(int(tilt[i])), int(tilt_vel[i])))
@@ -3746,7 +3774,7 @@ var bg_keep = null                  # the world's background colour while the wa
 
 
 # 0x8003078c: back to state 0 with both speeds and every view offset at 0.
-# @orig game:0x8003078c player_state_reset  status:transcribed
+# @orig game:0x8003078c player_state_reset  status:verified -- tools/against.py, 420 of 420 cases of the game's own over the player strewn: every field, and nothing else touched; the self-test
 func _knock_end() -> void:
 	pstate = 0
 	fwd_speed = 0
