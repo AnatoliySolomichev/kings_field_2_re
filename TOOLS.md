@@ -2249,7 +2249,9 @@ of every entry, 300 of 300 against `ai.gd volley`. And `collide_surface`
 holds it, places, heights, radii and heights strewn, 600 of 600 against
 `collision.gd surface_of` over the port's level 0 -- the surface and the
 layer (always the second on level 0, whose cells keep their height there
-alone).
+alone). And the same for a creature (`creature_surface_cases`): at level
+0's water, its height with its flags' two bits in the top, 600 of 600
+against `ai.gd v_surface`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

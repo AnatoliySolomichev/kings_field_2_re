@@ -3925,6 +3925,16 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"creature_surface":
+					# ai.gd v_surface over level 0's collision for a creature whose
+					# flags carry the two bits
+					var cv := KFCreatureAI.new()
+					cv.coll = coll
+					var cv_got: Array = cv.v_surface({"px": c[0], "py": c[1], "pz": c[2], "radius": c[3], "height": c[4],
+						"eflags": c[5]})
+					got = 1 if [int(cv_got[0]), int(cv_got[1]), int(cv_got[2])] == c.slice(6, 9) else 0
+					if got == 0 and first == "":
+						first = "creature_surface %s: godot %s, the game %s" % [str(c.slice(0, 6)), str(cv_got), str(c.slice(6, 9))]
 				"collide_surface":
 					# collision.gd surface_of over level 0's collision, which the
 					# snapshot's is

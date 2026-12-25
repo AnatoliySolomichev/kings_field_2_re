@@ -468,12 +468,19 @@ def fenced(lvl, x, y, z, body):
     return bool(c[collision.layer_of(c, ymid) + 4] & FENCE)
 
 
+def creature_body(a):
+    """A creature's queries' fifth argument: its height, with its flags
+    0xc000 in the top bits (andi 0xc000, sll 16) -- 0x80000000 makes the
+    water's plane (0x18) a floor, 0x40000000 a ceiling."""
+    return a["height"] | ((a.get("flags", 0) & 0xC000) << 16)
+
+
 def creature_query(lvl, a, x, y, z):
     """collide_query for a creature, as far as the tiles go: its radius and
     height, and the fence."""
     import movement
     mask, cur = movement.query(lvl, x, y, z, radius=a["radius"],
-                               body=a["height"])
+                               body=creature_body(a))
     if CREATURE_LAYERS & 2 and fenced(lvl, x, y, z, a["height"]):
         mask, cur = mask | 1, FENCED_SURFACE
     return mask, cur
@@ -586,7 +593,7 @@ def move_horizontal(a, lvl, flags, others=(), player=None):
                 ax = (a["radius"] << 1) * (1 if sx > 0 else -1) if sx else 0
                 for px, pz in ((a["x"], a["z"] + az), (a["x"] + ax, a["z"])):
                     _m, c2 = movement.query(lvl, px, a["y"], pz, radius=a["radius"],
-                                            body=a["height"])
+                                            body=creature_body(a))
                     lowest = max(lowest, c2)
                 if a["y"] < lowest - 0x44C:
                     seen |= 0x100
@@ -641,7 +648,7 @@ def v_surface(a, lvl):
     flags: (the surface, its base, the layer's offset)."""
     import movement
     _m, surf = movement.query(lvl, a["x"], a["y"], a["z"], radius=a["radius"],
-                              body=a["height"], ymid=a["y"] - 0x500)
+                              body=creature_body(a), ymid=a["y"] - 0x500)
     off, base = _layer_base(lvl, a["x"], a["z"], a["y"] - 0x500)
     return surf, base, off
 

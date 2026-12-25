@@ -436,6 +436,7 @@ def cases(n=300, snap=SNAP):
     out["actor_tint"] = tint_cases(cpu, rg)
     out["volley"] = volley_cases(cpu, rg)
     out["collide_surface"] = surface_cases(rg)
+    out["creature_surface"] = creature_surface_cases(rg)
     return out
 
 
@@ -2103,6 +2104,41 @@ def surface_cases(rg, n=600):
         h = rg.choice((0x6A4, 0x400, rg.randrange(0x100, 0x1000)))
         got = call(cpu, COLLIDE_SURFACE, x, y, z, r, h)
         rows.append([x, y, z, r, h, got, 2 if cpu.rd(LAYER_OFFSET, 2) != 0 else 1, 1])
+    return rows
+
+
+def creature_surface_cases(rg, n=600):
+    """collide_surface (0x80033b10) as actor_move_vertical asks it for a
+    creature: its height with the creature's flags 0xc000 in the top bits
+    (0x80000000 makes the water's plane, shape opcode 0x18, a floor,
+    0x40000000 a ceiling), the game's own over level 0's collision as the
+    snapshot holds it, on a machine of its own -- at the cells whose shape
+    has a water plane (coll00.json's), heights about the water and the
+    floor, the four settings of the two bits. Each row: x, y, z, the
+    radius, the height, the flags (0, 0x4000, 0x8000, 0xc000), the surface,
+    collision_scratch, collision_layer_offset, and 1."""
+    import mipsrun
+    lvl = json.load(open(os.path.join(ROOT, "out", "godot", "coll00.json")))
+    cells, shapes = lvl["cells"], lvl["shapes"]
+    water = []
+    for i in range(0, len(cells), 3):
+        sh = shapes.get(str(cells[i]))
+        if sh:
+            for ins in sh.get("ins", []):
+                if int(ins[0]) == 0x18:
+                    water.append((i // 6, -128 * cells[i + 2], int(ins[1][0])))
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    rows = []
+    for _ in range(n):
+        cell, base, level = rg.choice(water)
+        x = ((cell % 80) << 11) + rg.randrange(0x800)
+        z = ((cell // 80) << 11) + rg.randrange(0x800)
+        y = rg.choice((base + level, base)) + rg.choice((0, -1, 1, rg.randrange(-0x400, 0x400)))
+        r = rg.choice((0x100, 0x200, 0x320, rg.randrange(0x40, 0x600)))
+        h = rg.choice((0x400, 0x6A4, rg.randrange(0x100, 0x1000)))
+        fl = rg.choice((0, 0x4000, 0x8000, 0xC000))
+        got = call(cpu, COLLIDE_SURFACE, x, y, z, r, h | (fl << 16))
+        rows.append([x, y, z, r, h, fl, got, s32(cpu.rd(LAYER_BASE, 4)), cpu.rd(LAYER_OFFSET, 2), 1])
     return rows
 
 

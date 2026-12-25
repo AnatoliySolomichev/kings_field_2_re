@@ -499,11 +499,14 @@ func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
 		with_player := true) -> Dictionary:
 	var keep_r := coll.radius
 	var keep_b := coll.body
+	var keep_f := coll.flags
 	coll.radius = int(a["radius"])
 	coll.body = int(a["height"])
+	coll.flags = creature_flags(a)
 	var q := coll.query(x, int(a["py"]), z)
 	coll.radius = keep_r
 	coll.body = keep_b
+	coll.flags = keep_f
 	if coll.fenced(q):                  # 0x80033f94: flag 2 of the creatures' 0x93
 		q["mask"] = int(q["mask"]) | 1
 		q["floor"] = KFCollision.FENCED_SURFACE
@@ -529,12 +532,25 @@ func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
 func _floor_at(a: Dictionary, x: int, z: int) -> int:
 	var keep_r := coll.radius
 	var keep_b := coll.body
+	var keep_f := coll.flags
 	coll.radius = int(a["radius"])
 	coll.body = int(a["height"])
+	coll.flags = creature_flags(a)
 	var f := int(coll.query(x, int(a["py"]), z)["floor"])
 	coll.radius = keep_r
 	coll.body = keep_b
+	coll.flags = keep_f
 	return f
+
+
+# What a creature's queries hand the tiles above its height: its flags
+# 0xc000 in the fifth argument's top bits (actor_move_horizontal,
+# actor_move_vertical, actor_move_3d: andi 0xc000, sll 16) -- 0x80000000
+# makes the water's plane (0x18) a floor, 0x40000000 a ceiling. The kinds of
+# models 66 and 67 have 0x8000.
+# @port helper -- the top bits of a creature's queries' fifth argument
+static func creature_flags(a: Dictionary) -> int:
+	return (int(a.get("eflags", 0)) & 0xC000) << 16
 
 
 # actor_move_horizontal (0x8004dbc8): tools/ai.py move_horizontal.
@@ -657,15 +673,18 @@ func move_horizontal(a: Dictionary, flags: int, others: Array, player: Vector3i)
 # collide_surface (0x80033b10) at the creature, its radius and height:
 # [the surface, the layer's base (collision_scratch), the layer's offset 0
 # or 5 (collision_layer_offset)].
-# @orig game:0x80033b10 collide_surface  status:transcribed -- at a creature's size, with the base and the layer select_cell_layer leaves
+# @orig game:0x80033b10 collide_surface  status:verified -- at a creature's size and with its flags' two bits in the height's top, with the base and the layer select_cell_layer leaves: tools/routines.py creature_surface_cases, 600 of 600 calls of the game's own over level 0's collision at its water's cells, the four settings of the bits; the self-test
 func v_surface(a: Dictionary) -> Array:
 	var keep_r := coll.radius
 	var keep_b := coll.body
+	var keep_f := coll.flags
 	coll.radius = int(a["radius"])
 	coll.body = int(a["height"])
+	coll.flags = creature_flags(a)
 	var q := coll.query(int(a["px"]), int(a["py"]), int(a["pz"]), int(a["py"]) - 0x500)
 	coll.radius = keep_r
 	coll.body = keep_b
+	coll.flags = keep_f
 	return [int(q["floor"]), int(q["base"]), 5 if int(q["at"]) >= 0 and int(q["at"]) % 6 == 3 else 0]
 
 
