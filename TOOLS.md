@@ -2179,7 +2179,10 @@ over strewn pitches, facings and reaches, 400 of 400 against `weapon.gd
 probe`. And `object_give_point` (`give_point_cases`): the offset, the
 pitch, the facing, dy, dz and the place strewn, 400 of 400 against `loot.gd
 eye_point`. And `key_test` (`key_test_cases`): an object's opcode, state
-and lock and the key strewn, 600 of 600 against `loot.gd key_test`.
+and lock and the key strewn, 600 of 600 against `loot.gd key_test`. And
+the map's mark of the cell walked (`map_walk_cases`): `player_controller`'s
+stretch from `0x80031010`, `level_change_busy`, its phase and the place
+strewn, 600 of 600 against `map.gd walk`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

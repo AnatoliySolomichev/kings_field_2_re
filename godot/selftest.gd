@@ -3925,6 +3925,30 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"map_walk":
+					# map.gd walk behind its gate, over walked bits cleared first
+					var keep_busy := KFGame.level_change_busy
+					var keep_phase := KFGame.level_change_phase
+					var keep_walked: PackedByteArray = KFMap.walked.duplicate()
+					KFGame.level_change_busy = KFCreatureAI.s16(c[0])
+					KFGame.level_change_phase = KFCreatureAI.s16(c[1])
+					KFMap.walked = PackedByteArray()
+					KFMap.walked.resize(800)
+					KFMap.walk(c[2], c[3])
+					var mw_at := -1
+					var mw_v := 0
+					for k in 800:
+						if KFMap.walked[k] != 0:
+							mw_at = k
+							mw_v = KFMap.walked[k]
+							break
+					KFGame.level_change_busy = keep_busy
+					KFGame.level_change_phase = keep_phase
+					KFMap.walked = keep_walked
+					got = 1 if [mw_at, mw_v] == c.slice(4, 6) else 0
+					if got == 0 and first == "":
+						first = "map_walk busy %d phase %d at (%d, %d): godot %s, the game %s" % [c[0], c[1], c[2], c[3],
+							str([mw_at, mw_v]), str(c.slice(4, 6))]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)

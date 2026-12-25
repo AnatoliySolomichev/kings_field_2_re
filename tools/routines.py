@@ -413,6 +413,7 @@ def cases(n=300, snap=SNAP):
     out["blow_probe"] = probe_cases(cpu, rg)
     out["give_point"] = give_point_cases(cpu, rg)
     out["key_test"] = key_test_cases(cpu, rg)
+    out["map_walk"] = map_walk_cases(cpu, rg)
     return out
 
 
@@ -1177,6 +1178,47 @@ def key_test_cases(cpu, rg, n=600):
         cpu.wr(rec + 0x38, 1, lock)
         answer = call(cpu, KEY_TEST, rec, key)
         rows.append([op, state, lock, key, answer, cpu.rd(rec + 0x38, 1), 1])
+    return rows
+
+
+MAP_WALK_AT, MAP_WALK_END, MAP_WALKED = 0x80031010, 0x80031118, 0x801B594C
+LEVEL_CHANGE_BUSY, LEVEL_CHANGE_PHASE = 0x8018FAD4, 0x8018FAD6
+
+
+def map_walk_cases(cpu, rg, n=600):
+    """player_controller's mark of the cell walked (0x80031010..0x80031118),
+    the game's own stretch: level_change_busy and its phase (0 and 1 and the
+    phases the gate names among them) and the player's place on the level's
+    grid strewn, the walked bits cleared first. Each row: busy, the phase,
+    x, z, the byte it set (-1 none), its value, and 1."""
+    import mipsrun
+    rows = []
+    for _ in range(n):
+        busy = rg.choice((0, 0, 0, 1, 1, 2, rg.randrange(-4, 8)))
+        phase = rg.choice((0, 1, 2, 3, 4, 0xF0, 5, rg.randrange(0x100)))
+        x, z = rg.randrange(0, 80 << 11), rg.randrange(0, 80 << 11)
+        for k in range(0, 800, 4):
+            cpu.wr(MAP_WALKED + k, 4, 0)
+        cpu.wr(LEVEL_CHANGE_BUSY, 2, busy & 0xFFFF)
+        cpu.wr(LEVEL_CHANGE_PHASE, 2, phase & 0xFFFF)
+        cpu.wr(PLAYER_POS, 4, x)
+        cpu.wr(PLAYER_POS + 8, 4, z)
+        cpu.r[16] = PLAYER_POS             # $s0, as player_controller keeps it
+        cpu.r[29] = mipsrun.STACK
+        cpu.pc = MAP_WALK_AT
+        steps = 0
+        while cpu.pc != MAP_WALK_END:
+            cpu.step()
+            steps += 1
+            if steps > 500:
+                raise RuntimeError("the map's mark ran away")
+        set_at, value = -1, 0
+        for k in range(800):
+            b = cpu.rd(MAP_WALKED + k, 1)
+            if b:
+                set_at, value = k, b
+                break
+        rows.append([busy, phase, x, z, set_at, value, 1])
     return rows
 
 

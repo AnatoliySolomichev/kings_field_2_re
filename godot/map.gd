@@ -74,7 +74,7 @@ static func _bit(b: PackedByteArray, o: int, k: int) -> bool:
 # (0x8018fad6) is past 0..3 and 0xf0; the port keeps both in KFGame
 # (level_change_busy, level_change_phase; 0 at rest, so play marks every
 # frame).
-# @orig game:0x800310b0 player_controller+0xe4  status:transcribed -- whole: the cell's bit behind the busy/phase gate (KFGame.level_change_busy and level_change_phase; 0 at rest, a change synchronous in the port)
+# @orig game:0x800310b0 player_controller+0xe4  status:verified -- whole: the cell's bit behind the busy/phase gate (KFGame.level_change_busy and level_change_phase; 0 at rest, a change synchronous in the port); tools/routines.py map_walk_cases, 600 of 600 runs of the game's own stretch from 0x80031010 over strewn busy, phases and places; the self-test
 static func walk(px: int, pz: int) -> void:
 	if KFGame.level_change_busy != 0:
 		var busy := int(KFGame.level_change_busy)
