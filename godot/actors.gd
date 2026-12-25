@@ -1059,7 +1059,7 @@ func behaviour_of(slot: int, op: int):
 
 
 # 0x8004c1f0
-# @orig game:0x8004c1f0 actor_activate  status:transcribed -- the rule for when a creature appears
+# @orig game:0x8004c1f0 actor_activate  status:verified -- the rule for when a creature appears: tools/routines.py activate_cases, 1500 of 1500 calls of the game's own over strewn states, categories, chances, rings, leaders and rolls, in_range its own and the routines it calls stood in for: the state, the rolls made, the calls in order; the self-test
 func _activate(k: int, px: int, pz: int) -> void:
 	var a: Dictionary = actors[k]
 	var st: int = a["st"]
@@ -1111,7 +1111,7 @@ func _activate(k: int, px: int, pz: int) -> void:
 
 # 0x8004c380: spawn, unless 0x8004d644 finds the spot taken; then the
 # entrance (0x15, 6, 0x1a), or with none actor_pick at once
-# @orig game:0x8004c380 actor_activate+0x190  status:transcribed -- a label inside actor_activate
+# @orig game:0x8004c380 actor_activate+0x190  status:verified -- through the same check
 func _try(k: int, d: int) -> void:
 	if _taken(k) != -1:
 		_block(k, "spot taken")
@@ -1126,7 +1126,7 @@ func _try(k: int, d: int) -> void:
 # actor_tick_driver's own choosing and its tick. Until 2026-12-24 the port
 # left it idle until its slot's choosing frame, up to three frames on, and a
 # part took the entrance a part does not take.
-# @orig game:0x8004c408 actor_activate+0x218  status:transcribed -- actor_pick with the waking's distance
+# @orig game:0x8004c408 actor_activate+0x218  status:verified -- actor_pick with the waking's distance, through the same check
 func _woken(k: int, d: int) -> void:
 	var a = actors[k]
 	if a == null or not kinds.has(int(a["kind"])) or player == null:
@@ -1136,18 +1136,22 @@ func _woken(k: int, d: int) -> void:
 
 
 # 0x8004c418: category 2 just waits; any other is held
-# @orig game:0x8004c418 actor_activate+0x228  status:transcribed -- a label inside actor_activate
+# @orig game:0x8004c418 actor_activate+0x228  status:verified -- through the same check
 func _block(k: int, why: String) -> void:
 	if actors[k]["cat"] != 2:
 		_state(k, HELD, why)
 
 
 # 0x8004b868 and 0x8004b698. The floor it stands on (+3) is its home's
-# (+6), none for category 3. With `entry` the entrance actor_activate gives
+# (+6), none for category 3; its pitch and roll (+0x40, +0x44) 0, its yaw the
+# placement's, or a roll's -- until 2026-12-25 a creature that came down
+# tilted woke again tilted. With `entry` the entrance actor_activate gives
 # all but a part; true when one was switched in.
-# @orig game:0x8004b868 actor_spawn  status:transcribed
+# @orig game:0x8004b868 actor_spawn  status:verified -- tools/routines.py actor_spawn_cases, 300 of 300 calls of the game's own with actor_wake its own under it: the layer, the state, the three angles; the self-test
 func _spawn(k: int, entry := true) -> bool:
 	var a: Dictionary = actors[k]
+	a["pitch"] = 0
+	a["roll"] = 0
 	a["ry"] = a["yaw"]
 	a["floor"] = 0 if int(a["cat"]) == 3 else int(a["layer"])
 	_home(a)
@@ -1418,7 +1422,10 @@ func _home(a: Dictionary) -> void:
 # The game's rand, the one sequence every caller moves along (KFRand).
 # @port helper -- KFRand.rand, which ai.gd's seam is handed
 func _rand() -> int:
-	return KFRand.rand()
+	return int(rolls.call()) if rolls.is_valid() else KFRand.rand()
+
+
+var rolls: Callable                # what the self-test feeds in place of rand; unset in play
 
 
 # @port helper -- writes the state, the game's +9, and logs the change

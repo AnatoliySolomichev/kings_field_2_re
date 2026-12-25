@@ -21,6 +21,7 @@ halfwords, the matrix every model is drawn by, which the port's float
 inside the call: `render_frame` is stood in and the clock it draws at logged.
 """
 import json
+import math
 import os
 import random
 import struct
@@ -445,6 +446,8 @@ def cases(n=300, snap=SNAP):
     out["scene_walk"] = scene_walk_cases(cpu, random.Random(0x315F4))
     out["creature_others"] = creature_others_cases(random.Random(0x33F38))
     out["drop"] = drop_cases(cpu, random.Random(0x46294))
+    out["actor_activate"] = activate_cases(cpu, random.Random(0x4C1F0))
+    out["actor_spawn"] = actor_spawn_cases(cpu, random.Random(0x4B868))
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"], out["way_in"] = level_change_cases(rg)
@@ -2686,6 +2689,106 @@ def drop_cases(cpu, rg, n=300):
             del cpu.hooks[a]
         else:
             cpu.hooks[a] = h
+    return rows
+
+
+ACTOR_ACTIVATE, CURRENT_DEF, ACTOR_LEADER, ANYWHERE = 0x8004C1F0, 0x8018FAB0, 0x8018FABC, 0x801B24F2
+ACTIVATE_CALLS = {0x8004B868: 1, 0x8004B560: 3, 0x8004B94C: 4, 0x8004BF1C: 2}
+
+
+def activate_cases(cpu, rg, n=1500):
+    """actor_activate, the game's own, a call each over a creature strewn: its
+    state (+9, 0 to 3), category (0 to 4), chance (+0xa) and kind's two rings
+    (+0xa, +0xb), its place about their edges from the player, spawn_anywhere,
+    its leader up or not; in_range its own, rand's one draw fed,
+    actor_spot_taken and kind_behaviour_with_op answered for, actor_spawn (+9
+    made 1), actor_stand_at_home, actor_switch, actor_pick and grid_mark stood
+    in for, all but the last logged. Each row: the state, the category, the
+    chance, the two rings, x, y, z, the player's x and z, spawn_anywhere, the
+    leader's +9, whether the spot is taken, whether there is an entrance, the
+    draw; then the state after, whether rand was called, the calls' count and
+    each as [1 spawn, 2 pick, 3 home, 4 switch; the distance picked with, else
+    0]; and 1."""
+    me, lead = ACTOR_TABLE + ACTOR_STRIDE * 7, ACTOR_TABLE + ACTOR_STRIDE * 8
+    kind = ENTITY_TABLE + ENTITY_STRIDE * 5
+    span = [(me, 2 * ACTOR_STRIDE), (kind, ENTITY_STRIDE), (CURRENT_DEF, 0x10), (PLAYER_POS, 12), (ANYWHERE, 1)]
+    keep = [(a + i, cpu.rd(a + i, 1)) for a, m in span for i in range(m)]
+    was = dict(cpu.hooks)
+    log, st = [], {}
+
+    def on(a, code):
+        def hook(c):
+            log.append([code, s32(c.r[4]) if code == 2 else 0])
+            if code == 1:
+                c.wr(me + 9, 1, 1)
+            return 0
+        cpu.hooks[a] = hook
+    for a, code in ACTIVATE_CALLS.items():
+        on(a, code)
+    cpu.hooks[GRID_MARK] = lambda c: 0
+    cpu.hooks[SPOT_TAKEN] = lambda c: 3 if st["taken"] else 0xFFFFFFFF
+    cpu.hooks[0x8004C068] = lambda c: kind + 0x40 if st["entry"] == c.r[5] else 0
+
+    def rand(c):
+        st["rolled"] += 1
+        return st["draw"]
+    cpu.hooks[RAND] = rand
+    rows = []
+    for _ in range(n):
+        state, cat = rg.choice((0, 0, 0, 1, 2, 3)), rg.randrange(5)
+        chance = rg.choice((0, 0xFF, 0x80, rg.randrange(0x100)))
+        act = rg.randrange(1, 12)
+        deact = act + rg.randrange(0, 4)
+        px, pz = rg.randrange(80 << 11), rg.randrange(80 << 11)
+        d = rg.choice((act << 11, act + 1 << 11, deact << 11)) + rg.choice((-1, 0, 1, rg.randrange(-0x900, 0x900)))
+        t = rg.random() * 2 * math.pi
+        x, y, z = px + int(d * math.cos(t)), -rg.randrange(0x4000), pz + int(d * math.sin(t))
+        st.update(taken=rg.random() < 0.3, entry=rg.choice((0, 0x15, 6, 0x1A)), draw=rg.randrange(0x8000), rolled=0)
+        anywhere, up = rg.choice((0, 0, 1)), rg.choice((0, 1, 1, 2, 3))
+        for a, w, v in ((me + 9, 1, state), (me, 1, cat), (me + 0xA, 1, chance), (me + 0x2C, 4, x), (me + 0x30, 4, y),
+                        (me + 0x34, 4, z), (kind + 0xA, 1, act), (kind + 0xB, 1, deact), (lead + 9, 1, up),
+                        (CURRENT_ACTOR, 4, me), (CURRENT_DEF, 4, kind), (ACTOR_LEADER, 4, lead),
+                        (PLAYER_POS, 4, px), (PLAYER_POS + 8, 4, pz), (ANYWHERE, 1, anywhere)):
+            cpu.wr(a, w, v & ((1 << 8 * w) - 1))
+        del log[:]
+        call(cpu, ACTOR_ACTIVATE)
+        rows.append([state, cat, chance, act, deact, x, y, z, px, pz, anywhere, up, int(st["taken"]),
+                     1 if st["entry"] else 0, st["draw"], cpu.rd(me + 9, 1), st["rolled"], len(log)]
+                    + [v for c in log for v in c] + [1])
+    cpu.hooks.clear()
+    cpu.hooks.update(was)
+    for a, v in keep:
+        cpu.wr(a, 1, v)
+    return rows
+
+
+def actor_spawn_cases(cpu, rg, n=300):
+    """actor_spawn, the game's own with actor_wake its own under it, over a
+    creature's strewn category, layer (+6), yaw (+0x20), +5 and turn (+0x40
+    to +0x44): actor_copy_kind, actor_stand_at_home and grid_mark stood in
+    for, rand's draw fed. Each row: the category, the layer, the yaw, +5, the
+    draw; then +3, +9 and +0x40 to +0x44 after; and 1."""
+    me = ACTOR_TABLE + ACTOR_STRIDE * 7
+    keep = [cpu.rd(me + i, 1) for i in range(ACTOR_STRIDE)]
+    was, st = dict(cpu.hooks), {}
+    for a in (0x8004B560, GRID_MARK, 0x8004B624):
+        cpu.hooks[a] = lambda c: 0
+    cpu.hooks[RAND] = lambda c: st["draw"]
+    rows = []
+    for _ in range(n):
+        row = [rg.randrange(6), rg.choice((1, 2, rg.randrange(0x100))), rg.randrange(0x10000), rg.randrange(0x100),
+               rg.randrange(0x8000)]
+        st["draw"] = row[4]
+        for o, w, v in ((0, 1, row[0]), (6, 1, row[1]), (0x20, 2, row[2]), (5, 1, row[3]), (3, 1, 0x77), (9, 1, 0),
+                        (0x40, 2, rg.randrange(0x10000)), (0x42, 2, rg.randrange(0x10000)),
+                        (0x44, 2, rg.randrange(0x10000))):
+            cpu.wr(me + o, w, v)
+        call(cpu, 0x8004B868, me)
+        rows.append(row + [cpu.rd(me + 3, 1), cpu.rd(me + 9, 1)] + [cpu.rd(me + o, 2) for o in (0x40, 0x42, 0x44)] + [1])
+    cpu.hooks.clear()
+    cpu.hooks.update(was)
+    for i, v in enumerate(keep):
+        cpu.wr(me + i, 1, v)
     return rows
 
 

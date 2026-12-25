@@ -25,6 +25,33 @@ const LEVEL_CALLS := ["music_start", "res_upload_wait", "map_mark_seen", "walked
 	"seq_stop", "seq_close", "vab_load", "tile_table", "res_wait", "vsync", "models_free",
 	"place_player", "light_table_reset", "render_flags_reset", "light_table_step", "status",
 	"fade_frames"]
+# actors.gd with what actor_activate calls stood in for: each logged by its
+# number, the distance actor_pick is handed after it
+const ACTIVATE_STAND_IN := """extends "res://actors.gd"
+var taken := false
+var entry := false
+var draw := 0
+var rolled := 0
+var log := []
+func _rand() -> int:
+	rolled += 1
+	return draw
+func _taken(_k: int) -> int:
+	return 3 if taken else -1
+func _spawn(k: int, entrance := true) -> bool:
+	log.append_array([1, 0])
+	actors[k]["st"] = 1
+	if entrance and entry:
+		log.append_array([4, 0])
+		return true
+	return false
+func _woken(_k: int, d: int) -> void:
+	log.append_array([2, d])
+func _home(_a: Dictionary) -> void:
+	log.append_array([3, 0])
+func _state(k: int, st: int, _why: String) -> void:
+	actors[k]["st"] = st
+"""
 const LOOT_GD := preload("res://loot.gd")   # game_basis, against the game's matrix_from_angles
 const EFFECTS_GD := preload("res://effects.gd")   # player_near (sub_8002b80c), static
 
@@ -3553,6 +3580,7 @@ class PhantomPlayer extends Node3D:
 var target_pl = null
 # an actors.gd for actor_spot's cases, likewise
 var spot_an = null
+var act_an = null
 # an effects.gd for effect_half_back's cases
 var half_fx = null
 # the level object_collide's cases last read, its table and type rows
@@ -4099,6 +4127,44 @@ func _routines() -> bool:
 					got = 1 if str(dr_got) == str(c.slice(0x4E, 0x92)) else 0
 					if got == 0 and first == "":
 						first = "drop %s: godot %s, the game %s" % [str(c.slice(0, 10)), str(dr_got), str(c.slice(0x4E, 0x92))]
+				"actor_spawn":
+					# actors.gd _spawn, with no kind to copy: the fields after
+					var as_an = load("res://actors.gd").new()
+					as_an.actors.resize(200)
+					as_an.actors[7] = {"slot": 7, "st": 0, "cat": c[0], "layer": c[1], "yaw": c[2], "flags": c[3], "model": 0,
+						"kind": 5, "x": 0, "y": 0, "z": 0, "floor": 0x77, "ry": 0x1234, "pitch": 0x321, "roll": 0x432}
+					as_an.rolls = func() -> int: return c[4]
+					as_an._spawn(7)
+					var as_a: Dictionary = as_an.actors[7]
+					got = 1 if [int(as_a["floor"]), int(as_a["st"]), int(as_a["pitch"]) & 0xFFFF, int(as_a["ry"]) & 0xFFFF,
+						int(as_a["roll"]) & 0xFFFF] == c.slice(5, 10) else 0
+					if got == 0 and first == "":
+						first = "actor_spawn %s: godot %s" % [str(c), str(as_a)]
+					as_an.free()
+				"actor_activate":
+					# actors.gd _activate with what it calls stood in for and logged,
+					# as the game's was
+					if act_an == null:
+						var act_gd := GDScript.new()
+						act_gd.source_code = ACTIVATE_STAND_IN
+						act_gd.reload()
+						act_an = act_gd.new()
+						act_an.coll = coll
+						act_an.actors.resize(200)
+					act_an.actors[7] = {"slot": 7, "st": c[0], "cat": c[1], "chance": c[2], "act": c[3], "deact": c[4],
+						"px": c[5], "py": c[6], "pz": c[7], "x": c[5], "y": c[6], "z": c[7], "leader": 8, "model": 0, "kind": 5}
+					act_an.actors[8] = {"slot": 8, "st": c[11]}
+					act_an.spawn_anywhere = int(c[10]) != 0
+					act_an.taken = int(c[12]) != 0
+					act_an.entry = int(c[13]) != 0
+					act_an.draw = c[14]
+					act_an.rolled = 0
+					act_an.log = []
+					act_an._activate(7, c[8], c[9])
+					var act_got: Array = [int(act_an.actors[7]["st"]), act_an.rolled, act_an.log.size() / 2] + act_an.log
+					got = 1 if str(act_got) == str(c.slice(15, c.size() - 1)) else 0
+					if got == 0 and first == "":
+						first = "actor_activate %s: godot %s, the game %s" % [str(c.slice(0, 15)), str(act_got), str(c.slice(15))]
 				"opening_music":
 					# cutscene.gd _music's calls; $s1 is whether there is a scene at all
 					var om: Array = KFMenu.pause_music(int(c[2]), int(c[3]), int(c[4]), int(c[0]) == 1) if int(c[1]) == 1 else []
@@ -4759,6 +4825,9 @@ func _routines() -> bool:
 	if spot_an != null:
 		spot_an.free()
 		spot_an = null
+	if act_an != null:
+		act_an.free()
+		act_an = null
 	if half_fx != null:
 		half_fx.free()
 		half_fx = null

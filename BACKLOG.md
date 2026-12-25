@@ -1517,6 +1517,11 @@ each one is also in its function's marker, as `partial` and what differs:
   for its bank and music apart, and nothing when they are in hand, where the
   port began the music again; and that a warp inside a level can change
   both, where the port changed neither. Checked headless on levels 13 and 12.
+* **When a creature appears, held to the game's own -- 2026-12-25.**
+  `actor_activate` (`activate_cases`, 1500 of 1500 calls) and `actor_spawn`
+  (`actor_spawn_cases`, 300 of 300). The rule was right; the spawn left out
+  the pitch and the roll, which the game puts at 0: a flier that fell
+  tumbling, or came down pitched, woke again the way it fell.
 * **Flags 0x86 + n are "been on level n" -- 2026-12-25.** The six flags the
   conversations read and no writer was known for are `object_trigger`'s
   (`tools/questgraph.py`: 43 of 43 have a writer now). The port has set them
