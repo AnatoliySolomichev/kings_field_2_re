@@ -400,6 +400,7 @@ def cases(n=300, snap=SNAP):
     out["draw_matrix"] = draw_matrix_cases(cpu, rg)
     out["effect_object"] = effect_object_cases(cpu, rg)
     out["creature_draw"] = creature_draw_cases(cpu, rg)
+    out["compass_spring"] = compass_cases(cpu, rg)
     return out
 
 
@@ -709,6 +710,44 @@ def creature_draw_cases(cpu, rg, n=300):
         cpu.wr(slot + i, 1, b)
     del cpu.hooks[VIEW_BITS_AT]
     del cpu.hooks[FOG_RANGE_SET]
+    cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+COMPASS_AT, COMPASS_END, COMPASS_STYLE, COMPASS_YAWS = 0x80042438, 0x80042518, 0x801B25DE, 0x80081C3A
+VIEW_ANGLES = 0x801AEC5C
+
+
+def compass_cases(cpu, rg, n=300):
+    """render_frame's spring for the compass ball (0x80042438..0x80042518),
+    the game's own stretch: the style 1 or 2 (its record the first or the
+    second of the two, 0x24 apart), the velocity at $gp+0xd8, the record's
+    yaw and the view's yaw (0x801aec5e) strewn -- the velocity small, large
+    and either sign. Each row: the style, the velocity, the ball's yaw, the
+    view's yaw, the velocity after, the yaw it writes to its record, and
+    1."""
+    import mipsrun
+    rows = []
+    for _ in range(n):
+        style = rg.choice((1, 2))
+        vel = rg.choice((0, 1, -1, 7, -7, 8, -8, rg.randrange(-0x400, 0x400), rg.randrange(-0x40000, 0x40000)))
+        yaw = rg.choice((0, 0x800, 0xFFF, rg.randrange(0x1000), rg.randrange(0x10000)))
+        view = rg.choice((0, 0x800, rg.randrange(0x1000), (yaw + rg.randrange(-0x20, 0x20)) & 0xFFFF))
+        cpu.wr(COMPASS_STYLE, 1, style)
+        cpu.wr(mipsrun.GP + 0xD8, 4, vel & 0xFFFFFFFF)
+        cpu.wr(COMPASS_YAWS + 36 * (style - 1), 2, yaw)
+        cpu.wr(VIEW_ANGLES + 2, 2, view)
+        cpu.wr(VIEW_ANGLES, 2, rg.randrange(0x1000))
+        cpu.r[29] = mipsrun.STACK - 0x100
+        cpu.pc = COMPASS_AT
+        steps = 0
+        while cpu.pc != COMPASS_END:
+            cpu.step()
+            steps += 1
+            if steps > 5000:
+                raise RuntimeError("the compass's spring ran away")
+        rows.append([style, vel, yaw, view, s32(cpu.rd(mipsrun.GP + 0xD8, 4)),
+                     cpu.rd(COMPASS_YAWS + 36 * (style - 1), 2), 1])
     cpu.r[29] = mipsrun.STACK
     return rows
 

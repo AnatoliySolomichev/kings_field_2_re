@@ -3794,6 +3794,13 @@ func _routines() -> bool:
 						first = "creature_draw flag %d turn %s scale %s place %s eye %s view %s: godot/the game %s" % [c[0],
 							str(c.slice(1, 4)), str(c.slice(4, 7)), str(c.slice(7, 10)), str(c.slice(10, 13)),
 							str(c.slice(13, 16)), str(cd_bad)]
+				"compass_spring":
+					# compass.gd spring: the velocity and the yaw after
+					var sp: Array = load("res://compass.gd").spring(c[1], c[2], c[3])
+					got = 1 if [int(sp[0]), int(sp[1])] == [c[4], c[5]] else 0
+					if got == 0 and first == "":
+						first = "compass_spring velocity %d yaw 0x%x view 0x%x: godot %s, the game [%d, %d]" % [c[1], c[2], c[3],
+							str(sp), c[4], c[5]]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)

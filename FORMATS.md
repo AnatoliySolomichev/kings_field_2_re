@@ -2691,7 +2691,15 @@ velocity the word at $gp+0xd8: the signed difference to the view yaw
 turn, overshoots and settles. `tools/compass.py --check` holds the switches,
 the pitch and the twin yaws on 105 of 105 fields over 21 snapshots; a render
 from `a1`'s state with the snapshot's own yaw lays the N where the game's
-screenshot has it. `godot/compass.gd` draws it that way, spring and all.
+screenshot has it. `godot/compass.gd` draws it that way, spring and all. The spring behind
+the view (`0x80042448`) is held to the game's own stretch too
+(`tools/routines.py compass_cases`): the style, the velocity at `$gp+0xd8`,
+the ball's yaw and the view's strewn, **300 of 300** (`compass.gd
+spring`); the eighth taken off without its rounding fails 117. The view it
+follows is the view's own yaw and pitch (`0x801aec5e`, `0x801aec5c`): the
+facing and the pitch with the knock-back's and a scene's tilts and the nod,
+which the port's compass took the bare facing and pitch for until
+2026-12-25.
 
 ### What the camera sees
 

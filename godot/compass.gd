@@ -74,23 +74,36 @@ func _process(_dt: float) -> void:
 	queue_redraw()
 
 
-# The spring a game frame, as player.gd's render_frame calls it.
+# The spring a game frame, as player.gd's render_frame calls it, behind
+# the view's yaw (view_angles: the facing with the tilts).
 # @port engine -- _swing a game frame
 func render_step() -> void:
 	if rec.is_empty() or player == null:
 		return
-	_swing(int(player.get("facing")) & 0xFFF)
+	_swing(int(player.call("view_angles")[1]) & 0xFFF if player.has_method("view_angles")
+		else int(player.get("facing")) & 0xFFF)
 
 
-# render_frame, 0x80042448: the spring the ball's yaw rides on.
-# @orig game:0x80042448 render_frame+0x190  status:transcribed
+# render_frame, 0x80042448: the spring the ball's yaw rides on -- the
+# velocity at $gp+0xd8 pulled by angle_diff from the ball's yaw to the
+# view's (0x801aec5e: the yaw with the knock-back's and a scene's tilts), a
+# rounded eighth taken off it toward 0, and the yaw on by a sixty-fourth of
+# it. [velocity, yaw].
+# @orig game:0x80042448 render_frame+0x190  status:verified -- tools/routines.py compass_cases, 300 of 300 runs of the game's own stretch to 0x80042518, both styles' records; the self-test
+static func spring(v: int, y: int, view_yaw: int) -> Array:
+	v += KFCreatureAI.angle_diff(y, view_yaw)
+	if v > 0:
+		v -= (v + 7) >> 3
+	elif v < 0:
+		v -= (v - 7) >> 3
+	return [v, (y + (v >> 6)) & 0xFFFF]
+
+
+# @port helper -- the ball's spring a game frame, on this node's yaw and velocity
 func _swing(view_yaw: int) -> void:
-	vel += KFCreatureAI.angle_diff(yaw, view_yaw)       # 0x80042448
-	if vel > 0:
-		vel -= (vel + 7) >> 3
-	elif vel < 0:
-		vel -= (vel - 7) >> 3
-	yaw = (yaw + (vel >> 6)) & 0xFFFF
+	var r := spring(vel, yaw, view_yaw)
+	vel = int(r[0])
+	yaw = int(r[1])
 
 
 # @orig game:0x80076168 RotMatrix  status:transcribed -- the sine and cosine it looks up inline for each of the three angles, off its own table
@@ -148,7 +161,13 @@ func _shade(n: Array, l: Array) -> Color:
 func _draw() -> void:
 	if rec.is_empty():
 		return
-	var pitch := int(player.get("pitch")) if player else 0
+	# the view's pitch, render_frame's 0x801aec5c into the record's +0x18
+	# (0x800424f8): with the knock-back's and a scene's tilts and the nod
+	var pitch := 0
+	if player and player.has_method("view_angles"):
+		pitch = int(player.call("view_angles")[0])
+	elif player:
+		pitch = int(player.get("pitch"))
 	var m := _rot(pitch, yaw, 0)
 	var light: Array = doc["light"]
 	var lp := []

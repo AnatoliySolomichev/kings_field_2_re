@@ -2144,7 +2144,10 @@ world fails 157. The same runs hold the creatures' light: the floor, the
 second class and how far strewn, half the places in the cells whose floors'
 classes differ, the light and colour matrices, the background and the near
 and far exactly against `actors.gd light_of` -- 300 of 300; the floor not
-asked fails 41.
+asked fails 41. And the compass ball's spring (`compass_cases`):
+render_frame's stretch from `0x80042438`, the style, the velocity, the
+ball's yaw and the view's strewn: 300 of 300 against `compass.gd spring`;
+the eighth without its rounding fails 117.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
