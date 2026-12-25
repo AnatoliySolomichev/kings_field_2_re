@@ -426,6 +426,7 @@ def cases(n=300, snap=SNAP):
     out["rand_score"] = rand_score_cases(cpu, rg)
     out["actor_switch_op"] = switch_op_cases(rg)
     out["cell_layer"] = cell_layer_cases(cpu, rg)
+    out["actor_moves"] = moves_cases(cpu, rg)
     return out
 
 
@@ -1606,6 +1607,72 @@ def cell_layer_cases(cpu, rg, n=600):
         rows.append([x, y, z, ha, hb, cpu.rd(LAYER_OFFSET, 2), s32(cpu.rd(LAYER_BASE, 4)), 1])
         cpu.wr(cell + 1, 1, keep[0])
         cpu.wr(cell + 6, 1, keep[1])
+    return rows
+
+
+ACTOR_BRAKE, ACTOR_DRIVE, ACTOR_WALK_TO, ACTOR_MOVE_H = 0x8004E6F8, 0x8004E824, 0x8004EA7C, 0x8004DBC8
+
+
+def moves_cases(cpu, rg, n=300):
+    """actor_brake (0x8004e6f8), actor_drive (0x8004e824) and actor_walk_to
+    (0x8004ea7c), the game's own with actor_move_horizontal stood in for --
+    its flags caught, 0x55 answered: a creature laid at scratch as the
+    current actor, its vertical state +0xd, velocity +0x50/+0x54, yaw +0x42
+    and turn rate +0x58 strewn, and the arguments: the braking, the yaw,
+    the speed, the step, the most, the turn's step and the flags, past a
+    halfword now and then. Each row: which (0 brake, 1 drive, 2 walk_to),
+    the state, vx, vz, yaw, rate, six arguments, vx, vz, yaw and rate after,
+    how often the move was asked, its flags (-1 unasked), the answer, and 1."""
+    act = SCRATCH + 0x600
+    asked = []
+
+    def move(c):
+        asked.append(c.r[5])
+        return 0x55
+
+    keep_actor, keep_hook = cpu.rd(CURRENT_ACTOR, 4), cpu.hooks.get(ACTOR_MOVE_H)
+    cpu.wr(CURRENT_ACTOR, 4, act)
+    cpu.hooks[ACTOR_MOVE_H] = move
+    rows = []
+
+    def small():
+        return rg.choice((0, 1, -1, rg.randrange(-0x40, 0x40), rg.randrange(-0x200, 0x200), rg.randrange(-0x8000, 0x8000)))
+
+    for _ in range(n):
+        for which in (0, 1, 2):
+            vst = rg.choice((0, 0, 0, 0x30, 0x60, 1))
+            vx, vz = small() & 0xFFFF, small() & 0xFFFF
+            yaw, rate = rg.randrange(0x10000), small() & 0xFFFF
+            flags = rg.choice((0x93, 3, 0, rg.randrange(0x100)))
+            if which == 0:
+                args = [rg.choice((8, 0x10, 0x20, 0x40, rg.randrange(0x100), rg.randrange(0x10000))), flags, 0, 0, 0, 0]
+            elif which == 1:
+                args = [rg.randrange(0x10000), rg.choice((0, 0x10, 0x30, rg.randrange(-0x100, 0x200), rg.randrange(0x10000))),
+                        rg.choice((1, 4, 8, rg.randrange(0x40), rg.randrange(0x10000))), flags, 0, 0]
+            else:
+                args = [rg.randrange(0x10000), rg.choice((0, 0x10, 0x30, rg.randrange(-0x100, 0x200))),
+                        rg.choice((0x20, 0x40, 0x80, rg.randrange(0x200))), rg.choice((1, 4, 8, rg.randrange(0x40))),
+                        rg.choice((4, 8, 0x10, rg.randrange(0x40))), flags]
+            cpu.wr(act + 0xD, 1, vst)
+            cpu.wr(act + 0x50, 2, vx)
+            cpu.wr(act + 0x54, 2, vz)
+            cpu.wr(act + 0x42, 2, yaw)
+            cpu.wr(act + 0x58, 2, rate)
+            asked.clear()
+            if which == 0:
+                ans = call(cpu, ACTOR_BRAKE, args[0], args[1])
+            elif which == 1:
+                ans = call(cpu, ACTOR_DRIVE, *args[:4])
+            else:
+                ans = call(cpu, ACTOR_WALK_TO, *args)
+            rows.append([which, vst, vx, vz, yaw, rate] + args
+                        + [cpu.rd(act + 0x50, 2), cpu.rd(act + 0x54, 2), cpu.rd(act + 0x42, 2), cpu.rd(act + 0x58, 2),
+                           len(asked), asked[0] if asked else -1, ans, 1])
+    cpu.wr(CURRENT_ACTOR, 4, keep_actor)
+    if keep_hook is None:
+        cpu.hooks.pop(ACTOR_MOVE_H, None)
+    else:
+        cpu.hooks[ACTOR_MOVE_H] = keep_hook
     return rows
 
 

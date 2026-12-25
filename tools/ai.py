@@ -438,8 +438,8 @@ def brake(a, lvl, decel, flags, others=(), player=None):
     n = movement.game_isqrt(a["vx"] * a["vx"] + a["vz"] * a["vz"])
     if n == 0:
         return 0
-    sx = movement.trunc((a["vx"] * decel) << 1, n)
-    sz = movement.trunc((a["vz"] * decel) << 1, n)
+    sx = movement.trunc(_lo32((a["vx"] * decel) << 1), n)      # mflo, sll: a word
+    sz = movement.trunc(_lo32((a["vz"] * decel) << 1), n)
     a["vx"] = s16(approach(a["vx"], 0, sx))
     a["vz"] = s16(approach(a["vz"], 0, sz))
     return move_horizontal(a, lvl, flags, others, player)

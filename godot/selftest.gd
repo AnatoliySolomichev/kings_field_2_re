@@ -3925,6 +3925,27 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"actor_moves":
+					# ai.gd brake, drive and walk_to, StubAI's move_horizontal standing
+					# in for actor_move_horizontal as the game's was stood in for
+					var mv := StubAI.new()
+					mv.coll = coll
+					mv.answers = [0x55]
+					var ma := {"vst": c[1], "vx": KFCreatureAI.s16(c[2]), "vz": KFCreatureAI.s16(c[3]),
+						"ry": KFCreatureAI.s16(c[4]), "turn": KFCreatureAI.s16(c[5])}
+					var mv_ans := 0
+					match int(c[0]):
+						0:
+							mv_ans = mv.brake(ma, c[6], c[7], [], Vector3i.ZERO)
+						1:
+							mv_ans = mv.drive(ma, c[6], c[7], c[8], c[9], [], Vector3i.ZERO)
+						_:
+							mv_ans = mv.walk_to(ma, c[6], c[7], c[8], c[9], c[10], c[11], [], Vector3i.ZERO)
+					var mv_got := [int(ma["vx"]) & 0xFFFF, int(ma["vz"]) & 0xFFFF, int(ma["ry"]) & 0xFFFF,
+						int(ma["turn"]) & 0xFFFF, mv.steps.size(), int(mv.steps[0][0]) if mv.steps.size() > 0 else -1, mv_ans]
+					got = 1 if mv_got == c.slice(12, 19) else 0
+					if got == 0 and first == "":
+						first = "actor_moves %s: godot %s, the game %s" % [str(c.slice(0, 12)), str(mv_got), str(c.slice(12, 19))]
 				"cell_layer":
 					# collision.gd _layer over a cell of the port's own layout -- the
 					# two layers' heights at +2 and +5 -- and the base query takes

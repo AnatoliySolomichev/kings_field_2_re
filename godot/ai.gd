@@ -451,7 +451,7 @@ static func _gt(p: int, q: int) -> bool:
 	return s16(((p + 0x800) & 0xFFF) - ((q + 0x800) & 0xFFF)) > 0
 
 
-# @orig game:0x8004e824 actor_drive  status:transcribed
+# @orig game:0x8004e824 actor_drive  status:verified -- its own code, actor_move_horizontal stood in for (whose marker is its own): tools/routines.py moves_cases, 300 of 300 calls of the game's own over a creature's strewn velocity and the yaw, speed, step and flags handed it -- the velocity, the flags passed on, the answer; the self-test
 func drive(a: Dictionary, yaw: int, speed: int, accel: int, flags: int,
 		others: Array, player: Vector3i) -> int:
 	# 0x8004e824
@@ -466,7 +466,7 @@ func drive(a: Dictionary, yaw: int, speed: int, accel: int, flags: int,
 	return move_horizontal(a, flags, others, player)
 
 
-# @orig game:0x8004ea7c actor_walk_to  status:transcribed
+# @orig game:0x8004ea7c actor_walk_to  status:verified -- actor_turn and actor_drive in turn, actor_move_horizontal stood in for: tools/routines.py moves_cases, 300 of 300 calls of the game's own -- the yaw, the rate, the velocity, the flags passed on, the answer; the self-test
 func walk_to(a: Dictionary, angle: int, speed: int, most: int, accel: int,
 		turn_accel: int, flags: int, others: Array, player: Vector3i) -> int:
 	# 0x8004ea7c
@@ -474,7 +474,7 @@ func walk_to(a: Dictionary, angle: int, speed: int, most: int, accel: int,
 	return drive(a, int(a["ry"]), speed, accel, flags, others, player)
 
 
-# @orig game:0x8004e6f8 actor_brake  status:transcribed
+# @orig game:0x8004e6f8 actor_brake  status:verified -- its own code, actor_move_horizontal stood in for: tools/routines.py moves_cases, 300 of 300 calls of the game's own over a creature's strewn state and velocity and the braking and flags handed it, past a halfword now and then -- the velocity, the move asked or not, the answer; the self-test
 func brake(a: Dictionary, decel: int, flags: int, others: Array, player: Vector3i) -> int:
 	# 0x8004e6f8
 	if int(a["vst"]) != 0:
@@ -484,8 +484,9 @@ func brake(a: Dictionary, decel: int, flags: int, others: Array, player: Vector3
 	var n := coll.isqrt(vx * vx + vz * vz)
 	if n == 0:
 		return 0
-	a["vx"] = s16(approach(vx, 0, coll._idiv((vx * decel) << 1, n)))
-	a["vz"] = s16(approach(vz, 0, coll._idiv((vz * decel) << 1, n)))
+	# the product's low word, doubled within it (mult, mflo, sll), then divided
+	a["vx"] = s16(approach(vx, 0, coll._idiv(lo32((vx * decel) << 1), n)))
+	a["vz"] = s16(approach(vz, 0, coll._idiv(lo32((vz * decel) << 1), n)))
 	return move_horizontal(a, flags, others, player)
 
 

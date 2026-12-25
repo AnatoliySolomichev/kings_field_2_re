@@ -2216,7 +2216,11 @@ switch_op`; `kind_behaviour_with_op`'s cases ask past a byte now and then,
 where only the low byte is sought. And `select_cell_layer`
 (`cell_layer_cases`): a place in the grid, a height and the cell's two
 layers' heights strewn, 600 of 600 against `collision.gd _layer` and the
-base height `query` takes from it.
+base height `query` takes from it. And `actor_brake`, `actor_drive` and
+`actor_walk_to` (`moves_cases`): `actor_move_horizontal` stood in for, a
+creature's state, velocity, yaw and rate and the arguments strewn, 900 of
+900 against `ai.gd brake`, `drive` and `walk_to`, with the self-test's
+`StubAI` standing in for the move.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
