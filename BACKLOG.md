@@ -1517,6 +1517,15 @@ each one is also in its function's marker, as `partial` and what differs:
   for its bank and music apart, and nothing when they are in hand, where the
   port began the music again; and that a warp inside a level can change
   both, where the port changed neither. Checked headless on levels 13 and 12.
+* **A game starts with nothing of the last one's -- 2026-12-25.** The port
+  lives through a game quit to the title, and three things came through into
+  the next: `light_table_source`, which levels 4, 6 and 26 write into and
+  `init_level_state` reads off the disc again (`lighttable.gd fresh`); the
+  message ring, which `sub_80035394` empties (`messages.gd reset`), so a
+  banner still queued came up in the new game; and what the last level left
+  in VRAM, which OPEN.EXE's pictures go over (`crossing.gd came_from`,
+  `vram_level`, `vram_set`). `loadscreen.gd _init_game` does all three; the
+  first two held to the game's own (`game_start_cases`, 21 of 21).
 * **The creatures' turns, a frame of `actor_tick_driver` -- 2026-12-25.**
   Held to the game's own (`driver_cases`, 400 of 400 frames over sixteen slots,
   the deaths through `actor_tick`'s own branch). The driver counts the

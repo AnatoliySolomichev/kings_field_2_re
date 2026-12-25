@@ -451,6 +451,7 @@ def cases(n=300, snap=SNAP):
     out["strong_blow"] = strong_blow_cases(cpu, random.Random(0x2A074))
     out["state_arm"] = state_arm_cases(cpu, random.Random(0x31ADC))
     out["tick_driver"] = driver_cases(random.Random(0x52E5C))
+    out["game_start"] = game_start_cases(random.Random(0x17664))
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"], out["way_in"] = level_change_cases(rg)
@@ -2971,6 +2972,56 @@ def driver_cases(rg, n=400):
         for k in slots:
             cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k, 1, 0xFF)
             cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
+    return rows
+
+
+GRAPHICS_INIT, INIT_LEVEL_STATE, LIGHT_SOURCE = 0x80035394, 0x80017664, 0x80081C8C
+RING_STATE = tuple(0x801AEAED + i for i in range(8)) + (0x801AEAF5, 0x801AEAF6)
+
+
+def game_start_cases(rg, n=20):
+    """What a game's start leaves of the last one's, the game's own on a
+    machine of its own. sub_80035394 over the message ring, its two places
+    and its state strewn, the graphics library stood in for: rows of 0, the
+    eleven bytes before, the eleven after, 1. And init_level_state once, over
+    a light_table_source and an object_type_table strewn, with FDAT.T's entry
+    97 read where read_entry_b would put it, the archives, the textures, the
+    bank and the options stood in for: a row of 1, the light table's 48
+    records and the 300 type rows after, 1."""
+    import mipsrun
+    import tarc
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    fns = json.load(open(os.path.join(ROOT, "out", "rdis", "game.json")))["functions"]
+    for c in fns[f"{GRAPHICS_INIT:#x}"]["calls"]:       # all it calls is the library's or the fog's
+        cpu.hooks[c["to"]] = lambda c: 0
+    rows = []
+    where = RING_STATE + (0x801AEAF7,)
+    for _ in range(n):
+        before = [rg.randrange(0x100) for _a in where]
+        for a, v in zip(where, before):
+            cpu.wr(a, 1, v)
+        call(cpu, GRAPHICS_INIT)
+        rows.append([0] + before + [cpu.rd(a, 1) for a in where] + [1])
+    cpu.hooks.clear()
+    arc = tarc.TArc(os.path.join(ROOT, "extract", "CD", "COM", "FDAT.T"))
+    entry = arc.raw(97)
+
+    def read(c):
+        for i in range(0, len(entry) & ~3, 4):
+            c.wr(c.r[6] + i, 4, int.from_bytes(entry[i:i + 4], "little"))
+        return 0
+    names = {f["name"]: int(f["start"]) for f in fns.values()}
+    for name in ("archive_open", "vram_stream", "vab_load"):
+        cpu.hooks[names[name]] = lambda c: 0
+    cpu.hooks[names["read_entry_b"]] = read
+    for a in (0x80042BA8, 0x8002B64C):
+        cpu.hooks[a] = lambda c: 0
+    spans = ((LIGHT_SOURCE, 48 * 48), (TYPE_TABLE, 24 * 300))
+    for a, k in spans:
+        for i in range(k):
+            cpu.wr(a + i, 1, rg.randrange(0x100))
+    call(cpu, INIT_LEVEL_STATE)
+    rows.append([1] + [cpu.rd(a + i, 1) for a, k in spans for i in range(k)] + [1])
     return rows
 
 

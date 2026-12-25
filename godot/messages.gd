@@ -60,6 +60,20 @@ var rects := []                    # per sprite: [subtract, add] TextureRects
 var page: Texture2D
 
 
+# The banners as a game starts: nothing queued, the machine at rest, and the
+# six sprites' +0 as GAME.EXE's own data has them, off. sub_80035394 does
+# the ring, the state and the two places in it, among the display's setting
+# up, which is Godot's. The port's ring lives the whole run, so until
+# 2026-12-25 a banner still queued as a game was quit came up in the next.
+# @orig game:0x80035598 sub_80035394+0x204  status:verified -- the message ring, its two places and its state: tools/routines.py game_start_cases, 20 of 20 runs of the game's own over a ring strewn; the self-test this to it. The zone's view byte and sky_on are objplace.gd's and sky.gd's, the props' clock props.gd's; the display, the GTE and the buffers are the engine's
+static func reset() -> void:
+	state = 0
+	put = 0
+	take = 0
+	ring.fill(EMPTY)
+	on.fill(0)
+
+
 # A banner asked for: under 0xf0 (as a signed word), into the ring's slot at
 # the put index if that is empty -- the code as a byte, gold's amount as a
 # halfword beside it -- and the index on, mod 8.

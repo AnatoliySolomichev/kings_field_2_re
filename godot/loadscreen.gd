@@ -72,6 +72,7 @@ func _process(_dt: float) -> void:
 # GAME.EXE brings off the disc again with every start -- the lists' cursors,
 # shop 0's stock and the guide's table, which only a save changes.
 # @orig game:0x80014bd4 game_main  status:transcribed -- its stretches each under a marker of their own: this block (+0x50), the branch and the way in (+0x1e0, _enter), the music either side of the new game's scene and the scene (+0x208, +0x278, cutscene.gd), the loop (+0x350, player.gd _tick's order), its end and the arms (+0x3dc, +0x420, game.gd leave; +0x460, menu.gd _quit); the CD, the pad, the card's events and the buffers freed are the engine's
+# @orig game:0x80017664 init_level_state  status:transcribed -- the level block, the two pairs of calls (pair 0's bank, the options) and its tables off FDAT.T's entry 97: the light table and the object type rows, which the port keeps in the game's layout, byte for byte as the game's own run leaves them (tools/routines.py game_start_cases, the self-test); the weapons', the armour's, the levels', the spells', the conversations' and the sounds' as the build writes them to files, each with its own check; the archives, the resident textures (entry 96) and the resident models are Godot's
 # @orig game:0x80014c24 game_main+0x50  status:transcribed -- whole: the block_zeros, init_level_state's level and pair 0, sub_8001509c's sound, reset_story_flags and build_seq_index, sub_8004485c's object clear, sub_8002b64c's options and new character, as the port keeps them; the rest of the block (the timers, the CD, the actors' and effects' tables, the archives) is the engine's or set up by the world's nodes
 func _init_game() -> void:
 	# block_zero(0x8018fad4, 0x1a) and init_level_state's level 0 -- in the
@@ -96,6 +97,13 @@ func _init_game() -> void:
 	KFObjTable.objects_clear()            # sub_8004485c: object_table's 396 slots and the drop counters
 	LOOT.clear_drop_counts()
 	KFGame.new_options()                  # sub_8002b64c, init_level_state's last call
+	KFLightTable.fresh()                  # init_level_state's copy of light_table_source (0x80017864)
+	KFMessages.reset()                    # sub_80035394's message ring
+	# OPEN.EXE's pictures went over the last game's in VRAM: what a level
+	# draws from it that its own RTIM.T leaves alone is no level's
+	KFCrossing.came_from = -1
+	KFCrossing.vram_level = -1
+	KFCrossing.vram_set = ""
 	KFCard.kept = {}
 	KFCard.loaded = null
 	au.main_volume(0x7F)                  # SsSetMVol, the block's last call (0x80014da4)

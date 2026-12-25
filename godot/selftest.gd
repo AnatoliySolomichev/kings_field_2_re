@@ -4315,6 +4315,34 @@ func _routines() -> bool:
 					got = 1 if str(dv_got) == str(c.slice(117, c.size() - 1)) and drv_an.frame == int(c[0]) + 1 else 0
 					if got == 0 and first == "":
 						first = "tick_driver %s: godot %s, the game %s" % [str(c.slice(0, 117)), str(dv_got), str(c.slice(117))]
+				"game_start":
+					if int(c[0]) == 0:
+						# messages.gd reset over the ring, its places and its state,
+						# put back after
+						var gs_keep := [KFMessages.ring.duplicate(), KFMessages.take, KFMessages.put, KFMessages.state,
+							KFMessages.on.duplicate()]
+						KFMessages.ring = PackedInt32Array(c.slice(1, 9))
+						KFMessages.take = c[9]
+						KFMessages.put = c[10]
+						KFMessages.state = c[11]
+						KFMessages.reset()
+						got = 1 if Array(KFMessages.ring) + [KFMessages.take, KFMessages.put, KFMessages.state] == c.slice(12, 23) else 0
+						KFMessages.ring = gs_keep[0]
+						KFMessages.take = gs_keep[1]
+						KFMessages.put = gs_keep[2]
+						KFMessages.state = gs_keep[3]
+						KFMessages.on = gs_keep[4]
+					else:
+						# the light table loaded anew over one a level changed, and
+						# the disc's 300 type rows
+						KFLightTable.load_source()
+						KFLightTable.source[0x7B * 8] = (int(KFLightTable.source[0x7B * 8]) + 1) & 0xFF
+						KFLightTable.fresh()
+						KFObjTable.load_level(0)
+						got = 1 if str(Array(KFLightTable.source.slice(0, 2304))) == str(c.slice(1, 2305)) \
+							and str(Array(KFObjTable.types.slice(0, 7200))) == str(c.slice(2305, 9505)) else 0
+					if got == 0 and first == "":
+						first = "game_start %d: %s" % [int(c[0]), str(c.slice(0, 40))]
 				"opening_music":
 					# cutscene.gd _music's calls; $s1 is whether there is a scene at all
 					var om: Array = KFMenu.pause_music(int(c[2]), int(c[3]), int(c[4]), int(c[0]) == 1) if int(c[1]) == 1 else []

@@ -2281,8 +2281,11 @@ music's words; and the two ways in (`enter_current_level`,
 volume (`main_volume_cases`: SsSetMVol to the two registers, 300 of 300
 against `libsnd.gd main_volume`), and the music started and stopped
 (`music_start_cases`: `sub_80015240` and `sub_800152f8`, 400 of 400 against
-`audio.gd music_plan`). The creatures' turns in a
-frame (`driver_cases`: `actor_tick_driver`), 400 of 400 against `actors.gd
+`audio.gd music_plan`). What a game's start puts
+back (`game_start_cases`: `sub_80035394`'s message ring, and
+`init_level_state`'s light table and type rows off the disc), 21 of 21
+against `messages.gd reset`, `lighttable.gd fresh` and the object table. The
+creatures' turns in a frame (`driver_cases`: `actor_tick_driver`), 400 of 400 against `actors.gd
 _pass`. The arms of the player's states (`state_arm_cases`), 300 of 300 frames each of the seven
 against `player.gd _frame`. A strong blow counted
 (`strong_blow_cases`), 300 of 300 against `player.gd strong_blow`. When a

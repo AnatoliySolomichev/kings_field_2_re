@@ -17,8 +17,8 @@ extends RefCounted
 # The source is FDAT.T entry 97's block 5 for the first 48 and GAME.EXE's
 # own data for the last 16 (lightsrc.bin, tools/lighting.py source). The
 # levels' own routines that change a level's look (4, 6 and 26: levelin.gd's
-# "look" calls) write into it, which the port records and does not run yet
-# (BACKLOG.md §12); with this, what they write would reach the light.
+# "look" calls) write into it (`look`), and it stays as they left it until a
+# game starts (`fresh`).
 #
 # @exe game
 
@@ -44,6 +44,14 @@ static func load_source() -> bool:
 	source = FileAccess.get_file_as_bytes("res://lightsrc.bin")
 	gen += 1
 	return source.size() == RECORDS * SRC
+
+
+# light_table_source as a game starts: read off the disc again, whatever the
+# levels' own code made of it (look, below) in the game before.
+# @port data -- the source forgotten and loaded anew, as init_level_state copies it (0x80017864)
+static func fresh() -> void:
+	source = PackedByteArray()
+	load_source()
 
 
 # @port helper -- an unsigned halfword of m at o
