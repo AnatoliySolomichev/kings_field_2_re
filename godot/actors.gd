@@ -380,7 +380,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # awake ones ticked so far this frame agrees with the frame in its low two bits
 # (0x8018fac8 against 0x8018facc), and is ticked (ai.gd) -- the player has
 # already moved, since game_main runs player_controller first.
-# @orig game:0x80052e5c actor_tick_driver  status:transcribed -- the loop over the 199 slots, activation, choosing and the tick, the phantoms' floor (_phantoms); two branches no state of the game's reaches are not here: activation on every slot while player_state is 1 (nothing writes 1 there) and a kind's flag 0x10000 that sets the creature on an object (no kind on the disc has it)
+# @orig game:0x80052e5c actor_tick_driver  status:verified -- the loop over the slots, activation, choosing and the tick, the phantoms' floor (_phantoms): tools/routines.py driver_cases, 400 of 400 frames of the game's own over sixteen slots strewn, actor_activate, actor_choose and actor_tick stood in for, the deaths its own: every call in order, every category, state and floor after; the self-test. Two branches no state of the game's reaches are not here: activation on every slot while player_state is 1 (nothing writes 1 there) and a kind's flag 0x10000 that sets the creature on an object (no kind on the disc has it)
 func _pass(px: int, pz: int) -> void:
 	var p := Vector3i(px, int(player.get("gy")), pz) if player else Vector3i(px, 0, pz)
 	if player:                  # what actor_behaviour and actor_tick read past the creature
@@ -403,10 +403,12 @@ func _pass(px: int, pz: int) -> void:
 		if a != null and a["st"] == ACTIVE:
 			awake.append(a)
 	var n := 0
+	var turned := []                # the slots whose turn it was, one freed in it too
 	for k in SLOTS:
 		var a = actors[k]
 		if a == null or a["cat"] == FREE:
 			continue
+		turned.append(k)
 		if (frame & 3) == (k & 3) or spawn_anywhere:
 			_activate(k, px, pz)
 			if a["st"] == ACTIVE and not awake.has(a):
@@ -417,6 +419,9 @@ func _pass(px: int, pz: int) -> void:
 		ai.index = k
 		if (frame & 3) == (n & 3):
 			ai.pick(a, kind, p)
+		# counted as it ticks, whatever becomes of it: until 2026-12-25 one
+		# that died was left out, and every one after it chose a frame early
+		n += 1
 		var blow := ai.tick(a, kind, p, awake)
 		if a.has("heard"):
 			_heard(a)
@@ -459,9 +464,8 @@ func _pass(px: int, pz: int) -> void:
 			if player != null and player.has_method("take_crush"):
 				player.call("take_crush", a, a["crushed"])
 			a.erase("crushed")
-		n += 1
 		_place(k)
-	_phantoms()
+	_phantoms(turned)
 	frame += 1
 	spawn_anywhere = false
 
@@ -475,8 +479,8 @@ func _pass(px: int, pz: int) -> void:
 # does, and the driver takes it again. The port drew every phantom it woke
 # until 2026-12-24. Done after the loop: nothing reads a creature's floor
 # between its turn and the draw but the view.
-# @orig game:0x80052fd8 actor_tick_driver+0x17c  status:transcribed -- the phantoms' floor; the slot's turn is _pass's
-func _phantoms() -> void:
+# @orig game:0x80052fd8 actor_tick_driver+0x17c  status:verified -- the phantoms' floor, through the driver's check; the slot's turn is _pass's
+func _phantoms(turned: Array) -> void:
 	var crown := false
 	if player != null:
 		var w = player.get("worn")
@@ -484,9 +488,9 @@ func _phantoms() -> void:
 			and int(player.get("mp")) != 0
 	if crown:
 		return
-	for k in SLOTS:
+	for k in turned:
 		var a = actors[k]
-		if a != null and a["cat"] != FREE and int(a["model"]) == PHANTOM:
+		if int(a["model"]) == PHANTOM:
 			a["floor"] = 0
 
 
@@ -1267,7 +1271,7 @@ func _retire(k: int) -> void:
 
 
 # the death branch of actor_tick, 0x80052b7c
-# @orig game:0x80052b7c actor_tick+0x2ad4  status:transcribed -- the death branch, a label inside actor_tick
+# @orig game:0x80052b7c actor_tick+0x2ad4  status:verified -- the death branch, run as the driver's check has a creature die (driver_cases)
 func _kill(k: int) -> void:
 	var a: Dictionary = actors[k]
 	match int(a["cat"]):

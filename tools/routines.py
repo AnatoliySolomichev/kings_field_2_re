@@ -450,6 +450,7 @@ def cases(n=300, snap=SNAP):
     out["actor_spawn"] = actor_spawn_cases(cpu, random.Random(0x4B868))
     out["strong_blow"] = strong_blow_cases(cpu, random.Random(0x2A074))
     out["state_arm"] = state_arm_cases(cpu, random.Random(0x31ADC))
+    out["tick_driver"] = driver_cases(random.Random(0x52E5C))
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"], out["way_in"] = level_change_cases(rg)
@@ -2883,6 +2884,93 @@ def state_arm_cases(cpu, rg, n=300):
     cpu.hooks.update(was)
     for a, w, v in keep:
         cpu.wr(a, w, v)
+    return rows
+
+
+TICK_DRIVER, TICKS, FRAME_COUNT = 0x80052E5C, 0x8018FAC8, 0x8018FACC
+DEATH_BRANCH, DEATH_END = 0x80052B7C, 0x80052BD0
+
+
+def driver_cases(rg, n=400):
+    """actor_tick_driver, the game's own on a machine of its own, a frame
+    each: sixteen of the 200 slots strewn -- category, state, floor, model
+    (the phantoms' 0x6e among them), the rest free -- the frame's count,
+    spawn_anywhere, the two worn slots a phantom crown goes in and the MP.
+    actor_activate stood in for (it wakes those the case says),
+    actor_choose and actor_tick too, a creature the case says dies going
+    through actor_tick's own death branch, actor_stand_at_home stood in for.
+    Each row: the count, spawn_anywhere, worn 5 and 6, the MP, sixteen of
+    [slot, category, state, floor, model, wakes, dies]; then the log's length
+    and the log -- 1000 for an activation, 2000 a choosing, 3000 a tick, plus
+    the slot -- the sixteen's category, state and floor after; and 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    for k in range(200):
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k, 1, 0xFF)
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
+    cpu.wr(ENTITY_TABLE + ENTITY_STRIDE * 5 + 0x34, 4, 0)
+    log, wakes, dies = [], set(), set()
+
+    def slot():
+        return (cpu.rd(CURRENT_ACTOR, 4) - ACTOR_TABLE) // ACTOR_STRIDE
+
+    def activate(c):
+        k = slot()
+        log.append(1000 + k)
+        if k in wakes:
+            c.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 1)
+        return 0
+
+    def tick(c):
+        k = slot()
+        log.append(3000 + k)
+        if k in dies:
+            regs, pc = list(c.r), c.pc
+            c.r[4], c.r[19], c.pc = 1, ACTOR_TABLE + ACTOR_STRIDE * k, DEATH_BRANCH
+            while c.pc != DEATH_END:
+                if c.pc in c.hooks:
+                    c.r[2], c.pc = c.hooks[c.pc](c), c.r[31]
+                    continue
+                c.step()
+            c.r[:], c.pc = regs, pc
+        return 0
+    cpu.hooks[ACTOR_ACTIVATE] = activate
+    cpu.hooks[0x8004C01C] = lambda c: log.append(2000 + slot()) or 0
+    cpu.hooks[0x800500A8] = tick
+    cpu.hooks[0x8004B560] = lambda c: 0
+    rows = []
+    for _ in range(n):
+        head = [rg.randrange(1 << 16), rg.choice((0, 0, 1)), rg.choice((0, 0x5C, 0xFF)), rg.choice((0, 0, 0x5C)),
+                rg.choice((0, 0, 30))]
+        slots = sorted(rg.sample(range(199), 16))
+        body = []
+        wakes.clear()
+        dies.clear()
+        for k in slots:
+            f = [k, rg.choice((0, 1, 2, 3, 4, 5, 5, 0xFF)), rg.choice((0, 1, 1, 1, 2, 3)), rg.randrange(3),
+                 rg.choice((0x6E, 0x6E, 0x10)), rg.randrange(2), 1 if rg.random() < 0.3 else 0]
+            a = ACTOR_TABLE + ACTOR_STRIDE * k
+            for o, v in ((0, f[1]), (9, f[2]), (3, f[3]), (1, f[4]), (2, 5)):
+                cpu.wr(a + o, 1, v)
+            cpu.wr(a + 0x28, 4, 0)
+            if f[5]:
+                wakes.add(k)
+            if f[6]:
+                dies.add(k)
+            body += f
+        cpu.wr(FRAME_COUNT, 4, head[0])
+        cpu.wr(ANYWHERE, 1, head[1])
+        cpu.wr(0x801B25D9, 1, head[2])
+        cpu.wr(0x801B25DA, 1, head[3])
+        cpu.wr(0x801B2500, 2, head[4])
+        cpu.wr(0x801B25E5, 1, 0)
+        del log[:]
+        call(cpu, TICK_DRIVER)
+        after = [cpu.rd(ACTOR_TABLE + ACTOR_STRIDE * k + o, 1) for k in slots for o in (0, 9, 3)]
+        rows.append(head + body + [len(log)] + log + after + [1])
+        for k in slots:
+            cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k, 1, 0xFF)
+            cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
     return rows
 
 

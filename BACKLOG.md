@@ -1517,6 +1517,12 @@ each one is also in its function's marker, as `partial` and what differs:
   for its bank and music apart, and nothing when they are in hand, where the
   port began the music again; and that a warp inside a level can change
   both, where the port changed neither. Checked headless on levels 13 and 12.
+* **The creatures' turns, a frame of `actor_tick_driver` -- 2026-12-25.**
+  Held to the game's own (`driver_cases`, 400 of 400 frames over sixteen slots,
+  the deaths through `actor_tick`'s own branch). The driver counts the
+  creatures as they tick and has one in four of them choose; the port left a
+  creature that died that frame out of the count, so every one after it
+  chose on another's frame (350 of the 400 cases with it as it was).
 * **The player's states, an arm at a time -- 2026-12-25.** The arms of
   `player_controller`'s switch for 0, 3, 4, 5, 0x10, 0x11 (to its 0x40th
   frame) and 0x12 (`state_arm_cases`, 2100 of 2100 frames), with

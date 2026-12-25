@@ -74,6 +74,36 @@ func _vertical(_mag: int) -> void:
 func _use_and_menu() -> void:
 	pass
 """
+# actor_tick_driver's: actors.gd with the waking stood in for, the machine
+# with the choosing and the tick, and as much of a player as the loop reads
+const DRIVER_STAND_IN := """extends "res://actors.gd"
+var log := []
+func _activate(k: int, _px: int, _pz: int) -> void:
+	log.append(1000 + k)
+	if int(actors[k]["wakes"]):
+		actors[k]["st"] = 1
+func _state(k: int, st: int, _why: String) -> void:
+	actors[k]["st"] = st
+func refresh() -> void:
+	pass
+"""
+const DRIVER_AI := """extends KFCreatureAI
+var log := []
+func pick(a: Dictionary, _kind: Dictionary, _player: Vector3i, _dist := -1) -> void:
+	log.append(2000 + int(a["slot"]))
+func tick(a: Dictionary, _kind: Dictionary, _player: Vector3i, _others: Array) -> Array:
+	log.append(3000 + int(a["slot"]))
+	if int(a["dies"]):
+		a["retire"] = true
+	return []
+"""
+const DRIVER_PLAYER := """extends Node3D
+var gy := 0
+var mp := 0
+var worn := [255, 255, 255, 255, 255, 255, 255]
+var wstate := {"clock": -1}
+var caps := {"paralysis": 0}
+"""
 const LOOT_GD := preload("res://loot.gd")   # game_basis, against the game's matrix_from_angles
 const EFFECTS_GD := preload("res://effects.gd")   # player_near (sub_8002b80c), static
 
@@ -3613,6 +3643,7 @@ var target_pl = null
 var spot_an = null
 var act_an = null
 var arm_pl = null
+var drv_an = null
 # an effects.gd for effect_half_back's cases
 var half_fx = null
 # the level object_collide's cases last read, its table and type rows
@@ -4242,6 +4273,48 @@ func _routines() -> bool:
 					got = 1 if str(sa_got) == str(c.slice(18, c.size() - 1)) else 0
 					if got == 0 and first == "":
 						first = "state_arm %s: godot %s, the game %s" % [str(c.slice(0, 18)), str(sa_got), str(c.slice(18))]
+				"tick_driver":
+					# actors.gd _pass with the waking, the choosing and the tick
+					# stood in for, a death through its own _kill
+					if drv_an == null:
+						var drv_ai := GDScript.new()
+						drv_ai.source_code = DRIVER_AI
+						drv_ai.reload()
+						var drv_gd := GDScript.new()
+						drv_gd.source_code = DRIVER_STAND_IN
+						drv_gd.reload()
+						var drv_pl := GDScript.new()
+						drv_pl.source_code = DRIVER_PLAYER
+						drv_pl.reload()
+						drv_an = drv_gd.new()
+						drv_an.coll = coll
+						drv_an.ai = drv_ai.new()
+						drv_an.ai.coll = coll
+						drv_an.player = drv_pl.new()
+						drv_an.kinds = {5: {}}
+						drv_an.death_hook = func(_k: int) -> void: pass
+						drv_an.actors.resize(200)
+					drv_an.actors.fill(null)
+					var dv_log := []
+					drv_an.log = dv_log
+					drv_an.ai.log = dv_log
+					drv_an.frame = c[0]
+					drv_an.spawn_anywhere = int(c[1]) != 0
+					drv_an.player.worn[5] = c[2]
+					drv_an.player.worn[6] = c[3]
+					drv_an.player.mp = c[4]
+					for i in 16:
+						var f: Array = c.slice(5 + 7 * i, 12 + 7 * i)
+						drv_an.actors[f[0]] = {"slot": f[0], "cat": f[1], "st": f[2], "floor": f[3], "model": f[4], "wakes": f[5],
+							"dies": f[6], "kind": 5, "phase": 0, "eflags": 0, "x": 0, "y": 0, "z": 0, "px": 0, "py": 0, "pz": 0}
+					drv_an._pass(0, 0)
+					var dv_got: Array = [dv_log.size()] + dv_log
+					for i in 16:
+						var o: Dictionary = drv_an.actors[c[5 + 7 * i]]
+						dv_got += [int(o["cat"]), int(o["st"]), int(o["floor"])]
+					got = 1 if str(dv_got) == str(c.slice(117, c.size() - 1)) and drv_an.frame == int(c[0]) + 1 else 0
+					if got == 0 and first == "":
+						first = "tick_driver %s: godot %s, the game %s" % [str(c.slice(0, 117)), str(dv_got), str(c.slice(117))]
 				"opening_music":
 					# cutscene.gd _music's calls; $s1 is whether there is a scene at all
 					var om: Array = KFMenu.pause_music(int(c[2]), int(c[3]), int(c[4]), int(c[0]) == 1) if int(c[1]) == 1 else []
@@ -4707,7 +4780,7 @@ func _routines() -> bool:
 					var keep_player = spot_an.player
 					var worn_now := [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, c[1], c[2]]
 					spot_an.player = PhantomPlayer.new(worn_now, c[3])
-					spot_an._phantoms()
+					spot_an._phantoms(range(200).filter(func(i): return spot_an.actors[i] != null and int(spot_an.actors[i]["cat"]) != 0xFF))
 					got = int(spot_an.actors[0]["floor"])
 					spot_an.player.free()
 					spot_an.player = keep_player
@@ -4905,6 +4978,10 @@ func _routines() -> bool:
 	if act_an != null:
 		act_an.free()
 		act_an = null
+	if drv_an != null:
+		drv_an.player.free()
+		drv_an.free()
+		drv_an = null
 	if arm_pl != null:
 		arm_pl.free()
 		arm_pl = null
