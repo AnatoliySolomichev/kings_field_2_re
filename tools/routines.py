@@ -409,6 +409,7 @@ def cases(n=300, snap=SNAP):
     out["creature_knock"] = knock_cases(cpu, rg)
     out["fall_damage"] = fall_cases(cpu, rg)
     out["camera_pose"] = pose_cases(cpu, rg)
+    out["actor_clocks"] = clock_cases(cpu, rg)
     return out
 
 
@@ -1056,6 +1057,39 @@ def pose_cases(cpu, rg, n=300):
         call(cpu, CAMERA_POSE, SCRATCH + 0x500, SCRATCH + 0x520)
         rows.append(place + [bob, crouch] + ang + [s32(cpu.rd(SCRATCH + 0x500 + 4 * k, 4)) for k in range(3)]
                     + [cpu.rd(SCRATCH + 0x520 + 2 * k, 2) for k in range(3)] + [1])
+    return rows
+
+
+ACTOR_CLOCK, CLOCK_LOOP, CLOCK_PASSED = 0x8004DB3C, 0x8004DB08, 0x8004DB98
+
+
+def clock_cases(cpu, rg, n=300):
+    """The creatures' clock, the game's own three: actor_clock (0x8004db3c) and
+    its wrapping twin (0x8004db08) over a creature laid at scratch -- its
+    clock +0x18 and a rate either side, the limits among them -- and
+    actor_clock_passed (0x8004db98) over a clock, its step +0x66 and a time.
+    Each row: which (0 actor_clock, 1 the twin, 2 passed), the clock, the
+    rate or the step, the time (passed only), the clock and the step after
+    (or the answer), and 1."""
+    act = SCRATCH + 0x600
+    rows = []
+    for _ in range(n):
+        for which in (0, 1, 2):
+            clock = rg.choice((0, 0xFFF, 0x800, rg.randrange(0x1000), rg.randrange(0x10000)))
+            if which < 2:
+                rate = rg.choice((0, 1, -1, 0x40, -0x40, 0x7FFF, -0x8000, rg.randrange(-0x200, 0x200),
+                                  rg.randrange(-0x8000, 0x8000)))
+                cpu.wr(act + 0x18, 2, clock)
+                call(cpu, ACTOR_CLOCK if which == 0 else CLOCK_LOOP, act, rate & 0xFFFFFFFF)
+                rows.append([which, clock, rate, 0, cpu.rd(act + 0x18, 2), cpu.rd(act + 0x66, 2), 1])
+            else:
+                clock = clock & 0xFFF
+                step = rg.choice((0, 1, 0x40, 0x100, rg.randrange(0x800)))
+                t = rg.choice((clock, clock - 1, clock - step, clock - step - 1, rg.randrange(0x1000)))
+                t &= 0xFFFF
+                cpu.wr(act + 0x18, 2, clock)
+                cpu.wr(act + 0x66, 2, step)
+                rows.append([which, clock, step, t, call(cpu, CLOCK_PASSED, act, t), 0, 1])
     return rows
 
 

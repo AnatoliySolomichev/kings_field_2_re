@@ -2170,7 +2170,10 @@ strewn: 400 of 400 against `weapon.gd knock`. And the fall's damage
 landing velocity from 0x1e0 to 0x3ff and a sweep to 0x7fff, `apply_damage`
 stood in for: 1084 of 1084 against `player.gd fall_damage`. And
 `camera_pose` (`pose_cases`): the place, the bob, the crouch and the angles
-strewn, 300 of 300 against `game.gd camera_pose`.
+strewn, 300 of 300 against `game.gd camera_pose`. And the creatures'
+clocks (`clock_cases`): `actor_clock`, its wrapping twin and
+`actor_clock_passed` over strewn clocks, rates, steps and times, 900 of 900
+against `ai.gd clock`, `clock_loop` and `clock_passed`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

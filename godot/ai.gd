@@ -142,7 +142,7 @@ static func spring_to(target: int, cur: int, vel: int, accel: int, friction: int
 
 # -- the clock ------------------------------------------------------------------
 
-# @orig game:0x8004db3c actor_clock  status:transcribed
+# @orig game:0x8004db3c actor_clock  status:verified -- tools/routines.py clock_cases, 300 of 300 calls of the game's own over strewn clocks and rates, the clock and the step after; the self-test
 static func clock(a: Dictionary, rate: int) -> void:
 	# actor_clock (0x8004db3c)
 	rate = s16(rate)
@@ -151,7 +151,7 @@ static func clock(a: Dictionary, rate: int) -> void:
 	a["clock"] = 0xFFF if t >= 0x1000 else (0 if t < 0 else t)
 
 
-# @orig game:0x8004db08 sub_8004db08  status:transcribed -- actor_clock that wraps instead of stopping
+# @orig game:0x8004db08 sub_8004db08  status:verified -- actor_clock that wraps instead of stopping; the same check, 300 of 300
 static func clock_loop(a: Dictionary, rate: int) -> void:
 	# 0x8004db08
 	rate = s16(rate)
@@ -159,7 +159,7 @@ static func clock_loop(a: Dictionary, rate: int) -> void:
 	a["clock"] = (int(a["clock"]) + rate) & 0xFFF
 
 
-# @orig game:0x8004db98 actor_clock_passed  status:transcribed
+# @orig game:0x8004db98 actor_clock_passed  status:verified -- the same check, 300 of 300 over clocks, steps and times about their edges
 static func clock_passed(a: Dictionary, t: int) -> bool:
 	# actor_clock_passed (0x8004db98)
 	return t < int(a["clock"]) and not t < int(a["clock"]) - int(a["step"])

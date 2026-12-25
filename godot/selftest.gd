@@ -3886,6 +3886,23 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "camera_pose %s bob %d crouch %d: godot %s, the game %s" % [str(c.slice(0, 3)), c[3], c[4],
 							str(cpe), str(c.slice(8, 11))]
+				"actor_clocks":
+					# ai.gd clock, clock_loop and clock_passed on a creature's two fields
+					var ca := {"clock": c[1], "step": 0}
+					var c_got := []
+					match int(c[0]):
+						0:
+							KFCreatureAI.clock(ca, c[2])
+							c_got = [int(ca["clock"]) & 0xFFFF, int(ca["step"]) & 0xFFFF]
+						1:
+							KFCreatureAI.clock_loop(ca, c[2])
+							c_got = [int(ca["clock"]) & 0xFFFF, int(ca["step"]) & 0xFFFF]
+						_:
+							ca["step"] = KFCreatureAI.s16(c[2])
+							c_got = [1 if KFCreatureAI.clock_passed(ca, c[3]) else 0, 0]
+					got = 1 if c_got == c.slice(4, 6) else 0
+					if got == 0 and first == "":
+						first = "actor_clocks %s: godot %s, the game %s" % [str(c.slice(0, 4)), str(c_got), str(c.slice(4, 6))]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)
