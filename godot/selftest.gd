@@ -3855,6 +3855,13 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "player_look held %s cap %d rate %d facing %d pitch %d rate %d: godot %s, the game %s" % [
 							str(c.slice(0, 4)), c[4], c[5], c[6], c[7], c[8], str(lk_got), str(c.slice(9, 13))]
+				"vec_rotate":
+					var vr: Array = KFWeapon.vec_rotate(coll, c[0], c[1], c[2], [c[3], c[4], c[5]])
+					var vr_got := [int(vr[0]), int(vr[1]), int(vr[2])]
+					got = 1 if str(vr_got) == str(c.slice(6, 9)) else 0
+					if got == 0 and first == "":
+						first = "vec_rotate %s %s: godot %s, the game %s" % [str(c.slice(0, 3)), str(c.slice(3, 6)),
+							str(vr_got), str(c.slice(6, 9))]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)

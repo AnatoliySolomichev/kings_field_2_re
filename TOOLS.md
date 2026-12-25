@@ -2155,7 +2155,10 @@ hand_transform`; the yaw the other way fails 204. And `message_tick`
 the amounts and the sprites strewn, 600 of 600 against `messages.gd tick`.
 And `player_look` (`look_cases`): the held buttons (a1's own binds), the
 turn's cap and rate, the facing, the pitch and its rate strewn, 600 of 600
-against `player.gd turn_step` and `look_step`.
+against `player.gd turn_step` and `look_step`. And `vec_rotate`
+(`vec_rotate_cases`): the angles and a vector of halfwords strewn -- what
+the symbols call ApplyMatrixLV takes three halfwords -- 600 of 600 against
+`weapon.gd vec_rotate`, exactly.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

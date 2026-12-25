@@ -404,6 +404,7 @@ def cases(n=300, snap=SNAP):
     out["held_matrix"] = held_cases(cpu, rg)
     out["message_tick"] = message_cases(cpu, rg)
     out["player_look"] = look_cases(cpu, rg)
+    out["vec_rotate"] = vec_rotate_cases(cpu, rg)
     return out
 
 
@@ -873,6 +874,31 @@ def look_cases(cpu, rg, n=600):
         call(cpu, PLAYER_LOOK)
         rows.append(held + [cap, rate, face, pitch, prate, cpu.rd(FACING, 2), s16(cpu.rd(TURN_RATE, 2)),
                             cpu.rd(PITCH, 2), s16(cpu.rd(PITCH_RATE, 2)), 1])
+    return rows
+
+
+VEC_ROTATE = 0x800168A8
+
+
+def vec_rotate_cases(cpu, rg, n=600):
+    """vec_rotate (0x800168a8), the game's own: matrix_from_angles of three
+    halfwords, then what the symbols call ApplyMatrixLV (0x80074840) -- which
+    loads its vector as VXY0 and VZ0, three halfwords, and stores MAC1..3 as
+    words -- the angles the quarter turns or any, the vector's halfwords
+    small, large and either sign. Each row: the three angles, the vector,
+    the three words it wrote, and 1."""
+    rows = []
+    for _ in range(n):
+        ang = [rg.choice((0, 0x400, 0x800, 0xC00, rg.randrange(0x1000), rg.randrange(0x10000)))
+               for _k in range(3)]
+        vec = [rg.choice((0, 1, -1, rg.randrange(-0x400, 0x400), rg.randrange(-0x2000, 0x2000),
+                          rg.randrange(-0x8000, 0x8000), 0x7FFF, -0x8000))
+               for _k in range(3)]
+        for k in range(3):
+            cpu.wr(SCRATCH + 0x100 + 2 * k, 2, ang[k])
+            cpu.wr(SCRATCH + 0x110 + 2 * k, 2, vec[k] & 0xFFFF)
+        call(cpu, VEC_ROTATE, SCRATCH + 0x100, SCRATCH + 0x110, SCRATCH + 0x120)
+        rows.append(ang + vec + [s32(cpu.rd(SCRATCH + 0x120 + 4 * k, 4)) for k in range(3)] + [1])
     return rows
 
 

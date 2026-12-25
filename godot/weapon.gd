@@ -257,8 +257,9 @@ static func _mul(a: Array, b: Array) -> Array:
 
 
 # vec_rotate (0x800168a8): Ry(a1) Rx(a0) Rz(a2), each product through the GTE's
-# >> 12, and the vector through ApplyMatrixLV.
-# @orig game:0x800168a8 vec_rotate  status:transcribed
+# >> 12, and the vector through what the symbols call ApplyMatrixLV, which
+# takes it as three halfwords (VXY0, VZ0) and gives three words.
+# @orig game:0x800168a8 vec_rotate  status:verified -- tools/routines.py vec_rotate_cases, 600 of 600 calls of the game's own over strewn angles and halfword vectors, exactly; the self-test
 static func vec_rotate(c: KFCollision, ax: int, ay: int, az: int, v: Array) -> Array:
 	var sz := c.game_sin(az)
 	var cz := c.game_cos(az)
