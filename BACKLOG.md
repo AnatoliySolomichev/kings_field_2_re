@@ -1903,6 +1903,14 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a hit's mark on a creature that sleeps (2026-12-25).**
+A creature woken takes its kind's flags over again (`actor_copy_kind`, `+0x28`
+from the kind's `+0x34`), as it takes its health and its bytes. The port
+gave it the health and the bytes and left the flags, so the mark a hit leaves
+for the flash (`0x200000`), on a creature that went to sleep before the flash
+ran out, was still there when it woke, and it flashed again. Level 20's scenes
+from seed 0x42 showed it: 1814 frames of 1858 before, 1858 after.
+
 **Found later, and fixed: a warp on the level in hand (2026-12-25).** Ichrius'
 key, eye, wings and crown to a place of the level one is on, and level 20's two
 pads: the game does it all inside the call, fades and all, and goes on with the

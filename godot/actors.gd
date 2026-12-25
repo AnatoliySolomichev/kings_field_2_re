@@ -1189,6 +1189,8 @@ func _spawn(k: int, entry := true) -> bool:
 		a["ry"] = _rand() >> 3
 	# actor_wake's AI bytes, and actor_activate's entrance (ai.gd)
 	var entered := false
+	if not KFActorTable.entities.is_empty():         # actor_copy_kind: the flags as the kind has them, a hit's 0x200000 and the rest gone
+		a["eflags"] = KFActorTable._s32(KFActorTable.entities, KFActorTable.ENTITY * int(a["kind"]) + 0x34) & 0xFFFFFFFF
 	if kinds.has(int(a["kind"])):
 		entered = KFCreatureAI.wake(a, kinds[int(a["kind"])], entry)
 		a["hp"] = int(kinds[int(a["kind"])]["hp"])   # actor_copy_kind, +0x1a
