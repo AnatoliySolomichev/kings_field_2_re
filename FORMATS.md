@@ -2467,6 +2467,17 @@ depth, so it shows only where nothing nearer was drawn -- the back of the
 ordering table by other means. `tools/shots.py inv1` puts the port's clouds
 where the game's are.
 
+**The sky a crossing keeps.** Each time `render_walk` passes the sky's
+record, drawn or not (`0x8004104c`), it copies its 0x44 bytes to
+`0x8018faf8` and sets `0x8018faf4` to point there; the object loop clears
+the pointer while no crossing is under way (`0x80040e20`). And while
+`level_change_busy` is 1 with the phase at `0x8018fad6` past 0, after the
+objects and before the effects (`0x800415cc`), it draws that copy at the
+eye the way the object loop does -- so through a crossing, while the
+objects are the new level's half read, the old level's sky goes on. The
+port's crossing keeps the old world, sky and all, until the new one comes
+in, and draws no copy.
+
 The same records at `0x80081c20` that looked like a sky candidate are not: they
 are `draw_model_cell_lit`'s, two 0x24-byte entries switched by the bits of
 `0x801b25de`, their +0x18 the pitch and +0x1a the facing, and their

@@ -1214,9 +1214,7 @@ func _render_clock(dt: float) -> void:
 # render_frame's steps that move what the port keeps, in its order
 # (0x800422b8): texture_scroll_step (scroll.gd step), message_tick
 # (messages.gd render_step), the compass ball's spring (compass.gd, its
-# _swing at 0x80042448), and in render_walk the objects' light and walkers
-# and the marks for the banks (walk.gd render_step: 0x80041360, 0x800414a4,
-# 0x800415b8) and the props' clock (props.gd render_step, 0x800418e4). The
+# _swing at 0x80042448), and render_walk's (_render_walk). The
 # drawing itself -- view_pose_set's camera, view_table_build, the hand, the
 # panel, the compass, the terrain, render_walk's models, the planes and the
 # fade -- the nodes do each rendered frame from what these leave; the GPU's
@@ -1231,6 +1229,20 @@ func _render_frame() -> void:
 	var cp := get_node_or_null("../UI/Compass")
 	if cp and cp.has_method("render_step"):
 		cp.render_step()
+	_render_walk()
+
+
+# render_walk's steps that move what the port keeps, in its order
+# (0x80040ae4): after the creatures and before the effects, the objects'
+# loop -- each object's light and walker, then the marks for the banks
+# (walk.gd render_step) -- and last the props' clock (props.gd render_step).
+# Its draws are the nodes', each rendered frame, every loop's under its own
+# markers: the creatures (actors.gd _shown, _draw_basis, _light, _banks),
+# the sky and the zones (sky.gd, ambient.gd), the objects (walk.gd cull,
+# light.gd object_light, props.gd's trees), the effects (effects.gd
+# _draw_all, _draw_plain) and the props (props.gd _draw_all).
+# @orig game:0x80040ae4 render_walk  status:partial -- its five loops each a module's, under their own markers, the views' tests among them, and its steps that move state here in its order; not the sky it keeps and a crossing draws at the eye (0x800415cc), the port's crossing keeping the old world, sky and all, until the new one comes in
+func _render_walk() -> void:
 	var wk := get_node_or_null("../Walk")
 	if wk and wk.has_method("render_step"):
 		wk.render_step()

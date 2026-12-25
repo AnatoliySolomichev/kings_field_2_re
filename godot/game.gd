@@ -47,8 +47,9 @@ extends Node
 # (effects.gd game_frame); level_overlay_tick (loot.gd level_frame);
 # cutscene_step (loot.gd scene_main); light_table_step; then render_frame's
 # steps that move state (player.gd _render_frame: texture_scroll_step,
-# message_tick, the compass's spring, render_walk's objects and props),
-# whose drawing the nodes do each rendered frame. Until 2026-12-24 each
+# message_tick, the compass's spring, and render_walk's -- _render_walk --
+# its objects' light, walkers and marks and its props' clock), whose drawing
+# the nodes do each rendered frame. Until 2026-12-24 each
 # ticked on a clock of its own in the scene tree's order -- the player
 # before the objects, the creatures before the doors -- and render_frame's
 # steps until 2026-12-25. Not yet in it: the objects' arms across their
