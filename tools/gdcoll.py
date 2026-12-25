@@ -73,7 +73,7 @@ def export(lv, out="out/godot"):
     shapes = {}
     tail, offs = tiles.table(lv)
     for sid in sorted(used | set(range(len(offs)))):
-        hdr, ins = tiles.shape(tail, offs[sid])
+        hdr, ins = tiles.shape(tail, offs[sid], sid)
         if hdr is None:
             continue
         shapes[str(sid)] = {

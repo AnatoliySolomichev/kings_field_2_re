@@ -449,6 +449,17 @@ offset, sets the base from that layer's `+1`, and jumps back to the top of the
 instruction loop — once only, guarded by `[sp+0x18]`. It is how a shape could
 say "and now the other layer too". **No shape in the game uses it.**
 
+### Off the map there is one cell
+
+`select_cell_layer` (`0x800324f0`) answers a place whose x or z is outside
+`0..0x27fff` with a cell of GAME.EXE's own at `0x8008190c`: its lower layer,
+shape `0x3f`, unturned, the base 0 (`0x800325dc`). So past the edge stands the
+level's own shape of that number, a floor or a slope on most. Levels 11, 15,
+18 to 22 and 24 to 27 have none; the table's offset is 0 there, and the game
+reads the table of offsets itself as the shape -- its scale 512 and its count
+the second and third halfwords -- passing over every word that is no opcode.
+`tools/tiles.py shape(.., sid=0x3f)`; 2000 of 2000 and 3200 of 3200 cases.
+
 **But this is collision, not rendering, and the distinction is total.** The
 working copy of the shapes at `0x801e4464` has exactly three references in
 `GAME.EXE` — the routine that copies it in, and the two inside

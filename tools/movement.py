@@ -122,12 +122,8 @@ def query(lvl, x, y, z, radius=R, body=BODY, ymid=None, extra=None):
     if ymid is None:
         ymid = y - (((body << 4) & 0xFFFFFFFF) >> 5)
     cx, cz = x >> 11, z >> 11
-    if not (0 <= x <= GRID_MAX and 0 <= z <= GRID_MAX):
-        if extra is not None:
-            extra.update({0x801E6478: collision.CEIL_START, 0x801E6498: 0,
-                          0x801E649C: 0})
-        return 0, collision.FAR
-    lay = collision.layer_of(lvl.cell(cx, cz), ymid)
+    on = 0 <= x <= GRID_MAX and 0 <= z <= GRID_MAX          # off it, collision.OFF_MAP
+    lay = collision.layer_of(lvl.cell(cx, cz), ymid) if on else 0
     return collision.collide(lvl, x, y, z, radius, cx=cx, cz=cz, arg5=body,
                              layer=lay, nearest=True, extra=extra)
 

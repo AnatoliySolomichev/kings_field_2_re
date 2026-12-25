@@ -1097,18 +1097,23 @@ python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
-Sixty frames a sequence: the player by a creature, by an object with an arm or
-anywhere, a weapon in the hand and spells on the buttons, a scripted pad. After
+Sixty frames a sequence: the player by a creature, before an object USE has an
+arm for, by an object with an arm or anywhere, a weapon in the hand -- the bows
+and their arrows among them -- and spells on the buttons, a scripted pad; three in
+ten stand face to face with a creature and go at it. After
 every frame the player's fields, the object table, the 200 creatures, the
 effects' 128 slots byte for byte and where `rand` stands. Only `rand`, the
 sounds, `PadRead` and `model_ptr` (which gives the disc's models) are stood in
 for, so what one part hands another -- a volley's vertex and pitch, a blow's
-push, a drop out of the dead -- is under check here as nowhere else. USE is not
-pressed; a sequence ends where the level asks for a scene, a warp or a page.
+push, a drop out of the dead -- is under check here as nowhere else. A USE that
+would hold the world (a thing taken, a page, a talk, the save menu) is not
+pressed, the frame run again without it; a sequence ends where the level asks
+for a scene, a warp or a page.
 What a slot holds off the game's stack is `framecheck.gd _left_over` and
 `_unset`. The build runs level 0's eight; a wide run is a seed of its own over
 levels built into DIR, `KF_EACH=1` for every sequence's first difference:
-2026-12-25, 13 090 of 13 090 frames over 27 levels.
+2026-12-25, 13 090 of 13 090 frames over 27 levels, and with USE and the bows
+6473 of 6473 over all 28.
 
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.

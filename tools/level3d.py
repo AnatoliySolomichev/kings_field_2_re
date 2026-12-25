@@ -835,7 +835,10 @@ def build_actors_gltf(lv, out="out/godot"):
         f.write(bytes(raw[o0:o0 + min(n0, 4 * 0xCB0)]))
     with open(f"{out}/actorrecs{lv:02d}.bin", "wb") as f:
         f.write(bytes(raw[o1:o1 + min(n1, act.SLOTS * act.REC)]))
-    if not items:
+    if not items:                      # level 21 has no creature: no file, and project() names none
+        for left in (f"{out}/actors{lv:02d}.gltf", f"{out}/actors{lv:02d}.gltf.import"):
+            if os.path.exists(left):
+                os.remove(left)
         return None
     path, _n = g.write_nodes(f"{out}/actors{lv:02d}.gltf", items)
     print(f"creatures: {placed} placed, one node each, {missing} without a "
@@ -2301,6 +2304,9 @@ def project(lv, out="out/godot", start=(57, 4), cases=True):
                        for i in range(len(pieces)))
     scene = SCENE.format(lv=lv, px=px, py=py, pz=pz, gallery_res=res,
                          gallery_nodes=nodes, load_steps=28 + len(pieces))
+    if not os.path.exists(f"{out}/actors{lv:02d}.gltf"):     # no creatures: the node, and nothing in it
+        scene = scene.replace(f'[ext_resource type="PackedScene" path="res://actors{lv:02d}.gltf" id="7"]\n', "")
+        scene = scene.replace('parent="." instance=ExtResource("7")]', 'parent="." type="Node3D"]')
     # world.tscn is the level built last, which the project is named for;
     # worldNN.tscn stays for each level built, for a crossing to load
     open(f"{out}/world.tscn", "w").write(scene)

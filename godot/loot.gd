@@ -1627,7 +1627,7 @@ func spawn(d: Dictionary) -> void:
 		"reach": int(t["reach"]), "top": int(t["top"]), "c": int(t["c"]),
 		"e": int(t["e"]), "lock": FREE, "b0": 2, "b1": 0x80,
 		"inside": int(d["amount"]), "op": int(t["op"]), "state": 0,
-		"vel": -0x78 if typ == 0x95 else 0, "rest": int(t["rest"]),
+		"vel": -0x78 if typ == 0x95 else 0, "rest": int(t["rest"]) if int(t["op"]) == 0x62 else 0,
 		"angles": [0, int(d["yaw"]), 0], "skin": {}, "model": 0,
 		"pos": Vector3i(int(d["pos"][0]), int(d["pos"][1]), int(d["pos"][2]))}
 	var tn: Node3D = templates[typ]["node"]

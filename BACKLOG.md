@@ -1903,6 +1903,21 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: what stands off the map's edge, and level 21
+(2026-12-25).** With USE and the bows let into the whole loop's frames
+(tools/worldframe.py) a player falling past the map's edge died in the port and
+not in the game: for a place off the grid `select_cell_layer` hands
+`tile_collision` one cell kept in GAME.EXE (0x8008190c), shape 0x3f at height 0,
+where the port answered that there was nothing. The shape is the level's own of
+that number; ten levels have none, its offset 0, and there the game reads the
+table of offsets itself as the shape, which tools/tiles.py does too: 2000 of
+2000 cases of `tile_answer_cases`, one in ten off the map, and 3200 of 3200 on
+eight of the levels without it. And level 21, which has no creature, named a
+file of creatures that is not there, so its scene came up with an error, and
+actors.gd stopped before it read the animations: a bow's arrow stood some
+1300 units off the bow, unturned. And a thing dropped that falls by opcode
+0x60 or 0x61 no longer carries the angle one of 0x62 comes to rest at (+0x2a).
+
 **Found later, and fixed: where a creature's throw leaves from and goes, where
 it wakes, and level 0's flicker (2026-12-25).** The whole loop's frames
 (tools/worldframe.py) again. A volley was aimed as if the creature's pitch were

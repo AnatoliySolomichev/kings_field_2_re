@@ -164,7 +164,7 @@ class Level:
         # effect flies into (tools/effects.py). tile_collision reads it like
         # any other.
         if sid not in self.cache:
-            self.cache[sid] = tiles.shape(self.tail, self.offs[sid])
+            self.cache[sid] = tiles.shape(self.tail, self.offs[sid], sid)
         return self.cache[sid]
 
     def cell(self, cx, cz):
@@ -362,6 +362,11 @@ def layer_of(c, ymid):
     return 0 if (hu < hb and ha) else 5
 
 
+# The cell select_cell_layer hands tile_collision for a place off the map
+# (0x8008190c, in GAME.EXE's own data; 0x800325dc): shape 0x3f in its lower
+# layer, at height 0 -- the level's own shape of that number, a floor on most.
+OFF_MAP = bytes((0xFF, 0, 0, 0x3F, 0, 0xFF, 0, 0, 0x3F, 0))
+
 FAR = 100000               # what the routine seeds the nearest surface with,
                            # at 0x80032658 -- so "nothing found" reads back as
                            # 100000 rather than as a stale value
@@ -409,11 +414,9 @@ def collide(lvl, x, y, z, radius, base=None, cx=None, cz=None, arg5=None,
 
     cx = x >> 11 if cx is None else cx
     cz = z >> 11 if cz is None else cz
-    if not (0 <= cx < W and 0 <= cz < W):
-        if extra is not None:
-            extra.update({0x801E6478: CEIL_START, 0x801E6498: 0, 0x801E649C: 0})
-        return answer(0, FAR)
-    c = lvl.cell(cx, cz)
+    c = lvl.cell(cx, cz) if 0 <= cx < W and 0 <= cz < W else OFF_MAP
+    if c is OFF_MAP:
+        layer = 0
     sid, rot = c[layer + 3], c[layer + 2] & 3
     base = -128 * c[layer + 1] if base is None else base
     if extra is not None:                  # what the entry leaves, 0x8003269c

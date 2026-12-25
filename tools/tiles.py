@@ -80,10 +80,25 @@ def table(lv, path=FDAT):
     return tail, list(struct.unpack_from(f"<{SHAPES}H", tail, 4))
 
 
-def shape(tail, off):
-    """(header, [(opcode, operand halfwords)]) -- ended by the count, not the gap."""
+OFF_MAP = 0x3F      # the shape of the cell every place off the map is (0x8008190c)
+
+
+def shape(tail, off, sid=None):
+    """(header, [(opcode, operand halfwords)]) -- ended by the count, not the gap.
+
+    An offset of 0 is a shape the level has not, and nothing asks for it but
+    a place off the map, whose cell names 0x3f on every level: there (`sid`)
+    the game reads the table of offsets itself for the shape, as this does,
+    the words that are no opcode passed over two bytes at a time (0x800327c8)."""
+    if sid == OFF_MAP and not off and len(tail) >= 8:
+        hdr, ops = _read(tail, 0)
+        return hdr, [(op, args) for op, args in ops if op in LEN]
     if not off or off + 8 > len(tail):
         return None, []
+    return _read(tail, off)
+
+
+def _read(tail, off):
     hdr = struct.unpack_from("<4H", tail, off)
     p, ops = off + 8, []
     for _ in range(hdr[3]):

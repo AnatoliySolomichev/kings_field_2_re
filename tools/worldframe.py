@@ -4,7 +4,7 @@ game's own, against the port's.
 
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
-                                [--seed N] [--sequences N]
+                                [--seed N] [--sequences N] [--frames N]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -14,13 +14,15 @@ object_interpreter, player_controller, actor_tick_driver, effect_driver,
 level_overlay_tick, cutscene_step and light_table_step, over a level the
 game's own loader, actor_table_build and entry 5 made, FRAMES frames at a
 time. The player -- strewn as playframe's, a weapon in the hand and spells on
-the buttons -- is put down by a creature, by an object with an arm or anywhere,
-and a scripted pad walks, turns, strikes and casts; what they strike dies and
-drops, what strikes them does what it does.
+the buttons -- is put down by a creature, before an object USE has an arm for,
+by an object with an arm or anywhere, and a scripted pad walks, turns, strikes,
+casts, shoots, runs and presses USE; what they strike dies and drops, what strikes
+them does what it does.
 
 Stood in for: rand (the port's rule from a seed), the sounds, PadRead, and
-what holds the world -- USE is not pressed, and a sequence ends where the
-level's code asks for a scene, a warp or a page. level_load is not called:
+what holds the world -- a USE that would (a thing taken, a page, a talk, the
+save menu: HOLDS) is not pressed, the frame run again without it, and a
+sequence ends where the level's code asks for a scene, a warp or a page. level_load is not called:
 nothing is asked of it. The models are the disc's, given to model_ptr as they
 are asked for (_models), so the strikes' and the volleys' vertices are the
 game's own.
@@ -36,14 +38,18 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import against                                                       # noqa: E402
 import ai                                                            # noqa: E402
 import anim                                                          # noqa: E402
 import effects                                                       # noqa: E402
 import level3d                                                       # noqa: E402
 import mipsrun                                                       # noqa: E402
+import movement                                                      # noqa: E402
 import objectframe as O                                              # noqa: E402
 import playframe as P                                                # noqa: E402
+import objload                                                       # noqa: E402
 import routines as R                                                 # noqa: E402
+from tarc import TArc                                                # noqa: E402
 
 LEVELS = (0,)
 SEED, SEQUENCES, FRAMES = 0x3F1, 8, 60
@@ -53,6 +59,7 @@ SPAWN_ANYWHERE, ACTOR_FRAMES = 0x801B24F2, 0x8018FAC8
 MODEL_TABLE, MODEL_PTR, HEAP, HEAP_END = 0x801A92B0, 0x800405E8, 0x80120000, 0x8014F000
 SOUNDS = (0x8001576C, 0x80015410, 0x80015790, 0x80015654, 0x80015688)
 PACK = O.PACK
+HOLDS = {a for a, (name, _n) in against.INTERACT_STAND.items() if name in O.HELD}
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT)}
@@ -83,7 +90,7 @@ def _seen(cpu, k):
 
 
 def _job(job):
-    lv, n, seed = job
+    lv, n, seed, most = job
     rg = random.Random((seed * 100 + lv) * 100 + n)
     cpu = mipsrun.level_cpu(lv)
     st = {"next": 1, "pad": 0}
@@ -108,29 +115,46 @@ def _job(job):
     O._creatures(cpu, lv)
     O._comes_in(cpu, lv)
     # the player: a weapon, what is worn, the skills and the meters, as playframe's
-    weapon = rg.choice([w for w in P.WEAPONS if w not in P.BOWS])
+    weapon = rg.choice(P.WEAPONS)
     if weapon != 0xFF:
         loads = {a: (lambda c: 0) for a in P.WEAPON_STANDS if a not in cpu.hooks}
         cpu.hooks.update(loads)
         cpu.call(P.EQUIP_WEAPON, weapon)
         for a in loads:
             del cpu.hooks[a]
+    if weapon in P.BOWS:                       # its model where equip_weapon reads it to, and a few arrows
+        buf = cpu.rd(0x801B2598, 4)
+        raw = TArc(objload.FDAT).raw(0x62 + weapon)
+        cpu.ram[buf & 0x1FFFFF:(buf & 0x1FFFFF) + len(raw)] = raw
+        cpu.call(P.MODEL_INSTALL, 0x20, buf)
+        for i in range(2):
+            cpu.wr(P.ARROWS + i, 1, rg.choice((0, 1, 2, 9)))
     P._strew(rg, cpu)
     creatures = [k for k in range(200) if cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1) in (0, 1, 2, 5)]
     working = [k for k in range(O.COUNT) if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) != 0xFF]
-    how = rg.random()
-    if creatures and how < 0.6:
+    answering = [k for k in range(O.COUNT) if cpu.rd(O.TABLE + O.STRIDE * k + 6, 2) != 0xFF and cpu.rd(
+        R.OBJECT_TYPES + 24 * cpu.rd(O.TABLE + O.STRIDE * k + 6, 2), 1) in O.CLASSES]
+    how, face, before, fight = rg.random(), rg.randrange(0x1000), False, False
+    if creatures and how < 0.3:                # face to face with one, and at it
+        a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
+        x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
+        far = cpu.rd(a + 0x1C, 2) + rg.randrange(0x340, 0x900)
+        x, y, z = x - (movement.game_cos(face + 0x400) * far >> 12), y - 0x40, z - (movement.game_sin(face + 0x400) * far >> 12)
+        face, fight = movement.vec_angle(R.s32(R.s32(cpu.rd(a + 0x2C, 4)) - x), R.s32(R.s32(cpu.rd(a + 0x34, 4)) - z)) & 0xFFF, True
+    elif answering and how < 0.5:
+        (x, y, z), face = O._before(rg, cpu, rg.choice(answering))
+        before = True
+    elif creatures and how < 0.8:
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
         x, y, z = x + rg.randrange(-0x1000, 0x1000), y - 0x100, z + rg.randrange(-0x1000, 0x1000)
-    elif working and how < 0.9:
+    elif working and how < 0.95:
         x, y, z = O._by(rg, cpu, rg.choice(working))
     else:
         x, y, z = rg.randrange(0x1000, 0x27000), -0x3000, rg.randrange(0x1000, 0x27000)
     x, z = min(max(x, 0x1000), 0x27000), min(max(z, 0x1000), 0x27000)
     for i, v in enumerate((x, y, z)):
         cpu.wr(R.PLAYER_POS + 4 * i, 4, v & 0xFFFFFFFF)
-    face = rg.randrange(0x1000)
     for a, w, v in ((R.PLAYER_STATE, 1, 0), (R.PLAYER_LAYER, 2, rg.choice((0, 5))), (0x801B25E8, 1, 0),
                     (0x801B2656, 2, 0), (0x801B2654, 2, 0), (0x801B2628, 2, 0), (0x801B2612, 2, face),
                     (0x801B2608, 2, 0), (0x801B260A, 2, face), (0x801B260C, 2, 0), (0x801B2610, 2, 0),
@@ -139,7 +163,15 @@ def _job(job):
         cpu.wr(a, w, v)
     cpu.call(R.GRID_MARK, x, z, 0x320, 1)
     bind = [cpu.rd(P.BINDINGS + 2 * i, 2) for i in range(14)]
-    words = [w & ~bind[P.USE] & ~bind[P.MAP] for w in P.pad_script(rg, bind, FRAMES)]
+    words = [w & ~bind[P.MAP] for w in P.pad_script(rg, bind, most)]
+    if fight:                                  # ATTACK and ACTION over and over, a step and a turn between
+        words = []
+        while len(words) < most:
+            words += [bind[rg.choice((P.ATTACK, P.ATTACK, P.ACTION))]] * 2 + [rg.choice(
+                (0, 0, bind[P.FORWARD], bind[P.LEFT], bind[P.RIGHT]))] * rg.randrange(1, 14)
+        words = words[:most]
+    if before:                                 # stood still and USE pressed at once
+        words[:5] = [0, bind[P.USE], bind[P.USE], 0, 0]
     st["next"] = rg.randrange(1 << 32)
     cpu.wr(ACTOR_FRAMES, 4, 0)
     anywhere = rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
@@ -148,14 +180,36 @@ def _job(job):
     seq = {"level": lv, "weapon": weapon, "anywhere": anywhere, "seed": st["next"], "bind": bind, "block": was["player"].hex(),
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
            "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "frames": []}
+    held, mute = [], False
+
+    def frame(w):
+        st["pad"] = w
+        for a in LOOP:
+            if a is None:
+                cpu.wr(SPAWN_ANYWHERE, 1, 0)
+            else:
+                cpu.call(a, limit=3_000_000)
     try:
         for w in words:
-            st["pad"] = w
-            for a in LOOP:
-                if a is None:
-                    cpu.wr(SPAWN_ANYWHERE, 1, 0)
-                else:
-                    cpu.call(a, limit=3_000_000)
+            mute = mute and w & bind[P.USE] != 0
+            if mute:
+                w &= ~bind[P.USE]
+            if w & bind[P.USE]:
+                keep, regs, pad = (bytes(cpu.ram), st["next"]), list(cpu.r), bytes(cpu.scratch)
+                for a in HOLDS:
+                    cpu.hooks[a] = lambda c: held.append(1) or 0
+                frame(w)
+                for a in HOLDS:
+                    del cpu.hooks[a]
+                if held:                              # it would hold the world: not pressed, till let go
+                    mute = True
+                    cpu.ram[:], st["next"] = keep
+                    cpu.r[:], cpu.scratch[:] = regs, pad
+                    del held[:]
+                    w &= ~bind[P.USE]
+                    frame(w)
+            else:
+                frame(w)
             if cpu.rd(R.PLAYER_STATE, 1) == WARPED:       # a pad's or a scene's: the crossing's from here
                 break
             now = {k: _seen(cpu, k) for k in WATCHED}
@@ -168,14 +222,14 @@ def _job(job):
     return seq
 
 
-def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES):
-    jobs = [(lv, n, seed) for lv in levels for n in range(count)]
+def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES):
+    jobs = [(lv, n, seed, most) for lv in levels for n in range(count)]
     with ProcessPoolExecutor(12) as pool:
         return {"player": P.BLOCK, "sequences": [s for s in pool.map(_job, jobs) if s["frames"]]}
 
 
-def export(out, levels=LEVELS, seed=SEED, count=SEQUENCES):
-    made = sequences(levels, seed, count)
+def export(out, levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES):
+    made = sequences(levels, seed, count, most)
     with open(os.path.join(out, "worldframes.json"), "w") as f:
         json.dump(made, f, separators=(",", ":"))
     return made
@@ -183,7 +237,8 @@ def export(out, levels=LEVELS, seed=SEED, count=SEQUENCES):
 
 def tally(made):
     """What the sequences went through."""
-    n = {"frames": 0, "with an effect": 0, "with a creature awake": 0, "the HP moved": 0}
+    n = {"frames": 0, "with an effect": 0, "with a creature awake": 0, "the HP moved": 0, "USE pressed": 0,
+         "a creature hurt": 0, "one dead": 0}
     for s in made["sequences"]:
         act = {}
         for f in s["frames"]:
@@ -193,27 +248,27 @@ def tally(made):
                     act[i // R.ACTOR_STRIDE] = v
             n["with a creature awake"] += 1 in act.values()
             n["with an effect"] += bool(f[5])
+            hurt = [i // R.ACTOR_STRIDE for i in f[4][::2] if i % R.ACTOR_STRIDE == 0x1A]
+            n["a creature hurt"] += any(act.get(k) == 1 for k in hurt)
+            n["one dead"] += any(i % R.ACTOR_STRIDE == 0xE and v == 3 for i, v in zip(f[4][::2], f[4][1::2]))
+            n["USE pressed"] += f[0] & s["bind"][P.USE] != 0
             n["the HP moved"] += any(i in (0x1C, 0x1D) for i in f[2][::2])
     return n
 
 
 def main(argv):
-    out, levels, seed, count = None, [], SEED, SEQUENCES
-    i = 0
-    while i < len(argv):
-        if argv[i] in ("--export", "--seed", "--sequences"):
-            if argv[i] == "--export":
-                out = argv[i + 1]
-            elif argv[i] == "--seed":
-                seed = int(argv[i + 1], 0)
-            else:
-                count = int(argv[i + 1])
-            i += 1
+    out, levels, got = None, [], {"--seed": SEED, "--sequences": SEQUENCES, "--frames": FRAMES}
+    it = iter(argv)
+    for a in it:
+        if a == "--export":
+            out = next(it)
+        elif a in got:
+            got[a] = int(next(it), 0)
         else:
-            levels.append(int(argv[i]))
-        i += 1
+            levels.append(int(a))
     levels = levels or LEVELS
-    made = export(out, levels, seed, count) if out else sequences(levels, seed, count)
+    asked = levels, got["--seed"], got["--sequences"], got["--frames"]
+    made = export(out, *asked) if out else sequences(*asked)
     print(f"{len(made['sequences'])} sequences of the game's own loop over levels {', '.join(map(str, levels))}: "
           + ", ".join(f"{v} {k}" for k, v in tally(made).items()))
     return 0

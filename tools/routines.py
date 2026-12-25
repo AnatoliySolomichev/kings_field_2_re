@@ -2612,7 +2612,7 @@ def move_level(cpu, lv):
     tail, offs = tiles.table(lv)
     shapes = {}
     for sid in range(256):                   # every shape: what opens stamps some the grid has not
-        hdr, ins = tiles.shape(tail, offs[sid])
+        hdr, ins = tiles.shape(tail, offs[sid], sid)
         if hdr is not None:
             shapes[str(sid)] = {"scale": hdr[2], "ins": [[op, [collision.s16(a) for a in args]] for op, args in ins]}
     return {"level": lv, "cells": cells, "occ": occ, "fence": fence, "shapes": shapes,
@@ -2855,6 +2855,10 @@ def _tile_job(job):
         for off, v in ((0, 0xFF), (1, 0), (2, 0), (3, 0xFF), (4, 0), (5, 0), (6, base), (7, rot), (8, shape), (9, 0)):
             cpu.wr(cell + off, 1, v)
         x, z = (cx << 11) + rg.randrange(0x800), (cz << 11) + rg.randrange(0x800)
+        if rg.random() < 0.1:                      # off the map: GAME.EXE's own cell for it
+            x, z = rg.choice(((rg.randrange(-0x3000, 0), z), (rg.randrange(0x28000, 0x2B000), z),
+                              (x, rg.randrange(-0x3000, 0)), (x, rg.randrange(0x28000, 0x2B000))))
+            base = 0
         y = -(base << 7) + rg.randrange(-0x900, 0x500)
         r, h = rg.choice((0xA, 0x64, 0x320, rg.randrange(0x700))), rg.choice((0xA, 0x6A4, rg.randrange(1, 0x1000)))
         mask = call(cpu, COLLIDE_QUERY, x, y, z, r, h, 1)
@@ -2867,8 +2871,8 @@ def _tile_job(job):
 def tile_answer_cases(seed, levels=MOVE_LEVELS, per=250):
     """tile_collision whole, the game's own: any of a level's 256 shapes,
     turned any way, put in one cell's upper layer at a base of its own, a
-    point anywhere over it -- seven in ten a shape with a slope (0x30,
-    0x32..0x35). Each row: the level's index, the shape, the rotation, the
+    point anywhere over it, or one in ten off the map, where the cell is
+    GAME.EXE's own -- seven in ten a shape with a slope (0x30, 0x32..0x35). Each row: the level's index, the shape, the rotation, the
     base, x, y, z, the radius, the height; the mask, collision_surface,
     collision_ceiling, tile_push, tile_push_angle and
     collision_layer_offset, and 1."""

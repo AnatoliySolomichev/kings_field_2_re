@@ -25,6 +25,7 @@ extends RefCounted
 
 const W := 80
 const CELL := 0x800
+const OFF_MAP := 0x3F             # the shape of the cell at 0x8008190c, height 0: what stands off the map's edge
 const NO_SURFACE := 100000
 
 const WALL_BIT := 5
@@ -560,21 +561,23 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 	surfaces.clear()                 # the three planes seeded to 100000 at tile_collision's entry
 	var cx := x >> 11
 	var cz := z >> 11
-	if cx < 0 or cx >= W or cz < 0 or cz >= W:
-		layer_offset = 0                # 0x800325dc: the cell off the map, its lower layer
-		return out
-	var i := (cz * W + cx) * 6 + (_layer((cz * W + cx) * 6, ymid) if lay < 0 else lay)
-	var sid := cells[i]
+	var i := -1                      # 0x800325dc: off the map, the one cell GAME.EXE keeps for it
+	var sid := OFF_MAP
+	var rot := 0
+	var base := 0
+	if cx >= 0 and cx < W and cz >= 0 and cz < W:
+		i = (cz * W + cx) * 6 + (_layer((cz * W + cx) * 6, ymid) if lay < 0 else lay)
+		sid = cells[i]
+		rot = cells[i + 1]
+		base = -128 * cells[i + 2]
 	var key := str(sid)
-	var base := -128 * cells[i + 2]
 	out["ceil"] = base + CEIL_START
 	out["at"] = i                    # the cell and layer, what 0x801e6468 holds
-	layer_offset = 5 if i % 6 != 0 else 0
+	layer_offset = 5 if i >= 0 and i % 6 != 0 else 0
 	out["base"] = base               # collision_scratch, as select_cell_layer leaves it
 	if not shapes.has(key):             # 255 is a shape too: the void (tools/collision.py Level.shape)
 		return out
 	var sh: Dictionary = shapes[key]
-	var rot := cells[i + 1]
 	var a3 := (radius * int(sh["scale"])) >> 12
 	var t6 := CELL - a3
 	var tx := x & 0x7FF

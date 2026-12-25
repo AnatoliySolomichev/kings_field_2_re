@@ -86,10 +86,7 @@ func _ready() -> void:
 	else:
 		coll = KFCollision.new()
 		coll.load_from("res://coll%02d.json" % level)
-	var rows := table_rows(coll, level)
-	if rows.is_empty():
-		return
-	take_rows(rows)
+	take_rows(table_rows(coll, level))     # none on level 21, whose bows still want the rest
 	var root := get_node_or_null("../Creatures")
 	if root:
 		for k in SLOTS:
