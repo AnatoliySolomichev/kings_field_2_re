@@ -507,7 +507,7 @@ func _corner(f: int, tx: int, tz: int, a: Array, outer: bool) -> int:
 #
 # Exporting only layer 5 and skipping this put the lower room's floor under a
 # player standing on the bridge above it.
-# @orig game:0x800324f0 select_cell_layer  status:transcribed
+# @orig game:0x800324f0 select_cell_layer  status:verified -- inside the grid, the layer and the base height query takes from it: tools/routines.py cell_layer_cases, 600 of 600 calls of the game's own over strewn places, heights and the cell's two layers' heights; the self-test. Outside the grid query answers before it, as the game's 0x8008190c cell does
 func _layer(i: int, ymid: int) -> int:
 	var ha := cells[i + 2]          # layer 0's height
 	var hb := cells[i + 5]          # layer 5's height

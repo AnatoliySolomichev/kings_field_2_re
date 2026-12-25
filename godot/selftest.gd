@@ -3925,6 +3925,16 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"cell_layer":
+					# collision.gd _layer over a cell of the port's own layout -- the
+					# two layers' heights at +2 and +5 -- and the base query takes
+					var cly := KFCollision.new()
+					cly.cells = PackedInt32Array([0, 0, c[3], 0, 0, c[4]])
+					var cl_lay := cly._layer(0, c[1])
+					var cl_got := [5 if cl_lay == 3 else cl_lay, -128 * cly.cells[cl_lay + 2]]
+					got = 1 if cl_got == c.slice(5, 7) else 0
+					if got == 0 and first == "":
+						first = "cell_layer %s: godot %s, the game %s" % [str(c.slice(0, 5)), str(cl_got), str(c.slice(5, 7))]
 				"actor_switch_op":
 					# ai.gd switch_op over the records before the first empty slot
 					var so_beh := []

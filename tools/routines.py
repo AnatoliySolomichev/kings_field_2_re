@@ -425,6 +425,7 @@ def cases(n=300, snap=SNAP):
     out["actor_turn"] = turn_cases(cpu, rg)
     out["rand_score"] = rand_score_cases(cpu, rg)
     out["actor_switch_op"] = switch_op_cases(rg)
+    out["cell_layer"] = cell_layer_cases(cpu, rg)
     return out
 
 
@@ -1576,6 +1577,35 @@ def switch_op_cases(rg, n=300):
         held = cpu.rd(act + 0x60, 4)
         rows.append([k] + ops + [empty, op] + before + [cpu.rd(act + 0xE + j, 1) for j in range(3)]
                     + [-1 if held == 0 else (held - recs) // 0x20, 1])
+    return rows
+
+
+SELECT_CELL_LAYER, LEVEL_GRID = 0x800324F0, 0x801D4464
+LAYER_OFFSET, LAYER_BASE = 0x801E646E, 0x801E6470
+
+
+def cell_layer_cases(cpu, rg, n=600):
+    """select_cell_layer (0x800324f0), the game's own: a place inside the
+    grid and a height, and the cell's two layers' heights (+1 and +6)
+    strewn -- either 0, the same, and the height at either of them or
+    between among them; the cell is put back after. Each row: x, y, z, the
+    two heights, the layer's offset (0 or 5), the base height it leaves,
+    and 1."""
+    rows = []
+    for _ in range(n):
+        x, z = rg.randrange(80 << 11), rg.randrange(80 << 11)
+        cell = LEVEL_GRID + (z >> 11) * 800 + (x >> 11) * 10
+        keep = [cpu.rd(cell + 1, 1), cpu.rd(cell + 6, 1)]
+        ha = rg.choice((0, rg.randrange(0x100), rg.randrange(0x40)))
+        hb = rg.choice((0, ha, rg.randrange(0x100), rg.randrange(0x40)))
+        hu = rg.choice((ha, hb, ha - 1, hb - 1, ha + 1, hb + 1, rg.randrange(0x100), rg.randrange(-0x40, 0x140)))
+        y = -(hu << 7) - rg.randrange(0x80)
+        cpu.wr(cell + 1, 1, ha)
+        cpu.wr(cell + 6, 1, hb)
+        call(cpu, SELECT_CELL_LAYER, x, y, z)
+        rows.append([x, y, z, ha, hb, cpu.rd(LAYER_OFFSET, 2), s32(cpu.rd(LAYER_BASE, 4)), 1])
+        cpu.wr(cell + 1, 1, keep[0])
+        cpu.wr(cell + 6, 1, keep[1])
     return rows
 
 

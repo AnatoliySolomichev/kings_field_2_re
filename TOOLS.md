@@ -2213,7 +2213,10 @@ numbers and x strewn, 300 of 300 against `ai.gd rand_score`. And
 `actor_switch_op` (`switch_op_cases`): on a machine of its own, a kind's
 sixteen slots and the opcode asked strewn, 300 of 300 against `ai.gd
 switch_op`; `kind_behaviour_with_op`'s cases ask past a byte now and then,
-where only the low byte is sought.
+where only the low byte is sought. And `select_cell_layer`
+(`cell_layer_cases`): a place in the grid, a height and the cell's two
+layers' heights strewn, 600 of 600 against `collision.gd _layer` and the
+base height `query` takes from it.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
