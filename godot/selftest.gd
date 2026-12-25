@@ -3917,6 +3917,14 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "give_point %s pitch %d facing %d dy %d dz %d at %s: godot %s, the game %s" % [str(c.slice(0, 3)),
 							c[3], c[4], c[5], c[6], str(c.slice(7, 10)), str(gp), str(c.slice(10, 13))]
+				"key_test":
+					# loot.gd key_test on a lock's record
+					var kr := {"op": c[0], "state": c[1], "lock": c[2], "tail": [c[2]]}
+					var ka: int = load("res://loot.gd").key_test(kr, "lock", c[3])
+					got = 1 if [ka, int(kr["lock"])] == c.slice(4, 6) else 0
+					if got == 0 and first == "":
+						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
+							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)

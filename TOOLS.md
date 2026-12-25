@@ -2178,7 +2178,8 @@ probe step (`probe_cases`): `held_item_tick`'s stretch from `0x8002dbd8`
 over strewn pitches, facings and reaches, 400 of 400 against `weapon.gd
 probe`. And `object_give_point` (`give_point_cases`): the offset, the
 pitch, the facing, dy, dz and the place strewn, 400 of 400 against `loot.gd
-eye_point`.
+eye_point`. And `key_test` (`key_test_cases`): an object's opcode, state
+and lock and the key strewn, 600 of 600 against `loot.gd key_test`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

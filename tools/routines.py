@@ -412,6 +412,7 @@ def cases(n=300, snap=SNAP):
     out["actor_clocks"] = clock_cases(cpu, rg)
     out["blow_probe"] = probe_cases(cpu, rg)
     out["give_point"] = give_point_cases(cpu, rg)
+    out["key_test"] = key_test_cases(cpu, rg)
     return out
 
 
@@ -1151,6 +1152,31 @@ def give_point_cases(cpu, rg, n=400):
         out = SCRATCH + 0x800 + 0x40
         call(cpu, GIVE_POINT, off[0], off[1], off[2], pitch, facing, dy, dz, out)
         rows.append(off + [pitch, facing, dy, dz] + place + [s32(cpu.rd(out + 4 * k, 4)) for k in range(3)] + [1])
+    return rows
+
+
+KEY_TEST = 0x80046608
+
+
+def key_test_cases(cpu, rg, n=600):
+    """key_test (0x80046608), the game's own: an object record laid at scratch,
+    its opcode +4 any (the doors', chests', seals' and pedestals' among them),
+    its state +8 0 or not, its lock +0x38 (a key's number, 0xfe, 0xff or any)
+    and the key strewn. Each row: the opcode, the state, the lock, the key,
+    the answer, the lock after, and 1."""
+    rec = SCRATCH + 0x880
+    rows = []
+    for _ in range(n):
+        op = rg.choice((0, 1, 2, 5, 6, 7, 8, 9, 0xF, 0x11, 0x12, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0xA7,
+                        0xFF, rg.randrange(256)))
+        state = rg.choice((0, 0, 1, rg.randrange(0x10000)))
+        key = rg.randrange(0x20)
+        lock = rg.choice((key, key, 0xFE, 0xFF, rg.randrange(256)))
+        cpu.wr(rec + 4, 1, op)
+        cpu.wr(rec + 8, 2, state)
+        cpu.wr(rec + 0x38, 1, lock)
+        answer = call(cpu, KEY_TEST, rec, key)
+        rows.append([op, state, lock, key, answer, cpu.rd(rec + 0x38, 1), 1])
     return rows
 
 

@@ -3210,7 +3210,7 @@ func _awake() -> Array:
 # lock: 0xfe or 0xff already open (2), the key's own number opens it (1, the
 # lock 0xff), anything else wrong (3); 0xf, 0x11 and 0xa7 are wrong whatever
 # the key (4); the rest are not for keys (0).
-# @orig game:0x80046608 key_test  status:transcribed
+# @orig game:0x80046608 key_test  status:verified -- tools/routines.py key_test_cases, 600 of 600 calls of the game's own over strewn opcodes, states, locks and keys, the answer and the lock after; the self-test
 static func key_test(r, kind: String, key: int) -> int:
 	var op := int(r["op"])
 	if op == 0x11 or op == 0xF or op == 0xA7:
