@@ -3845,6 +3845,16 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "message_tick state %d take %d hold %d bright %d ring %s: godot %s, the game %s" % [c[0], c[1], c[2],
 							c[3], str(c.slice(4, 12)), str(mt), str(c.slice(38, 68))]
+				"player_look":
+					# player.gd turn_step and look_step, the game's after its own
+					var pl_gd = load("res://player.gd")
+					var tr: Array = pl_gd.turn_step(c[6], c[5], c[4], c[0] != 0, c[1] != 0)
+					var lk: Array = pl_gd.look_step(c[7], c[8], c[2] != 0, c[3] != 0)
+					var lk_got := [int(tr[0]), int(tr[1]), int(lk[0]), int(lk[1])]
+					got = 1 if str(lk_got) == str(c.slice(9, 13)) else 0
+					if got == 0 and first == "":
+						first = "player_look held %s cap %d rate %d facing %d pitch %d rate %d: godot %s, the game %s" % [
+							str(c.slice(0, 4)), c[4], c[5], c[6], c[7], c[8], str(lk_got), str(c.slice(9, 13))]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)

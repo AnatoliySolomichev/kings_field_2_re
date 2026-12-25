@@ -3943,28 +3943,37 @@ static func _trunc12(v: int) -> int:
 # The rate is kept in the game's own units, 0x1000 to the circle, so it can be
 # compared with 0x801b264c directly; the Godot rotation is derived from the
 # facing at the end, the way ghost.gd reads the game's own.
-# @orig game:0x8002f5c0 player_look  status:transcribed -- the yaw here, the pitch in _look
+# @port helper -- player_look's yaw half on this player, the pad as it is
 func _turn() -> void:
-	var cap := turn_cap                               # 0x801b2668, frame_caps'
-	var step := cap >> 2
-	if KFPad.held(KFPad.LEFT_SLOT):                   # 0x8002f5e0
-		turn_rate += step
-		if turn_rate > cap:
-			turn_rate = cap
-	elif KFPad.held(KFPad.RIGHT_SLOT):                # 0x8002f648
-		turn_rate -= step
-		if turn_rate < -cap:
-			turn_rate = -cap
-	elif turn_rate > 0:                               # 0x8002f6b4, the decay
-		turn_rate -= step
-		if turn_rate < 0:
-			turn_rate = 0
-	elif turn_rate < 0:                               # 0x8002f6ec
-		turn_rate += step
-		if turn_rate > 0:
-			turn_rate = 0
-	facing = (facing + turn_rate) & 0xFFF             # 0x8002f738
+	var r := turn_step(facing, turn_rate, turn_cap, KFPad.held(KFPad.LEFT_SLOT), KFPad.held(KFPad.RIGHT_SLOT))
+	facing = int(r[0])
+	turn_rate = int(r[1])
 	rotation.y = float(facing) * TAU / 4096.0
+
+
+# player_look's yaw (0x8002f5c0): the rate a quarter of the cap (frame_caps'
+# 0x801b2668) up while left is held, down while right is, else back toward
+# 0 by as much; the facing on by it, wrapped. [facing, rate].
+# @orig game:0x8002f5c0 player_look  status:verified -- both halves: tools/routines.py look_cases, 600 of 600 calls of the game's own over strewn buttons, caps, rates, facings and pitches, the facing, the turn's rate, the pitch and its rate after; the self-test
+static func turn_step(face: int, rate: int, cap: int, left: bool, right: bool) -> Array:
+	var step := cap >> 2
+	if left:                                          # 0x8002f5e0
+		rate += step
+		if rate > cap:
+			rate = cap
+	elif right:                                       # 0x8002f648
+		rate -= step
+		if rate < -cap:
+			rate = -cap
+	elif rate > 0:                                    # 0x8002f6b4, the decay
+		rate -= step
+		if rate < 0:
+			rate = 0
+	elif rate < 0:                                    # 0x8002f6ec
+		rate += step
+		if rate > 0:
+			rate = 0
+	return [(face + rate) & 0xFFF, rate]             # 0x8002f738
 
 
 # The other half of player_look: the pitch. look_b (R2 in scheme A) adds 3 to
@@ -3974,41 +3983,48 @@ func _turn() -> void:
 # The pitch then takes the rate and stops at 0x2bc either way. Against the
 # recording, the rate this predicts is the one the game logged on 118 501 of
 # 118 502 frames, 1086 of them with a look button or the rate active.
-# @orig game:0x8002f5c0 player_look  status:transcribed -- the pitch half
+# @port helper -- player_look's pitch half on this player, the pad as it is
 func _look() -> void:
-	var up := KFPad.held(KFPad.ALT_B)                 # bind_look_a
-	var down := KFPad.held(KFPad.ALT_D)               # bind_look_b
-	if down and up:
-		var sp := _signed(pitch)
-		if sp >= 0:                                   # at or below level: back up
-			pitch_rate -= 8
-			if pitch_rate < -(sp >> 2):
-				pitch_rate = -(sp >> 2)
-				if pitch_rate == 0:
-					pitch_rate = -sp
-		elif sp < 0:                                  # above level: back down
-			pitch_rate += 8
-			if (-sp) >> 2 < pitch_rate:
-				pitch_rate = (-sp) >> 2
-				if pitch_rate == 0:
-					pitch_rate = -sp
-	elif down:
-		pitch_rate = mini(pitch_rate + 3, 0x20)
-	elif up:
-		pitch_rate = maxi(pitch_rate - 3, -0x20)
-	elif pitch_rate > 0:
-		pitch_rate = maxi(pitch_rate - 3, 0)
-	elif pitch_rate < 0:
-		pitch_rate = mini(pitch_rate + 3, 0)
-	if pitch_rate > 0:
-		pitch = (pitch + pitch_rate) & 0xFFF
-		if _signed(pitch) > PITCH_LIMIT:
-			pitch = PITCH_LIMIT
-	elif pitch_rate < 0:
-		pitch = (pitch + pitch_rate) & 0xFFF
-		if _signed(pitch) < -PITCH_LIMIT:
-			pitch = (-PITCH_LIMIT) & 0xFFF
+	var r := look_step(pitch, pitch_rate, KFPad.held(KFPad.ALT_B), KFPad.held(KFPad.ALT_D))
+	pitch = int(r[0])
+	pitch_rate = int(r[1])
 	_aim()
+
+
+# player_look's pitch, `up` bind_look_a and `down` bind_look_b. [pitch, rate].
+# @orig game:0x8002f758 player_look+0x198  status:verified -- the pitch half, through look_cases
+static func look_step(p: int, rate: int, up: bool, down: bool) -> Array:
+	if down and up:
+		var sp := _signed(p)
+		if sp >= 0:                                   # at or below level: back up
+			rate -= 8
+			if rate < -(sp >> 2):
+				rate = -(sp >> 2)
+				if rate == 0:
+					rate = -sp
+		elif sp < 0:                                  # above level: back down
+			rate += 8
+			if (-sp) >> 2 < rate:
+				rate = (-sp) >> 2
+				if rate == 0:
+					rate = -sp
+	elif down:
+		rate = mini(rate + 3, 0x20)
+	elif up:
+		rate = maxi(rate - 3, -0x20)
+	elif rate > 0:
+		rate = maxi(rate - 3, 0)
+	elif rate < 0:
+		rate = mini(rate + 3, 0)
+	if rate > 0:
+		p = (p + rate) & 0xFFF
+		if _signed(p) > PITCH_LIMIT:
+			p = PITCH_LIMIT
+	elif rate < 0:
+		p = (p + rate) & 0xFFF
+		if _signed(p) < -PITCH_LIMIT:
+			p = (-PITCH_LIMIT) & 0xFFF
+	return [p, rate]
 
 
 # The camera follows the pitch the way ghost.gd has it: negated, 0x1000 a turn.

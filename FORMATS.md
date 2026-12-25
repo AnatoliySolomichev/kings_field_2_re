@@ -2026,7 +2026,12 @@ predicts it on **118 501 of 118 502** recorded frames, 1086 of them with a look
 button held or the rate moving; the one it misses is a frame where CIRCLE opened
 the menu. `godot/player.gd` runs it at 15 frames a second, so A and F -- L2 and
 R2 on the emulator's keys -- tilt the port's view as they do the game's, and the
-mouse moves the same pitch within the same limits.
+mouse moves the same pitch within the same limits. Both halves are held to the
+game's own routine too (`tools/routines.py look_cases`: which of left, right,
+look_a and look_b are held, the turn's cap and rate, the facing, the pitch
+and its rate strewn): **600 of 600** calls, the four after it, against
+`player.gd turn_step` and `look_step`; the pitch's rate stepped by 2 fails
+103.
 
 ### A step the game refuses: `player_horizontal`
 

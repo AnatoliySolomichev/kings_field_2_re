@@ -403,6 +403,7 @@ def cases(n=300, snap=SNAP):
     out["compass_spring"] = compass_cases(cpu, rg)
     out["held_matrix"] = held_cases(cpu, rg)
     out["message_tick"] = message_cases(cpu, rg)
+    out["player_look"] = look_cases(cpu, rg)
     return out
 
 
@@ -835,6 +836,43 @@ def message_cases(cpu, rg, n=600):
             o = MESSAGE_SPRITES + 0x14 * i
             after += [cpu.rd(o, 1), cpu.rd(o + 2, 1), cpu.rd(o + 3, 1)]
         rows.append([state, take, hold, bright] + ring + amounts + [b for s in spr for b in s] + after + [1])
+    return rows
+
+
+PLAYER_LOOK, BUTTONS = 0x8002F5C0, 0x801B265C
+BIND_LEFT, BIND_RIGHT, BIND_LOOK_A, BIND_LOOK_B = 0x8008186C, 0x8008186E, 0x8008187A, 0x8008187E
+TURN_MAX, TURN_RATE, FACING, PITCH, PITCH_RATE = 0x801B2668, 0x801B264C, 0x801B2612, 0x801B2610, 0x801B264E
+
+
+def look_cases(cpu, rg, n=600):
+    """player_look (0x8002f5c0), the game's own: which of left, right,
+    look_a and look_b are held (the buttons word made of a1's own binds),
+    frame_caps' turn cap, the turn's rate, the facing, the pitch (about its
+    0x2bc and level) and the pitch's rate strewn. Each row: the four held, the
+    cap, the rate, the facing, the pitch, the pitch's rate; then the facing,
+    the rate, the pitch and the pitch's rate after; and 1."""
+    binds = [cpu.rd(a, 2) for a in (BIND_LEFT, BIND_RIGHT, BIND_LOOK_A, BIND_LOOK_B)]
+    rows = []
+    for _ in range(n):
+        held = [rg.randrange(2) if rg.randrange(3) else 0 for _k in range(4)]
+        cap = rg.choice((0x10, 0x18, 0x20, 0x30, rg.randrange(0x100)))
+        rate = rg.choice((0, cap, -cap, cap >> 2, rg.randrange(-cap - 8, cap + 9)))
+        face = rg.randrange(0x1000)
+        pitch = rg.choice((0, 0x2BC, 0xD44, 0x2B0, 0xD50, 4, 0xFFC, rg.randrange(-0x2BC, 0x2BD) & 0xFFF))
+        prate = rg.choice((0, 0x20, -0x20, 3, -3, rg.randrange(-0x24, 0x25)))
+        btn = 0
+        for k in range(4):
+            if held[k]:
+                btn |= binds[k]
+        cpu.wr(BUTTONS, 2, btn)
+        cpu.wr(TURN_MAX, 4, cap)
+        cpu.wr(TURN_RATE, 2, rate & 0xFFFF)
+        cpu.wr(FACING, 2, face)
+        cpu.wr(PITCH, 2, pitch)
+        cpu.wr(PITCH_RATE, 2, prate & 0xFFFF)
+        call(cpu, PLAYER_LOOK)
+        rows.append(held + [cap, rate, face, pitch, prate, cpu.rd(FACING, 2), s16(cpu.rd(TURN_RATE, 2)),
+                            cpu.rd(PITCH, 2), s16(cpu.rd(PITCH_RATE, 2)), 1])
     return rows
 
 
