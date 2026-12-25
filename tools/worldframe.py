@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|use|creature|object]
+                                [--only fight|talk|use|creature|object]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -16,14 +16,15 @@ level_overlay_tick, cutscene_step and light_table_step, over a level the
 game's own loader, actor_table_build and entry 5 made, FRAMES frames at a
 time. The player -- strewn as playframe's, a weapon in the hand and spells on
 the buttons -- is put down by a creature, before an object USE has an arm for,
-by an object with an arm or anywhere, and a scripted pad walks, turns, strikes,
+by an object with an arm or anywhere, or by one who talks, and a scripted pad walks, turns, strikes,
 casts, shoots, runs and presses USE; what they strike dies and drops, what strikes
 them does what it does.
 
 Stood in for: rand (the port's rule from a seed), the sounds, PadRead, and
-two of the holds -- a USE that would talk or save (HOLDS) is not pressed, the
-frame run again without it, where a thing taken, a page or a fountain run
-whole inside theirs; and a sequence ends where the level's code asks for a
+the menus -- a USE that would open the save's, a shop's, the sage's, the inn's
+or the smith's (HOLDS) is not pressed, the frame run again without it, where a
+thing taken, a page, a fountain or a conversation runs whole inside its own; and
+a sequence ends where the level's code asks for a
 scene, a warp or a page. level_load is not called:
 nothing is asked of it. The models are the disc's, given to model_ptr as they
 are asked for (_models), so the strikes' and the volleys' vertices are the
@@ -31,7 +32,8 @@ game's own.
 
 A sequence carries what the port is given -- the player's block, the pack,
 the table as it comes in -- and after every frame the bytes that changed in
-the player's block, the object table, the creatures' and the effects'.
+the player's block, the object table, the creatures', the effects', the story
+flags and the pack.
 """
 import json
 import os
@@ -61,15 +63,18 @@ SPAWN_ANYWHERE, ACTOR_FRAMES = 0x801B24F2, 0x8018FAC8
 MODEL_TABLE, MODEL_PTR, HEAP, HEAP_END = 0x801A92B0, 0x800405E8, 0x80120000, 0x8014F000
 SOUNDS = (0x8001576C, 0x80015410, 0x80015790, 0x80015654, 0x80015688)
 PACK = O.PACK
-HOLDS = {a for a, (name, _n) in against.INTERACT_STAND.items() if name in ("menu_save", "script_interpreter")}
-GIVE, LOAD_ENTRY = 0x8005DB30, 0x800441D4        # run whole, and the page shut at once
+HOLDS = (0x8002008C, 0x80021114, 0x80021AAC, 0x8002200C, 0x80021D94)    # the menus of the save, the shop, the sage, the inn, the smith
+GIVE, LOAD_ENTRY, SEQ_LOOKUP = 0x8005DB30, 0x800441D4, 0x800608EC      # run whole; the page shut at once; no speech
 FLASH, RENDER_FRAME, UPLOADS = 0x8005D948, 0x800422B8, (0x80018CD0, 0x80015A48)
 EXP, EXP_NEXT = 0x801B24E4, 0x801B24E8
+BUTTONS = 0x801B265C
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
-ONLY = {"fight": 0, "use": 0.5, "creature": 0.7, "object": 0.9}   # _job's four ways to begin
+ENTITY_TABLE = 0x8018C7E8
+ONLY = {"fight": 0, "talk": 0.4, "use": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
-           "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT)}
+           "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
+           "flags": (O.FLAGS, 128), "things": (PACK, 300)}
 
 
 def _models(lv, cpu):
@@ -89,6 +94,14 @@ def _models(lv, cpu):
         c.wr(c.r[5], 4, where[m] if m >= 0x80 else c.rd(MODEL_TABLE + 4 * m, 4))
         return 0
     return model_ptr
+
+
+def _says(cpu, a):
+    """Whether the creature at a has a conversation, as script_interpreter looks."""
+    if cpu.rd(a, 1) in (0xFF, 3, 4):
+        return False
+    at = cpu.rd(ENTITY_TABLE + 120 * cpu.rd(a + 2, 1) + 0x38, 4)
+    return at >> 24 == 0x80 and cpu.rd(at, 1) == 0x70
 
 
 def _at_them(cpu, bind, rg):
@@ -126,7 +139,7 @@ def _job(job):
     lv, n, seed, most, only = job
     rg = random.Random((seed * 100 + lv) * 100 + n)
     cpu = mipsrun.level_cpu(lv)
-    st = {"next": 1, "pad": 0, "held": []}
+    st = {"next": 1, "pad": 0, "held": [], "pages": []}
 
     def rand(_c):
         st["next"] = (st["next"] * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
@@ -154,7 +167,18 @@ def _job(job):
     cpu.watch[GIVE] = give
     for a in (RENDER_FRAME,) + UPLOADS:
         cpu.hooks[a] = lambda c: 0
-    cpu.hooks[LOAD_ENTRY] = lambda c: st["held"].append("page") or 0
+    cpu.hooks[SEQ_LOOKUP] = lambda c: 0xFFFFFFFF
+
+    def page(c):
+        """load_entry's one mark: USE in or out of the player's buttons by
+        what shut it (0x80044300), or neither, a fade cut short."""
+        word, was = rg.choice((st["use"], st["use"], 0x8000, 0)), c.rd(BUTTONS, 2)
+        if word:
+            c.wr(BUTTONS, 2, was | st["use"] if word & st["use"] else was & ~st["use"])
+        st["held"].append("page")
+        st["pages"].append(word)
+        return 0
+    cpu.hooks[LOAD_ENTRY] = page
     cpu.watch[FLASH] = lambda c: st["held"].append("light")
     cpu.hooks[MODEL_PTR] = _models(lv, cpu)
     cpu.call(O.RESET_STORY_FLAGS)
@@ -202,13 +226,21 @@ def _job(job):
         t = cpu.rd(O.TABLE + O.STRIDE * k + 6, 2)
         if t != 0xFF and cpu.rd(R.OBJECT_TYPES + 24 * t, 1) in O.CLASSES + (0x12,):
             answering.setdefault(cpu.rd(R.OBJECT_TYPES + 24 * t, 1), []).append(k)
-    how, face, before, fight = rg.random() if only is None else ONLY[only], rg.randrange(0x1000), False, False
+    talkers = [k for k in range(200) if _says(cpu, R.ACTOR_TABLE + R.ACTOR_STRIDE * k)]
+    how, face = rg.random() if only is None else ONLY[only], rg.randrange(0x1000)
+    before = fight = talk = False
     if creatures and how < 0.4:                # face to face with one, and at it
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
         far = cpu.rd(a + 0x1C, 2) + rg.randrange(0x340, 0x900)
         x, y, z = x - (movement.game_cos(face + 0x400) * far >> 12), y - 0x40, z - (movement.game_sin(face + 0x400) * far >> 12)
         face, fight = movement.vec_angle(R.s32(R.s32(cpu.rd(a + 0x2C, 4)) - x), R.s32(R.s32(cpu.rd(a + 0x34, 4)) - z)) & 0xFFF, True
+    elif talkers and 0.4 <= how < 0.48:        # before one with something to say
+        a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(talkers)
+        x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
+        far = cpu.rd(a + 0x1C, 2) + rg.randrange(0x330, 0x600)
+        x, z = x - (movement.game_cos(face + 0x400) * far >> 12), z - (movement.game_sin(face + 0x400) * far >> 12)
+        face, talk = movement.vec_angle(R.s32(R.s32(cpu.rd(a + 0x2C, 4)) - x), R.s32(R.s32(cpu.rd(a + 0x34, 4)) - z)) & 0xFFF, True
     elif answering and how < 0.6:
         (x, y, z), face = O._before(rg, cpu, rg.choice(answering[rg.choice(sorted(answering))]))
         before = True
@@ -233,16 +265,20 @@ def _job(job):
     bind = [cpu.rd(P.BINDINGS + 2 * i, 2) for i in range(14)]
     st["use"] = bind[P.USE]
     words = [w & ~bind[P.MAP] for w in P.pad_script(rg, bind, most)]
+    if talk:                                   # USE, and again for the lines after
+        words = [bind[P.USE] if f % 9 == 4 else 0 for f in range(most)]
     if before:                                 # stood still and USE pressed at once
         words[:5] = [0, bind[P.USE], bind[P.USE], 0, 0]
     st["next"] = rg.randrange(1 << 32)
     cpu.wr(ACTOR_FRAMES, 4, 0)
-    anywhere = int(fight) or rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
+    anywhere = int(fight or talk) or rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
     cpu.wr(SPAWN_ANYWHERE, 1, anywhere)
     was = {k: _seen(cpu, k) for k in WATCHED}
     seq = {"level": lv, "weapon": weapon, "anywhere": anywhere, "seed": st["next"], "bind": bind, "block": was["player"].hex(),
+           "speaker": cpu.rd(against.SCRIPT_SPEAKER, 1),
            "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
+           "flags": was["flags"].hex(),
            "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "held": [], "frames": []}
     held, mute = [], False
 
@@ -271,7 +307,7 @@ def _job(job):
                     mute = True
                     cpu.ram[:], st["next"] = keep
                     cpu.r[:], cpu.scratch[:] = regs, scratch
-                    del held[:], st["held"][:]
+                    del held[:], st["held"][:], st["pages"][:]
                     inside[0] = 0
                     w &= ~bind[P.USE]
                     frame(w)
@@ -281,9 +317,9 @@ def _job(job):
                 break
             now = {k: _seen(cpu, k) for k in WATCHED}
             seq["held"] += st["held"]
-            del st["held"][:]
+            pages, st["pages"], st["held"] = st["pages"], [], []
             seq["frames"].append([w, st["next"]] + [[v for i in range(len(now[k])) if now[k][i] != was[k][i]
-                                                     for v in (i, now[k][i])] for k in WATCHED])
+                                                     for v in (i, now[k][i])] for k in WATCHED] + [pages])
             was = now
     except (mipsrun.Stop, AssertionError) as e:
         cpu.r[29] = mipsrun.STACK
@@ -307,13 +343,15 @@ def export(out, levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=Non
 def tally(made):
     """What the sequences went through."""
     n = {"frames": 0, "with an effect": 0, "with a creature awake": 0, "the HP moved": 0, "USE pressed": 0,
-         "a creature hurt": 0, "one dead": 0, "things taken": 0, "pages": 0, "lights": 0}
+         "a creature hurt": 0, "one dead": 0, "things taken": 0, "pages": 0, "lights": 0,
+         "a flag moved": 0}
     for s in made["sequences"]:
         act = {}
         for k, name in (("things taken", "thing"), ("pages", "page"), ("lights", "light")):
             n[k] += s["held"].count(name)
         for f in s["frames"]:
             n["frames"] += 1
+            n["a flag moved"] += bool(f[6])
             for i, v in zip(f[4][::2], f[4][1::2]):
                 if i % R.ACTOR_STRIDE == 9:
                     act[i // R.ACTOR_STRIDE] = v

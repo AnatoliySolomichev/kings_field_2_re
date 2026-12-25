@@ -59,10 +59,13 @@ func _run(s: Dictionary) -> bool:
 	KFRand.next = int(s["seed"])
 	an.frame = 0
 	KFTicks.flicker = 1
+	KFTalk.states = {}                      # every conversation at its first line, and nobody's yet
+	KFTalk.speaker = int(s["speaker"])
 	loot.counters = {0x15E: int(s["drops"][0]), 0x168: int(s["drops"][1]), 0x172: int(s["drops"][2])}
 	an.spawn_anywhere = int(s["anywhere"]) != 0
 	var ab := str(s["actors"]).hex_decode()
 	var eb: PackedByteArray = str(s["effects"]).hex_decode()
+	var flags: PackedByteArray = str(s["flags"]).hex_decode()
 	var f := 0
 	for fr in s["frames"]:
 		n += 1
@@ -71,9 +74,11 @@ func _run(s: Dictionary) -> bool:
 			_patch(b, fr[3])
 			_patch(ab, fr[4])
 			_patch(eb, fr[5])
+			_patch(flags, fr[6])
+			_patch(pack, fr[7])
 			KFPad.now = int(fr[0])
 			pl._tick(Vector3.ZERO)
-			_pump(pl, loot)
+			_pump(pl, loot, an, fr[8])
 			for e in fields:
 				var want := ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2]))
 				var got := ST._field(pl, e)
@@ -81,6 +86,10 @@ func _run(s: Dictionary) -> bool:
 					why = "the player's 0x%x (%s %s): the game %d, the port %d" % [int(e[0]), str(e[3]), str(e[4]), want, got]
 			if why == "":
 				why = _creatures_awake(ab, an)
+			if why == "":
+				why = _bytes_of("story flag", flags, PackedByteArray(KFTalk.flags))
+			if why == "":
+				why = _bytes_of("thing", pack, PackedByteArray(pl.inventory.a + pl.inventory.b))
 			if why == "":
 				loot.table_sync()
 				why = _differs(b, loot)
@@ -111,18 +120,28 @@ func _run(s: Dictionary) -> bool:
 
 
 # A hold's own frames -- a thing's flight, a page, a fountain -- as the nodes
-# run them, USE pressed now and then as the game's run had it, and the rest of
+# run them, USE pressed now and then as the game's run had it, a page shut by
+# what shut the game's (tools/worldframe.py page), and the rest of
 # the frame it was inside.
 # @port check -- loot.gd's and the page's frames until nothing holds, then the frame's end
-func _pump(pl, loot) -> void:
+func _pump(pl, loot, an, pages: Array) -> void:
 	var doc = world.get_node_or_null("UI/Document")
-	for i in 900:
+	var at := 0
+	var reads := 0                              # the pad's since a thing's flight began
+	for i in 3000:
 		if pl.held_at == 0:
 			return
+		reads = reads + 1 if not loot.give.is_empty() else 0
 		KFPad.prev = KFPad.now
-		KFPad.now = KFPad.binding[KFPad.USE] if i % 20 == 19 else 0
-		if doc != null:
+		KFPad.now = KFPad.binding[KFPad.USE] if reads % 60 == 59 else 0
+		if doc != null and doc.is_open():       # shut as the game's run shut it: in the wait by that button, or its fade in
+			KFPad.now = 0
+			var by := int(pages[at]) if at < pages.size() else 0x8000
+			if doc.armed == -2 and doc.phase == (1 if by == 0 else 2):
+				KFPad.now = by if by != 0 else 0x8000
+				at += 1
 			doc._process(1.0 / 15.0)
+		an._process(1.0 / 15.0)
 		loot._process(1.0 / 15.0)
 		if not KFGame.modal:
 			pl._tick(Vector3.ZERO)
@@ -135,6 +154,14 @@ const KFPlayerBlock := 0x801B24E0
 static func _patch(b: PackedByteArray, ch: Array) -> void:
 	for i in range(0, ch.size(), 2):
 		b[int(ch[i])] = int(ch[i + 1])
+
+
+# @port check -- the first byte that differs of two rows of them
+static func _bytes_of(what: String, want: PackedByteArray, got: PackedByteArray) -> String:
+	for i in mini(want.size(), got.size()):
+		if want[i] != got[i]:
+			return "%s 0x%x: the game 0x%x, the port 0x%x" % [what, i, want[i], got[i]]
+	return "" if got.size() >= want.size() else "%s: %d of them, the port %d" % [what, want.size(), got.size()]
 
 
 # @port check -- the category and the state of every slot, every field of one awake

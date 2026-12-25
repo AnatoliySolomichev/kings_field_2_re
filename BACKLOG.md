@@ -1903,6 +1903,22 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a thing given in a conversation, and what shut a page (2026-12-25).**
+Two things the talks showed once the whole loop's frames held them. A level's
+hook that gives a thing (`object_give` out of its entry 4) runs the thing's
+flight inside itself, so the thing is shown and pocketed *before* the line that
+follows; the port kept it for the end of the conversation (`loot.gd
+_talk_next`, `talk_line`). And `load_entry` tells its caller what shut the page
+in one place only, the wait between the fades (0x80044300): USE goes into the
+player's buttons, or comes out of them. A press that cuts a fade short marks
+nothing, and the USE that opened the page is still there -- so a line hurried
+through is a line answered with USE, whichever button did it. The port took any
+press, one in the fade out among them, for the answer (`document.gd`,
+`loot.gd _page_shut`). The conversations run whole in the whole loop's frames now, their
+hooks, pages, gifts and story flags, and the flags and the pack are compared
+with everything else (tools/worldframe.py `--only talk`): 13 060 of 13 060 over
+all 28 levels, 1297 pages, 53 things given or taken, 26 moves of a flag.
+
 **Found later, and fixed: the frame a hold cuts short (2026-12-25).** A thing
 taken, a page, a fountain and the menu hold the world inside the call that asks
 for them, and when they are done the frame that was under way goes on: the end

@@ -149,7 +149,9 @@ var reading = null                 # the document up, load_entry's frames
 var resume := 0                    # where object_interact goes on after it
 var talking := {}                  # script_interpreter's call while it runs (KFTalk)
 var talk_walks := true             # object_interact's call goes on to the objects; use_item's does not
-var gifts := []                    # the things a level's entry 4 gave, for object_give once the call ends
+var gifts := []                    # the things a level's entry 4 gave, for object_give
+const NO_LINE := -9                # KFTalk.advance's answer that waits behind a thing given (_talk_next), or none
+var talk_line := NO_LINE
 var triggers := []                 # the slots of opcode 0xe1, the rectangles that run the level's entry 3
 var lake := []                     # the slots of opcodes 0x5f and 0xa6: level 2's lake (godot/lake.gd)
 var teleports := []                # the slots of opcode 0xe8: level 7's teleports (godot/teleports.gd)
@@ -1460,17 +1462,18 @@ func _process(dt: float) -> void:
 			return
 		_talk_release()
 		return
-	if not talking.is_empty():
+	if not talking.is_empty() and give.is_empty():
 		var doc = get_node_or_null("../UI/Document")
 		if doc == null or not doc.is_open():
-			var use := 0
-			if doc != null and not KFPad.binding.is_empty():
-				use = int(doc.closed_by) & KFPad.binding[KFPad.USE]
-			KFTalk.closed(talking, use != 0)
+			if doc != null:
+				_page_shut(doc)
+			KFTalk.closed(talking, not KFPad.binding.is_empty()
+				and int(player.buttons_now) & int(KFPad.binding[KFPad.USE]) != 0)     # 0x8005c608
 			_talk_next()
 		return
 	if reading != null:
 		if not reading.is_open():
+			_page_shut(reading)
 			reading = null
 			KFGame.modal = false
 			if resume >= 0:                # object_interact's (0x8005e818): the walk on, the speeds as they were
@@ -1507,6 +1510,23 @@ func _process(dt: float) -> void:
 	# the arms and the level's code run in the frame (objects_frame and
 	# level_frame, which player.gd's tick calls in game_main's order)
 	_draw()
+
+
+# load_entry's word on what shut the page (0x80044300): USE put into the
+# player's buttons, or taken out of them, by the press the wait between the
+# fades met. A press that cuts a fade short leaves them as they were -- with
+# USE in them, that opened the page -- so a line hurried through like that is
+# one answered with USE. Until 2026-12-25 the port took any press, one in the
+# fade out among them, and told nobody but the conversation.
+# @orig game:0x80044300 load_entry+0x12c  status:verified -- through the whole loop's frames with pages and talks in them, tools/worldframe.py; framecheck.gd
+func _page_shut(doc) -> void:
+	if int(doc.closed_by) == 0 or KFPad.binding.is_empty():
+		return
+	var use := int(KFPad.binding[KFPad.USE])
+	if int(doc.closed_by) & use:
+		player.buttons_now = int(player.buttons_now) | use
+	else:
+		player.buttons_now = int(player.buttons_now) & ~use
 
 
 # Whether loot.gd holds the world -- an object's own frames, a light, the
@@ -2742,7 +2762,16 @@ func _talk_next() -> void:
 	var lv: int = player._level()
 	var doc = get_node_or_null("../UI/Document")
 	while true:
-		var entry := KFTalk.advance(talking, func(x: int) -> void: _hook(lv, x))
+		var entry := talk_line
+		talk_line = NO_LINE
+		if entry == NO_LINE:
+			entry = KFTalk.advance(talking, func(x: int) -> void: _hook(lv, x))
+		if not gifts.is_empty():             # object_give inside the hook: the thing first, the line after
+			talk_line = entry
+			_gift(int(gifts.pop_front()))
+			if not give.is_empty():
+				return
+			continue
 		if entry == -2:
 			var menu = get_node_or_null("../UI/Menu")
 			if menu != null:
@@ -2885,8 +2914,8 @@ func _sage_page(doc: Node, page: int) -> void:
 # floors into actors.gd, the locks and states into what keeps them, the
 # skills and the spells into the character -- and its calls acted out:
 # stamp_rect into the cells (doors.gd), the equipment, the stats, a banner,
-# and a thing given (object_give) once the call is over, where the game runs
-# its frames inside the call; the light's frames (0x8005d948) played before
+# and a thing given (object_give), whose flight runs before the line that
+# follows (_talk_next); the light's frames (0x8005d948) played before
 # anything goes on (_light); smith_choose, which level 3's arm 1 asks for,
 # holds the call until it answers (talking's "wait", _choose_back). An
 # object's +0, +0x3f and scale go back with its lock and state (_write_view):
@@ -3798,8 +3827,10 @@ func _give_done() -> void:
 	if entry0 >= 0:                       # the level's entry 0 goes on after the container
 		_given(entry0)
 		_entry0(entry0 + 1)
-	elif resume < 0:                      # a level's gift resumes nothing
-		return
+	elif resume < 0:                      # a level's gift resumes nothing but the talk it came in
+		if talk_line != NO_LINE:
+			KFGame.modal = true
+			_talk_next()
 	elif taken:                           # the walk ends at a thing taken: entry 0 (.L13)
 		_entry0(0)
 	else:

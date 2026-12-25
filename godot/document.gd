@@ -159,8 +159,7 @@ func step(pad: int) -> bool:
 			if armed == -1:
 				if pad == 0:
 					armed = -2
-			elif pad != 0:
-				closed_by = pad
+			elif pad != 0:              # not closed_by: load_entry marks no button for a fade cut short
 				if phase == 1:          # a press while it fades in: out from here
 					phase = 3
 					armed = -1

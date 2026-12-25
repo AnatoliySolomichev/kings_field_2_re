@@ -1330,7 +1330,9 @@ func _held(at: int) -> bool:
 		return false
 	var lt := get_node_or_null("../Loot")
 	var m := get_node_or_null("../UI/Menu")
-	if (lt != null and lt.has_method("_holding") and lt._holding()) or (m != null and str(m.get("state")) != ""):
+	var an := get_node_or_null("../Actors")
+	if (lt != null and lt.has_method("_holding") and lt._holding()) or (m != null and str(m.get("state")) != "") \
+			or (an != null and an.get("statue") != null and not an.statue.is_empty()):
 		held_at = at
 		return true
 	return false
