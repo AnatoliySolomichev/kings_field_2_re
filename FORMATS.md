@@ -7500,7 +7500,14 @@ object now (`mNNN_K`) and shows the one chosen, and the first of the three
 animated ones posed by `+4` at `+0x14` (`effects.gd _pose`, through
 `KFAnim`, whose export carries walwind's and shudom's animations beside
 flame's head's since 2026-12-25; the self-test's 613 animation frames hold
-their vertices to `tools/anim.py`'s).
+their vertices to `tools/anim.py`'s). So `draw_model_plain` is whole in the
+port for an effect (`effects.gd _draw_plain`, in its order: the object and
+the pose, the matrices, the light, the walker and the palette row) but for
+what it does with the ordering table -- each face's depth, its caller's
+bias and 0xf0 more for a place level with the eye or above it
+(`0x8003e6b8`) -- and the primitive buffer's budget (`0x8003e440`), which
+Godot's depth buffer and its own buffers stand for. A slot the view leaves
+out is not drawn at all, as `render_walk` does not call it.
 
 **`sub_8002aa54`** is the cure: bit 1 the curse and 2 the darkness (the level
 cut to 0x40, the timer 0, so it ramps out), either of them the poison, 1 or 4

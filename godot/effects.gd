@@ -4379,7 +4379,7 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 # (draw_transform).
 # A slot whose +8 & 3 is 1 or 3 is drawn only while the frame's view_table
 # byte at its +0x18 has a bit of its +0xa (KFView.effect_seen); 2 anywhere.
-# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model and its object (object_of, verified), the place, the turn and the scale against each of the four matrices (draw_transform, verified), the view's test (view.gd effect_seen, verified), the light and the rate (light_of, verified), and +0xe, the palette row (_row_material), and the first object posed (_pose)
+# @orig game:0x8004165c render_walk+0xb78  status:transcribed -- whole: the slots drawn, the view's test (view.gd effect_seen, verified), +0xe into the scratchpad and each arm's arguments, and draw_model_plain for each (_draw_plain)
 func _draw_all() -> void:
 	var live := {}
 	var v := KFView.frame
@@ -4412,13 +4412,8 @@ func _draw_all() -> void:
 		if node == null:
 			continue
 		node.visible = seen
-		_object(node, m[s + 4])
-		_pose(k, s, node, model)
-		node.transform = draw_transform(m[s + 8], Vector3i(u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C)),
-			Vector3i(s16(s + 0x30), s16(s + 0x32), s16(s + 0x34)),
-			Vector3i(s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)), eye, pitch)
 		if seen:
-			_light(k, s, node, eye_cell)
+			_draw_plain(k, s, node, model, eye, pitch, eye_cell)
 	for k in nodes.keys():
 		if not live.has(k):
 			var n = nodes[k]
@@ -4490,6 +4485,28 @@ func _put(k: int, mi: MeshInstance3D, i: int, bm: Material) -> void:
 					own.surface_set_material(i, bm)
 				return
 	mi.set_surface_override_material(i, bm)
+
+
+# draw_model_plain for an effect, in its order: the object the animation
+# names (object_of, 0x8003ee30) and the first posed (_pose, 0x8003ee44);
+# the rotation and the translation the GTE is given, by the matrix +8 & 0xc
+# chooses (draw_transform, 0x8003e458..0x8003ee00); the light of the cell
+# and the second class, the walker the flags +9 choose and the palette row
+# +0xe moves every CLUT by (_light: light_of, KFLight.semi_rate,
+# _row_material). What it does with the ordering table -- each face's depth,
+# the bias its caller hands it and the 0xf0 more for a place level with the
+# eye or above it (0x8003e6b8) -- and the primitive buffer's budget, which
+# drops the near walker within 0x7800 of the end (0x8003e440), Godot's depth
+# buffer and its own buffers stand for.
+# @orig game:0x8003e34c draw_model_plain  status:transcribed -- whole for an effect: the matrices (draw_transform, verified), the light (light_of, verified), the object (object_of, verified), the pose (KFAnim, verified), the walker (semi_rate, verified) and the palette row; the ordering table and the buffer's budget the engine's
+func _draw_plain(k: int, s: int, node: Node3D, model: int, eye: Transform3D, pitch: int,
+		eye_cell: Array) -> void:
+	_object(node, m[s + 4])
+	_pose(k, s, node, model)
+	node.transform = draw_transform(m[s + 8], Vector3i(u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C)),
+		Vector3i(s16(s + 0x30), s16(s + 0x32), s16(s + 0x34)),
+		Vector3i(s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)), eye, pitch)
+	_light(k, s, node, eye_cell)
 
 
 var lit := {}                      # slot -> [its node, its meshes, [mesh, surface, world material, its own]..., the rate, the light's key, the palette row]
