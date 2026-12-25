@@ -11414,7 +11414,10 @@ spent ends it -- then into state 0's. The recording shows it: 15 -> -285 with a
 crouch of 4, 22 -> -278 and 6, state 0 the frame after, 2 of 2. A landing at
 0x1e0 or faster first costs `t^3 / 118000` HP, `t = v^2 >> 12` (the multiply by
 `0x8e2e0727` at `0x8002ef9c` is that division): 1 at 0x1e0, 25 at 0x300, 142 at
-0x400. The eye is `player_y + bob + crouch - 0x640` (`camera_pose`), so the bob
+0x400 -- `t^3` a word, so far past any landing (about `0x2000`) it carries
+round: 6824 at `0x7ffe`, 1706 at `0x7fff`. Held to the game's own stretch
+(`tools/routines.py fall_cases`): every velocity from 0x1e0 to 0x3ff and a
+sweep to 0x7fff, **1084 of 1084** against `player.gd fall_damage`. The eye is `player_y + bob + crouch - 0x640` (`camera_pose`), so the bob
 and the crouch both lower it -- the port had the bob raising it.
 
 ### The creatures, frame by frame against the recording

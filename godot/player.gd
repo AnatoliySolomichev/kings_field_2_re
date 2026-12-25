@@ -3011,7 +3011,7 @@ func _award(r: Dictionary) -> void:
 # 0x8002ef80: a landing at 0x1e0 or faster hurts, t^3 / 118000 with t the
 # velocity squared over 0x1000 -- the multiply by 0x8e2e0727 and the shift by
 # 16 at 0x8002ef9c are a division by exactly 118000. 0x1e0 costs 1 HP, 0x300 25.
-# @orig game:0x8002ef80 player_vertical+0x220  status:transcribed -- read, not yet seen in a recording
+# @orig game:0x8002ef80 player_vertical+0x220  status:verified -- tools/routines.py fall_cases, 1084 of 1084 runs of the game's own stretch, every velocity from 0x1e0 to 0x3ff and a sweep to 0x7fff, the damage apply_damage is handed; the self-test
 static func fall_damage(v: int) -> int:
 	var t := (v * v) >> 12
 	var c := t * t * t

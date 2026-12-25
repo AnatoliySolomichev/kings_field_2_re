@@ -407,6 +407,7 @@ def cases(n=300, snap=SNAP):
     out["vec_rotate"] = vec_rotate_cases(cpu, rg)
     out["creature_damage"] = creature_damage_cases(cpu, rg)
     out["creature_knock"] = knock_cases(cpu, rg)
+    out["fall_damage"] = fall_cases(cpu, rg)
     return out
 
 
@@ -998,6 +999,36 @@ def knock_cases(cpu, rg, n=400):
         rows.append([dmg, weight] + point + place + [height, pushed]
                     + [s16(cpu.rd(act + 0x50 + 2 * k, 2)) for k in range(3)] + [1])
     cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+FALL_AT, APPLY_DAMAGE = 0x8002EF80, 0x8002A6F4
+
+
+def fall_cases(cpu, rg):
+    """player_vertical's fall damage (0x8002ef80), the game's own stretch: the
+    landing's velocity in $v1 -- every one from 0x1e0, where it starts to
+    hurt, to 0x7fff, a halfword's most -- to the damage it hands apply_damage
+    (stood in for, its a1). Each row: the velocity, the damage, and 1."""
+    import mipsrun
+    got = []
+    cpu.hooks[APPLY_DAMAGE] = lambda c: got.append(mipsrun.s32(c.r[5]))
+    rows = []
+    vels = list(range(0x1E0, 0x400)) + list(range(0x400, 0x8000, 0x3B)) + [0x7FFF]
+    for v in vels:
+        del got[:]
+        cpu.r[3] = v
+        cpu.r[29] = mipsrun.STACK
+        cpu.r[31] = mipsrun.RETURN
+        cpu.pc = FALL_AT
+        steps = 0
+        while not got:
+            cpu.step()
+            steps += 1
+            if steps > 200:
+                raise RuntimeError("the fall's damage ran away")
+        rows.append([v, got[0], 1])
+    del cpu.hooks[APPLY_DAMAGE]
     return rows
 
 

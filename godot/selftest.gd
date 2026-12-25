@@ -3875,6 +3875,9 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "creature_knock damage %d weight %d point %s place %s height %d: godot %s, the game %s" % [c[0], c[1],
 							str(c.slice(2, 5)), str(c.slice(5, 8)), c[8], str(kn_got), str(c.slice(9, 13))]
+				"fall_damage":
+					got = load("res://player.gd").fall_damage(c[0])
+					want = c[1]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)
