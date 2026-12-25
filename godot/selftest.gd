@@ -3925,6 +3925,34 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"actor_switch":
+					# ai.gd switch_to: the record a one-byte array of its opcode, or none
+					var sw := {"op": c[0], "phase": c[1], "prev": c[2], "rec": [0x12]}
+					KFCreatureAI.switch_to(sw, [c[4]] if c[3] == 1 else null)
+					var sw_got := [int(sw["op"]), int(sw["phase"]), int(sw["prev"]), 0 if sw["rec"] == null else 1]
+					got = 1 if sw_got == c.slice(5, 9) else 0
+					if got == 0 and first == "":
+						first = "actor_switch %s: godot %s, the game %s" % [str(c.slice(0, 5)), str(sw_got), str(c.slice(5, 9))]
+				"entrance":
+					# ai.gd entrance over the records before the first empty slot
+					var en_beh := []
+					for i in c[16]:
+						en_beh.append([c[i]])
+					var en_rec = KFCreatureAI.entrance({"behaviours": en_beh})
+					got = -1 if en_rec == null else en_beh.find(en_rec)
+					want = c[17]
+				"item_list":
+					# menu.gd item_list over a pack of 150 counts; the 0xff it puts
+					# after the counts is the port's own
+					if KFMenu.data.is_empty():
+						KFMenu.load_data()
+					var il: Dictionary = KFMenu.item_list(PackedByteArray(c.slice(2, 152)), c[0], c[1])
+					var il_ids: Array = il["ids"]
+					var il_got := [il_ids.size()] + il_ids + (il["counts"] as Array).slice(0, il_ids.size())
+					var il_want: Array = c.slice(152, c.size() - 1)
+					got = 1 if il_got == il_want else 0
+					if got == 0 and first == "":
+						first = "item_list %d..%d: godot %s, the game %s" % [c[0], c[1], str(il_got), str(il_want)]
 				"fly_anim":
 					# ai.gd fly_anim on a creature's five fields
 					var fa := {"turn": c[6], "vy": c[7], "anim": c[8], "clock": c[9], "step": c[10]}

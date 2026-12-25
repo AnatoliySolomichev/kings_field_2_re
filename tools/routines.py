@@ -415,6 +415,9 @@ def cases(n=300, snap=SNAP):
     out["key_test"] = key_test_cases(cpu, rg)
     out["map_walk"] = map_walk_cases(cpu, rg)
     out["fly_anim"] = fly_anim_cases(cpu, rg)
+    out["actor_switch"] = switch_cases(cpu, rg)
+    out["entrance"] = entrance_cases(cpu, rg)
+    out["item_list"] = item_list_cases(cpu, rg)
     return out
 
 
@@ -1268,6 +1271,92 @@ def fly_anim_cases(cpu, rg, n=600):
                      cpu.rd(act + 0xC, 1), cpu.rd(act + 0x18, 2), cpu.rd(act + 0x66, 2), 1])
     cpu.wr(CURRENT_ACTOR, 4, keep_actor)
     cpu.wr(ANIM_PLUS2_ON, 1, keep_on)
+    return rows
+
+
+ACTOR_SWITCH, ITEM_LIST = 0x8004B94C, 0x8001AEA4
+ENTRANCE_AT, ENTRANCE_SWITCH, ENTRANCE_PICK = 0x8004C3BC, 0x8004C3F8, 0x8004C408
+
+
+def switch_cases(cpu, rg, n=300):
+    """actor_switch (0x8004b94c), the game's own: a creature laid at scratch
+    -- its opcode +0xe, phase +0xf and the opcode before +0x10 strewn --
+    handed a record of a strewn opcode, or none. Each row: the opcode, the
+    phase, the one before, 1 with a record (0 without), the record's opcode,
+    then the opcode, the phase and the one before after, 1 when +0x60 holds
+    the record (0 when it holds 0), and 1."""
+    act, rec = SCRATCH + 0x600, SCRATCH + 0x700
+    rows = []
+    for _ in range(n):
+        op, phase, prev = rg.randrange(0x100), rg.randrange(0x100), rg.randrange(0x100)
+        has = rg.random() < 0.7
+        rop = rg.choice((0, 1, 6, 0x15, 0x1A, 0x70, 0xFF, rg.randrange(0x100)))
+        cpu.wr(act + 0xE, 1, op)
+        cpu.wr(act + 0xF, 1, phase)
+        cpu.wr(act + 0x10, 1, prev)
+        cpu.wr(act + 0x60, 4, 0x12345678)
+        cpu.wr(rec, 1, rop)
+        call(cpu, ACTOR_SWITCH, act, rec if has else 0)
+        held = cpu.rd(act + 0x60, 4)
+        rows.append([op, phase, prev, int(has), rop, cpu.rd(act + 0xE, 1), cpu.rd(act + 0xF, 1),
+                     cpu.rd(act + 0x10, 1), 1 if held == rec else (0 if held == 0 else -1), 1])
+    return rows
+
+
+def entrance_cases(cpu, rg, n=300):
+    """actor_activate's stretch from 0x8004c3bc, the behaviour a woken
+    creature enters by: kind_behaviour_with_op asked for 0x15, then 6, then
+    0x1a, over a kind laid at scratch as $s3 -- sixteen slots of records
+    whose opcodes are drawn from the few the kinds hold, the list now and
+    then cut short by an empty slot. Each row: the sixteen opcodes, the
+    empty slot (16 for none), the slot of the record it goes on to
+    actor_switch with (-1 when it goes on to actor_pick), and 1."""
+    import mipsrun
+    kind, recs = SCRATCH + 0x200, SCRATCH + 0x300
+    rows = []
+    for _ in range(n):
+        ops = [rg.choice((0, 1, 2, 3, 5, 6, 6, 0x15, 0x1A, 0x1A, 0x70)) for _ in range(16)]
+        empty = rg.choice((16, rg.randrange(17), rg.randrange(6)))
+        for i in range(16):
+            cpu.wr(recs + 0x20 * i, 1, ops[i])
+            cpu.wr(kind + 0x38 + 4 * i, 4, 0 if i == empty else recs + 0x20 * i)
+        cpu.r[19] = kind                   # $s3, the kind's record
+        cpu.r[29] = mipsrun.STACK - 0x200
+        cpu.pc = ENTRANCE_AT
+        steps = 0
+        while cpu.pc not in (ENTRANCE_SWITCH, ENTRANCE_PICK):
+            cpu.step()
+            steps += 1
+            if steps > 5000:
+                raise RuntimeError("the entrance ran away")
+        got = cpu.r[2] if cpu.pc == ENTRANCE_SWITCH else 0
+        rows.append(ops + [empty, -1 if got == 0 else (got - recs) // 0x20, 1])
+    cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+def item_list_cases(cpu, rg, n=300):
+    """item_list (0x8001aea4), the game's own: a pack of 150 counts laid at
+    scratch -- most of them empty, now and then all full -- and the range
+    first..last strewn, the use-item screen's 95..149, the shops' whole pack
+    and empty ranges among them; the names go below the stack. Each row:
+    first, last, the 150 counts, the answer, the ids and the counts it wrote,
+    and 1."""
+    import mipsrun
+    inv, counts, ids, names = SCRATCH + 0x400, SCRATCH + 0x500, SCRATCH + 0x5A0, mipsrun.STACK + 0x100
+    rows = []
+    for _ in range(n):
+        full = rg.random() < 0.1
+        pack = [rg.choice((rg.randrange(1, 0x100), 1, 0xFF)) if full or rg.random() < 0.2 else 0
+                for _ in range(150)]
+        first, last = rg.choice(((0x5F, 0x95), (0, 0x95), (0x65, 0x92),
+                                 tuple(sorted((rg.randrange(150), rg.randrange(150)))),
+                                 (rg.randrange(150), rg.randrange(150))))
+        for i, v in enumerate(pack):
+            cpu.wr(inv + i, 1, v)
+        k = call(cpu, ITEM_LIST, inv, names, counts, ids, first, last)
+        rows.append([first, last] + pack + [k] + [cpu.rd(ids + i, 1) for i in range(k)]
+                    + [cpu.rd(counts + i, 1) for i in range(k)] + [1])
     return rows
 
 

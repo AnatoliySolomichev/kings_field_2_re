@@ -2188,7 +2188,13 @@ animation, clock and step and the five animations and the rate it is
 handed, 600 of 600 against `ai.gd fly_anim`. It found `actor_clock_passed`
 reading the step as a signed halfword: after a rate of -0x8000 nothing
 passes. `clock_cases` now strews steps of 0x8000 and past, where the old
-unsigned reading fails 16 of 300.
+unsigned reading fails 16 of 300. And `actor_switch` (`switch_cases`): a
+creature's opcode, phase and opcode before strewn, a record or none, 300
+of 300 against `ai.gd switch_to`; the behaviour a woken creature enters by
+(`entrance_cases`): `actor_activate`'s stretch from `0x8004c3bc` over
+sixteen slots of strewn opcodes, 300 of 300 against `ai.gd entrance`; and
+`item_list` (`item_list_cases`): strewn packs and ranges, 300 of 300
+against `menu.gd item_list`'s answer, ids and counts.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

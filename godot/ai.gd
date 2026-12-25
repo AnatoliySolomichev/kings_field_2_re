@@ -205,7 +205,7 @@ static func _s16(v: int) -> int:
 	return v - 0x10000 if v & 0x8000 else v
 
 
-# @orig game:0x8004b94c actor_switch  status:transcribed
+# @orig game:0x8004b94c actor_switch  status:verified -- tools/routines.py switch_cases, 300 of 300 calls of the game's own over a creature's strewn opcode, phase and opcode before, with a record of a strewn opcode or none; the self-test
 static func switch_to(a: Dictionary, rec) -> void:
 	# actor_switch (0x8004b94c)
 	a["prev"] = a["op"]
@@ -219,7 +219,7 @@ static func switch_to(a: Dictionary, rec) -> void:
 		a["phase"] = 0
 
 
-# @orig game:0x8004c3bc actor_activate+0x1cc  status:transcribed -- asks kind_behaviour_with_op (with_op) for 0x15, then 6, then 0x1a
+# @orig game:0x8004c3bc actor_activate+0x1cc  status:verified -- asks kind_behaviour_with_op (with_op) for 0x15, then 6, then 0x1a: tools/routines.py entrance_cases, 300 of 300 runs of the game's own stretch to actor_switch or actor_pick over sixteen slots of strewn opcodes, the list cut short now and then; the self-test
 static func entrance(kind: Dictionary):
 	for op in [0x15, 6, 0x1A]:
 		var rec: Variant = with_op(kind, op)

@@ -552,7 +552,7 @@ static func gold_readout(o: Dictionary, lk: Dictionary, gold: int) -> void:
 
 # item_list (0x8001aea4): the things first..last carried in inventory_a --
 # 95..149 for "use item", a line's range for the equipment.
-# @orig game:0x8001aea4 item_list  status:transcribed
+# @orig game:0x8001aea4 item_list  status:verified -- tools/routines.py item_list_cases, 300 of 300 calls of the game's own over strewn packs and ranges: the answer, the ids and the counts (the names by the same ids); the 0xff after the counts is the port's own, taken off or never read past the count by the callers; the self-test
 static func item_list(inv: PackedByteArray, first := FIRST_THING, last := LAST_THING) -> Dictionary:
 	var names := []
 	var counts := []
