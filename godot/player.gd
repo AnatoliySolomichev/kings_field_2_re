@@ -168,12 +168,10 @@ var speed_mag := 0
 # 0x801b264c, the turn rate the ramp drives, and 0x801b2612, the facing itself
 var turn_rate := 0
 var facing := 0
-# 0x801b265c, the button word player_controller reads: KFPad.now (pad.gd)
-var buttons_now: int:
-	get:
-		return KFPad.now
-	set(value):
-		KFPad.now = value
+# 0x801b265c and 0x801b265e, the button word player_controller read this frame
+# and the one of the frame before (_pad_frame)
+var buttons_now := 0
+var buttons_prev := 0
 # 0x801b2652 and 0x801b2650: the bob's phase and the lift it produces
 var bob_phase := 0
 var bob := 0
@@ -262,16 +260,11 @@ const NO_WEAPON := 0xFF
 var weapon_id := 0
 var wstate := {"clock": -1, "meter": 5000, "pause": 0, "hit": 5000,
 	"sound": 5000, "strength": 0}
-var attack_latch := false
 # The combination (player_turn 0x80030298): 0x801b25aa, the frames left for
-# the next press, as time, and the pointer 0x801b258c as next; and, like the
-# attack latch, the button word of a rendered frame that newly pressed USE,
-# ATTACK or ACTION, kept until a tick takes it.
+# the next press, as time, and the pointer 0x801b258c as next.
 var combo := {"time": 0, "next": 0}
-var combo_latch := 0
-# sub_800305d8's word: every bit a rendered frame newly pressed, kept until a
-# tick takes it -- USE's slot and the menu's are tested on it, as the game
-# tests this frame's word against last frame's.
+# Every bit a rendered frame newly pressed, kept until a game frame reads the
+# pad (_pad_frame): a press shorter than a game frame, or one between two.
 var edge_latch := 0
 var character := {}
 var strong_hits := 0
@@ -569,7 +562,6 @@ var casting := -1
 var practice := [0, 0, 0, 0, 0]
 var mp_hold := 0
 var magic_pause := 0
-var use_prev := false
 # What player_controller makes of the frame's caps (0x800311b4..0x800313ec),
 # and the run: while USE has been held two frames running, player_turn counts
 # 0x801b24f5 down to 0, and the next frame player_controller ramps 0x801b24f6
@@ -1136,27 +1128,18 @@ func _learn_all() -> void:
 	KFInfo.note("player: F11 -- every spell, MP %d of %d" % [mp, KFLevels.STAT_CAP])
 
 
-# @orig game:0x80019614 frame_limit  status:transcribed -- the 15 frames a second _tick and _look run at; the pad's poll, flying and the attack latch are the port's
+# @orig game:0x80019614 frame_limit  status:transcribed -- the 15 frames a second _tick and _look run at; the pad's poll, flying and the kept presses are the port's
 func _process(dt: float) -> void:
-	# player_controller reads the pad once a frame and keeps this frame's word
-	# and last frame's. Here that happens once a *rendered* frame rather than
-	# once a game tick, which only matters to the edge detection.
+	# The pad is read once a *rendered* frame here, and what was newly pressed
+	# is kept until the game's frame reads its own word (_pad_frame).
 	KFPad.poll()
 	_plane_tints()
 	_screen()
-	# player_turn reads the attack button's edge once a game frame; the pad is
-	# read once a rendered frame here, so the edge is kept until a tick takes it.
 	if KFGame.modal:                  # object_give's own frames: nothing moves
 		_render_clock(dt)             # but render_frame goes on, through render_frame_bare
 		_to_godot()
 		_see()
 		return
-	if KFPad.hit(KFPad.ATTACK):
-		attack_latch = true
-	var three := _combo_buttons()
-	if (KFPad.now & (three[0] | three[1] | three[2])) != 0 \
-			and (KFPad.prev & (three[0] | three[1] | three[2])) == 0:
-		combo_latch = KFPad.now
 	edge_latch |= KFPad.now & ~KFPad.prev
 	var dir := Vector3.ZERO
 	if KFPad.held(KFPad.FORWARD): dir -= transform.basis.z
@@ -1164,15 +1147,13 @@ func _process(dt: float) -> void:
 	if KFPad.held(KFPad.ALT_A): dir -= transform.basis.x
 	if KFPad.held(KFPad.ALT_C): dir += transform.basis.x
 
-	# player_look runs every frame the controller does; in flight too, so the
-	# view can be tilted with the game's own buttons either way.
-	look_acc = minf(look_acc + dt, 0.25)
-	while look_acc >= 1.0 / TICK_HZ:
-		look_acc -= 1.0 / TICK_HZ
-		if pstate != 0x12:                # the stun's arm calls no player_look
-			_look()
-
 	if flying:
+		# the port's own flight: the game's look buttons tilt the view there too
+		look_acc = minf(look_acc + dt, 0.25)
+		while look_acc >= 1.0 / TICK_HZ:
+			look_acc -= 1.0 / TICK_HZ
+			_pad_frame()
+			_look()
 		if Input.is_key_pressed(KEY_PAGEDOWN): dir -= Vector3.UP
 		if Input.is_key_pressed(KEY_PAGEUP): dir += Vector3.UP
 		var fast := 3.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
@@ -1290,6 +1271,7 @@ func _tick(dir: Vector3, controller := true) -> void:
 		KFMap.walk(gx, gz)          # player_controller's first: the cell walked (map.gd)
 		creatures = an.solid() if an and an.has_method("solid") else []
 		_status()                   # sub_80030e14
+		_pad_frame()
 		_pause_test()
 		_caps()
 		_frame(dir)
@@ -2102,14 +2084,15 @@ func _player_turn() -> void:
 		var rec: PackedByteArray = KFWeapon.records[weapon_id]
 		var full := int(wstate["meter"]) == KFWeapon.FULL and magic_meter == KFWeapon.FULL
 		var may := KFWeapon.may_cast(weapon_id, rec, 1, character.get("spells", []), stat, working)
-		var ph := KFWeapon.combo(combo, rec, combo_latch, attack_latch, _combo_buttons(), may, full,
+		var three := _combo_buttons()
+		var any := int(three[0]) | int(three[1]) | int(three[2])
+		var press := buttons_now if buttons_now & any != 0 and buttons_prev & any == 0 else 0
+		var ph := KFWeapon.combo(combo, rec, press, _hit_slot(KFPad.ATTACK), three, may, full,
 			int(wstate["pause"]))
 		if ph >= 0 and int(caps["paralysis"]) == 0:
 			KFWeapon.start(wstate, rec, magic_meter, ph)
 			if ph == 1:
 				KFInfo.note("player: the combination -- the weapon's second swing")
-	attack_latch = false
-	combo_latch = 0
 
 
 # player_turn's buttons (0x8002fe1c on): the action button's edge casts magic
@@ -2121,9 +2104,9 @@ func _cast_buttons() -> void:
 	var st := _magic_state()
 	var calls := []
 	var recs := _spell_records()
-	if KFPad.hit(KFPad.ACTION) and int(wstate.get("shots", 0)) == 0 and int(combo["time"]) == 0:
+	if _hit_slot(KFPad.ACTION) and int(wstate.get("shots", 0)) == 0 and int(combo["time"]) == 0:
 		cast_spell(st, spell_a, recs, calls)
-	if KFPad.hit(KFPad.MAP):
+	if _hit_slot(KFPad.MAP):
 		var held := int(inventory.a[item_b]) if item_b >= 0 and item_b < inventory.a.size() else 0
 		var todo := button_calls(spell_b, item_b, held)
 		var thing := false
@@ -2461,13 +2444,37 @@ static func _s32(v: int) -> int:
 	return v - 0x100000000 if v & 0x80000000 else v
 
 
+# The controller's own read of the pad: last frame's word is what the frame
+# left in `buttons` -- masked by clear_movement_state or written by level 3's
+# smith as it may be -- and this frame's PadRead, with what was pressed on a
+# rendered frame since the last read, so no press is lost between two.
+# @orig game:0x80031120 player_controller+0x154  status:transcribed -- PadRead into buttons (0x801b265c)
+# @orig game:0x80031e84 player_controller+0xeb8  status:transcribed -- buttons into buttons_prev (0x801b265e) at the frame's end, here at the next one's start: nothing reads it between
+func _pad_frame() -> void:
+	if KFPad.binding.is_empty():
+		KFPad.apply()
+	buttons_prev = buttons_now
+	buttons_now = (KFPad.now | edge_latch) & 0xFFFF
+	edge_latch = 0
+
+
+# @port helper -- the test made inline by every reader of a slot: this frame's word & the slot
+func _held_slot(slot: int) -> bool:
+	return (buttons_now & int(KFPad.binding[slot])) != 0
+
+
+# @port helper -- the same, newly down: and not in last frame's word
+func _hit_slot(slot: int) -> bool:
+	return _held_slot(slot) and (buttons_prev & int(KFPad.binding[slot])) == 0
+
+
 # Before the switch, whatever the state: the speed and turn caps
 # (0x80031180), which the paralysis halves with the two speeds -- flashing
 # orange every fourth frame (0x80031364) -- and Seath's sword's guard halves
 # again (0x800313b4).
 # @orig game:0x80031364 player_controller+0x398  status:transcribed -- the paralysis's orange flash, every fourth frame, into status_tick's records
 func _caps() -> void:
-	var held := KFPad.held(KFPad.FORWARD) or KFPad.held(KFPad.BACK)
+	var held := _held_slot(KFPad.FORWARD) or _held_slot(KFPad.BACK)
 	var c := frame_caps(caps, held)
 	speed_cap = int(c[0])
 	turn_cap = int(c[1])
@@ -2508,8 +2515,6 @@ func _frame(dir: Vector3) -> void:
 			if tilt == [0, 0, 0]:
 				_knock_end()
 			_use_and_menu()                 # .L45, which the stun's arm goes on to
-			attack_latch = false
-			combo_latch = 0
 		# states 7, 8, 9 -- a scene's (KFScenes): the walk to its place, the
 		# movie, the walk back; no turn, no walk of the player's own
 		7, 8, 9:
@@ -2555,10 +2560,10 @@ func _walk() -> int:
 	# 0x8008186a; the strafe pair is 0x8008187c, which accelerates the speed,
 	# and 0x80081878, which decelerates it -- so 0x7c is the positive
 	# direction and with the default scheme that makes R1 strafe right.
-	fwd_speed = _ramp(fwd_speed, KFPad.held(KFPad.FORWARD),
-		KFPad.held(KFPad.BACK), cap)
-	stf_speed = _ramp(stf_speed, KFPad.held(KFPad.ALT_C),
-		KFPad.held(KFPad.ALT_A), cap, 2)
+	fwd_speed = _ramp(fwd_speed, _held_slot(KFPad.FORWARD),
+		_held_slot(KFPad.BACK), cap)
+	stf_speed = _ramp(stf_speed, _held_slot(KFPad.ALT_C),
+		_held_slot(KFPad.ALT_A), cap, 2)
 	var st := step_distances(coll, fwd_speed, stf_speed)
 	speed_mag = int(st[2])
 	# player_walk steps twice, forward along facing + 0x400 and the strafe along
@@ -2901,9 +2906,8 @@ static func use_tick(st: Dictionary, records: Dictionary) -> bool:
 
 # @port helper -- use_tick on the player's fields; true when player_turn goes on
 func _use() -> bool:
-	var now := KFPad.held(KFPad.USE)
-	var st := {"buttons": 1 if now else 0, "buttons_prev": 1 if use_prev else 0,
-		"use": 1, "worn": worn, "run": caps["run"], "swing_pause": int(wstate["pause"]),
+	var st := {"buttons": buttons_now, "buttons_prev": buttons_prev,
+		"use": int(KFPad.binding[KFPad.USE]), "worn": worn, "run": caps["run"], "swing_pause": int(wstate["pause"]),
 		"weapon_meter": int(wstate["meter"]), "magic_pause": magic_pause,
 		"meter": magic_meter, "damage_scale": damage_k, "working": working,
 		"casting": casting, "b25aa": 0, "b258c": 0}
@@ -2915,7 +2919,6 @@ func _use() -> bool:
 	magic_pause = int(st["magic_pause"])
 	magic_meter = int(st["meter"])
 	damage_k = int(st["damage_scale"])
-	use_prev = now
 	return rest
 
 
@@ -2936,10 +2939,10 @@ func _weapon() -> void:
 		weapon_meter = int(wstate["meter"])
 		return
 	if int(wstate["clock"]) == -1:
-		KFWeapon.refill(wstate, rec, stat, KFPad.held(KFPad.ATTACK), int(worn[3]))
+		KFWeapon.refill(wstate, rec, stat, _held_slot(KFPad.ATTACK), int(worn[3]))
 	else:
 		var may := KFWeapon.may_cast(weapon_id, rec, 0, character.get("spells", []), stat, working)
-		var ev := KFWeapon.swing(wstate, rec, KFPad.held(KFPad.ACTION), may, weapon_id, magic_meter)
+		var ev := KFWeapon.swing(wstate, rec, _held_slot(KFPad.ACTION), may, weapon_id, magic_meter)
 		if bool(ev["sound"]):          # 0x8002d938: the swing's own sound, the record's +0, at 0x50
 			KFAudio.get_audio().play_2d(int(rec[0]), 0x50)
 		if wstate.has("guard"):       # the blow's frame sets or clears 0x801b25b4
@@ -2973,7 +2976,7 @@ func _bow(rec: PackedByteArray) -> void:
 	var key := KFWeapon.MODEL_KEY + weapon_id
 	var verts := func(ph: int, c: int) -> Array:
 		return KFAnim.vertices(key, ph, c) if KFAnim.models.has(key) else []
-	var ev := KFWeapon.bow(wstate, rec, weapon_id, KFPad.held(KFPad.ATTACK), p, fx, verts)
+	var ev := KFWeapon.bow(wstate, rec, weapon_id, _held_slot(KFPad.ATTACK), p, fx, verts)
 	if "sound" in ev:                 # 0x8002d4a4: the draw's first full frame
 		KFAudio.get_audio().play_2d(0x60, 0x6E)
 	var a := inventory.a
@@ -4017,12 +4020,13 @@ static func _trunc12(v: int) -> int:
 # The rate is kept in the game's own units, 0x1000 to the circle, so it can be
 # compared with 0x801b264c directly; the Godot rotation is derived from the
 # facing at the end, the way ghost.gd reads the game's own.
-# @port helper -- player_look's yaw half on this player, the pad as it is
+# @port helper -- player_look whole on this player, the frame's word: the yaw, then the pitch (_look)
 func _turn() -> void:
-	var r := turn_step(facing, turn_rate, turn_cap, KFPad.held(KFPad.LEFT_SLOT), KFPad.held(KFPad.RIGHT_SLOT))
+	var r := turn_step(facing, turn_rate, turn_cap, _held_slot(KFPad.LEFT_SLOT), _held_slot(KFPad.RIGHT_SLOT))
 	facing = int(r[0])
 	turn_rate = int(r[1])
 	rotation.y = float(facing) * TAU / 4096.0
+	_look()
 
 
 # player_look's yaw (0x8002f5c0): the rate a quarter of the cap (frame_caps'
@@ -4057,9 +4061,9 @@ static func turn_step(face: int, rate: int, cap: int, left: bool, right: bool) -
 # The pitch then takes the rate and stops at 0x2bc either way. Against the
 # recording, the rate this predicts is the one the game logged on 118 501 of
 # 118 502 frames, 1086 of them with a look button or the rate active.
-# @port helper -- player_look's pitch half on this player, the pad as it is
+# @port helper -- player_look's pitch half on this player, the frame's word
 func _look() -> void:
-	var r := look_step(pitch, pitch_rate, KFPad.held(KFPad.ALT_B), KFPad.held(KFPad.ALT_D))
+	var r := look_step(pitch, pitch_rate, _held_slot(KFPad.ALT_B), _held_slot(KFPad.ALT_D))
 	pitch = int(r[0])
 	pitch_rate = int(r[1])
 	_aim()
@@ -4160,7 +4164,7 @@ func clear_movement() -> void:
 func _pause_test() -> void:
 	if KFPad.binding.is_empty():
 		KFPad.apply()
-	if KFPad.now & int(KFPad.binding[KFPad.PAUSE]):
+	if buttons_now & int(KFPad.binding[KFPad.PAUSE]):
 		var m := get_node_or_null("../UI/Menu")
 		if m != null and m.has_method("pause_screen"):
 			m.pause_screen()
@@ -4221,18 +4225,15 @@ static func menu_answered(answer: int, b0: int, b3: int, b4: int) -> Array:
 	return out
 
 
-# sub_800305d8 in the port's frame: the bits newly pressed since the last
-# tick as this frame's word (none as last frame's), use_and_menu's calls made
+# sub_800305d8 in the port's frame: use_and_menu's calls on the two words, made
 # on the port's nodes -- object_interact is loot.gd's (its walk KFInteract's,
 # the doors among the rest), and the menu menu.gd's (pause, which runs
 # pause_calls and, once the menu answers, menu_answered).
 # @port engine -- use_and_menu's calls acted out on the port's nodes
 func _use_and_menu() -> void:
-	var w := edge_latch
-	edge_latch = 0
 	if KFPad.binding.is_empty():
 		KFPad.apply()
-	for c in use_and_menu(pstate, w & 0xFFFF, 0, int(KFPad.binding[KFPad.USE]),
+	for c in use_and_menu(pstate, buttons_now, buttons_prev, int(KFPad.binding[KFPad.USE]),
 			int(KFPad.binding[KFPad.MENU_SLOT]), int(wstate["clock"])):
 		match str(c[0]):
 			"object_interact":

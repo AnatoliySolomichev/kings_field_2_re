@@ -2859,7 +2859,7 @@ func _sage_page(doc: Node, page: int) -> void:
 # object's +0, +0x3f and scale go back with its lock and state (_write_view):
 # level 17's arm 0 puts the pad, object 63, on its floor (+0 2) as it sets
 # story flag 0x52, where only coming into the level again showed it. The pad word an arm
-# stores (level 3's arm 1, after smith_choose) is KFPad.now. The play clock is the
+# stores (level 3's arm 1, after smith_choose) is player.gd's buttons_now. The play clock is the
 # port's KFGame.minutes (play_minutes), which level 0's arms 2 and 4 read --
 # it went in as 0 until 2026-12-24, and arm 4 never saw ten minutes pass.
 # @port engine -- the world handed to KFTalk.hook and its calls acted out
@@ -2886,9 +2886,9 @@ func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 	var calls := KFTalk.hook(lv, a, w)
 	# level 3's arm 1 stores every button but USE's into buttons (0x801b265c)
 	# once smith_choose has answered, so that nothing but USE comes in as a
-	# press the next frame: the port's word is KFPad.now
+	# press the next frame
 	if int(w["buttons"]) != 0 and not (not again and calls.has(["choose"]) and not talking.is_empty()):
-		KFPad.now = int(w["buttons"])
+		player.buttons_now = int(w["buttons"])
 	if not again and calls.has(["choose"]) and not talking.is_empty():
 		# smith_choose, asked in the middle of the arm: the call held (-2)
 		# until it answers, then the arm again with the answer (_choose_back)

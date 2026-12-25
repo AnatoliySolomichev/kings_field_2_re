@@ -187,11 +187,9 @@ static func read() -> int:
 	return w
 
 
-# player_controller stores this frame's word at 0x801b265c and, at the end of
-# the frame, last frame's at 0x801b265e. Call once a frame, before asking
-# anything else.
-# @orig game:0x80031120 player_controller+0x154  status:transcribed -- PadRead into buttons (0x801b265c)
-# @orig game:0x80031e84 player_controller+0xeb8  status:transcribed -- buttons into buttons_prev (0x801b265e), at the frame's end
+# The pad read once a rendered frame, before asking anything else; the
+# controller's own two words are player.gd's (_pad_frame), a game frame each.
+# @port engine -- the word of this rendered frame and the last
 static func poll() -> void:
 	prev = now
 	now = read()

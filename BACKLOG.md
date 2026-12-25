@@ -1888,6 +1888,22 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: magic and the square button missed three presses
+in four (2026-12-25).** The pad is read once a rendered frame in the port, and
+`player_turn`'s edges are tested once a game frame, fifteen a second. ATTACK,
+the combination and USE had a kept press each; ACTION (magic A) and SQUARE
+(the button's spell or thing) were tested against the *rendered* frame's last
+word, so at 60 frames a second only a press that fell on the frame a tick
+runs was heard. The controller has its two words now as the game has them,
+`buttons` (`0x801b265c`) and `buttons_prev` (`0x801b265e`), read once a game
+frame (player.gd `_pad_frame`), and everything inside the frame asks those.
+Three things came right with it: what `clear_movement_state` masks and what
+level 3's smith stores is the next frame's *last* word, as in the game; a
+press during a scene or while dying is used up by its own frame rather than
+kept for the first frame after; and `player_look`'s pitch runs inside the
+arms that call it, after the turn and before the walk -- it ran on a clock of
+its own, in the scenes and through death too.
+
 **Found later, and fixed: a gift handed over was laid on the floor
 (2026-12-25).** `object_give` run whole beside the port's (`tools/against.py`,
 600 of 600 runs over four levels, frame by frame). A thing it makes itself --
