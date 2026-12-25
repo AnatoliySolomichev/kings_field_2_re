@@ -419,6 +419,7 @@ def cases(n=300, snap=SNAP):
     out["entrance"] = entrance_cases(cpu, rg)
     out["item_list"] = item_list_cases(cpu, rg)
     out["flash_frames"] = flash_cases(cpu, rg)
+    out["world_shift"] = shift_cases(rg)
     return out
 
 
@@ -1398,6 +1399,39 @@ def flash_cases(cpu, rg, n=300):
             cpu.hooks.pop(a, None)
         else:
             cpu.hooks[a] = f
+    return rows
+
+
+SHIFT_AT, SHIFT_END, CROSSING_SHIFT = 0x800184EC, 0x80018548, 0x8018FAED
+
+
+def shift_cases(rg, n=300):
+    """level_load's stretch from 0x800184ec through world_shift (0x80017aa4),
+    the game's own, on a machine of its own (world_shift moves the level's
+    objects too): crossing_shift's three bytes -- cells across and along and
+    128s of height, either sign, 0x7f in the first for none -- and the
+    player's place strewn. Each row: the place, the three bytes, the place
+    after, and 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    rows = []
+    for _ in range(n):
+        place = [rg.randrange(0, 80 << 11), rg.randrange(-0x8000, 0x4000), rg.randrange(0, 80 << 11)]
+        sh = [rg.choice((0, 1, -1, rg.randrange(-80, 80), rg.randrange(-0x80, 0x80))) & 0xFF for _ in range(3)]
+        if rg.random() < 0.1:
+            sh[0] = 0x7F
+        for k in range(3):
+            cpu.wr(PLAYER_POS + 4 * k, 4, place[k] & 0xFFFFFFFF)
+            cpu.wr(CROSSING_SHIFT + k, 1, sh[k])
+        cpu.r[29] = mipsrun.STACK - 0x200
+        cpu.pc = SHIFT_AT
+        steps = 0
+        while cpu.pc != SHIFT_END:
+            cpu.step()
+            steps += 1
+            if steps > 200000:
+                raise RuntimeError("world_shift ran away")
+        rows.append(place + sh + [s32(cpu.rd(PLAYER_POS + 4 * k, 4)) for k in range(3)] + [1])
     return rows
 
 

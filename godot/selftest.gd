@@ -3925,6 +3925,14 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"world_shift":
+					# crossing.gd shifted, the crossing's shift its three bytes as
+					# signed, none for 0x7f in the first
+					var ws_b := [(int(c[3]) ^ 0x80) - 0x80, (int(c[4]) ^ 0x80) - 0x80, (int(c[5]) ^ 0x80) - 0x80]
+					var ws := KFCrossing.shifted(Vector3i(c[0], c[1], c[2]), null if c[3] == 0x7F else ws_b)
+					got = 1 if [ws.x, ws.y, ws.z] == c.slice(6, 9) else 0
+					if got == 0 and first == "":
+						first = "world_shift %s: godot %s, the game %s" % [str(c.slice(0, 6)), str(ws), str(c.slice(6, 9))]
 				"flash_frames":
 					# fountains.gd flash_frames' colours, at the share and the mode
 					# player.gd flash_frame adds them at (KFFountains.HALF, 1)

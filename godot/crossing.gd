@@ -191,7 +191,7 @@ static func fire(ts: Array, p: Vector3i, current: Array) -> Dictionary:
 
 # world_shift's three, whole cells across and along and 128s of height the
 # other way, when the crossing has them.
-# @orig game:0x80017aa4 world_shift  status:transcribed -- the player's part; the new level brings its own objects and creatures
+# @orig game:0x80017aa4 world_shift  status:verified -- the player's part, with level_load's arguments from crossing_shift (0x80018508..): tools/routines.py shift_cases, 300 of 300 runs of the game's own stretch from 0x800184ec over strewn places and shifts of either sign, 0x7f for none; the self-test. The new level brings its own objects and creatures, and the byte 0x8018fae9 level_load sets on a shift is not kept
 static func shifted(p: Vector3i, shift) -> Vector3i:
 	if shift == null:
 		return p
