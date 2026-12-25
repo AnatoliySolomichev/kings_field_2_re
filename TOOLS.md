@@ -1110,8 +1110,9 @@ for, so what one part hands another -- a volley's vertex and pitch, a blow's
 push, a drop out of the dead -- is under check here as nowhere else. A thing
 taken, a page, a fountain and a conversation hold the world and run whole inside
 their frame, a page shut by a button drawn at random and the port's by the same;
-a USE that would open a menu -- the save, a shop, the sage, the inn, the smith --
-is not pressed, the frame run again without it. The story flags and the pack are
+a menu -- the save, a shop, the sage, the inn, the smith -- is cancelled as it
+comes up, the port's by its own cancel, and no second sequence may be open after
+it. The nodes run in the scene's order while something holds. The story flags and the pack are
 compared too. A sequence ends where the level asks for a scene, a warp or a
 page. `--only fight|spell|talk|use|creature|object` makes every sequence begin
 that way; `spell` is a fight with ACTION alone. The words a frame's first
@@ -1121,7 +1122,8 @@ What a slot holds off the game's stack is `framecheck.gd _left_over` and
 `_unset`. The build runs level 0's eight; a wide run is a seed of its own over
 levels built into DIR, `KF_EACH=1` for every sequence's first difference:
 2026-12-25, 13 090 of 13 090 frames over 27 levels, and with USE and the bows
-6473 of 6473 over all 28; conversations, 13 060 of 13 060, 1297 pages; spells, 6407 of 6407.
+6473 of 6473 over all 28; conversations, 13 060 of 13 060, 1297 pages; spells, 6407 of 6407;
+menus, 4432 of 4432 (33 saves) and 5850 of 5850 (27 services).
 
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.

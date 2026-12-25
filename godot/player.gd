@@ -1139,7 +1139,7 @@ func _process(dt: float) -> void:
 	KFPad.poll()
 	_plane_tints()
 	_screen()
-	if KFGame.modal:                  # object_give's own frames: nothing moves
+	if KFGame.modal or (held_at != 0 and _holds()):   # object_give's own frames: nothing moves
 		_render_clock(dt)             # but render_frame goes on, through render_frame_bare
 		_to_godot()
 		_see()
@@ -1326,16 +1326,21 @@ var held_controller := true
 
 # @port engine -- whether what the frame has just done holds the world; if so, where the frame goes on
 func _held(at: int) -> bool:
-	if not KFGame.modal:
+	if not KFGame.modal or not _holds():
 		return false
+	held_at = at
+	return true
+
+
+# A menu lets the world go as it closes, before loot.gd has gone on with the
+# walk or the conversation that asked for it; the frame waits for that too.
+# @port engine -- whether a call the frame was inside is still being acted out by the nodes
+func _holds() -> bool:
 	var lt := get_node_or_null("../Loot")
 	var m := get_node_or_null("../UI/Menu")
 	var an := get_node_or_null("../Actors")
-	if (lt != null and lt.has_method("_holding") and lt._holding()) or (m != null and str(m.get("state")) != "") \
-			or (an != null and an.get("statue") != null and not an.statue.is_empty()):
-		held_at = at
-		return true
-	return false
+	return (lt != null and lt.has_method("_inside") and lt._inside()) or (m != null and str(m.get("state")) != "") \
+		or (an != null and an.get("statue") != null and not an.statue.is_empty())
 
 
 # The end of player_controller (0x80031e78), whatever the state: the poison

@@ -1425,14 +1425,13 @@ func _process(dt: float) -> void:
 		return
 	if after_save >= 0:
 		# the save screen the save point opened, until it closes; then the walk
-		# goes on from the next slot
+		# goes on from the next slot (0x8005ea0c), the speeds as they were
 		var sm = get_node_or_null("../UI/Menu")
 		if sm != null and str(sm.state) != "":
 			return
 		var from := after_save
 		after_save = -1
 		KFGame.modal = false
-		player.clear_movement()
 		_interact(from, true)
 		return
 	if not choosing.is_empty():
@@ -1535,8 +1534,13 @@ func _page_shut(doc) -> void:
 # loop does not turn, so neither the arms nor the level's code run.
 # @port engine -- the states _process acts out frame by frame
 func _holding() -> bool:
+	return (not loaded and reading == null) or _inside()
+
+
+# @port engine -- _holding's states themselves, a level with nothing to open aside
+func _inside() -> bool:
 	return not obj_frames.is_empty() or not light.is_empty() or talk_held >= 0 or talk_ending \
-		or (not loaded and reading == null) or after_save >= 0 or not choosing.is_empty() \
+		or after_save >= 0 or not choosing.is_empty() \
 		or after_service or not talking.is_empty() or reading != null or not fountain.is_empty() \
 		or not give.is_empty() or not gifts.is_empty()
 
@@ -2225,7 +2229,7 @@ func _interact(from: int, talked := false) -> void:
 # current_level_block: _into_table, which KFLevelState writes when the save
 # gathers it), render_frame_bare and menu_save; after it the walk goes on from
 # the next slot (.L45).
-# @orig game:0x8005e9b4 object_interact+0x6e4  status:transcribed -- the arm; res_wait and render_frame_bare are the engine's (nothing loading; the menu's KFGame.bare)
+# @orig game:0x8005e9b4 object_interact+0x6e4  status:verified -- the arm, menu_save cancelled, and the frame after it: tools/worldframe.py --only use, 4432 of 4432 frames of the game's own loop over all 28 levels, 33 saves among them (framecheck.gd); res_wait and render_frame_bare are the engine's (nothing loading; the menu's KFGame.bare)
 func _save_point(k: int) -> bool:
 	var menu = get_node_or_null("../UI/Menu")
 	if menu == null or not menu.has_method("open_save"):
@@ -2738,7 +2742,7 @@ func _read(r, at: int) -> bool:
 # actor's kind, the entity), one call (KFTalk). False when it has none, and
 # object_interact goes straight on to the objects. `walks` false for a call
 # use_item's level entry makes, after which nothing walks the objects.
-# @orig game:0x8005e3a4 object_interact+0xd4  status:transcribed -- the call of script_interpreter, after the talker test
+# @orig game:0x8005e3a4 object_interact+0xd4  status:verified -- the call of script_interpreter, after the talker test: tools/worldframe.py --only talk, 5850 of 5850 frames of the game's own loop, the talks whole in theirs, 729 pages and 27 services (framecheck.gd)
 func _talk(a: Dictionary, walks := true) -> bool:
 	var lv: int = player._level()
 	var sc := KFTalk.script_for(lv, int(a["kind"]))
@@ -2814,7 +2818,7 @@ func _talk_next() -> void:
 # by its own step (+0x66) when its clock is not 0, then the header's from 0
 # to 0xfff by +8 -- the line held back until they are drawn. True when it
 # holds the line.
-# @orig game:0x8005c568 script_interpreter+0x260  status:transcribed -- the two actor_set_animation calls before the first line (ai.gd set_animation, verified), their frames drawn by actors.gd play_talk with the world held
+# @orig game:0x8005c568 script_interpreter+0x260  status:verified -- the two actor_set_animation calls before the first line (ai.gd set_animation, verified), their frames drawn by actors.gd play_talk with the world held; what they leave: tools/worldframe.py --only talk, 5850 of 5850
 func _talk_begin_anim(entry: int) -> bool:
 	if talk_saved >= 0 or talker == null or int(talk_header.get("anim", 0xFF)) == 0xFF:
 		return false
@@ -2836,7 +2840,7 @@ func _talk_begin_anim(entry: int) -> bool:
 # The call's end, once a first line started an animation: the header's end
 # animation (+0x11, unless 0xff) from 0 to 0xfff by +0xe, and then the
 # talker's +0xc put back as it was. True while its frames are to be drawn.
-# @orig game:0x8005c778 script_interpreter+0x470  status:transcribed -- the end's actor_set_animation and the +0xc put back (ai.gd set_animation, verified), the frames drawn by actors.gd play_talk
+# @orig game:0x8005c778 script_interpreter+0x470  status:verified -- the end's actor_set_animation and the +0xc put back (ai.gd set_animation, verified), the frames drawn by actors.gd play_talk; what they leave: tools/worldframe.py --only talk, 5850 of 5850
 func _talk_end_anim() -> bool:
 	var started := talk_saved >= 0
 	var saved := talk_saved
@@ -3810,7 +3814,7 @@ static func _out(g: Dictionary, frm: Vector3i, a_from: Array) -> void:
 # unless a thing was taken -- then its walk is over and the level's entry 0
 # runs (.L13 to .L46). A give the level's entry 0 made goes back to it, for
 # the container's end and the slots after.
-# @orig game:0x8005e284 object_give+0x754  status:transcribed
+# @orig game:0x8005e284 object_give+0x754  status:verified -- tools/worldframe.py --only use and --only talk, 60 things taken or put back in 10 282 of 10 282 frames of the game's own loop over all 28 levels (framecheck.gd)
 func _give_done() -> void:
 	var r = give["row"]                  # a row, or a KFObjRec over the table
 	var taken := bool(give["taken"])

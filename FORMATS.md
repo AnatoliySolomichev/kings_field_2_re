@@ -8646,7 +8646,9 @@ which every menu ends with, the pause menu with 1 for its answers -3 and
 -2 -- stops the music for 1 (`sub_800152f8`), and else holds the music byte
 against the one kept as the menu came up (gp+0x170): turned on in the
 menu, it starts (`sub_80015240`); turned off, it stops (`menu.gd
-_music_back`). The levels' code turns it down too -- the finale's
+_music_back`). All eight that call it called `sub_80027198` as they came up --
+the save's, the shops', the sage's, the inn's and the smith's as the pause
+menu's -- so none of them starts what is playing. The levels' code turns it down too -- the finale's
 (`level_overlay_tick`), 2 a vertical blank from the music byte, then on the
 short ending stopped and closed -- and `KFAudio.run` carries those calls
 out, each on its blank. QUIT GAME's wait turns it down a step each time

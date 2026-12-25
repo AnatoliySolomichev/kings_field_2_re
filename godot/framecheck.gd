@@ -106,6 +106,8 @@ func _run(s: Dictionary) -> bool:
 				why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[1]), KFRand.next]
 			if why == "" and KFGame.modal:
 				why = "the port holds the world, the game does not"
+			if why == "" and KFAudio.get_audio().lib.seq_mask & ~1 != 0:   # the game opens the music alone
+				why = "a second sequence open: the mask 0x%x" % KFAudio.get_audio().lib.seq_mask
 			if why != "" and _tornado(eb):
 				why = ""
 				n -= 1
@@ -123,18 +125,22 @@ func _run(s: Dictionary) -> bool:
 	return false
 
 
-# A hold's own frames -- a thing's flight, a page, a fountain -- as the nodes
+# A hold's own frames -- a thing's flight, a page, a fountain, a menu -- as the nodes
 # run them, USE pressed now and then as the game's run had it, a page shut by
 # what shut the game's (tools/worldframe.py page), and the rest of
 # the frame it was inside.
 # @port check -- loot.gd's and the page's frames until nothing holds, then the frame's end
 func _pump(pl, loot, an, pages: Array) -> void:
 	var doc = world.get_node_or_null("UI/Document")
+	var menu = world.get_node_or_null("UI/Menu")
 	var at := 0
 	var reads := 0                              # the pad's since a thing's flight began
 	for i in 3000:
 		if pl.held_at == 0:
 			return
+		if not KFGame.modal and not pl._holds():   # the scene's order: the player, the creatures, Loot, the UI
+			pl._tick(Vector3.ZERO)
+			continue
 		reads = reads + 1 if not loot.give.is_empty() else 0
 		KFPad.prev = KFPad.now
 		KFPad.now = KFPad.binding[KFPad.USE] if reads % 60 == 59 else 0
@@ -145,10 +151,12 @@ func _pump(pl, loot, an, pages: Array) -> void:
 				KFPad.now = by if by != 0 else 0x8000
 				at += 1
 			doc._process(1.0 / 15.0)
+		if menu != null and str(menu.state) != "":   # a menu, cancelled as it comes up
+			KFPad.now = KFPad.menu_buttons[1] if i % 12 == 11 else 0
+			KFPad.releasing = false
+			menu._process(1.0 / 15.0)
 		an._process(1.0 / 15.0)
 		loot._process(1.0 / 15.0)
-		if not KFGame.modal:
-			pl._tick(Vector3.ZERO)
 
 
 const KFPlayerBlock := 0x801B24E0

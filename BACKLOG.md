@@ -1903,6 +1903,24 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: after a save, a shop and the rest (2026-12-25).** Three
+things the menus asked for from the world left behind them. (1) A second copy of
+the level's music: each of the eight screens keeps the music byte as it comes up
+(`sub_80027198`, gp+0x170) and holds the byte against it as it goes
+(`sub_80027310`), starting the music where it was off before; the port kept it
+only for the pause menu and the title's, so a save point or a shop opened before
+the pause menu had ever been -- 0 there -- started the music again over itself,
+and the first copy was never closed. (2) The speeds zeroed: `clear_movement_state` is the
+pause menu's answer's and a conversation's end's, not a menu's, and after the
+save nothing calls it, so the walk goes on. (3) The frame's rest too early: a
+menu let the world go before `loot.gd` had gone on with the walk or the talk, and
+the player's node, first in the scene, ended the frame there -- the shopkeeper's
+turn before the talk's last animation and not after it. Found by
+`tools/worldframe.py` cancelling the menus in place of not pressing USE, and by
+a check that never came back: a sequence with no data spins `snd_play` for ever,
+in the game's own as here. 4432 of 4432 frames with 33 saves and 5850 of 5850
+with 27 services over all 28 levels.
+
 **Found later, and fixed: what the frame's first fire wall strikes about (2026-12-25).**
 A fire wall's strike is offset by three halfwords nobody set, at
 `effect_tick`'s `sp+0x170` (FORMATS.md, "Fire wall"), and the port kept the

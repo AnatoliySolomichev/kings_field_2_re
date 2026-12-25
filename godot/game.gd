@@ -79,11 +79,10 @@ static var display := [2, 2, 1, 1, 1]
 # music's volumes and the brightness; a new character's, sub_8002b64c
 static var sound := [0x80, 0x50, 0x80]
 # gp+0x170 (0x8009c384): sub_80027198's copy of the music byte (0x801b25dc,
-# sound[1]), taken as the pause menu, the PAUSE screen or the title's screen
-# comes up (0x800272a0); 0 as GAME.EXE comes off the disc. menu_load and
-# menu_sound (OPTION 1) ask it; menu_save and the PAUSE screen ask the byte.
-# The shops, the sage, the smith, the inn and menu_save copy it too, but no
-# reader comes after one of them before the pause menu copies it again.
+# sound[1]), taken as any of the eight screens that call it comes up
+# (0x800272a0, menu.gd _set_aside); 0 as GAME.EXE comes off the disc.
+# menu_load, menu_sound (OPTION 1) and sub_80027310, which ends each of the
+# eight, ask it; menu_save and the PAUSE screen ask the byte.
 static var music_kept := 0
 # play_minutes (0x801b2588): a minute of play every 3600 vertical blanks
 # (vblank_tick); game_main's block_zero and new_character zero it, a save

@@ -21,11 +21,10 @@ casts, shoots, runs and presses USE; what they strike dies and drops, what strik
 them does what it does.
 
 Stood in for: rand (the port's rule from a seed), the sounds, PadRead, and
-the menus -- a USE that would open the save's, a shop's, the sage's, the inn's
-or the smith's (HOLDS) is not pressed, the frame run again without it, where a
-thing taken, a page, a fountain or a conversation runs whole inside its own; and
-a sequence ends where the level's code asks for a
-scene, a warp or a page. level_load is not called:
+the menus -- the save's, a shop's, the sage's, the inn's and the smith's are
+cancelled as they come up (MENUS), where a thing taken, a page, a fountain or a
+conversation runs whole inside its own frame; and a sequence ends where the
+level's code asks for a scene, a warp or a page. level_load is not called:
 nothing is asked of it. The models are the disc's, given to model_ptr as they
 are asked for (_models), so the strikes' and the volleys' vertices are the
 game's own.
@@ -63,7 +62,7 @@ SPAWN_ANYWHERE, ACTOR_FRAMES = 0x801B24F2, 0x8018FAC8
 MODEL_TABLE, MODEL_PTR, HEAP, HEAP_END = 0x801A92B0, 0x800405E8, 0x80120000, 0x8014F000
 SOUNDS = (0x8001576C, 0x80015410, 0x80015790, 0x80015654, 0x80015688)
 PACK = O.PACK
-HOLDS = (0x8002008C, 0x80021114, 0x80021AAC, 0x8002200C, 0x80021D94)    # the menus of the save, the shop, the sage, the inn, the smith
+MENUS = {0x8002008C: 0, 0x80021114: 0, 0x80021AAC: -1, 0x8002200C: -1, 0x80021D94: -1}   # the save's, a shop's, the sage's, the inn's, the smith's, and what each answers cancelled
 GIVE, LOAD_ENTRY, SEQ_LOOKUP = 0x8005DB30, 0x800441D4, 0x800608EC      # run whole; the page shut at once; no speech
 FLASH, RENDER_FRAME, UPLOADS = 0x8005D948, 0x800422B8, (0x80018CD0, 0x80015A48)
 EXP, EXP_NEXT = 0x801B24E4, 0x801B24E8
@@ -72,7 +71,7 @@ EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and w
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
 ONLY = {"fight": 0, "spell": 0, "talk": 0.4, "use": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
-ANSWER = O.CLASSES + (0x0D, 0x12, 0x16)      # objectframe's, a sign, the fountains
+ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
@@ -182,6 +181,8 @@ def _job(job):
         st["pages"].append(word)
         return 0
     cpu.hooks[LOAD_ENTRY] = page
+    for a, v in MENUS.items():
+        cpu.hooks[a] = lambda c, v=v: st["held"].append("menu") or v
     cpu.watch[FLASH] = lambda c: st["held"].append("light")
 
     def first_effect(c):
@@ -294,7 +295,6 @@ def _job(job):
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
            "flags": was["flags"].hex(),
            "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "held": [], "frames": []}
-    held, mute = [], False
 
     def frame(w):
         st["pad"] = w
@@ -307,26 +307,7 @@ def _job(job):
         for w in words:
             if fight:
                 w = _at_them(cpu, bind, rg, only == "spell")
-            mute = mute and w & bind[P.USE] != 0
-            if mute:
-                w &= ~bind[P.USE]
-            if w & bind[P.USE]:
-                keep, regs, scratch = (bytes(cpu.ram), st["next"]), list(cpu.r), bytes(cpu.scratch)
-                for a in HOLDS:
-                    cpu.hooks[a] = lambda c: held.append(1) or 0
-                frame(w)
-                for a in HOLDS:
-                    del cpu.hooks[a]
-                if held:                              # it would hold the world: not pressed, till let go
-                    mute = True
-                    cpu.ram[:], st["next"] = keep
-                    cpu.r[:], cpu.scratch[:] = regs, scratch
-                    del held[:], st["held"][:], st["pages"][:], st["left"][:]
-                    inside[0] = 0
-                    w &= ~bind[P.USE]
-                    frame(w)
-            else:
-                frame(w)
+            frame(w)
             if cpu.rd(R.PLAYER_STATE, 1) == WARPED:       # a pad's or a scene's: the crossing's from here
                 break
             now = {k: _seen(cpu, k) for k in WATCHED}
@@ -357,11 +338,11 @@ def export(out, levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=Non
 def tally(made):
     """What the sequences went through."""
     n = {"frames": 0, "with an effect": 0, "with a creature awake": 0, "the HP moved": 0, "USE pressed": 0,
-         "a creature hurt": 0, "one dead": 0, "things taken": 0, "pages": 0, "lights": 0,
+         "a creature hurt": 0, "one dead": 0, "things taken": 0, "pages": 0, "lights": 0, "menus": 0,
          "a flag moved": 0}
     for s in made["sequences"]:
         act = {}
-        for k, name in (("things taken", "thing"), ("pages", "page"), ("lights", "light")):
+        for k, name in (("things taken", "thing"), ("pages", "page"), ("lights", "light"), ("menus", "menu")):
             n[k] += s["held"].count(name)
         for f in s["frames"]:
             n["frames"] += 1

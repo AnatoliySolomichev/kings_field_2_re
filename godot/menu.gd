@@ -2273,7 +2273,7 @@ func pause_screen() -> void:
 	if data.is_empty() or player == null or state != "" or KFGame.follow or KFGame.modal:
 		return
 	KFGame.modal = true
-	KFGame.music_kept = int(KFGame.sound[1])   # sub_80027198 (0x800272a0)
+	_set_aside()
 	state = "pause"
 	visible = true
 	acc = 0.0
@@ -2350,7 +2350,7 @@ static func cell_readout(o: Dictionary, lk: Dictionary, lv: int, x: int, z: int)
 # @orig game:0x8001a774 pause_menu  status:transcribed -- whole: the six lines, the status page behind them, its 0xc as it comes up (0x8001a7ec), the lines through sub_800221e8 with their sounds (_step's "main"), the six screens and what USE ITEM, USE MAGIC and SYSTEM answer, the spell cast; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns); the screen kept and put back (sub_80027198, sub_80027310) is the port's world held
 func _open() -> void:
 	KFGame.modal = true
-	KFGame.music_kept = int(KFGame.sound[1])   # sub_80027198 (0x800272a0)
+	_set_aside()
 	readout = false                     # its first frames test nothing
 	state = "main"
 	visible = true
@@ -2369,7 +2369,7 @@ func _open() -> void:
 # @orig game:0x8001fa60 read_overlay_arg2  status:transcribed -- the box, the card's state, the two boxes and the list for CONTINUE, and the answer; not sub_80027310(0) at its end, which puts the music and the draw buffers back
 func open_title(arg2: int, answer: Callable) -> void:
 	title = true
-	KFGame.music_kept = int(KFGame.sound[1])   # sub_80027198 (0x800272a0)
+	_set_aside()
 	title_arg2 = arg2
 	on_title = answer
 	state = "title_probe"
@@ -2525,6 +2525,7 @@ static func smith_take(inv_a: PackedByteArray, inv_b: PackedByteArray) -> void:
 # @orig game:0x80021d94 smith_choose  status:transcribed -- whole: the list, the loop, the prompt, the answer and thing 124 taken, verified (tools/smith.py); its turning model is off while it runs (0x801b25df 0), and its list hands ui_menu_chrome no things, so no model -- the port's "smith" picks none and turns none
 func open_smith(inv_a: PackedByteArray, inv_b: PackedByteArray) -> void:
 	KFGame.modal = true
+	_set_aside()
 	smith = smith_list(inv_a, inv_b)
 	smith_answer = -1
 	state = "smith"
@@ -2704,6 +2705,7 @@ static func sage_page(ident: int, req: PackedByteArray) -> int:
 # @orig game:0x80021aac sage_choose  status:transcribed -- whole: the list, the loop, the byte and the page, verified (tools/sage.py, the model stood in for there); the turning model picked before its first frames, a frame each (menu.gd _model_frame), let go as it ends
 func open_sage(inv: PackedByteArray) -> void:
 	KFGame.modal = true
+	_set_aside()
 	if KFGame.guide_require.is_empty():
 		KFGame.guide_require = PackedByteArray(data["guide_require"])
 	sage = sage_list(inv, KFGame.guide_require)
@@ -2853,10 +2855,11 @@ func _quit() -> void:
 # The service at a conversation's end that is a shop (+0x12's high nibble
 # 0): render_frame_bare, then menu_shop(n) -- page 6, "buy" and "sell" -- and
 # the conversation's end after it.
-# @orig game:0x8005c6a8 script_interpreter+0x3a0  status:transcribed -- .L21: the shop's service
+# @orig game:0x8005c6a8 script_interpreter+0x3a0  status:verified -- .L21: the shop's service, cancelled, and the frame after it: tools/worldframe.py --only talk, 5850 of 5850 frames of the game's own loop over every level with a talker, 27 services among them; framecheck.gd
 # @orig game:0x80021114 menu_shop  status:transcribed -- whole: the page, its 0xc as it comes up (0x80021184), sub_800221e8 over its two lines with their sounds, a list for each, the cancel ending it; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns)
 func open_shop(n: int) -> void:
 	KFGame.modal = true
+	_set_aside()
 	shop = n
 	shop_sel = 0
 	state = "shop"
@@ -2874,6 +2877,7 @@ func open_shop(n: int) -> void:
 # @orig game:0x8005c6e0 script_interpreter+0x3d8  status:transcribed -- .L24: the inn's service, and the scene it starts (n & 3); and menu_inn's noise as its page is up (0x8002209c)
 func open_inn(n: int) -> void:
 	KFGame.modal = true
+	_set_aside()
 	inn = {"n": n & 0xF, "sel": 0, "gold": int(player.gold)}
 	state = "inn"
 	visible = true
@@ -2888,10 +2892,12 @@ func open_inn(n: int) -> void:
 # (save_list), ui_sound(0xc), then the list's loop -- a row chosen asks
 # ui_prompt(s, 7, 9), and "yes" runs save_to_slot for its slot; the cancel
 # ends it. The music's pause around it (cue_sound, 0x80067acc) and the
-# menu's own setting aside (0x80027198, 0x80027310) are not here.
-# @orig game:0x8002008c menu_save  status:transcribed -- the box, the card's wait (card_state while it answers otherwise, at once for the port's card), the list, the choice, the prompt and the save, and the music's pause and return through pause_music (_set_music_pause); the menu's setting aside (0x80027198, 0x80027310) is KFGame.modal's held frame
+# menu's own setting aside (0x80027198, 0x80027310) are _set_aside and
+# _music_back; nothing clears the movement.
+# @orig game:0x8002008c menu_save  status:transcribed -- the box, the card's wait (card_state while it answers otherwise, at once for the port's card), the list, the choice, the prompt and the save, and the music's pause and return through pause_music (_set_music_pause); the menu's setting aside (0x80027198, 0x80027310) is KFGame.modal's held frame, its music _set_aside's and _music_back's
 func open_save() -> void:
 	KFGame.modal = true
+	_set_aside()
 	state = "save_probe"
 	visible = true
 	acc = 0.0
@@ -2994,6 +3000,18 @@ func _music_back(a0 := 0) -> void:
 		au.music_stop()
 
 
+# What sub_80027198 keeps as any of the eight screens that call it comes up
+# (the PAUSE screen, the menu, the title's, the save's, a shop's, the sage's,
+# the inn's and the smith's): the music byte into gp+0x170, for sub_80027310
+# to hold the byte against as the screen goes (_music_back).
+# @orig game:0x800272a0 sub_80027198+0x108  status:transcribed -- the music byte's copy; the poses' cache, the resource buffers' pointers, the draw areas and the screen kept are Godot's
+func _set_aside() -> void:
+	KFGame.music_kept = int(KFGame.sound[1])
+
+
+# The movement is left as it was: what clears it is the caller's -- the
+# menu's answer (menu_answered's last call), a conversation's end -- and
+# nobody's after the save's (0x8005ea04).
 # @port helper -- the menu closed, the world going again, the music as sub_80027310 leaves it
 func _close(music_a0 := 0) -> void:
 	_set_music_pause(false)
@@ -3002,7 +3020,6 @@ func _close(music_a0 := 0) -> void:
 	state = ""
 	visible = false
 	KFGame.modal = false
-	player.clear_movement()
 	KFInfo.note("menu: closed")
 
 
