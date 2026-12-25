@@ -1888,6 +1888,16 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: a door swung shut through a creature
+(2026-12-25).** Opcode 1's arm, the door of one leaf, asks `collide_query`
+about its doorway before it shuts (`0x800483e8`: the point `0x400` along its
+yaw, the radius `0x5dc`, the creatures and the player), as every other door
+does; the port asked for the player alone. Held whole to the game's own over
+the doors of levels 0, 1, 4, 5 and 6 (`doors.gd swing_step`,
+`tools/against.py`, 1000 of 1000), the shove, the saved facing -- one word for
+all the doors of the opcode, where the port kept one each -- and the depth
+bias by the player's side among them.
+
 **Found later, and fixed: a blow flashed the player in states 7, 8 and 9,
 and a throw stilled the yaw.** `player_knock` and `player_knock_hard` set
 the flash themselves and do nothing at all in those states (the scene's

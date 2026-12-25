@@ -765,6 +765,46 @@ def make_opens(op):
     return make
 
 
+SWING_SAVED = 0x8009C3DC         # $gp+0x1c8, the facing USE found opcode 1's door at
+VIEW_NOW, STRAFE_SPEED, FORWARD_SPEED = 0x801AEC5E, 0x801B2646, 0x801B2648
+
+
+def make_swing(rng, cpu):
+    """A door of one leaf (opcode 1), one of the level's own: the state, the
+    counter about each value it turns on, the yaw it stands at and the yaw it
+    swung to, +3 (its bit 7 the depth bias), the player about it with the
+    facing found and the one kept, and collide_query's answer (extra.clear)."""
+    slots = [k for k in range(396) if cpu.rd(OBJECT + mipsrun.OBJECT_STRIDE * k + 4, 1) == 1]
+    k = rng.choice(slots)
+    at = OBJECT + mipsrun.OBJECT_STRIDE * k
+    put(cpu, at + 8, 2, rng.choice((0, 1, 1, 2, 2, 2, 2, 2)))
+    put(cpu, at + 0x40, 2, rng.choice((0, 1, 0x13, 0x14, 0x15, 0x17, 0x18, 0x19, 0x1E, 0x1F, 0x20,
+                                       0x118, 0x12B, 0x12C, 0x12C, 0x12C, 0x12D, 0x14B, 0x14C,
+                                       0x3E7, 0xFFFF, rng.randrange(0x14D), rng.randrange(0x18))))
+    yaw0 = rng.choice((0, 0x400, 0x800, 0xC00, 0xFC00, rng.randrange(0x10000)))
+    put(cpu, at + 0x42, 2, yaw0)
+    put(cpu, at + 0x26, 2, yaw0 + 0x20 * rng.randrange(0x21))
+    put(cpu, at + 3, 1, rng.randrange(256))
+    x, z = (mipsrun.s32(cpu.rd(at + o, 4)) for o in (0x14, 0x1C))
+    put(cpu, POS, 4, x + rng.randrange(-0xC00, 0xC00))
+    put(cpu, POS + 8, 4, z + rng.randrange(-0xC00, 0xC00))
+    look = (yaw0 + 0x800 + rng.choice((0, rng.randrange(-0x500, 0x500)))) & 0xFFFF
+    put(cpu, VIEW_NOW, 2, look)
+    put(cpu, SWING_SAVED, 2, rng.choice((look, rng.randrange(0x10000))))
+    put(cpu, STRAFE_SPEED, 2, rng.randrange(1, 0x100))
+    put(cpu, FORWARD_SPEED, 2, rng.randrange(1, 0x100))
+    clear = rng.random() < 0.6
+    cpu.extra = {"clear": clear}
+    cpu.more_context = [(POS, 12), (VIEW_NOW, 2), (SWING_SAVED, 2), (STRAFE_SPEED, 4)]
+
+    def query(c):
+        c.calls.append(["collide_query"] + [c.r[4 + i] & 0xFFFFFFFF for i in range(4)]
+                       + [c.rd(c.r[29] + 0x10 + 4 * i, 4) for i in range(2)])
+        return 0 if clear else 0x40
+    cpu.hooks[COLLIDE_QUERY] = query
+    return [k]
+
+
 def _table_args(c):
     """stamp_table's seven: +0, x and z, the angle, the table, its half, the flag."""
     sp = c.r[29]
@@ -2283,6 +2323,9 @@ SPECS = {s.name: s for s in (
     Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,
          {EFFECT_SPAWN: ("effect_spawn", _spawn_args), OBJECT_SOUND: ("object_sound", 2)},
          arm=True, ram=lambda: level_ram(0), context=_record, per=300),
+    Spec("object_interpreter 0x01", 0x8004814C, "objtable", "doors.gd swing_step", make_swing,
+         {STAMP_RECT: ("stamp_rect", lambda c: _stamp_args(c)), OBJECT_SOUND: ("object_sound", 2)},
+         arm=True, ram=lambda: [level_ram(lv) for lv in (0, 1, 4, 5, 6)], context=_record, per=200),
     Spec("object_interpreter 0x02", 0x800475F8, "objtable", "doors.gd gate_step", make_opens(2),
          {STAMP_RECT: ("stamp_rect", lambda c: _stamp_args(c)), OBJECT_SOUND: ("object_sound", 2)},
          arm=True, ram=lambda: [level_ram(lv) for lv in (4, 9, 12)], context=_record, per=200),

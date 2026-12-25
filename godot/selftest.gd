@@ -2515,6 +2515,48 @@ func _against_arm(name: String, c: Dictionary, inp: Dictionary, made: Array) -> 
 						KFObjTable.put(k, 0x2C + 2 * i, 2, int(d["scale"]))
 			KFObjTable.put(k, 8, 2, int(d["state"]))
 			KFObjTable.put(k, 0xA, 2, int(d["counter"]))
+		"object_interpreter 0x01":
+			var t := KFObjTable.u16(k, 6)
+			var d := {"state": KFObjTable.u16(k, 8), "counter": KFObjTable.u16(k, 0x40),
+				"yaw": KFObjTable.u16(k, 0x26), "yaw0": KFObjTable.u16(k, 0x42), "b1": KFObjTable.u8(k, 1),
+				"b3": KFObjTable.u8(k, 3), "bias": KFObjTable.u16(k, 0xE), "x": KFObjTable.s32(k, 0x14),
+				"y": KFObjTable.s32(k, 0x18), "z": KFObjTable.s32(k, 0x1C)}
+			var was := {}
+			for a in [[0x801B25F0, 4], [0x801B25F8, 4], [0x801AEC5E, 2], [0x8009C3DC, 2], [0x801B2646, 2],
+					[0x801B2648, 2]]:
+				was[a[0]] = _value(inp, a[0], a[1], a[1] == 4, 0)
+			var around := _runs(c["around"])
+			for a in was:
+				if not inp.has(a):
+					was[a] = _value(around, a, 4 if a in [0x801B25F0, 0x801B25F8] else 2, a in [0x801B25F0, 0x801B25F8], 0)
+			var w := {"x": was[0x801B25F0], "z": was[0x801B25F8], "facing": was[0x801AEC5E],
+				"saved": was[0x8009C3DC], "stf": was[0x801B2646], "fwd": was[0x801B2648]}
+			var doors_gd = load("res://doors.gd")
+			doors_gd.swing_step(d, w, coll, func() -> bool:
+				var q: Vector2i = doors_gd.swing_query(d, coll)
+				made.append(["collide_query", q.x & 0xFFFFFFFF, int(d["y"]) & 0xFFFFFFFF, q.y & 0xFFFFFFFF,
+					0x5DC, KFObjTable.u16(k, 0xC), 0xC0])
+				return bool(c["extra"]["clear"]),
+				func(n: int) -> void:
+					made.append(["stamp_rect", KFObjTable.u8(k, 0), KFObjTable.u8(k, 0x3B) + n,
+						KFObjTable.u8(k, 0x3C), KFObjTable.u8(k, 0x39), KFObjTable.u8(k, 0x3A),
+						KFObjTable.type_u8(t, 0xD), KFObjTable.type_u8(t, 0xE),
+						KFTicks.s16(KFObjTable.u16(k, 0x42)) & 0xFFFFFFFF, 0x2D]),
+				func() -> void:
+					made.append(["object_sound", KFObjTable.BASE + KFObjTable.STRIDE * k, KFObjTable.type_u8(t, 0xF)]))
+			KFObjTable.put(k, 8, 2, int(d["state"]))
+			KFObjTable.put(k, 0x40, 2, int(d["counter"]))
+			KFObjTable.put(k, 0x26, 2, int(d["yaw"]))
+			KFObjTable.put(k, 1, 1, int(d["b1"]))
+			KFObjTable.put(k, 0xE, 2, int(d["bias"]))
+			var after := _runs(c["out"])            # the player's own words
+			for a in [["x", 0x801B25F0, 4], ["z", 0x801B25F8, 4], ["saved", 0x8009C3DC, 2],
+					["stf", 0x801B2646, 2], ["fwd", 0x801B2648, 2]]:
+				var size: int = a[2]
+				var want: int = _value(after, a[1], size, false, 0) if after.has(a[1]) else int(was[a[1]])
+				var mask := 0xFFFFFFFF if size == 4 else 0xFFFF
+				if (int(w[a[0]]) & mask) != (want & mask):
+					made.append(["the player's %s 0x%x, the game 0x%x" % [a[0], int(w[a[0]]) & mask, want & mask]])
 		"object_interpreter 0x07":
 			r.extra["slot"] = k
 			var held := KFObjRec.new()

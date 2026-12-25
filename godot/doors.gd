@@ -268,29 +268,65 @@ func _process(dt: float) -> void:
 		_draw_lift(d)
 
 
-# @orig game:0x8004814c object_interpreter+0x113c  status:verified -- opcode 1's arm: the swing, the shove, the stamps and the wait; 226 of 226 recorded steps (emu/bp24.lua, tools/doors.py); its sounds as it starts (0x800481e4) and as it shuts (0x80048448) transcribed
+# @port helper -- hands swing_step the player, the doorway test and the stamps
 func _step(d: Dictionary) -> void:
-	var c: KFCollision = player.coll
+	var w := {"x": player.gx, "z": player.gz, "facing": player.facing,
+		"saved": int(d["push"]), "stf": player.stf_speed, "fwd": player.fwd_speed}
+	swing_step(d, w, player.coll, func() -> bool: return _swing_clear(d),
+		func(k: int) -> void: _stamp(d, k), func() -> void: KFAudio.get_audio().door(d))
+	player.gx = int(w["x"])
+	player.gz = int(w["z"])
+	player.stf_speed = int(w["stf"])
+	player.fwd_speed = int(w["fwd"])
+	for o in doors:                # $gp+0x1c8, one word for every door of the opcode
+		if int(o["op"]) == 1:
+			o["push"] = int(w["saved"])
+
+
+# The point the doorway is asked about, 0x400 along the door's yaw.
+# @port helper -- Ry(yaw0) . (0x400, 0, 0), as double_query
+static func swing_query(d: Dictionary, c: KFCollision) -> Vector2i:
+	var a := KFWeapon.s16(int(d["yaw0"]))
+	return Vector2i(int(d["x"]) + ((c.game_cos(a) * 0x400) >> 12),
+		int(d["z"]) + ((c.game_sin(a) * 0x400) >> 12))
+
+
+# One frame of opcode 1's arm, a door of one leaf, on d's state, counter and
+# yaw (and +1 and +0xe, `b1` and `bias`, which nothing the port draws reads);
+# `w` the player as the arm sees them (x, z, facing, the saved word, stf,
+# fwd), `clear` collide_query about the doorway and `stamp(k)` the template k
+# along.
+# @orig game:0x8004814c object_interpreter+0x113c  status:verified -- opcode 1's arm: 1000 of 1000 frames of the game's own over the doors of levels 0, 1, 4, 5 and 6, the calls in order, the record and the player (tools/against.py); 226 of 226 recorded steps (emu/bp24.lua, tools/doors.py)
+static func swing_step(d: Dictionary, w: Dictionary, c: KFCollision, clear: Callable,
+		stamp: Callable, sound := Callable()) -> void:
+	if int(d["state"]) == 0:
+		return
+	var yaw0 := KFWeapon.s16(int(d["yaw0"]))
+	if int(d.get("b3", 0)) & 0x80:
+		var t := c.vec_angle(int(w["x"]) - int(d["x"]), int(w["z"]) - int(d["z"]))
+		d["bias"] = (-0x30 if ((t - yaw0) & 0xFFF) < 0x801 else 0xF0) & 0xFFFF
 	if int(d["state"]) == 1:
 		d["state"] = 2
 		d["counter"] = 0
-		d["push"] = player.facing
-		KFAudio.get_audio().door(d)     # 0x800481e4, object_sound(it, row +0xf)
-	var n := int(d["counter"])
-	d["counter"] = n + 1
+		w["saved"] = int(w["facing"])
+		if sound.is_valid():
+			sound.call()                # 0x800481e4, object_sound(it, row +0xf)
+	var n := KFWeapon.s16(int(d["counter"]))
+	d["counter"] = (int(d["counter"]) + 1) & 0xFFFF
 	if n < OPENING:
-		if n < SHOVE_UNTIL and KFCreatureAI.facing_test((int(d["push"]) + 0x800) & 0xFFF, int(d["yaw0"]), 0x384) \
-				and KFCreatureAI.facing_test(int(d["push"]),
-					c.vec_angle(int(d["x"]) - player.gx, int(d["z"]) - player.gz), 0x400):
+		if n < SHOVE_UNTIL and KFCreatureAI.facing_test(KFWeapon.s16(int(w["saved"]) + 0x800), yaw0, 0x384) \
+				and KFCreatureAI.facing_test(KFWeapon.s16(int(w["saved"])), KFWeapon.s16(
+					c.vec_angle(int(d["x"]) - int(w["x"]), int(d["z"]) - int(w["z"]))), 0x400):
 			# Ry(a) . (0, 0, -0x4c) = (-sin * -0x4c, 0, cos * -0x4c)
-			var a := (int(d["yaw0"]) + 0x800) & 0xFFF
-			player.gx += (-c.game_sin(a) * SHOVE) >> 12
-			player.gz += (c.game_cos(a) * SHOVE) >> 12
-			player.stf_speed = 0
-			player.fwd_speed = SHOVE
-		d["yaw"] = int(d["yaw"]) + SWING
+			var a := KFWeapon.s16(yaw0 + 0x800)
+			w["x"] = int(w["x"]) + ((-c.game_sin(a) * SHOVE) >> 12)
+			w["z"] = int(w["z"]) + ((c.game_cos(a) * SHOVE) >> 12)
+			w["stf"] = 0
+			w["fwd"] = SHOVE
+		d["b1"] = 0x81
+		d["yaw"] = (int(d["yaw"]) + SWING) & 0xFFFF
 		if n == STAMP_OPEN:
-			_stamp(d, 0)
+			stamp.call(0)
 		elif n == LAST_SWING:
 			d["counter"] = WAIT_FROM
 		return
@@ -298,19 +334,31 @@ func _step(d: Dictionary) -> void:
 		return
 	if n < DONE_AT:
 		if n == CLOSE_AT:
-			var a := int(d["yaw0"])
-			var qx: int = int(d["x"]) + ((c.game_cos(a) * 0x400) >> 12)
-			var qz: int = int(d["z"]) + ((c.game_sin(a) * 0x400) >> 12)
-			# @orig game:0x80028e48 player_in_range  status:transcribed
-			if _in_range(player.gx, player.gy, player.gz, qx, int(d["y"]), qz,
-					CLEAR + PLAYER_R, PLAYER_BODY, int(d["height"])) >= 0:
+			if not clear.call():
 				d["counter"] = CLOSE_AT
 				return
-			_stamp(d, 2)
-			KFAudio.get_audio().door(d)     # 0x80048448, as it shuts
-		d["yaw"] = int(d["yaw"]) - SWING
+			stamp.call(2)
+			if sound.is_valid():
+				sound.call()            # 0x80048448, as it shuts
+		d["yaw"] = (int(d["yaw"]) - SWING) & 0xFFFF
 		return
 	d["state"] = 0
+	d["b1"] = 0x80
+	d["bias"] = -0x32 & 0xFFFF
+
+
+# collide_query(the doorway's point, the door's y, 0x5dc, its height, 0xc0):
+# the creatures awake, then the player.
+# @port helper -- as _double_clear
+func _swing_clear(d: Dictionary) -> bool:
+	var q := swing_query(d, player.coll)
+	var y := int(d["y"])
+	var h := int(d["height"])
+	var an := get_node_or_null("../Actors")
+	if an and an.has_method("in_range_of") and an.in_range_of(q.x, y, q.y, CLEAR, h) != -1:
+		return false
+	return _in_range(player.gx, player.gy, player.gz, q.x, y, q.y, CLEAR + PLAYER_R,
+		PLAYER_BODY, h) < 0
 
 
 # @port helper -- hands double_step the player, the doorway test and the stamps
