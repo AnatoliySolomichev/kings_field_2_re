@@ -3764,6 +3764,25 @@ var move_pl = null
 var move_level := -1
 
 
+# world_query's effects.gd, with the player and the creatures beside it
+var query_fx: Node = null
+
+
+# @port check -- an effects.gd and an actors.gd side by side, no scene about them
+static func _query_world() -> Node:
+	var root := Node.new()
+	var fx: Node = EFFECTS_GD.new()
+	fx.name = "Effects"
+	var an = load("res://actors.gd").new()
+	an.name = "Actors"
+	root.add_child(fx)
+	root.add_child(an)
+	for i in 200:
+		an.actors.append(null)
+	fx.player = _move_player()
+	return root
+
+
 # @port check -- a player.gd of MOVE_STAND_IN's
 static func _move_player():
 	var gd := GDScript.new()
@@ -4551,6 +4570,38 @@ func _routines() -> bool:
 					got = 1 if cs_got == c.slice(19, 24) else 0
 					if got == 0 and first == "":
 						first = "creature_step %s: godot %s, the game %s" % [str(c.slice(0, 19)), str(cs_got), str(c.slice(19, 24))]
+				"world_query":
+					# effects.gd collide_query, the player and the creatures the row's
+					if query_fx == null:
+						query_fx = _query_world()
+					if move_level != c[0] or move_pl == null:
+						move_level = c[0]
+						if move_pl == null:
+							move_pl = _move_player()
+						move_pl.coll = _move_coll(coll, doc["move_levels"][c[0]])
+						obj_level = -1
+					var wq = query_fx.get_node("Effects")
+					wq.coll = move_pl.coll
+					KFObjTable.bytes = move_pl.coll.get_meta("table")
+					KFObjTable.types = move_pl.coll.get_meta("types")
+					wq.player.gx = c[7]
+					wq.player.gy = c[8]
+					wq.player.gz = c[9]
+					var wa = query_fx.get_node("Actors")
+					wa.coll = move_pl.coll
+					for i in 3:
+						wa.actors[i] = null
+						if i < int(c[10]):
+							var f: Array = c.slice(11 + 7 * i, 18 + 7 * i)
+							wa.actors[i] = {"st": 1, "px": f[0], "py": f[1], "pz": f[2], "radius": f[3],
+								"height": f[4], "eflags": f[5], "op": f[6], "leader": 0xFFFF, "kind": 0, "model": 0}
+					var wi: int = 11 + 7 * int(c[10])
+					var wm: int = wq.collide_query(c[1], c[2], c[3], c[4], c[5], c[6])
+					var wg := [wm, wq.collision_surface if c[6] & 1 else 0,
+						(1 if wq.layer_offset != 0 else 0) if c[6] & 1 else 0, wq.collide_actor]
+					got = 1 if wg == c.slice(wi, wi + 4) else 0
+					if got == 0 and first == "":
+						first = "world_query %s: godot %s, the game %s" % [str(c.slice(0, wi)), str(wg), str(c.slice(wi, wi + 4))]
 				"player_step", "player_height", "player_push", "player_place":
 					# player.gd _horizontal, or _move and _bob, on the level the row
 					# names, its objects the table's

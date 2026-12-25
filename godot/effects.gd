@@ -4065,7 +4065,7 @@ func move(radius: int, height: int, spin: int) -> int:
 # stand (KFCollision.marks: the radius and 0x800 more each way). Until
 # 2026-12-25 the player's were taken without the 0x800, so an effect across
 # a cell's edge, a step from the player, did not strike.
-# @orig game:0x80033f38 collide_query  status:partial -- the tiles, the objects, the creatures and the player, for an effect's 0xa1 and 1 and a trap's 0x90 and 0xc0; a creature's marks by its circle, and the fence not asked
+# @orig game:0x80033f38 collide_query  status:verified -- tools/routines.py world_query_cases, 1200 of 1200 calls of the game's own on eight levels with every flag word the effects, the traps and the doors hand it (none has 2, the fence): the mask, the surface, the layer and collide_actor; the self-test this to it
 func collide_query(x: int, y: int, z: int, r: int, h: int, flags: int) -> int:
 	if coll == null:
 		return 0
@@ -4107,9 +4107,9 @@ func collide_query(x: int, y: int, z: int, r: int, h: int, flags: int) -> int:
 		collide_actor = int(an.call("spot_taken", x, y, z, r, h & 0x0FFFFFFF))
 		if collide_actor != -1:
 			mask |= 0x10
-	if flags & 0x40 and collide_actor == -1 and an and an.has_method("in_range_of"):
-		collide_actor = int(an.call("in_range_of", x, y, z, r, h & 0x0FFFFFFF))
-		if collide_actor != -1:
+	elif flags & 0x40 and an and an.has_method("in_range_of"):
+		# who it was is not kept: collide_actor is written over with -1 (0x800340b0)
+		if int(an.call("in_range_of", x, y, z, r, h & 0x0FFFFFFF)) != -1:
 			mask |= 0x10
 	if flags & 0x20:
 		var keep_r := coll.radius

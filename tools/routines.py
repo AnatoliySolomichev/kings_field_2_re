@@ -450,6 +450,7 @@ def cases(n=300, snap=SNAP):
     out["actor_blow"] = actor_blow_cases(cpu, random.Random(0x4D254))
     (out["player_step"], out["player_height"], out["player_push"],
      out["player_place"]) = player_move_cases(0x2E3F8)
+    out["world_query"] = world_query_cases(0x33F38)
     out["drop"] = drop_cases(cpu, random.Random(0x46294))
     out["actor_activate"] = activate_cases(cpu, random.Random(0x4C1F0))
     out["actor_spawn"] = actor_spawn_cases(cpu, random.Random(0x4B868))
@@ -2696,6 +2697,85 @@ def player_move_cases(seed, levels=MOVE_LEVELS, per=60):
         made = list(pool.map(_move_job, [(seed, li, lv, per) for li, lv in enumerate(levels)]))
     _move_levels[:] = [m[0] for m in made]
     return tuple([r for m in made for r in m[k]] for k in (1, 2, 3, 4))
+
+
+COLLISION_LAYER_OFFSET = 0x801E646E
+
+
+def _query_job(job):
+    """world_query_cases on one level."""
+    import mipsrun
+    seed, li, lv, per = job
+    rg = random.Random(seed * 100 + li)
+    cpu = mipsrun.level_cpu(lv)
+    for k in range(200):
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
+    cpu.wr(SKIP_MASK, 1, 0)
+    cpu.wr(CURRENT_OBJECT, 4, 0)
+    cpu.wr(CURRENT_ACTOR, 4, 0)
+    cpu.wr(CURRENT_INDEX, 4, 0xFFFFFFFF)
+    things = [a for a in (OBJECT_TABLE + OBJECT_STRIDE * k for k in range(396))
+              if cpu.rd(a + 6, 2) != 0xFF and cpu.rd(a, 1)]
+    rows = []
+    while len(rows) < per:
+        if things and rg.random() < 0.5:
+            a = rg.choice(things)
+            x = s32(cpu.rd(a + 0x14, 4)) + rg.randrange(-0x500, 0x500)
+            z = s32(cpu.rd(a + 0x1C, 4)) + rg.randrange(-0x500, 0x500)
+            y = s32(cpu.rd(a + 0x18, 4)) + rg.randrange(-0x800, 0x300)
+        else:
+            x, z = rg.randrange(-0x400, 0x28400), rg.randrange(-0x400, 0x28400)
+            y = -rg.randrange(0x5000)
+        if not (0 <= x < 0x28000 and 0 <= z < 0x28000):
+            continue
+        flags = rg.choice((0xA1, 0xA1, 0x31, 0xB1, 0x01, 0x30, 0xB0, 0x90, 0xC0, 0xC0))
+        r = rg.choice((0xA, 0x64, 0x320, 0x400, 0x700, rg.randrange(0x1400)))
+        h = rg.choice((0xA, 0x320, 0x2710, 0x6A4, rg.randrange(1, 0x1000))) | (rg.choice((0, 0, 0, 4, 8)) << 28)
+        near = lambda w: [x + rg.randrange(-w, w), y + rg.randrange(-0x800, 0x800), z + rg.randrange(-w, w)]
+        player = near(rg.choice((0x400, 0xC00, 0x1400)))
+        crowd = []
+        for i in range(rg.choice((0, 0, 1, 2, 3))):
+            crowd.append(near(0xC00) + [rg.choice((0x100, 0x320, 0x500, 0x960)), rg.choice((0x400, 0x800)),
+                                        rg.choice((0, 0, 0x404)), rg.choice((0, 0, 0, 3))])
+        for i, c in enumerate(crowd):
+            a = ACTOR_TABLE + ACTOR_STRIDE * i
+            cpu.wr(a + 9, 1, 1)
+            cpu.wr(a + 1, 1, 0)
+            cpu.wr(a + 0x22, 2, 0xFFFF)
+            for off, w, v in zip((0x2C, 0x30, 0x34, 0x1C, 0x1E, 0x28, 0xE), (4, 4, 4, 2, 2, 4, 1), c):
+                cpu.wr(a + off, w, v & ((1 << 8 * w) - 1))
+        for i, v in enumerate(player):
+            cpu.wr(PLAYER_POS + 4 * i, 4, v & 0xFFFFFFFF)
+        marks = [(player[0], player[2], 0x320)] + [(c[0], c[2], c[3]) for c in crowd]
+        for m in marks:
+            call(cpu, GRID_MARK, *m, 1)
+        mask = call(cpu, COLLIDE_QUERY, x, y, z, r, h, flags)
+        for m in marks:
+            call(cpu, GRID_MARK, *m, -1)
+        for i in range(len(crowd)):
+            cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * i + 9, 1, 0)
+        tiles = [s32(cpu.rd(COLLISION_SURFACE, 4)), int(cpu.rd(COLLISION_LAYER_OFFSET, 2) != 0)] if flags & 1 else [0, 0]
+        rows.append([li, x, y, z, r, h, flags] + player + [len(crowd)] + [v for c in crowd for v in c]
+                    + [mask] + tiles + [s32(cpu.rd(COLLIDE_ACTOR, 4)), 1])
+    return rows
+
+
+def world_query_cases(seed, levels=MOVE_LEVELS, per=150):
+    """collide_query whole as the effects, the traps and the doors ask it --
+    no creature acting and no mask: the flags effect_collide and the arms
+    hand it (0xa1, 0x31, 0xb1, 1, 0x30, 0xb0, 0x90, 0xc0), on
+    player_move_cases' levels as the game's own loader leaves them, half the
+    points about an object, radii and heights strewn with the height's top
+    bits now and then, the player and up to three creatures (dying ones too)
+    near, each marked by the game's own grid_mark. Each row: the level's
+    index, x, y, z, the radius, the height, the flags, the player's three,
+    the count of the creatures and seven each -- x, y, z, radius, height,
+    flags, +0xe; the mask, collision_surface and the layer (0s where the
+    tiles were not asked), collide_actor, and 1."""
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(4) as pool:
+        made = list(pool.map(_query_job, [(seed, li, lv, per) for li, lv in enumerate(levels)]))
+    return [r for m in made for r in m]
 
 
 CUTSCENE_RESET, PLAYER_IN_SCENE = 0x80061918, 0x800307F4

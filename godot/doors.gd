@@ -525,7 +525,7 @@ func _lift_clear(d: Dictionary) -> bool:
 	var an := get_node_or_null("../Actors")
 	if an and an.has_method("in_range_of") and an.in_range_of(x, y, z, LIFT_CLEAR, LIFT_OWN) != -1:
 		return false
-	# @orig game:0x80028e48 player_in_range  status:transcribed
+	# @orig game:0x80028e48 player_in_range  status:verified -- through collide_query's 0x80 (tools/routines.py world_query_cases), the same call
 	return _in_range(player.gx, player.gy, player.gz, x, y, z, LIFT_CLEAR + PLAYER_R,
 		PLAYER_BODY, LIFT_OWN) < 0
 
@@ -639,7 +639,7 @@ static func wall_step(d: Dictionary, inside: Callable, stamp: Callable) -> void:
 
 # collide_query(the gate, 0x1130, 0xc80, 0xc0) is 0: no awake creature within
 # its radius + 0x1130 and the player not within 0x1130 + 0x320.
-# @orig game:0x80033f38 collide_query  status:transcribed -- the gateway's test, as the lift's with 0x1130
+# @orig game:0x80033f38 collide_query  status:verified -- the gateway's test, the lift's with 0x1130; 0xc0 among effects.gd collide_query's cases, whose two asks these are
 func _gate_clear(d: Dictionary) -> bool:
 	var x := int(d["x"])
 	var y := int(d["y"])

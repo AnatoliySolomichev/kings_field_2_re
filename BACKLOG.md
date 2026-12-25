@@ -1888,6 +1888,14 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: collide_query's 0x40 does not keep whom it met
+(2026-12-25).** Run whole as the effects, the traps and the doors ask it --
+nine flag words over eight levels, their objects, strewn creatures and the
+player (`world_query_cases`, 1200 of 1200) -- the port's answered every mask
+alike, and one thing besides differed: with the flag `0x40`, `actor_in_range`,
+the game writes `collide_actor` over with -1 whoever it found (`0x800340b0`),
+where the port kept the slot for what reads it next.
+
 **Found later, and fixed: a door swung shut through a creature
 (2026-12-25).** Opcode 1's arm, the door of one leaf, asks `collide_query`
 about its doorway before it shuts (`0x800483e8`: the point `0x400` along its
