@@ -443,6 +443,7 @@ def cases(n=300, snap=SNAP):
     out["main_volume"] = main_volume_cases(cpu, random.Random(0x699D8))
     out["music_start"] = music_start_cases(cpu, random.Random(0x15240))
     out["scene_walk"] = scene_walk_cases(cpu, random.Random(0x315F4))
+    out["creature_others"] = creature_others_cases(random.Random(0x33F38))
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"], out["way_in"] = level_change_cases(rg)
@@ -2226,6 +2227,85 @@ def creature_query_cases(rg, n=600):
         fl = rg.choice((0, 0, 0x4000, 0x8000, 0xC000))
         mask = call(cpu, COLLIDE_QUERY, x, y, z, r, h | (fl << 16), 0x93)
         rows.append([x, y, z, r, h, fl, mask, s32(cpu.rd(COLLISION_SURFACE, 4)), 1])
+    return rows
+
+
+GRID_MARK, COLLIDE_ACTOR = 0x80033C4C, 0x801E648C
+
+
+def creature_others_cases(rg, n=600):
+    """collide_query as a creature asks it (0x93) with others about: on a
+    machine of its own every cell's count taken off, then up to six creatures
+    strewn round the asker -- up or not, dying or not, parts (the asker's or
+    another's) with a lift, radii past 0x800 now and then -- and the player;
+    grid_mark the game's own for each that is up and for the player, the
+    asker's own off, and one more on the cell asked about now and then for an
+    object. Each row: x, y, z, the asker's slot, radius and height, the
+    object's mark, the player's three, the count of the others and ten
+    numbers each -- slot, +9, +0xe, flags, +0x22, +0x26, x, y, z, radius --
+    their heights, the mask's 0x90, collide_actor when 0x10 is in it (else
+    -1), and 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    for c in range(6400):
+        a = LEVEL_GRID + 10 * c + 2
+        cpu.wr(a, 1, cpu.rd(a, 1) & 3)
+    for k in range(200):
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
+    cpu.wr(SKIP_MASK, 1, 0)
+    rows = []
+    for _ in range(n):
+        x, z = rg.randrange(0x4000, 0x24000), rg.randrange(0x4000, 0x24000)
+        cell = LEVEL_GRID + (z >> 11) * 800 + (x >> 11) * 10
+        y = -(cpu.rd(cell + 1, 1) << 7) + rg.choice((0, rg.randrange(-0x400, 0x100)))
+        big = rg.random() < 0.5
+        r = rg.choice((2400, 4096, rg.randrange(0x800, 0x1200))) if big else rg.choice((0x100, 0x320, rg.randrange(0x800)))
+        h = rg.choice((0x400, 0x6A4, rg.randrange(0x100, 0x1000)))
+        slots = rg.sample(range(200), rg.randrange(1, 8))
+        me, rest = slots[0], sorted(slots[1:])
+        reach = r + 0x900
+        near = lambda: [x + rg.randrange(-reach, reach), y + rg.randrange(-0x500, 0x500), z + rg.randrange(-reach, reach)]
+        player = near() if rg.random() < 0.7 else [-0x100000, 0, -0x100000]
+        obj = 1 if rg.random() < 0.15 else 0
+        if obj:
+            cpu.wr(cell + 2, 1, cpu.rd(cell + 2, 1) + 4)
+        for i, v in enumerate(player):
+            cpu.wr(PLAYER_POS + 4 * i, 4, v & 0xFFFFFFFF)
+        marked = [(player[0], player[2], 0x320)]
+        flat, tall = [], []
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * me + 9, 1, 1)
+        for i, v in enumerate((x, y, z)):       # the asker stands where it asks, which skips it
+            cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * me + 0x2C + 4 * i, 4, v & 0xFFFFFFFF)
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * me + 0x28, 4, 0)
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * me + 0x1C, 2, r)
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * me + 0x1E, 2, h)
+        for k in rest:
+            a = ACTOR_TABLE + ACTOR_STRIDE * k
+            at = near()
+            f = [k, rg.choice((1, 1, 1, 0)), rg.choice((0, 0, 0, 3)), rg.choice((0, 0, 0x10)),
+                 rg.choice((me, me, rg.randrange(200))), rg.choice((0, rg.randrange(-0x800, 0x800)))] + at \
+                + [rg.choice((0x100, 0x200, rg.randrange(0x800), 2400))]
+            tall.append(rg.choice((0x400, 0x800, rg.randrange(0x1000))))
+            for off, w, v in ((9, 1, f[1]), (0xE, 1, f[2]), (0x28, 4, f[3]), (0x22, 2, f[4]), (0x26, 2, f[5]),
+                              (0x2C, 4, at[0]), (0x30, 4, at[1]), (0x34, 4, at[2]), (0x1C, 2, f[9]),
+                              (0x1E, 2, tall[-1])):
+                cpu.wr(a + off, w, v & ((1 << 8 * w) - 1))
+            if f[1] == 1:
+                marked.append((at[0], at[2], f[9]))
+            flat += f
+        for m in marked:
+            call(cpu, GRID_MARK, *m, 1)
+        cpu.wr(CURRENT_ACTOR, 4, ACTOR_TABLE + ACTOR_STRIDE * me)
+        cpu.wr(CURRENT_INDEX, 4, me)
+        mask = call(cpu, COLLIDE_QUERY, x, y, z, r, h, 0x93)
+        hit = s32(cpu.rd(COLLIDE_ACTOR, 4)) if mask & 0x10 else -1
+        for m in marked:
+            call(cpu, GRID_MARK, *m, -1)
+        if obj:
+            cpu.wr(cell + 2, 1, cpu.rd(cell + 2, 1) - 4)
+        for k in slots:
+            cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
+        rows.append([x, y, z, me, r, h, obj] + player + [len(rest)] + flat + tall + [mask & 0x90, hit, 1])
     return rows
 
 

@@ -4057,9 +4057,10 @@ func move(radius: int, height: int, spin: int) -> int:
 # effect asks with), and where the cell is marked occupied, the objects and
 # the player. The occupancy here is the objects' marks (coll.occ) and the
 # player's own: player_controller unmarks and marks again every frame through
-# grid_mark (0x80033c4c) every cell from (x - 0x320) >> 11 to (x + 0x320) >> 11,
-# and z the same. A creature's marks are not kept, so a cell only a creature
-# marked does not let an effect there ask after the player or the objects.
+# grid_mark (0x80033c4c) of radius 0x320, and the creatures' by where they
+# stand (KFCollision.marks: the radius and 0x800 more each way). Until
+# 2026-12-25 the player's were taken without the 0x800, so an effect across
+# a cell's edge, a step from the player, did not strike.
 # @orig game:0x80033f38 collide_query  status:partial -- the tiles, the objects, the creatures and the player, for an effect's 0xa1 and 1 and a trap's 0x90 and 0xc0; a creature's marks by its circle, and the fence not asked
 func collide_query(x: int, y: int, z: int, r: int, h: int, flags: int) -> int:
 	if coll == null:
@@ -4091,8 +4092,7 @@ func collide_query(x: int, y: int, z: int, r: int, h: int, flags: int) -> int:
 	if player:
 		var px := int(player.get("gx"))
 		var pz := int(player.get("gz"))
-		marked = cx >= (px - 0x320) >> 11 and cx <= (px + 0x320) >> 11 \
-			and cz >= (pz - 0x320) >> 11 and cz <= (pz + 0x320) >> 11
+		marked = KFCollision.marks(px, pz, 0x320, cx, cz)
 	var an := get_node_or_null("../Actors")
 	if not marked and an and an.has_method("marks_cell"):
 		marked = bool(an.call("marks_cell", cx, cz))

@@ -910,6 +910,17 @@ func object_moved(slot: int, on: bool, r: int) -> void:
 			return
 
 
+# Whether grid_mark(px, pz, r, 1) (0x80033c4c) raises the count of the cell
+# (cx, cz): every cell from (p - r - 0x800) >> 11 to (p + r + 0x800) >> 11 on
+# both axes. The port keeps the objects' marks alone (occ) and works the
+# creatures' and the player's out from where they stand. collide_query asks
+# after things only where a cell's count is not 0.
+# @port helper -- grid_mark's cells for one thing (objplace.gd grid_mark lays them, held to the game's own)
+static func marks(px: int, pz: int, r: int, cx: int, cz: int) -> bool:
+	r += 0x800
+	return cx >= (px - r) >> 11 and cx <= (px + r) >> 11 and cz >= (pz - r) >> 11 and cz <= (pz + r) >> 11
+
+
 # collide_query with the player's 0x31, the objects included: the tile answer
 # with "object" the slot hit or -1.
 # @orig game:0x80033f38 collide_query  status:partial -- tiles and objects; not the creatures (0x10)

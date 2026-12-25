@@ -1909,17 +1909,19 @@ slot. It reads the level in hand off `KFGame` now: a headless run of
 Nothing compared the port's level-4 creatures with anything, which is how it
 lasted; `tools/ai.py`'s level-4 numbers are the Python model's.
 
-**Open: a creature's collide_query asks the others only in a marked cell
-(2026-12-25).** `collide_query` (`0x80034018`) asks the creatures (0x10),
-the objects (0x20) and the player (0x80) only when the byte +2 of the cell
-it stands in has a mark (`& 0xfc`) -- the marks `grid_mark` lays within an
-awake creature's radius + 0x800. `ai.gd _query` asks them wherever. A
-creature's own cell is marked while it is awake, so the two part only for
-a place the creature asks about away from where it stands (a probe a cell
-or more off); the port works the marks out where they are asked
-(`actors.gd marks_cell`), and `_query` could ask it. Its tiles and its
-fence are held to the game's own (`tools/routines.py creature_query_cases`,
-600 of 600 over level 0); the rest stays `partial`.
+**Found later, and fixed: a creature's collide_query asks the others only in
+a marked cell (2026-12-25).** `collide_query` (`0x80034018`) asks the
+creatures (0x10), the objects (0x20) and the player (0x80) only when the byte
++2 of the cell it is asked in has a mark (`& 0xfc`), which `grid_mark` lays
+within a thing's radius + 0x800. `ai.gd _query` asked them wherever, asked
+the dying too and the asker's own parts, and left out a part's lift. It asks
+the marks and `actor_spot_taken` now (`creature_others_cases`, 600 of 600
+over up to six creatures and the player strewn; the old way fails 88 of
+them, 4 by the marks alone and 81 by the dying, the parts and the lift
+alone): a creature of a radius past 0x800 -- the kinds of levels 5 and 11 of
+2400 and level 17's of 4096 -- is let nearer than it was. And the player's
+own marks, which `effects.gd collide_query` took without the 0x800, so that
+an effect a step from the player across a cell's edge passed them by.
 
 **Found later, and half fixed: a drop ring's count is a halfword
 (2026-12-25).** spawn_thing and spawn_gold write the ring's count at

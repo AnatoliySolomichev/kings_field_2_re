@@ -491,11 +491,25 @@ func brake(a: Dictionary, decel: int, flags: int, others: Array, player: Vector3
 	return move_horizontal(a, flags, others, player)
 
 
+# What a creature's queries ask of the others: spot_at(x, y, z, radius,
+# height) actor_spot_taken's creature or null, marked_at(cx, cz) whether one
+# of them has the cell marked -- actors.gd's. Unset, the list handed over is
+# walked with the same tests.
+var spot_at: Callable
+var marked_at: Callable
+
+
 # collide_query for a creature: its own radius and height on the tiles, then
-# the other awake creatures (0x10) and the player (0x80), each asked
-# whatever the one before found, so both bits can be set; "thing" is what
-# collide_target answers for them, the player before a creature.
-# @orig game:0x80033f38 collide_query  status:partial -- a creature's 0x93: the tiles and the fence (2) held to the game's own, with its flags' two bits (tools/routines.py creature_query_cases, 600 of 600 over level 0 with no creature and the player far off; the self-test); the other creatures (0x10) and the player (0x80) both asked, which the game asks only where the cell's byte +2 has a mark (& 0xfc), not modelled here (BACKLOG 12); no case logged has the two at once
+# -- only where the cell's count (byte +2 past its low two bits) is not 0:
+# an object's marks, another creature's or the player's -- the other
+# creatures (0x10) and the player (0x80), each asked whatever the one before
+# found, so both bits can be set; "thing" is what collide_target answers for
+# them, the player before a creature. actor_spot_taken's creature is up, not
+# dying and no part of the asker, a part asked at its lift. Until 2026-12-25
+# the port asked wherever, so a creature of a radius past 0x800 (levels 5,
+# 11 and 17 have one each) was kept further off than the game keeps it, and
+# it asked the dying and its own parts too.
+# @orig game:0x80033f38 collide_query  status:verified -- a creature's 0x93: the tiles and the fence (2), with its flags' two bits (tools/routines.py creature_query_cases, 600 of 600 over level 0 with nothing marked), and the creatures and the player by the marks (creature_others_cases, 600 of 600 with grid_mark the game's own, the slots, the parts and the dying strewn); the self-test this to both
 func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
 		with_player := true) -> Dictionary:
 	var keep_r := coll.radius
@@ -512,21 +526,48 @@ func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
 		q["mask"] = int(q["mask"]) | 1
 		q["floor"] = KFCollision.FENCED_SURFACE
 	q["thing"] = null
-	for o in others:
-		if o == a:
-			continue
-		if coll.in_range(o["px"], o["py"], o["pz"], x, int(a["py"]), z,
-				int(o["radius"]) + int(a["radius"]), o["height"], a["height"]) != -1:
-			q["mask"] = int(q["mask"]) | 0x10
-			q["thing"] = Vector2i(o["px"], o["pz"])
-			break
+	if not with_player or not _marked(a, x >> 11, z >> 11, others, player):
+		return q                        # collision_layers 3, or 0x80033fd4: the count 0
+	var o = _spot(a, x, z, others)
+	if o != null:
+		q["mask"] = int(q["mask"]) | 0x10
+		q["thing"] = Vector2i(o["px"], o["pz"])
 	# the player asked whatever the creatures found (0x800340fc), and taken
 	# first by collide_target
-	if with_player and coll.in_range(player.x, player.y, player.z, x, int(a["py"]), z,
+	if coll.in_range(player.x, player.y, player.z, x, int(a["py"]), z,
 			0x320 + int(a["radius"]), 0x6A4, a["height"]) != -1:
 		q["mask"] = int(q["mask"]) | 0x80
 		q["thing"] = Vector2i(player.x, player.z)
 	return q
+
+
+# @port helper -- the count of a cell as collide_query tests it, off occ and the things that stand
+func _marked(a: Dictionary, cx: int, cz: int, others: Array, player: Vector3i) -> bool:
+	if cx < 0 or cx >= KFCollision.W or cz < 0 or cz >= KFCollision.W:
+		return false
+	if not coll.occ.is_empty() and coll.occ[cz * KFCollision.W + cx] != 0:
+		return true
+	if KFCollision.marks(player.x, player.z, 0x320, cx, cz):
+		return true
+	if marked_at.is_valid():
+		return bool(marked_at.call(cx, cz))
+	for o in others:
+		if o != a and KFCollision.marks(int(o["px"]), int(o["pz"]), int(o["radius"]), cx, cz):
+			return true
+	return false
+
+
+# @port helper -- actor_spot_taken for the creature acting: actors.gd's, or over the list handed over
+func _spot(a: Dictionary, x: int, z: int, others: Array):
+	if spot_at.is_valid():
+		return spot_at.call(x, int(a["py"]), z, int(a["radius"]), int(a["height"]))
+	for o in others:
+		if o == a or int(o.get("op", 0)) == 3:
+			continue
+		if coll.in_range(o["px"], o["py"], o["pz"], x, int(a["py"]), z,
+				int(o["radius"]) + int(a["radius"]), o["height"], a["height"]) != -1:
+			return o
+	return null
 
 
 # collide_wrapper_actor as actor_move_horizontal's two probes ask it, and
@@ -696,7 +737,7 @@ func v_surface(a: Dictionary) -> Array:
 # and the fence, and unless the creature's flag 4 says 3 the other creatures
 # (0x10) and the player (0x80): [the mask, the surface it leaves, the base,
 # the layer's offset].
-# @orig game:0x80033f38 collide_query  status:partial -- a creature's 0x93 or 3 at a height of its own, through _query
+# @orig game:0x80033f38 collide_query  status:verified -- a creature's 0x93 or 3 at a height of its own, through _query (its checks)
 func v_query(a: Dictionary, x: int, y: int, z: int, others: Array, player) -> Array:
 	var keep := int(a["py"])
 	a["py"] = y
@@ -1691,7 +1732,7 @@ func _cell_floor(layer: int, x: int, z: int, r: int, h: int) -> int:
 
 # collide_query as sub_8004ec08 asks it of a flier's next height: the tiles at
 # its radius and height, the fence, the creatures and the player; not 0 is no.
-# @orig game:0x80033f38 collide_query  status:partial -- a creature's 0x93 at a height of its own, through _query
+# @orig game:0x80033f38 collide_query  status:verified -- a creature's 0x93 at a height of its own, through _query (its checks)
 func fly_query(a: Dictionary, x: int, y: int, z: int, others: Array, player: Vector3i) -> int:
 	var keep := int(a["py"])
 	a["py"] = y
@@ -2004,7 +2045,7 @@ func let_go_query(a: Dictionary, player: Vector3i) -> int:
 	coll.radius = keep_r
 	coll.body = keep_b
 	var m := int(q["mask"]) & 0xF
-	if coll.in_range(player.x, player.y, player.z, int(a["px"]), int(a["py"]), int(a["pz"]),
+	if _marked(a, int(a["px"]) >> 11, int(a["pz"]) >> 11, [], player) and coll.in_range(player.x, player.y, player.z, int(a["px"]), int(a["py"]), int(a["pz"]),
 			0x320 + int(a["radius"]), 0x6A4, a["height"]) != -1:
 		m |= 0x80
 	return m

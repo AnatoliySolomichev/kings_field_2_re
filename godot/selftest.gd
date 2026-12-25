@@ -4041,6 +4041,38 @@ func _routines() -> bool:
 					got = 1 if str(sw_got) == str(c.slice(69, c.size() - 1)) else 0
 					if got == 0 and first == "":
 						first = "scene_walk %s: godot %s, the game %s" % [str(c.slice(0, 69)), str(sw_got), str(c.slice(69))]
+				"creature_others":
+					# ai.gd _query through an actors.gd of its own: the slots strewn,
+					# the marks worked out where they are asked
+					var co_an = load("res://actors.gd").new()
+					co_an.coll = coll
+					co_an.actors.resize(200)
+					var co_me := {"st": 1, "px": c[0], "py": c[1], "pz": c[2], "radius": c[4], "height": c[5], "eflags": 0, "op": 0}
+					co_an.actors[c[3]] = co_me
+					var co_n: int = c[10]
+					for i in co_n:
+						var f: Array = c.slice(11 + 10 * i, 21 + 10 * i)
+						co_an.actors[f[0]] = {"slot": f[0], "st": f[1], "op": f[2], "eflags": f[3], "leader": f[4], "h": f[5],
+							"px": f[6], "py": f[7], "pz": f[8], "radius": f[9], "height": c[11 + 10 * co_n + i]}
+					co_an.ai = KFCreatureAI.new()
+					co_an.ai.coll = coll
+					co_an.ai.index = c[3]
+					co_an.ai.spot_at = Callable(co_an, "_spot_for_ai")
+					co_an.ai.marked_at = Callable(co_an, "_marked_for_ai")
+					var co_occ := coll.occ
+					coll.occ = PackedInt32Array()
+					if int(c[6]) == 1:
+						coll.occ.resize(KFCollision.W * KFCollision.W)
+						coll.occ[(int(c[2]) >> 11) * KFCollision.W + (int(c[0]) >> 11)] = 1
+					var co_q: Dictionary = co_an.ai._query(co_me, c[0], c[2], [], Vector3i(c[7], c[8], c[9]))
+					var co_o = co_an._spot_for_ai(c[0], c[1], c[2], c[4], c[5]) if int(co_q["mask"]) & 0x10 else null
+					coll.occ = co_occ
+					var co_at: int = 11 + 11 * co_n
+					var co_got := [int(co_q["mask"]) & 0x90, int(co_o["slot"]) if co_o != null else -1]
+					got = 1 if co_got == c.slice(co_at, co_at + 2) else 0
+					if got == 0 and first == "":
+						first = "creature_others %s: godot %s" % [str(c), str(co_got)]
+					co_an.free()
 				"opening_music":
 					# cutscene.gd _music's calls; $s1 is whether there is a scene at all
 					var om: Array = KFMenu.pause_music(int(c[2]), int(c[3]), int(c[4]), int(c[0]) == 1) if int(c[1]) == 1 else []

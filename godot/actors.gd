@@ -395,6 +395,8 @@ func _pass(px: int, pz: int) -> void:
 	if not ai.leader_of.is_valid():
 		ai.leader_of = Callable(self, "_leader")
 		ai.vertex_point = Callable(self, "vertex_offset")
+		ai.spot_at = Callable(self, "_spot_for_ai")
+		ai.marked_at = Callable(self, "_marked_for_ai")
 	var awake := []
 	for k in SLOTS:
 		var a = actors[k]
@@ -412,9 +414,9 @@ func _pass(px: int, pz: int) -> void:
 		if a["st"] != ACTIVE or not kinds.has(int(a["kind"])) or not a.has("phase"):
 			continue
 		var kind: Dictionary = kinds[int(a["kind"])]
+		ai.index = k
 		if (frame & 3) == (n & 3):
 			ai.pick(a, kind, p)
-		ai.index = k
 		var blow := ai.tick(a, kind, p, awake)
 		if a.has("heard"):
 			_heard(a)
@@ -1173,17 +1175,32 @@ func spot_taken(x: int, y: int, z: int, r: int, own: int) -> int:
 # Whether an awake creature has the cell marked: grid_mark (0x80033c4c) from
 # actor_wake, actor_activate and actor_tick marks every cell within its
 # radius + 0x800 of where it stands, which is what lets collide_query ask
-# there after the creatures and the objects.
+# there after the creatures and the objects. `but` leaves one slot out.
 # @port helper -- a creature's grid_mark marks, asked by a cell
-func marks_cell(cx: int, cz: int) -> bool:
-	for o in actors:
-		if o == null or o["st"] != ACTIVE:
+func marks_cell(cx: int, cz: int, but := -1) -> bool:
+	for k in actors.size():
+		var o = actors[k]
+		if o == null or o["st"] != ACTIVE or k == but:
 			continue
-		var reach := int(o["radius"]) + 0x800
-		if cx >= (int(o["px"]) - reach) >> 11 and cx <= (int(o["px"]) + reach) >> 11 \
-				and cz >= (int(o["pz"]) - reach) >> 11 and cz <= (int(o["pz"]) + reach) >> 11:
+		if KFCollision.marks(int(o["px"]), int(o["pz"]), int(o["radius"]), cx, cz):
 			return true
 	return false
+
+
+# actor_spot_taken as a creature's collide_query asks it inside actor_tick:
+# the creature acting and its index the asker's (ai.index), the mask 0 --
+# the creature it answers, or null.
+# @port helper -- first_at for ai.gd _query
+func _spot_for_ai(x: int, y: int, z: int, r: int, own: int):
+	var k := first_at(x, y, z, r, own, false, 0, ai.index, ai.index)
+	return actors[k] if k != -1 else null
+
+
+# The cell marked by a creature other than the one acting, whose own marks
+# actor_tick takes off as it begins (0x8005010c) and lays again at its end.
+# @port helper -- marks_cell for ai.gd _query
+func _marked_for_ai(cx: int, cz: int) -> bool:
+	return marks_cell(cx, cz, ai.index)
 
 
 # actor_spot_taken as actor_activate asks it before a creature comes up
