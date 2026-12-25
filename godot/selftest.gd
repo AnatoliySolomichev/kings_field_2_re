@@ -3925,6 +3925,17 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"creature_query":
+					# ai.gd _query over level 0's collision, no other creature and the
+					# player far off
+					var cq := KFCreatureAI.new()
+					cq.coll = coll
+					var cq_q: Dictionary = cq._query({"py": c[1], "radius": c[3], "height": c[4], "eflags": c[5]}, c[0], c[2],
+						[], Vector3i(-0x100000, 0, -0x100000), true)
+					var cq_got := [int(cq_q["mask"]), int(cq_q["floor"])]
+					got = 1 if cq_got == c.slice(6, 8) else 0
+					if got == 0 and first == "":
+						first = "creature_query %s: godot %s, the game %s" % [str(c.slice(0, 6)), str(cq_got), str(c.slice(6, 8))]
 				"creature_probe":
 					# ai.gd _floor_at over level 0's collision for a creature of the
 					# case's size and flags

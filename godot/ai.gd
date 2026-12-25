@@ -494,7 +494,7 @@ func brake(a: Dictionary, decel: int, flags: int, others: Array, player: Vector3
 # the other awake creatures (0x10) and the player (0x80), each asked
 # whatever the one before found, so both bits can be set; "thing" is what
 # collide_target answers for them, the player before a creature.
-# @orig game:0x80033f38 collide_query  status:partial -- a creature's 0x93: the tiles, the fence (2), the other creatures (0x10) and the player (0x80), both asked; no case logged has the two at once
+# @orig game:0x80033f38 collide_query  status:partial -- a creature's 0x93: the tiles and the fence (2) held to the game's own, with its flags' two bits (tools/routines.py creature_query_cases, 600 of 600 over level 0 with no creature and the player far off; the self-test); the other creatures (0x10) and the player (0x80) both asked, which the game asks only where the cell's byte +2 has a mark (& 0xfc), not modelled here (BACKLOG 12); no case logged has the two at once
 func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
 		with_player := true) -> Dictionary:
 	var keep_r := coll.radius

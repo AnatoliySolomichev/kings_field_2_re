@@ -438,6 +438,7 @@ def cases(n=300, snap=SNAP):
     out["collide_surface"] = surface_cases(rg)
     out["creature_surface"] = creature_surface_cases(rg)
     out["creature_probe"] = probe_floor_cases(rg)
+    out["creature_query"] = creature_query_cases(rg)
     return out
 
 
@@ -2178,6 +2179,46 @@ def probe_floor_cases(rg, n=600):
         fl = rg.choice((0, 0, 0x4000, 0x8000, 0xC000))
         call(cpu, COLLIDE_WRAPPER_ACTOR, x, y, z, r, h | (fl << 16))
         rows.append([x, y, z, r, h, fl, s32(cpu.rd(COLLISION_SURFACE, 4)), 1])
+    return rows
+
+
+def creature_query_cases(rg, n=600):
+    """collide_query (0x80033f38) as a creature asks it, collision_layers'
+    0x93, the game's own over level 0's collision as the snapshot holds it,
+    on a machine of its own with no creature in the actor table and the
+    player far off -- so the tiles (1) and the fence (2) alone answer: half
+    the places at the water's cells, half strewn, heights about the floors,
+    a creature's radius and its height with its flags' two bits. Each row:
+    x, y, z, the radius, the height, the flags, the mask, collision_surface,
+    and 1."""
+    import mipsrun
+    lvl = json.load(open(os.path.join(ROOT, "out", "godot", "coll00.json")))
+    cells, shapes = lvl["cells"], lvl["shapes"]
+    water = []
+    for i in range(0, len(cells), 3):
+        sh = shapes.get(str(cells[i]))
+        if sh and any(int(ins[0]) == 0x18 for ins in sh.get("ins", [])):
+            water.append(i // 6)
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    for k in range(199):
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k, 1, 0xFF)
+    for k, v in enumerate((-0x100000, 0, -0x100000)):
+        cpu.wr(PLAYER_POS + 4 * k, 4, v & 0xFFFFFFFF)
+    rows = []
+    for _ in range(n):
+        if rg.random() < 0.5:
+            cell = rg.choice(water)
+            x = ((cell % 80) << 11) + rg.randrange(0x800)
+            z = ((cell // 80) << 11) + rg.randrange(0x800)
+        else:
+            x, z = rg.randrange(80 << 11), rg.randrange(80 << 11)
+        grid = LEVEL_GRID + (z >> 11) * 800 + (x >> 11) * 10
+        y = -(cpu.rd(grid + rg.choice((1, 6)), 1) << 7) + rg.choice((0, -1, 1, rg.randrange(-0x800, 0x400)))
+        r = rg.choice((0x100, 0x200, 0x320, rg.randrange(0x40, 0x600)))
+        h = rg.choice((0x400, 0x6A4, rg.randrange(0x100, 0x1000)))
+        fl = rg.choice((0, 0, 0x4000, 0x8000, 0xC000))
+        mask = call(cpu, COLLIDE_QUERY, x, y, z, r, h | (fl << 16), 0x93)
+        rows.append([x, y, z, r, h, fl, mask, s32(cpu.rd(COLLISION_SURFACE, 4)), 1])
     return rows
 
 

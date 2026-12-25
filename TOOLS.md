@@ -2253,7 +2253,9 @@ alone). And the same for a creature (`creature_surface_cases`): at level
 0's water, its height with its flags' two bits in the top, 600 of 600
 against `ai.gd v_surface`; and `collide_wrapper_actor` as a creature's
 probes ask it (`probe_floor_cases`), half at the water, 600 of 600 against
-`ai.gd _floor_at`.
+`ai.gd _floor_at`; and `collide_query` as a creature asks it
+(`creature_query_cases`), no creature in the table and the player far off,
+600 of 600 against `ai.gd _query`'s tiles and fence.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
