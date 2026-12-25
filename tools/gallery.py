@@ -125,7 +125,7 @@ def build(out="out/godot", archive="MO", lv=0, spacing=None, per_row=None):
             # 16 bits a pixel get a plain material rather than one naming a file
             # that is not there, which Godot reports once per primitive.
             pr = g.primitive(pos, nrm, uv, col)
-            pr["material"] = level3d.material_for(g, mats, out, lv, key, vram)
+            pr["material"] = level3d.material_for(g, mats, out, lv, key, vram, lit4=False)
             prims.append(pr)
             ntri += len(pos) // 3
         if prims:

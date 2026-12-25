@@ -62,6 +62,11 @@ const LIGHT_FAR := 18000.0
 # byte; tools/level3d.py shade), moved as the record's is and the colour with
 # it -- 16 times the byte over 0x1000 of light, as the GTE adds BK.
 const DARK_BK := 10.0
+# In a material's name: its vertex colours are sqrt(light / 4), the light the
+# GTE works out before the colour code, which goes past 1 -- a face turned
+# to a strong light is drawn up to twice as bright as its texture. A level
+# built before 2026-12-25 has the light itself, cut at 1.
+const LIT4 := "_lit4"
 const LIGHT_BK := Vector3(220.0, 220.0, 160.0)
 
 const CODE := """
@@ -71,6 +76,7 @@ uniform sampler2D page : source_color, filter_nearest;
 uniform float offset = 0.0;
 uniform bool scrolls = false;
 uniform bool cued = true;
+uniform bool lit4 = false;
 uniform float bright = 1.0;
 uniform float dark_k = -1.0;
 uniform float light_k = -1.0;
@@ -99,14 +105,14 @@ varying vec3 base;
 void vertex() {
 	float z = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z * 1000.0;
 	float b0 = floor(COLOR.a * 255.0 + 0.5);
-	base = COLOR.rgb;
+	base = lit4 ? COLOR.rgb * COLOR.rgb * 4.0 : COLOR.rgb;
 	float nearz = UV2.x;
 	float farz = UV2.y;
 	if (live) {
 		vec3 n = vec3(NORMAL.x, -NORMAL.y, -NORMAL.z) * 4096.0;
 		vec3 ir = clamp(floor(vec3(dot(lm0, n), dot(lm1, n), dot(lm2, n)) / 4096.0), 0.0, 32767.0);
 		base = clamp(floor((bkl * 4096.0 + vec3(dot(cm0, ir), dot(cm1, ir), dot(cm2, ir))) / 4096.0)
-			/ 4096.0, 0.0, 1.0);
+			/ 4096.0, 0.0, 8.0);
 		b0 = min(floor(bkl.x / 16.0), 254.0);
 		nearz = fogl.x;
 		farz = fogl.y;
@@ -150,7 +156,7 @@ void fragment() {
 		px.y = %.1f + mod(px.y - %.1f - offset, %.1f);
 	}
 	vec4 c = texture(page, px / 256.0);
-	vec3 lit = clamp(base + shift, 0.0, 1.0) * bright;
+	vec3 lit = max(base + shift, 0.0) * bright;
 	ALBEDO = c.rgb * clamp(lit + cue * (vec3(%.6f) - lit), vec3(0.0), vec3(255.0 / 128.0));
 	%s
 }
@@ -241,6 +247,7 @@ func world_of(m: BaseMaterial3D) -> ShaderMaterial:
 	s.set_shader_parameter("page", _page(m.albedo_texture))
 	s.set_shader_parameter("scrolls", scrolls)
 	s.set_shader_parameter("cued", cued)
+	s.set_shader_parameter("lit4", LIT4 in m.resource_name)
 	s.set_shader_parameter("bright", bright)
 	pages[s] = m.albedo_texture
 	codes[s] = [cull, scrolls]
@@ -305,6 +312,7 @@ func semi_of(m: ShaderMaterial, rate: int) -> ShaderMaterial:
 	s.shader = _semi_shaders[sk]
 	s.set_shader_parameter("page", m.get_shader_parameter("page"))
 	s.set_shader_parameter("scrolls", code[1])
+	s.set_shader_parameter("lit4", m.get_shader_parameter("lit4"))
 	s.set_shader_parameter("bright", bright)
 	semis[k] = s
 	every.append(s)
@@ -324,7 +332,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # sub_80034394 blends the record's -- the background off the vertex colour's
 # alpha, the class's red byte (the one tinted background, class 54's, is
 # past the 48 blended and no cell's).
-# @orig game:0x8003456c sub_8003456c  status:transcribed -- the near, the far and the background colour per vertex; the clamp at full light lost once baked
+# @orig game:0x8003456c sub_8003456c  status:transcribed -- the near, the far and the background colour per vertex
 # @orig game:0x800344dc light_records_blend  status:transcribed -- the 48 records (0..0x2f) each through sub_80034394 (player.gd light_blend, verified), which the shader does per vertex by each one's class; the flag at 0x801aeef8 it sets for a light table turned again is the shader's uniforms here
 func set_lights(dark_k: int, light_k: int) -> void:
 	if lights == [dark_k, light_k]:

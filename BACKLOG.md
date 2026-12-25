@@ -410,19 +410,24 @@ check: the game's screenshot is black beyond the far wall.
 `draw_model_lit` blends two records' near and far with `fixed_madd`; read that
 before the objects get it.
 
-## 4d. The light above 0x1000, which the port clips -- measured
+## 4d. The light above 0x1000 -- in, 2026-12-25
 
 The GTE's lit colour is the colour code (0x80, the brightness) times the
 light over 0x1000, saturated at 0xff: a face whose light passes 0x1000 is
-drawn brighter than its texture, to twice at most. `tools/level3d.py shade`
-and the live branch of `scroll.gd`'s shader clip the light at 1.0 before the
-code, so the port never brightens a texture. Over the 64 lighting classes,
-with normals all round the sphere, **46 pass 0x1000** -- class 59 to 14671
-(3.6 times), classes 11 to 18 to 10760 (2026-12-24, the light table after a
-reset and a step): the port draws every face turned to a strong light up to
-half as bright as the game. The fix wants the baked colours past 1.0 (a
-glTF's are 0..1: half of them, doubled in the shader), every level built
-again, and a look -- the user's to decide on.
+drawn brighter than its texture, to twice at most. Over the 64 lighting
+classes, with normals all round the sphere, 46 pass 0x1000 -- class 59 to
+14671 (3.6 times), classes 11 to 18 to 10760 -- and in the packets the
+snapshots hold 5355 of 67751 corners are past 0x80, up to 0xef
+(tools/gpuframe.py), the creatures' most of all. The port cut the light at 1
+in the build and in the shader, so every face turned to a strong light was
+up to half as bright. Now `tools/level3d.py shade` keeps it, folded into the
+glTF's bytes as `sqrt(light / 4)` under a material whose name has `_lit4`,
+`scroll.gd` and `sky.gd` square it back, the light worked out at the draw is
+not cut either, and the product is held at 255 / 128 once, at the end, as the
+GTE does. A level built before that is drawn as it was, by its materials'
+names, but for what is lit at the draw. Still cut: the effects' own materials
+(`shade_opaque`), whose class is not theirs anyway once `light.gd` lights
+them; the flames' class 54 stays under 0.7.
 
 ## 4c. The models are culled, and the port draws them double-sided
 

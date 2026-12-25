@@ -1882,6 +1882,8 @@ taken, beside the screenshot.
 ```
 python3 tools/shots.py            every snapshot on the level out/godot holds
 python3 tools/shots.py b chest1   just those, into out/shots/b.png and chest1.png
+python3 tools/shots.py --virtual  the same with no window (kwin_wayland's own
+                                  screen in memory); --out DIR another build
 ```
 
 Each snapshot's RAM holds the camera -- `player_pos`, the facing, the pitch -- so

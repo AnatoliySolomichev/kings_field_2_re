@@ -138,6 +138,16 @@ def shade(normal, llm, lcm, bk):
     background term is added after the light, which is why nothing in the real
     game is unlit and why an engine light on top of this would be wrong.
 
+    And it goes past 1: the GTE multiplies the colour code 0x80 by the light
+    over 0x1000 and holds only the product, at 0xff, so a face turned to a
+    strong light is drawn brighter than its texture, to twice at most -- 46
+    of the 64 classes pass 1 somewhere, class 59 to 3.6, and 5355 of the
+    67751 corners in the snapshots' own packets are past 0x80
+    (tools/gpuframe.py). A glTF's colours are 0..1 and Godot keeps them in
+    bytes, so what goes in is `sqrt(light / 4)` (`LIT4`): as fine as the
+    game's own bytes where the light is 1, and scroll.gd squares it back for
+    a material whose name says so. Until 2026-12-25 the light was cut at 1.
+
     The fourth value is the class's background byte (its red, +0x64) over
     255, 254 at most -- the vertex colour's alpha, which nothing else reads --
     so godot/scroll.gd can move it as sub_80034394 moves the record's
@@ -148,9 +158,12 @@ def shade(normal, llm, lcm, bk):
     for r in range(3):
         v = (bk[r] * 4096 + lcm[r][0] * ir[0] + lcm[r][1] * ir[1]
              + lcm[r][2] * ir[2]) >> 12
-        out.append(max(0.0, min(1.0, v / 4096.0)))
+        out.append(math.sqrt(max(0.0, min(4.0, v / 4096.0)) / 4.0))
     out.append(min(bk[0] // 16, 254) / 255.0)
     return out
+
+
+LIT4 = "_lit4"           # in the name of a material whose vertex colours are shade()'s
 
 
 def object_shade(look, grid, o):
@@ -182,7 +195,7 @@ def shade_opaque(normal, llm, lcm, bk):
     strong, the flames all but gone. On the PlayStation what blends is the
     texel's STP bit at the page's rate, which the texture's own alpha
     carries (rtim.page4)."""
-    return shade(normal, llm, lcm, bk)[:3] + [1.0]
+    return [min(1.0, 4.0 * c * c) for c in shade(normal, llm, lcm, bk)[:3]] + [1.0]
 
 
 _grids = {}
@@ -663,7 +676,7 @@ def retextures(lv, out="out/godot"):
 BLEND_SUFFIX = ("", "_add", "_sub", "_add")
 
 
-def material_for(g, mats, out, lv, key, vram, double=True):
+def material_for(g, mats, out, lv, key, vram, double=True, lit4=True):
     """The glTF material for one (tpage, clut, semi) group, made once a file.
 
     A primitive whose mode has ABE set (bit 1) is semi-transparent, and on the
@@ -672,9 +685,11 @@ def material_for(g, mats, out, lv, key, vram, double=True):
     colour 0 not at all. Level 0's water is sixteen such primitives at rate 0,
     half and half, and it was drawn as solid blue until this; the game's own
     screenshot shows the bank through it.
+
+    `lit4`: the group's colours are shade()'s, past 1 and folded into a byte.
     """
     tpage, clut, semi = key
-    name = f"tex_{tpage:04x}_{clut:04x}"
+    name = f"tex_{tpage:04x}_{clut:04x}" + (LIT4 if lit4 else "")
     if semi:
         name += "_semi" + BLEND_SUFFIX[(tpage >> 5) & 3]
     if name not in mats:
@@ -874,7 +889,7 @@ def build_effects_gltf(lv, out="out/godot"):
             prims = []
             for key, (pos, nrm, uv, col, fogs) in groups.items():
                 pr = g.primitive(pos, nrm, uv, col, fogs)
-                pr["material"] = material_for(g, mats, out, lv, key, vram)
+                pr["material"] = material_for(g, mats, out, lv, key, vram, lit4=False)
                 prims.append(pr)
                 keys.add(key)
             if prims:
@@ -965,7 +980,7 @@ def build_props_gltf(lv, out="out/godot"):
             prims = []
             for key, (pos, nrm, uv, col, fogs) in groups.items():
                 pr = g.primitive(pos, nrm, uv, col, fogs)
-                pr["material"] = material_for(g, mats, out, lv, key, vram)
+                pr["material"] = material_for(g, mats, out, lv, key, vram, lit4=False)
                 prims.append(pr)
             if prims:
                 items.append((f"p{m:03d}_{k}", prims, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
@@ -1009,7 +1024,7 @@ def build_held_gltf(lv, out="out/godot", weapons=HELD_WEAPONS):
         prims = []
         for key, (pos, nrm, uv, col, fogs) in groups.items():
             pr = g.primitive(pos, nrm, uv, col, fogs)
-            pr["material"] = material_for(g, mats, out, lv, key, vram)
+            pr["material"] = material_for(g, mats, out, lv, key, vram, lit4=False)
             prims.append(pr)
         if prims:
             items.append((f"w{w:03d}", prims, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))

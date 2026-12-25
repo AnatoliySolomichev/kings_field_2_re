@@ -39,6 +39,7 @@ uniform sampler2D page : source_color, filter_nearest;
 uniform float lift = 0.1;
 uniform float reach = 390.0;
 uniform float bright = 1.0;
+uniform bool lit4 = false;           // scroll.gd LIT4: the light folded into a byte
 void vertex() {
 	vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v.y -= lift;
@@ -47,7 +48,7 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(page, UV);
 	if (c.a < 0.5) { discard; }
-	ALBEDO = c.rgb * min(COLOR.rgb * bright, vec3(255.0 / 128.0));
+	ALBEDO = c.rgb * min((lit4 ? COLOR.rgb * COLOR.rgb * 4.0 : COLOR.rgb) * bright, vec3(255.0 / 128.0));
 }
 """
 
@@ -92,6 +93,7 @@ func _swap(n: Node, sh: Shader) -> void:
 			s.set_shader_parameter("page", m.albedo_texture)
 			s.set_shader_parameter("lift", LIFT)
 			s.set_shader_parameter("reach", REACH)
+			s.set_shader_parameter("lit4", "_lit4" in m.resource_name)
 			s.set_shader_parameter("bright", bright)
 			n.set_surface_override_material(i, s)
 			mats.append(s)

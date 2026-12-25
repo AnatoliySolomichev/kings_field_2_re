@@ -332,7 +332,9 @@ func _object_light() -> bool:
 				var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 				var cs: PackedColorArray = arr[Mesh.ARRAY_COLOR]
 				for i in ns.size():
+					# as tools/level3d.py shade folds it: sqrt(light / 4)
 					var c := _shade(g, ns[i])
+					c = Vector3(sqrt(minf(c.x, 4.0) / 4.0), sqrt(minf(c.y, 4.0) / 4.0), sqrt(minf(c.z, 4.0) / 4.0))
 					var d := maxf(maxf(absf(c.x - cs[i].r), absf(c.y - cs[i].g)), absf(c.z - cs[i].b))
 					verts += 1
 					worst = maxf(worst, d)
@@ -657,7 +659,7 @@ func _shade(g: GeometryInstance3D, n: Vector3) -> Vector3:
 	var out := Vector3()
 	for r in 3:
 		var cm: Vector3 = g.get_instance_shader_parameter("cm%d" % r)
-		out[r] = clampf(floorf((bk[r] * 4096.0 + cm.dot(ir)) / 4096.0) / 4096.0, 0.0, 1.0)
+		out[r] = clampf(floorf((bk[r] * 4096.0 + cm.dot(ir)) / 4096.0) / 4096.0, 0.0, 8.0)
 	return out
 
 
