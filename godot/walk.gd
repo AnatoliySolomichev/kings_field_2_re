@@ -34,7 +34,6 @@ extends Node
 #
 # @exe game
 
-const TICK_HZ := 15.0
 const NAMES := ["s", "d", "b", "f", "k", "l"]
 const FIRST_PAIR := 0xF1
 const FIRST_SLOT := 0x93
@@ -44,10 +43,8 @@ var types := []                 # type -> [its +0xc, its +2], the level's 332 ro
 var meshes := {}                # slot -> its node's meshes
 var shown := {}                 # slot -> whether it was drawn this frame
 var ambient: KFAmbient
-var acc := 0.0
 var coll: KFCollision           # the player's: the grid's classes and tile_look
 var lit := {}                   # slot -> what its meshes were last lit by
-var lit_acc := 0.0
 var objs: Node                  # ../Objects, under which every object node stands
 var made := {}                  # slot -> true for a node made as the game runs
 var rates := {}                 # slot -> the GPU's rate its meshes are drawn at, -1 opaque
@@ -270,18 +267,20 @@ func step() -> void:
 	KFAudio.get_audio().keep_banks(marks, FIRST_PAIR, FIRST_SLOT, SLOTS)
 
 
-# @port engine -- the view every rendered frame, the marks at the game's 15 a second
-func _process(dt: float) -> void:
+# @port engine -- the view every rendered frame; the light, the walkers and the marks are render_step's
+func _process(_dt: float) -> void:
 	_prune()
-	lit_acc = minf(lit_acc + dt, 0.25)
-	if lit_acc >= 1.0 / TICK_HZ:      # a scene's frames too: what they fade shows
-		lit_acc = 0.0
-		light()
-		semi()
 	if KFGame.modal:
 		return
 	cull()
-	acc = minf(acc + dt, 0.25)
-	while acc >= 1.0 / TICK_HZ:
-		acc -= 1.0 / TICK_HZ
-		step()
+
+
+# render_walk's object loop a game frame, as player.gd's render_frame calls
+# it -- in the frames a routine holds too, which draw through render_frame_bare
+# (a scene's fade shows in the light): each object's light and walker, then
+# the marks for the banks.
+# @port engine -- render_walk's objects' state a game frame (light, semi, step)
+func render_step() -> void:
+	light()
+	semi()
+	step()

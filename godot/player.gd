@@ -1147,6 +1147,7 @@ func _process(dt: float) -> void:
 	# player_turn reads the attack button's edge once a game frame; the pad is
 	# read once a rendered frame here, so the edge is kept until a tick takes it.
 	if KFGame.modal:                  # object_give's own frames: nothing moves
+		_render_clock(dt)             # but render_frame goes on, through render_frame_bare
 		_to_godot()
 		_see()
 		return
@@ -1187,9 +1188,55 @@ func _process(dt: float) -> void:
 	while acc >= 1.0 / TICK_HZ:
 		acc -= 1.0 / TICK_HZ
 		_tick(dir, have_coll and not flying)
+	_render_clock(dt)                 # game_main's sixteenth, after each frame's logic
 	_to_godot()
 	_see()
 	_refresh()
+
+
+var render_acc := 0.0
+
+
+# render_frame at the game's 15 frames a second: after the frame's logic when
+# the loop turns, and on its own while a routine holds it (KFGame.modal) --
+# the menus, the conversations, object_give and the crossings draw their
+# frames through render_frame_bare, which is render_frame with the panel and
+# the compass off. Its clock and the loop's take the same seconds, so it
+# falls after each _tick.
+# @port engine -- render_frame's steps once a game frame
+func _render_clock(dt: float) -> void:
+	render_acc = minf(render_acc + dt, 0.25)
+	while render_acc >= 1.0 / TICK_HZ:
+		render_acc -= 1.0 / TICK_HZ
+		_render_frame()
+
+
+# render_frame's steps that move what the port keeps, in its order
+# (0x800422b8): texture_scroll_step (scroll.gd step), message_tick
+# (messages.gd render_step), the compass ball's spring (compass.gd, its
+# _swing at 0x80042448), and in render_walk the objects' light and walkers
+# and the marks for the banks (walk.gd render_step: 0x80041360, 0x800414a4,
+# 0x800415b8) and the props' clock (props.gd render_step, 0x800418e4). The
+# drawing itself -- view_pose_set's camera, view_table_build, the hand, the
+# panel, the compass, the terrain, render_walk's models, the planes and the
+# fade -- the nodes do each rendered frame from what these leave; the GPU's
+# frame (frame_begin_3d, frame_end_3d, frame_limit) and the caches
+# (pose_cache_age, resource_sweep) are Godot's.
+# @orig game:0x800422b8 render_frame  status:partial -- its steps that move state, in its order, each a module's; the drawing the nodes' each rendered frame, from that state
+func _render_frame() -> void:
+	var sc := get_node_or_null("../Scroll")
+	if sc and sc.has_method("step"):
+		sc.step()
+	KFMessages.render_step()
+	var cp := get_node_or_null("../UI/Compass")
+	if cp and cp.has_method("render_step"):
+		cp.render_step()
+	var wk := get_node_or_null("../Walk")
+	if wk and wk.has_method("render_step"):
+		wk.render_step()
+	var pr := get_node_or_null("../Props")
+	if pr and pr.has_method("render_step"):
+		pr.render_step()
 
 
 # 0x8002f9bc: accelerate by max/4 while held, decay when not, clamping at zero by

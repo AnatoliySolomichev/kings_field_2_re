@@ -21,7 +21,6 @@ extends Control
 
 const SCREEN_W := 320.0
 const SCREEN_H := 240.0
-const TICK_HZ := 15.0
 
 var doc := {}
 var rec := {}
@@ -30,7 +29,6 @@ var trig := PackedInt32Array()
 var tex := {}                      # png -> Texture2D
 var yaw := 0                       # the record's +0x1a
 var vel := 0                       # $gp+0xd8
-var acc := 0.0
 var player: Node
 
 
@@ -66,18 +64,22 @@ func _pick(to: int) -> void:
 	queue_redraw()
 
 
-# @port engine -- runs _swing at the game's 15 frames a second, and redraws; the record again when OPTION 2 has changed the style
-func _process(dt: float) -> void:
+# @port engine -- redraws every rendered frame, the record again when OPTION 2 has changed the style; the spring is render_step's
+func _process(_dt: float) -> void:
 	visible = not KFGame.bare           # a menu over render_frame_bare's frame
 	if not doc.is_empty() and int(KFGame.display[1]) != style:
 		_pick(int(KFGame.display[1]))
 	if rec.is_empty() or player == null:
 		return
-	acc = minf(acc + dt, 0.25)
-	while acc >= 1.0 / TICK_HZ:
-		acc -= 1.0 / TICK_HZ
-		_swing(int(player.get("facing")) & 0xFFF)
 	queue_redraw()
+
+
+# The spring a game frame, as player.gd's render_frame calls it.
+# @port engine -- _swing a game frame
+func render_step() -> void:
+	if rec.is_empty() or player == null:
+		return
+	_swing(int(player.get("facing")) & 0xFFF)
 
 
 # render_frame, 0x80042448: the spring the ball's yaw rides on.

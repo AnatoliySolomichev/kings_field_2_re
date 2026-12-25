@@ -45,12 +45,15 @@ extends Node
 # arms (the scenes' rectangles, doors.gd game_frame, loot.gd objects_frame);
 # player_controller; actor_tick_driver (actors.gd game_frame); effect_driver
 # (effects.gd game_frame); level_overlay_tick (loot.gd level_frame);
-# cutscene_step (loot.gd scene_main); light_table_step. Until 2026-12-24
-# each ticked on a clock of its own in the scene tree's order -- the player
-# before the objects, the creatures before the doors. Not yet in it: the
-# objects' arms across their modules in slot order (each module's group in
-# turn), level_load's pending change (crossing.gd's own), and render_frame's
-# parts, which the nodes draw each rendered frame. This node is the map.
+# cutscene_step (loot.gd scene_main); light_table_step; then render_frame's
+# steps that move state (player.gd _render_frame: texture_scroll_step,
+# message_tick, the compass's spring, render_walk's objects and props),
+# whose drawing the nodes do each rendered frame. Until 2026-12-24 each
+# ticked on a clock of its own in the scene tree's order -- the player
+# before the objects, the creatures before the doors -- and render_frame's
+# steps until 2026-12-25. Not yet in it: the objects' arms across their
+# modules in slot order (each module's group in turn) and level_load's
+# pending change (crossing.gd's own). This node is the map.
 #
 # @exe game
 

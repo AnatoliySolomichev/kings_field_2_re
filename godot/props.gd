@@ -28,7 +28,6 @@ extends Node3D
 #
 # @exe game
 
-const TICK_HZ := 15.0
 const LIT_BIT := 0x8000
 const MODEL_BASE := 0x28
 const SEE_THROUGH := 0.4   # IMPROVEMENTS.md 1: the share of a flame added with F4 on
@@ -40,7 +39,6 @@ var bills := []        # the trees' nodes, bNNN
 var flame_mats := []   # the flames' "_add" materials, which the switch dims
 var see_through := false   # the switch as the materials have it
 var clock := 0         # props_clock (0x80182964)
-var acc := 0.0
 var camera: Node3D
 
 
@@ -136,16 +134,17 @@ static func tick(t: Array, c: int, shown: Array) -> int:
 	return (c + 1) & 0xFFFFFFFF
 
 
-# @port engine -- runs the loop at the game's 15 frames a second
-func _process(dt: float) -> void:
-	if table.is_empty():
-		_draw_all()
-		return
-	acc = minf(acc + dt, 0.25)
-	while acc >= 1.0 / TICK_HZ:
-		acc -= 1.0 / TICK_HZ
-		clock = tick(table, clock, drawn)
+# @port engine -- the props drawn every rendered frame; their clock is render_step's
+func _process(_dt: float) -> void:
 	_draw_all()
+
+
+# render_walk's last loop's clock, a game frame's, as player.gd's
+# render_frame calls it.
+# @port engine -- the props' loop a game frame
+func render_step() -> void:
+	if not table.is_empty():
+		clock = tick(table, clock, drawn)
 
 
 # Each prop as draw_model_plain puts it: the frame's TMD object, at its place,

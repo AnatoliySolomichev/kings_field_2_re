@@ -1192,10 +1192,14 @@ once. In order:
    game_main's order (game.gd's map): the objects' arms (the scenes'
    rectangles, doors.gd `game_frame`, loot.gd `objects_frame`), the
    controller, `actors.gd game_frame`, `effects.gd game_frame`, the level's
-   code (loot.gd `level_frame`), cutscene_step, light_table_step. Left: the
-   arms across their modules in slot order -- each module's group runs in
-   turn -- which is object_interpreter's walk; level_load's pending change
-   (crossing.gd's own clock); render_frame's parts.
+   code (loot.gd `level_frame`), cutscene_step, light_table_step, and since
+   2026-12-25 render_frame's steps that move state after it (player.gd
+   `_render_frame`: the water's scroll, message_tick, the compass's spring,
+   render_walk's objects and props), on their own while a routine holds the
+   loop, as render_frame_bare draws those frames. Left: the arms across
+   their modules in slot order -- each module's group runs in turn -- which
+   is object_interpreter's walk; level_load's pending change (crossing.gd's
+   own clock).
 4. **One generator -- in, 2026-12-24.** actors.gd and audio.gd had their own,
    effects.gd, player.gd, levelup.gd, crossing.gd, loot.gd and props.gd asked
    Godot's; every one asks `KFRand.rand` now (`godot/rand.gd`, the BIOS's

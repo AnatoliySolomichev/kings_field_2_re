@@ -42,7 +42,6 @@ const LINE := 14
 const DIGIT_ROW := 238             # the digits' strip, v
 const SCREEN_W := 320.0
 const SCREEN_H := 240.0
-const TICK_HZ := 15.0
 
 static var ring := PackedInt32Array([EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY])
 static var amounts := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
@@ -59,7 +58,6 @@ static var followed := false      # the game's banner laid in this frame (ghost.
 var sprites := []                  # messages.json: the six records
 var rects := []                    # per sprite: [subtract, add] TextureRects
 var page: Texture2D
-var acc := 0.0
 
 
 # @orig game:0x80041eec announce  status:transcribed
@@ -154,17 +152,21 @@ func _ready() -> void:
 		rects.append(pair)
 
 
-# @port engine -- message_tick at the game's 15 frames a second, whatever else is stopped; beside the emulator, the game's own banner instead
-func _process(dt: float) -> void:
-	if KFGame.follow and followed:
-		_show()
-		return
-	followed = false
-	acc = minf(acc + dt, 0.25)
-	while acc >= 1.0 / TICK_HZ:
-		acc -= 1.0 / TICK_HZ
-		tick()
+# @port engine -- the banner shown every rendered frame; message_tick is render_step's, beside the emulator the game's own banner instead
+func _process(_dt: float) -> void:
+	if not (KFGame.follow and followed):
+		followed = false
 	_show()
+
+
+# message_tick a game frame, as player.gd's render_frame calls it -- in the
+# frames a routine holds too (render_frame_bare) -- but not beside the
+# emulator, whose banner is laid in.
+# @port engine -- message_tick a game frame
+static func render_step() -> void:
+	if KFGame.follow and followed:
+		return
+	tick()
 
 
 # Beside the emulator (ghost.gd, kfrec.lua's m=): what message_draw will draw

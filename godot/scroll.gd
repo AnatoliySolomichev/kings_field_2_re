@@ -48,7 +48,6 @@ const X0 := 224.0                    # (1016 - 960) * 4 pixels
 const Y0 := 96.0
 const SIZE := 32.0
 const STEP := 1.0                    # rows a frame
-const FRAME_HZ := 15.0               # see player.gd
 
 const FAR_COLOUR := 5.0 / 128.0      # FC, 5 << 4, over the texture's 128
 const CUE_CAP := 7951.0 / 4096.0     # t is capped at 0x1f0f
@@ -175,7 +174,7 @@ var lights := [-1, -1]
 var bright := 1.0               # the brightness over 0x80 (KFGame.bright), the colour code's
 var worn_blend := []
 var pulse := []
-var clock := 0.0
+var frames := 0                 # texture_scroll_step's rows, a game frame each
 
 
 # @port engine -- puts the shader in CODE on every material of the world
@@ -387,12 +386,18 @@ func set_pulse(p: Array) -> void:
 					float(p[3][2])))
 
 
-# @orig game:0x800351fc texture_scroll_step  status:transcribed -- delay 0, step 1, wrapped at 32; the shader samples the square the way its MoveImages leave it
-func _process(dt: float) -> void:
+# @port engine -- the brightness every rendered frame (render_frame's first, 0x800422bc); the scroll is step's
+func _process(_dt: float) -> void:
 	set_bright(KFGame.bright())
+
+
+# texture_scroll_step a game frame, as player.gd's render_frame calls it: the
+# squares one row on, wrapped at 32.
+# @orig game:0x800351fc texture_scroll_step  status:transcribed -- delay 0, step 1, wrapped at 32; the shader samples the square the way its MoveImages leave it
+func step() -> void:
+	frames = (frames + 1) % int(SIZE)
 	if mats.is_empty():
 		return
-	clock += dt
-	var offset := fmod(floor(clock * FRAME_HZ) * STEP, SIZE)
+	var offset := float(frames) * STEP
 	for s in mats:
 		s.set_shader_parameter("offset", offset)
