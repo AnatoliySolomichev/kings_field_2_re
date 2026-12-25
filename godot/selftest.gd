@@ -3990,6 +3990,11 @@ func _routines() -> bool:
 					got = 1 if ll_ok and str(ll_got) == str(ll_want) else 0
 					if got == 0 and first == "":
 						first = "%s %s: godot %s %s, the game %s" % [name, str(c.slice(0, 8 + ll_n)), str(ll.row()), str(ll_got), str(c.slice(8 + ll_n)) if name == "object_trigger" else str(ll_want)]
+				"opening_music":
+					# cutscene.gd _music's calls; $s1 is whether there is a scene at all
+					var om: Array = KFMenu.pause_music(int(c[2]), int(c[3]), int(c[4]), int(c[0]) == 1) if int(c[1]) == 1 else []
+					var om_w: int = 0 if om.is_empty() else (1 if str(om[0][0]) == "cue_sound" else 2)
+					got = 1 if om_w == int(c[5]) and (om_w == 0 or KFLibSnd.s16(int(om[0][1])) == int(c[6])) else 0
 				"scene_state":
 					# scenes.gd reset over the three it sets, put back after; and
 					# player_state's state 8 over the bytes it might touch

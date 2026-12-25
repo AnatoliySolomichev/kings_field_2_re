@@ -47,6 +47,7 @@ const CARD_FRAMES := 90
 const CARD_COLOUR := 0x58          # the colour load_data_screen hands sub_8003c868
 
 
+# @orig game:0x80014ddc game_main+0x208  status:verified -- a new game's music paused before its scene (cue_sound), as the PAUSE screen's: tools/routines.py opening_music_cases, 100 of 100 runs of the game's own stretch over the music byte, the word and the branch strewn; the self-test
 # @orig game:0x80014e4c game_main+0x278  status:transcribed -- the guard bne $s1, 1, so on a new game only: cutscene_number 3, cutscene_record, then 0x80061bc4 -> str_play
 # @orig game:0x8003c9dc load_data_screen  status:transcribed -- LOAD.MSG read and drawn as its two quads (_draw_card); the read itself is Godot's, and how long the card stands -- in the game as long as the CD takes -- the port's CARD_FRAMES
 # @orig game:0x80060d20 str_play  status:transcribed -- which movie (build_str_name is a label inside it), streamed to its end by Godot's VideoStreamPlayer, no button read; the skip only with F4 (IMPROVEMENTS.md 2)
@@ -67,6 +68,7 @@ func _ready() -> void:
 	if KFGame.side_by_side() or not due or (not ResourceLoader.exists(path) and not has_card):
 		queue_free()
 		return
+	_music(false)
 	layer = 10
 	var back := ColorRect.new()
 	back.color = Color.BLACK
@@ -156,8 +158,24 @@ func _draw_card() -> void:
 			Rect2(0, 120, 128, 24), dim)
 
 
+# The music the level's coming in started, paused under the scene and played
+# on from where it stood after it: KFMenu.pause_music's rule, which game_main
+# has a copy of either side of str_play. Until 2026-12-25 it played on under
+# the movie's own sound.
+# @port engine -- pause_music's calls over the port's sequence
+func _music(back: bool) -> void:
+	var au := KFAudio.get_audio()
+	for c in KFMenu.pause_music(int(KFGame.sound[1]), au.music_playing, int(au.music_seq), back):
+		if back:
+			au.lib.seq_replay(int(c[1]))
+		else:
+			au.lib.seq_pause(int(c[1]))
+		KFInfo.note("cutscene: the music: %s" % str(c))
+
+
 # @port engine -- gives the player back its _process and goes
 func _finish() -> void:
+	_music(true)
 	var p := get_node_or_null("/root/World/Player")
 	if p:
 		p.set_process(true)

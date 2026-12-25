@@ -2271,7 +2271,9 @@ hand, asked and pending, at rest and at every phase, 420 of 420, and
 `level_load` a call at a time from the change begun to its end, with reads
 in and still on their way, 140 of 140, against `levelload.gd trigger` and
 `step` -- every call in order with its arguments, the level block and the
-music's words.
+music's words. And `game_main` either side of a new game's scene
+(`opening_music_cases`): the music paused and played on, 100 of 100 against
+`menu.gd pause_music`, which `cutscene.gd` acts there.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

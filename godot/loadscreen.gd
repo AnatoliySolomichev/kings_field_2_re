@@ -71,6 +71,7 @@ func _process(_dt: float) -> void:
 # build_seq_index; sub_8002b64c's new character and options; and what
 # GAME.EXE brings off the disc again with every start -- the lists' cursors,
 # shop 0's stock and the guide's table, which only a save changes.
+# @orig game:0x80014bd4 game_main  status:transcribed -- its stretches each under a marker of their own: this block (+0x50), the branch and the way in (+0x1e0, _enter), the music either side of the new game's scene and the scene (+0x208, +0x278, cutscene.gd), the loop (+0x350, player.gd _tick's order), its end and the arms (+0x3dc, +0x420, game.gd leave; +0x460, menu.gd _quit); the CD, the pad, the card's events and the buffers freed are the engine's
 # @orig game:0x80014c24 game_main+0x50  status:transcribed -- whole: the block_zeros, init_level_state's level and pair 0, sub_8001509c's sound, reset_story_flags and build_seq_index, sub_8004485c's object clear, sub_8002b64c's options and new character, as the port keeps them; the rest of the block (the timers, the CD, the actors' and effects' tables, the archives) is the engine's or set up by the world's nodes
 func _init_game() -> void:
 	# block_zero(0x8018fad4, 0x1a) and init_level_state's level 0 -- in the

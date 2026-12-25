@@ -440,6 +440,7 @@ def cases(n=300, snap=SNAP):
     out["creature_probe"] = probe_floor_cases(rg)
     out["creature_query"] = creature_query_cases(rg)
     out["scene_state"] = scene_state_cases(cpu, rg)
+    out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"] = level_change_cases(rg)
     return out
@@ -2486,6 +2487,39 @@ def level_change_cases(rg, n=420):
         load.append(row + [len(frames)] + [v for f in frames for v in f] + [len(calls)]
                     + [v for c in calls for v in c] + [1])
     return trig, load
+
+
+OPENING_MUSIC = ((0, 0x80014DDC, 0x80014E1C), (1, 0x80014EB0, 0x80014EEC))    # game_main, either side of its scene
+
+
+def opening_music_cases(cpu, rg, n=50):
+    """game_main's two stretches either side of a new game's scene, the
+    game's own: the music byte (0x801b25dc), the word that says the music
+    plays (0x801b0a04), its number and, for the first, $s1 -- 1 for a new
+    game -- strewn, cue_sound and 0x80067acc stood in for. Each row: which,
+    $s1, the byte, the word, the number, the call made (0 none, 1 cue_sound,
+    2 0x80067acc) and its argument, and 1."""
+    rows, log = [], []
+    keep = [(a, w, cpu.rd(a, w)) for a, w in ((MUSIC_BYTE, 1), (0x801B0A04, 4), (SEQ_HANDLE, 2))]
+    for _ in range(n):
+        for which, at, end in OPENING_MUSIC:
+            s1 = 1 if which else rg.randrange(2)
+            row = [rg.choice((0, 1, 0x50, 0xFF)), rg.choice((0, 1, 1, 2)), rg.choice((0, 1, rg.randrange(0x10000)))]
+            for (a, w, _v), v in zip(keep, row):
+                cpu.wr(a, w, v)
+            del log[:]
+            cpu.r[17], cpu.r[29], cpu.pc = s1, 0x801FF000, at
+            while cpu.pc != end:
+                if cpu.pc in (0x8007311C, 0x80067ACC):
+                    log.append([1 if cpu.pc == 0x8007311C else 2, s16(cpu.r[4])])
+                    cpu.pc = cpu.r[31]
+                    continue
+                cpu.step()
+            assert len(log) < 2
+            rows.append([which, s1] + row + (log[0] if log else [0, 0]) + [1])
+    for a, w, v in keep:
+        cpu.wr(a, w, v)
+    return rows
 
 
 ROT_MATRIX_Z = 0x80016680
