@@ -11418,7 +11418,10 @@ crouch of 4, 22 -> -278 and 6, state 0 the frame after, 2 of 2. A landing at
 round: 6824 at `0x7ffe`, 1706 at `0x7fff`. Held to the game's own stretch
 (`tools/routines.py fall_cases`): every velocity from 0x1e0 to 0x3ff and a
 sweep to 0x7fff, **1084 of 1084** against `player.gd fall_damage`. The eye is `player_y + bob + crouch - 0x640` (`camera_pose`), so the bob
-and the crouch both lower it -- the port had the bob raising it.
+and the crouch both lower it -- the port had the bob raising it. Held to the
+game's own (`tools/routines.py pose_cases`): the place, the bob, the crouch
+and the angles strewn, **300 of 300** against `game.gd camera_pose`; the
+bob raising it again fails 202.
 
 ### The creatures, frame by frame against the recording
 

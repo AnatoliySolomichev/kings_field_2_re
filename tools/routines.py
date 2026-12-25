@@ -408,6 +408,7 @@ def cases(n=300, snap=SNAP):
     out["creature_damage"] = creature_damage_cases(cpu, rg)
     out["creature_knock"] = knock_cases(cpu, rg)
     out["fall_damage"] = fall_cases(cpu, rg)
+    out["camera_pose"] = pose_cases(cpu, rg)
     return out
 
 
@@ -1029,6 +1030,32 @@ def fall_cases(cpu, rg):
                 raise RuntimeError("the fall's damage ran away")
         rows.append([v, got[0], 1])
     del cpu.hooks[APPLY_DAMAGE]
+    return rows
+
+
+CAMERA_POSE, PLAYER_BOB, PLAYER_CROUCH, PLAYER_VIEW = 0x8002B330, 0x801B2650, 0x801B2654, 0x801B2608
+
+
+def pose_cases(cpu, rg, n=300):
+    """camera_pose (0x8002b330), the game's own: the player's place, its bob
+    and crouch (signed halfwords) and the view's three angles (0x801b2608)
+    strewn. Each
+    row: the place, the bob, the crouch, the angles, the eye and the angles
+    it wrote, and 1."""
+    rows = []
+    for _ in range(n):
+        place = [rg.randrange(-0x40000, 0x40000), rg.randrange(-0x10000, 0x1000), rg.randrange(-0x40000, 0x40000)]
+        bob = rg.choice((0, rg.randrange(-0x40, 0x40), rg.randrange(-0x8000, 0x8000)))
+        crouch = rg.choice((0, rg.randrange(0, 0x200), rg.randrange(-0x8000, 0x8000)))
+        ang = [rg.randrange(0x10000) for _k in range(3)]
+        for k in range(3):
+            cpu.wr(PLAYER_POS + 4 * k, 4, place[k] & 0xFFFFFFFF)
+            cpu.wr(PLAYER_VIEW + 2 * k, 2, ang[k])
+        cpu.wr(PLAYER_BOB, 2, bob & 0xFFFF)
+        cpu.wr(PLAYER_CROUCH, 2, crouch & 0xFFFF)
+        call(cpu, CAMERA_POSE, SCRATCH + 0x500, SCRATCH + 0x520)
+        rows.append(place + [bob, crouch] + ang + [s32(cpu.rd(SCRATCH + 0x500 + 4 * k, 4)) for k in range(3)]
+                    + [cpu.rd(SCRATCH + 0x520 + 2 * k, 2) for k in range(3)] + [1])
     return rows
 
 

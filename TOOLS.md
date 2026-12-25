@@ -2168,7 +2168,9 @@ scratch, the damage, the weight, the point, the place and the height
 strewn: 400 of 400 against `weapon.gd knock`. And the fall's damage
 (`fall_cases`): `player_vertical`'s stretch from `0x8002ef80` over every
 landing velocity from 0x1e0 to 0x3ff and a sweep to 0x7fff, `apply_damage`
-stood in for: 1084 of 1084 against `player.gd fall_damage`.
+stood in for: 1084 of 1084 against `player.gd fall_damage`. And
+`camera_pose` (`pose_cases`): the place, the bob, the crouch and the angles
+strewn, 300 of 300 against `game.gd camera_pose`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

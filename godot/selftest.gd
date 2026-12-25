@@ -3878,6 +3878,14 @@ func _routines() -> bool:
 				"fall_damage":
 					got = load("res://player.gd").fall_damage(c[0])
 					want = c[1]
+				"camera_pose":
+					# KFGame.camera_pose's eye; the angles are view_angles', which the
+					# routine copies as they are
+					var cpe := KFGame.camera_pose(c[0], c[1], c[2], c[3], c[4])
+					got = 1 if [cpe.x, cpe.y, cpe.z] == [c[8], c[9], c[10]] and c.slice(5, 8) == c.slice(11, 14) else 0
+					if got == 0 and first == "":
+						first = "camera_pose %s bob %d crouch %d: godot %s, the game %s" % [str(c.slice(0, 3)), c[3], c[4],
+							str(cpe), str(c.slice(8, 11))]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)

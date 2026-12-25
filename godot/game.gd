@@ -373,7 +373,7 @@ static func summary() -> String:
 const EYE_HEIGHT := 0x640            # 0x8002b370; 1600, and plane_depth_check adds it back
 
 
-# @orig game:0x8002b330 camera_pose  status:transcribed -- whole: the eye's bob and crouch here, and the three view angles through player.gd view_angles and _view beside it
+# @orig game:0x8002b330 camera_pose  status:verified -- whole: the eye's bob and crouch here, and the three view angles through player.gd view_angles and _view beside it, which the routine copies as they are; tools/routines.py pose_cases, 300 of 300 calls of the game's own over strewn places, bobs, crouches and angles; the self-test
 static func camera_pose(px: int, py: int, pz: int, bob: int,
 		crouch: int) -> Vector3i:
 	return Vector3i(px, (py + bob + crouch) - EYE_HEIGHT, pz)
