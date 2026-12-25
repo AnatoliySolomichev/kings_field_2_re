@@ -611,6 +611,9 @@ func _made_node() -> bool:
 		print("a node made as the game runs: spawn made nothing")
 		return false
 	var taken: bool = walk.meshes.has(made) and walk.made.has(made) and (walk.meshes[made] as Array).size() > 0
+	# its +0 0, and nothing drawn, until the fall's arm lays the layer there
+	var hid: bool = KFObjTable.u8(made, 0) == 0
+	loot.row_arm(made)
 	loot.table_sync()
 	loot.table_sync()
 	var count_ok := KFObjTable.u16(made, 0x3C) == 0x1234
@@ -638,7 +641,7 @@ func _made_node() -> bool:
 	print("a node made as the game runs: type %d dropped in slot %d where object %d lies, taken in by walk.gd %s, drawn by the view %s, lit at the draw by its cell's class %d %s; its count 0x1234 kept %s; gone, let go %s" % [
 		typ, made, at, "yes" if taken else "NO", "yes" if drawn else "NO", cls, "yes" if lit_ok else "NO",
 		"yes" if count_ok else "NO (0x%x)" % KFObjTable.u16(made, 0x3C), "yes" if let_go else "NO"])
-	return taken and drawn and lit_ok and let_go and count_ok
+	return taken and hid and drawn and lit_ok and let_go and count_ok
 
 
 # scroll.gd's live colour, the GTE's sum: the light matrix on the raw normal,

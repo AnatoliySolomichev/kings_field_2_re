@@ -4075,6 +4075,30 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "creature_others %s: godot %s" % [str(c), str(co_got)]
 					co_an.free()
+				"drop":
+					# loot.gd drop_record over the case's record, the place and the
+					# yaw off the draws as ai.gd drops takes them
+					var dr_k: int = c[9]
+					var dr_keep := KFObjTable.bytes
+					if KFObjTable.types.is_empty():
+						KFObjTable.load_level(0)
+						dr_keep = KFObjTable.bytes
+					KFObjTable.bytes = dr_keep.duplicate()
+					for i in 0x44:
+						KFObjTable.put(dr_k, i, 1, int(c[10 + i]))
+					var dr_gold := int(c[0]) == 2
+					var dr_at := Vector3i(c[2], int(c[3]) + int(c[5]), c[4])
+					if dr_gold:
+						var dr_a := (int(c[7]) >> 3) & 0xFFFF
+						dr_at.x += (600 * coll.game_sin(dr_a)) >> 12
+						dr_at.z += (600 * coll.game_cos(dr_a)) >> 12
+					LOOT_GD.drop_record(dr_k, 0x95 if dr_gold else int(c[1]), int(c[1]) if dr_gold else 0, dr_at,
+						int(c[8 if dr_gold else 7]) >> 3, int(c[6]))
+					var dr_got := Array(KFObjTable.bytes.slice(KFObjTable.STRIDE * dr_k, KFObjTable.STRIDE * dr_k + 0x44))
+					KFObjTable.bytes = dr_keep
+					got = 1 if str(dr_got) == str(c.slice(0x4E, 0x92)) else 0
+					if got == 0 and first == "":
+						first = "drop %s: godot %s, the game %s" % [str(c.slice(0, 10)), str(dr_got), str(c.slice(0x4E, 0x92))]
 				"opening_music":
 					# cutscene.gd _music's calls; $s1 is whether there is a scene at all
 					var om: Array = KFMenu.pause_music(int(c[2]), int(c[3]), int(c[4]), int(c[0]) == 1) if int(c[1]) == 1 else []

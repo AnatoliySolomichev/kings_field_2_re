@@ -1937,7 +1937,12 @@ VIEW_FIELDS`), `useitem.gd`'s things made with it, and `worldcheck.gd`
 drops one at a count of 0x1234 and finds it there after two syncs. That
 check found the count itself one too high -- the game writes the one before
 it goes up -- and beside it a thing a conversation gives counted in the gold
-ring, which object_give does not do.
+ring, which object_give does not do. Then the whole record a drop leaves is
+held to the game's own (`loot.gd drop_record`, `drop_cases`, 600 of 600 over
+all 0x44 bytes): its +0 is 0, and nothing is drawn, until the fall's arm lays
+the floor it is over there on the next frame, where the port had 2, the upper
+floor, from the first; and the doubled scale of a type with 0x10 at +3 is in
+the record, not the model alone.
 
 Settled in the same pass rather than listed: a copy of `in_oriented_rect` in
 `objcoll.gd` that nothing called, with arithmetic that was not the game's

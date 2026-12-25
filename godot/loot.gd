@@ -1568,9 +1568,7 @@ func _heard() -> void:
 # ai.gd's drops: an object in the next slot from 350, the type's model copied
 # from its template, +0x38 0xff so it can be taken as it falls, and the fall
 # its type row's +1 picks; the gold falls by 0x62 from a velocity of -0x78.
-# @orig game:0x80046014 object_start_op  status:transcribed -- the opcode and the state 0, the record's +4 being 0xff as init_object_record leaves it, which is all it asks
-# @orig game:0x80046294 spawn_gold  status:transcribed -- the object in the ring from 350
-# @orig game:0x800460bc spawn_thing  status:transcribed -- the thing a creature leaves: the fall by the type row's +1, the angle 0x62 brings it to, the doubled scale (in the template)
+# @port engine -- the slot, the record (drop_record) and the node of a thing dropped
 func spawn(d: Dictionary) -> void:
 	var typ := int(d["type"])
 	if not templates.has(typ):
@@ -1604,11 +1602,61 @@ func spawn(d: Dictionary) -> void:
 	else:
 		r["node"] = null
 	rows[made] = KFObjRec.wrap(made, r)
-	KFObjTable.put(made, 0x3C, 2, count)   # the count a halfword (sh), as find_free_slot reads it
+	# and the record as the game writes it, whatever the row put there
+	drop_record(made, typ, int(d["amount"]), r["pos"], int(d["yaw"]), count)
 	slots.append(made)
 	slots.sort()
 	KFInfo.note("drop: type %d%s in slot %d" % [typ,
 		(" (%d gold)" % int(d["amount"])) if typ == 0x95 else "", made])
+
+
+# What spawn_gold (type 0x95) and spawn_thing write into the record of slot
+# k: init_object_record's, the count its ring stood at in +0x3c -- a
+# halfword -- the type, the place and the yaw, +0x38 0xff, the gold's amount
+# in +0x3a; twice the scale for a type whose row has 0x10 at +3; and the fall,
+# object_start_op's opcode and state 0: gold 0x62 from a velocity of -0x78,
+# a thing's by its row's +1 -- 0x10, 0x13 and 0x16 0x60, 0x17 0x61, 0x11,
+# 0x12, 0x14, 0x15, 0x18, 0x19 and 0x20 0x62, which comes to rest at 0x400
+# or, for five types, 0 -- with none for the rest. Its +0 is 0 until the
+# fall's arm lays the floor it is over there. Until 2026-12-25 the port had
+# 2 there, left the scale to the model and the count one too high.
+# @orig game:0x80046294 spawn_gold  status:verified -- tools/routines.py drop_cases, 300 of 300 runs of the game's own over a strewn record, amount, place, height, count and rolls: all 0x44 bytes of the record, find_free_slot stood in for; the self-test this to it, the place worked out as ai.gd drops does
+# @orig game:0x800460bc spawn_thing  status:verified -- the same check's other 300 of 300, both rings and every kind of type row
+# @orig game:0x80046014 object_start_op  status:verified -- through the two: the opcode and the state 0, asked only of a record whose +4 is 0xff, as init_object_record leaves it
+static func drop_record(k: int, typ: int, amount: int, pos: Vector3i, yaw: int, count: int) -> void:
+	var gold := typ == GOLD_TYPE
+	KFObjTable.put(k, 0x3C, 2, count)
+	KFObjTable.put(k, 6, 2, typ if gold else typ & 0xFF)
+	for w in [[0, 1, 0], [1, 1, 0x80], [2, 1, 0], [4, 1, 0xFF], [5, 1, 0xFF], [0xA, 2, 0], [0xE, 2, 0],
+			[0x10, 2, 0], [0x24, 2, 0], [0x28, 2, 0]]:
+		KFObjTable.put(k, int(w[0]), int(w[1]), int(w[2]))
+	var row := 24 * typ
+	var twice: bool = not gold and int(KFObjTable.types[row + 3]) & 0x10 != 0
+	for o in [0x2C, 0x2E, 0x30]:
+		KFObjTable.put(k, int(o), 2, 0x2000 if twice else 0x1000)
+	KFObjTable.put(k, 0x14, 4, pos.x)
+	KFObjTable.put(k, 0x18, 4, pos.y)
+	KFObjTable.put(k, 0x1C, 4, pos.z)
+	KFObjTable.put(k, 0x26, 2, yaw)
+	KFObjTable.put(k, 0x38, 1, 0xFF)
+	var op := 0x62
+	if gold:
+		KFObjTable.put(k, 0x3A, 2, amount)
+	else:
+		op = int(FALLS.get(int(KFObjTable.types[row + 1]), 0xFF))
+		if op == 0x62:
+			KFObjTable.put(k, 0x2A, 2, 0 if typ in LIE_FLAT else 0x400)
+	if op != 0xFF:
+		KFObjTable.put(k, 4, 1, op)
+		KFObjTable.put(k, 8, 2, 0)
+	KFObjTable.put(k, 0x3E, 2, -0x78 if gold else 0)
+
+
+# spawn_thing's switch on the type row's +1 (0x80012054), and the types 0x62
+# lays flat
+const FALLS := {0x10: 0x60, 0x13: 0x60, 0x16: 0x60, 0x17: 0x61, 0x11: 0x62, 0x12: 0x62, 0x14: 0x62,
+	0x15: 0x62, 0x18: 0x62, 0x19: 0x62, 0x20: 0x62}
+const LIE_FLAT := [0x5C, 0x86, 0x88, 0x8D, 0x8F]
 
 
 # find_free_slot (0x80046034): of the ten slots from `start`, the first whose

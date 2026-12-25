@@ -444,6 +444,7 @@ def cases(n=300, snap=SNAP):
     out["music_start"] = music_start_cases(cpu, random.Random(0x15240))
     out["scene_walk"] = scene_walk_cases(cpu, random.Random(0x315F4))
     out["creature_others"] = creature_others_cases(random.Random(0x33F38))
+    out["drop"] = drop_cases(cpu, random.Random(0x46294))
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"], out["way_in"] = level_change_cases(rg)
@@ -2628,6 +2629,64 @@ def level_change_cases(rg, n=420):
             del cpu.wr
         ways.append([which] + args + row + got() + [len(calls)] + [v for c in calls for v in c] + [1])
     return trig, load, ways
+
+
+SPAWN_GOLD, SPAWN_THING, FIND_FREE = 0x80046294, 0x800460BC, 0x80046034
+TYPE_TABLE, RING_COUNTS = 0x8018FB3C, {0: 0x8019839E, 1: 0x8019839C, 2: 0x8019839A}
+
+
+def drop_cases(cpu, rg, n=300):
+    """spawn_gold and spawn_thing, the game's own, over a strewn record:
+    find_free_slot stood in for and answering it, rand's draws fed. The
+    amount or the type -- every one of the disc's 300 rows, those that fall
+    more often -- the ring, the place, the height added, the count. Each
+    row: 2 for gold or the ring (0, 1), the amount or type, x, y, z, the
+    height, the count, the two draws (0 for one not made), the slot, the
+    record's 0x44 bytes before and after, the count after, and 1."""
+    rows, draws = [], []
+    slot = 351
+    rec = OBJECT_TABLE + 0x44 * slot
+    keep = [cpu.rd(rec + i, 1) for i in range(0x44)] + [cpu.rd(a, 2) for a in RING_COUNTS.values()]
+    old = {a: cpu.hooks.get(a) for a in (FIND_FREE, RAND)}
+    cpu.hooks[FIND_FREE] = lambda c: rec
+    fed = []
+
+    def rand(c):
+        fed.append(draws[len(fed)])
+        return fed[-1]
+    cpu.hooks[RAND] = rand
+    falls = [t for t in range(256) if 0x10 <= cpu.rd(TYPE_TABLE + 24 * t + 1, 1) <= 0x20]
+    at = SCRATCH + 0xD00
+    for k in range(2 * n):
+        ring = 2 if k < n else rg.randrange(2)
+        what = rg.randrange(0x10000) if ring == 2 else rg.choice((rg.choice(falls), rg.choice(falls),
+                                                                  0x5C, 0x86, 0x88, 0x8D, 0x8F, rg.randrange(256)))
+        pos = [rg.randrange(80 << 11), -rg.randrange(0x4000), rg.randrange(80 << 11)]
+        dy, count = -rg.randrange(0x1000), rg.choice((0, 0xFF, 0xFFFF, rg.randrange(0x10000)))
+        draws[:] = [rg.randrange(0x8000), rg.randrange(0x8000)]
+        del fed[:]
+        before = [rg.randrange(0x100) for _ in range(0x44)]
+        for i, v in enumerate(before):
+            cpu.wr(rec + i, 1, v)
+        for i, v in enumerate(pos):
+            cpu.wr(at + 4 * i, 4, v & 0xFFFFFFFF)
+        cpu.wr(RING_COUNTS[ring], 2, count)
+        if ring == 2:
+            call(cpu, SPAWN_GOLD, what, at, dy)
+        else:
+            call(cpu, SPAWN_THING, ring, what, at, dy)
+        rows.append([ring, what] + pos + [dy, count] + (fed + [0, 0])[:2] + [slot] + before
+                    + [cpu.rd(rec + i, 1) for i in range(0x44)] + [cpu.rd(RING_COUNTS[ring], 2), 1])
+    for i in range(0x44):
+        cpu.wr(rec + i, 1, keep[i])
+    for a, v in zip(RING_COUNTS.values(), keep[0x44:]):
+        cpu.wr(a, 2, v)
+    for a, h in old.items():
+        if h is None:
+            del cpu.hooks[a]
+        else:
+            cpu.hooks[a] = h
+    return rows
 
 
 OPENING_MUSIC = ((0, 0x80014DDC, 0x80014E1C), (1, 0x80014EB0, 0x80014EEC))    # game_main, either side of its scene
