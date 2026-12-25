@@ -399,6 +399,7 @@ def cases(n=300, snap=SNAP):
     out["rot_matrix_z"] = rot_z_cases(cpu, rg)
     out["draw_matrix"] = draw_matrix_cases(cpu, rg)
     out["effect_object"] = effect_object_cases(cpu, rg)
+    out["creature_draw"] = creature_draw_cases(cpu, rg)
     return out
 
 
@@ -592,6 +593,86 @@ def effect_object_cases(cpu, rg, n=300):
             k = (cpu.rd(0x1F800024, 4) - tmd - 0xC) // 28
         rows.append([model, anim, counts[model], k, through, 1])
     del cpu.watch[POSE_ASKED]
+    del cpu.hooks[VIEW_BITS_AT]
+    del cpu.hooks[FOG_RANGE_SET]
+    cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+CREATURE_DRAWS, ACTOR_TABLE, ACTOR_STRIDE = 0x80040B9C, 0x80185DA8, 0x88
+MODEL_TABLE = 0x801A92B0
+
+
+def creature_draw_cases(cpu, rg, n=300):
+    """render_walk's creature loop (0x80040b9c) over one creature, the game's
+    own as far as draw_model_plain has its matrix in the GTE (0x8003ee00):
+    a1's first awake creature whose model is in memory, its +0x28 flag 0x20
+    set or not (drawn against identity_matrix with its angles zeroed, or the
+    view's with +0x40, +0x42 + 0x800 and +0x44), its angles any halfwords,
+    its scale +0x48..+0x4c the kinds' or any up to two, its place within
+    0x4000 of an eye anywhere and a view strewn as in draw_matrix_cases,
+    view_bits_at answering every bit -- over a1 afresh, the cases before
+    having left the creatures' table as they needed it. Each row: 1 for the flag, the three
+    angles, the scale, the place, the eye, the view's pitch, yaw and roll,
+    the GTE's rotation (nine) and translation (three), and 1."""
+    import mipsrun
+    # the snapshot as it was: the cases before this one leave the creatures'
+    # table as they need it
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    slot = None
+    for k in range(200):
+        a = ACTOR_TABLE + ACTOR_STRIDE * k
+        if cpu.rd(a + 9, 1) == 1 and cpu.rd(MODEL_TABLE + 4 * (cpu.rd(a + 1, 1) + 0x80), 4):
+            slot = a
+            break
+    if slot is None:
+        return []
+    keep = bytes(cpu.rd(slot + i, 1) for i in range(ACTOR_STRIDE))
+    cpu.hooks[VIEW_BITS_AT] = lambda c: 0xFF
+    cpu.hooks[FOG_RANGE_SET] = lambda c: 0
+    rows = []
+    for _ in range(n):
+        for i, b in enumerate(keep):
+            cpu.wr(slot + i, 1, b)
+        flag = rg.randrange(2)
+        eye = [rg.randrange(0, GRID_EDGE), rg.randrange(-0x6000, 0x1000), rg.randrange(0, GRID_EDGE)]
+        view = [rg.choice((0, 0x100, -0x100, rg.randrange(-0x400, 0x400))),
+                rg.randrange(0x1000), rg.choice((0, 0, 0, rg.randrange(-0x200, 0x200)))]
+        _pos(cpu, SCRATCH, eye + [0])
+        for k, v in enumerate(view + [0]):
+            cpu.wr(SCRATCH + 0x10 + 2 * k, 2, v & 0xFFFF)
+        call(cpu, VIEW_POSE_SET, SCRATCH, SCRATCH + 0x10)
+        turn = [rg.choice((0, 0x400, 0x800, rg.randrange(0x1000), rg.randrange(0x10000)))
+                for _k in range(3)]
+        scale = [rg.choice((0x1000, 0x1400, 0x1800, 0x1C00, rg.randrange(0x100, 0x2000)))] * 3
+        if rg.randrange(4) == 0:
+            scale = [rg.randrange(0x100, 0x2000) for _k in range(3)]
+        place = [eye[k] + rg.randrange(-0x4000, 0x4000) for k in range(3)]
+        cpu.wr(slot + 0x28, 4, (cpu.rd(slot + 0x28, 4) & ~0x23) | (0x20 if flag else 0))
+        for k in range(3):
+            cpu.wr(slot + 0x2C + 4 * k, 4, place[k] & 0xFFFFFFFF)
+            cpu.wr(slot + 0x40 + 2 * k, 2, turn[k])
+            cpu.wr(slot + 0x48 + 2 * k, 2, scale[k])
+        cpu.r[16] = slot + 3               # render_walk's $s0, $s2, $s3 and $s4 in its loop
+        cpu.r[18] = slot
+        cpu.r[19] = slot + 0x2C
+        cpu.r[20] = 1
+        cpu.r[21] = 0x1F800000
+        cpu.r[23] = 0                      # its count: this creature alone
+        cpu.r[29] = mipsrun.STACK - 0x100
+        cpu.pc = CREATURE_DRAWS
+        steps = 0
+        while cpu.pc != MATRIX_SET:
+            cpu.step()
+            steps += 1
+            if steps > 200000 or cpu.pc == 0x80040DB0:
+                raise RuntimeError("the creature was not drawn")
+        c = cpu.gc
+        rot = [s16(c[k // 2] >> (16 * (k & 1))) for k in range(9)]
+        rows.append([flag] + turn + scale + place + eye + view + rot
+                    + [s32(c[5]), s32(c[6]), s32(c[7]), 1])
+    for i, b in enumerate(keep):
+        cpu.wr(slot + i, 1, b)
     del cpu.hooks[VIEW_BITS_AT]
     del cpu.hooks[FOG_RANGE_SET]
     cpu.r[29] = mipsrun.STACK

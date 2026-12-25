@@ -3762,6 +3762,31 @@ func _routines() -> bool:
 						first = "draw_matrix +8 0x%x turn %s scale %s place %s eye %s view %s floor %d second %d far %d layer %d: godot/the game %s" % [c[0],
 							str(c.slice(1, 4)), str(c.slice(4, 7)), str(c.slice(7, 10)), str(c.slice(10, 13)),
 							str(c.slice(13, 16)), c[16], c[17], c[18], c[19], str(dm_bad)]
+				"creature_draw":
+					# actors.gd draw_transform_of against the camera eye_basis makes,
+					# back in the eye's space and the game's axes, as draw_matrix
+					var ce := Transform3D(load("res://player.gd").eye_basis([c[13], c[14], c[15]]),
+						Vector3(c[10], -c[11], -c[12]) / 1000.0)
+					var ct: Transform3D = load("res://actors.gd").draw_transform_of(c[0] != 0,
+						Vector3i(c[1], c[2], c[3]), Vector3i(c[4], c[5], c[6]), Vector3i(c[7], c[8], c[9]), ce, c[13])
+					var c_in := ce.affine_inverse() * ct
+					var cfb := Basis(Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, -1))
+					var crb := cfb * c_in.basis * cfb
+					var ctv := cfb * c_in.origin * 1000.0
+					var crtol := 20.0 * maxf(1.0, float(maxi(maxi(absi(c[4]), absi(c[5])), absi(c[6]))) / 4096.0)
+					var cttol := 2.0 + ctv.length() * 0.003
+					var cd_bad := []
+					for i in 3:
+						for j in 3:
+							if absf(crb[j][i] * 4096.0 - float(c[16 + 3 * i + j])) > crtol:
+								cd_bad.append("R%d%d %.1f/%d" % [i + 1, j + 1, crb[j][i] * 4096.0, c[16 + 3 * i + j]])
+						if absf(ctv[i] - float(c[25 + i])) > cttol:
+							cd_bad.append("TR%d %.1f/%d" % [i, ctv[i], c[25 + i]])
+					got = 1 if cd_bad.is_empty() else 0
+					if got == 0 and first == "":
+						first = "creature_draw flag %d turn %s scale %s place %s eye %s view %s: godot/the game %s" % [c[0],
+							str(c.slice(1, 4)), str(c.slice(4, 7)), str(c.slice(7, 10)), str(c.slice(10, 13)),
+							str(c.slice(13, 16)), str(cd_bad)]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)

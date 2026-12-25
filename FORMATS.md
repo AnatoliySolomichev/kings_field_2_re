@@ -11822,8 +11822,17 @@ to (-sin yaw, cos yaw) under yaw + 0x800 -- the way `facing_vector` walks it --
 so a model's front is its -z and the half turn is what faces it forward.
 Flipping Y and Z into Godot's axes turns `Ry(a)` into a turn of `a` about up,
 so the port draws a creature at yaw + 0x800; it had left the half turn out and
-every creature walked and struck backwards. A kind with flag 0x20 (+0x28) is
-drawn with no turn (`0x80040c34`).
+every creature walked and struck backwards. A kind with flag 0x20 (+0x28)
+goes to `draw_model_plain` against **`identity_matrix`** with its angles
+zeroed (`0x80040c34`) -- not unturned in the world, which this said and the
+port did until 2026-12-25, but turned to the screen whatever the eye's turn,
+as the particles are: models 66 and 67, on levels 4, 6, 9, 12, 14 and 15.
+**Against the game's own** (`tools/routines.py creature_draw_cases`): the
+creature loop over a1's first awake creature, run until `draw_model_plain`
+has its matrix in the GTE, the flag set or not, the angles, the scale, the
+place and the view strewn: **300 of 300** through `actors.gd
+draw_transform_of` (which is `effects.gd draw_transform`'s matrices 0 and 4);
+the flag drawn unturned in the world fails 157.
 
 The other two angles: **+0x40 is the pitch** a flier tips by as it climbs
 and dives (`sub_8004ed50`'s approach toward its target's, `godot/ai.gd`

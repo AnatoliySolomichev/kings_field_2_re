@@ -30,6 +30,7 @@ extends Node
 # @exe game
 
 const TICK_HZ := 15.0          # the game's frame, four blanks: see player.gd
+const EFFECTS := preload("res://effects.gd")   # draw_transform, draw_model_plain's matrices
 const STATUE_FRAMES := 16       # a statue's scene's frames once its creature is up
 const SLOTS := 200
 const DORMANT := 0
@@ -680,29 +681,45 @@ func vertex_offset(a: Dictionary, vertex: int) -> Array:
 		KFCreatureAI.s16((v.z * int(s3[2])) >> 12)])
 
 
-# How render_walk (0x80040c94) turns a creature to draw it: its angles +0x40,
-# +0x42 + 0x800, +0x44 into draw_model_plain, which builds the matrix with
-# matrix_from_angles (0x800166f4, Ry Rx Rz, the game's own rot_matrix_y) as
-# an object's -- so a model's front is its -z, the half turn faces it the way
-# it walks, and +0x40 tips it up or down: a flier's pitch (ai.gd's "pitch").
-# +0x44 is actor_spawn's 0 (0x8004b880), which nothing in the creature code
-# writes again. A kind with flag 0x20 (+0x28) is drawn with no turn at all
-# (0x80040c34).
-# @orig game:0x80040c94 render_walk+0x1b0  status:transcribed -- the three angles into draw_model_plain; the matrix is loot.gd game_basis, matrix_from_angles in Godot's axes
+# How render_walk turns a creature to draw it (0x80040c20): its angles
+# +0x40, +0x42 + 0x800, +0x44 into draw_model_plain against the view's
+# matrix, which builds the matrix with matrix_from_angles (0x800166f4, Ry Rx
+# Rz, the game's own rot_matrix_y) as an object's -- so a model's front is its
+# -z, the half turn faces it the way it walks, and +0x40 tips it up or down:
+# a flier's pitch (ai.gd's "pitch"). +0x44 is actor_spawn's 0 (0x8004b880),
+# which nothing in the creature code writes again. A kind with flag 0x20
+# (+0x28) goes against identity_matrix with its angles zeroed (0x80040c34):
+# turned to the screen whatever the eye's turn, as the particles are --
+# models 66 and 67, on levels 4, 6, 9, 12, 14 and 15. The port drew those
+# unturned in the world until 2026-12-25. `pitch` is the view's.
+# @orig game:0x80040c20 render_walk+0x13c  status:verified -- the flag 0x20 and the two matrices, the angles and the scale into draw_model_plain: tools/routines.py creature_draw_cases, 300 of 300 runs of the game's own creature loop to the GTE's rotation and translation, through effects.gd draw_transform; the self-test
+static func draw_transform_of(flag20: bool, ang: Vector3i, sc: Vector3i, place: Vector3i, eye: Transform3D,
+		pitch: int) -> Transform3D:
+	return EFFECTS.draw_transform(4 if flag20 else 0, Vector3i.ZERO if flag20 else ang, sc, place, eye, pitch)
+
+
+# A creature's turn and scale as draw_transform_of has them: the kind's
+# +0x32 at the actor's +0x48..+0x4c -- draw_model_plain's ScaleMatrix,
+# 0x1400 for level 0's commonest monsters, a quarter larger; 0 while a
+# creature of opcode 0x1a waits in its chest (ai.gd scale3) -- against the
+# camera for the flag 0x20.
+# @orig game:0x80040c94 render_walk+0x1b0  status:transcribed -- the three angles into draw_model_plain, through draw_transform_of
 func _draw_basis(a: Dictionary) -> Basis:
-	# the kind's +0x32, at the actor's +0x48..+0x4c: draw_model_plain's
-	# ScaleMatrix -- 0x1400 for level 0's commonest monsters, a quarter larger;
-	# 0 while a creature of opcode 0x1a waits in its chest (ai.gd scale3)
-	var s := float(kinds[int(a["kind"])].get("scale", 0x1000)) / 4096.0 \
-		if kinds.has(int(a["kind"])) else 1.0
-	var sc := Vector3(s, s, s)
+	var s := int(kinds[int(a["kind"])].get("scale", 0x1000)) if kinds.has(int(a["kind"])) else 0x1000
+	var sc := Vector3i(s, s, s)
 	if a.has("scale3"):
 		var t: Array = a["scale3"]
-		sc = Vector3(float(t[0]), float(t[1]), float(t[2])) / 4096.0
-	if int(a.get("eflags", 0)) & 0x20:
-		return Basis().scaled_local(sc)
-	return LOOT.game_basis(int(a.get("pitch", 0)) & 0xFFF, (int(a["ry"]) + 0x800) & 0xFFF, 0) \
-		.scaled_local(sc)
+		sc = Vector3i(int(t[0]), int(t[1]), int(t[2]))
+	var eye := Transform3D.IDENTITY
+	var pitch := 0
+	if player:
+		var cam := player.get_node_or_null("Camera") as Node3D
+		if cam and cam.is_inside_tree():
+			eye = cam.global_transform.orthonormalized()
+		if player.has_method("view_angles"):
+			pitch = int(player.call("view_angles")[0])
+	return draw_transform_of(int(a.get("eflags", 0)) & 0x20 != 0,
+		Vector3i(int(a.get("pitch", 0)), int(a["ry"]), int(a.get("roll", 0))), sc, Vector3i.ZERO, eye, pitch).basis
 
 
 # A blow an arm dealt, with actor_blow's eight arguments (ai.gd blow_args):
@@ -1444,6 +1461,8 @@ func _cull() -> void:
 		var on := _shown(a)
 		(nodes[k] as Node3D).visible = on
 		if on:
+			if int(a.get("eflags", 0)) & 0x20:
+				(nodes[k] as Node3D).basis = _draw_basis(a)   # turned to the screen, as the eye turns
 			_light(k)
 
 

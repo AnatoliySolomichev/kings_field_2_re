@@ -2134,7 +2134,13 @@ asked 34. And which object of its model an effect is drawn as
 (`effect_object_cases`): the loop run on into `draw_model_plain` until it
 has chosen, the object header at `0x1f800024` or `model_animate`'s answer,
 every model of the bank and any `+4` it has an object or an animation for:
-300 of 300 against `effects.gd object_of`.
+300 of 300 against `effects.gd object_of`. And the creatures' matrices
+(`creature_draw_cases`): the creature loop over a1's first awake creature
+(a1 afresh: the cases before it leave the creatures' table as they need
+it), run until `draw_model_plain` has its matrix in the GTE, the flag 0x20
+set or not and the angles, the scale, the place and the view strewn: 300 of
+300 against `actors.gd draw_transform_of`; the flag drawn unturned in the
+world fails 157.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
