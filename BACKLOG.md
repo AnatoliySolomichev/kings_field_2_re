@@ -1923,16 +1923,21 @@ alone): a creature of a radius past 0x800 -- the kinds of levels 5 and 11 of
 own marks, which `effects.gd collide_query` took without the 0x800, so that
 an effect a step from the player across a cell's edge passed them by.
 
-**Found later, and half fixed: a drop ring's count is a halfword
+**Found later, and fixed: a drop ring's count is a halfword
 (2026-12-25).** spawn_thing and spawn_gold write the ring's count at
 +0x3c with `sh`, and find_free_slot reads it with `lhu`; the port's row
 field `count` (`objrec.gd`) is one byte, so past 256 drops in a ring the
 oldest slot could be taken for a newer one. `loot.gd` writes and reads the
-halfword in the table now (its free_slot held to the game's own, 223 of
-223 ten-slot calls in `free_slot_cases`; the one-byte reading fails 79).
-**Open:** `useitem.gd`'s world objects carry +0x3c as `h3c`, one byte in
-`objtable.gd VIEW_FIELDS` beside `b3d`, so the Orladin arm's gold drops read
-the low byte alone; its free_slot is right over the halfword it is handed.
+halfword in the table (its free_slot held to the game's own, 223 of
+223 ten-slot calls in `free_slot_cases`; the one-byte reading fails 79) --
+and the first fix of it did not last a frame: `table_sync` lays every view
+back over the table, and a dropped thing's view had 0xff for +0x3d, the
+count's top. A view reads and holds the halfword now (`objtable.gd
+VIEW_FIELDS`), `useitem.gd`'s things made with it, and `worldcheck.gd`
+drops one at a count of 0x1234 and finds it there after two syncs. That
+check found the count itself one too high -- the game writes the one before
+it goes up -- and beside it a thing a conversation gives counted in the gold
+ring, which object_give does not do.
 
 Settled in the same pass rather than listed: a copy of `in_oriented_rect` in
 `objcoll.gd` that nothing called, with arithmetic that was not the game's

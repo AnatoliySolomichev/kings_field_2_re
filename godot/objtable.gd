@@ -39,11 +39,13 @@ const TYPES_BASE := 0x8018FB3C        # object_type_table: its 300 rows, then th
 const STRIDE := 0x44
 const COUNT := 396
 const SIZE := STRIDE * COUNT
-# put_view's fields: the view's name, the record's offset and the bytes
+# put_view's fields: the view's name, the record's offset and the bytes. +0x3c
+# is a halfword for a thing dropped (its ring's count) and +0x3c and +0x3d a
+# byte each for the rest, so a view holds both, its b3d the halfword's top
 const VIEW_FIELDS := [["b0", 0, 1], ["b1", 1, 1], ["op", 4, 1], ["type", 6, 2], ["state", 8, 2],
 	["ha", 0xA, 2], ["height", 0xC, 2], ["x", 0x14, 4], ["y", 0x18, 4], ["z", 0x1C, 4],
 	["yaw", 0x26, 2], ["lock", 0x38, 1], ["b39", 0x39, 1], ["h3a", 0x3A, 2],
-	["h3c", 0x3C, 1], ["b3d", 0x3D, 1], ["b3e", 0x3E, 1], ["b3f", 0x3F, 1],
+	["h3c", 0x3C, 2], ["b3d", 0x3D, 1], ["b3e", 0x3E, 1], ["b3f", 0x3F, 1],
 	["b40", 0x40, 1]]
 
 static var bytes := PackedByteArray()

@@ -595,6 +595,7 @@ static func _orladin(w: Dictionary, item: int, c: KFCollision, calls: Array) -> 
 				made["op"] = 0xFF
 				made["made"] = true
 				made["h3c"] = int(w["drops"])
+				made["b3d"] = (int(w["drops"]) >> 8) & 0xFF
 				w["drops"] = (int(w["drops"]) + 1) & 0xFFFF
 				made["type"] = item
 				made["lock"] = 0
@@ -669,6 +670,7 @@ static func _level17_make(w: Dictionary, item: int, calls: Array) -> void:
 		made["op"] = 0xFF
 		made["made"] = true
 		made["h3c"] = count
+		made["b3d"] = (count >> 8) & 0xFF
 		made["type"] = item
 		made["lock"] = 0
 		made["yaw"] = int(p["yaw"])

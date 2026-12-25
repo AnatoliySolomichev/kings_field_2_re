@@ -1306,14 +1306,16 @@ func _objtable() -> bool:
 			"type": rng.randi_range(0, 0x14B), "state": rng.randi_range(0, 0xFFFF),
 			"x": rng.randi_range(-0x80000, 0x80000), "z": rng.randi_range(-0x80000, 0x80000),
 			"yaw": rng.randi_range(-0x8000, 0x7FFF), "lock": rng.randi_range(0, 255),
-			"b40": rng.randi_range(0, 255), "scale": rng.randi_range(0, 0x2000)}
+			"b40": rng.randi_range(0, 255), "scale": rng.randi_range(0, 0x2000),
+			"h3c": rng.randi_range(0, 0xFFFF)}
+		o["b3d"] = int(o["h3c"]) >> 8
 		KFObjTable.put_view(k, o)
 		var back := [KFObjTable.u8(k, 0), KFObjTable.u8(k, 4), KFObjTable.u16(k, 6),
 			KFObjTable.u16(k, 8), KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x1C),
 			KFObjTable.s16(k, 0x26), KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x40),
-			KFObjTable.u16(k, 0x2C), KFObjTable.u16(k, 0x30)]
+			KFObjTable.u16(k, 0x2C), KFObjTable.u16(k, 0x30), KFObjTable.u16(k, 0x3C)]
 		var want := [o["b0"], o["op"], o["type"], o["state"], o["x"], o["z"], o["yaw"],
-			o["lock"], o["b40"], o["scale"], o["scale"]]
+			o["lock"], o["b40"], o["scale"], o["scale"], o["h3c"]]
 		n += 1
 		fields += want.size()
 		if back != want:

@@ -596,6 +596,11 @@ func _made_node() -> bool:
 		print("a node made as the game runs: no object on floor 2 in the view")
 		return false
 	var before: Dictionary = loot.rows.duplicate()
+	# the ring's count past a byte, and still the record's halfword once the
+	# views have been laid over the table, as every frame lays them
+	var kept_counts: Dictionary = loot.counters.duplicate()
+	for c in loot.counters:
+		loot.counters[c] = 0x1234
 	loot.spawn({"type": typ, "amount": 0, "yaw": 0x400, "pos": [KFObjTable.s32(at, 0x14),
 		KFObjTable.s32(at, 0x18), KFObjTable.s32(at, 0x1C)]})
 	var made := -1
@@ -607,6 +612,9 @@ func _made_node() -> bool:
 		return false
 	var taken: bool = walk.meshes.has(made) and walk.made.has(made) and (walk.meshes[made] as Array).size() > 0
 	loot.table_sync()
+	loot.table_sync()
+	var count_ok := KFObjTable.u16(made, 0x3C) == 0x1234
+	loot.counters = kept_counts
 	walk.cull()
 	walk.light()
 	var drawn := bool(walk.shown.get(made, false))
@@ -627,10 +635,10 @@ func _made_node() -> bool:
 	nd.queue_free()
 	walk._prune()
 	var let_go: bool = not walk.meshes.has(made) and not walk.lit.has(made) and not walk.made.has(made)
-	print("a node made as the game runs: type %d dropped in slot %d where object %d lies, taken in by walk.gd %s, drawn by the view %s, lit at the draw by its cell's class %d %s; gone, let go %s" % [
+	print("a node made as the game runs: type %d dropped in slot %d where object %d lies, taken in by walk.gd %s, drawn by the view %s, lit at the draw by its cell's class %d %s; its count 0x1234 kept %s; gone, let go %s" % [
 		typ, made, at, "yes" if taken else "NO", "yes" if drawn else "NO", cls, "yes" if lit_ok else "NO",
-		"yes" if let_go else "NO"])
-	return taken and drawn and lit_ok and let_go
+		"yes" if count_ok else "NO (0x%x)" % KFObjTable.u16(made, 0x3C), "yes" if let_go else "NO"])
+	return taken and drawn and lit_ok and let_go and count_ok
 
 
 # scroll.gd's live colour, the GTE's sum: the light matrix on the raw normal,

@@ -564,6 +564,7 @@ def use_item(w, item):
                         raise ValueError("no slot in the ring older than now")
                     init_record(m)
                     m["h3c"] = w["drops"]
+                    m["b3d"] = w["drops"] >> 8 & 0xFF
                     w["drops"] = (w["drops"] + 1) & 0xFFFF
                     m["type"] = item
                     m["b38"] = 0
@@ -841,7 +842,8 @@ def level_use(w, item, calls):
                 frm = list(w["pos"])
                 to = [p["x"], s32(p["y"] - 0x32), p["z"]]
                 last = 0x1000 - LEVEL17_STEP
-                o.update({"b0": 2, "type": LEVEL17_THING, "op": 0xFF, "h3c": count, "b38": 0,
+                o.update({"b0": 2, "type": LEVEL17_THING, "op": 0xFF, "h3c": count,
+                          "b3d": count >> 8 & 0xFF, "b38": 0,
                           "h0e": -0x64 & 0xFFFF, "h24": 0, "h28": 0, "h26": p["yaw"] & 0xFFFF,
                           "yaw": p["yaw"],
                           "w20": w["pos4"],

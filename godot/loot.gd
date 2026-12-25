@@ -1568,6 +1568,7 @@ func _heard() -> void:
 # ai.gd's drops: an object in the next slot from 350, the type's model copied
 # from its template, +0x38 0xff so it can be taken as it falls, and the fall
 # its type row's +1 picks; the gold falls by 0x62 from a velocity of -0x78.
+# @orig game:0x80046014 object_start_op  status:transcribed -- the opcode and the state 0, the record's +4 being 0xff as init_object_record leaves it, which is all it asks
 # @orig game:0x80046294 spawn_gold  status:transcribed -- the object in the ring from 350
 # @orig game:0x800460bc spawn_thing  status:transcribed -- the thing a creature leaves: the fall by the type row's +1, the angle 0x62 brings it to, the doubled scale (in the template)
 func spawn(d: Dictionary) -> void:
@@ -1579,14 +1580,15 @@ func spawn(d: Dictionary) -> void:
 	var made := free_slot(ring, int(counters[ring]))
 	if made < 0:
 		return
-	counters[ring] = (int(counters[ring]) + 1) & 0xFFFF
+	var count := int(counters[ring])    # the thing's is the count before it goes up
+	counters[ring] = (count + 1) & 0xFFFF
 	if rows.has(made):                  # a thing taken, or the oldest: gone now
 		var old = rows[made].get("node")
 		if old:
 			(old as Node).queue_free()
 		slots.erase(made)
 	var r := {"slot": made, "cls": 0x40, "type": typ, "kind": int(t["kind"]),
-		"count": int(counters[ring]),
+		"count": count,
 		"reach": int(t["reach"]), "top": int(t["top"]), "c": int(t["c"]),
 		"e": int(t["e"]), "lock": FREE, "b0": 2, "b1": 0x80,
 		"inside": int(d["amount"]), "op": int(t["op"]), "state": 0,
@@ -1602,7 +1604,7 @@ func spawn(d: Dictionary) -> void:
 	else:
 		r["node"] = null
 	rows[made] = KFObjRec.wrap(made, r)
-	KFObjTable.put(made, 0x3C, 2, int(counters[ring]))   # the count a halfword (sh), as find_free_slot reads it
+	KFObjTable.put(made, 0x3C, 2, count)   # the count a halfword (sh), as find_free_slot reads it
 	slots.append(made)
 	slots.sort()
 	KFInfo.note("drop: type %d%s in slot %d" % [typ,
@@ -2859,7 +2861,8 @@ func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 
 
 # object_give(0, t) (0x8005db30) for a level's gift: a new object of type t
-# in the gold ring -- find_free_slot(0x15e, 10, drop_count_gold) --  +0 2,
+# in the gold ring -- find_free_slot(0x15e, 10, drop_count_gold), which
+# object_give does not count up, nor does it write the record's +0x3c --  +0 2,
 # opcode 0xff, +0x38 0xff, its angles 0, at the player's place 0x400 up and
 # 0x400 out along the view's yaw (0x801aec5e) less 0xc00; then the flight to
 # the eye as any thing's (_give), and the thing left lying where it was made
@@ -2870,7 +2873,6 @@ func _gift(t: int) -> void:
 	var made := free_slot(0x15E, int(counters[0x15E]))
 	if made < 0:
 		return
-	counters[0x15E] = (int(counters[0x15E]) + 1) & 0xFFFF
 	if rows.has(made):
 		var old = rows[made].get("node")
 		if old:
@@ -2880,7 +2882,7 @@ func _gift(t: int) -> void:
 	var yaw := (((int(player.view_angles()[1]) + 0x1000) & 0xFFF) - 0xC00) & 0xFFF
 	var tr: Dictionary = templates[t]["row"] if templates.has(t) else {}
 	var r := {"slot": made, "cls": 0x40, "type": t, "kind": int(tr.get("kind", 0)),
-		"count": int(counters[0x15E]), "reach": int(tr.get("reach", 0)), "top": int(tr.get("top", 0)),
+		"reach": int(tr.get("reach", 0)), "top": int(tr.get("top", 0)),
 		"c": int(tr.get("c", 0)), "e": int(tr.get("e", 0)), "lock": FREE, "b0": 2, "b1": 0x80,
 		"bias": 0, "inside": 0, "op": 0xFF, "state": 0, "vel": 0, "rest": 0, "angles": [0, 0, 0],
 		"skin": {}, "model": 0,
@@ -2894,7 +2896,6 @@ func _gift(t: int) -> void:
 		tn.get_parent().add_child(nd)
 		r["node"] = nd
 	rows[made] = KFObjRec.wrap(made, r)
-	KFObjTable.put(made, 0x3C, 2, int(counters[0x15E]))   # the count a halfword, as the gold ring's
 	slots.append(made)
 	slots.sort()
 	KFInfo.note("gift: type %d made in slot %d" % [t, made])
@@ -3050,7 +3051,7 @@ func views() -> Array:
 			"b3e": int(f[20]) if f.size() > 20 else 0xFF}
 		if f.size() > 19:
 			out[k]["state"] = int(f[18])
-			out[k]["h3c"] = int(f[19])
+			out[k]["h3c"] = int(f[19]) & 0xFF | int(out[k]["b3d"]) << 8
 	for k in rows:
 		var r = rows[k]
 		var p: Vector3i = r["pos"]
@@ -3066,7 +3067,10 @@ func views() -> Array:
 		out[k]["z"] = p.z
 		out[k]["lock"] = int(KFObjRec.val(r, "lock", 0xFF))
 		out[k]["state"] = int(KFObjRec.val(r, "state", 0))
-		out[k]["h3c"] = int(KFObjRec.val(r, "count", 0))
+		# a thing's count, the halfword spawn wrote: read whole, or this view,
+		# laid back over the table every frame, takes its top byte off
+		out[k]["h3c"] = KFObjTable.u16(k, 0x3C)
+		out[k]["b3d"] = KFObjTable.u8(k, 0x3D)
 		if r.has("ring"):
 			out[k]["b39"] = int(r["ring"])
 	var dn := get_node_or_null("../Doors")
@@ -3230,6 +3234,7 @@ func _new_key(slot: int, item: int, lock: int, count: int) -> void:
 		(tn as Node3D).get_parent().add_child(nd)
 		r["node"] = nd
 	rows[slot] = KFObjRec.wrap(slot, r)
+	KFObjTable.put(slot, 0x3C, 2, count)
 	slots.append(slot)
 	slots.sort()
 
