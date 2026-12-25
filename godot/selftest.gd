@@ -3925,6 +3925,13 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"rand_score":
+					# ai.gd rand_score with its rand the two numbers the game's had
+					var rs_vals := [c[0], c[1]]
+					var rs := KFCreatureAI.new()
+					rs.rand = func() -> int: return int(rs_vals.pop_front())
+					got = rs.rand_score(c[2])
+					want = c[3]
 				"actor_turn":
 					# ai.gd turn on a creature's yaw and rate
 					var tn := {"ry": KFCreatureAI.s16(c[0]), "turn": KFCreatureAI.s16(c[1])}

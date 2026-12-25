@@ -153,7 +153,7 @@ def s16f(raw, off):
 
 def rand_score(x, rand):
     """0x800170c0: ((rand() + rand()) * x) >> 15 -- 0 to 2x, most often x."""
-    return ((rand() + rand()) * x) >> 15
+    return _lo32((rand() + rand()) * x) >> 15        # mflo: the product's low word
 
 
 def facing_test(a, b, tol):

@@ -93,12 +93,12 @@ static func s16f(raw: Array, off: int) -> int:
 	return s16(u16f(raw, off))
 
 
-# @orig game:0x800170c0 rand_score  status:transcribed
+# @orig game:0x800170c0 rand_score  status:verified -- tools/routines.py rand_score_cases, 300 of 300 calls of the game's own with rand stood in for, x a byte and past a halfword now and then: the product's low word, signed (mflo), shifted; the self-test
 func rand_score(x: int) -> int:
 	# 0x800170c0: ((rand() + rand()) * x) >> 15, 0 to 2x
 	var r1: int = rand.call()
 	var r2: int = rand.call()
-	return ((r1 + r2) * x) >> 15
+	return lo32((r1 + r2) * x) >> 15
 
 
 # @orig game:0x80016a2c facing_test  status:verified -- 300 of 300 calls of the game's own (tools/routines.py)

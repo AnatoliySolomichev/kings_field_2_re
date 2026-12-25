@@ -423,6 +423,7 @@ def cases(n=300, snap=SNAP):
     out["list_place"] = list_place_cases(cpu, rg)
     out["equip_names"] = equip_names_cases(cpu, rg)
     out["actor_turn"] = turn_cases(cpu, rg)
+    out["rand_score"] = rand_score_cases(cpu, rg)
     return out
 
 
@@ -1513,6 +1514,30 @@ def turn_cases(cpu, rg, n=600):
         cpu.wr(act + 0x58, 2, rate)
         call(cpu, ACTOR_TURN, act, aim, most, step)
         rows.append([yaw, rate, aim, most, step, cpu.rd(act + 0x42, 2), cpu.rd(act + 0x58, 2), 1])
+    return rows
+
+
+RAND_SCORE, RAND = 0x800170C0, 0x800796C0
+
+
+def rand_score_cases(cpu, rg, n=300):
+    """rand_score (0x800170c0), the game's own with rand stood in for by two
+    strewn numbers under 0x8000: x a byte, as actor_behaviour hands it, and
+    now and then past a halfword, where the product passes a word. Each row:
+    the two numbers, x, the answer, and 1."""
+    keep = cpu.hooks.get(RAND)
+    rows = []
+    for _ in range(n):
+        r = [rg.randrange(0x8000), rg.randrange(0x8000)]
+        x = rg.choice((0, 1, 0x80, 0xFF, rg.randrange(0x100), rg.randrange(0x100), rg.randrange(0x10000),
+                       rg.randrange(1 << 31)))
+        it = iter(r)
+        cpu.hooks[RAND] = lambda c, it=it: next(it)
+        rows.append(r + [x, call(cpu, RAND_SCORE, x), 1])
+    if keep is None:
+        cpu.hooks.pop(RAND, None)
+    else:
+        cpu.hooks[RAND] = keep
     return rows
 
 
