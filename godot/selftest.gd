@@ -5192,6 +5192,32 @@ func _routines() -> bool:
 					got = 1 if wg == c.slice(wi, wi + 4) else 0
 					if got == 0 and first == "":
 						first = "world_query %s: godot %s, the game %s" % [str(c.slice(0, wi)), str(wg), str(c.slice(wi, wi + 4))]
+				"tile_answer":
+					# collision.gd query over one cell given the row's shape
+					if move_pl == null:
+						move_pl = _move_player()
+					if move_level != c[0]:
+						move_level = c[0]
+						move_pl.coll = _move_coll(coll, doc["move_levels"][c[0]])
+						obj_level = -1
+					var tc: KFCollision = move_pl.coll
+					var ti := (40 * KFCollision.W + 40) * 6
+					var t_was := tc.cells.slice(ti, ti + 6)
+					var t_put := [255, 0, 0, c[1], c[2], c[3]]
+					for i in 6:
+						tc.cells[ti + i] = t_put[i]
+					var t_r := [tc.radius, tc.body]
+					tc.radius = c[7]
+					tc.body = c[8]
+					var tq := tc.query(c[4], c[5], c[6])
+					tc.radius = t_r[0]
+					tc.body = t_r[1]
+					for i in 6:
+						tc.cells[ti + i] = t_was[i]
+					var t_got := [tq["mask"], tq["floor"], tq["ceil"], tq["push"], tq["push_angle"], tc.layer_offset]
+					got = 1 if t_got == c.slice(9, 15) else 0
+					if got == 0 and first == "":
+						first = "tile_answer %s: godot %s, the game %s" % [str(c.slice(0, 9)), str(t_got), str(c.slice(9, 15))]
 				"player_step", "player_height", "player_push", "player_place":
 					# player.gd _horizontal, or _move and _bob, on the level the row
 					# names, its objects the table's

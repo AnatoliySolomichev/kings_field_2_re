@@ -121,7 +121,12 @@ const LOOT := preload("res://loot.gd")   # game_basis, the game's turn in Godot'
 var m := PackedByteArray()         # effect_slots, as the game keeps them
 var current := -1                  # 0x801ba6f0: the slot being run, an offset into m
 var records := {}                  # kind -> its spell_table record (24 bytes)
-var layer_offset := 0              # collision_layer_offset after the last tile query
+var layer_offset: int:             # collision_layer_offset after the last tile query, anyone's
+	get:
+		return coll.layer_offset if coll != null else 0
+	set(v):
+		if coll != null:
+			coll.layer_offset = v
 var world = null                   # what the effects ask of the game; this node, or a stand-in
 var pulse := []                     # this frame's lighting from an effect: [near, far, k, rgb]
 var collide_actor := -1             # 0x801e648c: the creature the last query met
@@ -3707,16 +3712,21 @@ func slide(dx: int, dz: int) -> void:
 
 
 # A trap's strike (object_interpreter's .L200), which has no spell record:
-# its four attacks and no effect, strength 0x1388, stat 5, the point. The mask
-# whole, as attack_hit's: the player and a creature at once strike neither.
+# its row's +0x12..+0x14 the first three attacks and +0x15 the effect --
+# actor_attack_player's list is three attacks, the effect, five more attacks,
+# here 0 -- strength 0x1388, stat 5, the point. Every trap's effect has 0x40,
+# the hard push, and level 18's two of 0x43 poison. Until 2026-12-25 the
+# fourth was taken for an attack: too much damage, a weak push, no poison.
+# The mask whole, as attack_hit's: the player and a creature at once strike
+# neither.
 # @port helper -- attack_hit's two halves, for what a trap hands actor_attack_player
 func trap_hit(code: int, att: Array, pct: int, p: Array) -> void:
-	var at := [int(att[0]), int(att[1]), int(att[2]), int(att[3]), 0, 0, 0, 0]
+	var at := [int(att[0]), int(att[1]), int(att[2]), 0, 0, 0, 0, 0]
 	var lo := code & 0xFFF0FFFF
 	var point := Vector3i(int(p[0]), int(p[1]), int(p[2]))
 	if lo == 0x80:
 		if player and player.has_method("take_effect"):
-			player.call("take_effect", at, 0, 0x1388, pct, point)
+			player.call("take_effect", at, int(att[3]), 0x1388, pct, point)
 		return
 	if lo != 0x10 or collide_actor < 0:
 		return
@@ -4085,8 +4095,6 @@ func collide_query(x: int, y: int, z: int, r: int, h: int, flags: int) -> int:
 		surface18 = int(coll.surfaces.get(0x18, 100000))   # seeded 100000 (0x8003265c)
 		collision_surface = int(q["floor"])
 		mask = int(q["mask"])
-		var at := int(q["at"])
-		layer_offset = 5 if at >= 0 and at % 6 != 0 else 0
 	if not inside:
 		return _kept(mask)
 	var cx := x >> 11

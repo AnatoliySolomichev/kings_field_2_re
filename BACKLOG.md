@@ -1888,6 +1888,21 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: the steep slopes across a corner, a hidden wall's
+floor and what a trap's blow carries (2026-12-25).** Three things the whole
+loop's frames (tools/worldframe.py) stopped at. Shape opcodes 0x32, 0x33 and
+0x34 -- a slope that runs across the cell -- leave `tile_push` and its angle
+like 0x30 and 0x35 when their run is under 0x40; the port's left none, so the
+player stood on slopes the game slides them off. tools/gdcoll.py exported only
+the shapes a level's grid uses and the lift doors' own; a hidden wall (opcode
+0x54, levels 0, 12 and 15) stamps shapes of its own as it opens -- 0x4e on level
+0 -- and the port had no floor there. All 256 go out now. And a trap's row
+`+0x12..+0x15` is three attacks and the effect, not four attacks: the port did
+too much damage, pushed weakly and never poisoned (level 18's two of 0x43).
+`collision_layer_offset` is one word in the port as in the game now, whoever
+asked last. tools/routines.py `tile_answer_cases` holds the whole answer of
+`tile_collision`, 2000 of 2000.
+
 **Found later, and fixed: what a level was like when it was come back to
 (2026-12-25).** `tools/objectframe.py` ends each sequence by leaving the level
 now: a few things taken, a few made as a creature's drop is, the game's own

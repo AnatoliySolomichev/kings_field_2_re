@@ -452,6 +452,7 @@ def cases(n=300, snap=SNAP):
      out["player_place"]) = player_move_cases(0x2E3F8)
     out["blow_struck"] = strike_cases(random.Random(0x2DCD8))
     out["world_query"] = world_query_cases(0x33F38)
+    out["tile_answer"] = tile_answer_cases(0x3260C)
     out["drop"] = drop_cases(cpu, random.Random(0x46294))
     out["actor_activate"] = activate_cases(cpu, random.Random(0x4C1F0))
     out["actor_spawn"] = actor_spawn_cases(cpu, random.Random(0x4B868))
@@ -2610,7 +2611,7 @@ def move_level(cpu, lv):
         fence.append((1 if g[4] & 0x40 else 0) | (2 if g[9] & 0x40 else 0))
     tail, offs = tiles.table(lv)
     shapes = {}
-    for sid in sorted(set(cells[0::3]) | {255}):
+    for sid in range(256):                   # every shape: what opens stamps some the grid has not
         hdr, ins = tiles.shape(tail, offs[sid])
         if hdr is not None:
             shapes[str(sid)] = {"scale": hdr[2], "ins": [[op, [collision.s16(a) for a in args]] for op, args in ins]}
@@ -2833,6 +2834,48 @@ def _query_job(job):
         rows.append([li, x, y, z, r, h, flags] + player + [len(crowd)] + [v for c in crowd for v in c]
                     + [mask] + tiles + [s32(cpu.rd(COLLIDE_ACTOR, 4)), 1])
     return rows
+
+
+def _tile_job(job):
+    """tile_answer_cases on one level."""
+    import mipsrun
+    import tiles
+    seed, li, lv, per = job
+    rg = random.Random(seed * 100 + li)
+    cpu = mipsrun.level_cpu(lv)
+    tail, offs = tiles.table(lv)
+    shapes = [s for s in range(256) if tiles.shape(tail, offs[s])[0] is not None]
+    slopes = [s for s in shapes if any(op in (0x30, 0x32, 0x33, 0x34, 0x35) for op, _ in tiles.shape(tail, offs[s])[1])]
+    cx, cz = 40, 40
+    cell = LEVEL_GRID + 800 * cz + 10 * cx
+    rows = []
+    for _ in range(per):
+        shape, rot = rg.choice(slopes if slopes and rg.random() < 0.7 else shapes), rg.randrange(4)
+        base = rg.randrange(20, 200)
+        for off, v in ((0, 0xFF), (1, 0), (2, 0), (3, 0xFF), (4, 0), (5, 0), (6, base), (7, rot), (8, shape), (9, 0)):
+            cpu.wr(cell + off, 1, v)
+        x, z = (cx << 11) + rg.randrange(0x800), (cz << 11) + rg.randrange(0x800)
+        y = -(base << 7) + rg.randrange(-0x900, 0x500)
+        r, h = rg.choice((0xA, 0x64, 0x320, rg.randrange(0x700))), rg.choice((0xA, 0x6A4, rg.randrange(1, 0x1000)))
+        mask = call(cpu, COLLIDE_QUERY, x, y, z, r, h, 1)
+        rows.append([li, shape, rot, base, x, y, z, r, h, mask]
+                    + [s32(cpu.rd(a, 4)) for a in (0x801E6474, 0x801E6478, 0x801E6498, 0x801E649C)]
+                    + [cpu.rd(0x801E646E, 2), 1])
+    return rows
+
+
+def tile_answer_cases(seed, levels=MOVE_LEVELS, per=250):
+    """tile_collision whole, the game's own: any of a level's 256 shapes,
+    turned any way, put in one cell's upper layer at a base of its own, a
+    point anywhere over it -- seven in ten a shape with a slope (0x30,
+    0x32..0x35). Each row: the level's index, the shape, the rotation, the
+    base, x, y, z, the radius, the height; the mask, collision_surface,
+    collision_ceiling, tile_push, tile_push_angle and
+    collision_layer_offset, and 1."""
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(4) as pool:
+        made = list(pool.map(_tile_job, [(seed, li, lv, per) for li, lv in enumerate(levels)]))
+    return [r for m in made for r in m]
 
 
 def world_query_cases(seed, levels=MOVE_LEVELS, per=150):

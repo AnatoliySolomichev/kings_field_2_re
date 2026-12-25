@@ -3904,8 +3904,7 @@ func _horizontal(angle: int, dist: int) -> void:
 				continue
 			gx = tx
 			gz = tz
-			if int(q["at"]) >= 0:         # 0x8002e590: the layer that step was asked on
-				layer = 5 if int(q["at"]) % 6 == 3 else 0
+			layer = coll.layer_offset     # 0x8002e590: the layer that step was asked on
 			step.x = s4                   # 0x8002ec7c: whatever it ends on
 			step.z = s2
 			return

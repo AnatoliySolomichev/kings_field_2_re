@@ -312,7 +312,11 @@ collision_ceiling  0x801e6478   the base - 40000 on entry (0xffff63c0 at
 tile_push          0x801e6498   zeroed on entry; a ramp -- 0x30 or 0x35 --
 tile_push_angle    0x801e649c   whose run op5 is under 0x40 writes
                                 (op4 << 7) / op5 and face << 10 (0x80033710),
-                                once the point is within its span
+                                once the point is within its span; the slopes
+                                across a corner do the same with their pitch
+                                and run: 0x32 face * 0x400 - 0x200, off its
+                                two flats only (0x80033564), 0x33 and 0x34
+                                face * 0x400 + 0x200 (0x8003329c, 0x800333f4)
 ```
 
 **`0x35`** (4 uses, none on level 0) is `0x30` with a top: the same span and
@@ -3533,7 +3537,9 @@ turned by the angles with the yaw a half turn on, from its place.
 player; 0x51 asks of the row's two bytes at `+0xc` and `+0xd`, in turn, and
 stops at the first met. Anything there and `+0x40` clear: `+0x40` 1 and
 `actor_attack_player(mask, 0x80, 0, 0x1388, 5, +0x39, row +0x12..+0x15, 0, 0,
-0, 0, 0, the point)`. Nothing there: `+0x40` 0. So it strikes once a meeting,
+0, 0, 0, the point)` -- three attacks, `+0x15` the effect (0x40, the hard push, on
+every trap, and 0x43, with poison, on two of level 18's), and five attacks of 0.
+Nothing there: `+0x40` 0. So it strikes once a meeting,
 and the mask goes whole: a creature and the player at once, 0x90, strike
 neither. The flags 0x80 give the player no experience of what a trap kills.
 

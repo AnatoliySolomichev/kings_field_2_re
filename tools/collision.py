@@ -253,6 +253,13 @@ def diag_ramp(face, tx, tz, op):
     return s16(op[0]) - ((a2 - op1) // op5) * op4
 
 
+def diag_slopes(face, tx, tz, op):
+    """Whether 0x32's slope, not one of its two flats, is under the point
+    (0x80033564): past op1, or short of op2."""
+    a2 = min((0x800 + tz - tx, tx + tz, 0x800 + tx - tz, 0x1000 - tx - tz)[face], s16(op[2]))
+    return s16(op[1]) < a2 or a2 < s16(op[2])
+
+
 def ceiling(s3, base, cur, op):
     """Handler 0x11: a slab overhead.
 
@@ -469,20 +476,32 @@ def collide(lvl, x, y, z, radius, base=None, cx=None, cz=None, arg5=None,
                 if y > hi:
                     mask |= DIAG_BIT
         elif op == 0x32 and len(args) >= 6:
-            d = diag_ramp((s16(args[3]) + rot) & 3, tx, tz, args)
-            if d is not None and d + base < cur:
+            face = (s16(args[3]) + rot) & 3
+            d = diag_ramp(face, tx, tz, args)
+            if d is None:
+                continue
+            if d + base < cur:
                 cur = d + base
                 if cur < y:
                     mask |= FLOOR_BIT
+            if s16(args[5]) < STEEP and diag_slopes(face, tx, tz, args):
+                push = trunc(s16(args[4]) << 7, s16(args[5]))      # 0x80033564
+                push_angle = (face << 10) - 0x200
         elif op == 0x11 and len(args) >= 2:
             bit, cur, ceil = ceiling(s3, base, cur, args)
             mask |= bit
         elif op in (0x33, 0x34) and len(args) >= 4:
-            d = diagonal((s16(args[1]) + rot) & 3, tx, tz, args, op == 0x34)
-            if d is not None and d + base < cur:
+            face = (s16(args[1]) + rot) & 3
+            d = diagonal(face, tx, tz, args, op == 0x34)
+            if d is None:
+                continue
+            if d + base < cur:
                 cur = d + base
                 if cur < y:
                     mask |= FLOOR_BIT
+            if s16(args[3]) < STEEP:                               # 0x8003329c, 0x800333f4
+                push = trunc(s16(args[2]) << 7, s16(args[3]))
+                push_angle = (face << 10) + 0x200
         elif op == 0x24 and len(args) >= 5:
             if not slab((s16(args[4]) + rot) & 3, tx, tz, a3, args):
                 continue

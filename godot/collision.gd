@@ -462,17 +462,30 @@ func _ramp(f: int, tx: int, tz: int, a3: int, t6: int, a: Array) -> int:
 # Handler 0x32: a floor sloping along a diagonal, clamped into op1..op2.
 # @orig game:0x80033460 tile_collision+0xe54  status:verified -- opcode 0x32; 166 of 166 logged calls on cells carrying it
 func _diag_ramp(f: int, tx: int, tz: int, a: Array) -> int:
-	var a2 := CELL + tz - tx
-	match f:
-		1: a2 = tx + tz
-		2: a2 = CELL + tx - tz
-		3: a2 = 0x1000 - tx - tz
+	var a2 := _corner_way(f, tx, tz)
 	var op1 := int(a[1])
 	var op5 := int(a[5])
 	if a2 < op1 or op5 == 0:
 		return NO_SURFACE
 	a2 = min(a2, int(a[2]))
 	return int(a[0]) - ((a2 - op1) / op5) * int(a[4])
+
+
+# @port helper -- how far across the cell from one corner to the other a point is, by the face
+static func _corner_way(f: int, tx: int, tz: int) -> int:
+	match f:
+		1: return tx + tz
+		2: return CELL + tx - tz
+		3: return 0x1000 - tx - tz
+	return CELL + tz - tx
+
+
+# Whether 0x32's slope is under the point, not one of its two flats: past op1,
+# or short of op2.
+# @port helper -- the test 0x80033564 makes before it leaves the push
+static func _diag_slopes(f: int, tx: int, tz: int, a: Array) -> bool:
+	var a2 := mini(_corner_way(f, tx, tz), int(a[2]))
+	return int(a[1]) < a2 or a2 < int(a[2])
 
 
 # Handlers 0x33 and 0x34: a corner slope, following the nearer axis or the
@@ -530,11 +543,15 @@ func _layer(i: int, ymid: int) -> int:
 # plane_depth_check reads them.
 var surfaces := {}
 var flags := 0                       # the fifth argument's top nibble, which only 0x18 reads
+# collision_layer_offset (0x801e646e), 0 or 5: the layer the last tile_collision
+# looked at, whoever asked it -- one word for the player, the creatures and the
+# effects, which effect_move reads after an ask of no tiles too
+var layer_offset := 0
 var scratch := 0                     # collision_scratch (0x801e6470): the base collide_at_cell last read
 
 
 # `lay`, 0 or 3, puts the layer outright, as collide_at_cell does.
-# @orig game:0x8003260c tile_collision  status:verified -- 8075 of 8078 logged calls, through tools/collision.py
+# @orig game:0x8003260c tile_collision  status:verified -- 8075 of 8078 logged calls, through tools/collision.py; its whole answer -- the mask, the surface, the ceiling, the push and its angle, the layer -- tools/routines.py tile_answer_cases, 2000 of 2000 of the game's own over eight levels; the self-test
 func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 	if ymid == 0x7FFFFFFF:
 		ymid = y - (body >> 1)
@@ -544,6 +561,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 	var cx := x >> 11
 	var cz := z >> 11
 	if cx < 0 or cx >= W or cz < 0 or cz >= W:
+		layer_offset = 0                # 0x800325dc: the cell off the map, its lower layer
 		return out
 	var i := (cz * W + cx) * 6 + (_layer((cz * W + cx) * 6, ymid) if lay < 0 else lay)
 	var sid := cells[i]
@@ -551,6 +569,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 	var base := -128 * cells[i + 2]
 	out["ceil"] = base + CEIL_START
 	out["at"] = i                    # the cell and layer, what 0x801e6468 holds
+	layer_offset = 5 if i % 6 != 0 else 0
 	out["base"] = base               # collision_scratch, as select_cell_layer leaves it
 	if not shapes.has(key):             # 255 is a shape too: the void (tools/collision.py Level.shape)
 		return out
@@ -616,17 +635,27 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 				if not (cur < y):
 					mask &= ~0x205
 		elif op == 0x32 and a.size() >= 6:
-			var d2 := _diag_ramp((int(a[3]) + rot) & 3, tx, tz, a)
-			if d2 != NO_SURFACE and d2 + base < cur:
-				cur = d2 + base
-				if cur < y:
-					mask |= FLOOR_BIT
+			var f2 := (int(a[3]) + rot) & 3
+			var d2 := _diag_ramp(f2, tx, tz, a)
+			if d2 != NO_SURFACE:
+				if d2 + base < cur:
+					cur = d2 + base
+					if cur < y:
+						mask |= FLOOR_BIT
+				if int(a[5]) < STEEP and _diag_slopes(f2, tx, tz, a):     # 0x80033564
+					push = _idiv(int(a[4]) << 7, int(a[5]))
+					push_angle = (f2 << 10) - 0x200
 		elif (op == 0x33 or op == 0x34) and a.size() >= 4:
-			var d3 := _corner((int(a[1]) + rot) & 3, tx, tz, a, op == 0x34)
-			if d3 != NO_SURFACE and d3 + base < cur:
-				cur = d3 + base
-				if cur < y:
-					mask |= FLOOR_BIT
+			var f3 := (int(a[1]) + rot) & 3
+			var d3 := _corner(f3, tx, tz, a, op == 0x34)
+			if d3 != NO_SURFACE:
+				if d3 + base < cur:
+					cur = d3 + base
+					if cur < y:
+						mask |= FLOOR_BIT
+				if int(a[3]) < STEEP:         # 0x8003329c, 0x800333f4
+					push = _idiv(int(a[2]) << 7, int(a[3]))
+					push_angle = (f3 << 10) + 0x200
 		elif op == 0x23 and a.size() >= 4:
 			if _diag_wall((int(a[3]) + rot) & 3, tx, tz, a3, a):
 				var lo := int(a[1]) + base

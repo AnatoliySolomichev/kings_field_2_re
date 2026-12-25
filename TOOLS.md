@@ -2374,6 +2374,12 @@ drop_record`. `player_controller`'s states 7 and 9, a scene's walk
 there and back (`scene_walk_cases`): 800 of 800 frames against `player.gd
 scene_walk`.
 
+`tile_answer_cases` asks `tile_collision` alone and for everything it leaves:
+any of a level's 256 shapes, turned any way, in one cell, the mask, the
+surface, the ceiling, the push and its angle and the layer after it -- 2000 of
+2000, seven in ten of them slopes. `tools/gdcoll.py` exports all 256 shapes for
+it, and for what an opened wall stamps into a cell.
+
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
 ```
