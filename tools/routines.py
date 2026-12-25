@@ -414,6 +414,7 @@ def cases(n=300, snap=SNAP):
     out["give_point"] = give_point_cases(cpu, rg)
     out["key_test"] = key_test_cases(cpu, rg)
     out["map_walk"] = map_walk_cases(cpu, rg)
+    out["fly_anim"] = fly_anim_cases(cpu, rg)
     return out
 
 
@@ -1088,7 +1089,7 @@ def clock_cases(cpu, rg, n=300):
                 rows.append([which, clock, rate, 0, cpu.rd(act + 0x18, 2), cpu.rd(act + 0x66, 2), 1])
             else:
                 clock = clock & 0xFFF
-                step = rg.choice((0, 1, 0x40, 0x100, rg.randrange(0x800)))
+                step = rg.choice((0, 1, 0x40, 0x100, rg.randrange(0x800), 0x8000, rg.randrange(0x10000)))
                 t = rg.choice((clock, clock - 1, clock - step, clock - step - 1, rg.randrange(0x1000)))
                 t &= 0xFFFF
                 cpu.wr(act + 0x18, 2, clock)
@@ -1219,6 +1220,54 @@ def map_walk_cases(cpu, rg, n=600):
                 set_at, value = k, b
                 break
         rows.append([busy, phase, x, z, set_at, value, 1])
+    return rows
+
+
+FLY_ANIM, ANIM_PLUS2_ON = 0x8004F008, 0x80199150
+
+
+def fly_anim_cases(cpu, rg, n=600):
+    """sub_8004f008, a flier's animation by its turn and its climb, the
+    game's own: a creature laid at scratch as the current actor -- its turn
+    +0x58, vertical speed +0x52, animation +0xc, clock +0x18 and step +0x66
+    strewn, the edges among them -- and the five animations and the rate it
+    is handed, now and then two the same or 0xff. The byte 0x80199150 that
+    would add 2 to the animation held at 0, as every snapshot has it (ai.gd
+    start_anim). Each row: base, left, right, climb, dive, rate, turn, vy,
+    anim, clock, step, the animation, the clock and the step after, and 1."""
+    act = SCRATCH + 0x600
+    keep_actor, keep_on = cpu.rd(CURRENT_ACTOR, 4), cpu.rd(ANIM_PLUS2_ON, 1)
+    cpu.wr(CURRENT_ACTOR, 4, act)
+    cpu.wr(ANIM_PLUS2_ON, 1, 0)
+    rows = []
+    for _ in range(n):
+        five = rg.sample(range(1, 0x30), 5)
+        if rg.random() < 0.15:
+            i, j = rg.sample(range(5), 2)
+            five[i] = five[j]
+        if rg.random() < 0.05:
+            five[rg.randrange(5)] = 0xFF
+        base, left, right, climb, dive = five
+        anim = rg.choice(five + five + [rg.randrange(0x30)])
+        turn = rg.choice((0, 1, -1, rg.randrange(-0x40, 0x41), rg.randrange(-0x8000, 0x8000)))
+        t = abs(turn)
+        vy = rg.choice((9, 10, 11, 12, -9, -10, -11, 0, t + rg.choice((-1, 0, 1)), -t + rg.choice((-1, 0, 1)),
+                        rg.randrange(-0x40, 0x41), rg.randrange(-0x8000, 0x8000)))
+        vy = max(-0x8000, min(0x7FFF, vy))
+        clock = rg.choice((0, 0x7FF, 0x800, 0xFFE, 0xFFF, rg.randrange(0x1000), rg.randrange(0x10000)))
+        step = rg.choice((0, 1, 0x40, rg.randrange(0x800), rg.randrange(0x10000)))
+        rate = rg.choice((0, 1, -1, 0x40, -0x40, 0x7FFF, -0x8000, rg.randrange(-0x200, 0x200),
+                          rg.randrange(-0x8000, 0x8000)))
+        cpu.wr(act + 0x58, 2, turn & 0xFFFF)
+        cpu.wr(act + 0x52, 2, vy & 0xFFFF)
+        cpu.wr(act + 0xC, 1, anim)
+        cpu.wr(act + 0x18, 2, clock)
+        cpu.wr(act + 0x66, 2, step)
+        call(cpu, FLY_ANIM, base, left, right, climb, dive, rate)
+        rows.append([base, left, right, climb, dive, rate, turn, vy, anim, clock, step,
+                     cpu.rd(act + 0xC, 1), cpu.rd(act + 0x18, 2), cpu.rd(act + 0x66, 2), 1])
+    cpu.wr(CURRENT_ACTOR, 4, keep_actor)
+    cpu.wr(ANIM_PLUS2_ON, 1, keep_on)
     return rows
 
 

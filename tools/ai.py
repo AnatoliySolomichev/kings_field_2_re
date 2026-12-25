@@ -179,7 +179,7 @@ def clock_loop(a, rate):
 
 def clock_passed(a, t):
     """actor_clock_passed (0x8004db98): t crossed in this frame's step."""
-    return t < a["clock"] and not t < a["clock"] - a["step"]
+    return t < a["clock"] and not t < a["clock"] - s16(a["step"])     # +0x66 read by lh
 
 
 def start_anim(a, anim):

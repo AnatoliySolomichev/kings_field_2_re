@@ -3898,7 +3898,7 @@ func _routines() -> bool:
 							KFCreatureAI.clock_loop(ca, c[2])
 							c_got = [int(ca["clock"]) & 0xFFFF, int(ca["step"]) & 0xFFFF]
 						_:
-							ca["step"] = KFCreatureAI.s16(c[2])
+							ca["step"] = c[2]
 							c_got = [1 if KFCreatureAI.clock_passed(ca, c[3]) else 0, 0]
 					got = 1 if c_got == c.slice(4, 6) else 0
 					if got == 0 and first == "":
@@ -3925,6 +3925,14 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"fly_anim":
+					# ai.gd fly_anim on a creature's five fields
+					var fa := {"turn": c[6], "vy": c[7], "anim": c[8], "clock": c[9], "step": c[10]}
+					KFCreatureAI.fly_anim(fa, c[0], c[1], c[2], c[3], c[4], c[5])
+					var fa_got := [int(fa["anim"]) & 0xFF, int(fa["clock"]) & 0xFFFF, int(fa["step"]) & 0xFFFF]
+					got = 1 if fa_got == c.slice(11, 14) else 0
+					if got == 0 and first == "":
+						first = "fly_anim %s: godot %s, the game %s" % [str(c.slice(0, 11)), str(fa_got), str(c.slice(11, 14))]
 				"map_walk":
 					# map.gd walk behind its gate, over walked bits cleared first
 					var keep_busy := KFGame.level_change_busy

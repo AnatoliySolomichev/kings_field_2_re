@@ -2182,7 +2182,13 @@ eye_point`. And `key_test` (`key_test_cases`): an object's opcode, state
 and lock and the key strewn, 600 of 600 against `loot.gd key_test`. And
 the map's mark of the cell walked (`map_walk_cases`): `player_controller`'s
 stretch from `0x80031010`, `level_change_busy`, its phase and the place
-strewn, 600 of 600 against `map.gd walk`.
+strewn, 600 of 600 against `map.gd walk`. And a flier's animation
+(`fly_anim_cases`): `sub_8004f008` over a creature's turn, climb,
+animation, clock and step and the five animations and the rate it is
+handed, 600 of 600 against `ai.gd fly_anim`. It found `actor_clock_passed`
+reading the step as a signed halfword: after a rate of -0x8000 nothing
+passes. `clock_cases` now strews steps of 0x8000 and past, where the old
+unsigned reading fails 16 of 300.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

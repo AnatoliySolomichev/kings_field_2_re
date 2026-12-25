@@ -159,10 +159,10 @@ static func clock_loop(a: Dictionary, rate: int) -> void:
 	a["clock"] = (int(a["clock"]) + rate) & 0xFFF
 
 
-# @orig game:0x8004db98 actor_clock_passed  status:verified -- the same check, 300 of 300 over clocks, steps and times about their edges
+# @orig game:0x8004db98 actor_clock_passed  status:verified -- the same check, 300 of 300 over clocks, steps (0x8000 and past among them) and times about their edges; the step is read as the signed halfword the game's lh gives, so after a rate of -0x8000 nothing passes
 static func clock_passed(a: Dictionary, t: int) -> bool:
 	# actor_clock_passed (0x8004db98)
-	return t < int(a["clock"]) and not t < int(a["clock"]) - int(a["step"])
+	return t < int(a["clock"]) and not t < int(a["clock"]) - s16(int(a["step"]))
 
 
 # @orig game:0x8004c130 actor_start_anim  status:verified -- inside actor_tick's arm_check, the animation (+0xc) and its clock (+0x18) every frame, 52 861 of 52 861; its +2 while the byte 0x80199150 is set for the actor the word 0x80199148 names is left out: nothing writes either (tools/ai.py anim_flag_check: their 4 reads, in this routine and sub_8004c184, and no store, address made or word pointing there in the 4 executables and 28 overlays; 0 in 22 of 22 snapshots)
@@ -1742,7 +1742,7 @@ func fly_to(a: Dictionary, target: Array, speed: int, most: int, accel: int, tur
 # turn's sign, climbing or diving when the vertical velocity (past 10 either
 # way) is more than the turn; the base one looping and switched at the loop's
 # end, the others run to the half and then to their end before the next.
-# @orig game:0x8004f008 sub_8004f008  status:transcribed -- tools/ai.py fly_anim, which the game's own holds (arm_check)
+# @orig game:0x8004f008 sub_8004f008  status:verified -- tools/routines.py fly_anim_cases, 600 of 600 calls of the game's own over a creature's strewn turn, climb, animation, clock and step and the five animations and the rate handed it; the self-test (and tools/ai.py fly_anim, which the game's own actor_tick holds, arm_check)
 static func fly_anim(a: Dictionary, base: int, left: int, right: int, climb: int, dive: int,
 		rate: int) -> void:
 	var want := base
