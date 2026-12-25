@@ -2312,20 +2312,29 @@ def report(spec, cs, out=sys.stdout):
     return seen_in, seen_out
 
 
+def _cases_of(name):
+    return cases(SPECS[name])
+
+
 def export(out_dir):
-    """against.json: every Spec's cases, for godot/selftest.gd _against."""
+    """against.json: every Spec's cases, for godot/selftest.gd _against. The
+    Specs are run in four processes, each Spec drawing from its own seed, and
+    written in their order."""
+    import multiprocessing
     doc = {"_note": "tools/against.py: the game's own code over its cases -- what each "
                     "routine read before writing (in: state, rom: the executable's own), "
                     "what it left (out), the calls it made to what was stood in for "
                     "(calls) and its rand draws -- for the self-test to hold the port's "
                     "function to, through its script's MEM",
            "routines": []}
-    for spec in SPECS.values():
+    with multiprocessing.get_context("fork").Pool(4) as pool:
+        made = pool.map(_cases_of, list(SPECS), chunksize=1)
+    for spec, cs in zip(SPECS.values(), made):
         doc["routines"].append({
             "routine": spec.name, "address": spec.address, "script": spec.script,
             "function": spec.function, "allow": {str(k): v for k, v in spec.allow.items()},
             "unmade": spec.unmade,
-            "cases": cases(spec)})
+            "cases": cs})
     path = os.path.join(out_dir, "against.json")
     with open(path, "w") as fh:
         json.dump(doc, fh, separators=(",", ":"))

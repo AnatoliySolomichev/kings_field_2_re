@@ -2110,7 +2110,14 @@ CASE_EXPORTS = (("against", "the cases against the game's own"),
                 ("cardq", "the card's question"),
                 ("sage", "the sage"),
                 ("records", "the records"),
-                ("smith", "the smith"))
+                ("smith", "the smith"),
+                ("routines", "the routine cases"),
+                ("effects", "the effect cases"),
+                ("libsnd", "the libsnd cases"),
+                ("guide", "the guide's pages"),
+                ("pausescreen", "the PAUSE screen"),
+                ("menumodel", "the menus' turning model"),
+                ("ai", "the creature machine cases"))
 
 
 def case_export(name, out):
@@ -2135,6 +2142,28 @@ def case_export(name, out):
     elif name == "smith":
         import smith
         smith.export(out)
+    elif name == "routines":
+        import routines
+        routines.export(out)
+    elif name == "effects":
+        import effects
+        effects.export(out)
+        effects.export_strikes(out)
+    elif name == "libsnd":
+        import libsnd
+        libsnd.export(out)
+    elif name == "guide":
+        import ui
+        ui.export_guide(out)
+    elif name == "pausescreen":
+        import pausescreen
+        pausescreen.export(out)
+    elif name == "menumodel":
+        import menumodel
+        menumodel.export(out)
+    elif name == "ai":
+        import ai
+        ai.export_cases(out)
 
 
 def _case_child(name, what, out, w):
@@ -2159,7 +2188,7 @@ def start_case_exports(out="out/godot"):
     jobs = []
     for name, what in CASE_EXPORTS:
         r, w = ctx.Pipe(duplex=False)
-        p = ctx.Process(target=_case_child, args=(name, what, out, w), daemon=True)
+        p = ctx.Process(target=_case_child, args=(name, what, out, w))
         p.start()
         w.close()
         jobs.append((what, p, r))
@@ -2243,24 +2272,13 @@ def project(lv, out="out/godot", start=(57, 4), cases=True):
     # project now starts. world.tscn is still the level and boot.gd hands over
     # to it the way SLUS_002.55 hands over to GAME.EXE.
     open(f"{out}/boot.tscn", "w").write(BOOT_SCENE)
-    for name in ("player.gd", "collision.gd", "selftest.gd", "ghost.gd",
-                 "labels.gd", "pad.gd", "boot.gd", "opening.gd",
-                 "cutscene.gd", "actors.gd", "levelup.gd",
-                 "game.gd", "objects.gd", "escript.gd", "items.gd",
-                 "damage.gd", "equip.gd", "objcoll.gd", "scroll.gd",
-                 "doors.gd", "sky.gd", "hud.gd", "compass.gd", "ai.gd",
-                 "weapon.gd", "anim.gd", "effects.gd", "held.gd",
-                 "loot.gd", "messages.gd", "document.gd", "talk.gd", "info.gd", "menu.gd",
-                 "crossing.gd", "card.gd", "levelstate.gd", "loadscreen.gd", "useitem.gd",
-                 "levelin.gd", "triggers.gd", "ticks.gd", "lake.gd", "barrels.gd", "fountains.gd", "ending.gd", "deaths.gd", "scenes.gd",
-                 "teleports.gd", "pedestals.gd", "levers.gd", "traps.gd", "warps.gd", "props.gd", "view.gd",
-                 # the sound: until 2026-11-16 these four were left to whatever
-                 # copy the project already had, and a new audio.gd never reached it
-                 "audio.gd", "sound.gd", "libsnd.gd", "spu.gd", "ambient.gd",
-                 "walk.gd", "light.gd", "objtable.gd", "objrec.gd", "worldcheck.gd", "titlecheck.gd", "usecheck.gd",
-                 "grid.gd", "objplace.gd", "lighttable.gd", "map.gd", "seq.gd", "heap.gd",
-                 "actortable.gd", "menumodel.gd", "interact.gd", "capture.gd", "music.gd",
-                 "rand.gd"):
+    # Every script there is, but viewer.gd, which is the gallery's own: a list
+    # by hand left new ones out twice -- the sound's until 2026-11-16,
+    # interpret.gd and levelload.gd on 2026-12-25 -- and the project went on
+    # with whatever copy it already had.
+    for name in sorted(os.path.basename(q) for q in glob.glob("godot/*.gd")):
+        if name == "viewer.gd":
+            continue
         shutil.copyfile(f"godot/{name}", f"{out}/{name}")
     try:
         import opening
@@ -2304,12 +2322,6 @@ def project(lv, out="out/godot", start=(57, 4), cases=True):
     except Exception as e:
         print(f"creature animation skipped: {e}")
     try:
-        import effects
-        effects.export(out)
-        effects.export_strikes(out)
-    except Exception as e:
-        print(f"effect cases skipped: {e}")
-    try:
         import doors
         doors.export(out)
     except Exception as e:
@@ -2335,11 +2347,6 @@ def project(lv, out="out/godot", start=(57, 4), cases=True):
     except Exception as e:
         print(f"sound cases skipped: {e}")
     try:
-        import libsnd
-        libsnd.export(out)
-    except Exception as e:
-        print(f"libsnd cases skipped: {e}")
-    try:
         import spu
         spu.export(out)
     except Exception as e:
@@ -2349,11 +2356,6 @@ def project(lv, out="out/godot", start=(57, 4), cases=True):
         vab.godot(out)
     except Exception as e:
         print(f"the sound banks skipped: {e}")
-    try:
-        import routines
-        routines.export(out)
-    except Exception as e:
-        print(f"routine cases skipped: {e}")
     try:
         import readables
         readables.export(out, lv)
@@ -2367,7 +2369,6 @@ def project(lv, out="out/godot", start=(57, 4), cases=True):
     try:
         import ui
         ui.export(out)
-        ui.export_guide(out)
     except Exception as e:
         print(f"menu pages skipped: {e}")
     try:
@@ -2421,11 +2422,6 @@ def project(lv, out="out/godot", start=(57, 4), cases=True):
     except Exception as e:                       # no disc, no maps
         print(f"level maps skipped: {e}")
     try:
-        import pausescreen
-        pausescreen.export(out)
-    except Exception as e:                       # no menu1, no PAUSE screen
-        print(f"the PAUSE screen skipped: {e}")
-    try:
         import hud
         hud.export(out)
     except Exception as e:                       # no disc, no panel
@@ -2436,20 +2432,10 @@ def project(lv, out="out/godot", start=(57, 4), cases=True):
     except Exception as e:                       # no disc, no compass
         print(f"compass skipped: {e}")
     try:
-        import menumodel
-        menumodel.export(out)
-    except Exception as e:                       # no disc, no turning model
-        print(f"the menus' turning model skipped: {e}")
-    try:
         import ai
         ai.export(out, lv)
     except Exception as e:                       # no disc, no behaviours
         print(f"creature behaviours skipped: {e}")
-    try:
-        import ai
-        ai.export_cases(out)
-    except Exception as e:                       # no snapshot, no creature cases
-        print(f"creature machine cases skipped: {e}")
     try:
         import view
         view.export(out)
@@ -2624,9 +2610,19 @@ def verify(out="out/godot"):
     # And then make it answer a question, because loading cleanly only says the
     # syntax is intact. `selftest.gd` replays the frames `tools/movement.py`
     # produced and prints how many of them the GDScript copy reproduced.
-    r = subprocess.run([godot, "--headless", "--path", out,
-                        "--script", "res://selftest.gd"],
-                       capture_output=True, text=True, timeout=900)
+    # The running world and the title's screen run beside it: each only reads
+    # the project, and keeps its card file under a name of its own.
+    from concurrent.futures import ThreadPoolExecutor
+    pool = ThreadPoolExecutor(3)
+
+    def script(name):
+        return pool.submit(subprocess.run, [godot, "--headless", "--path", out,
+                                            "--script", f"res://{name}.gd"],
+                           capture_output=True, text=True, timeout=900)
+    has_world = os.path.exists(f"{out}/world00.tscn")
+    test = script("selftest")
+    world, title = (script("worldcheck"), script("titlecheck")) if has_world else (None, None)
+    r = test.result()
     # a script error mid-way is a failure even when the counts come out: one
     # once made a check run over an empty table and say only that it differed
     errors = [ln.strip() for ln in (r.stdout + r.stderr).splitlines() if "SCRIPT ERROR" in ln]
@@ -2647,10 +2643,8 @@ def verify(out="out/godot"):
         return False
     # The running world, which neither of those reaches: level 0's scene put
     # up and played, the port's parts held to one another (worldcheck.gd).
-    if os.path.exists(f"{out}/world00.tscn"):
-        r = subprocess.run([godot, "--headless", "--path", out,
-                            "--script", "res://worldcheck.gd"],
-                           capture_output=True, text=True, timeout=900)
+    if has_world:
+        r = world.result()
         errors = 0
         for line in (r.stdout + r.stderr).splitlines():
             if line.startswith(("the world:", "the objects' light:", "the held weapon's light:", "a node made as the game runs:", "a thing given:", "the levels' code", "the trapped chest", "the map:", "the save point:", "the save point, unformatted:", "the traps to USE:", "the stamps in step:",
@@ -2661,9 +2655,7 @@ def verify(out="out/godot"):
             print("the running world disagrees with itself")
             return False
         # GAME.EXE's first screen, CONTINUE end to end into the world (titlecheck.gd)
-        r = subprocess.run([godot, "--headless", "--path", out,
-                            "--script", "res://titlecheck.gd"],
-                           capture_output=True, text=True, timeout=900)
+        r = title.result()
         errors = 0
         for line in (r.stdout + r.stderr).splitlines():
             if line.startswith("the title's screen, run:") or "SCRIPT ERROR" in line:
