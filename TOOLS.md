@@ -2233,7 +2233,9 @@ strewn, 400 of 400 against `levelin.gd free_slot` and `useitem.gd
 free_slot` both. And `sub_8004485c` (`objects_clear_cases`): the object
 table laid with three patterns and the drop counters not 0, every byte it
 changes and the counters, 3 of 3 against `objtable.gd objects_clear` and
-`loot.gd clear_drop_counts`.
+`loot.gd clear_drop_counts`. And `announce` (`announce_cases`): the
+message ring, its put index and the amounts and the code and value
+strewn, 400 of 400 against `messages.gd announce`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

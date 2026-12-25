@@ -60,13 +60,16 @@ var rects := []                    # per sprite: [subtract, add] TextureRects
 var page: Texture2D
 
 
-# @orig game:0x80041eec announce  status:transcribed
+# A banner asked for: under 0xf0 (as a signed word), into the ring's slot at
+# the put index if that is empty -- the code as a byte, gold's amount as a
+# halfword beside it -- and the index on, mod 8.
+# @orig game:0x80041eec announce  status:verified -- tools/routines.py announce_cases, 400 of 400 calls of the game's own over a strewn ring, put index and amounts and the code and value handed it, codes under 0 and past a byte and values past a halfword among them; the self-test
 static func announce(code: int, value := 0) -> void:
 	if code >= 0xF0 or ring[put] != EMPTY:
 		return
-	ring[put] = code
+	ring[put] = code & 0xFF
 	if code == GOLD:
-		amounts[put] = value
+		amounts[put] = value & 0xFFFF
 	put = (put + 1) & 7
 	KFInfo.note("banner: %d%s" % [code, (" (%d)" % value) if code == GOLD else ""])
 

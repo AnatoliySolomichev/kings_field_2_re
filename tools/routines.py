@@ -431,6 +431,7 @@ def cases(n=300, snap=SNAP):
     out["actor_move_3d"] = move3d_cases(cpu, rg)
     out["free_slot"] = free_slot_cases(rg)
     out["objects_clear"] = objects_clear_cases()
+    out["announce"] = announce_cases(cpu, rg)
     return out
 
 
@@ -1876,6 +1877,42 @@ def objects_clear_cases():
             if b != (i * m + c) & 0xFF:
                 diff += [i, b]
         rows.append([m, c, len(diff) // 2] + diff + [cpu.rd(DROP_COUNTS + 2 * k, 2) for k in range(3)] + [1])
+    return rows
+
+
+ANNOUNCE, MESSAGE_RING, MESSAGE_PUT, MESSAGE_AMOUNTS = 0x80041EEC, 0x801AEAED, 0x801AEAF6, 0x801AEAD8
+
+
+def announce_cases(cpu, rg, n=400):
+    """announce (0x80041eec), the game's own: the message ring's eight bytes
+    (0x801aeaed, 0xff for empty), its put index (0x801aeaf6) and the gold
+    amounts (0x801aead8) strewn, and the code and value handed it -- gold
+    (0x19), the codes either side of 0xf0, under 0 and past a byte, values
+    past a halfword among them; the three put back after. Each row: the
+    code, the value, the put index, the ring, the amounts, the three after,
+    and 1."""
+    keep = [cpu.rd(MESSAGE_RING + i, 1) for i in range(8)] + [cpu.rd(MESSAGE_PUT, 1)] \
+        + [cpu.rd(MESSAGE_AMOUNTS + 2 * i, 2) for i in range(8)]
+    rows = []
+    for _ in range(n):
+        ring = [0xFF if rg.random() < 0.6 else rg.randrange(0xF0) for _ in range(8)]
+        put = rg.randrange(8)
+        amounts = [rg.randrange(0x10000) for _ in range(8)]
+        code = rg.choice((0x19, 0x19, 0, 1, 0x10, 0xEF, 0xF0, 0xFF, rg.randrange(0xF0), rg.randrange(-5, 0),
+                          rg.randrange(0x100, 0x10000)))
+        value = rg.choice((0, 1, 100, 0xFFFF, rg.randrange(0x10000), rg.randrange(0x10000, 1 << 24)))
+        for i in range(8):
+            cpu.wr(MESSAGE_RING + i, 1, ring[i])
+            cpu.wr(MESSAGE_AMOUNTS + 2 * i, 2, amounts[i])
+        cpu.wr(MESSAGE_PUT, 1, put)
+        call(cpu, ANNOUNCE, code, value)
+        rows.append([code, value, put] + ring + amounts + [cpu.rd(MESSAGE_PUT, 1)]
+                    + [cpu.rd(MESSAGE_RING + i, 1) for i in range(8)]
+                    + [cpu.rd(MESSAGE_AMOUNTS + 2 * i, 2) for i in range(8)] + [1])
+    for i in range(8):
+        cpu.wr(MESSAGE_RING + i, 1, keep[i])
+        cpu.wr(MESSAGE_AMOUNTS + 2 * i, 2, keep[9 + i])
+    cpu.wr(MESSAGE_PUT, 1, keep[8])
     return rows
 
 

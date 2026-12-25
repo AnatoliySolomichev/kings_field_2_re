@@ -3925,6 +3925,21 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"announce":
+					# messages.gd announce over the ring, its put index and the
+					# amounts, put back after
+					var an_keep := [KFMessages.ring.duplicate(), KFMessages.amounts.duplicate(), KFMessages.put]
+					KFMessages.ring = PackedInt32Array(c.slice(3, 11))
+					KFMessages.amounts = PackedInt32Array(c.slice(11, 19))
+					KFMessages.put = c[2]
+					KFMessages.announce(c[0], c[1])
+					var an_got := [KFMessages.put] + Array(KFMessages.ring) + Array(KFMessages.amounts)
+					KFMessages.ring = an_keep[0]
+					KFMessages.amounts = an_keep[1]
+					KFMessages.put = an_keep[2]
+					got = 1 if an_got == c.slice(19, 36) else 0
+					if got == 0 and first == "":
+						first = "announce %d (%d) at %d: godot %s, the game %s" % [c[0], c[1], c[2], str(an_got), str(c.slice(19, 36))]
 				"objects_clear":
 					# objtable.gd objects_clear over the same pattern, and loot.gd
 					# clear_drop_counts over three counters not 0; both put back after
