@@ -3875,7 +3875,14 @@ contents' `+0xe` and hides them as the lid does; state 1 waits for the lock
 to read `0xfe`, then puts them back; state 2 counts `+0xa` up by `0x80` a
 frame and at `0xfff` frees them, state 3. `+1` is 0, so `render_walk` draws
 its model animated, the counter the clock: model 287's one animation, six
-segments run backwards, opens the lid. No snapshot holds one opened.
+segments run backwards, opens the lid. No snapshot holds one opened. As it
+opens it is heard, `object_sound(it, the row's +0xf)`, and, unless the type
+row's `+0xc` is `0xff`, `object_set_present(it, 1, +0xc)`: types 172 and 173,
+18 of the 37, are **niches in a wall** -- the loader leaves the wall's tile,
+`0x7d`, in the cell and the scale 0, and the opening takes the tile away and
+draws the model, the same wall with a panel that swings. In the port such a
+cell is a node of its own, `tNNN`, as a lift door's (held to the game's own
+arm, `tools/against.py`).
 
 **Taking a thing** -- `object_interact`'s `.L13` calls `object_give`
 (`0x8005db30`) for a class-`0x40` object, and stops the walk once one has been

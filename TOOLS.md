@@ -1882,6 +1882,7 @@ taken, beside the screenshot.
 ```
 python3 tools/shots.py            every snapshot on the level out/godot holds
 python3 tools/shots.py b chest1   just those, into out/shots/b.png and chest1.png
+KF_LEVEL=4 python3 tools/shots.py --out out/x     another level than the project was last set to
 python3 tools/shots.py --virtual  the same with no window (kwin_wayland's own
                                   screen in memory); --out DIR another build
 ```

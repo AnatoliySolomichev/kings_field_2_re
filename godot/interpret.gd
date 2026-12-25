@@ -68,7 +68,7 @@ func op_at(k: int) -> int:
 # what an arm writes of a later slot that one's arm sees in the same frame.
 # It stops where the port has to let frames go by that the game runs inside
 # the arm (a pad's warp).
-# @orig game:0x80047010 object_interpreter  status:transcribed -- whole: the walk in slot order and the switch, each arm its module's (PORT.md lists them, all but opcode 7's, 4's and 5's held to the game's own); worldcheck.gd holds the order to KFObjects.walk_plan, which is held to the game's own; current_object and current_object_type (0x80198394, 0x80198390) are the arms' arguments here
+# @orig game:0x80047010 object_interpreter  status:transcribed -- whole: the walk in slot order and the switch, each arm its module's, held to the game's own (PORT.md lists them); worldcheck.gd holds the order to KFObjects.walk_plan, which is held to the game's own; current_object and current_object_type (0x80198394, 0x80198390) are the arms' arguments here
 func walk() -> void:
 	for k in KFObjTable.COUNT:
 		var op := op_at(k)

@@ -1963,6 +1963,20 @@ alone): a creature of a radius past 0x800 -- the kinds of levels 5 and 11 of
 own marks, which `effects.gd collide_query` took without the 0x800, so that
 an effect a step from the player across a cell's edge passed them by.
 
+**Found later, and fixed: the niches in the walls opened with nothing to see,
+and a door shut in silence (2026-12-25).** The arms of `object_interpreter`
+that had only been read -- opcodes 2 to 5 and 7 -- run beside the port's
+(`tools/against.py`, 2300 of 2300). Eighteen of the 37 big chests, types 172
+and 173, are niches behind a panel of a wall: their type row's `+0xc` is the
+wall's tile, which the grid draws while the niche is shut with the record's
+scale 0, and opening one calls `object_set_present` (`0x80048a40`), the tile
+to `0xfc` and the model drawn. The port made neither call -- and its export
+baked the model at that scale of 0, a point -- so the wall stayed whole over
+what USE handed out. And `object_sound` was missing where a big chest opens
+(`0x80048a28`) and where a lift door and a gate start to shut (`0x80047234`,
+`0x800473e8`, `0x8004759c`, `0x800477f8`). A gate at rest now has bit 2 of
+its `+3` as the game's, off while it moves.
+
 **Found later, and fixed: a volley left a tilted creature from its level
 place (2026-12-25).** A volley's 0x8002 entry, an offset of its own -- most
 kinds that throw have one -- is turned by all three of the creature's angles

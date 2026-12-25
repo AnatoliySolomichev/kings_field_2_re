@@ -292,6 +292,8 @@ def lift_tiles(lv):
     the door's slot, that godot/doors.gd hides and shows as the stamps do. A
     trap that comes and goes (tools/traps.py) does the same to its own cell:
     object_set_present writes the row's +0x17 there till it comes, then 0xfc.
+    And a big chest whose row's +0xc is not 0xff (types 172 and 173): that tile
+    is the chest while it is shut, and its model is drawn from its opening on.
     """
     import objload
     import doors
@@ -300,6 +302,8 @@ def lift_tiles(lv):
     out = {}
     for k, r in sorted(ld.recs.items()):
         if r["op"] == traps.POP_OP and r["tail"][5] != traps.FREE:
+            out.setdefault((r["x"] >> 11, r["z"] >> 11), k)
+        if r["op"] == 7 and ld.rows[r["type"]][0xC] != 0xFF:
             out.setdefault((r["x"] >> 11, r["z"] >> 11), k)
         if r["op"] not in doors.LIFT_OPS + doors.WALL_OPS:
             continue
@@ -1446,7 +1450,9 @@ def build_loot(lv, load, grid, look, prims_of, rows, slots):
         if not (0 <= cx < W and 0 <= cz < W):
             continue
         colour, fog = object_shade(look, grid, o)
-        sx, sy, sz = (v / 4096.0 for v in o["scale"])
+        # a big chest that is a tile while shut comes at 0x1000 (object_set_present)
+        scale = [v or 0x1000 for v in o["scale"]] if o["op"] == 7 else o["scale"]
+        sx, sy, sz = (v / 4096.0 for v in scale)
         own = {}
         emit_object(objs, lambda v, sx=sx, sy=sy, sz=sz: (v[0] * sx / UNIT,
                                                          -v[1] * sy / UNIT,

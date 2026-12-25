@@ -724,6 +724,53 @@ def make_lid(rng, cpu):
     return [k]
 
 
+COLLIDE_QUERY = 0x80033F38
+STAMP_TABLE = 0x800443C8
+
+
+def make_opens(op):
+    """A door by opcode `op` -- a gate (2), a lift door (3 to 5) or a big
+    chest (7) -- one of the level's own, at random: its state among those it
+    has, its counter about each value it turns on, the lock, +0, the yaw, and
+    collide_query's answer about the doorway, which the case carries
+    (extra.clear) with the addresses of its two stamp tables."""
+    def make(rng, cpu):
+        import objload
+        slots = [k for k in range(396) if cpu.rd(OBJECT + mipsrun.OBJECT_STRIDE * k + 4, 1) == op]
+        k = rng.choice(slots)
+        at = OBJECT + mipsrun.OBJECT_STRIDE * k
+        states = {7: (0, 1, 1, 2, 2, 3)}.get(op, (0, 1, 1, 1, 2, 0x13, 0x14, 0x14, 0x15, 0x15))
+        put(cpu, at + 8, 2, rng.choice(states))
+        put(cpu, at + 0xA, 2, rng.choice((0, 0x48, 0xBD0, 0xC18, 0xF7F, 0xF80, 0xFC0, 0xFFF,
+                                          rng.randrange(0x1000))))
+        put(cpu, at + 0x38, 1, rng.choice((0xFE, 0xFE, 0xFF, 0x97, 0xA0, rng.randrange(256))))
+        put(cpu, at + 3, 1, rng.randrange(256))
+        put(cpu, at, 1, rng.choice((1, 2, 2)))
+        put(cpu, at + 0x26, 2, rng.choice((0, 0x400, 0x800, 0xC00)))
+        clear = rng.random() < 0.7
+        cpu.extra = {"clear": clear, "tables": list(objload.DOOR_TABLES.get(op, (0, 0)))}
+
+        def query(c):
+            c.calls.append(["collide_query"] + [c.r[4 + i] & 0xFFFFFFFF for i in range(4)]
+                           + [c.rd(c.r[29] + 0x10 + 4 * i, 4) for i in range(2)])
+            return 0 if clear else 0x80
+        cpu.hooks[COLLIDE_QUERY] = query
+        if op == 7:
+            inside = cpu.rd(at + 0x3A, 2)
+            x, z = (cpu.rd(at + o, 4) >> 11 for o in (0x14, 0x1C))
+            cpu.more_context = [(mipsrun.LEVEL_GRID + 10 * (80 * z + x), 10)] + (
+                [(OBJECT + mipsrun.OBJECT_STRIDE * inside, mipsrun.OBJECT_STRIDE)]
+                if inside < 396 else [])
+        return [k]
+    return make
+
+
+def _table_args(c):
+    """stamp_table's seven: +0, x and z, the angle, the table, its half, the flag."""
+    sp = c.r[29]
+    return [c.r[4 + i] & 0xFFFFFFFF for i in range(4)] + [c.rd(sp + 0x10 + 4 * i, 4) for i in range(3)]
+
+
 def make_fall(op):
     """A thing of level 0 falling by opcode `op` (0x60, 0x61 or 0x62): one of
     the level's own records of class 0x40 put to the opcode, a state it has
@@ -2236,6 +2283,21 @@ SPECS = {s.name: s for s in (
     Spec("object_interpreter 0x06", 0x80048790, "objtable", "loot.gd lid_step", make_lid,
          {EFFECT_SPAWN: ("effect_spawn", _spawn_args), OBJECT_SOUND: ("object_sound", 2)},
          arm=True, ram=lambda: level_ram(0), context=_record, per=300),
+    Spec("object_interpreter 0x02", 0x800475F8, "objtable", "doors.gd gate_step", make_opens(2),
+         {STAMP_RECT: ("stamp_rect", lambda c: _stamp_args(c)), OBJECT_SOUND: ("object_sound", 2)},
+         arm=True, ram=lambda: [level_ram(lv) for lv in (4, 9, 12)], context=_record, per=200),
+    Spec("object_interpreter 0x03", 0x800470C4, "objtable", "doors.gd lift_step", make_opens(3),
+         {STAMP_TABLE: ("stamp_table", _table_args), OBJECT_SOUND: ("object_sound", 2)},
+         arm=True, ram=lambda: [level_ram(lv) for lv in (0, 12)], context=_record, per=200),
+    Spec("object_interpreter 0x04", 0x80047290, "objtable", "doors.gd lift_step", make_opens(4),
+         {STAMP_TABLE: ("stamp_table", _table_args), OBJECT_SOUND: ("object_sound", 2)},
+         arm=True, ram=lambda: level_ram(12), context=_record, per=400),
+    Spec("object_interpreter 0x05", 0x80047444, "objtable", "doors.gd lift_step", make_opens(5),
+         {STAMP_TABLE: ("stamp_table", _table_args), OBJECT_SOUND: ("object_sound", 2)},
+         arm=True, ram=lambda: [level_ram(lv) for lv in (8, 13, 14, 23)], context=_record, per=100),
+    Spec("object_interpreter 0x07", 0x80048960, "objtable", "loot.gd big_step", make_opens(7),
+         {OBJECT_SOUND: ("object_sound", 2)}, arm=True,
+         ram=lambda: [level_ram(lv) for lv in (0, 1, 12, 14, 15)], context=_record, per=100),
     Spec("object_interpreter 0x60", 0x8004B228, "objtable", "loot.gd fall_step", make_fall(0x60),
          arm=True, ram=lambda: level_ram(0), context=_record, per=200),
     Spec("object_interpreter 0x61", 0x8004B300, "objtable", "loot.gd fall_step", make_fall(0x61),

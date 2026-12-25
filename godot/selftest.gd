@@ -1588,8 +1588,11 @@ func _against_table(r: Dictionary) -> Array:
 			elif KFGrid.has(int(a)):
 				g[int(a) - KFGrid.BASE] = int(around[a])
 		for a in inp:
+			var row := int(a) - KFObjTable.TYPES_BASE
 			if KFObjTable.has(int(a)):
 				KFObjTable.wr(int(a), 1, int(inp[a]))
+			elif row >= 0 and row < KFObjTable.types.size():
+				KFObjTable.types[row] = int(inp[a])      # another level's own type rows
 			elif KFGrid.has(int(a)):
 				g[int(a) - KFGrid.BASE] = int(inp[a])
 		KFGrid.bytes = g
@@ -2479,6 +2482,54 @@ func _against_arm(name: String, c: Dictionary, inp: Dictionary, made: Array) -> 
 				var t := KFObjTable.u16(int(h[0]), 6)
 				made.append(["object_sound", KFObjTable.BASE + KFObjTable.STRIDE * int(h[0]),
 					int(KFObjTable.types[24 * t + 0xF]) if 24 * t + 0xF < KFObjTable.types.size() else 0])
+			LOOT_GD.heard.clear()
+		"object_interpreter 0x02", "object_interpreter 0x03", "object_interpreter 0x04", \
+		"object_interpreter 0x05":
+			var at := KFObjTable.BASE + KFObjTable.STRIDE * k
+			var t := KFObjTable.u16(k, 6)
+			var d := {"state": KFObjTable.u16(k, 8), "counter": KFObjTable.u16(k, 0xA),
+				"scale": KFObjTable.u16(k, 0x2C), "lock": KFObjTable.u8(k, 0x38), "b3": KFObjTable.u8(k, 3)}
+			var gate := name.ends_with("2")
+			var hex := func(v: int) -> int: return v & 0xFFFFFFFF
+			var clear := func() -> bool:
+				made.append(["collide_query", hex.call(KFObjTable.s32(k, 0x14)), hex.call(KFObjTable.s32(k, 0x18)),
+					hex.call(KFObjTable.s32(k, 0x1C)), 0x1130 if gate else 0x700, 0xC80, 0xC0])
+				return bool(c["extra"]["clear"])
+			var sound := func() -> void:
+				made.append(["object_sound", at, KFObjTable.type_u8(t, 0xF)])
+			var doors_gd = load("res://doors.gd")
+			if gate:
+				doors_gd.gate_step(d, clear, func(n: int) -> void:
+					made.append(["stamp_rect", KFObjTable.u8(k, 0),
+						KFObjTable.u8(k, 0x3B) + n * KFObjTable.type_u8(t, 0xD), KFObjTable.u8(k, 0x3C),
+						KFObjTable.u8(k, 0x39), KFObjTable.u8(k, 0x3A), KFObjTable.type_u8(t, 0xD),
+						KFObjTable.type_u8(t, 0xE), KFTicks.s16(KFObjTable.u16(k, 0x26)), 0x2D]), sound)
+				KFObjTable.put(k, 3, 1, int(d["b3"]))
+			else:
+				doors_gd.lift_step(d, clear, func(n: int, sel: int) -> void:
+					made.append(["stamp_table", KFObjTable.u8(k, 0), hex.call(KFObjTable.s32(k, 0x14)),
+						hex.call(KFObjTable.s32(k, 0x1C)), hex.call(KFTicks.s16(KFObjTable.u16(k, 0x26))),
+						int(c["extra"]["tables"][n]), sel, 0xFF]), sound)
+				if int(d["scale"]) != KFObjTable.u16(k, 0x2C):
+					for i in 3:
+						KFObjTable.put(k, 0x2C + 2 * i, 2, int(d["scale"]))
+			KFObjTable.put(k, 8, 2, int(d["state"]))
+			KFObjTable.put(k, 0xA, 2, int(d["counter"]))
+		"object_interpreter 0x07":
+			r.extra["slot"] = k
+			var held := KFObjRec.new()
+			held.k = int(r["inside"])
+			LOOT_GD.heard.clear()
+			LOOT_GD.big_step(r, func(m: int, v: int) -> void:
+				if held.k < KFObjTable.COUNT:
+					LOOT_GD.thing_mode(held, m, v),
+				func() -> void:
+					var tile := KFObjTable.type_u8(KFObjTable.u16(k, 6), 0xC)
+					if tile != 0xFF:
+						KFObjPlace.object_set_present(k, 1, tile, 0))
+			for h in LOOT_GD.heard:
+				made.append(["object_sound", KFObjTable.BASE + KFObjTable.STRIDE * int(h[0]),
+					KFObjTable.type_u8(KFObjTable.u16(int(h[0]), 6), 0xF)])
 			LOOT_GD.heard.clear()
 		"object_interpreter 0x60", "object_interpreter 0x61":
 			var p: Vector3i = r["pos"]

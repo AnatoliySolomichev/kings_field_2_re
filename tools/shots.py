@@ -6,6 +6,7 @@
     python3 tools/shots.py --virtual  with no window: on a KDE desktop, in a
                                       kwin of its own that draws into memory
     python3 tools/shots.py --out DIR  another build than out/godot
+    KF_LEVEL=4 python3 tools/shots.py another of its levels than project.godot names
 
 Every snapshot `tools/snap.py` took carries the game's own screenshot and, in
 its RAM, the camera: `player_pos` (0x801b25f0), the facing (0x801b2612) and the
@@ -190,6 +191,7 @@ def main():
         return
     lv = int(open(os.path.join(GODOT, "project.godot")).read()
              .split("level ")[1].split('"')[0])
+    lv = int(os.environ.get("KF_LEVEL", lv))
     todo = [p for p in poses(only) if p[7] == lv]
     if not todo:
         print(f"no snapshot with a screenshot on level {lv}, the level out/godot holds")

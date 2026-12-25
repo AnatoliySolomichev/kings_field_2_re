@@ -269,6 +269,7 @@ func _ready() -> void:
 	scene_records = _scene_records()
 	if not lake.is_empty():
 		lake_words = _lake_words()
+	var level_mesh := get_node_or_null("../Level")
 	for row in doc["rows"]:
 		var r := {}
 		for key in row:
@@ -279,6 +280,10 @@ func _ready() -> void:
 			ang.append(int(v))
 		r["angles"] = ang
 		r["node"] = objs.find_child("k%03d" % int(r["slot"]), true, false) if objs else null
+		if int(r["op"]) == 7 and level_mesh:
+			var cell: Node3D = level_mesh.find_child("t%03d" % int(r["slot"]), true, false)
+			if cell:
+				r["tiles"] = cell
 		r["state"] = 0
 		r["counter"] = 0
 		r["skin"] = {}
@@ -1156,7 +1161,8 @@ func _first_frame() -> void:
 			6:
 				lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
 			7:
-				big_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
+				big_step(r, func(m: int, v: int) -> void: _mode(r, m, v),
+					func() -> void: _chest_present(k))
 			SEAL_OP:
 				var t: Array = r["tail"]
 				seal_step(r, _rec(int(t[2]) | int(t[3]) << 8), _rec(int(t[4]) | int(t[5]) << 8),
@@ -1511,7 +1517,8 @@ func row_arm(k: int) -> void:
 		lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v),
 			func(chest) -> void: _chest_shot(chest))
 	elif op == 7:
-		big_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
+		big_step(r, func(m: int, v: int) -> void: _mode(r, m, v),
+			func() -> void: _chest_present(k))
 	elif op >= 0x60 and op <= 0x62 and int(r["state"]) != 0x63:
 		var p: Vector3i = r["pos"]
 		var t := int(r["type"])
@@ -2052,7 +2059,7 @@ static func lid_step(d, mode: Callable, fire := Callable()) -> void:
 		if int(d["lock"]) == OPENED:
 			d["spring"] = LID_KICK
 			d["state"] = 2
-			mode.call(1, 2)
+			mode.call(1, int(KFObjRec.val(d, "b0", 2)))
 			heard.append([int(KFObjRec.val(d, "slot", -1)), -1])  # object_sound(the chest, row +0xf): .L189
 	elif st == 2:
 		# a trap byte other than 0xff shoots at the player every frame the lid
@@ -2070,12 +2077,16 @@ static func lid_step(d, mode: Callable, fire := Callable()) -> void:
 
 
 # One frame of opcode 7's arm on d (state, counter, lock). tools/chests.py big_step.
-# @orig game:0x80048960 object_interpreter+0x1950  status:transcribed -- opcode 7's arm; not recorded, no snapshot holds one opened
-static func big_step(d, mode: Callable) -> void:
+# `present` is object_set_present(it, 1, the row's +0xc), which asks itself
+# whether that is 0xff.
+# @orig game:0x80048960 object_interpreter+0x1950  status:verified -- 500 of 500: opcode 7's arm, the game's own over the big chests of levels 0, 1, 12, 14 and 15, both records and the grid byte for byte, the sound (tools/against.py)
+static func big_step(d, mode: Callable, present := Callable()) -> void:
 	var st := int(d["state"])
 	if st == 0:
 		mode.call(4, 0xC8)
 		if int(d["lock"]) == OPENED:
+			if present.is_valid():
+				present.call()                 # 0x800489ec
 			d["counter"] = 0xFFF
 			d["state"] = 3
 		else:
@@ -2085,7 +2096,10 @@ static func big_step(d, mode: Callable) -> void:
 	elif st == 1:
 		if int(d["lock"]) == OPENED:
 			d["state"] = 2
-			mode.call(1, 2)
+			mode.call(1, int(KFObjRec.val(d, "b0", 2)))
+			heard.append([int(KFObjRec.val(d, "slot", -1)), -1])  # 0x80048a28: object_sound(the chest, row +0xf)
+			if present.is_valid():
+				present.call()                 # 0x80048a40
 	elif st == 2:
 		d["counter"] = (int(d["counter"]) + BIG_RATE) & 0xFFFF
 		if int(d["counter"]) >= 0xFFF:
@@ -2478,11 +2492,26 @@ func _trap_present(d: Dictionary, on: int, tile: int) -> void:
 		r["sx"] = v
 		r["sy"] = v
 		r["sz"] = v
-	var cx := int(d["x"]) >> 11
-	var cz := int(d["z"]) >> 11
-	var goff := KFGrid.layer_at(cx, cz, int(d["b0"]))
-	if goff >= 0 and goff < KFGrid.SIZE and int(d["b0"]) != 1 and not player.coll.upper.is_empty():
+	_cell_tile(int(d["x"]) >> 11, int(d["z"]) >> 11, int(d["b0"]))
+
+
+# @port engine -- the collision's upper copy of the cell's tile brought into step with KFGrid
+func _cell_tile(cx: int, cz: int, b0: int) -> void:
+	var goff := KFGrid.layer_at(cx, cz, b0)
+	if goff >= 0 and goff < KFGrid.SIZE and b0 != 1 and not player.coll.upper.is_empty():
 		player.coll.upper[cz * KFGrid.W + cx] = KFGrid.bytes[goff]
+
+
+# A big chest coming as it opens: a chest whose type row has a +0xc other
+# than 0xff is a tile of its cell while it is shut, its record's scale 0;
+# opened, the tile is 0xfc and the model drawn. Types 172 and 173, 18 chests.
+# @port engine -- KFObjPlace.object_set_present(it, 1, row +0xc), the collision's copy kept with it
+func _chest_present(k: int) -> void:
+	var tile := KFObjTable.type_u8(KFObjTable.u16(k, 6), 0xC)
+	if tile == 0xFF:
+		return
+	KFObjPlace.object_set_present(k, 1, tile, 0)
+	_cell_tile(KFObjTable.s32(k, 0x14) >> 11, KFObjTable.s32(k, 0x1C) >> 11, KFObjTable.u8(k, 0))
 
 
 # The game's objects while the port follows the emulator (ghost.gd), as
@@ -3697,6 +3726,10 @@ func _draw() -> void:
 		if nd == null:
 			continue
 		nd.visible = int(r["b0"]) != 0 and int(r["type"]) != GONE
+		if int(r["op"]) == 7:             # a tile of the grid's until it opens, its scale 0
+			nd.visible = nd.visible and int(KFObjRec.val(r, "sx", 0x1000)) != 0
+			if r.has("tiles"):
+				(r["tiles"] as Node3D).visible = not nd.visible
 		if not nd.visible:
 			continue
 		var p: Vector3i = r["pos"]

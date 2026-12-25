@@ -427,9 +427,9 @@ func _lift(d: Dictionary) -> void:
 # One frame of the lift arm (0x800470c4) on d's state, counter and scale;
 # `clear` answers collide_query about the doorway and `stamp(t, sel)` lays
 # table t down. tools/doors.py lift_step, which selftest.gd holds this to.
-# @orig game:0x800470c4 object_interpreter+0xb4  status:verified -- opcode 3's arm: the lift, the stamps and the wait; 3528 of 3528 recorded steps of doors 51 and 123 over 15 lifts (emu/bp27.lua, tools/doors.py); its sound as it starts moving, object_sound(it, row +0xf), transcribed
-# @orig game:0x80047290 object_interpreter+0x280  status:transcribed -- opcode 4's, the same arm with its own tables
-# @orig game:0x80047444 object_interpreter+0x434  status:transcribed -- opcode 5's
+# @orig game:0x800470c4 object_interpreter+0xb4  status:verified -- opcode 3's arm: the lift, the stamps and the wait; 3528 of 3528 recorded steps of doors 51 and 123 over 15 lifts (emu/bp27.lua, tools/doors.py); and 400 of 400 frames of the game's own arm, its sounds as it starts to rise and to shut among them (tools/against.py)
+# @orig game:0x80047290 object_interpreter+0x280  status:verified -- 400 of 400: opcode 4's, the same arm with its own tables (tools/against.py)
+# @orig game:0x80047444 object_interpreter+0x434  status:verified -- 400 of 400: opcode 5's (tools/against.py)
 static func lift_step(d: Dictionary, clear: Callable, stamp: Callable,
 		sound := Callable()) -> void:
 	var st := int(d["state"])
@@ -451,6 +451,8 @@ static func lift_step(d: Dictionary, clear: Callable, stamp: Callable,
 		if clear.call():
 			stamp.call(0, 0)
 			d["state"] = 0x15
+			if sound.is_valid():
+				sound.call()            # 0x80047234 (3), 0x800473e8 (4), 0x8004759c (5): as it starts to shut
 	elif st == 0x15:
 		d["counter"] = (int(d["counter"]) - LIFT_RATE) & 0xFFFF
 		if int(d["counter"]) != 0 and int(d["counter"]) < 0x8000:
@@ -482,27 +484,35 @@ func _lift_clear(d: Dictionary) -> bool:
 
 # @port helper -- hands gate_step the gateway test and stamp_rect, keeping the template laid
 func _gate(d: Dictionary) -> void:
+	var k := int(d["slot"])
+	var held := KFObjTable.bytes.size() == KFObjTable.SIZE
+	if held:
+		d["b3"] = KFObjTable.u8(k, 3)
 	gate_step(d, func() -> bool: return _gate_clear(d),
 		func(k: int) -> void:
 			_stamp(d, k * int(d["w"]))
 			d["laid"] = k,
 		func() -> void: KFAudio.get_audio().door(d))
+	if held:
+		KFObjTable.put(k, 3, 1, int(d["b3"]))
 
 
 # One frame of the gate's arm (0x800475f8) on d's state, counter and lock;
 # `clear` answers collide_query about the gateway, `stamp(k)` lays the
 # template k gate-widths along down. tools/doors.py gate_step.
-# @orig game:0x800475f8 object_interpreter+0x5e8  status:verified -- 520 of 520 frames of the game's own arm, run over silv1 by tools/mipsrun.py (four gates: three turns and a lock that opens itself; the doorway test scripted), as tools/doors.py gate_step; no recording of a gate yet; its sound as it starts moving, object_sound(it, row +0xf), transcribed
+# @orig game:0x800475f8 object_interpreter+0x5e8  status:verified -- 520 of 520 frames of the game's own arm, run over silv1 by tools/mipsrun.py (four gates: three turns and a lock that opens itself; the doorway test scripted), as tools/doors.py gate_step; and 600 of 600 with its two sounds and +3's bit 2 (tools/against.py); no recording of a gate yet
 static func gate_step(d: Dictionary, clear: Callable, stamp: Callable,
 		sound := Callable()) -> void:
 	var st := int(d["state"])
 	var auto := (((int(d["lock"]) + 0x6A) & 0xFF) < 0x31) and (int(d["lock"]) & 1) != 0
 	if st == 0:
+		d["b3"] = int(d.get("b3", 0)) | 2      # drawn from the cells about it (view_bits_at)
 		if auto:
 			d["state"] = 1
 		return
 	if st == 1:
 		if int(d["counter"]) == 0:
+			d["b3"] = int(d.get("b3", 0)) & 0xFD
 			stamp.call(GATE_MOVING)
 			if sound.is_valid():
 				sound.call()            # 0x800476d4, after the stamp
@@ -519,6 +529,8 @@ static func gate_step(d: Dictionary, clear: Callable, stamp: Callable,
 		if clear.call():
 			d["state"] = 0x15
 			stamp.call(GATE_MOVING)
+			if sound.is_valid():
+				sound.call()            # 0x800477f8, as it starts to shut
 		return
 	if st == 0x15:
 		d["counter"] = (int(d["counter"]) - LIFT_RATE) & 0xFFFF
