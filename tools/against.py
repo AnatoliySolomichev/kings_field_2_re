@@ -811,6 +811,30 @@ def _table_args(c):
     return [c.r[4 + i] & 0xFFFFFFFF for i in range(4)] + [c.rd(sp + 0x10 + 4 * i, 4) for i in range(3)]
 
 
+ZONE_VIEW, SKY_ON = 0x801AEAE9, 0x801AEAEA
+
+
+def make_zone(rng, cpu):
+    """Opcode 0xe3 over a level's zones: the player in, about its edge or
+    out, the two bytes strewn; the case says what they were (extra)."""
+    k = rng.choice(_slots_of(cpu, (0xE3,)))
+    at = OBJECT + mipsrun.OBJECT_STRIDE * k
+    if rng.random() < 0.5:
+        for o in (0x38, 0x39, 0x3A, 0x3B):
+            put(cpu, at + o, 1, rng.choice((0, 1, 2, 5, 0x28, rng.randrange(256))))
+    cx, cz = (mipsrun.s32(cpu.rd(at + o, 4)) for o in (0x14, 0x1C))
+    w, h = cpu.rd(at + 0x38, 1), cpu.rd(at + 0x39, 1)
+    put(cpu, POS, 4, cx + rng.choice((0, rng.randrange(-(w + 3) << 11, (w + 3) << 11))))
+    put(cpu, POS + 4, 4, -rng.randrange(0x8000))
+    put(cpu, POS + 8, 4, cz + rng.choice((0, rng.randrange(-(h + 3) << 11, (h + 3) << 11))))
+    was = [rng.randrange(256), rng.randrange(256)]
+    put(cpu, ZONE_VIEW, 1, was[0])
+    put(cpu, SKY_ON, 1, was[1])
+    cpu.extra = {"was": was}
+    cpu.more_context = [(POS, 12), (ZONE_VIEW, 2)]
+    return [k]
+
+
 def make_fall(op):
     """A thing of level 0 falling by opcode `op` (0x60, 0x61 or 0x62): one of
     the level's own records of class 0x40 put to the opcode, a state it has
@@ -2466,6 +2490,8 @@ SPECS = {s.name: s for s in (
          per=20),
     Spec("map_mark_seen", 0x8001BEA8, "static", "map.gd mark_seen", make_map_seen,
          ram=lambda: level_ram(0), per=200),
+    Spec("object_interpreter 0xe3", 0x8004A954, "objtable", "sky.gd zone_arm", make_zone, arm=True,
+         ram=lambda: [level_ram(lv) for lv in (0, 3, 7)], context=_record, per=150),
     Spec("object_interpreter 0x09", 0x80048C34, "objtable", "objects.gd hide_named", make_hide,
          arm=True, ram=lambda: level_ram(0), context=_record, per=200),
     Spec("object_interpreter 0xe6", 0x8004AA60, "objtable", "objects.gd depth_bias",

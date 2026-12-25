@@ -3675,7 +3675,7 @@ static func give_step(g: Dictionary, use: int, pressed: bool) -> bool:
 					return false
 				object_lerp(r, g["from"], g["to"], g["a_from"], g["a_to"], t)   # 0x8005e228
 				r["bias"] = KFCreatureAI.approach(0 if bool(g["taken"]) else KFWeapon.s16(int(g["e0"])),
-					KFWeapon.s16(int(g["e1"])), t >> 4) & 0xFFFF   # 0x8005e254
+					KFWeapon.s16(int(g["e1"])), t >> 4) & 0xFFFF   # 0x8005e274
 				g["pitch"] = KFCreatureAI.angle_lerp(int(g["s7"]), int(g["s3"]), t)
 				g["t"] = t - FLIGHT
 				return true

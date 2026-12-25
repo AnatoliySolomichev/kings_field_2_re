@@ -105,7 +105,7 @@ func _swap(n: Node, sh: Shader) -> void:
 # it as the walk comes to it): the player in its cells, its height not asked,
 # its +0x3a to zone_view_byte and its +0x3b to sky_on. [the two bytes], or []
 # out of it.
-# @orig game:0x8004a954 object_interpreter+0x3944  status:transcribed -- opcode 0xe3's arm, whole
+# @orig game:0x8004a954 object_interpreter+0x3944  status:verified -- opcode 0xe3's arm, 450 of 450 cases of the game's own over the zones of levels 0, 3 and 7, their bytes strewn (tools/against.py)
 static func zone_arm(k: int, px: int, pz: int) -> Array:
 	if not KFObjects.player_in_rect(px, pz, KFObjTable.s32(k, 0x14) >> 11,
 			KFObjTable.s32(k, 0x1C) >> 11, KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39)):

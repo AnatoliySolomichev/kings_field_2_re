@@ -2494,7 +2494,7 @@ func _tick_shot2e(s: int) -> void:
 # >> 12; else 0x1e back along the effect's angles plus its velocity times
 # `mode` >> 12. Spawned with `size`, `rise`, `life`, `model`, more[0], 1, 0.
 # The point's fourth word and the velocity's fourth halfword are the stack's.
-# @orig game:0x800562f0 effect_puff  status:transcribed -- every mode; mode -1, -2 and -3 read from the listing and not called by the port's arms yet, the normal mode held through kind 0x55's foe_check (tools/effects.py)
+# @orig game:0x800562f0 effect_puff  status:transcribed -- every mode; mode -1, -2 and -3 read from the listing, which the game itself never asks (its two calls, 0x80057414 and 0x800574a4, are kind 0x55's), the normal mode held through kind 0x55's foe_check (tools/effects.py)
 func puff(s: int, vertex: int, mode: int, size: int, rise: int, life: int, model: int,
 		more: Array = []) -> void:
 	var pt := [0, 0, 0]

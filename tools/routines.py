@@ -450,6 +450,7 @@ def cases(n=300, snap=SNAP):
     out["actor_blow"] = actor_blow_cases(cpu, random.Random(0x4D254))
     (out["player_step"], out["player_height"], out["player_push"],
      out["player_place"]) = player_move_cases(0x2E3F8)
+    out["blow_struck"] = strike_cases(random.Random(0x2DCD8))
     out["world_query"] = world_query_cases(0x33F38)
     out["drop"] = drop_cases(cpu, random.Random(0x46294))
     out["actor_activate"] = activate_cases(cpu, random.Random(0x4C1F0))
@@ -1174,6 +1175,80 @@ def probe_cases(cpu, rg, n=400):
                 raise RuntimeError("the probe ran away")
         rows.append([pitch, facing, reach] + [s32(cpu.rd(sp + 0x58 + 4 * k, 4)) for k in range(3)] + [1])
     cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+STRIKE_END = 0x8002DDB8
+
+
+def strike_cases(rg, n=600):
+    """held_item_tick's blow from the probe on (0x8002dbd8..0x8002ddb8), the
+    game's own with its own actor_spot_taken, on a machine of its own: up to
+    five creatures strewn before the player -- up or not, dying or not, parts
+    with a lift -- each kind's two arcs (+0x16, +0x18), the weapon's reach,
+    the pitch, the facing and the view's yaw; actor_take_hit logged. Each
+    row: the player's three, the pitch, the facing, the view's yaw, the
+    reach, the count and eleven numbers a creature -- slot, +9, +0xe, flags,
+    +0x26, x, y, z, radius, height, yaw -- and its arcs' two; the slot
+    struck or -1, and 1."""
+    import mipsrun
+    import movement
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    for k in range(200):
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
+    cpu.wr(SKIP_MASK, 1, 0)
+    cpu.wr(CURRENT_ACTOR, 4, 0)
+    cpu.wr(CURRENT_INDEX, 4, 200)
+    rec = SCRATCH + 0x700
+    met = []
+    cpu.hooks[ACTOR_TAKE_HIT] = lambda c: met.append(c.r[4] & 0xFFFF)
+    rows = []
+    while len(rows) < n:
+        p = [rg.randrange(0x4000, 0x24000), -rg.randrange(0x4000), rg.randrange(0x4000, 0x24000)]
+        facing = rg.randrange(0x1000)
+        pitch = rg.choice((0, 0, 0x100, 0xF00, rg.randrange(-0x2BC, 0x2BD) & 0xFFF))
+        view = facing if rg.random() < 0.8 else rg.randrange(0x1000)
+        reach = rg.choice((0x400, 0x600, 0x800, 0xA00, 0xE10, rg.randrange(0x100, 0xE10)))
+        slots = sorted(rg.sample(range(200), rg.randrange(1, 6)))
+        flat = []
+        for i, k in enumerate(slots):
+            a = ACTOR_TABLE + ACTOR_STRIDE * k
+            # before the player, now and then to the side or behind
+            turn = (facing + rg.choice((0, 0, rg.randrange(-0x200, 0x200), rg.randrange(0x1000)))) & 0xFFF
+            far = rg.randrange(0x100, 0xE00)
+            x = p[0] + ((-movement.game_sin(turn) * far) >> 12) + rg.randrange(-0x100, 0x100)
+            z = p[2] + ((movement.game_cos(turn) * far) >> 12) + rg.randrange(-0x100, 0x100)
+            c = [k, rg.choice((1, 1, 1, 0)), rg.choice((0, 0, 0, 3)), rg.choice((0, 0, 0, 0x10)),
+                 rg.randrange(-0x400, 0x400), x, p[1] + rg.randrange(-0x700, 0x700), z,
+                 rg.choice((0x100, 0x200, 0x320, 0x500)), rg.choice((0x400, 0x800, 0xC00)), rg.randrange(0x1000)]
+            arcs = [rg.choice((0x100, 0x200, 0x400, 0x800)), rg.choice((0x800, 0x800, 0x400, 0x200))]
+            for off, w, v in ((9, 1, c[1]), (0xE, 1, c[2]), (0x28, 4, c[3]), (0x26, 2, c[4]), (0x2C, 4, c[5]),
+                              (0x30, 4, c[6]), (0x34, 4, c[7]), (0x1C, 2, c[8]), (0x1E, 2, c[9]), (0x42, 2, c[10]),
+                              (0x22, 2, 0xFFFF), (2, 1, 0x60 + i), (1, 1, 0x30)):
+                cpu.wr(a + off, w, v & ((1 << 8 * w) - 1))
+            cpu.wr(ENTITY_TABLE + 120 * (0x60 + i) + 0x16, 2, arcs[0])
+            cpu.wr(ENTITY_TABLE + 120 * (0x60 + i) + 0x18, 2, arcs[1])
+            flat += c + arcs
+        for i, v in enumerate(p):
+            cpu.wr(PLAYER_POS + 4 * i, 4, v & 0xFFFFFFFF)
+        cpu.wr(rec + 0x1A, 2, reach)
+        cpu.wr(PITCH, 2, pitch)
+        cpu.wr(FACING, 2, facing)
+        cpu.wr(0x801B260A, 2, view)
+        del met[:]
+        sp = mipsrun.STACK - 0x200
+        cpu.r[19], cpu.r[29], cpu.pc = rec, sp, PROBE_AT
+        steps = 0
+        while cpu.pc != STRIKE_END:
+            cpu.step()
+            steps += 1
+            if steps > 400000:
+                raise RuntimeError("the blow ran away")
+        for k in slots:
+            cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
+        if not met and rg.random() < 0.6:
+            continue
+        rows.append(p + [pitch, facing, view, reach, len(slots)] + flat + [met[0] if met else -1, 1])
     return rows
 
 

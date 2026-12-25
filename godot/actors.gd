@@ -756,9 +756,24 @@ func _blow(a: Dictionary, args: Array) -> void:
 # through; the first creature met is struck if the view's yaw is within its
 # kind's +0x16 of the bearing to it and its own yaw within +0x18 of the bearing
 # back. Returns {slot, damage, hp, exp, strong} or {}.
-# @orig game:0x8002dcd8 held_item_tick+0xa38  status:transcribed -- a label inside held_item_tick; weapons 0x1f and 0x20's specials are take_hit_flags' (0x1f's drain heals the player there, player.gd drain_heal)
+# @port helper -- struck, the damage and actor_take_hit for the player's blow
 func strike(p: Vector3i, step: Array, view_yaw: int, stat: int,
 		attacks: Array, strength: int, push: bool) -> Dictionary:
+	var k := struck(p, step, view_yaw)
+	if k == -1:
+		return {}
+	var dmg := KFWeapon.creature_damage(stat, attacks,
+		kinds[int(actors[hit_slot(k)]["kind"])]["defence"], strength)
+	var point := Vector3i(p.x, p.y - KFWeapon.EYE_DROP, p.z)
+	var out := _take_hit(k, dmg, strength, point if push else null, attacks)
+	out["slot"] = k
+	return out
+
+
+# Whom the blow meets: the first of the four points with a creature within
+# both its arcs, its slot, or -1.
+# @orig game:0x8002dcd8 held_item_tick+0xa38  status:verified -- a label inside held_item_tick; tools/routines.py strike_cases, 600 of 600 blows of the game's own stretch among strewn creatures, parts and the dying among them, by the slot actor_take_hit is handed; the self-test. Weapons 0x1f and 0x20's specials are take_hit_flags' (0x1f's drain heals the player there, player.gd drain_heal)
+func struck(p: Vector3i, step: Array, view_yaw: int) -> int:
 	var q := Vector3i(p.x, p.y - KFWeapon.PROBE_UP, p.z)
 	for _i in 4:
 		q += Vector3i(int(step[0]), int(step[1]), int(step[2]))
@@ -772,13 +787,8 @@ func strike(p: Vector3i, step: Array, view_yaw: int, stat: int,
 			continue
 		if not KFCreatureAI.facing_test(int(a["ry"]), KFCreatureAI.s16(b + 0x800), int(kind["arc_back"])):
 			continue
-		var dmg := KFWeapon.creature_damage(stat, attacks,
-			kinds[int(actors[hit_slot(k)]["kind"])]["defence"], strength)
-		var point := Vector3i(p.x, p.y - KFWeapon.EYE_DROP, p.z)
-		var out := _take_hit(k, dmg, strength, point if push else null, attacks)
-		out["slot"] = k
-		return out
-	return {}
+		return k
+	return -1
 
 
 # actor_spot_taken (0x8004d644) as the blow asks it: mask 0, no creature

@@ -2599,6 +2599,17 @@ func _against_arm(name: String, c: Dictionary, inp: Dictionary, made: Array) -> 
 			KFObjTable.put(k, 0xA, 2, int(d["counter"]))
 		"object_give":
 			_against_give(c, inp, made)
+		"object_interpreter 0xe3":
+			var here := _runs(c["around"])
+			var two: Array = load("res://sky.gd").zone_arm(k, _value(here, 0x801B25F0, 4, true, 0),
+				_value(here, 0x801B25F8, 4, true, 0))
+			if two.is_empty():
+				two = c["extra"]["was"]
+			var left := _runs(c["out"])
+			for i in 2:
+				var want: int = int(left.get(0x801AEAE9 + i, c["extra"]["was"][i]))
+				if int(two[i]) != want:
+					made.append(["byte %d of the zone: %d, the game %d" % [i, int(two[i]), want]])
 		"object_interpreter 0x01":
 			var t := KFObjTable.u16(k, 6)
 			var d := {"state": KFObjTable.u16(k, 8), "counter": KFObjTable.u16(k, 0x40),
@@ -4781,6 +4792,23 @@ func _routines() -> bool:
 					got = 1 if str(ab_got) == str(c.slice(15, c.size() - 1)) else 0
 					if got == 0 and first == "":
 						first = "actor_blow %s: godot %s, the game %s" % [str(c.slice(0, 15)), str(ab_got), str(c.slice(15))]
+				"blow_struck":
+					# actors.gd struck, the step KFWeapon.probe's
+					var bs = load("res://actors.gd").new()
+					bs.coll = coll
+					for i in 200:
+						bs.actors.append(null)
+					for i in int(c[7]):
+						var f: Array = c.slice(8 + 13 * i, 21 + 13 * i)
+						bs.kinds[i] = {"arc_face": f[11], "arc_back": f[12]}
+						bs.actors[f[0]] = {"st": f[1], "op": f[2], "eflags": f[3], "h": f[4], "px": f[5], "py": f[6],
+							"pz": f[7], "radius": f[8], "height": f[9], "ry": f[10], "kind": i, "model": 0x30, "leader": 0xFFFF}
+					var bs_k: int = bs.struck(Vector3i(c[0], c[1], c[2]), KFWeapon.probe(coll, c[3], c[4], c[6]), c[5])
+					bs.free()
+					var bs_at: int = 8 + 13 * int(c[7])
+					got = 1 if bs_k == c[bs_at] else 0
+					if got == 0 and first == "":
+						first = "blow_struck %s: godot %d, the game %d" % [str(c.slice(0, bs_at)), bs_k, c[bs_at]]
 				"creature_probe":
 					# ai.gd _floor_at over level 0's collision for a creature of the
 					# case's size and flags
