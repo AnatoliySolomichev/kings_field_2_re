@@ -418,6 +418,7 @@ def cases(n=300, snap=SNAP):
     out["actor_switch"] = switch_cases(cpu, rg)
     out["entrance"] = entrance_cases(cpu, rg)
     out["item_list"] = item_list_cases(cpu, rg)
+    out["flash_frames"] = flash_cases(cpu, rg)
     return out
 
 
@@ -1357,6 +1358,46 @@ def item_list_cases(cpu, rg, n=300):
         k = call(cpu, ITEM_LIST, inv, names, counts, ids, first, last)
         rows.append([first, last] + pack + [k] + [cpu.rd(ids + i, 1) for i in range(k)]
                     + [cpu.rd(counts + i, 1) for i in range(k)] + [1])
+    return rows
+
+
+FLASH_FRAMES, TINT_ADD, STATUS_TICK = 0x8005D948, 0x8003D8EC, 0x80030E14
+LIGHT_TABLE_RESET, RENDER_FLAGS_RESET, LIGHT_TABLE_STEP = 0x800341E8, 0x80034180, 0x80034300
+
+
+def flash_cases(cpu, rg, n=300):
+    """sub_8005d948, a fountain's flash, the game's own with each frame's
+    work stood in for -- light_table_reset, render_flags_reset,
+    light_table_step, status_tick and render_frame -- and its colour,
+    sub_8003d8ec, caught: the step, the colour it starts from and the one it
+    ends at strewn, the fountains' own (0x200 from black to theirs) among
+    them. Each row: the step, the six channels, the frames, each frame's
+    three channels, its share and its mode, and 1."""
+    frames = []
+
+    def tint(c):
+        frames.append([s32(c.r[4]), s32(c.r[5]), s32(c.r[6]), s32(c.r[7]), s32(c.rd(c.r[29] + 0x10, 4))])
+
+    stood = (LIGHT_TABLE_RESET, RENDER_FLAGS_RESET, LIGHT_TABLE_STEP, STATUS_TICK, RENDER_FRAME)
+    keep = {a: cpu.hooks.get(a) for a in stood + (TINT_ADD,)}
+    for a in stood:
+        cpu.hooks[a] = lambda c: 0
+    cpu.hooks[TINT_ADD] = tint
+    rows = []
+    for _ in range(n):
+        step = rg.choice((0x200, 0x100, 0x400, 0xFFF, 0x1000, 0x2000, rg.randrange(0x10, 0x800),
+                          rg.randrange(0x40, 0x1001)))
+        c0 = rg.choice(([0, 0, 0], [rg.randrange(0x100) for _ in range(3)]))
+        c1 = rg.choice(([0x80, 0xC8, 0xFF], [0x80, 0x80, 0xC8], [rg.randrange(0x100) for _ in range(3)],
+                        [rg.randrange(-0x100, 0x200) for _ in range(3)]))
+        frames.clear()
+        call(cpu, FLASH_FRAMES, step, c0[0], c0[1], c0[2], c1[0], c1[1], c1[2])
+        rows.append([step] + c0 + c1 + [len(frames)] + [v for f in frames for v in f] + [1])
+    for a, f in keep.items():
+        if f is None:
+            cpu.hooks.pop(a, None)
+        else:
+            cpu.hooks[a] = f
     return rows
 
 

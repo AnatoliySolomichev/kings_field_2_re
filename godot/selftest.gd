@@ -3925,6 +3925,18 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"flash_frames":
+					# fountains.gd flash_frames' colours, at the share and the mode
+					# player.gd flash_frame adds them at (KFFountains.HALF, 1)
+					var ff: Array = KFFountains.flash_frames(c[0], c.slice(1, 4), c.slice(4, 7))
+					var ff_got := [ff.size()]
+					for f in ff:
+						ff_got += [int(f[0]), int(f[1]), int(f[2]), KFFountains.HALF, 1]
+					var ff_want: Array = c.slice(7, c.size() - 1)
+					got = 1 if ff_got == ff_want else 0
+					if got == 0 and first == "":
+						first = "flash_frames %s: godot %s, the game %s" % [str(c.slice(0, 7)), str(ff_got.slice(0, 16)),
+							str(ff_want.slice(0, 16))]
 				"actor_switch":
 					# ai.gd switch_to: the record a one-byte array of its opcode, or none
 					var sw := {"op": c[0], "phase": c[1], "prev": c[2], "rec": [0x12]}

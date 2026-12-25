@@ -2194,7 +2194,11 @@ of 300 against `ai.gd switch_to`; the behaviour a woken creature enters by
 (`entrance_cases`): `actor_activate`'s stretch from `0x8004c3bc` over
 sixteen slots of strewn opcodes, 300 of 300 against `ai.gd entrance`; and
 `item_list` (`item_list_cases`): strewn packs and ranges, 300 of 300
-against `menu.gd item_list`'s answer, ids and counts.
+against `menu.gd item_list`'s answer, ids and counts. And a fountain's
+flash (`flash_cases`): `sub_8005d948` with each frame's work stood in for
+and `sub_8003d8ec` caught, the step and the two colours strewn, 300 of 300
+against `fountains.gd flash_frames` -- each frame's colour, the count, and
+the share and mode `player.gd flash_frame` adds at.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

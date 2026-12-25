@@ -40,7 +40,7 @@ const MP := 0x801B2500
 
 # sub_8005d948's frames: from t 0 by `step` while under 0x1000 the colour
 # fixed_madd(c0, c1, t) a channel, and one frame more at c1.
-# @orig game:0x8005d948 sub_8005d948  status:transcribed -- the colour of each frame and their count, tools/fountains.py's, which the self-test holds this to; drawn by player.gd flash_frame, which keeps light_table_reset, render_flags_reset and light_table_step, render_frame being the port's own
+# @orig game:0x8005d948 sub_8005d948  status:verified -- the colour of each frame and their count: tools/routines.py flash_cases, 300 of 300 calls of the game's own with each frame's work stood in for and sub_8003d8ec caught, over strewn steps and colours, the share and the mode player.gd flash_frame adds at among them; the self-test (and tools/fountains.py's, which it holds this to as well); drawn by player.gd flash_frame, which keeps light_table_reset, render_flags_reset and light_table_step, render_frame being the port's own
 static func flash_frames(step: int, c0: Array, c1: Array) -> Array:
 	var out := []
 	var t := 0
