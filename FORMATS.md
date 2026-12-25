@@ -5453,7 +5453,8 @@ and the scene for the next scene to play first (`KFCrossing.scene_back`),
 then `fade_frames(1, 0, 0, 0)`; the short ending `crossing.gd leave` with
 the scene between the fade and the shell. `opening.py` transcodes S07 and
 S08 now. Not acted: the sound, the level's load and player_state_reset
-(the warp's own), the master volume, object_trigger's part, MoveImage.
+(the warp's own), MoveImage. (The main volume and object_trigger's bank 9
+and music 0xb after the scene: since 2026-12-25.)
 
 **`loot.gd`'s frame did not run on a level with nothing to open.** Its
 `_process` returned at once while no chest or thing was in `rows`, which
@@ -12950,8 +12951,9 @@ LOAD and `player.gd _dying` go through: the block and the level, and the
 next world comes in with `place_on_terrain`, one `_status`, and the fades
 with the world held (`place_back`, `status_back`, `fades_back`); the title's
 `loadscreen.gd` hands its world the same placing and fades, which wait for
-the new game's scene. What bytes 2 to 4 load is not in, as in the port's
-`object_trigger`. Before, a load put the player at the save's own height and
+the new game's scene. Since 2026-12-25 the routine is `levelload.gd anew`,
+60 of 60 runs of the game's own, and `enter_current_level` its `enter`; and
+the bank and the music are asked for when the fades are over. Before, a load put the player at the save's own height and
 the world came in at once, and so did a death's level 0.
 `titlecheck.gd` runs both: CONTINUE into the world, then the pause menu's
 LOAD of the same save -- the player on the ground, the fade back running.

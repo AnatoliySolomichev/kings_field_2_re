@@ -2271,7 +2271,9 @@ hand, asked and pending, at rest and at every phase, 420 of 420, and
 `level_load` a call at a time from the change begun to its end, with reads
 in and still on their way, 140 of 140, against `levelload.gd trigger` and
 `step` -- every call in order with its arguments, the level block and the
-music's words. And `game_main` either side of a new game's scene
+music's words; and the two ways in (`enter_current_level`,
+`level_enter_anew`), 120 of 120 against its `enter` and `anew`. And
+`game_main` either side of a new game's scene
 (`opening_music_cases`): the music paused and played on, 100 of 100 against
 `menu.gd pause_music`, which `cutscene.gd` acts there. The chip's main
 volume (`main_volume_cases`: SsSetMVol to the two registers, 300 of 300

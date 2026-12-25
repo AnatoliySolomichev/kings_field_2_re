@@ -63,6 +63,10 @@ static var came_from := -1
 # kept -- byte 3 or 4 0xff leaves the bank or the music -- for _ready to hand
 # KFAudio; [] none (a level entered anew, a warp: the block's own).
 static var block_asked := []
+# The same asked for only once the fades back are over -- level_enter_anew's
+# and warp_to's last call -- and, in the world it is for, what waits for them.
+static var bank_late := false
+var bank_due := []
 static var vram_level := -1
 static var vram_set := ""
 static var retex := {}
@@ -85,7 +89,16 @@ func _ready() -> void:
 			trig = d
 	if KFGame.block.is_empty() or int(KFGame.block[1]) != lv:
 		KFGame.block = own_block(lv, trig)
-	KFAudio.get_audio().level_bank(KFGame.block, block_asked)
+	if bank_late:
+		bank_due = block_asked
+	elif not block_asked.is_empty():
+		KFAudio.get_audio().level_bank(KFGame.block, block_asked)
+	else:                                      # as a game begins: all five loaded
+		var c := KFLevelLoad.new()
+		c.hand = KFLevelLoad.block_of(KFGame.block)
+		c.enter()
+		KFAudio.get_audio().level_bank(c.hand)
+	bank_late = false
 	block_asked = []
 	_vram_in(lv)
 	if place_back:
@@ -163,6 +176,9 @@ func _process(dt: float) -> void:
 		if get_node_or_null("../Cutscene") == null:
 			_fading(dt)
 		return
+	if not bank_due.is_empty():
+		KFAudio.get_audio().level_bank(KFGame.block, bank_due)
+		bank_due = []
 	if player == null or asked.is_empty() or KFGame.modal or KFGame.follow:
 		return
 	var hit := asked
@@ -252,6 +268,7 @@ func _cross(hit: Dictionary) -> void:
 	if not names:
 		KFInfo.note("crossing: level %d's slot %d, block %s: the same level, kept" % [
 			player._level(), int(t["slot"]), str(c.hand)])
+		_visited(c)
 		KFGame.block = c.hand
 		_same_level(c, block)
 		return
@@ -266,11 +283,7 @@ func _cross(hit: Dictionary) -> void:
 	KFInfo.note("crossing: level %d's slot %d into level %d, block %s, shift %s" % [
 		player._level(), int(t["slot"]), lv, str(c.hand), str(t["shift"])])
 	player.carry_over(p)
-	# story_flags[0] the highest level block and 0x86 + block the level visited
-	if KFTalk.flags.size() < 0x100:
-		KFTalk.flags.resize(0x100)
-	KFTalk.flags[0] = c.highest
-	KFTalk.flags[0x86 + (int(c.hand[0]) & 0x7F)] = 1
+	_visited(c)
 	KFGame.block = c.hand
 	came_from = player._level()
 	block_asked = block.duplicate()
@@ -302,13 +315,24 @@ func _same_level(c: KFLevelLoad, block: Array) -> void:
 # its loading waited out; then place_player_on_terrain, the light's frame
 # (light_table_reset, render_flags_reset, light_table_step), sub_80030e14,
 # one frame black (fade_frames(0x82, 0x1000, 0x1000, 0)) and the fade back
-# over 33 (fade_frames(0x82, 0x1000, 0, -0x80)), the world held; and
-# object_trigger(0xff, 0xff, 0xff, b3, b4) for the block's last two bytes.
-# `extra`, a second trigger's level, is 0xff from both callers. In the port
-# the next world comes in with it (place_back, status_back, fades_back).
-# @orig game:0x80029188 level_enter_anew  status:partial -- the block and its level loaded, the player on the ground, sub_80030e14's frame, the fades with the world held, and bytes 2..4 as the new world comes in (the textures by _vram_in, the bank and the music by level_bank); not the block made 0x63 first, so the VRAM the textures go over is the crossing's came_from's, nor `extra`'s trigger, which no caller asks; the light's frame is the new world's first
+# over 33 (fade_frames(0x82, 0x1000, 0, -0x80)), the world held; and only
+# then object_trigger(0xff, 0xff, 0xff, b3, b4) for the block's last two
+# bytes, so the music that played goes on through the fades. `extra`, a
+# second trigger's textures, is 0xff from both callers. The routine is
+# KFLevelLoad.anew; here the next world comes in with what it asks for
+# (place_back, status_back, fades_back, bank_late), over the VRAM the level
+# in hand leaves (came_from).
+# @port engine -- KFLevelLoad.anew's calls acted: the flags it notes, the world changed
 static func enter_anew(tree: SceneTree, b: Array) -> void:
-	KFGame.block = [int(b[0]), int(b[1]), int(b[2]), int(b[3]), int(b[4])]
+	var c := KFLevelLoad.new()
+	c.hand = KFLevelLoad.block_of(KFGame.block)
+	c.playing = KFAudio.get_audio().music_playing
+	c.highest = int(KFTalk.flags[0]) if not KFTalk.flags.is_empty() else 0
+	c.anew(b, KFLevelLoad.KEEP)
+	_visited(c)
+	block_asked = c.pending
+	bank_late = true
+	KFGame.block = KFLevelLoad.block_of(b)
 	if int(b[0]) != KFGame.level:
 		came_from = KFGame.level
 	KFGame.level = int(b[0])
@@ -318,6 +342,18 @@ static func enter_anew(tree: SceneTree, b: Array) -> void:
 	clear_back = false
 	KFInfo.note("the level entered anew: block %s" % str(KFGame.block))
 	tree.change_scene_to_file(KFGame.scene_of(int(b[0])))
+
+
+# What a change of level notes in the story flags: 0 the highest level block
+# entered, 0x86 + block the level visited.
+# @port helper -- object_trigger's two writes, off KFLevelLoad
+static func _visited(c: KFLevelLoad) -> void:
+	if KFTalk.flags.size() < 0x100:
+		KFTalk.flags.resize(0x100)
+	KFTalk.flags[0] = c.highest
+	for x in c.calls:
+		if str(x[0]) == "visited":
+			KFTalk.flags[0x86 + (int(x[1]) & 0x7F)] = 1
 
 
 # warp_to's level change, the plan KFUseItem.warp_plan made of it: first its
@@ -526,6 +562,10 @@ func _jump(plan: Dictionary) -> void:
 		player.tilt = [0, 0, 0]
 		player.tilt_vel = [0, 0, 0]
 	player.scene_tilt = [0, 0, 0]         # 0x801b2620..24, warp_to's and the pads' alike
+	# its first object_trigger, which notes the level as visited: the
+	# level's three, or on its own level the textures again
+	_visited(change([KFLevelLoad.KEEP, KFLevelLoad.KEEP, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP] if bool(plan["same"])
+		else [lv, lv, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP], shift_bytes(null)))
 	block_asked = sound_asked(plan.get("sound", [0xFF, 0xFF]))
 	KFGame.block = (plan["block"] as Array).map(func(v): return int(v))
 	KFInfo.note("warp: level %d, cell (%d, %d), facing 0x%x, block %s" % [lv, at.x >> 11,
@@ -536,7 +576,7 @@ func _jump(plan: Dictionary) -> void:
 		player.gz = at.z
 		player.rotation.y = float(player.facing) * TAU / 4096.0
 		player._to_godot()
-		KFAudio.get_audio().level_bank(KFGame.block, block_asked)
+		bank_due = block_asked       # once the fades back are over, as warp_to
 		block_asked = []
 		var an := get_node_or_null("../Actors")
 		if an:
@@ -551,6 +591,7 @@ func _jump(plan: Dictionary) -> void:
 			_fade(back, "clear" if clear else "")
 		return
 	player.carry_over(at)
+	bank_late = true
 	came_from = player._level()
 	KFGame.level = lv
 	if not back.is_empty() or clear:

@@ -22,7 +22,9 @@ const LEVEL_CALLS := ["music_start", "res_upload_wait", "map_mark_seen", "walked
 	"visited", "read", "grid", "shapes", "world_shift", "kinds", "entity_table_init",
 	"actor_table_build", "type_rows", "load_object_placement", "level_props_init",
 	"map_rects", "apply_level_state", "cutscene_reset", "entry5", "vram_stream", "seq_vol",
-	"seq_stop", "seq_close", "vab_load"]
+	"seq_stop", "seq_close", "vab_load", "tile_table", "res_wait", "vsync", "models_free",
+	"place_player", "light_table_reset", "render_flags_reset", "light_table_step", "status",
+	"fade_frames"]
 const LOOT_GD := preload("res://loot.gd")   # game_basis, against the game's matrix_from_angles
 const EFFECTS_GD := preload("res://effects.gd")   # player_near (sub_8002b80c), static
 
@@ -3959,7 +3961,7 @@ func _routines() -> bool:
 							mt_at += 1
 						first = "map_tables %d, level %d: first byte apart %d, godot %d, the game %d" % [c[0], c[1], mt_at,
 							int(mt_got[mt_at]), int(mt_want[mt_at])]
-				"object_trigger", "level_load":
+				"object_trigger", "level_load", "way_in":
 					# levelload.gd over the case's machine: the row after, and
 					# every call in order by the name the case has it under
 					var ll := KFLevelLoad.new()
@@ -3971,6 +3973,14 @@ func _routines() -> bool:
 						ll.trigger(c.slice(0, 5), c.slice(5, 8))
 						ll_at = 8 + 2 * ll_n
 						ll_ok = ll.row() == c.slice(8 + ll_n, ll_at)
+					elif name == "way_in":
+						ll.set_row(c.slice(7, 7 + ll_n))
+						if int(c[0]) == 1:
+							ll.anew(c.slice(1, 6), int(c[6]))
+						else:
+							ll.enter()
+						ll_at = 7 + 2 * ll_n
+						ll_ok = ll.row() == c.slice(7 + ll_n, ll_at)
 					else:
 						ll.set_row(c.slice(0, ll_n))
 						ll_at += 1

@@ -1517,6 +1517,16 @@ each one is also in its function's marker, as `partial` and what differs:
   for its bank and music apart, and nothing when they are in hand, where the
   port began the music again; and that a warp inside a level can change
   both, where the port changed neither. Checked headless on levels 13 and 12.
+* **The ways into a level are the game's -- 2026-12-25.**
+  `enter_current_level` and `level_enter_anew` whole over the same machine
+  (`levelload.gd enter`, `anew`; the third of `level_change_cases`, 120 of
+  120). What the port had otherwise: after a load from the pause menu, a
+  death or a warp the bank and the music are asked for last, when the fades
+  back are over, so the music that played goes on through them (it was cut
+  as the new level came up); a level reached by a warp, or entered anew, is
+  noted as visited (`story_flags` 0x86 + block, and flag 0 the highest), which
+  only a crossing did; and the finale that goes on asks for bank 9 and music
+  0xb on level 24 after its scene.
 * **A scene's walk takes the sound with it -- 2026-12-25.** States 7 and 9 of
   `player_controller` are whole (`player.gd scene_walk`; `scene_walk_cases`,
   800 of 800 frames): the main volume down as the player is walked to the

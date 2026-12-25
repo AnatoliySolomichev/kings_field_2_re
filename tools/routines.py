@@ -445,7 +445,7 @@ def cases(n=300, snap=SNAP):
     out["scene_walk"] = scene_walk_cases(cpu, random.Random(0x315F4))
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
-    out["object_trigger"], out["level_load"] = level_change_cases(rg)
+    out["object_trigger"], out["level_load"], out["way_in"] = level_change_cases(rg)
     return out
 
 
@@ -2334,7 +2334,10 @@ LEVEL_CALLS = ("music_start", "res_upload_wait", "map_mark_seen", "walked_zero",
                "visited", "read", "grid", "shapes", "world_shift", "kinds", "entity_table_init",
                "actor_table_build", "type_rows", "load_object_placement", "level_props_init",
                "map_rects", "apply_level_state", "cutscene_reset", "entry5", "vram_stream", "seq_vol",
-               "seq_stop", "seq_close", "vab_load")
+               "seq_stop", "seq_close", "vab_load", "tile_table", "res_wait", "vsync", "models_free",
+               "place_player", "light_table_reset", "render_flags_reset", "light_table_step", "status",
+               "fade_frames")
+WAYS_IN = (0x8001796C, 0x80029188)              # enter_current_level, level_enter_anew
 LEVEL_COPIES = {0x801D4464: "grid", 0x801E4464: "shapes", 0x8018C7E8: "kinds", 0x8019175C: "type_rows",
                 0x801BA6FC: "map_rects"}
 READ_LEADS = {0x800182E0: 1, 0x800182F8: 2, 0x80018310: 3, 0x80018328: 4, 0x80018340: 6}
@@ -2358,7 +2361,13 @@ def level_change_cases(rg, n=420):
     way, the bytes asked drawn from those in hand, those pending, 0xff and
     others. A row of level_load's: the row before, the number of calls of
     it, for each whether the read came in first and the row after; then the
-    calls and 1: whole changes from phase 0."""
+    calls and 1: whole changes from phase 0.
+
+    And the two ways in, from a generator of their own: enter_current_level
+    from any block in hand, and level_enter_anew over six bytes, at rest or
+    with a change under way, `extra` 0xff half the time -- its last
+    object_trigger's change left as begun. A row: which, the six arguments (0
+    for the first), the row before, the row after, the calls and 1."""
     import mipsrun
     ram = open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read()
     cpu = mipsrun.CPU(ram)
@@ -2489,7 +2498,56 @@ def level_change_cases(rg, n=420):
             frames.append([came] + got())
         load.append(row + [len(frames)] + [v for f in frames for v in f] + [len(calls)]
                     + [v for c in calls for v in c] + [1])
-    return trig, load
+
+    for addr, name in ((0x80035C84, "tile_table"), (0x80019AB4, "res_wait"), (0x8002B760, "place_player"),
+                       (0x800341E8, "light_table_reset"), (0x80034180, "render_flags_reset"),
+                       (0x80034300, "light_table_step"), (0x80030E14, "status")):
+        on(addr, lambda r, name=name: log(name))
+    on(0x8007910C, lambda r: log("vsync", r[4]))
+    on(0x800290D8, lambda r: log("models_free", r[4]))
+    on(0x80046C00, lambda r: log("fade_frames", r[4], r[5], r[6], r[7]))
+    # object_trigger's flag, noted as it is set: its place among the calls
+    flags = (STORY_FLAGS + 0x86, STORY_FLAGS + 0x186)
+    wr = cpu.wr
+
+    def noted(a, w, v):
+        if w == 1 and flags[0] <= a < flags[1] and v == 1:
+            log("visited", a - flags[0])
+        wr(a, w, v)
+    ways = []
+    rg = random.Random(0x1796C)
+    for k in range(2 * (n // 7)):
+        which = k & 1
+        row = fresh(rg.randrange(6), rg.random() < 0.4)
+        at = len(LEVEL_FIELDS) + 1
+        if not which or rg.random() < 0.5:
+            row[0], row[1], row[at - 1] = 0, rg.randrange(8), -1
+        if row[at + 4] == 0x63:
+            row[at + 4] = rg.choice((1, 99, 100, 120))
+        args = [0] * 6 if not which else [rg.choice((0, 1, 4, 13)) for _ in range(3)] \
+            + [rg.randrange(16), rg.choice((1, 6, 20, 100)), rg.choice((0xFF, 0xFF, 40, 41))]
+        put(row)
+        del calls[:]
+        cpu.wr = noted
+        try:
+            sp = mipsrun.STACK - 0x200
+            for i, v in enumerate(args[4:]):
+                wr(sp + 0x10 + 4 * i, 4, v)
+            cpu.r[4:8] = args[:4]
+            cpu.r[29], cpu.r[31], cpu.pc, steps = sp, 0x80000000, WAYS_IN[which], 0
+            while cpu.pc != 0x80000000:
+                if cpu.pc in cpu.hooks:
+                    cpu.r[2] = cpu.hooks[cpu.pc](cpu)
+                    cpu.pc = cpu.r[31]
+                    continue
+                cpu.step()
+                steps += 1
+                if steps > 3000000:
+                    raise RuntimeError("a way in ran away")
+        finally:
+            del cpu.wr
+        ways.append([which] + args + row + got() + [len(calls)] + [v for c in calls for v in c] + [1])
+    return trig, load, ways
 
 
 OPENING_MUSIC = ((0, 0x80014DDC, 0x80014E1C), (1, 0x80014EB0, 0x80014EEC))    # game_main, either side of its scene

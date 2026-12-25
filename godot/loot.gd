@@ -1011,8 +1011,7 @@ func _lake_words() -> Array:
 # first; its short ending is _ended. The music's calls -- turned down a
 # vertical blank at a time, stopped and closed -- go to KFAudio.run, each on
 # its blank. Not acted: the level's load (the port's warp loads it),
-# player_state_reset (the warp's own), the master volume, object_trigger's
-# light, MoveImage.
+# player_state_reset (the warp's own), MoveImage.
 # @port engine -- level_overlay_tick a frame at a time over the port's bytes
 func _tick() -> void:
 	var lv: int = player._level()
@@ -1046,6 +1045,11 @@ func _tick() -> void:
 		var cr := get_node_or_null("../Crossing")
 		if cr and not plan.is_empty():
 			KFCrossing.scene_back = KFTicks.scene_of(KFLevelIn.rd(w["m"], KFTicks.CUT_RECORD, 4))
+			for c in calls:              # after the scene, its bank and its music: 9 and 0xb
+				if str(c[0]) == "object_trigger":
+					plan["sound"] = [int(c[4]), int(c[5])]
+					plan["block"][3] = int(c[4])
+					plan["block"][4] = int(c[5])
 			cr.warp(plan)
 		return
 	_ended(w["m"])

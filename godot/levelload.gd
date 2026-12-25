@@ -275,6 +275,68 @@ func _end() -> void:
 	busy = 0
 
 
+# res_upload_wait and level_load over and over, until no change is under way.
+# @port helper -- the loop three routines have a copy of
+func _wait_out() -> void:
+	while true:
+		calls.append(["res_upload_wait"])
+		arrive()
+		step()
+		if busy == 0:
+			return
+
+
+# The level in hand loaded whole as a game begins, after read_overlay_arg2's
+# answer: the block in hand made the pending one and the one in hand 0x63
+# throughout, no shift, and the change waited out; then the tiles' models'
+# table named for the drawing (sub_80035c84), the scenes' machine at rest and
+# the level's entry 5 -- which level_load has run once already. No flag is
+# touched: a level a game begins on is not noted as visited.
+# @orig game:0x8001796c enter_current_level  status:verified -- tools/routines.py level_change_cases, 60 of 60 runs of the game's own with level_load its own, over strewn blocks: the level block, the music's words, every call in order; the self-test this to it
+func enter() -> void:
+	busy = 1
+	phase = 0
+	pending = hand.duplicate()
+	hand = [NOTHING, NOTHING, NOTHING, NOTHING, NOTHING]
+	shift = [NO_SHIFT, NO_SHIFT, NO_SHIFT]
+	_wait_out()
+	calls.append(["tile_table"])
+	calls.append(["cutscene_reset"])
+	calls.append(["entry5"])
+
+
+# A level entered anew -- a save loaded from the pause menu, a death: the
+# change under way waited out, the models of the level in hand let go, the
+# block in hand made 0x63 so that all of the level's three are loaded
+# whatever was there; `extra` unless 0xff textures of its own over them; the
+# player on the ground, a frame's light, the status's frame, a frame black
+# and the fade back over 33; and only then the bank and the music, asked for
+# and left to level_load's frames.
+# @orig game:0x80029188 level_enter_anew  status:verified -- the same check, 60 of 60 runs of the game's own with object_trigger and level_load its own, `extra` 0xff and not; the self-test this to it
+func anew(b: Array, extra: int) -> void:
+	var want := block_of(b)
+	var still := [NO_SHIFT, NO_SHIFT, NO_SHIFT]
+	calls.append(["res_wait"])
+	_wait_out()
+	calls.append(["models_free", hand[0]])
+	hand = [NOTHING, NOTHING, NOTHING, NOTHING, NOTHING]
+	trigger([want[0], want[1], want[2], KEEP, KEEP], still)
+	_wait_out()
+	calls.append(["res_wait"])
+	calls.append(["vsync", 2])
+	if extra & 0xFF != KEEP:
+		trigger([KEEP, KEEP, extra, KEEP, KEEP], still)
+		_wait_out()
+		calls.append(["res_wait"])
+		calls.append(["vsync", 2])
+	for c in ["place_player", "light_table_reset", "render_flags_reset", "light_table_step", "status"]:
+		calls.append([c])
+	calls.append(["fade_frames", 0x82, 0x1000, 0x1000, 0])
+	calls.append(["res_wait"])
+	calls.append(["fade_frames", 0x82, 0x1000, 0, -0x80])
+	trigger([KEEP, KEEP, KEEP, want[3], want[4]], still)
+
+
 # A change's levels and textures carried out at once, each read in as it is
 # asked for; its bank and its music are left to audio.gd, which takes them a
 # frame at a time from phase 4 (`sound_change`), and stand in hand already.
