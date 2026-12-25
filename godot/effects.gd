@@ -139,7 +139,7 @@ var heard: Array = []
 var player: Node3D
 var camera: Camera3D              # the eye, which draw_transform turns three of the four by
 var coll: KFCollision
-var templates := {}                # model_table index -> its node in effectsNN.gltf
+var templates := {}                # model_table index -> a node holding its TMD objects' nodes, mNNN_K of effectsNN.gltf
 var nodes := {}                    # slot -> the node drawing it, and its model
 
 
@@ -155,11 +155,28 @@ func _ready() -> void:
 	load_records()
 	var models := get_node_or_null("../EffectModels")
 	if models:
+		var objects := {}
 		for n in models.get_children():
-			if n is Node3D and str(n.name).begins_with("m"):
-				templates[str(n.name).substr(1).to_int()] = n
-				(n as Node3D).visible = false
-				KFProps.blend_modes(n)       # the rates, as the GPU blends them
+			var nm := str(n.name)
+			if n is Node3D and nm.begins_with("m") and "_" in nm:
+				var mk := nm.substr(1).get_slice("_", 0).to_int()
+				if not objects.has(mk):
+					objects[mk] = []
+				objects[mk].append([nm.get_slice("_", 1).to_int(), n])
+		for mk in objects:
+			# the model's objects under one node, in their order, one shown at a time
+			var holder := Node3D.new()
+			holder.name = "m%03d" % mk
+			holder.visible = false
+			models.add_child(holder)
+			var list: Array = objects[mk]
+			list.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
+			for e in list:
+				var ob: Node3D = e[1]
+				models.remove_child(ob)
+				holder.add_child(ob)
+				KFProps.blend_modes(ob)      # the rates, as the GPU blends them
+			templates[mk] = holder
 
 
 # sub_8005bbf4, game_main's once a game starts: every one of the 128 slots'
@@ -4394,6 +4411,7 @@ func _draw_all() -> void:
 		if node == null:
 			continue
 		node.visible = seen
+		_object(node, m[s + 4])
 		node.transform = draw_transform(m[s + 8], Vector3i(u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C)),
 			Vector3i(s16(s + 0x30), s16(s + 0x32), s16(s + 0x34)),
 			Vector3i(s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)), eye, pitch)
@@ -4406,6 +4424,27 @@ func _draw_all() -> void:
 				(n[0] as Node).queue_free()
 			nodes.erase(k)
 			lit.erase(k)
+
+
+# The object of the model an effect is drawn as (draw_model_plain,
+# 0x8003ee30): +4 from 0x80 names it, +4 & 0x7f -- the fire ball's frames,
+# a burst's phase, a spark's flicker between two; under 0x80 it is the
+# first, its vertices model_animate's -- posed by +4 at the clock +0x14 for
+# a model with animations (0x51, 0x5a, 0x5b), its own for any other. Past
+# the model's `count` objects the game reads on past its table; the port
+# shows the first.
+# @orig game:0x8003ee30 draw_model_plain+0xae4  status:verified -- the object from 0x80, the first through model_animate below: tools/routines.py effect_object_cases, 300 of 300 runs of the game's own over the bank's models; the self-test; not yet the pose of the three animated models
+static func object_of(anim: int, count: int) -> int:
+	var k := anim & 0x7F if anim >= 0x80 else 0
+	return k if k < count else 0
+
+
+# @port engine -- the object object_of names shown, the model's others hidden
+static func _object(node: Node3D, anim: int) -> void:
+	var n := node.get_child_count()
+	var k := object_of(anim, n)
+	for i in n:
+		(node.get_child(i) as Node3D).visible = i == k
 
 
 var lit := {}                      # slot -> [its node, its meshes, [mesh, surface, world material]..., the rate, the light's key]

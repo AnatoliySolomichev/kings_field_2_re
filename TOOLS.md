@@ -2130,7 +2130,11 @@ far and `player_layer` strewn, half the places (for 0xc the eyes) in
 level 0's 166 cells whose two floors' classes differ, the light and colour
 matrices, the background and the near and far exactly against `effects.gd
 light_of` -- 400 of 400; 0xc lit by the place fails 23, the floor not
-asked 34.
+asked 34. And which object of its model an effect is drawn as
+(`effect_object_cases`): the loop run on into `draw_model_plain` until it
+has chosen, the object header at `0x1f800024` or `model_animate`'s answer,
+every model of the bank and any `+4` it has an object or an animation for:
+300 of 300 against `effects.gd object_of`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

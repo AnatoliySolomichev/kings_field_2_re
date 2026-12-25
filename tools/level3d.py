@@ -846,8 +846,10 @@ EFFECT_MODELS = range(0x28, 0x6E)
 
 
 def build_effects_gltf(lv, out="out/godot"):
-    """The resident models the effects draw (model_table[+3 + 0x28]), one
-    node each, `mNNN`, for godot/effects.gd to copy. Lit here by the level's
+    """The resident models the effects draw (model_table[+3 + 0x28]), a
+    node for each TMD object, `mNNN_K`, for godot/effects.gd to copy: an
+    effect's +4 from 0x80 draws object +4 & 0x7f, and the fire ball's three
+    objects, a burst's and a spark's two, are frames. Lit here by the level's
     lighting class 0, which only a primitive with no texture keeps:
     effects.gd lights the rest at the draw through the world's shader, by
     what render_walk hands draw_model_plain -- the cell's class, the second
@@ -864,17 +866,18 @@ def build_effects_gltf(lv, out="out/godot"):
             _flags, objs = modelbank.load(m)
         except ValueError:
             continue                        # holds no TMD: not resident
-        groups = {}
-        emit_object(objs, lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
-                    lambda raw: shade_opaque(raw, llm, lcm, bk), groups,
-                    fog=fog_of(look, 0))
-        prims = []
-        for key, (pos, nrm, uv, col, fogs) in groups.items():
-            pr = g.primitive(pos, nrm, uv, col, fogs)
-            pr["material"] = material_for(g, mats, out, lv, key, vram)
-            prims.append(pr)
-        if prims:
-            items.append((f"m{m:03d}", prims, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
+        for k, obj in enumerate(objs):      # +4 from 0x80 draws object +4 & 0x7f
+            groups = {}
+            emit_object([obj], lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
+                        lambda raw: shade_opaque(raw, llm, lcm, bk), groups,
+                        fog=fog_of(look, 0))
+            prims = []
+            for key, (pos, nrm, uv, col, fogs) in groups.items():
+                pr = g.primitive(pos, nrm, uv, col, fogs)
+                pr["material"] = material_for(g, mats, out, lv, key, vram)
+                prims.append(pr)
+            if prims:
+                items.append((f"m{m:03d}_{k}", prims, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
     os.makedirs(out, exist_ok=True)
     path, _n = g.write_nodes(f"{out}/effects{lv:02d}.gltf", items)
     print(f"effect models: {len(items)} -> {path}")

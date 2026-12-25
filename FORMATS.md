@@ -7472,6 +7472,23 @@ exactly** (`effects.gd light_of` over the port's grid and table, which are
 `a1`'s byte for byte). 0xc lit by the place's cell fails 23, the light's
 turn without the 0x800 89, the floor not asked 34.
 
+**Which object.** The arms hand `draw_model_plain` `+4` as the animation
+and `+0x14` as its clock, and it chooses (`0x8003ee30`): from 0x80 the
+model's TMD object `+4 & 0x7f`, whole, its own primitives and vertices; under
+0x80 the first object, its vertices `model_animate`'s -- posed by `+4` at
+`+0x14` on a model with animations, which of the bank's are three: flame's
+head (0x51), walwind (0x5a) and shudom (0x5b), whose arms turn `+0x14` 0x80
+a frame -- and its own on any other. So the fire ball (0x31) is three frames
+`+4` 0x80 + its phase steps through, a burst's and a spark's two, the props
+four. Against the game's own (`tools/routines.py effect_object_cases`): the
+loop over one slot run on until the choice (`0x8003eec4`), the object
+header it keeps at `0x1f800024` or `model_animate`'s answer, over every model
+of the bank and any `+4` it has an object or an animation for: **300 of
+300** (`effects.gd object_of`). The port had baked each model's objects into
+one node and drew all of a fire ball's frames at once; it bakes a node per
+object now (`mNNN_K`) and shows the one chosen. The pose of the three
+animated ones is not in yet.
+
 **`sub_8002aa54`** is the cure: bit 1 the curse and 2 the darkness (the level
 cut to 0x40, the timer 0, so it ramps out), either of them the poison, 1 or 4
 the slowing cut to 0x40, 4 the paralysis. Blessings cure all seven.

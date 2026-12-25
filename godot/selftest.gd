@@ -3710,6 +3710,13 @@ func _routines() -> bool:
 						first = "draw_matrix +8 0x%x turn %s scale %s place %s eye %s view %s floor %d second %d far %d layer %d: godot/the game %s" % [c[0],
 							str(c.slice(1, 4)), str(c.slice(4, 7)), str(c.slice(7, 10)), str(c.slice(10, 13)),
 							str(c.slice(13, 16)), c[16], c[17], c[18], c[19], str(dm_bad)]
+				"effect_object":
+					# effects.gd object_of: the object from 0x80, the first below
+					# (the game's through model_animate)
+					got = 1 if load("res://effects.gd").object_of(c[1], c[2]) == c[3] else 0
+					if got == 0 and first == "":
+						first = "effect_object model 0x%x +4 0x%x of %d objects: godot %d, the game %d" % [c[0], c[1], c[2],
+							load("res://effects.gd").object_of(c[1], c[2]), c[3]]
 				"sprite_digit":
 					got = KFMessages.sprite_digit(c[0])
 				"half_back":

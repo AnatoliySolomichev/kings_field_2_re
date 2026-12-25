@@ -398,6 +398,7 @@ def cases(n=300, snap=SNAP):
     out["sprite_digit"] = [[d, digit(cpu, d)] for d in range(256)]
     out["rot_matrix_z"] = rot_z_cases(cpu, rg)
     out["draw_matrix"] = draw_matrix_cases(cpu, rg)
+    out["effect_object"] = effect_object_cases(cpu, rg)
     return out
 
 
@@ -514,6 +515,83 @@ def draw_matrix_cases(cpu, rg, n=400):
                     + nine(0) + [s32(c[5]), s32(c[6]), s32(c[7])]
                     + nine(8) + nine(16) + [c[13] & 0xFFFFFFFF, c[14] & 0xFFFFFFFF, c[15] & 0xFFFFFFFF]
                     + list(fogs[0]) + [1])
+    del cpu.hooks[VIEW_BITS_AT]
+    del cpu.hooks[FOG_RANGE_SET]
+    cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+OBJECT_CHOSEN = 0x8003EEC4
+POSE_ASKED = 0x8003EE60                # draw_model_plain, model_animate just answered
+
+
+def effect_object_cases(cpu, rg, n=300):
+    """Which of its model's TMD objects an effect is drawn as: render_walk's
+    loop over slot 0 as in draw_matrix_cases, run on into draw_model_plain
+    until it has chosen (0x8003eec4) -- the object header it keeps at
+    0x1f800024 for +4 from 0x80, or for +4 under it the first object's
+    vertices from model_animate (not 0 at 0x8003ee60: posed where the model
+    has animations, its own where not). The models: every one of the bank's
+    that holds a TMD, the multi-object ones (0x28..0x2a, 0x31, 0x33, 0x63,
+    0x6d) the oftener; +4 any byte whose object the model has, and under
+    0x80 on the three animated (0x51, 0x5a, 0x5b) an animation they have
+    (past either the game reads on past its tables). Each row: the model,
+    +4, the model's count of objects, the object drawn, 1 if through
+    model_animate, and 1."""
+    import anim
+    import mipsrun
+    import modelbank
+    counts, anims = {}, {}
+    for m in range(0x28, 0x6E):
+        try:
+            counts[m] = len(modelbank.load(m)[1])
+            anims[m] = anim.load_bank(m).nanim
+        except ValueError:
+            pass
+    models = sorted(counts)
+    multi = [m for m in models if counts[m] > 1]
+    posed = []
+    cpu.watch[POSE_ASKED] = lambda c: posed.append(c.r[2])
+    cpu.hooks[VIEW_BITS_AT] = lambda c: 0xFF
+    cpu.hooks[FOG_RANGE_SET] = lambda c: 0
+    rows = []
+    while len(rows) < n:
+        model = rg.choice(multi) if rg.randrange(2) else rg.choice(models)
+        anim = rg.choice((0x80, 0x81, 0x82, 0x83, 0, 1, rg.randrange(256)))
+        if anim >= 0x80 and (anim & 0x7F) >= counts[model]:
+            continue
+        if anim < 0x80 and anims[model] and anim >= anims[model]:
+            continue                       # an animation it has not: model_animate reads on
+        s = EFFECT_SLOTS
+        for k in range(0x4C):
+            cpu.wr(s + k, 1, 0)
+        cpu.wr(s + 3, 1, model - 0x28)
+        cpu.wr(s + 4, 1, anim)
+        cpu.wr(s + 8, 1, 2)                # drawn wherever it is, the view not asked
+        cpu.wr(s + 0x14, 2, rg.randrange(0x1000))
+        for k in range(3):
+            cpu.wr(s + 0x30 + 2 * k, 2, 0x1000)
+        cpu.r[21] = 0x1F800000
+        cpu.r[23] = 0
+        cpu.r[29] = mipsrun.STACK - 0x100
+        cpu.pc = EFFECT_DRAWS
+        del posed[:]
+        steps = 0
+        while cpu.pc not in (OBJECT_CHOSEN, EFFECT_DRAWN):
+            cpu.step()
+            steps += 1
+            if steps > 400000:
+                raise RuntimeError("the effect's draw ran away")
+        if cpu.pc != OBJECT_CHOSEN:
+            raise RuntimeError(f"model {model:#x} was not drawn")
+        through = 1 if anim < 0x80 and posed and posed[-1] != 0 else 0
+        if through:
+            k = 0                          # model_animate poses the first object
+        else:
+            tmd = cpu.rd(0x1F800010, 4)
+            k = (cpu.rd(0x1F800024, 4) - tmd - 0xC) // 28
+        rows.append([model, anim, counts[model], k, through, 1])
+    del cpu.watch[POSE_ASKED]
     del cpu.hooks[VIEW_BITS_AT]
     del cpu.hooks[FOG_RANGE_SET]
     cpu.r[29] = mipsrun.STACK
