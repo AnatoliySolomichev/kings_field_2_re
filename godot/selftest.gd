@@ -3925,6 +3925,26 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"equip_names":
+					# menu.gd equip_names over the eleven bytes; where the port has
+					# 0xff alone the game writes the name's first byte only
+					if KFMenu.data.is_empty():
+						KFMenu.load_data()
+					var eq_st := {"weapon": c[0], "spell_a": c[1], "spell_b": c[2], "item_b": c[3],
+						"worn": c.slice(4, 11)}
+					var eq_names: Array = KFMenu.equip_names(eq_st)
+					got = 1
+					for i in 10:
+						var eq_mine := []
+						for v in eq_names[i]:
+							eq_mine.append(int(v))
+						var eq_game: Array = c.slice(11 + 24 * i, 11 + 24 * i + (1 if eq_mine == [0xFF] else 24))
+						if eq_mine != eq_game:
+							got = 0
+							if first == "":
+								first = "equip_names %s, line %d: godot %s, the game %s" % [str(c.slice(0, 11)), i,
+									str(eq_mine), str(eq_game)]
+							break
 				"list_place":
 					# menu.gd place over a list's five fields
 					var lp := {"count": c[0], "rows": c[1], "first": c[2], "sel": c[3], "sel_row": c[4]}

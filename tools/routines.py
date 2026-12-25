@@ -421,6 +421,7 @@ def cases(n=300, snap=SNAP):
     out["flash_frames"] = flash_cases(cpu, rg)
     out["world_shift"] = shift_cases(rg)
     out["list_place"] = list_place_cases(cpu, rg)
+    out["equip_names"] = equip_names_cases(cpu, rg)
     return out
 
 
@@ -1460,6 +1461,31 @@ def list_place_cases(cpu, rg, n=300):
             cpu.wr(s + 0x20 + k, 1, before[k])
         call(cpu, LIST_PLACE, s, index)
         rows.append([count, nrows] + before + [index] + [cpu.rd(s + 0x20 + k, 1) for k in range(3)] + [1])
+    return rows
+
+
+EQUIP_NAMES = 0x8001C9C0
+EQUIP_BYTES = (0x801B25AF, 0x801B25AB, 0x801B25AC, 0x801B25AD) + tuple(0x801B25D4 + k for k in range(7))
+
+
+def equip_names_cases(cpu, rg, n=300):
+    """equip_names (0x8001c9c0), the game's own: the weapon (0x801b25af),
+    the three in hand (0x801b25ab..ad: magic A, the button's spell and its
+    thing) and the seven worn (0x801b25d4..da) strewn, 0xff for none often;
+    the ten names go to scratch, laid with 0xee first. Each row: the eleven
+    bytes in that order, the 240 bytes of the ten names, and 1."""
+    out = SCRATCH + 0x800
+    rows = []
+    for _ in range(n):
+        vals = [rg.choice((0xFF, rg.randrange(0x96))), rg.choice((0xFF, rg.randrange(31))),
+                rg.choice((0xFF, 0xFF, rg.randrange(31))), rg.choice((0xFF, rg.randrange(0x96)))]
+        vals += [rg.choice((0xFF, rg.randrange(0x96))) for _ in range(7)]
+        for a, v in zip(EQUIP_BYTES, vals):
+            cpu.wr(a, 1, v)
+        for i in range(240):
+            cpu.wr(out + i, 1, 0xEE)
+        call(cpu, EQUIP_NAMES, out)
+        rows.append(vals + [cpu.rd(out + i, 1) for i in range(240)] + [1])
     return rows
 
 

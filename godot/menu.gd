@@ -654,7 +654,7 @@ static func chrome_move(s: Dictionary, press: int) -> bool:
 # magic A, the shield, head, body, arms, feet, the two items, and the
 # button's spell or, with none, its thing; a spell's name for magic A and a
 # spell on the button, a thing's otherwise, 0xff for nothing.
-# @orig game:0x8001c9c0 equip_names  status:transcribed
+# @orig game:0x8001c9c0 equip_names  status:verified -- tools/routines.py equip_names_cases, 300 of 300 calls of the game's own over the weapon, the three in hand and the seven worn strewn, 0xff often: the ten names byte for byte, the first byte alone for nothing; the self-test
 static func equip_names(st: Dictionary) -> Array:
 	var out := []
 	var ids := equip_ids(st)
