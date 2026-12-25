@@ -12718,9 +12718,29 @@ fire wall (1)    five a cast, three frames apart, sent at 0x23a from
 flash's, fire storm's and fire wall's arms write their puffs' velocities
 there, and fire wall reads it for its strike point before writing its own --
 a segment's strike stands off by the last writer's puff, the segment before
-it in the slots, or its own the frame before. The machine keeps the whole
-frame (`TICK_SP`, `0x801fbc20` in the check's run) and the port its own copy
-(`tick_frame`).
+it in the slots. The machine keeps the whole frame (`TICK_SP`, `0x801fbc20` in
+the check's run) and the port its own copy (`tick_frame`).
+
+**The frame's first segment reads what the creatures left.** `game_main` calls
+`actor_tick_driver` and `effect_driver` one after the other at the same depth,
+and `effect_tick`'s `sp+0x170` is 0x170 under both: where the query of
+`actor_move_vertical`, the end of every creature's turn, saves `actor_tick`'s
+registers. The last creature awake decides the words:
+
+```
+                      sp+0x170                   sp+0x174
+on the ground         its kind's record          its own record       collide_surface's $s2, $s3
+falling (+0xd 0x10)   its kind's record          $s7: 0, or          collide_query's $s6, $s7
+                                                 player_pos (op 0x84)
+a part on its leader  the leader's matrix, the   its own record       matrix_from_angles' last
+                      last of its nine                                entry; model_animate's $s3
+```
+
+A record's address is 0x8018xxxx, so the strike's point is 0x8018 -- 32744 --
+up, or for a part some 14 000 to 32 000 off along z: at nobody. With no
+creature awake the words are the player's query's, and there is no creature to
+strike. Read off the game's stack beside the port's in 3462 frames
+(tools/worldframe.py).
 
 Against the game's own end to end (`spell_hit_check`), one segment sent at
 the snapshots' creatures: **126 of 126** runs, 3780 frames, all slots and

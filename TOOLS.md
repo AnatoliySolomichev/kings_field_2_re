@@ -1094,7 +1094,7 @@ order, the game's own, against the port's scene run by `player.gd _tick`
 python3 tools/worldframe.py                          level 0's sequences, and what they went through
 python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
                             [--seed N] [--sequences N] [--frames N]
-                            [--only fight|talk|use|creature|object]
+                            [--only fight|spell|talk|use|creature|object]
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
@@ -1113,13 +1113,15 @@ their frame, a page shut by a button drawn at random and the port's by the same;
 a USE that would open a menu -- the save, a shop, the sage, the inn, the smith --
 is not pressed, the frame run again without it. The story flags and the pack are
 compared too. A sequence ends where the level asks for a scene, a warp or a
-page. `--only fight|talk|use|creature|object` makes every sequence begin that
-way.
+page. `--only fight|spell|talk|use|creature|object` makes every sequence begin
+that way; `spell` is a fight with ACTION alone. The words a frame's first
+effect finds on the stack, which a fire wall strikes about (FORMATS.md, "Fire
+wall"), are compared while a creature is awake.
 What a slot holds off the game's stack is `framecheck.gd _left_over` and
 `_unset`. The build runs level 0's eight; a wide run is a seed of its own over
 levels built into DIR, `KF_EACH=1` for every sequence's first difference:
 2026-12-25, 13 090 of 13 090 frames over 27 levels, and with USE and the bows
-6473 of 6473 over all 28; conversations, 13 060 of 13 060, 1297 pages.
+6473 of 6473 over all 28; conversations, 13 060 of 13 060, 1297 pages; spells, 6407 of 6407.
 
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.

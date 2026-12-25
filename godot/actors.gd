@@ -476,6 +476,10 @@ func _pass(px: int, pz: int) -> void:
 			a.erase("crushed")
 		_place(k)
 	_phantoms(turned)
+	var fx := get_node_or_null("../Effects")
+	if fx != null and not ai.left.is_empty():
+		fx.stack_left(ai.left)
+		ai.left = []
 	frame += 1
 	spawn_anywhere = false
 

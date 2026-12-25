@@ -15,6 +15,7 @@ extends "res://objectcheck.gd"
 
 const ST := preload("res://selftest.gd")
 const TORNADO := 0x0F
+var lefts := 0                      # the frames whose first effect found a creature's words on the stack
 
 
 # @port check -- the sequences' file
@@ -24,7 +25,7 @@ func _file() -> String:
 
 # @port check -- what the counts are of
 func _counted() -> String:
-	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole" % [ok, n, whole, seqs]
+	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words" % [ok, n, whole, seqs, lefts]
 
 
 # @port check -- one sequence: the frames until the first that differs
@@ -98,6 +99,9 @@ func _run(s: Dictionary) -> bool:
 				break
 			if why == "" and fx.m != eb:
 				why = _effects(eb, fx.m)
+			if why == "" and not (fr[9] as Array).is_empty():
+				lefts += 1
+				why = _stack_words(fr[9], fx.left)
 			if why == "" and KFRand.next != int(fr[1]):
 				why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[1]), KFRand.next]
 			if why == "" and KFGame.modal:
@@ -203,6 +207,17 @@ static func _unset(want: PackedByteArray, got: PackedByteArray) -> bool:
 		if want[o] != 0xFF and want[o + 1] == 0x14 and want.decode_u16(o + 0x10) != got.decode_u16(o + 0x10):
 			return true
 	return false
+
+
+# The halfwords at effect_tick's sp+0x170 as the frame's first effect found
+# them, a creature awake: a fire wall's offset.
+# @port check -- effects.gd stack_left's words against the game's stack
+static func _stack_words(want: Array, words: Array) -> String:
+	var got := [0, 0, 0] if words.is_empty() else [int(words[0]) & 0xFFFF, (int(words[0]) >> 16) & 0xFFFF, int(words[1]) & 0xFFFF]
+	for i in 3:
+		if int(want[i]) & 0xFFFF != got[i]:
+			return "the stack at +0x%x: the game 0x%x, the port 0x%x" % [0x170 + 2 * i, int(want[i]) & 0xFFFF, got[i]]
+	return ""
 
 
 # A tornado strikes about a point the game moves by what its stack held

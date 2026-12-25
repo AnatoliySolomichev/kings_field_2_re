@@ -782,9 +782,16 @@ func v_query(a: Dictionary, x: int, y: int, z: int, others: Array, player) -> Ar
 # Returns that blow's player_take_hit arguments, [0, +6, 0, 0, 0, 0, 0, 0,
 # 0, 0x1000, 0xa], or []. Only sub_8004e27c, arm 9's, starts an arc, and no
 # record on the disc runs arm 9.
+# Its query saves two of actor_tick's registers where effect_tick's frame has
+# sp+0x170 and +0x174 afterwards, and nothing writes there before the effects
+# run -- `left`, which the frame's first fire wall strikes about (effects.gd
+# stack_left): collide_surface the kind's record and the creature's, and a
+# fall's collide_query the kind's and $s7, which opcode 0x84 alone sets, to
+# player_pos.
 # @orig game:0x8004e330 actor_move_vertical  status:verified -- tools/ai.py --vertical, 1680 of 1680 runs of the game's own over every level's kinds, the two queries answered from a script; the self-test this to the game's own answers, 224 of 224 (creature falls); the 0x400 base left out fails 29
 func move_vertical(a: Dictionary, kind: Dictionary, others := [], player = null) -> Array:
 	var blow := []
+	left = [0x8018C7E8 + 120 * int(a.get("kind", 0)), 0x80185DA8 + 0x88 * int(a.get("slot", 0))]
 	var sv := v_surface(a)
 	var surf := int(sv[0])
 	a["floor"] = 2 if int(sv[2]) != 0 else 1                     # 0x8004e3b4
@@ -809,6 +816,7 @@ func move_vertical(a: Dictionary, kind: Dictionary, others := [], player = null)
 				a["vst"] = 0
 		0x10:
 			var ny := s32(int(a["py"]) + int(a["vy"]))
+			left[1] = 0x801B25F0 if int(a.get("op", 0)) == 0x84 else 0
 			var q := v_query(a, int(a["px"]), ny, int(a["pz"]), others, player)
 			var mask := int(q[0])
 			var on := mask == 0                                      # .L7: falls on
@@ -851,6 +859,7 @@ func move_vertical(a: Dictionary, kind: Dictionary, others := [], player = null)
 	return blow
 
 
+var left := []                     # what the last creature moved leaves on the stack (move_vertical)
 const FALL_HURTS := 0x29           # a fall onto the player hurts from this velocity on
 
 
@@ -2017,7 +2026,8 @@ var deal_blow: Callable
 # its yaw) and the place leader + actor_vertex_point(leader, +0x24) less the
 # kind's SVECTOR at +0xc turned by the leader's three angles. On the disc
 # the parts are level 3's kind 11, category 3, each at vertex 134 of a kind
-# 10, its offset 0.
+# 10, its offset 0. The vertex's turn leaves its matrix's last entry on the
+# stack where move_vertical's `left` is, and the part's record after it.
 # @orig game:0x80052c28 actor_tick+0x2b80  status:verified -- tools/ai.py follow, which the game's own tail holds (tail_check, over every snapshot); the self-test this to it; the let-go branch's collide_query is _query's tiles and player
 func follow(a: Dictionary, lead: Dictionary, kind: Dictionary, player: Vector3i) -> void:
 	if int(a["cat"]) == 3:
@@ -2052,6 +2062,8 @@ func follow(a: Dictionary, lead: Dictionary, kind: Dictionary, player: Vector3i)
 		int(a["roll"]) & 0xFFFF, [int(o[0]), int(o[1]), int(o[2])])
 	var vp: Array = vertex_point.call(lead, s16(int(a.get("fx", 0)))) if vertex_point.is_valid() \
 		else [0, 0, 0]
+	left = [KFLight.matrix_from_angles(coll, int(lead.get("pitch", 0)), int(lead["ry"]) + 0x800,
+		int(lead.get("roll", 0)))[8], 0x80185DA8 + 0x88 * int(a.get("slot", 0))]
 	a["px"] = lo32(int(lead["px"]) + int(vp[0]) - int(off[0]))
 	a["py"] = lo32(int(lead["py"]) + int(vp[1]) - int(off[1]))
 	a["pz"] = lo32(int(lead["pz"]) + int(vp[2]) - int(off[2]))

@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|talk|use|creature|object]
+                                [--only fight|spell|talk|use|creature|object]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -68,9 +68,11 @@ GIVE, LOAD_ENTRY, SEQ_LOOKUP = 0x8005DB30, 0x800441D4, 0x800608EC      # run who
 FLASH, RENDER_FRAME, UPLOADS = 0x8005D948, 0x800422B8, (0x80018CD0, 0x80015A48)
 EXP, EXP_NEXT = 0x801B24E4, 0x801B24E8
 BUTTONS = 0x801B265C
+EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and where in it a fire wall's offset is left
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
-ONLY = {"fight": 0, "talk": 0.4, "use": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
+ONLY = {"fight": 0, "spell": 0, "talk": 0.4, "use": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
+ANSWER = O.CLASSES + (0x0D, 0x12, 0x16)      # objectframe's, a sign, the fountains
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
@@ -104,9 +106,10 @@ def _says(cpu, a):
     return at >> 24 == 0x80 and cpu.rd(at, 1) == 0x70
 
 
-def _at_them(cpu, bind, rg):
+def _at_them(cpu, bind, rg, magic=False):
     """A frame's word for a player after the nearest creature that is up:
-    turned to it, walked at it, and ATTACK or ACTION tapped once it is near."""
+    turned to it, walked at it, and ATTACK or ACTION tapped once it is near --
+    ACTION alone, and from further off, for one who casts."""
     x, z, face = R.s32(cpu.rd(R.PLAYER_POS, 4)), R.s32(cpu.rd(R.PLAYER_POS + 8, 4)), cpu.rd(0x801B2612, 2)
     near = None
     for k in range(200):
@@ -125,8 +128,8 @@ def _at_them(cpu, bind, rg):
         w |= bind[P.RIGHT if off < 0x800 else P.LEFT]
     if near[0] > 0x500 and (off < 0x300 or off > 0xD00):
         w |= bind[P.FORWARD]
-    if rg.random() < (0.5 if near[0] < 0x900 else 0.12):
-        w |= bind[rg.choice((P.ATTACK, P.ATTACK, P.ACTION))]
+    if rg.random() < (0.5 if near[0] < (0x2000 if magic else 0x900) else 0.12):
+        w |= bind[P.ACTION if magic else rg.choice((P.ATTACK, P.ATTACK, P.ACTION))]
     return w
 
 
@@ -139,7 +142,7 @@ def _job(job):
     lv, n, seed, most, only = job
     rg = random.Random((seed * 100 + lv) * 100 + n)
     cpu = mipsrun.level_cpu(lv)
-    st = {"next": 1, "pad": 0, "held": [], "pages": []}
+    st = {"next": 1, "pad": 0, "held": [], "pages": [], "left": []}
 
     def rand(_c):
         st["next"] = (st["next"] * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
@@ -180,6 +183,13 @@ def _job(job):
         return 0
     cpu.hooks[LOAD_ENTRY] = page
     cpu.watch[FLASH] = lambda c: st["held"].append("light")
+
+    def first_effect(c):
+        """The three halfwords the frame's first effect finds left on the stack."""
+        if not st["left"] and any(c.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1) != 0xFF
+                                  and c.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 9, 1) == 1 for k in range(200)):
+            st["left"] = [R.s16(c.rd(c.r[29] - TICK_STACK + WALL + i, 2)) for i in (0, 2, 4)]
+    cpu.watch[EFFECT_TICK] = first_effect
     cpu.hooks[MODEL_PTR] = _models(lv, cpu)
     cpu.call(O.RESET_STORY_FLAGS)
     cpu.wr(0x8018FAD4, 2, 0)
@@ -210,7 +220,7 @@ def _job(job):
     P._strew(rg, cpu)
     # and now and then what a longer play has: a spell on each button and the MP
     # for it, a level an enemy away, or a blow away from death
-    if rg.random() < 0.6:
+    if only == "spell" or rg.random() < 0.6:
         for a in (0x801B25AB, 0x801B25AC):
             cpu.wr(a, 1, rg.randrange(0x20))
         for a in (0x801B24FE, 0x801B2500):
@@ -219,12 +229,16 @@ def _job(job):
         cpu.wr(EXP, 4, max(cpu.rd(EXP_NEXT, 4) - rg.randrange(1, 12), 0))
     if rg.random() < 0.15:
         cpu.wr(0x801B24FC, 2, rg.randrange(1, 12))
+    if rg.random() < 0.4:                      # and a pack: the keys, and enough of a thing to have no room for more
+        for i in range(150):
+            if rg.random() < 0.4:
+                cpu.wr(PACK + i, 1, rg.choice((1, 1, 2, 9, 99)))
     creatures = [k for k in range(200) if cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1) in (0, 1, 2, 5)]
     working = [k for k in range(O.COUNT) if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) != 0xFF]
     answering = {}                             # by class, so that a level's many of one leave room for its few
     for k in range(O.COUNT):
         t = cpu.rd(O.TABLE + O.STRIDE * k + 6, 2)
-        if t != 0xFF and cpu.rd(R.OBJECT_TYPES + 24 * t, 1) in O.CLASSES + (0x12,):
+        if t != 0xFF and cpu.rd(R.OBJECT_TYPES + 24 * t, 1) in ANSWER:
             answering.setdefault(cpu.rd(R.OBJECT_TYPES + 24 * t, 1), []).append(k)
     talkers = [k for k in range(200) if _says(cpu, R.ACTOR_TABLE + R.ACTOR_STRIDE * k)]
     how, face = rg.random() if only is None else ONLY[only], rg.randrange(0x1000)
@@ -292,7 +306,7 @@ def _job(job):
     try:
         for w in words:
             if fight:
-                w = _at_them(cpu, bind, rg)
+                w = _at_them(cpu, bind, rg, only == "spell")
             mute = mute and w & bind[P.USE] != 0
             if mute:
                 w &= ~bind[P.USE]
@@ -307,7 +321,7 @@ def _job(job):
                     mute = True
                     cpu.ram[:], st["next"] = keep
                     cpu.r[:], cpu.scratch[:] = regs, scratch
-                    del held[:], st["held"][:], st["pages"][:]
+                    del held[:], st["held"][:], st["pages"][:], st["left"][:]
                     inside[0] = 0
                     w &= ~bind[P.USE]
                     frame(w)
@@ -317,9 +331,9 @@ def _job(job):
                 break
             now = {k: _seen(cpu, k) for k in WATCHED}
             seq["held"] += st["held"]
-            pages, st["pages"], st["held"] = st["pages"], [], []
+            pages, left, st["pages"], st["held"], st["left"] = st["pages"], st["left"], [], [], []
             seq["frames"].append([w, st["next"]] + [[v for i in range(len(now[k])) if now[k][i] != was[k][i]
-                                                     for v in (i, now[k][i])] for k in WATCHED] + [pages])
+                                                     for v in (i, now[k][i])] for k in WATCHED] + [pages, left])
             was = now
     except (mipsrun.Stop, AssertionError) as e:
         cpu.r[29] = mipsrun.STACK

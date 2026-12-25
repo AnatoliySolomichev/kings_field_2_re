@@ -131,6 +131,7 @@ var world = null                   # what the effects ask of the game; this node
 var pulse := []                     # this frame's lighting from an effect: [near, far, k, rgb]
 var collide_actor := -1             # 0x801e648c: the creature the last query met
 var collide_mask := 0               # 0x801e6488: what the last query answered
+var left := []                       # the words the frame's creatures left there (stack_left)
 var tick_frame := PackedByteArray()  # effect_tick's stack frame (0x2b8): what one arm leaves the next
 var surface18 := 100000             # 0x801e647c: the water the last query found
 var collision_surface := 100000     # 0x801e6474: the nearest surface the last tile query found
@@ -2984,6 +2985,20 @@ func _off_point(s: int, at: int) -> Array:
 		s32v(s32(s + 0x20) + tick_frame.decode_s16(at + 4)), 0]
 
 
+# What the frame's creatures leave where effect_tick's frame has sp+0x170 and
+# +0x174 (ai.gd move_vertical's `left`), of which a fire wall reads three
+# halfwords for its strike's offset: the low half of the kind's record, 0x8018
+# -- 32744 up -- and the low half of the creature's record or of the height it
+# falls to. So while a creature is awake the frame's first fire wall strikes at
+# nobody, and hurts by what it meets alone. Until 2026-12-25 it kept the last
+# wall's own puff here, and struck about itself.
+# @port helper -- the stack's leftover two words, held to the game's own by tools/worldframe.py's frames with fire walls in them
+func stack_left(words: Array) -> void:
+	left = words
+	tick_frame.encode_u32(0x170, int(words[0]) & 0xFFFFFFFF)
+	tick_frame.encode_u32(0x174, int(words[1]) & 0xFFFFFFFF)
+
+
 # Fire wall (0x8005a070): effect_move at 0xb4 and the height's top bit --
 # walls do not stop it -- a creature it meets struck every frame
 # (sub_800537e8). Then a strike about its point, radius its scale x / 4, mode
@@ -2992,7 +3007,7 @@ func _off_point(s: int, at: int) -> Array:
 # this one only after. Rising (+0x44 0) 0x1f4 a frame and 0x230 wider to
 # 0x1069, standing three frames (1), sinking (2), gone under 0x64; turning
 # 0x1f4 a frame. A puff (0x6f) a frame, rising 0x64 to 0xc8.
-# @orig game:0x8005a070 effect_tick+0x37b4  status:verified -- tools/effects.py spell_hit_check against the game's own end to end, 126 of 126 runs; the self-test this to it. The leftover a frame's first reader takes is the port's last writer's, the game's other routines' there
+# @orig game:0x8005a070 effect_tick+0x37b4  status:verified -- tools/effects.py spell_hit_check against the game's own end to end, 126 of 126 runs; the self-test this to it; the leftover a frame's first reader takes is the last creature's (stack_left), and with none awake the last writer's
 func _tick_fire_wall(s: int) -> void:
 	var hit := move(0xB4, 0x80000000, 0)
 	if hit & 0x10:

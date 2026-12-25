@@ -1859,9 +1859,9 @@ each one is also in its function's marker, as `partial` and what differs:
   Not yet:
   `sub_8004eee0`'s arms for a creature whose `+0x28 & 3` is not 0 (freeze
   and thedek take hold by it; none in the snapshots, so the port turns
-  kind 2's mark by the yaw alone); tornado's and fire wall's strike points, stack
-  leftovers the first reader of a frame takes from the rest of the game's
-  frame (FORMATS.md, "Tornado", "Fire wall"), and flash's second burst,
+  kind 2's mark by the yaw alone); tornado's strike point, a stack
+  leftover the first of a frame takes from the rest of the game's
+  frame (FORMATS.md, "Tornado"; fire wall's is in), and flash's second burst,
   whose life is one (FORMATS.md, "The weapons' spells") -- the port keeps
   the words the effects leave, not what the rest of the game's frame writes
   there; `effect_seek`'s other half -- in, 2026-12-23: `sub_8002b80c`
@@ -1902,6 +1902,26 @@ A freeze of the game's own came out of it too: `player_horizontal` never
 returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
+
+**Found later, and fixed: what the frame's first fire wall strikes about (2026-12-25).**
+A fire wall's strike is offset by three halfwords nobody set, at
+`effect_tick`'s `sp+0x170` (FORMATS.md, "Fire wall"), and the port kept the
+last wall's own puff there from one frame to the next. In the game the
+creatures' turn comes between: `actor_move_vertical`'s query saves two of
+`actor_tick`'s registers in those very words, and they are pointers -- the low
+half of the kind's record, 0x8018, the low half of the creature's -- so the
+point is 32744 up and cells away, and the first segment of every frame strikes
+at nobody while a creature is awake. It hurts by what it meets alone; the
+segments after it in the slots strike about themselves, off by the puff
+before. The port keeps the words as the last creature leaves them now
+(`ai.gd left`, `effects.gd stack_left`): on the ground, falling, and a part on
+its leader, whose words are its leader's matrix and its own record. Found by a
+practice point the port gave and the game did not, one frame of 10 057; held
+by the words themselves, 6407 of 6407 frames of casting over all 28 levels,
+3462 with a creature's words read back off the game's stack
+(tools/worldframe.py `--only spell`). Tornado's words, at `sp+0x50`, are
+written by more than the last creature -- the tiles' locals, the arctangent's
+steps, a return address -- and stay the last tornado's.
 
 **Found later, and fixed: a thing given in a conversation, and what shut a page (2026-12-25).**
 Two things the talks showed once the whole loop's frames held them. A level's
