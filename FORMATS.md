@@ -7458,11 +7458,21 @@ by the level's class 0, baked, and drew opaque whatever primitive the TMD
 did not mark semi itself; since 2026-12-25 `effects.gd _light` lights them
 at the draw as the creatures are lit (the world's shader,
 `KFLight.model_light`) and draws all of each at its flags' rate
-(`KFLight.semi_rate`). What is left of the draw is `+0xe`, which
-`render_walk` puts at `0x1f800084` and every primitive walker adds to the
-primitive's CLUT: a palette row further down the page (0x40 a row) -- the
-spore's 0x40, the marks' 0x80 and 0xc0, a burst's `args << 6`, and some
-that flip between two rows every frame. **Against the game's own**: the
+(`KFLight.semi_rate`). And `+0xe`, which `render_walk` puts at
+`0x1f800084` (`0x800416cc`) and every primitive walker adds to the
+primitive's CLUT word (`model_prims_semi` at `0x80037ddc`, the others the
+same): a palette further down VRAM, 0x40 a row -- the spore's 0x40, fire
+resist's mark 0xc0 and refusal's and missile shield's 0x80, a burst's
+`args << 6`, and a spark's flipping between 0 and 0x40 every frame. The port
+drew every effect through its model's own CLUT; since 2026-12-25
+`tools/level3d.py` writes, beside each level's effects, the four-bit pages
+their materials sample and the eight rows of palette from each of their
+CLUTs down (`fxpagesNN.json`, `write_effect_pages`), and `effects.gd
+page_image` makes a page through the moved palette as `rtim.page4` bakes
+one -- colour 0 clear, STP on a semi primitive at the page rate's share --
+for the material of each surface (`_row_material`). Held to the bake: level
+0's 54 pages through their own CLUTs come out as the PNGs it wrote, texel
+for texel (the self-test's `effect pages`). **Against the game's own**: the
 same 400 runs as the matrices, the floor, the second class, how far and
 `player_layer` strewn and half the places (for 0xc the eyes) in the 166
 cells of level 0 whose floors' classes differ -- its lower floor is class

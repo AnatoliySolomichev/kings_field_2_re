@@ -952,6 +952,9 @@ func _init() -> void:
 	if not _effects():
 		quit(1)
 		return
+	if not _fx_pages():
+		quit(1)
+		return
 	if not _lifts():
 		quit(1)
 		return
@@ -2860,6 +2863,55 @@ func _fx_heard(fx, run: Dictionary) -> bool:
 	if not run.has("heard"):
 		return true
 	return str(fx.heard) == str(_ints(run["heard"]))
+
+
+# effects.gd page_image against tools/level3d.py's bake: every four-bit page
+# the effects' materials sample on level 0, through the material's own CLUT,
+# as the PNG the bake wrote it (rtim.page4) -- texel for texel, alpha and
+# all -- from fxpages00.json's texels and CLUT rows; the palette row an
+# effect's +0xe moves to is the same rows further down.
+# @port check -- the effects' pages as page_image makes them, against the bake's
+func _fx_pages() -> bool:
+	var fxs = load("res://effects.gd")
+	fxs.fx_level = -2
+	fxs.load_pages(0, "res://fxpages00.json")
+	if fxs.fx_pages.is_empty() or not ResourceLoader.exists("res://effects00.gltf"):
+		print("effect pages: no fxpages00.json or effects00.gltf")
+		return true
+	var scene: Node = (load("res://effects00.gltf") as PackedScene).instantiate()
+	var seen := {}
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in (mesh.get_surface_count() if mesh else 0):
+			var mat = mesh.surface_get_material(i)
+			if mat != null:
+				seen[mat.resource_name] = true
+	scene.free()
+	var n := 0
+	var good := 0
+	var first := ""
+	for name in seen:
+		var parts: PackedStringArray = str(name).split("_")
+		if parts.size() < 3 or parts[0] != "tex" or str(name).ends_with("_flat"):
+			continue
+		var tpage := parts[1].hex_to_int()
+		var clut := parts[2].hex_to_int()
+		var semi := "_semi" in str(name)
+		var file := "res://tex/lv00/tex_%04x_%04x%s.png" % [tpage, clut, "_semi" if semi else ""]
+		if not FileAccess.file_exists(file):
+			continue
+		n += 1
+		var ref := Image.load_from_file(ProjectSettings.globalize_path(file))
+		ref.convert(Image.FORMAT_RGBA8)
+		var img: Image = fxs.page_image(tpage, clut, semi)
+		if img != null and img.get_data() == ref.get_data():
+			good += 1
+		elif first == "":
+			first = "%s: %s" % [name, "no page or CLUT" if img == null else "texels differ"]
+	print("effect pages: %d of %d of level 0's as the bake wrote them" % [good, n])
+	if good != n:
+		print("  first difference: " + first)
+	return good == n
 
 
 func _effects() -> bool:

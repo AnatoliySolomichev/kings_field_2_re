@@ -860,7 +860,7 @@ def build_effects_gltf(lv, out="out/godot"):
     look = lighting.table()
     llm, lcm, bk = light_class(look, 0, 0)
     g = gltf.Gltf()
-    mats, items = {}, []
+    mats, items, keys = {}, [], set()
     for m in EFFECT_MODELS:
         try:
             _flags, objs = modelbank.load(m)
@@ -876,12 +876,53 @@ def build_effects_gltf(lv, out="out/godot"):
                 pr = g.primitive(pos, nrm, uv, col, fogs)
                 pr["material"] = material_for(g, mats, out, lv, key, vram)
                 prims.append(pr)
+                keys.add(key)
             if prims:
                 items.append((f"m{m:03d}_{k}", prims, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
     os.makedirs(out, exist_ok=True)
     path, _n = g.write_nodes(f"{out}/effects{lv:02d}.gltf", items)
     print(f"effect models: {len(items)} -> {path}")
+    write_effect_pages(lv, keys, vram, out)
     return path
+
+
+FX_ROWS = 8                       # CLUT rows below each effect CLUT kept: +0xe up to 0x1c0
+
+
+def write_effect_pages(lv, keys, vram, out="out/godot"):
+    """`fxpagesNN.json`: what godot/effects.gd needs to draw an effect's
+    pages under another CLUT. render_walk puts an effect's +0xe at
+    0x1f800084 and every primitive walker adds it to each primitive's CLUT
+    word (0x80037ddc, ...): rows further down VRAM (0x40 a row), the spore's
+    0x40 and the marks' 0x80 and 0xc0 among them. So for each four-bit page
+    the effects' materials sample, its texels as VRAM holds them (256 rows of
+    128 bytes, two a byte, the low nibble first), and for each of their CLUTs
+    the sixteen colours of it and the FX_ROWS - 1 rows below -- the word plus
+    0x40 at a time, past bit 14 dropped as the GPU drops it."""
+    import base64
+    import json
+    pages, cluts = {}, {}
+    for tpage, clut, _semi in sorted(keys):
+        if (tpage >> 7) & 3:             # eight or sixteen bits: page_texture writes none
+            continue
+        pg = tpage & 0x1F
+        if pg not in pages:
+            px0, py0 = (pg & 0xF) * 64, ((pg >> 4) & 1) * 256
+            raw = bytearray()
+            for row in range(256):
+                off = ((py0 + row) * rtim.VW + px0) * 2
+                raw += vram[off:off + 128]
+            pages[pg] = bytes(raw)
+        for r in range(FX_ROWS):
+            c = (clut + 0x40 * r) & 0x7FFF
+            if c not in cluts:
+                cx, cy = (c & 0x3F) * 16, (c >> 6) & 0x1FF
+                cluts[c] = list(struct.unpack_from("<16H", vram, (cy * rtim.VW + cx) * 2))
+    doc = {"pages": {f"{pg:02x}": base64.b64encode(raw).decode() for pg, raw in pages.items()},
+           "cluts": {f"{c:04x}": v for c, v in sorted(cluts.items())}}
+    with open(f"{out}/fxpages{lv:02d}.json", "w") as fh:
+        json.dump(doc, fh, separators=(",", ":"))
+    return len(pages), len(cluts)
 
 
 PROP_MODELS = (0x28, 0x29, 0x2A)  # every prop on the disc is one of these

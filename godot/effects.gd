@@ -153,6 +153,7 @@ func _ready() -> void:
 	if player and player.get("coll") is KFCollision:
 		coll = player.get("coll")
 	load_records()
+	load_pages(KFGame.current_level())
 	var models := get_node_or_null("../EffectModels")
 	if models:
 		var objects := {}
@@ -4378,7 +4379,7 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 # (draw_transform).
 # A slot whose +8 & 3 is 1 or 3 is drawn only while the frame's view_table
 # byte at its +0x18 has a bit of its +0xa (KFView.effect_seen); 2 anywhere.
-# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model, the place, the turn and the scale against each of the four matrices (draw_transform, verified), the view's test (view.gd effect_seen, verified), and the light and the rate (_light); not +0xe, the palette's row every primitive's CLUT is moved by (0x1f800084)
+# @orig game:0x8004165c render_walk+0xb78  status:partial -- the model and its object (object_of, verified), the place, the turn and the scale against each of the four matrices (draw_transform, verified), the view's test (view.gd effect_seen, verified), the light and the rate (light_of, verified), and +0xe, the palette row (_row_material); not the pose of the three animated models
 func _draw_all() -> void:
 	var live := {}
 	var v := KFView.frame
@@ -4447,7 +4448,11 @@ static func _object(node: Node3D, anim: int) -> void:
 		(node.get_child(i) as Node3D).visible = i == k
 
 
-var lit := {}                      # slot -> [its node, its meshes, [mesh, surface, world material]..., the rate, the light's key]
+var lit := {}                      # slot -> [its node, its meshes, [mesh, surface, world material, its own]..., the rate, the light's key, the palette row]
+static var fx_pages := {}          # a four-bit page -> its 256 rows of 128 bytes (fxpagesNN.json)
+static var fx_cluts := {}          # a CLUT word -> its sixteen colours
+static var fx_level := -2          # the level they are of
+var rows_made := {}                # [own material, +0xe] -> the world's material under that row
 
 
 # The light and the rate an effect is drawn with: what each of render_walk's
@@ -4479,17 +4484,21 @@ func _light(k: int, s: int, node: Node3D, eye_cell: Array) -> void:
 						and scroll != null and scroll.has_method("world_of"):
 					var w: ShaderMaterial = scroll.call("world_of", cur)
 					mi.set_surface_override_material(i, w)
-					base.append([mi, i, w])
-		have = [node, meshes, base, -2, null]
+					base.append([mi, i, w, cur])
+		have = [node, meshes, base, -2, null, 0]
 		lit[k] = have
 	if (have[2] as Array).is_empty():
 		return
 	var rate := KFLight.semi_rate(m[s + 9] & 0x7F)
-	if rate != int(have[3]):
+	var row := u16(s + 0xE)
+	if rate != int(have[3]) or row != int(have[5]):
 		have[3] = rate
+		have[5] = row
 		var scroll := get_node_or_null("../Scroll")
 		for b in have[2]:
 			var bm: ShaderMaterial = b[2]
+			if row != 0 and scroll != null:
+				bm = _row_material(scroll, b[3] as BaseMaterial3D, row, bm)
 			if rate >= 0 and scroll != null and scroll.has_method("semi_of"):
 				bm = scroll.call("semi_of", bm, rate)
 			(b[0] as MeshInstance3D).set_surface_override_material(int(b[1]), bm)
@@ -4516,6 +4525,95 @@ static func light_of(c: KFCollision, mode: int, ang: Vector3i, floor_bits: int, 
 	var rot := KFLight.matrix_from_angles(c, ang.x & 0xFFFF, (ang.y + (0x800 if k == 0 else 0)) & 0xFFFF,
 		ang.z & 0xFFFF)
 	return KFLight.model_light(c.look, cls, second, far, rot)
+
+
+# An effect's +0xe on the material of a surface: render_walk puts it at
+# 0x1f800084 (0x800416cc) and the walker adds it to every primitive's CLUT
+# word, so the page is sampled through a palette that many rows of 16
+# halfwords further down VRAM -- the spore's 0x40, the marks' 0x80 and 0xc0.
+# The material's own page and CLUT are in its name (tools/level3d.py
+# material_for, tex_PPPP_CCCC); `world` is its material in the world's
+# shader, kept for a page this level's file has not.
+# @orig game:0x80037dd8 model_prims_semi+0x1ec  status:transcribed -- the CLUT word plus 0x1f800084 for every primitive, as model_prims_flag40 (0x80036a94), model_prims_lit (0x80038a10) and sub_80039428 (0x800395e0) do it too
+func _row_material(scroll: Node, own: BaseMaterial3D, row: int, world: ShaderMaterial) -> ShaderMaterial:
+	var key := [own, row]
+	if rows_made.has(key):
+		return rows_made[key]
+	var made := world
+	var parts := own.resource_name.split("_")
+	if parts.size() >= 3 and parts[0] == "tex":
+		var tpage := parts[1].hex_to_int()
+		var clut := (parts[2].hex_to_int() + row) & 0x7FFF
+		var img := page_image(tpage, clut, "_semi" in own.resource_name)
+		if img != null:
+			var dup := own.duplicate() as BaseMaterial3D
+			dup.resource_name = own.resource_name
+			dup.albedo_texture = ImageTexture.create_from_image(img)
+			made = scroll.call("world_of", dup)
+	rows_made[key] = made
+	return made
+
+
+# fxpagesNN.json, tools/level3d.py write_effect_pages's: the effects' pages
+# and the palettes below their CLUTs, for page_image.
+# @port data -- the effects' four-bit pages and CLUT rows of the level
+static func load_pages(level: int, path := "") -> void:
+	if fx_level == level:
+		return
+	fx_level = level
+	fx_pages.clear()
+	fx_cluts.clear()
+	var at := path if path != "" else "res://fxpages%02d.json" % level
+	if not FileAccess.file_exists(at):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(at))
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	for pg in d.get("pages", {}):
+		fx_pages[pg.hex_to_int()] = Marshalls.base64_to_raw(d["pages"][pg])
+	for c in d.get("cluts", {}):
+		fx_cluts[c.hex_to_int()] = (d["cluts"][c] as Array).map(func(v): return int(v))
+
+
+# A four-bit page through a CLUT as the GPU reads it, and as tools/rtim.py
+# page4 bakes it: colour 0 clear; on a semi-transparent primitive a colour
+# with STP (bit 15) at the page rate's share (tpage bits 5-6: 128, 255, 255
+# or 64), any other solid; five bits a channel widened to eight. null for a
+# page or a CLUT the level's file has not.
+# @port engine -- the texels and the palette into the RGBA a material samples
+static func page_image(tpage: int, clut: int, semi: bool) -> Image:
+	var raw: PackedByteArray = fx_pages.get(tpage & 0x1F, PackedByteArray())
+	var pal: Array = fx_cluts.get(clut, [])
+	if raw.size() != 256 * 128 or pal.size() != 16:
+		return null
+	var part: int = [128, 255, 255, 64][(tpage >> 5) & 3]
+	var lut := PackedByteArray()
+	lut.resize(64)
+	for i in 16:
+		var v: int = pal[i]
+		var r := (v & 31) << 3
+		var g := ((v >> 5) & 31) << 3
+		var b := ((v >> 10) & 31) << 3
+		lut[4 * i] = r | (r >> 5)
+		lut[4 * i + 1] = g | (g >> 5)
+		lut[4 * i + 2] = b | (b >> 5)
+		lut[4 * i + 3] = 0 if v == 0 else (part if semi and (v & 0x8000) != 0 else 255)
+	var out := PackedByteArray()
+	out.resize(256 * 256 * 4)
+	var o := 0
+	for byte in raw:
+		var lo := (byte & 15) * 4
+		var hi := (byte >> 4) * 4
+		out[o] = lut[lo]
+		out[o + 1] = lut[lo + 1]
+		out[o + 2] = lut[lo + 2]
+		out[o + 3] = lut[lo + 3]
+		out[o + 4] = lut[hi]
+		out[o + 5] = lut[hi + 1]
+		out[o + 6] = lut[hi + 2]
+		out[o + 7] = lut[hi + 3]
+		o += 8
+	return Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, out)
 
 
 # The four matrices +8 & 0xc chooses (0x800416d8), each draw_model_plain's
