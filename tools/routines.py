@@ -449,6 +449,7 @@ def cases(n=300, snap=SNAP):
     out["actor_activate"] = activate_cases(cpu, random.Random(0x4C1F0))
     out["actor_spawn"] = actor_spawn_cases(cpu, random.Random(0x4B868))
     out["strong_blow"] = strong_blow_cases(cpu, random.Random(0x2A074))
+    out["state_arm"] = state_arm_cases(cpu, random.Random(0x31ADC))
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"], out["way_in"] = level_change_cases(rg)
@@ -2817,6 +2818,71 @@ def strong_blow_cases(cpu, rg, n=300):
     cpu.hooks.update(was)
     for a, v in keep:
         cpu.wr(a, 2, v)
+    return rows
+
+
+# player_controller's arms by the player's state, to where they all go on (.L45)
+STATE_ARMS, STATE_SWITCH, STATE_JOIN = (0, 3, 4, 5, 0x10, 0x11, 0x12), 0x800313FC, (0x80031C04, 0x80031E78)
+STATE_ARM_CALLS = {"player_turn": 1, "player_look": 2, "player_walk": 3, "player_move": 4, "player_vertical": 5}
+STATE_ARM_FIELDS = ((0x801B25E5, 1), (0x801B2618, 2), (0x801B261A, 2), (0x801B261C, 2), (0x801B2674, 2),
+                    (0x801B2676, 2), (0x801B2678, 2), (0x801B266C, 2), (0x801B266E, 2), (0x801B2650, 2),
+                    (0x801B2624, 2), (0x801B2648, 2), (0x801B2646, 2), (0x801B2628, 2), (0x801B24FC, 2),
+                    (0x801B261E, 2))
+
+
+def state_arm_cases(cpu, rg, n=300):
+    """player_controller's arms for the states 0 and 4 (walking), 3 (thrown), 5
+    (the spin), 0x10 (knocked back), 0x11 (dying, to its 0x40th frame) and
+    0x12 (stunned), a frame each of the game's own from
+    the switch's target to where the arms go on together: player_turn,
+    player_look, player_walk, player_move -- its answer strewn -- and
+    player_vertical -- which leaves a bob of the case's -- stood in for and
+    logged, screen_fade too (6 and its grey), player_tilt_spring, spring_to
+    and player_state_reset the game's own. Each row: the state, the fifteen
+    fields after it in STATE_ARM_FIELDS before, player_move's answer, the
+    bob; then the sixteen after, the log's length and the log; and 1."""
+    fns = json.load(open(os.path.join(ROOT, "out", "rdis", "game.json")))["functions"]
+    at = {f["name"]: int(k, 16) for k, f in fns.items() if f["name"] in STATE_ARM_CALLS}
+    keep = [(a, w, cpu.rd(a, w)) for a, w in STATE_ARM_FIELDS]
+    was, st, log = dict(cpu.hooks), {}, []
+
+    def on(name):
+        def hook(c):
+            log.append(STATE_ARM_CALLS[name])
+            if name == "player_vertical":
+                c.wr(0x801B2650, 2, st["bob"] & 0xFFFF)
+            return st["moved"] if name == "player_move" else 0
+        return hook
+    for name, a in at.items():
+        cpu.hooks[a] = on(name)
+    cpu.hooks[0x8003D624] = lambda c: log.extend([6, c.r[5]]) or 0
+    rows = []
+    for state in STATE_ARMS:
+        for _ in range(n):
+            small = lambda: rg.choice((0, 0, rg.randrange(-9, 10), rg.randrange(-0x200, 0x200))) & 0xFFFF
+            fields = [state] + [small() for _i in range(6)] \
+                + [rg.choice((0, 0xF80, 0xF7F, rg.randrange(0x1000))), rg.randrange(0x10000), rg.randrange(0x600),
+                   rg.randrange(0x10000), rg.randrange(0x10000), rg.randrange(0x10000), rg.randrange(0x10000),
+                   rg.randrange(1000), rg.choice((0, 0x1E, 0x1F, 0x20, 0x3F, rg.randrange(0x40)))]
+            st.update(moved=rg.randrange(2), bob=rg.randrange(-0x200, 0x600))
+            for (a, w), v in zip(STATE_ARM_FIELDS, fields):
+                cpu.wr(a, w, v)
+            del log[:]
+            cpu.r[3], cpu.r[29], cpu.pc, steps = state, 0x801FF000, STATE_SWITCH, 0
+            while cpu.pc not in STATE_JOIN:
+                if cpu.pc in cpu.hooks:
+                    cpu.r[2] = cpu.hooks[cpu.pc](cpu)
+                    cpu.pc = cpu.r[31]
+                    continue
+                cpu.step()
+                steps += 1
+                assert steps < 20000
+            rows.append(fields + [st["moved"], st["bob"]] + [cpu.rd(a, w) for a, w in STATE_ARM_FIELDS]
+                        + [len(log)] + log + [1])
+    cpu.hooks.clear()
+    cpu.hooks.update(was)
+    for a, w, v in keep:
+        cpu.wr(a, w, v)
     return rows
 
 

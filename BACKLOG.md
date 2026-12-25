@@ -1517,6 +1517,12 @@ each one is also in its function's marker, as `partial` and what differs:
   for its bank and music apart, and nothing when they are in hand, where the
   port began the music again; and that a warp inside a level can change
   both, where the port changed neither. Checked headless on levels 13 and 12.
+* **The player's states, an arm at a time -- 2026-12-25.** The arms of
+  `player_controller`'s switch for 0, 3, 4, 5, 0x10, 0x11 (to its 0x40th
+  frame) and 0x12 (`state_arm_cases`, 2100 of 2100 frames), with
+  `scene_walk_cases` for 7 and 9. One difference: a dying player's eye, down
+  0x1f4 a frame, is held at 0x5dc, where the port left it wherever the last
+  step came to, up to 0x1f3 lower.
 * **Four of the player's small routines, held to the game's own --
   2026-12-25.** `strong_blow` (`strong_blow_cases`, 300 of 300) announces
   "Strength Up" (banner 1) as the hundredth strong blow raises stat 36, which the port had

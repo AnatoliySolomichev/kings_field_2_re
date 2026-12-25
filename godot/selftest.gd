@@ -52,6 +52,28 @@ func _home(_a: Dictionary) -> void:
 func _state(k: int, st: int, _why: String) -> void:
 	actors[k]["st"] = st
 """
+# player.gd with the routines its states' arms call stood in for, logged by
+# number
+const STATE_ARM_STAND_IN := """extends "res://player.gd"
+var moved := 0
+var bob_left := 0
+var log := []
+func _player_turn() -> void:
+	log.append(1)
+func _turn() -> void:
+	log.append(2)
+func _walk() -> int:
+	log.append(3)
+	return 0
+func _push() -> bool:
+	log.append(4)
+	return moved != 0
+func _vertical(_mag: int) -> void:
+	log.append(5)
+	bob = bob_left
+func _use_and_menu() -> void:
+	pass
+"""
 const LOOT_GD := preload("res://loot.gd")   # game_basis, against the game's matrix_from_angles
 const EFFECTS_GD := preload("res://effects.gd")   # player_near (sub_8002b80c), static
 
@@ -3590,6 +3612,7 @@ var target_pl = null
 # an actors.gd for actor_spot's cases, likewise
 var spot_an = null
 var act_an = null
+var arm_pl = null
 # an effects.gd for effect_half_back's cases
 var half_fx = null
 # the level object_collide's cases last read, its table and type rows
@@ -4182,6 +4205,43 @@ func _routines() -> bool:
 					got = 1 if [int(sb_st["count"]), int(sb_st["stat"]), sb_got.size()] + sb_got == c.slice(2, c.size() - 1) else 0
 					if got == 0 and first == "":
 						first = "strong_blow %s: godot %s %s" % [str(c), str(sb_st), str(sb_got)]
+				"state_arm":
+					# player.gd _frame with what its arms call stood in for
+					if arm_pl == null:
+						var arm_gd := GDScript.new()
+						arm_gd.source_code = STATE_ARM_STAND_IN
+						arm_gd.reload()
+						arm_pl = arm_gd.new()
+						arm_pl.coll = coll
+					arm_pl.pstate = c[0]
+					var sa := func(i: int) -> int: return KFWeapon.s16(int(c[i]))
+					arm_pl.tilt = [sa.call(1), sa.call(2), sa.call(3)]
+					arm_pl.tilt_vel = [sa.call(4), sa.call(5), sa.call(6)]
+					arm_pl.push = [sa.call(7), sa.call(8), 0]
+					arm_pl.bob = sa.call(9)
+					arm_pl.scene_tilt = [0, 0, sa.call(10)]
+					arm_pl.fwd_speed = sa.call(11)
+					arm_pl.stf_speed = sa.call(12)
+					arm_pl.dip = sa.call(13)
+					arm_pl.hp = c[14]
+					arm_pl.death_frames = c[15]
+					arm_pl.moved = c[16]
+					arm_pl.bob_left = c[17]
+					var sa_screen := KFGame.screen.duplicate()
+					KFGame.screen = [0xFF, 0, 0, 0]
+					arm_pl.log = []
+					arm_pl._frame(Vector3.ZERO)
+					var sa_got := [arm_pl.pstate, arm_pl.tilt[0], arm_pl.tilt[1], arm_pl.tilt[2], arm_pl.tilt_vel[0],
+						arm_pl.tilt_vel[1], arm_pl.tilt_vel[2], arm_pl.push[0], arm_pl.push[1], arm_pl.bob,
+						arm_pl.scene_tilt[2], arm_pl.fwd_speed, arm_pl.stf_speed, arm_pl.dip, arm_pl.hp, arm_pl.death_frames].map(
+						func(v): return int(v) & 0xFFFF)
+					if int(KFGame.screen[0]) == 0x82:
+						arm_pl.log.append_array([6, int(KFGame.screen[1])])
+					KFGame.screen = sa_screen
+					sa_got += [arm_pl.log.size()] + arm_pl.log
+					got = 1 if str(sa_got) == str(c.slice(18, c.size() - 1)) else 0
+					if got == 0 and first == "":
+						first = "state_arm %s: godot %s, the game %s" % [str(c.slice(0, 18)), str(sa_got), str(c.slice(18))]
 				"opening_music":
 					# cutscene.gd _music's calls; $s1 is whether there is a scene at all
 					var om: Array = KFMenu.pause_music(int(c[2]), int(c[3]), int(c[4]), int(c[0]) == 1) if int(c[1]) == 1 else []
@@ -4845,6 +4905,9 @@ func _routines() -> bool:
 	if act_an != null:
 		act_an.free()
 		act_an = null
+	if arm_pl != null:
+		arm_pl.free()
+		arm_pl = null
 	if half_fx != null:
 		half_fx.free()
 		half_fx = null

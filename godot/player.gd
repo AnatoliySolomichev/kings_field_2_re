@@ -2492,10 +2492,10 @@ func _caps() -> void:
 # 0x10, 0x11, 0x12 and 7..9 are set by code the game reaches: 3 and 4 by
 # routines nothing calls (0x800308b8, 0x800308f4), 5 by the end's spot test
 # (sub_80030af8).
-# @orig game:0x800313fc player_controller+0x430  status:transcribed -- the switch on the state, every arm
-# @orig game:0x80031b98 player_controller+0xbcc  status:transcribed -- state 0x10 after the walk: the push, the tilt spring, the end
-# @orig game:0x80031c14 player_controller+0xc48  status:transcribed -- state 0x12, the stun
-# @orig game:0x80031adc player_controller+0xb10  status:transcribed -- state 3: player_move, and player_state_reset when it stops
+# @orig game:0x800313fc player_controller+0x430  status:verified -- the switch on the state: tools/routines.py state_arm_cases, 300 of 300 frames of the game's own arm for each of 0, 3, 4, 5, 0x10, 0x11 and 0x12, and scene_walk_cases for 7 and 9
+# @orig game:0x80031b98 player_controller+0xbcc  status:verified -- state 0x10 after the walk: the push, the tilt spring, the end: tools/routines.py state_arm_cases, 300 of 300 frames of the game's own arm over strewn tilts, velocities, angles and speeds, what it calls but the spring and player_state_reset stood in for: every field after and the calls in order; the self-test through _frame
+# @orig game:0x80031c14 player_controller+0xc48  status:verified -- state 0x12, the stun: the same check, 300 of 300
+# @orig game:0x80031adc player_controller+0xb10  status:verified -- state 3: player_move, and player_state_reset when it stops: the same check, 300 of 300
 # @orig game:0x80030424 player_turn+0x608  status:transcribed -- a swing begins on the attack edge once the pause is over
 func _frame(dir: Vector3) -> void:
 	match pstate:
@@ -2531,7 +2531,7 @@ func _frame(dir: Vector3) -> void:
 			var mag := _walk()
 			# 0x80031b98, state 0x10 -- knocked back: after the walk, the push
 			# with its Y held at 1, the tilt spring, and the end once all three
-			# tilts are 0.
+			# tilts are 0 (0x80031bd0 reads the first two as one word).
 			if pstate == 0x10:
 				push[1] = 1
 				_push()
@@ -2611,7 +2611,7 @@ func _vertical(mag: int) -> void:
 # cos(the spin) >> 4 and the roll (0x801b2624) sin(the spin) >> 6; the spin,
 # player_velocity's first halfword, 0x80 on a frame, and once round -- 32
 # frames -- the roll 0 and player_state_reset.
-# @orig game:0x80031afc player_controller+0xb30  status:transcribed -- state 5, the spin
+# @orig game:0x80031afc player_controller+0xb30  status:verified -- state 5, the spin: tools/routines.py state_arm_cases, 300 of 300 frames of the game's own arm over strewn tilts, velocities, angles and speeds, what it calls but the spring and player_state_reset stood in for: every field after and the calls in order; the self-test through _frame
 func _spin() -> void:
 	_player_turn()
 	_turn()
@@ -3420,13 +3420,14 @@ func _throw(pv) -> void:
 # with item 107 the crystal revives -- a fixed spot on level 0, the item taken,
 # HP and MP full (0x8002b3a8) -- else a new character (0x8002b468) and the
 # story flags cleared, and level 0 entered anew either way (level_enter_anew).
-# @orig game:0x80031c54 player_controller+0xc88  status:transcribed -- a label inside player_controller; the inventory and the gold kept across the revive's reload are the port's way of keeping them; the level 0 it loads either way (it reloaded the level in hand until this was read)
+# @orig game:0x80031c54 player_controller+0xc88  status:transcribed -- its frames to the 0x40th verified (tools/routines.py state_arm_cases, 300 of 300 frames of the game's own arm to the 0x40th), and its two ways out: the inventory and the gold kept across the revive's reload are the port's way of keeping them; the level 0 it loads either way (it reloaded the level in hand until this was read)
 func _dying() -> void:
 	hp = 0
 	tilt_vel[0] = coll._s16(KFCreatureAI.spring_to(-0x400, coll._s16(int(tilt[0])), int(tilt_vel[0]), 8, 4))
 	tilt[0] = coll._s16(int(tilt[0]) + ((3 * int(tilt_vel[0])) >> 1))
-	if bob < 0x5DC:
-		bob += 0x1F4
+	# down by 0x1f4 a frame, and held at 0x5dc once it is there or past it --
+	# which it is by its bob, as the port left it until 2026-12-25
+	bob = coll._s16(bob + 0x1F4) if bob < 0x5DC else 0x5DC
 	_push()
 	death_frames += 1
 	if death_frames < 0x20:
