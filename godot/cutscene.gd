@@ -135,6 +135,7 @@ func _process(_dt: float) -> void:
 	# or any of the four face buttons -- and Escape for a keyboard with no pad
 	var skip := KFGame.enhanced and (KFPad.hit_mask(KFPad.START | KFPad.TRIANGLE
 		| KFPad.SQUARE | KFPad.CIRCLE | KFPad.CROSS) or Input.is_key_pressed(KEY_ESCAPE))
+	KFCrossing.movie_volume(int(video.stream_position * 15.0))
 	if skip or not video.is_playing():
 		_finish()
 
@@ -175,6 +176,7 @@ func _music(back: bool) -> void:
 
 # @port engine -- gives the player back its _process and goes
 func _finish() -> void:
+	KFAudio.get_audio().main_volume(0x7F)         # game_main's, after the scene (0x80014ea8)
 	_music(true)
 	var p := get_node_or_null("/root/World/Player")
 	if p:

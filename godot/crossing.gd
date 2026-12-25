@@ -428,11 +428,21 @@ func _movie(n: int, then: String) -> void:
 	movie.play()
 
 
+# str_play turns the main volume to 0 before the movie (0x80061114), up by 8
+# with each of its frames to 0x7f (0x80061218) -- from whatever $s4 held as
+# it was called, which it never sets; from 0 here -- and to 0 after it
+# (0x80061258), where its callers take it up again.
+# @port engine -- the main volume as a movie leaves it on its frame `k`, -1 as it ends
+static func movie_volume(k: int) -> void:
+	KFAudio.get_audio().main_volume(0 if k < 0 else mini(8 * k, 0x7F))
+
+
 # @port engine -- the movie to its end, as GAME.EXE's str_play plays it, reading no button (BACKLOG.md §12); skipped only with F4 on (KFGame.enhanced, IMPROVEMENTS.md 2)
 func _movie_tick() -> void:
 	KFPad.poll()
 	var skip := KFGame.enhanced and (KFPad.hit_mask(KFPad.START | KFPad.TRIANGLE
 		| KFPad.SQUARE | KFPad.CIRCLE | KFPad.CROSS) or Input.is_key_pressed(KEY_ESCAPE))
+	movie_volume(int(movie.stream_position * TICK_HZ))
 	if skip or not movie.is_playing():
 		_movie_done()
 
@@ -444,12 +454,14 @@ func _movie_done() -> void:
 	movie = null
 	movie_layer = null
 	KFGame.modal = false
+	movie_volume(-1)
 	var then := movie_then
 	movie_then = ""
 	match then:
 		"exit":
 			KFGame.leave(get_tree(), int(fade_plan.get("word", 0)))
 		"back":
+			KFAudio.get_audio().main_volume(0x7F)       # level_overlay_tick's, after its scene (0x8005ec5c)
 			_fade(fades_back, "")
 			fades_back = []
 		"fadeback":

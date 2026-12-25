@@ -4013,6 +4013,24 @@ func _routines() -> bool:
 							+ ms_a + [0, 0, 0].slice(ms_a.size())
 					got = 1 if ms_got == c.slice(10, 10 + 4 * int(c[9])) and ms_play == int(c[7]) \
 						and ms_seq == KFLibSnd.s16(int(c[8])) else 0
+				"scene_walk":
+					# player.gd scene_walk over the case's record and state
+					var sw_rec := PackedByteArray(c.slice(1, 53))
+					var sw := {"walk": int(c[53]), "pos": c.slice(54, 57), "saved": c.slice(57, 60),
+						"angles": c.slice(60, 63), "tilt": c.slice(63, 66), "on": int(c[66]), "playing": int(c[67]),
+						"seq": KFLibSnd.s16(int(c[68]))}
+					var sw_calls: Array = (load("res://player.gd") as GDScript).scene_walk(sw, sw_rec, int(c[0]) == 1)
+					var sw_flat := []
+					for x in sw_calls:
+						sw_flat += [["volume", "cue_sound", "replay", "player_in_scene", "player_state_reset", "fade_frames"].find(str(x[0]))]
+						# player_in_scene's argument is the scene, 5 in every case
+						var sw_a: Array = [5] if str(x[0]) == "player_in_scene" else x.slice(1)
+						sw_flat += sw_a + [0, 0, 0, 0].slice(sw_a.size())
+					var sw_half := func(q: Array) -> Array: return q.map(func(v): return int(v) & 0xFFFF)
+					var sw_got: Array = [sw["walk"]] + sw["pos"] + sw_half.call(sw["angles"]) + sw_half.call(sw["tilt"]) + [sw_calls.size()] + sw_flat
+					got = 1 if str(sw_got) == str(c.slice(69, c.size() - 1)) else 0
+					if got == 0 and first == "":
+						first = "scene_walk %s: godot %s, the game %s" % [str(c.slice(0, 69)), str(sw_got), str(c.slice(69))]
 				"opening_music":
 					# cutscene.gd _music's calls; $s1 is whether there is a scene at all
 					var om: Array = KFMenu.pause_music(int(c[2]), int(c[3]), int(c[4]), int(c[0]) == 1) if int(c[1]) == 1 else []

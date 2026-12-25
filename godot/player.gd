@@ -2656,11 +2656,12 @@ func _end_view() -> void:
 # machine putting state 9), then by +0x22 the fade back -- 0x82 from black,
 # 1 from white -- or one frame of fade_frames(1, 0, 0, 0). 9: the same 33
 # frames back to +0x24..+0x2c and +0x1c..+0x20 at t = count * 128, then
-# player_state_reset, the angles set and cutscene_pending 1. The master
-# volume's ramp, the music's cue and restart are not here.
-# @orig game:0x800315f4 player_controller+0x628  status:transcribed -- state 7, the walk to the scene's place; not the master volume (sub_800699d8) or cue_sound
+# player_state_reset, the angles set and cutscene_pending 1. The chip's main
+# volume goes with the walk, 4 a frame: down to 0 on the way there, where the
+# music is paused on the last frame, and up again on the way back, where it
+# plays on from the first. Until 2026-12-25 the port left both out, and the
+# music played on under every scene.
 # @orig game:0x80031444 player_controller+0x478  status:transcribed -- state 8: cutscene_step and the fade back; MoveImage is Godot's
-# @orig game:0x80031874 player_controller+0x8a8  status:transcribed -- state 9, the walk back; not the volume or the music's restart (0x80067acc)
 func _scene_frame() -> void:
 	var lt := get_node_or_null("../Loot")
 	var rec: PackedByteArray = lt.scene_record(scene_arg) if lt and lt.has_method("scene_record") \
@@ -2668,62 +2669,112 @@ func _scene_frame() -> void:
 	if rec.size() < 0x30:
 		_knock_end()
 		return
-	var h := func(o: int) -> int: return coll._s16(rec.decode_u16(o))
-	var wd := func(o: int) -> int: return rec.decode_s32(o)
 	if pstate == 8:
+		var turn := coll._s16(rec.decode_u16(0x22))
 		var runs: Array = [[1, 0, 0, 0]]
-		match int(h.call(0x22)):
+		match turn:
 			0x82:
 				runs = [[0x82, 0x1000, 0x1000, 0], [0x82, 0x1000, 0, -0x100]]
 			1:
 				runs = [[1, 0x1000, 0x1000, 0], [1, 0x1000, 0, -0x100]]
-		lt.scene_step(runs, int(h.call(0x22)) == 0x82)
+		lt.scene_step(runs, turn == 0x82)
 		return
-	var back := pstate == 9
-	var t := walk << 7
+	var au := KFAudio.get_audio()
+	var st := {"walk": walk, "pos": [gx, gy, gz], "saved": saved_view, "angles": [pitch, facing, roll],
+		"tilt": scene_tilt, "on": int(KFGame.sound[1]), "playing": au.music_playing, "seq": au.music_seq}
+	var calls := scene_walk(st, rec, pstate == 9)
+	walk = int(st["walk"])
+	gx = int(st["pos"][0])
+	gy = int(st["pos"][1])
+	gz = int(st["pos"][2])
+	var over := false
+	for c in calls:
+		match str(c[0]):
+			"volume":
+				au.main_volume(int(c[1]))
+			"cue_sound":
+				au.lib.seq_pause(int(c[1]))
+			"replay":
+				au.lib.seq_replay(int(c[1]))
+			"player_in_scene":
+				pstate = 8                 # sub_800307f4
+				over = true
+			"player_state_reset":
+				_knock_end()
+				over = true
+			"fade_frames":
+				var cr := get_node_or_null("../Crossing")
+				if cr:
+					cr.scene_fade([c.slice(1)])
+	scene_tilt = st["tilt"]
+	pitch = int(st["angles"][0]) & 0xFFF
+	facing = int(st["angles"][1]) & 0xFFF
+	roll = int(st["angles"][2]) & 0xFFF
+	rotation.y = float(facing) * TAU / 4096.0
+	_to_godot()
+	if over:
+		lt.scene_pending()
+
+
+# A frame of state 7's walk to the scene's place, or of state 9's walk back
+# (`back`), over `st`: the count of frames, the place, the angles the view
+# had, the player's three and the scene's three, and the music's byte, word
+# and number. The calls it makes, in order: SsSetMVol ("volume"), cue_sound,
+# SsSeqReplay ("replay"), player_in_scene, player_state_reset and
+# fade_frames. cutscene_pending is 1 with either's last frame.
+# @orig game:0x800315f4 player_controller+0x628  status:verified -- state 7 whole: tools/routines.py scene_walk_cases, 400 of 400 frames of the game's own over strewn records, places, angles and counts, the library, player_in_scene and fade_frames stood in for: the place, the angles, the count, the calls in order; the self-test this to it
+# @orig game:0x80031874 player_controller+0x8a8  status:verified -- state 9 whole, the same check's other 400 of 400, player_state_reset the game's own
+static func scene_walk(st: Dictionary, rec: PackedByteArray, back: bool) -> Array:
+	var h := func(o: int) -> int: return KFWeapon.s16(rec.decode_u16(o))
+	var calls := []
+	var count := int(st["walk"]) & 0xFF
+	var t := count << 7
 	if not back:
 		t += 1
 	var p0 := 0x24 if back else 0xC
 	var a0 := 0x1C if back else 4
-	if int(wd.call(p0)) != -1:
-		gx = KFCreatureAI.lerp_fixed(gx, int(wd.call(p0)), t)
-		gz = KFCreatureAI.lerp_fixed(gz, int(wd.call(p0 + 8)), t)
-	if int(wd.call(p0 + 4)) != -1:
-		gy = KFCreatureAI.lerp_fixed(gy, int(wd.call(p0 + 4)), t)
-	if int(h.call(a0)) != -1:
-		scene_tilt[0] = KFCreatureAI.angle_lerp(0, int(h.call(a0)), t)
-		pitch = KFCreatureAI.angle_lerp(int(saved_view[0]), 0, t)
-	if int(h.call(a0 + 2)) != -1:
-		scene_tilt[1] = 0
-		facing = KFCreatureAI.angle_lerp(int(saved_view[1]), int(h.call(a0 + 2)), t)
-	if int(h.call(a0 + 4)) != -1:
-		scene_tilt[2] = KFCreatureAI.angle_lerp(0, int(h.call(a0 + 4)), t)
-		roll = KFCreatureAI.angle_lerp(int(saved_view[2]), 0, t)
-	var was := walk
-	walk += 1
-	rotation.y = float(facing) * TAU / 4096.0
-	_to_godot()
-	if was < 0x20:
-		return
-	if back:
-		_knock_end()
-	else:
-		pstate = 8                     # sub_800307f4
-	if int(h.call(a0)) != -1:
-		pitch = int(h.call(a0)) & 0xFFF
-		scene_tilt[0] = 0
-	if int(h.call(a0 + 2)) != -1:
-		facing = int(h.call(a0 + 2)) & 0xFFF
-		scene_tilt[1] = 0
-		rotation.y = float(facing) * TAU / 4096.0
-	if int(h.call(a0 + 4)) != -1:
-		roll = int(h.call(a0 + 4)) & 0xFFF
-		scene_tilt[2] = 0
-	lt.scene_pending()
-	if not back and int(h.call(0xA)) != 0:
-		var cr := get_node_or_null("../Crossing")
-		if cr:
-			cr.scene_fade([[int(h.call(0x22)), 0, 0x1000, 0x100]])
+	var pos: Array = (st["pos"] as Array).duplicate()
+	if rec.decode_s32(p0) != -1:
+		pos[0] = KFCreatureAI.lerp_fixed(int(pos[0]), rec.decode_s32(p0), t)
+		pos[2] = KFCreatureAI.lerp_fixed(int(pos[2]), rec.decode_s32(p0 + 8), t)
+	if rec.decode_s32(p0 + 4) != -1:
+		pos[1] = KFCreatureAI.lerp_fixed(int(pos[1]), rec.decode_s32(p0 + 4), t)
+	st["pos"] = pos
+	var ang: Array = (st["angles"] as Array).duplicate()
+	var tlt: Array = (st["tilt"] as Array).duplicate()
+	var to := [int(h.call(a0)), int(h.call(a0 + 2)), int(h.call(a0 + 4))]
+	if to[0] != -1:
+		tlt[0] = KFCreatureAI.angle_lerp(0, to[0], t)
+		ang[0] = KFCreatureAI.angle_lerp(int(st["saved"][0]), 0, t)
+	if to[1] != -1:
+		tlt[1] = 0
+		ang[1] = KFCreatureAI.angle_lerp(int(st["saved"][1]), to[1], t)
+	if to[2] != -1:
+		tlt[2] = KFCreatureAI.angle_lerp(0, to[2], t)
+		ang[2] = KFCreatureAI.angle_lerp(int(st["saved"][2]), 0, t)
+	var music: bool = int(st["on"]) != 0 and int(st["playing"]) == 1
+	if back and count == 0 and music:
+		calls.append(["replay", int(st["seq"])])
+	var v := mini(count << 2, 0x7F) if back else maxi(0x7F - (count << 2), 0)
+	calls.append(["volume", v, v])
+	st["walk"] = (count + 1) & 0xFF
+	if count >= 0x20:
+		if back:
+			calls.append(["player_state_reset"])
+			tlt = [0, 0, 0]
+		else:
+			if music:
+				calls.append(["cue_sound", int(st["seq"])])
+			calls.append(["player_in_scene"])
+		for i in 3:
+			if to[i] != -1:
+				ang[i] = to[i]
+				tlt[i] = 0
+		if not back and int(h.call(0xA)) != 0:
+			calls.append(["fade_frames", int(h.call(0x22)), 0, 0x1000, 0x100])
+	st["angles"] = ang
+	st["tilt"] = tlt
+	return calls
 
 
 # player_controller's caps for the frame, before player_turn runs (0x80031180

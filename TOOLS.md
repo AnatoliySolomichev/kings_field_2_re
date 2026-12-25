@@ -2277,7 +2277,9 @@ music's words. And `game_main` either side of a new game's scene
 volume (`main_volume_cases`: SsSetMVol to the two registers, 300 of 300
 against `libsnd.gd main_volume`), and the music started and stopped
 (`music_start_cases`: `sub_80015240` and `sub_800152f8`, 400 of 400 against
-`audio.gd music_plan`).
+`audio.gd music_plan`). `player_controller`'s states 7 and 9, a scene's walk
+there and back (`scene_walk_cases`): 800 of 800 frames against `player.gd
+scene_walk`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

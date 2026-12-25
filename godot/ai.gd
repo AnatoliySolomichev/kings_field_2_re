@@ -107,10 +107,11 @@ static func facing_test(a: int, b: int, tol: int) -> bool:
 	return d <= tol or d >= 0x1000 - tol
 
 
-# @orig game:0x80017158 fixed_madd  status:verified -- 300 of 300 calls of the game's own (tools/routines.py)
+# @orig game:0x80017158 fixed_madd  status:verified -- 300 of 300 calls of the game's own (tools/routines.py), and with products past a word through scene_walk_cases
 static func lerp_fixed(a: int, b: int, t: int) -> int:
-	# fixed_madd (0x80017158): a + ((b - a) * t >> 12)
-	return a + (((b - a) * t) >> 12)
+	# fixed_madd (0x80017158): a + ((b - a) * t >> 12), the product's low
+	# word signed (mflo, sra)
+	return a + (s32((b - a) * t) >> 12)
 
 
 # angle_lerp (0x80017170): from a towards b the short way round, by t / 0x1000.

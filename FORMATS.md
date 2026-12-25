@@ -5867,8 +5867,14 @@ rectangle no scene. With entry 7, the same run ends with skill 2 at 20,
 spell 25 and flag `0x7d` -- in again, phase `0x10`, refused -- the caretaker
 held and objects 70 and 91 gone, and gone still when the level is entered
 again (`tools/level3d.py` gives the objects the levels' code frees nodes of
-their own, `fNNN`, and `loot.gd` keeps them freed in the level's table). Not
-in the port: the master volume and the music's cue, the sixteen frames an
+their own, `fNNN`, and `loot.gd` keeps them freed in the level's table). The
+walk takes the sound with it (2026-12-25): the chip's main volume 0x7f less
+4 a frame on the way there, 0 from the 32nd, the music paused on the last
+frame; on the way back the music played on at the first and the volume 4 a
+frame up to 0x7f (`player.gd scene_walk`, both states 800 of 800 frames of
+the game's own). `str_play` itself puts it at 0 before the movie, up by 8 a
+frame of it -- from its caller's `$s4`, which it never sets -- and at 0
+after. Not in the port: the sixteen frames an
 object takes to go (it goes at once) and `seq_lookup` (no CONVERSATION
 records). The inns' nights go through the machine too ("The inn, and a
 night's dream"), and a record of 0x10 and over plays a dream.

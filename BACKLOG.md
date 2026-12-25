@@ -1517,12 +1517,18 @@ each one is also in its function's marker, as `partial` and what differs:
   for its bank and music apart, and nothing when they are in hand, where the
   port began the music again; and that a warp inside a level can change
   both, where the port changed neither. Checked headless on levels 13 and 12.
+* **A scene's walk takes the sound with it -- 2026-12-25.** States 7 and 9 of
+  `player_controller` are whole (`player.gd scene_walk`; `scene_walk_cases`,
+  800 of 800 frames): the main volume down as the player is walked to the
+  scene's place, the music paused, and both back on the way out, where the
+  music had played on under every scene of a level. `fixed_madd` takes the
+  product's low word (`ai.gd lerp_fixed`), which only a walk past its 33
+  frames could show.
 * **The music stands still under a new game's scene -- 2026-12-25.**
   `game_main` pauses what plays (`cue_sound`) before `str_play` and plays it
   on after (`0x80014ddc`, `0x80014eb0`), each as the PAUSE screen does; the
   port let it play under the movie (`cutscene.gd _music`;
-  `opening_music_cases`, 100 of 100). Only there: the scenes a level plays
-  turn the music down themselves (`level_overlay_tick`).
+  `opening_music_cases`, 100 of 100).
 * **The music -- begun, 2026-12-24.** The 23 sequences (`VAB.T` 546..568,
   level block byte 4) are in the project and read (`godot/music.gd`, 23 of
   23 alike with `tools/vab.py`), and the voices they would key are in

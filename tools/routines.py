@@ -442,6 +442,7 @@ def cases(n=300, snap=SNAP):
     out["scene_state"] = scene_state_cases(cpu, rg)
     out["main_volume"] = main_volume_cases(cpu, random.Random(0x699D8))
     out["music_start"] = music_start_cases(cpu, random.Random(0x15240))
+    out["scene_walk"] = scene_walk_cases(cpu, random.Random(0x315F4))
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"] = level_change_cases(rg)
@@ -2591,6 +2592,77 @@ def music_start_cases(cpu, rg, n=200):
         del cpu.hooks[a]
     for a, w, v in keep:
         cpu.wr(a, w, v)
+    return rows
+
+
+SCENE_WALKS = (0x800315F4, 0x80031874)          # player_controller's states 7 and 9
+SCENE_WALK_END = 0x80031E78
+SCENE_WALK_CALLS = {0x800699D8: ("volume", 2), 0x8007311C: ("cue_sound", 1), 0x80067ACC: ("replay", 1),
+                    0x800307F4: ("player_in_scene", 1), 0x8003078C: ("player_state_reset", 0),
+                    0x80046C00: ("fade_frames", 4)}
+
+
+def scene_walk_cases(cpu, rg, n=400):
+    """player_controller's state 7 and state 9, a frame each, the game's own
+    stretches: the scene's record (52 bytes of seq_data), the frame's count
+    (0x20 often, past it at times), the place, the angles kept, the player's
+    three and the scene's three, the music's byte, word and number strewn.
+    SsSetMVol, cue_sound, SsSeqReplay, player_in_scene and fade_frames stood
+    in for and logged; player_state_reset logged and run. Each row: 0 or 1
+    (the walk back), the record's 52 bytes, the count, x, y, z, the kept
+    three, the player's three, the scene's three, the byte, the word, the
+    number; then after: the count, the place, the player's three, the
+    scene's three, the calls' count and each as [index into
+    SCENE_WALK_CALLS, four arguments]; and 1."""
+    seq, scene = 0x801E7EDC, 5
+    rec = seq + 52 * scene
+    half = [0x801B266E, 0x801B2670, 0x801B2672, 0x801B2610, 0x801B2612, 0x801B2614, 0x801B2620, 0x801B2622, 0x801B2624]
+    words = [0x801B25F0, 0x801B25F4, 0x801B25F8]
+    span = [(0x801B24E0, 0x1A0), (rec, 52), (0x801E824C, 4), (0x801B0A04, 8), (MUSIC_BYTE, 1)]
+    keep = [(a + i, cpu.rd(a + i, 1)) for a, m in span for i in range(m)]
+    names = list(SCENE_WALK_CALLS)
+    rows = []
+    for back, at in enumerate(SCENE_WALKS):
+        for _ in range(n):
+            body = [rg.randrange(0x100) for _i in range(52)]
+            for o in (0x0C, 0x10, 0x14, 0x24, 0x28, 0x2C):
+                body[o:o + 4] = (rg.choice((-1, rg.randrange(-0x4000, 80 << 11), rg.randrange(80 << 11)))
+                                 & 0xFFFFFFFF).to_bytes(4, "little")
+            for o in (4, 6, 8, 0xA, 0x1C, 0x1E, 0x20, 0x22):
+                body[o:o + 2] = rg.choice((0xFFFF, 0, 1, 0x82, rg.randrange(0x1000), rg.randrange(0x10000))
+                                          ).to_bytes(2, "little")
+            count = rg.choice((0, 0x1F, 0x20, 0x20, rg.randrange(0x21), rg.randrange(0x100)))
+            place = [rg.randrange(80 << 11), -rg.randrange(0x4000), rg.randrange(80 << 11)]
+            angs = [rg.choice((rg.randrange(0x1000), rg.randrange(0x10000))) for _i in range(9)]
+            music = [rg.choice((0, 1, 0x50)), rg.choice((0, 1, 1, 2)), rg.choice((0, 1, rg.randrange(0x8000)))]
+            for i, v in enumerate(body):
+                cpu.wr(rec + i, 1, v)
+            cpu.wr(0x801B266C, 1, scene)
+            cpu.wr(0x801B266D, 1, count)
+            for a, v in zip(words, place):
+                cpu.wr(a, 4, v & 0xFFFFFFFF)
+            for a, v in zip(half, angs):
+                cpu.wr(a, 2, v)
+            for (a, w), v in zip(((MUSIC_BYTE, 1), (0x801B0A04, 4), (SEQ_HANDLE, 2)), music):
+                cpu.wr(a, w, v)
+            cpu.wr(0x801E824E, 2, 0)
+            cpu.r[29], cpu.pc, log, steps = 0x801FF000, at, [], 0
+            while cpu.pc != SCENE_WALK_END:
+                if cpu.pc in SCENE_WALK_CALLS:
+                    k = SCENE_WALK_CALLS[cpu.pc][1]
+                    log.append([names.index(cpu.pc)] + [s32(cpu.r[4 + i]) for i in range(k)] + [0] * (4 - k))
+                    if cpu.pc != 0x8003078C:
+                        cpu.pc = cpu.r[31]
+                        continue
+                cpu.step()
+                steps += 1
+                assert steps < 20000
+            assert cpu.rd(0x801E824E, 2) == (1 if count >= 0x20 else 0)
+            rows.append([back] + body + [count] + place + angs + music + [cpu.rd(0x801B266D, 1)]
+                        + [s32(cpu.rd(a, 4)) for a in words] + [cpu.rd(a, 2) for a in half[3:]]
+                        + [len(log)] + [v for c in log for v in c] + [1])
+    for a, v in keep:
+        cpu.wr(a, 1, v)
     return rows
 
 
