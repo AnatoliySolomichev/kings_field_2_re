@@ -2238,7 +2238,10 @@ message ring, its put index and the amounts and the code and value
 strewn, 400 of 400 against `messages.gd announce`. And `actor_wake`
 (`wake_cases`): on a machine of its own, `rand` and `grid_mark` stood in
 for, a creature's every field it might touch and its kind's strewn, 300 of
-300 against `ai.gd wake` -- what it clears, what it leaves, the light.
+300 against `ai.gd wake` -- what it clears, what it leaves, the light. And
+two stretches of `actor_tick` (`tint_cases`): the tint taken off and the
+fading, first frame and later, over a creature's model byte, flags and
+light bytes, 600 of 600 against `ai.gd _untint` and `_fade_out`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

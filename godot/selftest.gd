@@ -3925,6 +3925,20 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"actor_tint":
+					# ai.gd _untint and _fade_out on a creature's light bytes
+					var ti := {"b13": c[3], "b14": c[4], "fade": c[5], "eflags": c[2]}
+					match int(c[0]):
+						0:
+							KFCreatureAI._untint(ti, {"model_byte": c[1]})
+						1:
+							KFCreatureAI._fade_out(ti, true)
+						_:
+							KFCreatureAI._fade_out(ti, false)
+					var ti_got := [int(ti["b13"]) & 0xFF, int(ti["b14"]) & 0xFF, int(ti["fade"]) & 0xFFFF]
+					got = 1 if ti_got == c.slice(6, 9) else 0
+					if got == 0 and first == "":
+						first = "actor_tint %s: godot %s, the game %s" % [str(c.slice(0, 6)), str(ti_got), str(c.slice(6, 9))]
 				"actor_wake":
 					# ai.gd wake, without the entrance, over a creature whose kind's
 					# flags actor_copy_kind has put in +0x28 first, as the game's does

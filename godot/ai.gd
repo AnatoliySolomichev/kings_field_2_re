@@ -1866,7 +1866,7 @@ func _swoop(a: Dictionary, kind: Dictionary, raw: Array, player: Vector3i, other
 
 # The tint taken off: the blend the creature wakes with -- 0x3e for a model
 # under 0x32, else 0x37 -- its +0x13 by flag 0x80, +0x16 0x800.
-# @orig game:0x80050534 actor_tick+0x48c  status:transcribed -- a flinch's end; the death's and the flash's are the same lines
+# @orig game:0x80050534 actor_tick+0x48c  status:verified -- a flinch's end; the death's and the flash's are the same lines: tools/routines.py tint_cases, 200 of 200 runs of the game's own stretch to 0x80050588 over strewn model bytes (the kind's, as actor_copy_kind puts it in +1), flags and light bytes; the self-test
 static func _untint(a: Dictionary, kind: Dictionary) -> void:
 	a["b14"] = 0x3E if int(kind.get("model_byte", 0)) < 0x32 else 0x37
 	if int(a.get("eflags", 0)) & 0x80:
@@ -1878,7 +1878,7 @@ static func _untint(a: Dictionary, kind: Dictionary) -> void:
 
 # The fading a death and 0x1f share: the first frame the blend 0x32 and +0x16
 # 0x400, then +0x16 up by 0xc0 a frame while under 0x1000, 0x1000 once there.
-# @orig game:0x80052b24 actor_tick+0x2a7c  status:transcribed -- the fading, a label inside actor_tick
+# @orig game:0x80052b24 actor_tick+0x2a7c  status:verified -- the fading, a label inside actor_tick, its first frame and the next (0x80052b50): tools/routines.py tint_cases, 400 of 400 runs of the game's own stretches to 0x80052bd0 over strewn light bytes, the fade about 0x1000; the self-test
 static func _fade_out(a: Dictionary, first: bool) -> void:
 	if first:
 		a["b14"] = 0x32

@@ -433,6 +433,7 @@ def cases(n=300, snap=SNAP):
     out["objects_clear"] = objects_clear_cases()
     out["announce"] = announce_cases(cpu, rg)
     out["actor_wake"] = wake_cases(rg)
+    out["actor_tint"] = tint_cases(cpu, rg)
     return out
 
 
@@ -1957,6 +1958,48 @@ def wake_cases(rg, n=300):
         call(cpu, ACTOR_WAKE, act)
         after = [cpu.rd(act + off, size) for name, off, size in WAKE_FIELDS]
         rows.append([model, radius, height, flags & 0xFFFFFFFF] + [v for pair in zip(before, after) for v in pair] + [1])
+    return rows
+
+
+UNTINT_AT, UNTINT_END = 0x80050534, 0x80050588
+FADE_FIRST_AT, FADE_ON_AT, FADE_END = 0x80052B24, 0x80052B50, 0x80052BD0
+
+
+def tint_cases(cpu, rg, n=200):
+    """Two stretches of actor_tick, the game's own over a creature laid at
+    scratch as $s3: the tint taken off (0x80050534 to 0x80050588) over its
+    model byte (+1), flags (+0x28) and light bytes (+0x13, +0x14, +0x16),
+    and the fading -- its first frame (0x80052b24) and the next ones
+    (0x80052b50), both to 0x80052bd0 -- over the light bytes, the fade
+    about 0x1000. Each row: which (0 the tint, 1 the fading's first frame,
+    2 a later one), the model byte, the flags, +0x13, +0x14, +0x16, the
+    three after, and 1."""
+    import mipsrun
+    act = SCRATCH + 0x600
+    rows = []
+    for _ in range(n):
+        for which, at, end in ((0, UNTINT_AT, UNTINT_END), (1, FADE_FIRST_AT, FADE_END), (2, FADE_ON_AT, FADE_END)):
+            model = rg.choice((0x31, 0x32, 0x33, rg.randrange(0x100)))
+            flags = rg.choice((0, 0x80, rg.randrange(1 << 32)))
+            b13, b14 = rg.randrange(0x100), rg.randrange(0x100)
+            fade = rg.choice((0, 0x400, 0xF40, 0xFFF, 0x1000, 0x1001, 0x7FFF, 0x8000, rg.randrange(0x10000)))
+            cpu.wr(act + 1, 1, model)
+            cpu.wr(act + 0x28, 4, flags)
+            cpu.wr(act + 0x13, 1, b13)
+            cpu.wr(act + 0x14, 1, b14)
+            cpu.wr(act + 0x16, 2, fade)
+            cpu.r[19] = act                    # $s3, the creature
+            cpu.r[29] = mipsrun.STACK - 0x200
+            cpu.pc = at
+            steps = 0
+            while cpu.pc != end:
+                cpu.step()
+                steps += 1
+                if steps > 1000:
+                    raise RuntimeError("the tint ran away")
+            rows.append([which, model, flags, b13, b14, fade, cpu.rd(act + 0x13, 1), cpu.rd(act + 0x14, 1),
+                         cpu.rd(act + 0x16, 2), 1])
+    cpu.r[29] = mipsrun.STACK
     return rows
 
 
