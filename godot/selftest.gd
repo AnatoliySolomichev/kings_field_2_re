@@ -4393,6 +4393,24 @@ func _routines() -> bool:
 					got = 1 if cq_got == c.slice(6, 8) else 0
 					if got == 0 and first == "":
 						first = "creature_query %s: godot %s, the game %s" % [str(c.slice(0, 6)), str(cq_got), str(c.slice(6, 8))]
+				"creature_step":
+					# ai.gd move_horizontal, its queries its own, with the player and
+					# one other creature where the case has them
+					var cs := KFCreatureAI.new()
+					cs.coll = coll
+					var cs_a := {"px": c[0], "py": c[1], "pz": c[2], "radius": c[3], "height": c[4], "eflags": c[5],
+						"vst": c[6], "vx": c[8], "vz": c[9], "op": 0}
+					var cs_o := [cs_a]
+					if int(c[13]) == 1:
+						cs_o.append({"px": c[14], "py": c[15], "pz": c[16], "radius": c[17], "height": c[18], "op": 0})
+					var cs_occ := coll.occ
+					coll.occ = PackedInt32Array()
+					var cs_m := cs.move_horizontal(cs_a, c[7], cs_o, Vector3i(c[10], c[11], c[12]))
+					coll.occ = cs_occ
+					var cs_got := [cs_m, int(cs_a["px"]), int(cs_a["pz"]), int(cs_a["vx"]), int(cs_a["vz"])]
+					got = 1 if cs_got == c.slice(19, 24) else 0
+					if got == 0 and first == "":
+						first = "creature_step %s: godot %s, the game %s" % [str(c.slice(0, 19)), str(cs_got), str(c.slice(19, 24))]
 				"creature_probe":
 					# ai.gd _floor_at over level 0's collision for a creature of the
 					# case's size and flags

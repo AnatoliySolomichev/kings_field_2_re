@@ -1957,6 +1957,17 @@ alone): a creature of a radius past 0x800 -- the kinds of levels 5 and 11 of
 own marks, which `effects.gd collide_query` took without the 0x800, so that
 an effect a step from the player across a cell's edge passed them by.
 
+**Found later, and fixed: a creature slid along the lower layer's fence
+(2026-12-25).** `actor_move_horizontal`, held to the game's own whole with
+its own queries (`creature_step_cases`, 900 of 900), turns a step stopped by
+a fence along the cell's diagonal by the turn of the layer the query stopped
+on (`collision_cell_layer`'s +2, `0x8004dff4`); the port and `tools/ai.py`
+read the lower layer's wherever the creature stood, so on an upper floor it
+could slide across the fence's way (12 of 7806 strewn steps). And a hang of
+the game's own: a creature that stands inside a fence with a speed along x
+alone goes round in the routine for ever -- both slides used, nothing left
+to drop (`.L21` to `.L15` and back); the port stops there.
+
 **Found later, and fixed: a drop ring's count is a halfword
 (2026-12-25).** spawn_thing and spawn_gold write the ring's count at
 +0x3c with `sh`, and find_free_slot reads it with `lhu`; the port's row

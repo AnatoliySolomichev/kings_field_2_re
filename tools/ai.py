@@ -577,7 +577,8 @@ def move_horizontal(a, lvl, flags, others=(), player=None):
                     else:
                         cx, cz = tx >> 11, tz >> 11
                         c = lvl.cell(cx, cz) if 0 <= cx < 80 and 0 <= cz < 80 else bytes(10)
-                        if c[2] & 3 in (0, 2):
+                        off, _b = _layer_base(lvl, tx, tz, a["y"] - (((a["height"] << 4) & 0xFFFFFFFF) >> 5))
+                        if c[off + 2] & 3 in (0, 2):       # the layer the query stopped on
                             sx = sz = (s7 + s6) >> 1
                         else:
                             sx = (s7 - s6) >> 1

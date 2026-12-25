@@ -598,8 +598,20 @@ static func creature_flags(a: Dictionary) -> int:
 	return (int(a.get("eflags", 0)) & 0xC000) << 16
 
 
-# actor_move_horizontal (0x8004dbc8): tools/ai.py move_horizontal.
-# @orig game:0x8004dbc8 actor_move_horizontal  status:transcribed
+# A step laid along a fenced cell's diagonal, half its length: which way by
+# the turn of the layer the query stopped on (collision_cell_layer's +2).
+# @port helper -- 0x8004dff4's arm of actor_move_horizontal
+func _along(q: Dictionary, vx: int, vz: int) -> Vector2i:
+	var rot := coll.cells[int(q["at"]) + 1] & 3 if int(q["at"]) >= 0 else 0
+	if rot == 0 or rot == 2:
+		return Vector2i((vx + vz) >> 1, (vx + vz) >> 1)
+	return Vector2i((vx - vz) >> 1, -((vx - vz) >> 1))
+
+
+# actor_move_horizontal (0x8004dbc8): tools/ai.py move_horizontal. Until
+# 2026-12-25 the turn a fence's step slides by was the lower layer's
+# wherever the creature stood.
+# @orig game:0x8004dbc8 actor_move_horizontal  status:verified -- tools/routines.py creature_step_cases, 900 of 900 steps of the game's own over level 0's collision with its own queries, every bit of the call's flags, walls, fences, ledges, the player and another creature in the way; the self-test
 func move_horizontal(a: Dictionary, flags: int, others: Array, player: Vector3i) -> int:
 	var sx := s16(a["vx"])
 	var sz := s16(a["vz"])
@@ -651,17 +663,9 @@ func move_horizontal(a: Dictionary, flags: int, others: Array, player: Vector3i)
 					if diag:
 						slide = true
 					else:
-						var rot := 0
-						var cx := tx >> 11
-						var cz := tz >> 11
-						if cx >= 0 and cx < 80 and cz >= 0 and cz < 80:
-							rot = coll.cells[(cz * 80 + cx) * 6 + 1] & 3
-						if rot == 0 or rot == 2:
-							sx = (s7 + s6) >> 1
-							sz = sx
-						else:
-							sx = (s7 - s6) >> 1
-							sz = -sx
+						var along := _along(q, s7, s6)
+						sx = along.x
+						sz = along.y
 						diag = true
 						continue
 				else:
@@ -708,7 +712,13 @@ func move_horizontal(a: Dictionary, flags: int, others: Array, player: Vector3i)
 					sz = s6
 				second = true
 				continue
-			break
+			if mask & 2 and not diag:         # .L21, at a standstill in a fence
+				var along := _along(q, s7, s6)
+				sx = along.x
+				sz = along.y
+				diag = true
+				continue
+			break       # with the mask's 2 the game goes round here for ever
 	if flags & 8:
 		a["vx"] = s16(sx)
 		a["vz"] = s16(sz)

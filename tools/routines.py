@@ -445,6 +445,7 @@ def cases(n=300, snap=SNAP):
     out["music_start"] = music_start_cases(cpu, random.Random(0x15240))
     out["scene_walk"] = scene_walk_cases(cpu, random.Random(0x315F4))
     out["creature_others"] = creature_others_cases(random.Random(0x33F38))
+    out["creature_step"] = creature_step_cases(random.Random(0x4DBC8))
     out["drop"] = drop_cases(cpu, random.Random(0x46294))
     out["actor_activate"] = activate_cases(cpu, random.Random(0x4C1F0))
     out["actor_spawn"] = actor_spawn_cases(cpu, random.Random(0x4B868))
@@ -2314,6 +2315,87 @@ def creature_others_cases(rg, n=600):
         for k in slots:
             cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
         rows.append([x, y, z, me, r, h, obj] + player + [len(rest)] + flat + tall + [mask & 0x90, hit, 1])
+    return rows
+
+
+MOVE_HORIZONTAL = 0x8004DBC8
+
+
+def creature_step_cases(rg, n=900):
+    """actor_move_horizontal whole, the game's own with its own queries, over
+    level 0's collision as creature_others_cases has it: a creature strewn,
+    three times in four where a step or two takes it into something, its
+    speed, size, flags' two bits, +0xd and the call's flags strewn; the
+    player and one more creature near it now and then. Each row: x, y, z,
+    the radius, the height, the flags, +0xd, the call's flags, the speed's x
+    and z, the player's three, whether the other is there and its x, y, z,
+    radius and height; then what it answers, the x and z it leaves, the
+    speed's two, and 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    for c in range(6400):
+        a = LEVEL_GRID + 10 * c + 2
+        cpu.wr(a, 1, cpu.rd(a, 1) & 3)
+    for k in range(200):
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
+    cpu.wr(SKIP_MASK, 1, 0)
+    me, it = ACTOR_TABLE, ACTOR_TABLE + ACTOR_STRIDE
+    cpu.wr(CURRENT_ACTOR, 4, me)
+    cpu.wr(CURRENT_INDEX, 4, 0)
+    vel = 0x801FB000
+    rows, seen = [], {}
+    tries = 0
+    while len(rows) < n:
+        tries += 1
+        x, z = rg.randrange(0x1000, 0x27000), rg.randrange(0x1000, 0x27000)
+        cell = LEVEL_GRID + (z >> 11) * 800 + (x >> 11) * 10
+        lay = rg.choice((1, 6))
+        if cpu.rd(cell + lay + 2, 1) == 0xFF:
+            continue
+        y = -(cpu.rd(cell + lay, 1) << 7) + rg.choice((0, 0, 0, -0x10, rg.randrange(-0x400, 0x100)))
+        r = rg.choice((0x100, 0x200, 0x320, rg.randrange(0x40, 0x600)))
+        h = rg.choice((0x400, 0x6A4, rg.randrange(0x100, 0x1000)))
+        fl = rg.choice((0, 0, 0, 0, 0x4000, 0x8000, 0xC000))
+        vst = rg.choice((0, 0, 0, 0x10, 0x60))
+        how = rg.choice((1, 3, 5, 7, 0xD, 0x13, 0x21, 0x29, rg.randrange(0x40)))
+        top = rg.choice((0x60, 0x100, 0x300))
+        vx, vz = rg.choice((0, rg.randrange(-top, top + 1))), rg.randrange(-top, top + 1)
+        near = lambda: [x + rg.randrange(-0x700, 0x700), y + rg.randrange(-0x200, 0x200), z + rg.randrange(-0x700, 0x700)]
+        player = near() if rg.random() < 0.25 else [-0x100000, 0, -0x100000]
+        other = rg.random() < 0.2
+        o = near() + [rg.choice((0x100, 0x320, 0x500)), rg.choice((0x400, 0x800))]
+        for i, v in enumerate(player):
+            cpu.wr(PLAYER_POS + 4 * i, 4, v & 0xFFFFFFFF)
+        for a, up, q in ((me, 1, [x, y, z, r, h]), (it, int(other), o)):
+            cpu.wr(a + 9, 1, up)
+            cpu.wr(a + 0xE, 1, 0)
+            for i in range(3):
+                cpu.wr(a + 0x2C + 4 * i, 4, q[i] & 0xFFFFFFFF)
+            cpu.wr(a + 0x1C, 2, q[3])
+            cpu.wr(a + 0x1E, 2, q[4])
+            cpu.wr(a + 0x28, 4, fl if a == me else 0)
+            cpu.wr(a + 0x22, 2, 0xFFFF)
+        cpu.wr(me + 0xD, 1, vst)
+        for i, v in enumerate((vx, 0, vz)):
+            cpu.wr(vel + 2 * i, 2, v & 0xFFFF)
+        marked = [(player[0], player[2], 0x320)] + ([(o[0], o[2], o[3])] if other else [])
+        for m in marked:
+            call(cpu, GRID_MARK, *m, 1)
+        try:
+            got = s32(cpu.call(MOVE_HORIZONTAL, vel, how, limit=200_000))
+        except mipsrun.Stop:                     # it goes round for ever
+            cpu.r[29] = mipsrun.STACK
+            got = None
+        for m in marked:
+            call(cpu, GRID_MARK, *m, -1)
+        cpu.wr(it + 9, 1, 0)
+        # a clear step now and then is enough, and a fence is worth more than a wall
+        if got is None or rg.random() < (0.8 if got == 0 else 0 if got & 2 else 0.4):
+            continue
+        seen[got & 0x1FF] = seen.get(got & 0x1FF, 0) + 1
+        rows.append([x, y, z, r, h, fl, vst, how, vx, vz] + player + [int(other)] + o
+                    + [got, s32(cpu.rd(me + 0x2C, 4)), s32(cpu.rd(me + 0x34, 4)), s16(cpu.rd(vel, 2)),
+                       s16(cpu.rd(vel + 4, 2)), 1])
     return rows
 
 
