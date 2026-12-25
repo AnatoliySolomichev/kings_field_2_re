@@ -104,6 +104,17 @@ var worn := [255, 255, 255, 255, 255, 255, 255]
 var wstate := {"clock": -1}
 var caps := {"paralysis": 0}
 """
+# player_vertical's: player.gd with the damage and the throw logged, and the
+# landing's sound
+const MOVE_STAND_IN := """extends "res://player.gd"
+var log := []
+func _landed(v: int) -> void:
+	log.append_array([1, v])
+func _apply_damage(dmg: int, _by: bool, _from: Vector3i, _effect: int, _throwing := Callable()) -> void:
+	log.append_array([2, dmg])
+func _throw(_v) -> void:
+	log.append_array([3, 0])
+"""
 const LOOT_GD := preload("res://loot.gd")   # game_basis, against the game's matrix_from_angles
 const EFFECTS_GD := preload("res://effects.gd")   # player_near (sub_8002b80c), static
 
@@ -3646,6 +3657,25 @@ var arm_pl = null
 var drv_an = null
 # an effects.gd for effect_half_back's cases
 var half_fx = null
+# player_move_cases' player, and the level it stands on
+var move_pl = null
+var move_level := -1
+
+
+# A level's collision as tools/routines.py move_level lays it out, with the
+# tables every level has from `from`, and the level's objects beside it.
+# @port check -- a KFCollision out of a case's level
+static func _move_coll(from: KFCollision, d: Dictionary) -> KFCollision:
+	var cl := KFCollision.new()
+	for f in ["radius", "body", "isqrt_table", "isqrt_below", "sin_table", "ratan_table"]:
+		cl.set(f, from.get(f))
+	cl.cells = PackedInt32Array(d["cells"])
+	cl.occ = PackedInt32Array(d["occ"])
+	cl.fence = PackedByteArray(d["fence"])
+	cl.shapes = d["shapes"]
+	cl.set_meta("table", PackedByteArray(str(d["table"]).hex_decode()))
+	cl.set_meta("types", PackedByteArray(str(d["types"]).hex_decode()))
+	return cl
 # the level object_collide's cases last read, its table and type rows
 var obj_level := -1
 var obj_table := PackedByteArray()
@@ -4411,6 +4441,54 @@ func _routines() -> bool:
 					got = 1 if cs_got == c.slice(19, 24) else 0
 					if got == 0 and first == "":
 						first = "creature_step %s: godot %s, the game %s" % [str(c.slice(0, 19)), str(cs_got), str(c.slice(19, 24))]
+				"player_step", "player_height":
+					# player.gd _horizontal, or _move and _bob, on the level the row
+					# names, its objects the table's
+					if move_pl == null:
+						var mv_gd := GDScript.new()
+						mv_gd.source_code = MOVE_STAND_IN
+						mv_gd.reload()
+						move_pl = mv_gd.new()
+					if move_level != c[0]:
+						move_level = c[0]
+						move_pl.coll = _move_coll(coll, doc["move_levels"][c[0]])
+						obj_level = -1
+					KFObjTable.bytes = move_pl.coll.get_meta("table")
+					KFObjTable.types = move_pl.coll.get_meta("types")
+					move_pl.gx = c[1]
+					move_pl.gy = c[2]
+					move_pl.gz = c[3]
+					move_pl.pstate = c[4]
+					move_pl.layer = c[5]
+					move_pl.creatures = []
+					for i in int(c[6]):
+						move_pl.creatures.append(c.slice(7 + 6 * i, 13 + 6 * i))
+					var mv_i: int = 7 + 6 * int(c[6])
+					var mv_got := []
+					if name == "player_step":
+						move_pl._horizontal(c[mv_i], c[mv_i + 1])
+						mv_i += 2
+						mv_got = [move_pl.gx, move_pl.gz, move_pl.layer, KFWeapon.s16(move_pl.step.x), KFWeapon.s16(move_pl.step.z)]
+					else:
+						move_pl.vstate = c[mv_i]
+						move_pl.vvel = c[mv_i + 1]
+						move_pl.crouch = c[mv_i + 2]
+						move_pl.dip = c[mv_i + 3]
+						move_pl.bob = c[mv_i + 4]
+						move_pl.bob_phase = c[mv_i + 5]
+						move_pl.speed_mag = c[mv_i + 6]
+						var mv_display := KFGame.display.duplicate()
+						KFGame.display[3] = c[mv_i + 7]
+						move_pl.log = []
+						move_pl._move(0, 0)
+						move_pl._bob(c[mv_i + 6])
+						KFGame.display = mv_display
+						mv_i += 8
+						mv_got = [move_pl.gy, move_pl.step.y, move_pl.vstate, move_pl.vvel, move_pl.crouch, move_pl.dip,
+							move_pl.bob, move_pl.bob_phase, move_pl.log.size() / 2] + move_pl.log
+					got = 1 if str(mv_got) == str(c.slice(mv_i, c.size() - 1)) else 0
+					if got == 0 and first == "":
+						first = "%s %s: godot %s, the game %s" % [name, str(c.slice(0, mv_i)), str(mv_got), str(c.slice(mv_i))]
 				"creature_probe":
 					# ai.gd _floor_at over level 0's collision for a creature of the
 					# case's size and flags
@@ -5031,6 +5109,9 @@ func _routines() -> bool:
 	if arm_pl != null:
 		arm_pl.free()
 		arm_pl = null
+	if move_pl != null:
+		move_pl.free()
+		move_pl = null
 	if half_fx != null:
 		half_fx.free()
 		half_fx = null

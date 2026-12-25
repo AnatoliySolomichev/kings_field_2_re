@@ -3347,7 +3347,7 @@ func _clear_motion() -> void:
 # creatures' moves ask, is ai.gd's. [x, y, z, radius, height, the row's +0xe
 # on bit 4 or -1]; [] when it ran into neither, where the game leaves what
 # the last call wrote.
-# @orig game:0x80033d84 collide_target  status:transcribed -- the object's case held to the game's own over every level's solid objects, 2115 of 2115 (tools/routines.py, the self-test); the creature's over actors.gd solid, and the player's ai.gd's
+# @orig game:0x80033d84 collide_target  status:verified -- the object's case held to the game's own over every level's solid objects, 2115 of 2115 (tools/routines.py, the self-test); the creature's over actors.gd solid in player_move_cases' steps, and the player's ai.gd's
 func collide_target(who: int, k: int) -> Array:
 	if who != -1:
 		var c: Array = creatures[who]
@@ -3374,7 +3374,7 @@ func collide_target(who: int, k: int) -> Array:
 
 
 # collide_query with the player's 0x31: tiles, objects and the creatures.
-# @orig game:0x80033f38 collide_query  status:partial -- the player's 0x31: the tiles, the objects and the creatures
+# @orig game:0x80033f38 collide_query  status:verified -- the player's 0x31, the tiles, the objects and the creatures: in player_move_cases' heights (tools/routines.py, 480 of 480)
 func _query31(x: int, y: int, z: int) -> Dictionary:
 	var q := coll.query_all(x, y, z)
 	if _creature_at(x, y, z) != -1:
@@ -3853,7 +3853,7 @@ static func eye_basis(va: Array) -> Basis:
 # on goes to 0x801b2600 and 0x801b2604 (0x8002ec7c) -- `step`, which a
 # creature's lob leads the player by; called twice a frame, the strafe last,
 # so that is the strafe's.
-# @orig game:0x8002e3f8 player_horizontal  status:transcribed -- tools/replay.py: 124 891 of 125 116 ground frames; the creatures against the Python on made steps; the step it leaves read, not in a recording
+# @orig game:0x8002e3f8 player_horizontal  status:verified -- tools/routines.py player_move_cases, 480 of 480 steps of the game's own on eight levels, their objects and strewn creatures in the way, its own queries; the self-test; tools/replay.py: 124 891 of 125 116 ground frames
 func _horizontal(angle: int, dist: int) -> void:
 	var s4: int = (coll.game_cos(angle) * dist) >> 12
 	var s2: int = (coll.game_sin(angle) * dist) >> 12
@@ -3989,7 +3989,7 @@ func _horizontal(angle: int, dist: int) -> void:
 # (0x80031004), and that in_range puts within its radius plus the player's,
 # bodies overlapping in height. Level 0's ten of kind 15, flags 0x404, are
 # the ones it lets through.
-# @orig game:0x8004d644 actor_spot_taken  status:transcribed -- the player's side, over actors.gd solid(); the walk whole is actors.gd first_at, held to the game's own
+# @orig game:0x8004d644 actor_spot_taken  status:verified -- the player's side, over actors.gd solid()'s list, in player_move_cases' steps and heights (tools/routines.py, 960 of 960); the walk whole is actors.gd first_at, held to the game's own
 func _creature_at(x: int, y: int, z: int) -> int:
 	for i in creatures.size():
 		var c: Array = creatures[i]
@@ -4258,8 +4258,8 @@ static func _signed(a: int) -> int:
 # had it 0 there, read without the branch, which wiped what _dying adds to it
 # while the player is thrown -- and with OPTION 2's walking effect off
 # (0x801b25e0) it is 0 (.L31).
-# @orig game:0x8002f270 player_vertical+0x510  status:transcribed -- .L29: the state and the walking effect tested before the bob
-# @orig game:0x8002f298 player_bob  status:transcribed -- a label inside player_vertical, not a routine of its own
+# @orig game:0x8002f270 player_vertical+0x510  status:verified -- .L29, the state and the walking effect tested before the bob: player_move_cases' heights (tools/routines.py, 480 of 480)
+# @orig game:0x8002f298 player_bob  status:verified -- a label inside player_vertical, not a routine of its own: the same check
 func _bob(mag: int) -> void:
 	if vstate != 0:
 		return
@@ -4286,17 +4286,26 @@ func _vertical_pre(surf: int) -> void:
 		fell = 1
 
 
+# @port engine -- landing_sound asked of the port's sound
+func _landed(v: int) -> void:
+	KFAudio.get_audio().landing(v)
+
+
 # player_vertical (0x8002ed60). The horizontal is the caller's; this is the
 # height, and the state machine that owns it. Every branch here was matched
 # against the instruction the game actually took -- see tools/movement.py bp15.
 # The height's step goes to 0x801b2602 (`step.y`): 0 (0x8002eda0), or the
 # velocity before this frame's pull in the rise, the short drop and a clear
 # frame of the fall.
-# @orig game:0x8002ed60 player_vertical  status:verified -- 48 of 48 of the game's own height stores, tools/movement.py bp15; step.y read, not in a recording; the landing's sound (landing_sound) transcribed; player_vertical_pre first in the moving states (_vertical_pre); the fall's query and the grounded one below the feet the player's 0x31 -- a landing onto a creature or an object (collide_target), and standing on it -- and the launch's -0x12c from a step of 0xc9 transcribed (tools/movement.py has the launch; it models the tiles alone), no recording lands on one
+# Until 2026-12-25 a fall or a rise begun out of a landing's recoil kept its
+# crouch and its nod, which the game clears, so the eye stayed low until the
+# next landing; and the landing's own frame asked the floor anew.
+# @orig game:0x8002ed60 player_vertical  status:verified -- whole: tools/routines.py player_move_cases, 480 of 480 frames of the game's own on eight levels, their objects and strewn creatures in the way, its own queries; the self-test (the height, the step's y, the state, the velocity, the crouch, the nod, the bob, the sound's speed, the damage and a throw); and 48 of 48 of the game's own height stores, tools/movement.py bp15
 func _move(dx: int, dz: int) -> void:
 	gx += dx
 	gz += dz
 	step.y = 0                                        # 0x8002eda0; the falls' velocity below
+	var landed := false
 
 	if vstate == 0x20:                                # 0x8002ee50, rising
 		var surf20 := coll.surface(gx, gy, gz)
@@ -4340,7 +4349,7 @@ func _move(dx: int, dz: int) -> void:
 		if vvel < 0:
 			vvel = 0                                  # into a ceiling: stopped
 			return
-		KFAudio.get_audio().landing(vvel)             # 0x8002ef60, landing_sound
+		_landed(vvel)                                 # 0x8002ef60
 		if vvel >= FALL_HURTS:                        # 0x8002efc0
 			_apply_damage(fall_damage(vvel), false, Vector3i.ZERO, 0)
 		if int(q40["mask"]) & KFCollision.FLOOR_BIT:  # 0x8002efc8: onto the floor
@@ -4352,8 +4361,11 @@ func _move(dx: int, dz: int) -> void:
 			var tg := collide_target(_creature_at(gx, fy, gz), oi)
 			if not tg.is_empty():
 				var ty := int(tg[1]) - int(tg[4]) - 1
-				if int(_query31(gx, ty, gz)["mask"]) == 0:
+				var q41 := _query31(gx, ty, gz)
+				last_surface = int(q41["floor"])
+				if int(q41["mask"]) == 0:
 					gy = ty
+		landed = true
 		crouch = 1                                    # 0x8002f058
 		vstate = 0x50                                 # and into 0x50 now
 
@@ -4374,7 +4386,10 @@ func _move(dx: int, dz: int) -> void:
 			crouch = 0
 			dip = 0
 
-	var surf := coll.surface(gx, gy, gz)              # 0x8002f120, grounded
+	# 0x8002f120, grounded: against collision_surface as the last query left
+	# it -- the frame of a landing that is the fall's own, not the one under
+	# the player where the landing put them
+	var surf: int = last_surface if landed else coll.surface(gx, gy, gz)
 	last_surface = surf
 	if surf == KFCollision.NO_SURFACE:
 		return
@@ -4383,6 +4398,8 @@ func _move(dx: int, dz: int) -> void:
 		if d < -0x400:
 			vstate = 0x20
 			vvel = V_LAUNCH if speed_mag < 0xC9 else V_LAUNCH_FAST   # 0x8002f1a4
+			crouch = 0                                # 0x8002f264: off the ground, the last landing is over
+			dip = 0
 		elif d < -0x200:
 			gy -= 0x200
 		elif d < -0x100:
@@ -4403,3 +4420,5 @@ func _move(dx: int, dz: int) -> void:
 		else:
 			vstate = 0x10 if d < 0x401 else 0x40
 			vvel = V_START
+			crouch = 0
+			dip = 0

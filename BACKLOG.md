@@ -1957,6 +1957,17 @@ alone): a creature of a radius past 0x800 -- the kinds of levels 5 and 11 of
 own marks, which `effects.gd collide_query` took without the 0x800, so that
 an effect a step from the player across a cell's edge passed them by.
 
+**Found later, and fixed: a landing's crouch outlived the ground
+(2026-12-25).** `player_vertical` and `player_horizontal` whole, with their
+own queries, on eight levels (`player_move_cases`, 480 of 480 each): the
+steps agreed from the first; of the heights 91 of 960 did not. A rise or a
+fall begun while the last landing still bends the knees clears the crouch
+and the nod (`0x8002f264`); the port kept both, so off a ledge just after a
+landing the eye hung low until the next one. And the landing's own frame
+eases towards the floor the fall's query found (`collision_surface` as it
+stands), where the port asked for the one under the player's new height: 30
+of the 960, the player's height up to 0x200 off for that frame.
+
 **Found later, and fixed: a creature slid along the lower layer's fence
 (2026-12-25).** `actor_move_horizontal`, held to the game's own whole with
 its own queries (`creature_step_cases`, 900 of 900), turns a step stopped by

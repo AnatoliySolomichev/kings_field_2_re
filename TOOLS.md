@@ -2261,7 +2261,13 @@ probes ask it (`probe_floor_cases`), half at the water, 600 of 600 against
 (`creature_query_cases`), no creature in the table and the player far off,
 600 of 600 against `ai.gd _query`'s tiles and fence; and with others about,
 their marks laid by the game's own `grid_mark` (`creature_others_cases`),
-600 of 600 against the whole of it. And two of the
+600 of 600 against the whole of it. And whole moves, each with its own
+queries: a creature's step (`creature_step_cases`, `actor_move_horizontal`,
+900 of 900 against `ai.gd move_horizontal`), and the player's step and
+height on eight levels as the game's loader leaves them
+(`player_move_cases`, `player_horizontal` and `player_vertical`, 480 of 480
+each against `player.gd _horizontal`, `_move` and `_bob`; the levels' grids,
+shapes and object tables go with the cases). And two of the
 scenes' small routines (`scene_state_cases`): `cutscene_reset` and
 `player_in_scene` over strewn bytes, 400 of 400 against `scenes.gd reset`
 and `player_state`'s state 8. And the map's tables where the game

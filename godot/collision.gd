@@ -923,7 +923,7 @@ static func marks(px: int, pz: int, r: int, cx: int, cz: int) -> bool:
 
 # collide_query with the player's 0x31, the objects included: the tile answer
 # with "object" the slot hit or -1.
-# @orig game:0x80033f38 collide_query  status:partial -- tiles and objects; not the creatures (0x10)
+# @orig game:0x80033f38 collide_query  status:verified -- the tiles and the objects (0x21), in player_move_cases' steps and heights (tools/routines.py, 960 of 960); the creatures (0x10) are player.gd _query31's
 func query_all(x: int, y: int, z: int) -> Dictionary:
 	var q := query(x, y, z)
 	q["object"] = -1

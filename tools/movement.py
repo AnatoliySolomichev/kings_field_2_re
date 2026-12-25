@@ -883,6 +883,7 @@ def walk_step(lvl, p, dx, dz, state=0, vel=0, momentum=0, cam=None):
 
     if cam is None:
         cam = {"crouch": 1, "dip": 0}
+    left = None                                     # collision_surface as a landing leaves it
     if state == 0x40:                               # 0x8002eec8, a real fall
         ny = y + vel
         mask, surf = query(lvl, x, ny, z)           # the mask, not the surface
@@ -895,6 +896,7 @@ def walk_step(lvl, p, dx, dz, state=0, vel=0, momentum=0, cam=None):
         # 0x8002efc0: a landing at 0x1e0 or more hurts (fall_damage), and
         # then the landing itself: onto the surface, or squashed below it
         y = surf if vel < 0x200 else surf - (vel >> 1)
+        left = surf
         cam["crouch"] = 1                           # 0x8002f058
         state = 0x50                                # and on into 0x50, now
 
@@ -915,12 +917,14 @@ def walk_step(lvl, p, dx, dz, state=0, vel=0, momentum=0, cam=None):
             state, vel = 0, 0
             cam["crouch"] = cam["dip"] = 0
 
-    surf = surface(lvl, x, y, z)                    # 0x8002f120, grounded
+    # 0x8002f120, grounded: a landing's frame reads what its own query left
+    surf = left if left is not None else surface(lvl, x, y, z)
     if surf >= collision.FAR:
         return (x, y, z), state, vel
     d = surf - y
     if d < 0:                                       # the surface is above: rise
         if d < -0x400:                              # 0x8002f194: too far, launch
+            cam["crouch"] = cam["dip"] = 0          # 0x8002f264
             return (x, y, z), 0x20, (-0x96 if momentum < 0xC9 else -0x12C)
         if d < -0x200:
             return (x, y - 0x200, z), state, vel
@@ -939,6 +943,7 @@ def walk_step(lvl, p, dx, dz, state=0, vel=0, momentum=0, cam=None):
         return (x, y + 0x80, z), state, vel
     if d < 0x201:
         return (x, y + 0x100, z), state, vel
+    cam["crouch"] = cam["dip"] = 0
     return (x, y, z), (0x10 if d < 0x401 else 0x40), 0x28
 
 
