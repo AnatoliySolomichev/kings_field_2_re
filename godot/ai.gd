@@ -1495,7 +1495,7 @@ func walk_home(a: Dictionary, x: int, z: int, speed: int, most: int, last: int, 
 # collide_query lets it (the flier's query, fly_query); else each axis asked
 # alone, x, then y, then z, and the first refused turned back. The first
 # query's answer.
-# @orig game:0x8004e094 actor_move_3d  status:transcribed -- tools/ai.py move_3d, which the game's own actor_tick holds (arm_check, 0xa and 0x1c)
+# @orig game:0x8004e094 actor_move_3d  status:verified -- its own code, collide_query stood in for answering four strewn words in turn: tools/routines.py move3d_cases, 400 of 400 calls of the game's own over a creature's strewn place and velocities -- the place, the velocities, each asking's place, the answer; the self-test (and tools/ai.py move_3d, which the game's own actor_tick holds, arm_check, 0xa and 0x1c)
 func move_3d(a: Dictionary, others: Array, player: Vector3i) -> int:
 	var nx := lo32(s16(int(a["vx"])) + int(a["px"]))
 	var ny := lo32(s16(int(a["vy"])) + int(a["py"]))

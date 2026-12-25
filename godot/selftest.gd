@@ -3925,6 +3925,24 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"actor_move_3d":
+					# ai.gd move_3d, StubAI's fly_query answering the four in turn
+					var m3 := StubAI.new()
+					m3.coll = coll
+					m3.fly = c.slice(6, 10)
+					var m3a := {"px": c[0], "py": c[1], "pz": c[2], "vx": KFCreatureAI.s16(c[3]),
+						"vy": KFCreatureAI.s16(c[4]), "vz": KFCreatureAI.s16(c[5])}
+					var m3_ans := m3.move_3d(m3a, [], Vector3i.ZERO)
+					var m3_where := []
+					for q in m3.asked_q.slice(0, 4):
+						m3_where += [int(q[0]), int(q[1]), int(q[2])]
+					while m3_where.size() < 12:
+						m3_where.append(0)
+					var m3_got := [int(m3a["px"]), int(m3a["py"]), int(m3a["pz"]), int(m3a["vx"]) & 0xFFFF,
+						int(m3a["vy"]) & 0xFFFF, int(m3a["vz"]) & 0xFFFF, m3.asked_q.size()] + m3_where + [m3_ans]
+					got = 1 if m3_got == c.slice(10, 30) else 0
+					if got == 0 and first == "":
+						first = "actor_move_3d %s: godot %s, the game %s" % [str(c.slice(0, 10)), str(m3_got), str(c.slice(10, 30))]
 				"flier_moves":
 					# ai.gd walk_home, fly_move and fly_to, StubAI's move_horizontal and
 					# fly_query answering as the game's two were made to

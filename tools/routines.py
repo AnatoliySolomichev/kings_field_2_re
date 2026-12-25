@@ -428,6 +428,7 @@ def cases(n=300, snap=SNAP):
     out["cell_layer"] = cell_layer_cases(cpu, rg)
     out["actor_moves"] = moves_cases(cpu, rg)
     out["flier_moves"] = flier_cases(cpu, rg)
+    out["actor_move_3d"] = move3d_cases(cpu, rg)
     return out
 
 
@@ -1767,6 +1768,49 @@ def flier_cases(cpu, rg, n=200):
             cpu.hooks.pop(a, None)
         else:
             cpu.hooks[a] = f
+    return rows
+
+
+ACTOR_MOVE_3D = 0x8004E094
+
+
+def move3d_cases(cpu, rg, n=400):
+    """actor_move_3d (0x8004e094), the game's own with collide_query stood
+    in for -- answering four strewn words in turn, each asking's place
+    caught: a creature laid at scratch as the current actor, its place and
+    its three velocities (+0x50..+0x54, handed as the triple) strewn. Each
+    row: x, y, z, vx, vy, vz, the four answers, x, y, z, vx, vy, vz after,
+    how often it asked, the four askings' places (0s past the last), the
+    answer, and 1."""
+    act = SCRATCH + 0x600
+    asked = []
+    script = []
+
+    def query(c):
+        asked.append([s32(c.r[4]), s32(c.r[5]), s32(c.r[6])])
+        return script[(len(asked) - 1) % len(script)]
+
+    keep_actor, keep_hook = cpu.rd(CURRENT_ACTOR, 4), cpu.hooks.get(COLLIDE_QUERY)
+    cpu.wr(CURRENT_ACTOR, 4, act)
+    cpu.hooks[COLLIDE_QUERY] = query
+    rows = []
+    for _ in range(n):
+        place = [rg.randrange(80 << 11), rg.randrange(-0x8000, 0x4000), rg.randrange(80 << 11)]
+        vel = [rg.choice((0, 1, -1, rg.randrange(-0x100, 0x100), rg.randrange(-0x8000, 0x8000))) & 0xFFFF for _ in range(3)]
+        script[:] = [rg.choice((0, 0, 1, 0x10, 0x80, -1)) for _ in range(4)]
+        for k in range(3):
+            cpu.wr(act + 0x2C + 4 * k, 4, place[k] & 0xFFFFFFFF)
+            cpu.wr(act + 0x50 + 2 * k, 2, vel[k])
+        asked.clear()
+        ans = call(cpu, ACTOR_MOVE_3D, act + 0x50)
+        where = [v for q in asked[:4] for v in q] + [0] * (3 * (4 - min(4, len(asked))))
+        rows.append(place + vel + list(script) + [s32(cpu.rd(act + 0x2C + 4 * k, 4)) for k in range(3)]
+                    + [cpu.rd(act + 0x50 + 2 * k, 2) for k in range(3)] + [len(asked)] + where + [ans, 1])
+    cpu.wr(CURRENT_ACTOR, 4, keep_actor)
+    if keep_hook is None:
+        cpu.hooks.pop(COLLIDE_QUERY, None)
+    else:
+        cpu.hooks[COLLIDE_QUERY] = keep_hook
     return rows
 
 

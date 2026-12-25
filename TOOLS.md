@@ -2224,7 +2224,9 @@ creature's state, velocity, yaw and rate and the arguments strewn, 900 of
 its flight (`flier_cases`): `sub_8004eaf0`, `sub_8004ec08` and
 `sub_8004ed50` with `actor_move_horizontal` and `collide_query` stood in
 for, each answering a strewn word, 600 of 600 against `ai.gd walk_home`,
-`fly_move` and `fly_to`.
+`fly_move` and `fly_to`. And `actor_move_3d` (`move3d_cases`):
+`collide_query` stood in for, answering four strewn words in turn, a
+creature's place and velocities strewn, 400 of 400 against `ai.gd move_3d`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
