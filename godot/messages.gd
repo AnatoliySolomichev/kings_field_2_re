@@ -78,7 +78,7 @@ static func sprite_digit(d: int) -> int:
 	return ((d & 0xFF) << 3) & 0xFF
 
 
-# @orig game:0x80041f9c message_tick  status:transcribed
+# @orig game:0x80041f9c message_tick  status:verified -- tools/routines.py message_cases, 600 of 600 calls of the game's own over strewn states, rings and sprites, the state, the ring and the six sprites' +0, u and v after; the self-test
 static func tick() -> void:
 	match state:
 		0:

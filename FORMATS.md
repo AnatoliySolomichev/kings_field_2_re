@@ -6637,7 +6637,12 @@ amount beside it for `0x19`. `message_tick` (`0x80041f9c`), which
 `render_frame` calls every frame, object_give's included, shows one at a
 time: state 1 brightens `0x801aeaf9` by `0x14` to `0x64` (five frames), state
 2 holds fifteen, state 3 fades in five, then clears the code -- and the next
-ones while they are the same, except the gold -- and starts again.
+ones while they are the same, except the gold -- and starts again. Held to
+the game's own (`tools/routines.py message_cases`): the state, the ring, the
+take, the hold, the brightness, the amounts and the six sprites strewn,
+**600 of 600** calls -- the state, the ring and every sprite's `+0`, u and v
+after it -- against `messages.gd tick`; the gold's run cleared as any other
+fails 5.
 
 The words are pictures: a 4-bit page at VRAM (640, 256) under the CLUT at
 (64, 480), 127 x 14 each, eighteen to a column, so code `c` is at

@@ -3821,6 +3821,30 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "held_matrix angles %s place %s: godot/the game %s" % [str(c.slice(0, 3)), str(c.slice(3, 6)),
 							str(h_bad)]
+				"message_tick":
+					# messages.gd tick over the row's state, then its state, ring and
+					# sprites against the game's after its own
+					KFMessages.state = c[0]
+					KFMessages.take = c[1]
+					KFMessages.hold = c[2]
+					KFMessages.bright = c[3]
+					for k in 8:
+						KFMessages.ring[k] = c[4 + k]
+						KFMessages.amounts[k] = c[12 + k]
+					for i in 6:
+						KFMessages.on[i] = c[20 + 3 * i]
+						KFMessages.uv[i] = Vector2i(c[21 + 3 * i], c[22 + 3 * i])
+					KFMessages.tick()
+					var mt := [KFMessages.state, KFMessages.take, KFMessages.hold, KFMessages.bright]
+					for k in 8:
+						mt.append(KFMessages.ring[k])
+					for i in 6:
+						mt.append_array([KFMessages.on[i] & 0xFF, (KFMessages.uv[i] as Vector2i).x & 0xFF,
+							(KFMessages.uv[i] as Vector2i).y & 0xFF])
+					got = 1 if str(mt) == str(c.slice(38, 68)) else 0
+					if got == 0 and first == "":
+						first = "message_tick state %d take %d hold %d bright %d ring %s: godot %s, the game %s" % [c[0], c[1], c[2],
+							c[3], str(c.slice(4, 12)), str(mt), str(c.slice(38, 68))]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)

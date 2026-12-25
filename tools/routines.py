@@ -402,6 +402,7 @@ def cases(n=300, snap=SNAP):
     out["creature_draw"] = creature_draw_cases(cpu, rg)
     out["compass_spring"] = compass_cases(cpu, rg)
     out["held_matrix"] = held_cases(cpu, rg)
+    out["message_tick"] = message_cases(cpu, rg)
     return out
 
 
@@ -790,6 +791,50 @@ def held_cases(cpu, rg, n=300):
         rows.append(ang + place + rot + [s32(c[5]), s32(c[6]), s32(c[7]), 1])
     del cpu.hooks[FOG_RANGE_SET]
     cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+MESSAGE_TICK, MESSAGE_RING, MESSAGE_AMOUNTS, MESSAGE_SPRITES = 0x80041F9C, 0x801AEAED, 0x801AEAD8, 0x80081928
+
+
+def message_cases(cpu, rg, n=600):
+    """message_tick (0x80041f9c), the game's own: its state (0..3), the ring's
+    eight codes (0xff empty, the gold's 0x19, a run of one code), the take,
+    the hold and the brightness about their edges, the eight amounts and the
+    six sprites' +0, u and v strewn -- the digits' v their 238, which
+    nothing writes. Each row: the state, the take, the hold, the brightness,
+    the ring, the amounts, the sprites' +0, u and v; then after the call the
+    state, the take, the hold, the brightness, the ring and the sprites' +0,
+    u and v; and 1."""
+    rows = []
+    for _ in range(n):
+        state = rg.choice((0, 0, 1, 2, 3, 3))
+        code = rg.choice((0x19, rg.randrange(0x24), rg.randrange(0x24)))
+        ring = [rg.choice((0xFF, 0xFF, code, code, 0x19, rg.randrange(0x24))) for _k in range(8)]
+        take = rg.randrange(8)
+        hold = rg.choice((0, 1, 2, 0xF, rg.randrange(256)))
+        bright = rg.choice((0, 0x14, 0x50, 0x64, 0x78, rg.randrange(256)))
+        amounts = [rg.choice((0, 1, 99, 999, 9999, rg.randrange(0x10000))) for _k in range(8)]
+        spr = [[rg.randrange(256), rg.randrange(256), 238 if 2 <= i else rg.randrange(256)] for i in range(6)]
+        cpu.wr(0x801AEAF7, 1, state)
+        cpu.wr(0x801AEAF5, 1, take)
+        cpu.wr(0x801AEAF8, 1, hold)
+        cpu.wr(0x801AEAF9, 1, bright)
+        for k in range(8):
+            cpu.wr(MESSAGE_RING + k, 1, ring[k])
+            cpu.wr(MESSAGE_AMOUNTS + 2 * k, 2, amounts[k])
+        for i in range(6):
+            o = MESSAGE_SPRITES + 0x14 * i
+            cpu.wr(o, 1, spr[i][0])
+            cpu.wr(o + 2, 1, spr[i][1])
+            cpu.wr(o + 3, 1, spr[i][2])
+        call(cpu, MESSAGE_TICK)
+        after = [cpu.rd(0x801AEAF7, 1), cpu.rd(0x801AEAF5, 1), cpu.rd(0x801AEAF8, 1), cpu.rd(0x801AEAF9, 1)]
+        after += [cpu.rd(MESSAGE_RING + k, 1) for k in range(8)]
+        for i in range(6):
+            o = MESSAGE_SPRITES + 0x14 * i
+            after += [cpu.rd(o, 1), cpu.rd(o + 2, 1), cpu.rd(o + 3, 1)]
+        rows.append([state, take, hold, bright] + ring + amounts + [b for s in spr for b in s] + after + [1])
     return rows
 
 

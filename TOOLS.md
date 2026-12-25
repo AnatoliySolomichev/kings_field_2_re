@@ -2150,7 +2150,9 @@ ball's yaw and the view's strewn: 300 of 300 against `compass.gd spring`;
 the eighth without its rounding fails 117. And the hand's matrix
 (`held_cases`): `draw_held_item` run until its matrix is in the GTE, the
 record's angles and place strewn: 300 of 300 against `held.gd
-hand_transform`; the yaw the other way fails 204.
+hand_transform`; the yaw the other way fails 204. And `message_tick`
+(`message_cases`): its state, the ring, the take, the hold, the brightness,
+the amounts and the sprites strewn, 600 of 600 against `messages.gd tick`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few
