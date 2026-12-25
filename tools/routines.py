@@ -1527,8 +1527,11 @@ def shift_cases(rg, n=300):
     the game's own, on a machine of its own (world_shift moves the level's
     objects too): crossing_shift's three bytes -- cells across and along and
     128s of height, either sign, 0x7f in the first for none -- and the
-    player's place strewn. Each row: the place, the three bytes, the place
-    after, and 1."""
+    player's place strewn; and effect_slots' 128, all but 24 of them free.
+    Each row: the place, the three bytes, the place after, which 24, what
+    world_shift asks for or writes of each (+0, +8, +0x18..+0x23) before and
+    after, six bytes to a number, and 1. No other byte of the table may
+    change."""
     import mipsrun
     cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
     rows = []
@@ -1540,6 +1543,14 @@ def shift_cases(rg, n=300):
         for k in range(3):
             cpu.wr(PLAYER_POS + 4 * k, 4, place[k] & 0xFFFFFFFF)
             cpu.wr(CROSSING_SHIFT + k, 1, sh[k])
+        at = EFFECT_SLOTS & 0x1FFFFF
+        slots = bytearray(rg.getrandbits(8) for _ in range(0x4C * 128))
+        for k in range(128):
+            slots[0x4C * k] = 0xFF
+        used = sorted(rg.sample(range(128), 24))
+        for k in used:
+            slots[0x4C * k] = rg.choice((0xFE, 1, 0x43, 0xFF))
+        cpu.ram[at:at + len(slots)] = slots
         cpu.r[29] = mipsrun.STACK - 0x200
         cpu.pc = SHIFT_AT
         steps = 0
@@ -1548,7 +1559,13 @@ def shift_cases(rg, n=300):
             steps += 1
             if steps > 200000:
                 raise RuntimeError("world_shift ran away")
-        rows.append(place + sh + [s32(cpu.rd(PLAYER_POS + 4 * k, 4)) for k in range(3)] + [1])
+        after = bytes(cpu.ram[at:at + len(slots)])
+        told = [int.from_bytes(b[i:i + 6], "little") for t in (slots, after)
+                for b in [bytes(t[0x4C * k + j] for k in used for j in (0, 8, *range(0x18, 0x24)))]
+                for i in range(0, len(b), 6)]
+        assert all(slots[i] == after[i] for i in range(len(slots))
+                   if not (0x18 <= i % 0x4C < 0x24 and i // 0x4C in used))
+        rows.append(place + sh + [s32(cpu.rd(PLAYER_POS + 4 * k, 4)) for k in range(3)] + used + told + [1])
     return rows
 
 
@@ -2298,8 +2315,8 @@ def creature_query_cases(rg, n=600):
         if sh and any(int(ins[0]) == 0x18 for ins in sh.get("ins", [])):
             water.append(i // 6)
     cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
-    for k in range(199):
-        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k, 1, 0xFF)
+    for k in range(200):
+        cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)      # actor_spot_taken asks +9 alone
     for k, v in enumerate((-0x100000, 0, -0x100000)):
         cpu.wr(PLAYER_POS + 4 * k, 4, v & 0xFFFFFFFF)
     rows = []

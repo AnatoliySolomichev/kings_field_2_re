@@ -149,9 +149,46 @@ var templates := {}                # model_table index -> a node holding its TMD
 var nodes := {}                    # slot -> the node drawing it, and its model
 
 
+# What the game's one table holds as the level in hand is left, for the next
+# world's node: no routine a change of level runs frees a slot (sub_8005bbf4,
+# free_all, is game_main's alone), so what flies goes on flying there.
+# {} the first time, and after a game begun anew.
+static var crossed := {}
+
+
+# Before any node's _ready: the player's, which comes first, may put a loaded
+# save's marks into the table (player.gd _save_effects).
+# @port engine -- the table as the last world's node left it, or every slot free
+func _enter_tree() -> void:
+	player = get_node_or_null("../Player")
+	clear()
+	if not crossed.is_empty():
+		m = crossed["m"]
+		trails = crossed["trails"]
+		trail_next = int(crossed["next"])
+		crossed = {}
+
+
+# @port engine -- the table kept for the next world's node, shifted as the crossing shifts the world
+func cross(by: Vector3i) -> void:
+	crossed = {"m": shift_slots(m.duplicate(), by), "trails": trails.duplicate(), "next": trail_next}
+
+
+# world_shift over effect_slots: the place at +0x18 of each slot in use --
+# but of those whose +8 has both bits 0xc, which stand by something else.
+# @orig game:0x80017afc world_shift+0x58  status:verified -- tools/routines.py shift_cases, 300 of 300 runs of the game's own stretch of level_load, its 128 slots strewn, every byte; the self-test
+static func shift_slots(b: PackedByteArray, by: Vector3i) -> PackedByteArray:
+	for k in COUNT:
+		var o := STRIDE * k
+		if b[o] == 0xFF or b[o + 8] & 0xC == 0xC:
+			continue
+		for i in 3:
+			b.encode_s32(o + 0x18 + 4 * i, KFTriggers.s32(b.decode_s32(o + 0x18 + 4 * i) + by[i]))
+	return b
+
+
 # @port data -- the kinds' spell_table records (fxrecords.json, tools/effects.py), the player, its camera, its collision and the models in effectsNN.gltf
 func _ready() -> void:
-	clear()
 	world = self
 	player = get_node_or_null("../Player")
 	if player:

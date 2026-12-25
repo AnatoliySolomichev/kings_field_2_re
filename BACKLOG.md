@@ -1897,6 +1897,24 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: what flies crosses into the next level (2026-12-26).**
+No routine a change of level runs frees an effect's slot -- `sub_8005bbf4` is
+`game_main`'s, once a game -- and `world_shift` moves the 128 with the player,
+but for those that stand by something else (`+8` with both bits 0xc). So a
+bolt, a flame or a puff goes on where it was over the new level, after a warp
+and a death at the same numbers, unshifted. The port's effects ended with the
+world they were in. `effects.gd cross` hands the table on now, and takes it
+over before any node's `_ready`: the player's comes first and puts a loaded
+save's protecting marks into it (`0x1a`, `0x1b`, `0x1c`), which the effects'
+own `_ready` then wiped -- after CONTINUE and after LOAD the marks were gone
+until the timers ended. `world_shift` over the slots, 300 of 300 runs of the
+game's own (`tools/routines.py shift_cases`); a fight's effects brought from
+another level, 10 898 of 10 898 frames over all 28 levels
+(`tools/worldframe.py --only cross`); the marks after CONTINUE and LOAD
+(`titlecheck.gd`). The game itself stops (`break`, `0x8005a8f4`, `0x8005afbc`)
+where freeze's or thedek's ring is about a slot that has no creature on the
+new level and never had one: a division by its radius, 0; the port goes on.
+
 **Found later, and fixed: five things the menus did otherwise, run whole (2026-12-26).**
 Every loop of the menus had been held to the game's by itself, with the screens
 around it stood in for. `tools/worldframe.py --only menu` runs them one inside

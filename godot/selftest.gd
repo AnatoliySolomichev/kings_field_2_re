@@ -5638,6 +5638,19 @@ func _routines() -> bool:
 					var ws_b := [(int(c[3]) ^ 0x80) - 0x80, (int(c[4]) ^ 0x80) - 0x80, (int(c[5]) ^ 0x80) - 0x80]
 					var ws := KFCrossing.shifted(Vector3i(c[0], c[1], c[2]), null if c[3] == 0x7F else ws_b)
 					got = 1 if [ws.x, ws.y, ws.z] == c.slice(6, 9) else 0
+					# and effects.gd shift_slots over the slots, their bytes put where they lie
+					var ws_m := PackedByteArray()
+					ws_m.resize(0x4C * 128)
+					var ws_at := [0, 8] + range(0x18, 0x24)
+					for k in 128:
+						ws_m[0x4C * k] = 0xFF
+					for i in 24 * 14:                    # c[9..32] which slots, then 56 numbers before and 56 after
+						ws_m[0x4C * c[9 + i / 14] + int(ws_at[i % 14])] = c[33 + i / 6] >> 8 * (i % 6) & 0xFF
+					if c[3] != 0x7F:
+						EFFECTS_GD.shift_slots(ws_m, KFCrossing.shifted(Vector3i.ZERO, ws_b))
+					for i in 24 * 14:
+						if ws_m[0x4C * c[9 + i / 14] + int(ws_at[i % 14])] != c[89 + i / 6] >> 8 * (i % 6) & 0xFF:
+							got = 0
 					if got == 0 and first == "":
 						first = "world_shift %s: godot %s, the game %s" % [str(c.slice(0, 6)), str(ws), str(c.slice(6, 9))]
 				"flash_frames":

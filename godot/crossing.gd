@@ -241,7 +241,7 @@ static func sound_asked(sound: Array) -> Array:
 
 # world_shift's three, whole cells across and along and 128s of height the
 # other way, when the crossing has them.
-# @orig game:0x80017aa4 world_shift  status:verified -- the player's part, with level_load's arguments from crossing_shift (0x80018508..): tools/routines.py shift_cases, 300 of 300 runs of the game's own stretch from 0x800184ec over strewn places and shifts of either sign, 0x7f for none; the self-test. The new level brings its own objects and creatures, and the byte 0x8018fae9 level_load sets on a shift is not kept
+# @orig game:0x80017aa4 world_shift  status:verified -- the player's part, with level_load's arguments from crossing_shift (0x80018508..): tools/routines.py shift_cases, 300 of 300 runs of the game's own stretch from 0x800184ec over strewn places and shifts of either sign, 0x7f for none; the self-test. The effects are effects.gd shift_slots'; the new level brings its own objects and creatures, and the byte 0x8018fae9 level_load sets on a shift is not kept
 static func shifted(p: Vector3i, shift) -> Vector3i:
 	if shift == null:
 		return p
@@ -284,6 +284,7 @@ func _cross(hit: Dictionary) -> void:
 	KFInfo.note("crossing: level %d's slot %d into level %d, block %s, shift %s" % [
 		player._level(), int(t["slot"]), lv, str(c.hand), str(t["shift"])])
 	player.carry_over(p)
+	_effects_over(get_node_or_null("../Effects"), p - Vector3i(player.gx, player.gy, player.gz))
 	_visited(c)
 	KFGame.block = c.hand
 	came_from = player._level()
@@ -341,8 +342,16 @@ static func enter_anew(tree: SceneTree, b: Array) -> void:
 	status_back = true
 	fades_back = FADE_IN.duplicate(true)
 	clear_back = false
+	if tree.current_scene != null:
+		_effects_over(tree.current_scene.get_node_or_null("Effects"), Vector3i.ZERO)
 	KFInfo.note("the level entered anew: block %s" % str(KFGame.block))
 	tree.change_scene_to_file(KFGame.scene_of(int(b[0])))
+
+
+# @port helper -- effects.gd's table on to the next world, shifted with the player
+static func _effects_over(fx: Node, by: Vector3i) -> void:
+	if fx != null and fx.has_method("cross"):
+		fx.cross(by)
 
 
 # What a change of level notes in the story flags: 0 the highest level block
@@ -613,6 +622,7 @@ func _jump(plan: Dictionary) -> void:
 			_fade(back, "clear" if clear else "")
 		return
 	player.carry_over(at)
+	_effects_over(get_node_or_null("../Effects"), Vector3i.ZERO)       # its triggers have no shift (0x7f)
 	bank_late = true
 	came_from = player._level()
 	KFGame.level = lv

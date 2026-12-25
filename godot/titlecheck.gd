@@ -42,6 +42,11 @@ func _initialize() -> void:
 	f["x"] = KFCard.le(want[0], 4)
 	f["y"] = KFCard.le(want[1], 4)
 	f["z"] = KFCard.le(want[2], 4)
+	var timers: PackedByteArray = (f["timers"] as PackedByteArray).duplicate()
+	timers.encode_u16(12, 900)                  # 0x801b256a: a protecting mark up, its 0x1a twice
+	timers.encode_u16(14, 0)
+	timers.encode_u16(16, 0)
+	f["timers"] = timers
 	var card := KFCard.blank()
 	KFCard.put_file(card, KFCard.NAME + "3", KFCard.file(f, 3))
 	KFCard.port_card = "user://titlecheck_card.mcd"
@@ -104,6 +109,11 @@ func _process(_dt: float) -> bool:
 		print("the title's screen, run: CONTINUE on a card of its own -- %s; slot %d's world up %s, the player at %s for the save's %s, on the ground at %d; the opening scene %s, the fade back running %s" % [
 			" -> ".join(steps), slot, str(w != null), str(at), str(want), on,
 			"not played" if scene.is_empty() else "up", str(cr != null and (cr.fades as Array).size() > 0)])
+		# the save's mark on the player, as save_loaded_fixup spawns it
+		var marks := _flying(w, 0x1A)
+		ok = ok and marks == 2
+		if w != null:                             # and something in the air for what comes next
+			w.get_node("Effects").spawn(0xA, 0x40, 0x1C, PackedByteArray(), [null, 0])
 		# then the pause menu's LOAD of it: menu_load's list, "yes", the load
 		var menu = w.get_node_or_null("UI/Menu") if w else null
 		if menu == null:
@@ -135,7 +145,20 @@ func _process(_dt: float) -> bool:
 		and w2.find_children("Cutscene", "", false, false).is_empty()
 	print("the title's screen, run: then the pause menu's LOAD of it, level_enter_anew -- the player at %s, on the ground at %d; %d of the 34 frames of the fade back still to run, the world held %s" % [
 		str(seen), ground, fading, str(KFGame.modal)])
-	return _end(ok and ok2)
+	# a change of level frees no effect: the one in the air, the two marks and two more
+	var kept := [_flying(w2, 0x1A), _flying(w2, 0x1C)]
+	print("the title's screen, run: the protecting mark's effects after CONTINUE and after LOAD with one more in the air: %s of [4, 1]" % str(kept))
+	return _end(ok and ok2 and kept == [4, 1])
+
+
+# @port check -- the slots in use of a kind in a world's effect_slots
+func _flying(w: Node, kind: int) -> int:
+	var fx = w.get_node_or_null("Effects") if w else null
+	var n := 0
+	for k in 128 if fx != null else 0:
+		if fx.m[0x4C * k] != 0xFF and fx.m[0x4C * k + 1] == kind:
+			n += 1
+	return n
 
 
 # @port check -- the check's card gone, and the answer

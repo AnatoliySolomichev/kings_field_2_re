@@ -8343,8 +8343,10 @@ way (`0x8018fad4`) -- or once the one under way is out of its road -- and the
 block is not the one in hand: the pending block at `0x8018fae4`, the shift at `0x8018faed`, `level_load`'s state machine at 0.
 When `level_load` has the new grid it calls `world_shift(+0x40 * 2048,
 -(+0x42 * 128), +0x41 * 2048)` -- unless the first is 0x7f -- over the player,
-the effects, the objects and the creatures, so the player walks on where the
-new level has the same ground; the level is current a hundred frames later.
+the effects (`+0x18` of each slot in use whose `+8` has not both bits 0xc),
+the objects, the creatures and the props, so the player walks on where the
+new level has the same ground; the objects, creatures and props are the old
+level's, gone two steps later, and the effects stay; the level is current a hundred frames later.
 
 **"Not the one in hand" is the first byte alone, when the block names it.**
 `object_trigger` lays the five asked over the five in hand only for a block

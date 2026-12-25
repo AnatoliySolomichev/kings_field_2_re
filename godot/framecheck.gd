@@ -109,6 +109,7 @@ func _run(s: Dictionary) -> bool:
 	var ab := str(s["actors"]).hex_decode()
 	var eb: PackedByteArray = str(s["effects"]).hex_decode()
 	var flags: PackedByteArray = str(s["flags"]).hex_decode()
+	fx.m = eb.duplicate()
 	var said: PackedByteArray = str(s["said"]).hex_decode()
 	KFSeq.mem = said.duplicate()
 	var grid := _grid_of(s)

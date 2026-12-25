@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|spell|talk|scene|use|item|creature|object|menu]
+                                [--only fight|spell|talk|scene|use|item|creature|object|menu|cross]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -43,6 +43,7 @@ flags and the pack.
 import json
 import os
 import random
+import struct
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
@@ -80,7 +81,7 @@ BUTTONS = 0x801B265C
 EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and where in it a fire wall's offset is left
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
-ONLY = {"menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
+ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
 ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
 PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B, WISE = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD, 0x801B2530
 PAUSE_SCREEN, PAUSE = 0x8001A634, 13
@@ -100,6 +101,7 @@ FACED = 0x140                        # the one that asks to be faced
 GRID, GRID_SIZE = 0x801D4464, 64000  # level_grid: 80 x 80 cells of ten bytes
 TELEPORT_OP = 0xE8
 SPELLS = 0x801B77EC                  # spell_table: 96 records of 24, +0 whether it is learned
+FROM = (0, 1, 3, 4, 6, 9, 13, 18, 22)      # levels a fight comes from
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
@@ -180,6 +182,28 @@ def _changed(was, now):
         return []
     return [v for o in range(0, len(now), 256) if now[o:o + 256] != was[o:o + 256]
             for i in range(o, min(o + 256, len(now))) if now[i] != was[i] for v in (i, now[i])]
+
+
+def _brought(cpu, rg, lv, seed):
+    """A fight of some frames on another level, and the effects it ends with
+    put here about the player as world_shift moves them (routines.py
+    shift_cases): whole cells, 128s of height, the ones by something else as
+    they are."""
+    other = _job((rg.choice([k for k in FROM if k != lv]), seed, SEED, rg.randrange(8, 40), "spell"))
+    slots, block = bytearray.fromhex(other["effects"]), bytearray.fromhex(other["block"])
+    for f in other["frames"]:
+        for t, ch in ((slots, f[5]), (block, f[2])):
+            for i, v in zip(ch[::2], ch[1::2]):
+                t[i] = v
+    was = struct.unpack_from("<3i", block, R.PLAYER_POS - P.BLOCK)
+    by = [(R.s32(cpu.rd(R.PLAYER_POS + 4 * i, 4)) >> k) - (was[i] >> k) << k for i, k in enumerate((11, 7, 11))]
+    for k in range(effects.COUNT):
+        o = effects.STRIDE * k
+        if slots[o] != 0xFF and slots[o + 8] & 0xC != 0xC:
+            for i in range(3):
+                struct.pack_into("<i", slots, o + 0x18 + 4 * i, R.s32(struct.unpack_from("<i", slots, o + 0x18 + 4 * i)[0] + by[i]))
+    at = effects.SLOTS & 0x1FFFFF
+    cpu.ram[at:at + len(slots)] = slots
 
 
 def _job(job):
@@ -454,6 +478,8 @@ def _job(job):
                     (0x801B265E, 2, 0)):
         cpu.wr(a, w, v)
     cpu.call(R.GRID_MARK, x, z, 0x320, 1)
+    if only == "cross":                        # what flew on the level before, shifted with the player
+        _brought(cpu, rg, lv, seed * 1000 + n)
     bind = [cpu.rd(P.BINDINGS + 2 * i, 2) for i in range(14)]
     st["use"] = bind[P.USE]
     words = [w & ~bind[P.MAP] if only != "item" else w | bind[MENU] * (f % 13 == 2) | bind[PAUSE] * (rg.random() < 0.03) for f, w in enumerate(P.pad_script(rg, bind, most))]
