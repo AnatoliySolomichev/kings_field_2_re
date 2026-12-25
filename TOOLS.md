@@ -1093,15 +1093,16 @@ order, the game's own, against the port's scene run by `player.gd _tick`
 ```
 python3 tools/worldframe.py                          level 0's sequences, and what they went through
 python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
-                            [--seed N] [--sequences N]
+                            [--seed N] [--sequences N] [--frames N]
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
 Sixty frames a sequence: the player by a creature, before an object USE has an
 arm for, by an object with an arm or anywhere, a weapon in the hand -- the bows
-and their arrows among them -- and spells on the buttons, a scripted pad; three in
-ten stand face to face with a creature and go at it. After
-every frame the player's fields, the object table, the 200 creatures, the
+and their arrows among them -- and spells on the buttons, a scripted pad. Four
+in ten are fights: the player set down before a creature turns to the nearest one
+that is up, walks at it, strikes and casts, half of them a kill away from a level,
+some a blow away from death. After every frame the player's fields, the object table, the 200 creatures, the
 effects' 128 slots byte for byte and where `rand` stands. Only `rand`, the
 sounds, `PadRead` and `model_ptr` (which gives the disc's models) are stood in
 for, so what one part hands another -- a volley's vertex and pitch, a blow's

@@ -60,6 +60,8 @@ MODEL_TABLE, MODEL_PTR, HEAP, HEAP_END = 0x801A92B0, 0x800405E8, 0x80120000, 0x8
 SOUNDS = (0x8001576C, 0x80015410, 0x80015790, 0x80015654, 0x80015688)
 PACK = O.PACK
 HOLDS = {a for a, (name, _n) in against.INTERACT_STAND.items() if name in O.HELD}
+EXP, EXP_NEXT = 0x801B24E4, 0x801B24E8
+DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT)}
@@ -82,6 +84,32 @@ def _models(lv, cpu):
         c.wr(c.r[5], 4, where[m] if m >= 0x80 else c.rd(MODEL_TABLE + 4 * m, 4))
         return 0
     return model_ptr
+
+
+def _at_them(cpu, bind, rg):
+    """A frame's word for a player after the nearest creature that is up:
+    turned to it, walked at it, and ATTACK or ACTION tapped once it is near."""
+    x, z, face = R.s32(cpu.rd(R.PLAYER_POS, 4)), R.s32(cpu.rd(R.PLAYER_POS + 8, 4)), cpu.rd(0x801B2612, 2)
+    near = None
+    for k in range(200):
+        a = R.ACTOR_TABLE + R.ACTOR_STRIDE * k
+        if cpu.rd(a, 1) == 0xFF or cpu.rd(a + 9, 1) != 1 or cpu.rd(a + 0xE, 1) == 3:
+            continue
+        dx, dz = R.s32(R.s32(cpu.rd(a + 0x2C, 4)) - x), R.s32(R.s32(cpu.rd(a + 0x34, 4)) - z)
+        d = max(abs(dx), abs(dz)) - cpu.rd(a + 0x1C, 2)
+        if near is None or d < near[0]:
+            near = d, dx, dz
+    if near is None or near[0] > 0x4000:
+        return bind[P.FORWARD]
+    off = (movement.vec_angle(near[1], near[2]) - face) & 0xFFF
+    w = 0
+    if 0x60 < off < 0xFA0:
+        w |= bind[P.RIGHT if off < 0x800 else P.LEFT]
+    if near[0] > 0x500 and (off < 0x300 or off > 0xD00):
+        w |= bind[P.FORWARD]
+    if rg.random() < (0.5 if near[0] < 0x900 else 0.12):
+        w |= bind[rg.choice((P.ATTACK, P.ATTACK, P.ACTION))]
+    return w
 
 
 def _seen(cpu, k):
@@ -130,21 +158,32 @@ def _job(job):
         for i in range(2):
             cpu.wr(P.ARROWS + i, 1, rg.choice((0, 1, 2, 9)))
     P._strew(rg, cpu)
+    # and now and then what a longer play has: a spell on each button and the MP
+    # for it, a level an enemy away, or a blow away from death
+    if rg.random() < 0.6:
+        for a in (0x801B25AB, 0x801B25AC):
+            cpu.wr(a, 1, rg.randrange(0x20))
+        for a in (0x801B24FE, 0x801B2500):
+            cpu.wr(a, 2, 900)
+    if rg.random() < 0.5:
+        cpu.wr(EXP, 4, max(cpu.rd(EXP_NEXT, 4) - rg.randrange(1, 12), 0))
+    if rg.random() < 0.15:
+        cpu.wr(0x801B24FC, 2, rg.randrange(1, 12))
     creatures = [k for k in range(200) if cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1) in (0, 1, 2, 5)]
     working = [k for k in range(O.COUNT) if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) != 0xFF]
     answering = [k for k in range(O.COUNT) if cpu.rd(O.TABLE + O.STRIDE * k + 6, 2) != 0xFF and cpu.rd(
         R.OBJECT_TYPES + 24 * cpu.rd(O.TABLE + O.STRIDE * k + 6, 2), 1) in O.CLASSES]
     how, face, before, fight = rg.random(), rg.randrange(0x1000), False, False
-    if creatures and how < 0.3:                # face to face with one, and at it
+    if creatures and how < 0.4:                # face to face with one, and at it
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
         far = cpu.rd(a + 0x1C, 2) + rg.randrange(0x340, 0x900)
         x, y, z = x - (movement.game_cos(face + 0x400) * far >> 12), y - 0x40, z - (movement.game_sin(face + 0x400) * far >> 12)
         face, fight = movement.vec_angle(R.s32(R.s32(cpu.rd(a + 0x2C, 4)) - x), R.s32(R.s32(cpu.rd(a + 0x34, 4)) - z)) & 0xFFF, True
-    elif answering and how < 0.5:
+    elif answering and how < 0.6:
         (x, y, z), face = O._before(rg, cpu, rg.choice(answering))
         before = True
-    elif creatures and how < 0.8:
+    elif creatures and how < 0.85:
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
         x, y, z = x + rg.randrange(-0x1000, 0x1000), y - 0x100, z + rg.randrange(-0x1000, 0x1000)
@@ -164,20 +203,15 @@ def _job(job):
     cpu.call(R.GRID_MARK, x, z, 0x320, 1)
     bind = [cpu.rd(P.BINDINGS + 2 * i, 2) for i in range(14)]
     words = [w & ~bind[P.MAP] for w in P.pad_script(rg, bind, most)]
-    if fight:                                  # ATTACK and ACTION over and over, a step and a turn between
-        words = []
-        while len(words) < most:
-            words += [bind[rg.choice((P.ATTACK, P.ATTACK, P.ACTION))]] * 2 + [rg.choice(
-                (0, 0, bind[P.FORWARD], bind[P.LEFT], bind[P.RIGHT]))] * rg.randrange(1, 14)
-        words = words[:most]
     if before:                                 # stood still and USE pressed at once
         words[:5] = [0, bind[P.USE], bind[P.USE], 0, 0]
     st["next"] = rg.randrange(1 << 32)
     cpu.wr(ACTOR_FRAMES, 4, 0)
-    anywhere = rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
+    anywhere = int(fight) or rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
     cpu.wr(SPAWN_ANYWHERE, 1, anywhere)
     was = {k: _seen(cpu, k) for k in WATCHED}
     seq = {"level": lv, "weapon": weapon, "anywhere": anywhere, "seed": st["next"], "bind": bind, "block": was["player"].hex(),
+           "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
            "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "frames": []}
     held, mute = [], False
@@ -191,6 +225,8 @@ def _job(job):
                 cpu.call(a, limit=3_000_000)
     try:
         for w in words:
+            if fight:
+                w = _at_them(cpu, bind, rg)
             mute = mute and w & bind[P.USE] != 0
             if mute:
                 w &= ~bind[P.USE]

@@ -3020,17 +3020,26 @@ func _blow(rec: PackedByteArray, strength: int, push_back: bool) -> void:
 		coll._s16(facing + int(tilt[1])), stat, offense, strength, push_back)
 	if r.is_empty():
 		return
-	if bool(r.get("strong", false)):
-		var st := {"count": strong_hits, "stat": int(character["stat36"])}
-		var calls := strong_blow(st)
-		strong_hits = int(st["count"])
-		character["stat36"] = int(st["stat"])
-		for c in calls:
-			if str(c[0]) == "announce":
-				KFMessages.announce(int(c[1]))
-			else:
-				recalc_stats()
+	_strong(r)
 	_award(r)
+
+
+# actor_take_hit's call of strong_blow (0x8004c9f4) for a hit that asks for it:
+# a weapon's, and an effect's that carries a blow's flags -- a bow's arrow,
+# which the port left out until 2026-12-25.
+# @port helper -- strong_blow over the player's fields, its banner and the stats
+func _strong(r: Dictionary) -> void:
+	if not bool(r.get("strong", false)):
+		return
+	var st := {"count": strong_hits, "stat": int(character["stat36"])}
+	var calls := strong_blow(st)
+	strong_hits = int(st["count"])
+	character["stat36"] = int(st["stat"])
+	for c in calls:
+		if str(c[0]) == "announce":
+			KFMessages.announce(int(c[1]))
+		else:
+			recalc_stats()
 
 
 # strong_blow (0x8002a074): a strong blow counted; the hundredth is one more
@@ -3052,8 +3061,8 @@ static func strong_blow(st: Dictionary) -> Array:
 
 # What an effect's hit on a creature leaves the player (actor_take_hit's calls
 # out): skill_practice with the spell's record when it was the player's spell
-# and the creature had HP, the experience when it died.
-# @port helper -- a spell's hit's practice and experience, from effects.gd
+# and the creature had HP, an arrow's strong blow, the experience when it died.
+# @port helper -- a spell's or an arrow's hit's practice, strong blow and experience, from effects.gd
 func spell_struck(out: Dictionary, kind: int) -> void:
 	if bool(out.get("practice", false)):
 		var recs := _spell_records()
@@ -3062,6 +3071,7 @@ func spell_struck(out: Dictionary, kind: int) -> void:
 			var calls := []
 			skill_practice(st, recs[kind], calls)
 			_magic_put(st, calls)
+	_strong(out)
 	_award(out)
 
 
@@ -3083,7 +3093,8 @@ func _award(r: Dictionary) -> void:
 			KFMessages.announce(int(b))          # "grown", "level up", "new spell"
 		for k in ["banners", "equip", "rolls"]:
 			character.erase(k)
-		recalc_stats()
+		if int(character["level"]) != before:    # 0x8002a59c, inside the levels' loop alone
+			recalc_stats()
 		KFInfo.note("player: %d experience, %d of %d, level %d" % [int(r.get("exp", 0)),
 			int(character["exp"]), int(character["exp_next"]), int(character["level"])])
 		if int(character["level"]) != before:

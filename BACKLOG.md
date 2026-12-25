@@ -1903,6 +1903,17 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: an arrow's strong blow, and what a kill works out
+(2026-12-25).** The whole loop's frames with a player that fights
+(tools/worldframe.py: turned to the nearest creature that is up, walked at it,
+ATTACK and ACTION tapped, spells and MP for them, a level a kill away).
+`strong_blow` -- a hundred blows of strength 2500 make one more of stat 36 --
+counts an arrow's hit as a weapon's: it is actor_take_hit that calls it, for any hit with a blow's flags; the port counted
+only what the weapon in the hand struck, so the bows never trained it. And the
+port worked the stats out anew at every kill, where `award_exp` does so only for
+a level gained: a spell that halves the strength until the next working out bit
+at once.
+
 **Found later, and fixed: what stands off the map's edge, and level 21
 (2026-12-25).** With USE and the bows let into the whole loop's frames
 (tools/worldframe.py) a player falling past the map's edge died in the port and

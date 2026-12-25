@@ -59,6 +59,7 @@ func _run(s: Dictionary) -> bool:
 	KFRand.next = int(s["seed"])
 	an.frame = 0
 	KFTicks.flicker = 1
+	loot.counters = {0x15E: int(s["drops"][0]), 0x168: int(s["drops"][1]), 0x172: int(s["drops"][2])}
 	an.spawn_anywhere = int(s["anywhere"]) != 0
 	var ab := str(s["actors"]).hex_decode()
 	var eb: PackedByteArray = str(s["effects"]).hex_decode()
@@ -77,10 +78,6 @@ func _run(s: Dictionary) -> bool:
 				var got := ST._field(pl, e)
 				if got != want and why == "":
 					why = "the player's 0x%x (%s %s): the game %d, the port %d" % [int(e[0]), str(e[3]), str(e[4]), want, got]
-			if why != "" and _tornado(eb):
-				why = ""
-				n -= 1
-				break
 			if why == "":
 				why = _creatures_awake(ab, an)
 			if why == "":
@@ -95,6 +92,10 @@ func _run(s: Dictionary) -> bool:
 				why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[1]), KFRand.next]
 			if why == "" and KFGame.modal:
 				why = "the port holds the world, the game does not"
+			if why != "" and _tornado(eb):
+				why = ""
+				n -= 1
+				break
 			if why == "":
 				ok += 1
 			else:
@@ -158,14 +159,14 @@ static func _unset(want: PackedByteArray, got: PackedByteArray) -> bool:
 	return false
 
 
-# A creature's tornado that strikes the player does it about a point the game
-# moves by what its stack held (effects.gd _tick_tornado): how hard, and so the
-# push, is not the port's, and a sequence says nothing from there on.
-# @port check -- whether one that strikes the player is up
+# A tornado strikes about a point the game moves by what its stack held
+# (effects.gd _tick_tornado): whom, how hard, and so the push are not the
+# port's, and a sequence that differs with one up says nothing from there on.
+# @port check -- whether a tornado is up
 static func _tornado(want: PackedByteArray) -> bool:
 	for k in 128:
 		var o := 0x4C * k
-		if want[o] != 0xFF and want[o] & 1 and want[o + 1] == TORNADO:
+		if want[o] != 0xFF and want[o + 1] == TORNADO:
 			return true
 	return false
 
