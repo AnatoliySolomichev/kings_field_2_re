@@ -2147,7 +2147,10 @@ and far exactly against `actors.gd light_of` -- 300 of 300; the floor not
 asked fails 41. And the compass ball's spring (`compass_cases`):
 render_frame's stretch from `0x80042438`, the style, the velocity, the
 ball's yaw and the view's strewn: 300 of 300 against `compass.gd spring`;
-the eighth without its rounding fails 117.
+the eighth without its rounding fails 117. And the hand's matrix
+(`held_cases`): `draw_held_item` run until its matrix is in the GTE, the
+record's angles and place strewn: 300 of 300 against `held.gd
+hand_transform`; the yaw the other way fails 204.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

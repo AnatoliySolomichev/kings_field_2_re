@@ -401,6 +401,7 @@ def cases(n=300, snap=SNAP):
     out["effect_object"] = effect_object_cases(cpu, rg)
     out["creature_draw"] = creature_draw_cases(cpu, rg)
     out["compass_spring"] = compass_cases(cpu, rg)
+    out["held_matrix"] = held_cases(cpu, rg)
     return out
 
 
@@ -748,6 +749,46 @@ def compass_cases(cpu, rg, n=300):
                 raise RuntimeError("the compass's spring ran away")
         rows.append([style, vel, yaw, view, s32(cpu.rd(mipsrun.GP + 0xD8, 4)),
                      cpu.rd(COMPASS_YAWS + 36 * (style - 1), 2), 1])
+    cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+DRAW_HELD, HELD_SET, SWING_CLOCK, HELD_RECORD = 0x8003DF50, 0x8003E128, 0x801B25A4, 0x801B2594
+
+
+def held_cases(cpu, rg, n=300):
+    """draw_held_item (0x8003df50), the game's own as far as the hand's matrix
+    is in the GTE (0x8003e128): the swing clock 0, held_item_record pointed
+    at a record laid at scratch whose angles +0x3c..+0x40 (any halfwords)
+    and place +0x34..+0x38 (either sign) are strewn, fog_range_set stood in
+    for. Each row: the three angles, the place, the GTE's rotation (nine)
+    and translation (three), and 1."""
+    import mipsrun
+    rec = SCRATCH + 0xC00
+    cpu.hooks[FOG_RANGE_SET] = lambda c: 0
+    rows = []
+    for _ in range(n):
+        ang = [rg.choice((0, 0x400, 0x800, 0xC00, rg.randrange(0x1000), rg.randrange(0x10000)))
+               for _k in range(3)]
+        place = [rg.choice((0, rg.randrange(-0x400, 0x400), rg.randrange(-0x8000, 0x8000))) for _k in range(3)]
+        for k in range(3):
+            cpu.wr(rec + 0x3C + 2 * k, 2, ang[k])
+            cpu.wr(rec + 0x34 + 2 * k, 2, place[k] & 0xFFFF)
+        cpu.wr(HELD_RECORD, 4, rec)
+        cpu.wr(SWING_CLOCK, 2, 0)
+        cpu.r[29] = mipsrun.STACK
+        cpu.r[31] = mipsrun.RETURN
+        cpu.pc = DRAW_HELD
+        steps = 0
+        while cpu.pc != HELD_SET:
+            cpu.step()
+            steps += 1
+            if steps > 20000:
+                raise RuntimeError("draw_held_item ran away")
+        c = cpu.gc
+        rot = [s16(c[k // 2] >> (16 * (k & 1))) for k in range(9)]
+        rows.append(ang + place + rot + [s32(c[5]), s32(c[6]), s32(c[7]), 1])
+    del cpu.hooks[FOG_RANGE_SET]
     cpu.r[29] = mipsrun.STACK
     return rows
 

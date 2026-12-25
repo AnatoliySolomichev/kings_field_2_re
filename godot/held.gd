@@ -57,15 +57,9 @@ func _process(_dt: float) -> void:
 			return
 		skins[w] = sk
 	var rec: PackedByteArray = KFWeapon.records[w]
-	var t := Vector3(KFWeapon.s16(KFWeapon.u16(rec, 0x34)),
-		KFWeapon.s16(KFWeapon.u16(rec, 0x36)), KFWeapon.s16(KFWeapon.u16(rec, 0x38)))
-	var k := TAU / 4096.0
-	var a := float(KFWeapon.u16(rec, 0x3C) & 0xFFF) * k
-	var b := float(KFWeapon.u16(rec, 0x3E) & 0xFFF) * k
-	var c := float(KFWeapon.u16(rec, 0x40) & 0xFFF) * k
-	nd.transform = Transform3D(
-		Basis(Vector3.RIGHT, a) * Basis(Vector3.UP, -b) * Basis(Vector3.BACK, -c),
-		Vector3(t.x, -t.y, -t.z) / 1000.0)
+	nd.transform = hand_transform(Vector3i(KFWeapon.u16(rec, 0x3C), KFWeapon.u16(rec, 0x3E),
+		KFWeapon.u16(rec, 0x40)), Vector3i(KFWeapon.s16(KFWeapon.u16(rec, 0x34)),
+		KFWeapon.s16(KFWeapon.u16(rec, 0x36)), KFWeapon.s16(KFWeapon.u16(rec, 0x38))))
 	KFAnim.animate(skins[w], int(ws.get("phase", 0)), int(ws["clock"]))
 	_light(w)
 	if KFGame.bright() != bright or not nd.has_meta("bright"):
@@ -73,6 +67,18 @@ func _process(_dt: float) -> void:
 		for n in nodes.values():
 			_brighten(n as Node3D)
 	nd.visible = true
+
+
+# The hand in the camera's space as draw_held_item puts it (0x8003e0a8):
+# RotMatrix of the weapon record's +0x3c, +0x3e, +0x40 -- Rx Ry Rz with the
+# textbook matrices, which with Y and Z flipped into Godot's axes is Rx(a)
+# Ry(-b) Rz(-c) -- and its +0x34..+0x38 as the translation, the view's
+# matrix nowhere.
+# @orig game:0x8003e0a8 draw_held_item+0x158  status:verified -- the rotation and the translation the GTE is given: tools/routines.py held_cases, 300 of 300 runs of the game's own over strewn angles and places; the self-test
+static func hand_transform(ang: Vector3i, t: Vector3i) -> Transform3D:
+	var k := TAU / 4096.0
+	return Transform3D(Basis(Vector3.RIGHT, float(ang.x & 0xFFF) * k) * Basis(Vector3.UP, -float(ang.y & 0xFFF) * k)
+		* Basis(Vector3.BACK, -float(ang.z & 0xFFF) * k), Vector3(t.x, -t.y, -t.z) / 1000.0)
 
 
 # draw_held_item's light: the class of the player's cell at its layer -- the

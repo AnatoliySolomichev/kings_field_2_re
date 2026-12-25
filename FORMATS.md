@@ -5955,7 +5955,13 @@ four executables reads, sets the swords' spells' learnt bytes from story
 flags 39 and 45, and calls `vab_load(2, sound_records[0x60 + b] + 0x2f, 2)`
 for the weapon's sound byte `b` on every equip, the same bank or not.
 `held_item_record` has no other writer, so it is the record of the weapon in
-hand whenever there is one.
+hand whenever there is one. `draw_held_item` puts the hand in the camera's
+space with no view matrix: `RotMatrix` of the record's `+0x3c`, `+0x3e`,
+`+0x40` and its `+0x34..+0x38` as the translation (`0x8003e0a8`) -- held
+to the game's own (`tools/routines.py held_cases`, the angles and the place
+strewn, run until the matrix is in the GTE): **300 of 300** against
+`held.gd hand_transform`, the rotation within 20 of 4096 (`RotMatrix`'s own
+sine table, 4.5 at the median); the yaw taken the other way fails 204.
 
 **The story byte `player_recalc_stats` reads is story flag `0x61`**
 (`0x801ba9e9` = `story_flags + 0x61`), and the level it is held against is

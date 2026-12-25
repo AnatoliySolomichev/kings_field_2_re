@@ -3801,6 +3801,26 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "compass_spring velocity %d yaw 0x%x view 0x%x: godot %s, the game [%d, %d]" % [c[1], c[2], c[3],
 							str(sp), c[4], c[5]]
+				"held_matrix":
+					# held.gd hand_transform in the game's axes: the GTE's rotation
+					# within 20 of 4096 (RotMatrix's own sine table and products,
+					# 4.5 at the median over 300 rows), its translation
+					var ht: Transform3D = load("res://held.gd").hand_transform(Vector3i(c[0], c[1], c[2]),
+						Vector3i(c[3], c[4], c[5]))
+					var hfb := Basis(Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, -1))
+					var hrb := hfb * ht.basis * hfb
+					var htv := hfb * ht.origin * 1000.0
+					var h_bad := []
+					for i in 3:
+						for j in 3:
+							if absf(hrb[j][i] * 4096.0 - float(c[6 + 3 * i + j])) > 20.0:
+								h_bad.append("R%d%d %.1f/%d" % [i + 1, j + 1, hrb[j][i] * 4096.0, c[6 + 3 * i + j]])
+						if absf(htv[i] - float(c[15 + i])) > 0.5:
+							h_bad.append("TR%d %.1f/%d" % [i, htv[i], c[15 + i]])
+					got = 1 if h_bad.is_empty() else 0
+					if got == 0 and first == "":
+						first = "held_matrix angles %s place %s: godot/the game %s" % [str(c.slice(0, 3)), str(c.slice(3, 6)),
+							str(h_bad)]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)
