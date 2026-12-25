@@ -495,6 +495,8 @@ def _clear(a, lvl, x, z, others, player):
     import movement
     mask, cur = creature_query(lvl, a, x, a["y"], z)
     thing = None
+    if a["flags"] & 4:                  # collision_layers 3 (actor_tick, 0x800500fc)
+        return mask, cur, thing
     for o in others:
         if o is a or o.get("st", 1) != 1:
             continue
@@ -2546,10 +2548,9 @@ def run(lv=0, slot=20, frames=480, seed=1):
             "path": path, "frames": out}
 
 
-def export(out_dir, lv):
-    """aiNN.json for godot/ai.gd: each used kind's fields and behaviours."""
-    import json
-    blob = entity_blob(lv)
+def kinds_doc(lv, blob=None):
+    """aiNN.json's body: each used kind's fields and behaviours."""
+    blob = entity_blob(lv) if blob is None else blob
     doc = {"_note": "entity_table as entity_table_init leaves it: a kind's "
                     "accel (+3), turn accel (+4), fall (+5), its two sound banks "
                     "(+7, +8, 0xff none), a part's offset (the SVECTOR at +0xc), "
@@ -2569,6 +2570,13 @@ def export(out_dir, lv):
             "banks": [blob[k * ENTITY + 7], blob[k * ENTITY + 8]],
             "offset": list(struct.unpack_from("<3h", blob, k * ENTITY + 0xC)),
             "behaviours": [list(b["raw"]) for b in kf["behaviours"]]}
+    return doc
+
+
+def export(out_dir, lv):
+    """aiNN.json for godot/ai.gd: each used kind's fields and behaviours."""
+    import json
+    doc = kinds_doc(lv)
     if lv == 0:
         doc["run"] = run(lv)
         # and a kind-3 creature, whose volley (opcode 0x19) the first never uses

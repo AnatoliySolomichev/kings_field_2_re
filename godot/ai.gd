@@ -379,7 +379,7 @@ func pick(a: Dictionary, kind: Dictionary, player: Vector3i, dist := -1) -> void
 		switch_to(a, best_rec)
 
 
-# @orig game:0x8004c104 actor_finish  status:transcribed
+# @orig game:0x8004c104 actor_finish  status:verified 1280/1280 -- tools/actorframe.py, the game's own actor_tick_driver whole (the self-test's the creatures' frames:), at every behaviour's end
 func finish(a: Dictionary, kind: Dictionary, player: Vector3i) -> void:
 	# actor_finish (0x8004c104)
 	a["phase"] = 0xFF
@@ -505,7 +505,9 @@ var marked_at: Callable
 # creatures (0x10) and the player (0x80), each asked whatever the one before
 # found, so both bits can be set; "thing" is what collide_target answers for
 # them, the player before a creature. actor_spot_taken's creature is up, not
-# dying and no part of the asker, a part asked at its lift. Until 2026-12-25
+# dying and no part of the asker, a part asked at its lift. A creature of
+# flag 4 -- the models 66, 67, 89, 110 and 116 -- asks neither
+# (collision_layers 3, which actor_tick's head leaves). Until 2026-12-25
 # the port asked wherever, so a creature of a radius past 0x800 (levels 5,
 # 11 and 17 have one each) was kept further off than the game keeps it, and
 # it asked the dying and its own parts too.
@@ -526,8 +528,9 @@ func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
 		q["mask"] = int(q["mask"]) | 1
 		q["floor"] = KFCollision.FENCED_SURFACE
 	q["thing"] = null
-	if not with_player or not _marked(a, x >> 11, z >> 11, others, player):
-		return q                        # collision_layers 3, or 0x80033fd4: the count 0
+	if not with_player or int(a.get("eflags", 0)) & 4 \
+			or not _marked(a, x >> 11, z >> 11, others, player):
+		return q                        # collision_layers 3 (0x800500fc), or 0x80033fd4: the count 0
 	var o = _spot(a, x, z, others)
 	if o != null:
 		q["mask"] = int(q["mask"]) | 0x10
@@ -1966,7 +1969,7 @@ static func _fade_out(a: Dictionary, first: bool) -> void:
 # The tail every arm comes to: a part that follows its leader (+0x28 & 0x10)
 # goes where its leader puts it (follow); else the vertical move unless +0x28
 # has 0x10000.
-# @orig game:0x80052c14 actor_tick+0x2b6c  status:transcribed -- the follower's branch (follow) and the vertical move by the flags; not the grid_mark at the end, which actors.gd's solid() stands in for
+# @orig game:0x80052c14 actor_tick+0x2b6c  status:verified 1280/1280 -- tools/actorframe.py, the game's own actor_tick_driver whole (the self-test's the creatures' frames:): the follower's branch (follow) and the vertical move by the flags; not the grid_mark at the end, which actors.gd's solid() stands in for
 func _tail(a: Dictionary, kind: Dictionary, player := Vector3i.ZERO, others := []) -> void:
 	var f := int(a.get("eflags", 0))
 	if f & 0x10:
@@ -2094,13 +2097,13 @@ func drops(a: Dictionary, kind: Dictionary, raw: Array) -> Array:
 	return out
 
 
-# @orig game:0x80051cf8 actor_tick+0x1c50  status:transcribed -- the tail the arms share: clock at 0xfff, actor_finish
+# @orig game:0x80051cf8 actor_tick+0x1c50  status:verified 1280/1280 -- tools/actorframe.py, the game's own actor_tick_driver whole (the self-test's the creatures' frames:): the tail the arms share: clock at 0xfff, actor_finish
 func _done(a: Dictionary, kind: Dictionary, player: Vector3i) -> void:
 	if int(a["clock"]) >= 0xFFF:
 		finish(a, kind, player)
 
 
-# @orig game:0x8005205c actor_tick+0x1fb4  status:transcribed -- opcode 6's arm
+# @orig game:0x8005205c actor_tick+0x1fb4  status:verified 1280/1280 -- tools/actorframe.py, the game's own actor_tick_driver whole (the self-test's the creatures' frames:), 3578 frames of a creature on it: opcode 6's arm
 func _burrowed(a: Dictionary, kind: Dictionary, raw: Array, player: Vector3i,
 		others: Array, dist: int) -> void:
 	if int(a["phase"]) == 0:
@@ -2213,7 +2216,7 @@ static func volley(raw: Array, a: Dictionary) -> Array:
 # With `entry` actor_activate's entrance after it, which a part (category 3
 # or 4) does not take; true when an entrance was switched in -- with none,
 # actor_activate picks at once (actors.gd _woken).
-# @orig game:0x8004c3f8 actor_activate+0x208  status:transcribed -- the entrance behaviour switched in
+# @orig game:0x8004c3f8 actor_activate+0x208  status:verified 1280/1280 -- tools/actorframe.py, the game's own actor_tick_driver whole (the self-test's the creatures' frames:): the entrance behaviour switched in
 static func wake(a: Dictionary, kind: Dictionary, entry := true) -> bool:
 	for k in ["vx", "vz", "vy", "vst", "turn", "op", "anim", "clock"]:
 		a[k] = 0

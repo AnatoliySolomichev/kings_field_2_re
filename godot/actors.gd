@@ -89,16 +89,7 @@ func _ready() -> void:
 	var rows := table_rows(coll, level)
 	if rows.is_empty():
 		return
-	for row in rows:
-		var a := {}
-		for key in row:
-			var v = row[key]
-			a[key] = int(v) if typeof(v) == TYPE_FLOAT else v
-		a["st"] = DORMANT
-		a["ry"] = a["yaw"]
-		a["floor"] = int(a["layer"])     # +3, the floor it stands on: actor_spawn's, then actor_move_vertical's
-		_home(a)
-		actors[a["slot"]] = a
+	take_rows(rows)
 	var root := get_node_or_null("../Creatures")
 	if root:
 		for k in SLOTS:
@@ -113,23 +104,7 @@ func _ready() -> void:
 	if af:
 		var ad = JSON.parse_string(af.get_as_text())
 		if typeof(ad) == TYPE_DICTIONARY:
-			for key in ad["kinds"]:
-				var kd: Dictionary = ad["kinds"][key]
-				var recs := []
-				for r in kd["behaviours"]:
-					var raw := []
-					for v in r:
-						raw.append(int(v))
-					recs.append(raw)
-				kd["behaviours"] = recs
-				for field in ["accel", "turn_accel", "fall", "crush", "radius", "height",
-						"weight", "arc_face", "arc_back", "hp", "exp", "gold", "scale", "model_byte"]:
-					kd[field] = int(kd.get(field, 0x1000 if field == "scale" else 0))
-				var dfn := []
-				for v in kd.get("defence", []):
-					dfn.append(int(v))
-				kd["defence"] = dfn
-				kinds[int(key)] = kd
+			kinds = kinds_of(ad["kinds"])
 	if KFAnim.load_from("res://anim%02d.json" % level):
 		for k in nodes:
 			_skin(k)
@@ -139,6 +114,45 @@ func _ready() -> void:
 		if int(pair[0]) < SLOTS and actors[int(pair[0])] != null:
 			actors[int(pair[0])]["st"] = int(pair[1])
 	refresh()
+
+
+# The rows as creatures, each asleep at home.
+# @port data -- a creature's fields out of its row
+func take_rows(rows: Array) -> void:
+	for row in rows:
+		var a := {}
+		for key in row:
+			var v = row[key]
+			a[key] = int(v) if typeof(v) == TYPE_FLOAT else v
+		a["st"] = DORMANT
+		a["ry"] = a["yaw"]
+		a["floor"] = int(a["layer"])     # +3, the floor it stands on: actor_spawn's, then actor_move_vertical's
+		_home(a)
+		actors[a["slot"]] = a
+
+
+# The kinds as aiNN.json has them, by number, every field a whole number.
+# @port data -- aiNN.json's kinds (tools/ai.py kinds_doc) as the machine reads them
+static func kinds_of(doc: Dictionary) -> Dictionary:
+	var out := {}
+	for key in doc:
+		var kd: Dictionary = doc[key]
+		var recs := []
+		for r in kd["behaviours"]:
+			var raw := []
+			for v in r:
+				raw.append(int(v))
+			recs.append(raw)
+		kd["behaviours"] = recs
+		for field in ["accel", "turn_accel", "fall", "crush", "radius", "height",
+				"weight", "arc_face", "arc_back", "hp", "exp", "gold", "scale", "model_byte"]:
+			kd[field] = int(kd.get(field, 0x1000 if field == "scale" else 0))
+		var dfn := []
+		for v in kd.get("defence", []):
+			dfn.append(int(v))
+		kd["defence"] = dfn
+		out[int(key)] = kd
+	return out
 
 
 # The level's rows, one per slot that is not empty: off the table the port's

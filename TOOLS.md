@@ -1025,6 +1025,23 @@ its first difference, since what comes after is that one's. `KF_EACH=1` prints
 every sequence that differs. What it is for is what the other checks cannot
 see: the order the arms run in and what one frame leaves the next.
 
+**`actorframe.py`** — the same for the creatures: the game's own
+`actor_tick_driver` against actors.gd's `_pass`.
+
+```
+python3 tools/actorframe.py                 the sequences, and what they went through
+python3 tools/actorframe.py --export DIR    actorframes.json, for godot/selftest.gd
+```
+
+Four sequences of 40 frames on each of eight levels, the table
+`actor_table_build` makes of the level, a player walked about a creature or
+where it will: the waking, the choosing, the arms, the moves with the game's own
+queries and marks, one creature in another's way. The self-test's `the creatures'
+frames:` line holds every field of every creature awake, the category and the
+state of all 200 slots, each `player_take_hit` with its arguments, the volleys
+and the word `rand` stands at -- a draw too many anywhere shows at once.
+`player_take_hit`, the volley and `actor_vertex_point` are stood in for.
+
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.
 

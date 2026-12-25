@@ -2134,6 +2134,7 @@ CASE_EXPORTS = (("against", "the cases against the game's own"),
                 ("smith", "the smith"),
                 ("routines", "the routine cases"),
                 ("playframe", "the player's frames"),
+                ("actorframe", "the creatures' frames"),
                 ("effects", "the effect cases"),
                 ("libsnd", "the libsnd cases"),
                 ("guide", "the guide's pages"),
@@ -2170,6 +2171,9 @@ def case_export(name, out):
     elif name == "playframe":
         import playframe
         playframe.export(out)
+    elif name == "actorframe":
+        import actorframe
+        actorframe.export(out)
     elif name == "effects":
         import effects
         effects.export(out)
@@ -2656,7 +2660,7 @@ def verify(out="out/godot"):
                             "fences:",
                             "creature run:",
                             "levels:", "use_item:", "warp_to:", "statue scenes:", "looks:", "entry 18:", "conversation hooks:", "entry 5:", "triggers:", "give and take:", "entry 1:", "level_overlay_tick:", "entry 19:", "the scenes:", "teleports:", "levers:", "traps:", "warps:", "the lake:", "barrels:", "fountains:", "the ending:", "angles:",
-                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "the player's frames:", "against the game:", "  state it reads", "the object table:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "creature falls:", "creature throws:", "the title's menu:", "the view:", "sound banks:", "the zones' sounds:", "the light:", "the light table:", "the level coming in:", "the map view:", "the card's question:", "the title's screen:", "the sage:", "the records:", "the smith:", "the PAUSE screen:", "FAIL", "  first",
+                            "scripts:", "damage:", "equipment:", "player_recalc_stats:", "knock-back:", "the player's frames:", "the creatures' frames:", "against the game:", "  state it reads", "the object table:", "weapon:", "animation:", "effects:", "lift doors:", "chests:", "seals:", "fades:", "sounds:", "libsnd:", "the chip:", "carry-over:", "inscriptions:", "conversations:", "menus:", "routines:", "saves:", "level states:", "the run:", "player_take_hit:", "the status:", "casting:", "what is worn:", "props:", "the attacking arms:", "creature hits:", "creature strikes:", "creature holds:", "creature scores:", "creature arms:", "creature parts:", "creature falls:", "creature throws:", "the title's menu:", "the view:", "sound banks:", "the zones' sounds:", "the light:", "the light table:", "the level coming in:", "the map view:", "the card's question:", "the title's screen:", "the sage:", "the records:", "the smith:", "the PAUSE screen:", "FAIL", "  first",
                             "  level case", "  angle (", "  script level",
                             "  hit ")):
             print("   " + line.strip())

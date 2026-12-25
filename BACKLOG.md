@@ -1888,6 +1888,18 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: five kinds of creature shoved aside where the game
+lets them through (2026-12-25).** The creatures' whole frame beside the game's
+own `actor_tick_driver` (`tools/actorframe.py`: 1280 of 1280 frames, 32
+sequences on eight levels, every field of every creature awake, the blows, the
+volleys and where `rand` stands; 9720 of 9720 over all 28 levels when it was
+made). One thing differed. A creature whose flags (`+0x28`) hold 4 -- the
+models 66, 67, 89, 110 and 116 -- moves with `collision_layers` 3 (`actor_tick`,
+`0x800500fc`): the tiles and the fence, neither the creatures nor the player.
+The port asked so for its height and not for its steps, so such a creature
+stopped or sidestepped at the player and at others where the game walks it
+through. Put back, the check fails three sequences of the 32.
+
 **Found later, and fixed: a spell flew where the player faced, not where the
 view looked; and a cell with no floor held the player up (2026-12-25).** The
 player's whole frame, dozens in a row, beside the game's own
@@ -1901,7 +1913,7 @@ a spell cast while thrown back went straight (`seen` in player.gd now). The
 shots of a volley are numbered before the shot is counted off (`player_action`
 runs first, `0x8002ff88`); the port counted first, so fire storm's fires and the
 flame's grew by one number too few. And over a cell with no floor the surface is
-100000, a fall like any (`0x8002f1c0`); the port returned early and the player
+100000, a fall like any (`0x8002f1b8`); the port returned early and the player
 stood on air.
 
 **Found later, and fixed: magic and the square button missed three presses

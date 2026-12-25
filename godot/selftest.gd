@@ -1041,6 +1041,9 @@ func _init() -> void:
 	if not _player_frames():
 		quit(1)
 		return
+	if not _actor_frames():
+		quit(1)
+		return
 	if not _against():
 		quit(1)
 		return
@@ -1549,6 +1552,182 @@ func _player_frames() -> bool:
 	if first != "":
 		print("  first difference: " + first)
 	return ok == n
+
+
+# actors.gd with a volley logged by its creature, a model's vertex answered
+# as tools/actorframe.py vertex_of answers it, and the sounds counted
+const ACTOR_FRAME := """extends "res://actors.gd"
+var fired := []
+func _launch(a: Dictionary, _kind: Dictionary, shots: Array) -> void:
+	for i in shots.size():
+		fired.append(int(a["slot"]))
+func vertex_offset(_a: Dictionary, v: int) -> Array:
+	return [((v * 37) & 0x3FF) - 0x200, -((v * 53) & 0x3FF), ((v * 71) & 0x3FF) - 0x200]
+func _heard(a: Dictionary) -> void:
+	a.erase("heard")
+func _dying(_k: int) -> void:
+	pass
+"""
+# player.gd with player_take_hit logged as the game's eleven arguments and the point
+const ACTOR_FRAME_PLAYER := """extends "res://player.gd"
+var hits := []
+func _hit(a: Array, effect: int, scale: int, pct: int, at: Vector3i, _has_at := true) -> void:
+	hits.append([a[0], a[1], a[2], effect, a[3], a[4], a[5], a[6], a[7], scale, pct, at.x, at.y, at.z])
+"""
+# A creature's fields by the game's offsets: [the key, offset, bytes]
+const ACTOR_FIELDS := [["cat", 0, 1], ["st", 9, 1], ["floor", 3, 1], ["px", 0x2C, 4], ["py", 0x30, 4],
+	["pz", 0x34, 4], ["ry", 0x42, 2], ["pitch", 0x40, 2], ["roll", 0x44, 2], ["op", 0xE, 1],
+	["phase", 0xF, 1], ["anim", 0xC, 1], ["clock", 0x18, 2], ["hp", 0x1A, 2], ["vst", 0xD, 1],
+	["vx", 0x50, 2], ["vy", 0x52, 2], ["vz", 0x54, 2], ["turn", 0x58, 2], ["prev", 0x10, 1],
+	["step", 0x66, 2], ["aim", 0x64, 2], ["sub", 0x70, 2], ["n72", 0x72, 2], ["radius", 0x1C, 2],
+	["height", 0x1E, 2], ["eflags", 0x28, 4], ["b13", 0x13, 1], ["b14", 0x14, 1], ["fade", 0x16, 2],
+	["c80", 0x80, 2], ["b84", 0x84, 1], ["c74", 0x74, 2], ["c76", 0x76, 2], ["c78", 0x78, 2],
+	["arc_y", 0x3C, 4], ["arc_h", 0x68, 2], ["arc_v", 0x6A, 2], ["arc_g", 0x6C, 2]]
+
+
+# The creatures' whole frame, sequence after sequence (tools/actorframe.py):
+# actors.gd given the table the game's own actor_table_build made of a level,
+# the player moved along the same path, _pass run frame by frame, and after
+# each every awake creature's fields, the category and the state of every
+# slot, the blows at the player, the volleys and where rand stands held to
+# the game's own actor_tick_driver. A sequence stops at its first difference.
+# @port check -- actors.gd _pass against the game's own actor_tick_driver, frame after frame
+func _actor_frames() -> bool:
+	if not FileAccess.file_exists("res://actorframes.json"):
+		print("the creatures' frames: no cases (tools/actorframe.py --export)")
+		return true
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://actorframes.json"))
+	var keep := [KFObjTable.bytes, KFObjTable.types, KFObjTable.level, KFRand.next, KFActorTable.bytes,
+		KFActorTable.entities, KFActorTable.level, KFGame.level]
+	var ad := GDScript.new()
+	ad.source_code = ACTOR_FRAME
+	ad.reload()
+	var pd := GDScript.new()
+	pd.source_code = ACTOR_FRAME_PLAYER
+	pd.reload()
+	var stride := KFActorTable.STRIDE
+	var n := 0
+	var ok := 0
+	var whole := 0
+	var awake := 0
+	var first := ""
+	var level := -1
+	var cl: KFCollision
+	var kinds := {}
+	var recs := {}
+	for s in d["sequences"]:
+		if int(s["level"]) != level:
+			level = int(s["level"])
+			var lv: Dictionary = d["levels"][level]
+			cl = _move_coll(coll, lv)
+			kinds = ad.kinds_of(lv["kinds"])
+			recs = lv["recs"]
+			KFActorTable.entities = str(lv["entities"]).hex_decode()
+			KFGame.level = int(lv["level"])
+		KFObjTable.bytes = (cl.get_meta("table") as PackedByteArray).duplicate()
+		KFObjTable.types = cl.get_meta("types")
+		var b: PackedByteArray = str(s["table"]).hex_decode()
+		KFActorTable.bytes = b.duplicate()
+		var top := Node.new()
+		var pl = pd.new()
+		pl.name = "Player"
+		pl.coll = cl
+		var an = ad.new()
+		top.add_child(pl)
+		top.add_child(an)
+		an.player = pl
+		an.coll = cl
+		an.level = KFGame.level
+		an.actors.resize(an.SLOTS)
+		var rows := []
+		for k in an.SLOTS:
+			var r = KFActorTable.row(k)
+			if r != null:
+				rows.append(r)
+		an.take_rows(rows)
+		an.kinds = kinds
+		an.ai = KFCreatureAI.new()
+		an.ai.coll = cl
+		an.ai.rand = Callable(an, "_rand")
+		KFRand.next = int(s["seed"])
+		an.frame = 0
+		var why := ""
+		var f := 0
+		for fr in s["frames"]:
+			n += 1
+			if why != "":
+				continue
+			var ch: Array = fr[1]
+			for i in range(0, ch.size(), 2):
+				b[int(ch[i])] = int(ch[i + 1])
+			var at: Array = _whole(fr[0])
+			pl.gx = at[0]
+			pl.gy = at[1]
+			pl.gz = at[2]
+			pl.facing = at[3]
+			pl.wstate["clock"] = at[4]
+			pl.hits = []
+			an.fired = []
+			an._pass(at[0], at[2])
+			for k in an.SLOTS:
+				var a = an.actors[k]
+				if a == null or why != "":
+					continue
+				var o: int = stride * k
+				var up: bool = int(b[o]) != 0xFF and int(b[o + 9]) == 1
+				awake += 1 if up else 0
+				for j in (ACTOR_FIELDS.size() if up else 2):
+					var e: Array = ACTOR_FIELDS[j]
+					var want := _block_value(b, o + int(e[1]), int(e[2]), false)
+					var got := int(a.get(e[0], 0)) & ((1 << (8 * int(e[2]))) - 1)
+					if got != want:
+						why = "slot %d op 0x%x %s (+0x%x): the game %d, the port %d" % [
+							k, int(b[o + 0xE]), str(e[0]), int(e[1]), want, got]
+						break
+				if up and why == "":
+					var at60 := _block_value(b, o + 0x60, 4, false)
+					var ri: int = (recs.get(str(int(b[o + 2])), []) as Array).map(
+						func(v): return int(v)).find(at60)
+					var mine := -1
+					var list: Array = kinds[int(b[o + 2])]["behaviours"] if kinds.has(int(b[o + 2])) else []
+					for i in list.size():
+						if is_same(list[i], a.get("rec")):
+							mine = i
+					if ri != mine:
+						why = "slot %d's behaviour: the game's record %d, the port's %d" % [k, ri, mine]
+			if why == "" and str(_whole_all(fr[2])) != str(pl.hits):
+				why = "the blows at the player: the game %s, the port %s" % [str(fr[2]), str(pl.hits)]
+			if why == "" and str(_whole(fr[3])) != str(an.fired):
+				why = "the volleys: the game %s, the port %s" % [str(fr[3]), str(an.fired)]
+			if why == "" and KFRand.next != int(fr[5]):
+				why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[5]), KFRand.next]
+			if why == "":
+				ok += 1
+			elif first == "":
+				first = "level %d frame %d: %s" % [KFGame.level, f, why]
+			f += 1
+		whole += 1 if why == "" else 0
+		if why != "" and OS.get_environment("KF_EACH") != "":
+			print("    level %d frame %d: %s" % [KFGame.level, f - 1, why])
+		top.free()
+	KFObjTable.bytes = keep[0]
+	KFObjTable.types = keep[1]
+	KFObjTable.level = keep[2]
+	KFRand.next = keep[3]
+	KFActorTable.bytes = keep[4]
+	KFActorTable.entities = keep[5]
+	KFActorTable.level = keep[6]
+	KFGame.level = keep[7]
+	print("the creatures' frames: %d of %d frames of the game's own actor_tick_driver, %d of %d sequences whole, %d of a creature awake" % [
+		ok, n, whole, (d["sequences"] as Array).size(), awake])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == n
+
+
+# @port check -- _whole over a list of lists
+static func _whole_all(v: Array) -> Array:
+	return v.map(func(x): return _whole(x))
 
 
 # @port check -- a number out of JSON, or an array of them, as whole ones
