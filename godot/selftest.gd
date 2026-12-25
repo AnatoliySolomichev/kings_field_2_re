@@ -1421,7 +1421,22 @@ func spawn(a0: int, a1: int, kind: int, pt: PackedByteArray, args: Array) -> int
 	for a in args:
 		out.append([a.decode_s16(0), a.decode_s16(2), a.decode_s16(4)] if a is PackedByteArray else a)
 	log.append(out)
-	return -1
+	return 0 if kind == 0x51 or kind == 0x52 else -1     # an arrow's: tools/playframe.py EFFECT_SLOT
+# the one slot, as effects.gd's table is written
+var slot := PackedByteArray()
+var coll
+func _init() -> void:
+	slot.resize(0x4C)
+func w8(at: int, v: int) -> void:
+	slot.encode_u8(at, v & 0xFF)
+func w16(at: int, v: int) -> void:
+	slot.encode_u16(at, v & 0xFFFF)
+func w32(at: int, v: int) -> void:
+	slot.encode_u32(at, v & 0xFFFFFFFF)
+func u16(at: int) -> int:
+	return slot.decode_u16(at)
+func s16(at: int) -> int:
+	return slot.decode_s16(at)
 """
 
 
@@ -1443,6 +1458,8 @@ func _player_frames() -> bool:
 		KFPad.action_type, KFGame.minutes, KFCard.kept.duplicate()]
 	var au := KFAudio.get_audio()
 	KFWeapon.load_from()
+	if not KFAnim.models.has(KFWeapon.MODEL_KEY + 0x1B):
+		KFAnim.load_from("res://anim00.json")      # the bows' models, whose vertices the arrow lies on
 	var gd := GDScript.new()
 	gd.source_code = FRAME_STAND_IN
 	gd.reload()
@@ -1474,6 +1491,7 @@ func _player_frames() -> bool:
 		var fxs = fxd.new()
 		fxs.name = "Effects"
 		fxs.records = records
+		fxs.coll = cl
 		top.add_child(pl)
 		top.add_child(fxs)
 		pl.equip.load_tables()
@@ -1486,6 +1504,9 @@ func _player_frames() -> bool:
 				pl.mem_set(int(e[0]), _block_value(b, int(e[0]) - base, int(e[1]), bool(e[2])))
 		for e in fields:
 			_set_field(pl, e, _block_value(b, int(e[0]) - base, int(e[1]), bool(e[2])))
+		if s.has("arrows"):
+			for i in 2:
+				pl.inventory.a[0x93 + i] = int(s["arrows"][i])
 		KFPad.binding = PackedInt32Array((s["bind"] as Array).map(func(v): return int(v)))
 		KFRand.next = int(s["seed"])
 		var why := ""
@@ -1524,6 +1545,10 @@ func _player_frames() -> bool:
 				for j in pe.size():
 					if pe[j] != null and why == "" and str(_whole(ge[j])) != str(pe[j]):
 						why = "an effect: the game %s, the port %s" % [str(ge), str(pe)]
+			if why == "" and fr.size() > 4:       # a bow's: the arrow on the string, and those left
+				var left := [int(pl.inventory.a[0x93]), int(pl.inventory.a[0x94])]
+				if fxs.slot.hex_encode() != str(fr[4][0]) or left != _whole(fr[4][1]):
+					why = "the arrow: the game %s, the port %s" % [str(fr[4]), str([fxs.slot.hex_encode(), left])]
 			if why == "":
 				ok += 1
 			elif first == "":

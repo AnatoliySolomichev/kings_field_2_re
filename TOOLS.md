@@ -1015,7 +1015,8 @@ python3 tools/playframe.py --export DIR    playframes.json, for godot/selftest.g
 Four sequences of 40 frames on each of eight levels as the game's own loader
 leaves them, no creature awake: the player strewn -- the place, the height, the
 weapon, the armour, the skills, two spells, the timers a hit leaves, a
-knock-back or a spin under way -- and a scripted pad that walks, turns, strafes,
+knock-back or a spin under way, the weapon now and then a bow with a few arrows
+or none -- and a scripted pad that walks, turns, strafes,
 looks, strikes, casts and runs. `rand` goes by the port's rule from a seed; the
 sounds are logged; `effect_spawn`, `object_interact` and the menu are stood in
 for. The self-test's `the player's frames:` line gives a player.gd the same
@@ -1060,6 +1061,9 @@ place `rand` stands at and the player's place are held to the game's; what is
 not held, and why, is `objectcheck.gd _spared`. `effect_spawn`,
 `player_take_hit` and what USE calls outside the table are stood in for, and a
 USE that would hold the world -- a thing taken, a sign read -- is not pressed.
+Each sequence ends with the level left and come back to: a few things taken and
+a few made, `level_state_write`, the loader, `apply_level_state`, entry 5 and
+the first pass, the stream's object section and the table held again.
 The build has level 0's scene alone; for the others build theirs into DIR
 (`tools/level3d.py N --level-only`) and name the levels to both.
 

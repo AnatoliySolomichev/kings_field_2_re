@@ -31,6 +31,9 @@ var seqs := 0
 var n := 0
 var ok := 0
 var whole := 0
+var came := 0
+var returns := 0
+var gone := {}                        # the sequence whose level has been left
 var first := ""
 
 
@@ -41,26 +44,30 @@ func _initialize() -> void:
 	for s in d["sequences"]:
 		if args.is_empty() or str(int(s["level"])) in args:
 			queue.append(s)
+			returns += 1 if s.has("back") else 0
 	seqs = queue.size()
 
 
-# @port check -- a scene made one frame, its sequence run the next, once its nodes have come in
+# @port check -- a scene made one frame, its sequence run the next, once its nodes have come in; then the level left and come back to
 func _process(_dt: float) -> bool:
 	if world == null:
-		if queue.is_empty():
-			print("the objects' frames: %d of %d frames of the game's own object_interpreter over the whole table, %d of %d sequences whole" % [
-				ok, n, whole, seqs])
+		if queue.is_empty() and gone.is_empty():
+			print("the objects' frames: %d of %d frames of the game's own object_interpreter over the whole table, %d of %d sequences whole; %d of %d levels left and come back to" % [
+				ok, n, whole, seqs, came, returns])
 			if first != "":
 				print("  first difference: " + first)
-			quit(0 if ok == n and n > 0 else 1)
+			quit(0 if ok == n and n > 0 and came == returns else 1)
 			return true
-		level = int(queue[0]["level"])
-		KFGame.level = level
-		KFObjTable.bytes.fill(0)             # a free slot keeps the level before's bytes, in the game as here
-		KFGame.block = [level, level, level, 0xFF, 0xFF]
+		if gone.is_empty():
+			level = int(queue[0]["level"])
+			KFLevelState.reset_story_flags(KFItems.new())     # a new game's
+			KFGame.level = level
+			KFGame.block = [level, level, level, 0xFF, 0xFF]
+			KFCard.port_card = "user://objectcheck_card.mcd"
+		else:
+			KFRand.next = int(gone["back"][1])
 		KFGame.modal = false
-		KFLevelState.reset_story_flags(KFItems.new())     # a new game's
-		KFCard.port_card = "user://objectcheck_card.mcd"
+		KFObjTable.bytes.fill(0)             # a free slot keeps the level before's bytes, in the game as here
 		world = load("res://world%02d.tscn" % level).instantiate()
 		root.add_child(world)
 		world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -69,15 +76,73 @@ func _process(_dt: float) -> bool:
 		pl.gy = 0
 		pl.gz = 0
 		return false
-	_run(queue.pop_front())
+	var why := ""
+	if gone.is_empty():
+		var s: Dictionary = queue.pop_front()
+		if _run(s) and s.has("back"):
+			gone = s
+			var loot = world.get_node("Loot")
+			for k in s["back"][3]:            # a few things taken, and a few made
+				if loot.rows.has(int(k)):
+					loot.rows[int(k)]["type"] = 0xFF
+			for m in s["back"][4]:
+				var row: Array = (m as Array).map(func(v): return int(v))
+				loot._made(row[0], KFLevelState.made(row.slice(1), func() -> int: return 0))
+	else:
+		why = _back()
 	root.remove_child(world)
 	world.free()
 	world = null
+	if not gone.is_empty() and gone.has("frames"):
+		why = _left()
+		gone.erase("frames")
+		if why != "":
+			gone = {}
+	if why != "" and (first == "" or OS.get_environment("KF_EACH") != ""):
+		first += ("" if first == "" else "\n    ") + why
 	return false
 
 
+# The stream the level is written into as it is left, its object section
+# (tools/objectframe.py _back): the creatures and the conversations, which
+# the game's run has none of, aside.
+# @port check -- level_state_write's stream against the game's own
+func _left() -> String:
+	KFLevelState.actor_parts[level] = []
+	KFLevelState.flush()
+	var b := KFLevelState.stream(level)
+	var i := 1
+	while i < b.size() and b[i] != KFLevelState.END:
+		i += 3
+	var want: PackedByteArray = str(gone["back"][0]).hex_decode()
+	var got := b.slice(i + 1, i + 1 + want.size())
+	if got == want:
+		return ""
+	var g: Array = KFLevelState.decode(PackedByteArray([0xFF, 0xFF]) + want)["slots"]
+	var p: Array = KFLevelState.decode(PackedByteArray([0xFF, 0xFF]) + got)["slots"]
+	var out := []
+	for k in mini(g.size(), p.size()):
+		if str(g[k]) != str(p[k]):
+			out.append("slot %d type 0x%x: the game %s, the port %s" % [k, KFObjTable.u16(k, 6), str(g[k]), str(p[k])])
+	return "level %d, sequence %d, as it is left: %d slots: %s" % [level, seqs - queue.size(), out.size(),
+		"; ".join(out.slice(0, 4))]
+
+
+# @port check -- the table the level comes back with against the game's own
+func _back() -> String:
+	var loot = world.get_node("Loot")
+	loot.objects_frame()
+	loot.table_sync()
+	var why := _differs(str(gone["back"][2]).hex_decode(), loot)
+	gone = {}
+	if why == "":
+		came += 1
+		return ""
+	return "level %d, sequence %d, come back to: %s" % [level, seqs - queue.size(), why]
+
+
 # @port check -- one sequence: the frames until the first that differs
-func _run(s: Dictionary) -> void:
+func _run(s: Dictionary) -> bool:
 	KFGame.modal = false
 	var loot = world.get_node("Loot")
 	var pl = world.get_node("Player")
@@ -129,8 +194,10 @@ func _run(s: Dictionary) -> void:
 		f += 1
 	if why == "":
 		whole += 1
-	elif first == "" or OS.get_environment("KF_EACH") != "":
+		return true
+	if first == "" or OS.get_environment("KF_EACH") != "":
 		first += ("" if first == "" else "\n    ") + why
+	return false
 
 
 # The table as the port has it now against the game's bytes.
@@ -166,6 +233,8 @@ func _differs(b: PackedByteArray, loot) -> String:
 func _spared(op: int, typ: int, i: int) -> bool:
 	if op in DOORS:
 		return i in DOOR_BYTES
+	if op == 0x62 and (i == 0x3A or i == 0x3B):      # rand's, and the scene draws of its own before it
+		return true
 	if op == 0xFF and KFObjTable.type_u8(typ, 0) in [0, 1, 0x1B, 0xFF]:
 		return i in [1, 0xE, 0xF, 0x26, 0x27]
 	if op == 0x1F or op == 0x16 or op == 0x12:

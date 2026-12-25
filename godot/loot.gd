@@ -250,6 +250,8 @@ func _ready() -> void:
 		pedestals.append(pd)
 	for f in doc.get("find", []):
 		finds[int(f[0])] = (f as Array).map(func(v): return int(v))
+		if not came.is_empty() and f.size() > 10 and KFObjTable.u8(int(f[0]), 4) == 9:
+			finds[int(f[0])][10] = 9           # until the first frame, whose hiding it is
 		if f.size() > 10 and int(f[10]) == KFTriggers.OP:
 			triggers.append(int(f[0]))
 		if f.size() > 10 and int(f[10]) in [KFLake.OP_STAMP, KFLake.OP_SWITCH]:
@@ -293,6 +295,13 @@ func _ready() -> void:
 			r["ring"] = int(r["tail"][1])
 		# as the loader leaves every record: +0x40's word 0xffffffff (the
 		# count its low byte), +2 0, +5 0xff, +0x10 0
+		if not came.is_empty():
+			# +0 and +0x38 as the loader has just left them: lootNN.json's are a
+			# fresh first frame's, 0 for what a chest holds, and an opened chest
+			# hides nothing
+			r["b0"] = KFObjTable.u8(int(r["slot"]), 0)
+			if r.has("lock"):
+				r["lock"] = KFObjTable.u8(int(r["slot"]), 0x38)
 		r["n"] = 0xFF
 		r["b5"] = 0xFF
 		r["fade"] = 0
@@ -1160,6 +1169,10 @@ func _first_frame() -> void:
 	for k in KFObjTable.COUNT:
 		if KFObjTable.u8(k, 4) == 9:
 			KFObjects.hide_named(k)
+			if finds.has(k):
+				finds[k][10] = 0xFF
+			if held_locks.has(k):
+				held_locks[k]["op"] = 0xFF
 			continue
 		if not rows.has(k):
 			continue
@@ -1256,13 +1269,17 @@ func _made(s: int, t: Dictionary) -> void:
 		"c": int(tr.get("c", 0)), "e": int(tr.get("e", 0)), "lock": int(t["lock"]),
 		"b0": b0, "b1": 0x80, "inside": int(t["rest"]), "op": int(t["kind"]), "state": int(t["state"]),
 		"vel": 0, "rest": 0, "angles": t["angles"], "skin": {}, "model": 0,
-		"link": 0, "pos": pos, "node": null}
+		"link": 0, "pos": pos, "node": null,
+		# spawn_thing doubles a thing whose row has 0x10 at +3, and the
+		# template's node has that in it; the reader's scale is init_object_record's
+		"size": 0.5 if int(tr.get("flags", 0)) & 0x10 else 1.0}
 	var tn = tp.get("node")
 	if tn:
 		var nd := (tn as Node3D).duplicate() as Node3D
 		nd.name = "k%03d" % s
 		(tn as Node3D).get_parent().add_child(nd)
 		r["node"] = nd
+	KFLevelIn.init_record({"mem": {}, "objtable": true}, s)
 	rows[s] = KFObjRec.wrap(s, r)
 	slots.append(s)
 	slots.sort()
@@ -3181,6 +3198,8 @@ func views() -> Array:
 			# the record is the table's own: what its arm keeps there -- the
 			# lid's spring, the seal's count, a bobbing thing's height, the
 			# clock -- handed back as it stands, not as the placement had it
+			out[k]["yaw"] = KFObjTable.s16(k, 0x26)     # a thing made here has no find row to say it
+			out[k]["height"] = KFObjTable.u16(k, 0xC)
 			for q in [["b1", 1, 1], ["ha", 0xA, 2], ["b39", 0x39, 1], ["h3a", 0x3A, 2],
 					["b3e", 0x3E, 1], ["b3f", 0x3F, 1], ["b40", 0x40, 1]]:
 				out[k][q[0]] = KFObjTable.u8(k, q[1]) if q[2] == 1 else KFObjTable.u16(k, q[1])
@@ -3344,6 +3363,7 @@ func _new_key(slot: int, item: int, lock: int, count: int) -> void:
 		nd.name = "k%03d" % slot
 		(tn as Node3D).get_parent().add_child(nd)
 		r["node"] = nd
+	KFLevelIn.init_record({"mem": {}, "objtable": true}, slot)
 	rows[slot] = KFObjRec.wrap(slot, r)
 	KFObjTable.put(slot, 0x3C, 2, count)
 	slots.append(slot)

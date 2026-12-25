@@ -15,7 +15,10 @@ each, PadRead answering with a scripted pad: the walk, the turn, the strafe and
 the look held for stretches, ATTACK and ACTION tapped, USE held to run. The
 player starts at a place strewn over the level, often beside something solid, on
 a floor or some way above one; the weapon is one of WEAPONS, put in the hand by
-the game's own equip_weapon.
+the game's own equip_weapon -- the two bows among them, with a few arrows or
+none: effect_spawn's stand-in answers the first slot, and what held_item_tick writes of
+the arrow there, on its own model's vertices, goes with the sequence frame by
+frame.
 
 Stood in for: rand (the port's own rule from a seed), the sounds, which are
 logged, effect_spawn, object_interact and pause_menu, which are other checks'
@@ -35,8 +38,10 @@ from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mipsrun                                                       # noqa: E402
+import objload                                                       # noqa: E402
 import routines as R                                                 # noqa: E402
 from against import WEAPON_STANDS                                    # noqa: E402
+from tarc import TArc                                                # noqa: E402
 
 LEVELS = (0, 2, 4, 7, 11, 13, 17, 23)
 SEQUENCES, FRAMES = 4, 40
@@ -48,7 +53,11 @@ BINDINGS = 0x80081868
 FORWARD, BACK, LEFT, RIGHT, ATTACK, ACTION, USE = 0, 1, 2, 3, 4, 6, 7
 MAP = 12
 STRAFE_L, LOOK_A, STRAFE_R, LOOK_B = 8, 9, 10, 11
-WEAPONS = (0xFF, 0, 1, 3, 6, 9, 0x10, 0x16)
+WEAPONS = (0xFF, 0, 1, 3, 6, 9, 0x10, 0x16, 0x1B, 0x1C)
+BOWS = (0x1B, 0x1C)
+ARROWS = 0x800C85E8 + 0x93            # inventory_a's two kinds of arrow
+MODEL_INSTALL = 0x80042C64
+EFFECT_SLOT = 0x801B80EC              # the slot effect_spawn's stand-in answers: the arrow's
 
 
 def _s16(v):
@@ -140,6 +149,7 @@ def _job(job):
         t = cpu.rd(a + 6, 2)
         if t != 0xFF and cpu.rd(a, 1) and (cpu.rd(R.OBJECT_TYPES + 24 * t + 4, 2) or cpu.rd(a + 3, 1) & 4):
             solid.append(a)
+    fdat = TArc(objload.FDAT)
     st = {}
     log, spawned = [], []
 
@@ -151,7 +161,8 @@ def _job(job):
     cpu.hooks[SOUND_PLAY_2D] = lambda c: log.append([c.r[4], c.r[5]]) or 0
     cpu.hooks[SOUND_PLAY_3D] = lambda c: 0
     cpu.hooks[SOUND_PLAY] = lambda c: 0
-    cpu.hooks[EFFECT_SPAWN] = lambda c: spawned.append(_spawn_args(c)) or 0
+    cpu.hooks[EFFECT_SPAWN] = lambda c: spawned.append(_spawn_args(c)) or (
+        EFFECT_SLOT if c.r[6] & 0xFF in (0x51, 0x52) else 0)
     cpu.hooks[OBJECT_INTERACT] = lambda c: 0
     cpu.hooks[PAUSE_MENU] = lambda c: 0
     loads = {a: (lambda c: 0) for a in WEAPON_STANDS if a not in cpu.hooks}
@@ -177,7 +188,16 @@ def _job(job):
             cpu.call(EQUIP_WEAPON, weapon)
             for a in loads:
                 del cpu.hooks[a]
+            if weapon in BOWS:               # its model where equip_weapon reads it to, as weapon.py bow_runs
+                buf = cpu.rd(0x801B2598, 4)
+                raw = fdat.raw(0x62 + weapon)
+                cpu.ram[buf & 0x1FFFFF:(buf & 0x1FFFFF) + len(raw)] = raw
+                cpu.call(MODEL_INSTALL, 0x20, buf)
         _strew(rg, cpu)
+        for i in range(2):
+            cpu.wr(ARROWS + i, 1, rg.choice((0, 1, 2, 9)))
+        if weapon in BOWS and rg.random() < 0.3:         # the second bow takes the last of it
+            cpu.wr(0x801B24FC, 2, rg.randrange(1, 8))
         for i, v in enumerate((x, y, z)):
             cpu.wr(R.PLAYER_POS + 4 * i, 4, v & 0xFFFFFFFF)
         for a, w, v in ((R.PLAYER_STATE, 1, 0), (R.PLAYER_LAYER, 2, lay), (0x801B25E8, 1, 0), (0x801B2656, 2, 0),
@@ -197,6 +217,10 @@ def _job(job):
         words = pad_script(rg, bind, FRAMES)
         block = bytes(cpu.rd(BLOCK + i, 1) for i in range(BLOCK_END - BLOCK))
         seq = {"level": li, "weapon": weapon, "seed": st["next"], "bind": bind, "block": block.hex(), "frames": []}
+        if weapon in BOWS:
+            seq["arrows"] = [cpu.rd(ARROWS + i, 1) for i in range(2)]
+            slot = EFFECT_SLOT & 0x1FFFFF
+            cpu.ram[slot:slot + 0x4C] = bytes(0x4C)
         try:
             for w in words:
                 st["pad"] = w
@@ -205,6 +229,9 @@ def _job(job):
                 now = bytes(cpu.rd(BLOCK + i, 1) for i in range(BLOCK_END - BLOCK))
                 seq["frames"].append([w, [v for i in range(len(now)) if now[i] != block[i] for v in (i, now[i])],
                                       [list(s) for s in log], list(spawned)])
+                if weapon in BOWS:                       # what the bow leaves of its arrow, and how many are left
+                    seq["frames"][-1].append([bytes(cpu.ram[slot:slot + 0x4C]).hex(),
+                                              [cpu.rd(ARROWS + i, 1) for i in range(2)]])
                 block = now
         except mipsrun.Stop as e:
             cpu.r[29] = mipsrun.STACK
@@ -229,7 +256,7 @@ def tally(d):
     for s in d["sequences"]:
         b = bytearray.fromhex(s["block"])
         g = lambda a, w: int.from_bytes(b[a - BLOCK:a - BLOCK + w], "little")
-        for _w, ch, _l, _s in s["frames"]:
+        for _w, ch, *_rest in s["frames"]:
             was = (g(0x801B25F0, 4), g(0x801B25F8, 4)), g(0x801B24FC, 2)
             for i, v in zip(ch[::2], ch[1::2]):
                 b[i] = v

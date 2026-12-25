@@ -41,17 +41,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import against                                                       # noqa: E402
 import ai                                                            # noqa: E402
 import barrels                                                       # noqa: E402
+import levelstate                                                    # noqa: E402
 import mipsrun                                                       # noqa: E402
 import movement                                                      # noqa: E402
+import placement                                                     # noqa: E402
 import routines as R                                                 # noqa: E402
 import traps                                                         # noqa: E402
 
 LEVELS = (0,)
 SEED, SEQUENCES, USES, FRAMES = 0x0B1, 8, 4, 60
 TABLE, STRIDE, COUNT = R.OBJECT_TABLE, R.OBJECT_STRIDE, 396
-INTERPRETER, INTERACT = 0x80047010, 0x8005E2D0
+INTERPRETER, INTERACT, RESET_STORY_FLAGS = 0x80047010, 0x8005E2D0, 0x8005EA64
 FLAGS, PACK = 0x801BA988, 0x800C85E8
-EFFECT_SPAWN = 0x80053C84
+EFFECT_SPAWN, BLOCK_ZERO = 0x80053C84, 0x80018FBC
 HELD = ("object_give", "load_entry", "flash", "menu_save", "script_interpreter")
 CLASSES = (0, 1, 2, 3, 4, 5, 6, 7, 8, 0x17, 0x1B, 0x40, 0x51, 0x52, 0x53, 0x57, 0xA5)
 
@@ -91,6 +93,77 @@ def _by(rg, cpu, k):
     return [x + rg.randrange(-0x600, 0x601), y - barrels.USE_UP * rg.randrange(2), z + rg.randrange(-0x600, 0x601)]
 
 
+def _comes_in(cpu, lv):
+    """The level's entry 5, and the first pass, which level_load leaves to game_main."""
+    try:
+        cpu.call(barrels.overlay_entry(cpu, 5))
+    except mipsrun.Stop as e:
+        print(f"level {lv}: entry 5: {e}", file=sys.stderr)
+        cpu.r[29] = mipsrun.STACK
+    cpu.call(INTERPRETER)
+
+
+def _taken_and_made(rg, cpu):
+    """A few of the level's things taken -- the slot's type 0xff -- and a few
+    made in slots with nothing in them, as a creature's drop is: the slots
+    taken, and [slot, *apply_level_state's row] of each made."""
+    things, free = [], []
+    for k in range(COUNT):
+        t = cpu.rd(TABLE + STRIDE * k + 6, 2)
+        if t == 0xFF:
+            free.append(k)
+        elif cpu.rd(R.OBJECT_TYPES + 24 * t, 1) == 0x40:
+            things.append(k)
+    kinds = [t for t in range(0xFF) if cpu.rd(R.OBJECT_TYPES + 24 * t, 1) == 0x40]
+    taken = sorted(rg.sample(things, min(len(things), rg.randrange(4))))
+    for k in taken:
+        cpu.wr(TABLE + STRIDE * k + 6, 2, 0xFF)
+    made = []
+    for k in sorted(rg.sample(free, min(len(free), rg.randrange(5)))):
+        op = rg.choice((0xF0, 0xF1, 0xF2))
+        typ = 0x95 if op == 0xF0 else rg.choice(kinds)
+        x, z = (rg.randrange(0x400, 0x9C00) << 2 for _ in range(2))
+        y, last = rg.randrange(-0x6000, 0x400), rg.randrange(0x100)
+        r = TABLE + STRIDE * k
+        for off, n, v in ((4, 1, levelstate.KINDS[op]), (6, 2, typ), (0x14, 4, x), (0x18, 4, y & 0xFFFFFFFF),
+                          (0x1C, 4, z), (0x26, 2, last << 4), (0x38, 1, 0xFF), (0x3A, 2, last << 2)):
+            cpu.wr(r + off, n, v)
+        made.append([k, op, typ, x >> 2 & 0xFF, x >> 10, z >> 2 & 0xFF, z >> 10, y & 0xFF, y >> 8 & 0xFF, last])
+    return taken, made
+
+
+def _back(cpu, lv, st, rg):
+    """The level left and come back to: level_state_write over what the
+    sequence left -- no creature and no conversation in it, their own checks'
+    -- then the level as it comes off the disc, load_object_placement,
+    apply_level_state, entry 5 and the first pass. The stream's object section,
+    the seed, the table, and what was taken and made."""
+    for k in range(200):
+        cpu.wr(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1, 0xFF)
+    cpu.wr(levelstate.ENTITY_TABLE, 1, 0xFF)
+    taken, made = _taken_and_made(rg, cpu)
+    for a in (levelstate.WRITE, BLOCK_ZERO):       # what USE's cases stand in for is the game's here
+        cpu.hooks.pop(a, None)
+    cpu.call(levelstate.WRITE, lv)
+    m = bytes(cpu.ram)
+    kept = levelstate.stream_of(m[levelstate.LEVEL_STATE & 0x1FFFFF:][:0x5000],
+                                m[levelstate.LEVEL_STATE_INDEX & 0x1FFFFF:][:0x40], lv)
+    assert kept is not None and kept.startswith(levelstate.encode(m)), "level_state_write kept nothing"
+    cpu.ram[:] = bytes(mipsrun.level_setup(lv).ram)
+    for a, n in ((FLAGS, 0x100), (PACK, 300), (levelstate.LEVEL_STATE, 0x5040)):
+        o = a & 0x1FFFFF
+        cpu.ram[o:o + n] = m[o:o + n]
+    for i in range(3):
+        cpu.wr(R.PLAYER_POS + 4 * i, 4, 0)
+    for k in range(200):
+        cpu.wr(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 9, 1, 0)
+    seed = st["next"] = rg.randrange(1 << 32)
+    cpu.call(mipsrun.LOAD_OBJECT_PLACEMENT, mipsrun.FDAT_BUFFER + placement.BLOCK)
+    cpu.call(levelstate.APPLY, lv)
+    _comes_in(cpu, lv)
+    return [levelstate.encode(m)[2:].hex(), seed, _table(cpu).hex(), taken, made]
+
+
 def _job(job):
     """One sequence, or None where the level has nothing to stand by."""
     lv, n, seed = job
@@ -122,20 +195,15 @@ def _job(job):
         c.wr(c.r[5], 4, where.get(c.r[4] & 0xFFFF, 0))
         return 0
     cpu.hooks[traps.MODEL_PTR] = model_ptr
-    # a new game's flags and an empty pack, then the level's own entry 5
-    cpu.ram[FLAGS & 0x1FFFFF:(FLAGS & 0x1FFFFF) + 0x100] = bytes(0x100)
+    # a new game's flags and level_state and an empty pack, then the level's own entry 5
+    cpu.call(RESET_STORY_FLAGS)
     cpu.ram[PACK & 0x1FFFFF:(PACK & 0x1FFFFF) + 300] = bytes(300)
     cpu.wr(0x8018FAD4, 2, 0)
     for i in range(3):                   # far from everything while the level comes in
         cpu.wr(R.PLAYER_POS + 4 * i, 4, 0)
     for k in range(200):
         cpu.wr(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 9, 1, 0)
-    try:
-        cpu.call(barrels.overlay_entry(cpu, 5))
-    except mipsrun.Stop as e:
-        print(f"level {lv}: entry 5: {e}", file=sys.stderr)
-        cpu.r[29] = mipsrun.STACK
-    cpu.call(INTERPRETER)                # the first pass, which level_load leaves to game_main
+    _comes_in(cpu, lv)
     answering, working = {}, {}
     for k in range(COUNT):
         op = cpu.rd(TABLE + STRIDE * k + 4, 1)
@@ -190,6 +258,7 @@ def _job(job):
             seq["frames"].append([(p + [face, int(use), R.s16(look)]) if f % FRAMES == 0 else None,
                                   [v for i in range(len(now)) if now[i] != was[i] for v in (i, now[i])],
                                   st["next"], [R.s32(cpu.rd(R.PLAYER_POS + 4 * i, 4)) for i in range(3)]])
+        seq["back"] = _back(cpu, lv, st, rg)
     except mipsrun.Stop as e:
         cpu.r[29] = mipsrun.STACK
         print(f"level {lv}: by slot {k}: the sequence ends at frame {len(seq['frames'])}: {e}",

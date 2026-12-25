@@ -1888,6 +1888,31 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: what a level was like when it was come back to
+(2026-12-25).** `tools/objectframe.py` ends each sequence by leaving the level
+now: a few things taken, a few made as a creature's drop is, the game's own
+`level_state_write`, the level off the disc again, `load_object_placement`,
+`apply_level_state`, entry 5 and the first pass; `godot/objectcheck.gd` leaves
+the port's scene and puts it up again, and holds the stream's object section
+and then the whole table. The streams were the game's all along but for one
+byte. What was not:
+
+* what lies in a chest opened before came back hidden, a page of level 4's
+  among them: its row had `+0` and `+0x38` as they stand after a fresh first
+  frame, which hides what a closed chest holds, and an opened one gives
+  nothing back. The rows take the two as the loader has just left them;
+* a thing dropped and left lying came back with no scale and no lighting
+  class (`init_object_record`'s `+0x2c..+0x31` and `+5` never written), and
+  type `0x8d` twice its size: the doubling is `spawn_thing`'s and the reader
+  does not do it;
+* the yaw of a thing with no record on the disc -- gold, a drop -- was
+  written over with 0 once a frame, so it lay straight and the stream kept
+  0 for its angle.
+
+The player's frames take the two bows in now (`tools/playframe.py`), the
+arrow's slot and the arrows left among what is compared: nothing differed, nor
+over all 48 weapons on 28 levels, 8400 of 8400 frames twice.
+
 **Found later, and fixed: five places where the objects' frame was not the
 game's (2026-12-25).** The game's own `object_interpreter` run beside the
 port's level scene (`tools/objectframe.py`, `godot/objectcheck.gd`): the
