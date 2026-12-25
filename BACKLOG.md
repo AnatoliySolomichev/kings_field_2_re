@@ -1888,6 +1888,21 @@ each one is also in its function's marker, as `partial` and what differs:
   (light goes on the button: magic A lists the attacking spells alone), with
   their guide, their sounds and the spells' banks.
 
+**Found later, and fixed: a page in a chest could not be read once the chest
+was open (2026-12-25).** `object_mode` (`0x80044900`) takes a chest's thing
+away and gives it back by the class of its type row: a page's (class `0x0d`)
+number is its `+0x3e`, not the `+0x38` a sword has. The port's reads the row
+through `KFLevelIn.rd`, and since the records went straight to the object
+table (a4f2e94) that memory had the records and no rows: every class came out
+0, `+0x38` was written, and the page's `+0x3e` stayed as the chest's first
+frame left it. The four pages the disc puts in chests -- levels 4 (slot 191 in
+chest 60), 15, 18 and 23 -- lay in the open chest and answered no USE. The
+self-test's `the object table:` line runs `object_mode` 0 over all 332 types
+now, each by the class of its row; the wrong arm was right for the 300 whose
+byte is `+0x38`, and the check that had held every class
+(`tools/against.py`) hands the rows in itself. The objects' whole frame beside
+the game's own found it.
+
 **Found later, and fixed: five kinds of creature shoved aside where the game
 lets them through (2026-12-25).** The creatures' whole frame beside the game's
 own `actor_tick_driver` (`tools/actorframe.py`: 1280 of 1280 frames, 32

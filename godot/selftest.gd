@@ -1795,9 +1795,30 @@ func _objtable() -> bool:
 			bad += 1
 			if first == "":
 				first = "put_view of slot %d: %s back as %s" % [k, str(want), str(back)]
+	# object_mode through a loot row, as the chests and the seals call it: which
+	# byte it takes away is the type's class's, read off the level's type rows
+	var classes := 0
+	for typ in 0x14C:
+		var cls := KFObjTable.type_u8(typ, 0)
+		var at: int = {0x14: 0x3E, 0x0D: 0x3E, 0x53: 0x3E, 0x09: 0x3C, 0x15: 0x3C}.get(cls, 0x38)
+		for i in KFObjTable.STRIDE:
+			KFObjTable.put(7, i, 1, 0x77)
+		KFObjTable.put(7, 6, 2, typ)
+		var r := KFObjRec.new()
+		r.k = 7
+		LOOT_GD.thing_mode(r, 0, 0)
+		var got := [KFObjTable.u8(7, 0x38), KFObjTable.u8(7, 0x3C), KFObjTable.u8(7, 0x3E)]
+		var want := [0 if at == 0x38 else 0x77, 0 if at == 0x3C else 0x77, 0 if at == 0x3E else 0x77]
+		n += 1
+		classes += 1 if at != 0x38 else 0
+		if got != want:
+			bad += 1
+			if first == "":
+				first = "object_mode 0 on type 0x%x, class 0x%x: +0x38, +0x3c, +0x3e %s, wants %s" % [
+					typ, cls, str(got), str(want)]
 	KFObjTable.load_level(0)
-	print("the object table: %d of %d -- every record of walk00.json's first frame as the table holds it, %d fields put and read back at the game's offsets" % [
-		n - bad, n, fields])
+	print("the object table: %d of %d -- every record of walk00.json's first frame as the table holds it, %d fields put and read back at the game's offsets, object_mode by each type's class, %d of them with a byte of their own" % [
+		n - bad, n, fields, classes])
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0

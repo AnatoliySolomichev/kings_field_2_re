@@ -62,8 +62,13 @@ static func rd(m: Dictionary, a: int, n := 1) -> int:
 		var b: int
 		if table and KFObjTable.has(a + i):
 			b = KFObjTable.rd(a + i, 1)        # the object table is the port's own, in the game's layout
-		elif mem.has(a + i) or live == null:
-			b = int(mem.get(a + i, 0))
+		elif mem.has(a + i):
+			b = int(mem[a + i])
+		elif table and a + i >= KFObjTable.TYPES_BASE \
+				and a + i < KFObjTable.TYPES_BASE + KFObjTable.types.size():
+			b = KFObjTable.types[a + i - KFObjTable.TYPES_BASE]     # the level's type rows
+		elif live == null:
+			b = 0
 		else:
 			b = live.live_rd(a + i)            # a field the port keeps, where it keeps it
 			if b < 0:
