@@ -529,11 +529,13 @@ def export(out_dir, n=400, seed=0x50D2):
     made."""
     import json
     import libsnd
+    import spu
     with open(os.path.join(out_dir, "sound.json"), "w") as fh:
         json.dump({"records": [list(r) for r in records()],
                    "pitch": libsnd.pitch_table(),
                    "weapon_sound": weapon_sounds(), "spell_sound": spell_sounds(),
-                   "type_tone": type_tones()},
+                   "type_tone": type_tones(),
+                   "reverb": {e: spu.reverb_writes(e) for e in ("game", "open")}},
                   fh, separators=(",", ":"))
     rng = random.Random(seed)
     cases = []

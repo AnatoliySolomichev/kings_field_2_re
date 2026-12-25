@@ -120,8 +120,8 @@ finish, none of them blocking:
   2026-12-18 and 2026-12-22); what
   PCSX-Redux's SPU does differs from the model (a decay at sustain level 15,
   the linear release's speed), and which is the console's is open. Missing
-  from the chip: the reverb, the noise, the Gaussian interpolation, the main
-  volume. The port's other callers of `sound_play` are not wired
+  from the chip: the noise and the Gaussian interpolation (the main volume
+  and the reverb are in since 2026-12-25). The port's other callers of `sound_play` are not wired
   either: the menus' `ui_sound`, the objects' `object_sound`, the effects'
   and the player's `sound_play_2d`, the creatures' steps. Each level's sound bank and music are its block's bytes 3 and 4,
   `VAB.T`'s pair n + 1 (entries 2n + 2 and 2n + 3) and entry `0x222` + n %
@@ -1605,9 +1605,12 @@ each one is also in its function's marker, as `partial` and what differs:
   title's. SsSetMVol, the chip's main volume, is in since 2026-12-25
   (`libsnd.gd main_volume`, 300 of 300; `spu.gd` holds its two registers):
   0 as a game's sound comes up, whole as the game begins and with every
-  music started, down with level 25's ending, 0 at the exits. Left: the
-  reverb `sub_8001509c` sets (type 4, depth 0x28: the port's
-  chip has none); and a player's ear (PLAYTEST A.110). Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
+  music started, down with level 25's ending, 0 at the exits. The
+  reverb `sub_8001509c` sets (type 4, depth 0x28) and `init_sound`'s of
+  OPEN.EXE (type 5, 0x30) are in since 2026-12-25 (`godot/reverb.gd`,
+  FORMATS.md "The reverb"): 426 of the disc's 445 tones are heard through
+  it, and the port had played them all dry. Left: a player's ear (PLAYTEST
+  A.110, A.152). Pitch bend and controllers 6, 11, 64, 65, 91, 98 to 101 and 121
   no sequence on the disc reaches; they are left out (`control_arm`'s and
   `get_seq_data`'s markers).
 * **What the level before leaves in VRAM -- settled, 2026-12-24.** A

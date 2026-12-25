@@ -196,18 +196,22 @@ func _process(dt: float) -> void:
 # -- here the library as SsInit leaves it, a KFLibSnd with the pitch table
 # (sound.json's, GAME.EXE's: OPEN.EXE has the same bytes at 0x8003faa8, and
 # the menu's two notes read nothing round it), and the chip.
-# @orig open:0x80012644 init_sound  status:partial -- the library and the chip made; the main volume 0; not the reverb (the port's chip has none) or the CD's mixing
+# @orig open:0x80012644 init_sound  status:transcribed -- the library and the chip made, the main volume 0 and the reverb, the 38 writes OPEN.EXE's own three calls make (tools/spu.py reverb_writes, through sound.json); the CD's mixing is the movie player's
 func _init_sound() -> void:
 	KFAudio.chip_reset()              # SsInit's SpuInit: the console has one chip
 	snd_lib = KFLibSnd.new()
+	var room := []                    # what SsUtSetReverbType(5), On and Depth(0x30, 0x30) write
 	if FileAccess.file_exists("res://sound.json"):
 		var d = JSON.parse_string(FileAccess.get_file_as_string("res://sound.json"))
 		if typeof(d) == TYPE_DICTIONARY and d.has("pitch"):
 			snd_lib.pitch_table = PackedInt32Array(d["pitch"])
+			room = d.get("reverb", {}).get("open", [])
 	snd_spu = KFSpu.new()
 	snd_spu.name = "KFSpu"
 	add_child(snd_spu)
 	_main_volume(0)
+	for x in room:
+		snd_spu.write(int(x[0]), int(x[1]))
 
 
 # spu_master_volume(v, v): SsSetMVol, OPEN.EXE's own copy (0x80020edc) -- 0 as init_sound brings the sound up, 0x7f as a movie begins

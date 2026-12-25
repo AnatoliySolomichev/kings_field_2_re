@@ -9042,19 +9042,33 @@ alone (the bank in each slot is not logged yet), so the sample ends are not
 compared.
 
 What the port does not do that the chip does: Gaussian interpolation (Godot
-resamples linearly), the reverb (the tones' mode & 4, `0x8009f100`), the
-noise, pitch modulation, a loop's filter state on its second pass (the
+resamples linearly), the noise, pitch modulation, a loop's filter state on its second pass (the
 sample is decoded once), and the envelope between blanks (Godot's players
 take it at each). The main volume is in since 2026-12-25 (SsSetMVol,
 `0x800699d8`: each side by 129, 15 bits, `0x7f` the whole, into `0x1f801d80`
 and `0x1f801d82` at once, not on the tick): 0 in `sub_8001509c`, `0x7f` at
 game_main's `0x80014da4` and in `sub_80015240`, 0 in `sub_80015354`, and by
 steps in the scenes' walks (`player_controller`'s states 7 and 9), in
-`str_play` and in level 25's ending. `sub_8001509c`'s reverb is not in the port: its type
-4 (`0x80067b60`, SsUtSetReverbType), on (`0x80067b20`, SsUtReverbOn) and
-its depth `0x28` each side (`0x80067c10`, SsUtSetReverbDepth: 32767 *
-0x28 / 0x7f, into libspu's reverb attributes with mask 6 through
-`0x80067d4c`). Until 2026-12-24 this said the `0x28` was the main volume.
+`str_play` and in level 25's ending.
+
+**The reverb.** `sub_8001509c` sets its type 4 (`0x80067b60`,
+SsUtSetReverbType), on (`0x80067b20`, SsUtReverbOn) and its depth `0x28`
+each side (`0x80067c10`, SsUtSetReverbDepth: 32767 * 0x28 / 0x7f, into
+libspu's reverb attributes with mask 6 through `0x80067d4c`), and nothing
+changes it after; OPEN.EXE's `init_sound` sets type 5 at `0x30`. Run, each
+makes 38 writes to the chip (`tools/spu.py --reverb`): the depth 0, the 32
+registers of the type's table in the executable (`0x80083334`, 68 bytes a
+type), the work area's start (`0xf204` in eights of bytes, 28 640 bytes; the
+title's `0xea44`), the chip's reverb bit, and the depth, `0x2850` (the
+title's `0x3060`). libsnd puts a voice into it by its tone's mode & 4
+(`0x8009f100`): 426 of the 445 tones on the disc, so nearly everything is
+heard in the room. The echoes come back 43 ms after the sound at the
+soonest and are gone in a second. Until 2026-12-24 this said the `0x28` was
+the main volume; until 2026-12-25 the port had no reverb. It is
+`godot/reverb.gd` now, psx-spx's formula on a thread of its own over two
+buses the voices are put on by the chip's EON bits, held to
+`tools/spu.py`'s (8 of 8 runs, 48 000 samples); what it leaves out -- the
+filters down to 22 050 a second and back -- is said there.
 
 ### Identifying the loaded level (fallback)
 

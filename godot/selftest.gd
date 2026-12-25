@@ -6642,6 +6642,42 @@ func _spu() -> bool:
 	s.free()
 	print("the chip: %d of %d envelopes, %d blanks, as tools/spu.py's sample by sample" % [
 		n - bad, n, blanks])
+	var sound = JSON.parse_string(FileAccess.get_file_as_string("res://sound.json"))
+	var rooms := 0
+	var heard := 0
+	var took := 0
+	for c in d.get("reverb", []):
+		var r := KFReverb.new()
+		for x in sound["reverb"][c["exe"]]:
+			r.write(int(x[0]), int(x[1]))
+		r.at = int(c["at"])
+		r.lead = int(c["lead"])
+		var src := PackedInt32Array(c["in"])
+		var got := PackedInt32Array()
+		var t0 := Time.get_ticks_usec()
+		var i := 0
+		while i < src.size():
+			var most := mini(2 * (1 + (i * 7) % 700), src.size() - i)
+			got.append_array(r.run(src.slice(i, i + most)))
+			i += most
+		took += Time.get_ticks_usec() - t0
+		heard += src.size() / 2
+		var sum := 0
+		for j in r.area.size():
+			sum += (j + 1) * r.area[j]
+		if got == PackedInt32Array(c["out"]) and [r.at, sum & 0x7FFFFFFF] == _ints(c["end"]):
+			rooms += 1
+		else:
+			bad += 1
+			if first == "":
+				var k := 0
+				while k < got.size() and got[k] == int(c["out"][k]):
+					k += 1
+				first = "%s's room: at %d of %d godot %s python %s" % [c["exe"], k, got.size(),
+					str(got.slice(k, k + 4)), str(c["out"].slice(k, k + 4))]
+		r.free()
+	print("the chip's reverb: %d of %d runs, %d samples, as tools/spu.py's; a second of it takes %d ms" % [
+		rooms, d.get("reverb", []).size(), heard, took * 22.05 / maxi(heard, 1)])
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0

@@ -3378,6 +3378,8 @@ FORMATS.md, "The library's voices" and "The sounds".
 
 ```
 python3 tools/spu.py                  a few envelopes, blank by blank
+python3 tools/spu.py --reverb         the reverb's registers, as each
+                                      executable's own library writes them
 python3 tools/spu.py --check          every ADSR pair on the disc, keyed off
 python3 tools/spu.py --emu LOG        a log of emu/bp30.lua against it
 ```

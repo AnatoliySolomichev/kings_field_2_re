@@ -3,6 +3,8 @@
 is held to.
 
     python3 tools/spu.py                 a few envelopes, vertical blank by blank
+    python3 tools/spu.py --reverb        the reverb's registers as each
+                                         executable's own library writes them
     python3 tools/spu.py --check         the GAME.EXE banks' every tone's
                                          envelope runs to its end or a minute
 
@@ -28,7 +30,12 @@ decay at the sustain level, the release at 0, where the voice is off; the
 sustain goes on until a key-off. ENVX is the level. A voice whose sample
 ends without a repeat is silent at once.
 
-What settles it against the hardware is not here yet: libsnd copies every
+The reverb is here too (`Reverb`, psx-spx's "SPU Reverb Formula"), the
+reference godot/reverb.gd is held to; its registers are the game's --
+`reverb_writes` runs GAME.EXE's and OPEN.EXE's own SsUtSetReverbType,
+SsUtReverbOn and SsUtSetReverbDepth and keeps what they write to the chip.
+
+What settles the envelope against the hardware is not here yet: libsnd copies every
 voice's ENVX into its table's +6 every vertical blank (tools/libsnd.py), so a
 session's RAM logged a blank at a time holds the chip's own envelopes
 (BACKLOG.md, "Sound").
@@ -113,6 +120,121 @@ def run(a1, a2, blanks, off_at=-1):
     return out
 
 
+# The reverb's registers, 0x1f801dc0 on, in their order.
+REVERB = ("dAPF1 dAPF2 vIIR vCOMB1 vCOMB2 vCOMB3 vCOMB4 vWALL vAPF1 vAPF2 "
+          "mLSAME mRSAME mLCOMB1 mRCOMB1 mLCOMB2 mRCOMB2 dLSAME dRSAME mLDIFF "
+          "mRDIFF mLCOMB3 mRCOMB3 mLCOMB4 mRCOMB4 dLDIFF dRDIFF mLAPF1 mRAPF1 "
+          "mLAPF2 mRAPF2 vLIN vRIN").split()
+# SsUtSetReverbType, SsUtReverbOn and SsUtSetReverbDepth in each executable,
+# with what its start hands them (GAME.EXE sub_8001509c, OPEN.EXE init_sound).
+REVERB_CALLS = {"game": ((0x80067B60, 4), (0x80067B20,), (0x80067C10, 0x28, 0x28)),
+                "open": ((0x800201E4, 5), (0x800201A4,), (0x80020294, 0x30, 0x30))}
+
+
+def reverb_writes(exe):
+    """What the executable's own library writes into the chip as its start
+    sets the reverb: [offset from 0x1f801c00, value] in order."""
+    import mipsrun
+    if exe == "open":
+        import title
+        cpu = title._cpu()
+    else:
+        import routines
+        with open(os.path.join(routines.ROOT, "out", "snap", routines.SNAP + ".ram"), "rb") as fh:
+            cpu = mipsrun.CPU(fh.read())
+    io, log = {}, []
+    rd0, wr0 = cpu.rd, cpu.wr
+
+    def rd(a, n):
+        p = a & 0x1FFFFFFF
+        return io.get(p, 0) if p >= 0x1F801000 else rd0(a, n)
+
+    def wr(a, n, v):
+        p = a & 0x1FFFFFFF
+        if p < 0x1F801000:
+            return wr0(a, n, v)
+        io[p] = v & 0xFFFF
+        log.append([p - 0x1F801C00, io[p]])
+
+    cpu.rd, cpu.wr = rd, wr
+    for c in REVERB_CALLS[exe]:
+        cpu.call(*c)
+    return log
+
+
+def _s16(v):
+    return ((v & 0xFFFF) ^ 0x8000) - 0x8000
+
+
+def _sat(v):
+    return max(-0x8000, min(0x7FFF, v))
+
+
+class Reverb:
+    """The chip's reverb as psx-spx writes it ("SPU Reverb Formula"), one
+    sample of 22050 a second at a time; an address is mBASE and the
+    register, in eights of bytes, and the place that moves on a halfword a
+    sample and comes round at the end of the sound memory. `lead`: the combs
+    read that many samples early (godot/reverb.gd `lead`)."""
+
+    def __init__(self, writes, lead=0):
+        io = dict((a, v) for a, v in writes)
+        self.v = {n: io.get(0x1C0 + 2 * i, 0) for i, n in enumerate(REVERB)}
+        self.base = io.get(0x1A2, 0)
+        self.depth = _s16(io.get(0x184, 0)), _s16(io.get(0x186, 0))
+        self.on = bool(io.get(0x1AA, 0) & 0x80)
+        self.mem = [0] * ((0x10000 - self.base) * 4)
+        self.at, self.lead = 0, lead
+
+    def _a(self, name, off=0):
+        return (self.at + self.v[name] * 4 + off) % len(self.mem)
+
+    def sample(self, left, right):
+        m, v, vol = self.mem, self.v, lambda n: _s16(self.v[n])
+        into = {"L": vol("vLIN") * left >> 15, "R": vol("vRIN") * right >> 15}
+        new = {}
+        for side, other in (("L", "R"), ("R", "L")):
+            for name, back in ((f"m{side}SAME", f"d{side}SAME"), (f"m{side}DIFF", f"d{other}DIFF")):
+                was = m[self._a(name, -1)]
+                x = _sat(into[side] + (m[self._a(back)] * vol("vWALL") >> 15) - was)
+                new[self._a(name)] = _sat(was + (x * vol("vIIR") >> 15))
+        for a, x in new.items():
+            m[a] = x
+        out = []
+        for side, depth in zip("LR", self.depth):
+            y = _sat(sum(vol(f"vCOMB{k}") * m[self._a(f"m{side}COMB{k}", self.lead)]
+                         for k in (1, 2, 3, 4)) >> 15)
+            for k in (1, 2):
+                back = m[self._a(f"m{side}APF{k}", -4 * v[f"dAPF{k}"])]
+                g = vol(f"vAPF{k}")
+                t = _sat(y - (g * back >> 15))
+                m[self._a(f"m{side}APF{k}")] = t
+                y = _sat((t * g >> 15) + back)
+            out.append(y * depth >> 15)
+        self.at = (self.at + 1) % len(self.mem)
+        return out
+
+
+def reverb_cases(rng, n=8, length=6000):
+    """Bursts and clicks of noise through each executable's room."""
+    cases = []
+    for i in range(n):
+        exe = ("game", "open")[i % 2]
+        lead = (0, 660, 0, 331)[i % 4]
+        r = Reverb(reverb_writes(exe), lead)
+        r.at = rng.randrange(len(r.mem))
+        at0, loud = r.at, rng.choice((300, 8000, 0x7FFF))
+        src, out = [], []
+        for k in range(length):
+            quiet = k % 2000 > rng.choice((1, 40, 900))
+            pair = (0, 0) if quiet else (rng.randint(-loud, loud), rng.randint(-loud, loud))
+            src += pair
+            out += r.sample(*pair)
+        cases.append({"exe": exe, "lead": lead, "at": at0, "in": src, "out": out,
+                      "end": [r.at, sum((j + 1) * x for j, x in enumerate(r.mem)) & 0x7FFFFFFF]})
+    return cases
+
+
 def _words(rng):
     import vab
     tones = [d["adsr"] for _k, vh, _vb in vab.banks() for _p, _t, d in vab.tones(vh)]
@@ -134,7 +256,7 @@ def export(out_dir, n=160, seed=0xAD5):
         cases.append({"adsr": [a1, a2], "off": off, "envx": run(a1, a2, blanks, off)})
     path = os.path.join(out_dir, "spucheck.json")
     with open(path, "w") as fh:
-        json.dump({"cases": cases}, fh, separators=(",", ":"))
+        json.dump({"cases": cases, "reverb": reverb_cases(rng)}, fh, separators=(",", ":"))
     return path
 
 
@@ -291,6 +413,10 @@ if __name__ == "__main__":
         sys.exit(0 if emu_check(path, per=per) else 1)
     if "--check" in sys.argv[1:]:
         sys.exit(0 if check() else 1)
+    if "--reverb" in sys.argv[1:]:
+        for exe in REVERB_CALLS:
+            print(f"{exe}: " + " ".join(f"{a:#x}={v:#x}" for a, v in reverb_writes(exe)))
+        sys.exit(0)
     print(__doc__)
     for a1, a2 in ((0x80FF, 0x5FC0), (0x000F, 0x1FC0), (0x8F00, 0x0005)):
         print(f"  {a1:#06x} {a2:#06x}: {run(a1, a2, 20, 10)}")

@@ -11,7 +11,8 @@ extends Node
 # pitch (0x1000 the sample's own 44100 a second), +6 the sample's address / 8,
 # +8 +0xa the ADSR; 0x188/0x18a key on, 0x18c/0x18e key off, 0x198/0x19a
 # the reverb's voices, 0x194/0x196 the noise's; 0x180/0x182 the main volume,
-# left and right, 15 bits and signed (0x4000 the whole).
+# left and right, 15 bits and signed (0x4000 the whole); 0x184/0x186, 0x1a2,
+# bit 7 of 0x1aa and 0x1c0 to 0x1fe the reverb's (KFReverb).
 #
 # A key-on starts the voice's envelope from 0 in its attack; it rises, decays
 # to the sustain level, holds or moves as the sustain says, and a key-off
@@ -27,7 +28,8 @@ extends Node
 # first samples come round with the first pass's filter state; Godot
 # resamples linearly where the SPU interpolates over four; the envelope
 # reaches Godot's players at each vertical blank, not each sample; the
-# reverb and the noise are not here; the pitch's modulation is not; and a
+# noise is not here; the pitch's modulation is not; the main volume is laid on
+# the voices before the reverb hears them, not on what comes back; and a
 # movie's sound, which on the console passes the main volume with the voices,
 # is Godot's own player's.
 
@@ -45,7 +47,10 @@ var pos := PackedFloat64Array()      # where in its sample, in samples
 var sample: Array = []               # the sample each voice plays, or {}
 var samples := {}                    # address / 8 -> {"stream", "length", "loop"}
 var players: Array = []              # [left, right] AudioStreamPlayers a voice
-var reverb := 0
+var reverb := 0                      # the voices the reverb hears, a bit each
+var room: KFReverb = null
+var plain: Array = []                # the buses, left and right: a voice's own,
+var wet: Array = []                  # and one the reverb hears it on too
 var main := PackedInt32Array([0x3FFF, 0x3FFF])   # the main volume's two registers
 
 
@@ -58,16 +63,49 @@ func _init() -> void:
 	pend.resize(VOICES)
 	pos.resize(VOICES)
 	sample.resize(VOICES)
-	var buses := [_bus("KF left", -1.0), _bus("KF right", 1.0)]
+	plain = [_bus("KF left", -1.0), _bus("KF right", 1.0)]
 	for v in VOICES:
 		sample[v] = {}
 		var pair := []
-		for b in buses:
+		for b in plain:
 			var p := AudioStreamPlayer.new()
 			p.bus = b
 			add_child(p)
 			pair.append(p)
 		players.append(pair)
+
+
+# The room buses, one pair for each chip there is: the opening's and the
+# game's are two here.
+# @port engine -- in the tree, the reverb made and its two buses with it
+func _ready() -> void:
+	wet = [_bus("KF left room %d" % get_instance_id(), -1.0), _bus("KF right room %d" % get_instance_id(), 1.0)]
+	room = KFReverb.new() if room == null else room
+	add_child(room)
+	room.listen(wet)
+	_route(reverb)
+
+
+# @port engine -- the chip gone, its two buses with it
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	if room != null and is_instance_valid(room) and not room.is_inside_tree() and room.get_parent() == null:
+		room.free()
+	for b in wet:
+		var i := AudioServer.get_bus_index(b)
+		if i >= 0:
+			AudioServer.remove_bus(i)
+
+
+# @port engine -- the voices of `which` put on the bus their EON bit says
+func _route(which: int) -> void:
+	if wet.is_empty():
+		return
+	for v in VOICES:
+		if which & (1 << v):
+			for i in 2:
+				(players[v][i] as AudioStreamPlayer).bus = wet[i] if reverb & (1 << v) else plain[i]
 
 
 # @port engine -- a bus panned all the way to one side, once
@@ -126,9 +164,18 @@ func write(off: int, value: int) -> void:
 					phase[base + b] = RELEASE
 					_begin(base + b)
 		0x198:
+			var was := reverb
 			reverb = (reverb & 0xFF0000) | value
+			_route(was ^ reverb)
 		0x19A:
-			reverb = (reverb & 0xFFFF) | (value << 16)
+			var was := reverb
+			reverb = (reverb & 0xFFFF) | ((value & 0xFF) << 16)
+			_route(was ^ reverb)
+		_:
+			if off in [0x184, 0x186, 0x1A2, 0x1AA] or off >= 0x1C0:
+				if room == null:
+					room = KFReverb.new()
+				room.write(off, value)
 
 
 # @port engine -- a key-on: the envelope from 0 in its attack, the sample from its address
@@ -166,6 +213,11 @@ func _pitch(v: int) -> void:
 # @port engine -- the chip reset, its voices off
 func reset() -> void:
 	main = PackedInt32Array([0, 0])
+	if room != null:
+		room.reset()
+	var was := reverb
+	reverb = 0
+	_route(was)
 	for v in VOICES:
 		phase[v] = OFF
 		level[v] = 0

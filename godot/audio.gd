@@ -43,6 +43,7 @@ static var _one: KFAudio = null
 
 var lib := KFLibSnd.new()
 var spu: KFSpu = null
+var reverb: Array = []               # what SsUtSetReverbType(4), On and Depth(0x28, 0x28) write into the chip (sound.json)
 var coll := KFCollision.new()         # the game's sine, root and angle, for sound_play_3d
 var slots := {}                       # slot -> vab id (sound_banks +4)
 var region := [-1, -1]                # the spells' two regions: the slot each holds
@@ -111,6 +112,7 @@ func _init() -> void:
 			weapon_sound = PackedByteArray(d.get("weapon_sound", []))
 			spell_sound = PackedByteArray(d.get("spell_sound", []))
 			type_tone = d.get("type_tone", {})
+			reverb = d.get("reverb", {}).get("game", [])
 	for lv in 28:
 		if FileAccess.file_exists("res://coll%02d.json" % lv):
 			coll.load_from("res://coll%02d.json" % lv)
@@ -124,8 +126,8 @@ func _init() -> void:
 # chunks), then sub_8001509c. That brings libsnd up again -- SsInit, the
 # main volume 0 (SsSetMVol), two sequences of one track (SsSetTableSize),
 # the tick at 60 (SsSetTickMode(1)), SsStart, the reverb's type 4, on, at
-# depth 0x28 each side (0x80067b60, 0x80067b20, 0x80067c10), the CD's
-# mixing on (SsSetSerialAttr(0, 0, 1)): here a KFLibSnd anew and the chip
+# depth 0x28 each side (0x80067b60, 0x80067b20, 0x80067c10: KFReverb's
+# registers), the CD's mixing on (SsSetSerialAttr(0, 0, 1)): here a KFLibSnd anew and the chip
 # reset, its voices silent -- and sets the
 # game's own: the music's buffer at 0x801b268c, not playing, nothing in it;
 # every one of the 0xb3 slots' bank none (sound_banks +0 0, +4 -1); ten
@@ -136,13 +138,15 @@ func _init() -> void:
 # and 0x80181964. The port, whose sound lives the whole run, had carried a
 # game's banks, music and pools into the next. init_level_state then puts
 # pair 0 into slot 0 (load_pair, as _init_game asks).
-# @orig game:0x8001509c sub_8001509c  status:partial -- what the port keeps of the game's fields, as the block_zero and it leave them, the library and the chip as they come up (a KFLibSnd anew, KFSpu.reset) and the main volume 0; not the reverb (the chip has none), the CD's mixing, the ten halfwords at 0x801b0fc4, or the buffers' addresses (Godot's)
+# @orig game:0x8001509c sub_8001509c  status:transcribed -- what the port keeps of the game's fields, as the block_zero and it leave them, the library and the chip as they come up (a KFLibSnd anew, KFSpu.reset), the main volume 0 and the reverb, the 38 writes the game's own three calls make (tools/spu.py reverb_writes, through sound.json); the CD's mixing and the buffers' addresses are Godot's, the ten halfwords at 0x801b0fc4 nothing reads
 func sound_init() -> void:
 	var pitch := lib.pitch_table
 	lib = KFLibSnd.new()
 	lib.pitch_table = pitch
 	spu.reset()
 	main_volume(0)                    # SsSetMVol(0, 0) (0x800150b0)
+	for x in reverb:                  # 0x800150dc to 0x800150f0
+		spu.write(int(x[0]), int(x[1]))
 	slots = {}
 	chunk_of = {}
 	loaded = {}
