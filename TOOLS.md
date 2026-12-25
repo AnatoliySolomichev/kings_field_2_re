@@ -944,6 +944,9 @@ gone on from slot 24. Put back, the `views()` that kept a thing's first
 memory again. Since 2026-12-24 it also holds the objects' live light to the
 bake (`_object_light`), a node made as the game runs through walk.gd
 (`_made_node`), a thing given through object_give to its end (`_given`),
+the objects' walk (`_walk_order`: the slots `interpret.gd` met in five
+frames and their opcodes, against `KFObjects.walk_plan`, which the self-test
+holds to the game's own walk),
 a teleport's kept frame (`_capture`: KFCapture's two calls over a picture
 of the check's own, its 66 frames stepped -- a hold never let go, or a
 0x0000 texel drawn, fails it), and an object drawn semi-transparent by its

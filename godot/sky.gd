@@ -51,7 +51,6 @@ void fragment() {
 }
 """
 
-var zones := []
 var on := true                     # sky_on, 0x801aeaea
 var view_byte := 13                # zone_view_byte, 0x801aeae9: game_main's 13 (0x80035604)
 var player: Node3D
@@ -60,7 +59,7 @@ var mats: Array[ShaderMaterial] = []   # the dome's, for the brightness
 var bright := 1.0                      # draw_model_at_eye's colour code over 0x80 (KFGame.bright)
 
 
-# @port data -- reads skyNN.json (the 0xe3 zones) and skyNN.gltf, which tools/level3d.py writes
+# @port data -- reads skyNN.json and skyNN.gltf, which tools/level3d.py writes
 func _ready() -> void:
 	player = get_node_or_null("../Player")
 	var lv: int = player._level() if player else 0
@@ -70,7 +69,6 @@ func _ready() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(d) != TYPE_DICTIONARY:
 		return
-	zones = d.get("zones", [])
 	var scene_path := "res://sky%02d.gltf" % lv
 	if not d.get("sky", false) or not ResourceLoader.exists(scene_path):
 		return
@@ -101,18 +99,29 @@ func _swap(n: Node, sh: Shader) -> void:
 		_swap(c, sh)
 
 
-# @orig game:0x8004a954 object_interpreter+0x3944  status:transcribed -- class 0xe3's arm: the zone that holds the player writes its +0x3a to zone_view_byte and +0x3b to sky_on, on every level, dome or none
+# Opcode 0xe3's arm for the zone in slot k of the table (interpret.gd calls
+# it as the walk comes to it): the player in its cells, its height not asked,
+# its +0x3a to zone_view_byte and its +0x3b to sky_on. [the two bytes], or []
+# out of it.
+# @orig game:0x8004a954 object_interpreter+0x3944  status:transcribed -- opcode 0xe3's arm, whole
+static func zone_arm(k: int, px: int, pz: int) -> Array:
+	if not KFObjects.player_in_rect(px, pz, KFObjTable.s32(k, 0x14) >> 11,
+			KFObjTable.s32(k, 0x1C) >> 11, KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39)):
+		return []
+	return [KFObjTable.u8(k, 0x3A), KFObjTable.u8(k, 0x3B)]
+
+
+# @port engine -- zone_arm's two bytes into this node's fields
+func zone(k: int, px: int, pz: int) -> void:
+	var got := zone_arm(k, px, pz)
+	if not got.is_empty():
+		view_byte = int(got[0])
+		on = int(got[1]) != 0
+
+
 # @orig game:0x80040fac render_walk+0x4c8  status:transcribed -- class 0xf0: drawn only while sky_on
 # @orig game:0x800400ac draw_model_at_eye  status:transcribed -- the dome on the eye; the shader in CODE is its view-space (0, 0x64, 0) and the far ordering table
 func _process(_dt: float) -> void:
-	if player:
-		var cx: int = int(player.gx) >> 11
-		var cz: int = int(player.gz) >> 11
-		for z in zones:
-			if cx >= int(z[0]) and cx < int(z[0]) + int(z[2]) \
-					and cz >= int(z[1]) and cz < int(z[1]) + int(z[3]):
-				view_byte = int(z[4])
-				on = int(z[5]) != 0
 	if dome == null:
 		return
 	if KFGame.bright() != bright:      # the colour word draw_model_at_eye hands the GTE

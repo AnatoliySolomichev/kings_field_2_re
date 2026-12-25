@@ -361,7 +361,10 @@ the running world: level 0's scene played headless     347 of 347 objects in the
                                                        tables and 24 rects
                                                        stamped, the collision
                                                        19 200 of 19 200 in step
-                                                       with the grid
+                                                       with the grid; the
+                                                       objects' arms in the
+                                                       game's slot order, 385 of
+                                                       385 slots in five frames
 the lighting table, against every snapshot             89 856 of 89 856 bytes
 the panel's sprite table, against every snapshot       520 of 520 fields
 the compass's records, against every snapshot          105 of 105 fields

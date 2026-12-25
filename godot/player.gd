@@ -1270,9 +1270,8 @@ func _ramp(speed: int, pos: bool, neg: bool, cap: int, decay := 3) -> int:
 
 
 # game_main's frame, in the game's order (game.gd has the sixteen steps):
-# light_table_reset and render_flags_reset; object_interpreter's arms -- the
-# scenes' 0xe4 rectangles, the doors (doors.gd game_frame), the rest loot.gd keeps
-# (objects_frame); player_controller; actor_tick_driver (actors.gd game_frame);
+# light_table_reset and render_flags_reset; object_interpreter (loot.gd
+# objects_frame, interpret.gd's walk in slot order); player_controller; actor_tick_driver (actors.gd game_frame);
 # effect_driver (effects.gd game_frame); level_overlay_tick (loot.gd level_frame);
 # cutscene_step (loot.gd scene_main); light_table_step. Until 2026-12-24 each
 # of those ticked on a clock of its own in the scene tree's order, which put
@@ -1284,13 +1283,8 @@ func _tick(dir: Vector3, controller := true) -> void:
 		coll.look = KFLightTable.reset(coll.look)
 	KFGame.render_flags_reset()
 	var lt := get_node_or_null("../Loot")
-	if lt and lt.has_method("scene_objects"):
-		lt.scene_objects()
-	var dr := get_node_or_null("../Doors")
-	if dr and dr.has_method("game_frame"):
-		dr.game_frame()             # object_interpreter's doors
 	if lt and lt.has_method("objects_frame"):
-		lt.objects_frame()          # and the rest of its arms
+		lt.objects_frame()          # object_interpreter, slot by slot (interpret.gd)
 	var an := get_node_or_null("../Actors")
 	if controller:                  # not in F1's flight, the port's own, where the world goes on
 		KFMap.walk(gx, gz)          # player_controller's first: the cell walked (map.gd)

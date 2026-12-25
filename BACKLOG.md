@@ -1200,17 +1200,20 @@ once. In order:
    Doors and Loot each ran on a clock of their own, in the scene's order (the
    player first, the objects after), where the game's is objects, player,
    creatures, effects, the level. player.gd's `_tick` runs them now in
-   game_main's order (game.gd's map): the objects' arms (the scenes'
-   rectangles, doors.gd `game_frame`, loot.gd `objects_frame`), the
-   controller, `actors.gd game_frame`, `effects.gd game_frame`, the level's
+   game_main's order (game.gd's map): the objects' arms (loot.gd
+   `objects_frame`), the controller, `actors.gd game_frame`, `effects.gd game_frame`, the level's
    code (loot.gd `level_frame`), cutscene_step, light_table_step, and since
    2026-12-25 render_frame's steps that move state after it (player.gd
    `_render_frame`: the water's scroll, message_tick, the compass's spring,
    render_walk's objects and props), on their own while a routine holds the
-   loop, as render_frame_bare draws those frames. Left: the arms across
-   their modules in slot order -- each module's group runs in turn -- which
-   is object_interpreter's walk; level_load's pending change (crossing.gd's
-   own clock).
+   loop, as render_frame_bare draws those frames. And the arms across
+   their modules run in slot order since the same day, object_interpreter's
+   own walk (`godot/interpret.gd`; `worldcheck.gd _walk_order`, 385 of 385
+   slots over five frames of level 0 in the order the game's own walk has):
+   before, each module's group ran in turn, the doors first, so a lock a
+   lever or a pedestal turned was met by its gate a frame late wherever the
+   gate's slot comes after. Left: level_load's pending change, which
+   crossing.gd makes on its own clock once the walk has asked for it.
 4. **One generator -- in, 2026-12-24.** actors.gd and audio.gd had their own,
    effects.gd, player.gd, levelup.gd, crossing.gd, loot.gd and props.gd asked
    Godot's; every one asks `KFRand.rand` now (`godot/rand.gd`, the BIOS's

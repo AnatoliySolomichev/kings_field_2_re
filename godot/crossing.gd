@@ -26,6 +26,7 @@ const TICK_HZ := 15.0
 
 var player: Node
 var trig: Array = []
+var asked := {}                     # the change object_trigger was asked for this frame, {trigger, block}
 var acc := 0.0
 var refused := {}                   # level -> true: not built, said once
 # warp_to's fades while they run (fade_frames): the screen's bytes still to
@@ -150,7 +151,9 @@ static func own_block(lv: int, ts: Array) -> Array:
 	return [lv, lv, lv, lv, lv]
 
 
-# @port engine -- the arm at the game's 15 frames a second, while nothing else holds the world
+# The change object_trigger was asked for made -- level_load's place, which
+# finds it pending -- and the movies and the fades played.
+# @port engine -- the crossing the objects' frame asked for, once nothing else holds the world
 func _process(dt: float) -> void:
 	if movie != null:
 		_movie_tick()
@@ -160,14 +163,23 @@ func _process(dt: float) -> void:
 		if get_node_or_null("../Cutscene") == null:
 			_fading(dt)
 		return
-	if player == null or trig.is_empty() or KFGame.modal or KFGame.follow:
+	if player == null or asked.is_empty() or KFGame.modal or KFGame.follow:
 		return
-	acc = minf(acc + dt, 0.25)
-	while acc >= 1.0 / TICK_HZ:
-		acc -= 1.0 / TICK_HZ
-		var hit := fire(trig, Vector3i(player.gx, player.gy, player.gz), KFGame.block)
-		if not hit.is_empty():
-			_cross(hit)
+	var hit := asked
+	asked = {}
+	_cross(hit)
+
+
+# Opcode 0xe0's arm for the crossing in slot k (interpret.gd calls it as the
+# walk comes to it): object_trigger, which does nothing while a change is
+# under way.
+# @port engine -- one slot of fire, the change it asks for kept for _process
+func arm(k: int) -> void:
+	if not asked.is_empty() or player == null:
+		return
+	for t in trig:
+		if int(t["slot"]) == k:
+			asked = fire([t], Vector3i(player.gx, player.gy, player.gz), KFGame.block)
 			return
 
 

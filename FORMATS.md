@@ -5856,7 +5856,7 @@ the stack, each.
 **In the port**: `godot/scenes.gd` is the four over the same addresses (the
 self-test, `the scenes`, 448 of 448); `player.gd _tick` runs the rectangles
 before its controller and game_main's cutscene_step after
-(`loot.gd scene_objects`, `scene_main`, over the port's bytes with the
+(`loot.gd scene_arm`, `scene_main`, over the port's bytes with the
 machine's four kept in `KFScenes`), and its states 7, 8 and 9 walk the
 record (`_scene_frame`, transcribed; `scene_tilt`, `roll` and the kept view
 are new fields, added into the view); `crossing.gd` plays the movie and the

@@ -39,14 +39,13 @@ extends Node
 # chests and things in loot.gd, the levers, traps, warps, teleports,
 # triggers and scenes in theirs, each held to the game's own arm (PORT.md
 # lists them under object_interpreter) -- and the small ones here: opcode 9,
-# the depth bias of 0xe6 and the fountains' clock of 0x12 and 0x16, which
-# loot.gd's frame runs, and 0x31, 0x59, 0x57 and 0x08, which no level places
-# (0x11, a pedestal no level places, is pedestals.gd's). The switch is
-# `arm_of` and the walk `walk_plan`, both held to the game's own (236 of 236
-# opcodes, every level's first frame slot for slot); the arms themselves
-# still run group by group in their modules from player.gd's frame (doors.gd
-# game_frame, loot.gd objects_frame), not yet driven slot by slot from the
-# plan. `tools/objops.py 0x1f` prints an arm.
+# the depth bias of 0xe6 and the fountains' clock of 0x12 and 0x16, and
+# 0x31, 0x59, 0x57 and 0x08, which no level places (0x11, a pedestal no
+# level places, is pedestals.gd's). The switch is `arm_of` and the walk
+# `walk_plan`, both held to the game's own (236 of 236 opcodes, every
+# level's first frame slot for slot); interpret.gd runs the arms by them,
+# slot by slot, once a frame of the game (until 2026-12-25 the modules'
+# groups ran one after another). `tools/objops.py 0x1f` prints an arm.
 #
 # The class bytes come off the disc, for every level: object_type_table is
 # FDAT.T entry 97 at offset 4, behind a length word of 7200 = 300 * 24, and all
@@ -187,10 +186,9 @@ static func walk_plan() -> Array:
 	return out
 
 
-# One frame of the interpreter over whatever the port has placed. It finds each
-# object's opcode and its group and returns the tally; it runs no handler,
-# because no handler has been checked against the game.
-# @orig game:0x80047010 object_interpreter  status:partial -- the walk and the dispatch only, as a tally; the arms are each in their module, not run in the game's slot order, every arm has a copy since 0x08, the last (2026-12-14)
+# A tally of what the port has placed: each object's opcode off its type and
+# the group its arm is in. It runs nothing.
+# @port check -- the opcodes by group, for the readout; the walk that runs the arms is interpret.gd's
 func tick(objects: Array) -> Dictionary:
 	var seen := {}
 	var n := 0

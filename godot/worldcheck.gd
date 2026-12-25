@@ -18,6 +18,8 @@ extends SceneTree
 #   a teleport's kept frame (KFCapture) over a picture of the check's own:
 #   the world held, the colour, the 0x0000 texel, the corners, the buffers
 #   never cleared, and the world let go after 66 frames;
+#   object_interpreter's walk over the running world (interpret.gd), slot for
+#   slot in the order KFObjects.walk_plan has from the table;
 #   an object whose +2 asks for it drawn semi-transparent at its rate, and
 #   its own materials back once +2 does not;
 #   the weapon in hand lit by the class of the player's cell at its layer.
@@ -55,6 +57,7 @@ func _process(_dt: float) -> bool:
 	ok = _save_point() and ok
 	ok = _save_unformatted() and ok
 	ok = _trap_use() and ok
+	ok = _walk_order() and ok
 	ok = _stamps_in_step() and ok
 	ok = _given() and ok
 	ok = _capture() and ok
@@ -752,8 +755,8 @@ func _trap_use() -> bool:
 		loot._interact(0)
 		if int(d["state"]) == 1:
 			sprung += 1
-		loot._traps()
-		loot._traps()
+		loot.objects_frame()
+		loot.objects_frame()
 		if int(d["state"]) == 1 and int(d["ha"]) != 0:
 			swung += 1
 		d["state"] = 0
@@ -766,6 +769,48 @@ func _trap_use() -> bool:
 	print("the traps to USE: %d of %d of level 0's traps at rest sprung by USE (slots %s), %d swinging two frames on" % [
 		sprung, ks.size(), str(ks), swung])
 	return ks.size() == 4 and sprung == ks.size() and swung == ks.size()
+
+
+# The objects' frame (loot.gd objects_frame) over the running world, five
+# times: the slots KFInterpret.walk met and their opcodes, against
+# KFObjects.walk_plan over the table as it stood -- which the self-test holds
+# to the game's own walk on every level. Between two frames the table is
+# brought up to date, as level_frame does.
+# @port check -- the order the arms run in
+func _walk_order() -> bool:
+	var loot = world.get_node_or_null("Loot")
+	if loot == null:
+		print("the objects' walk: no Loot")
+		return false
+	var met := 0
+	var ok := 0
+	var first := ""
+	var turns := 0
+	if loot.interp == null:
+		loot.objects_frame()               # the walk made
+	for i in 5:
+		loot.table_sync()
+		loot.interp.log = []
+		var want: Array = KFObjects.walk_plan().map(func(q): return [int(q[0]), KFObjTable.u8(int(q[0]), 4)])
+		loot.objects_frame()
+		var got: Array = loot.interp.log
+		loot.interp.log = null
+		turns = 0
+		for j in range(1, got.size()):
+			if loot.interp.own.has(got[j][0]) != loot.interp.own.has(got[j - 1][0]):
+				turns += 1
+		met += want.size()
+		for j in want.size():
+			if j < got.size() and got[j] == want[j]:
+				ok += 1
+			elif first == "":
+				first = "frame %d, the walk's %d: %s, the plan's %s" % [i, j,
+					str(got[j]) if j < got.size() else "over", str(want[j])]
+		if got.size() > want.size() and first == "":
+			first = "frame %d: %d slots past the plan" % [i, got.size() - want.size()]
+	print("the objects' walk: %d of %d slots in five frames in the game's order, each with its opcode; %d times a frame from what a module keeps apart to the table's and back%s" % [
+		ok, met, turns, "" if first == "" else "; first: " + first])
+	return first == "" and met > 0 and ok == met
 
 
 # Every lift door's and hidden wall's two tables laid open and shut again

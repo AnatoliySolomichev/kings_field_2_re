@@ -152,7 +152,6 @@ var talk_walks := true             # object_interact's call goes on to the objec
 var gifts := []                    # the things a level's entry 4 gave, for object_give once the call ends
 var triggers := []                 # the slots of opcode 0xe1, the rectangles that run the level's entry 3
 var lake := []                     # the slots of opcodes 0x5f and 0xa6: level 2's lake (godot/lake.gd)
-var scene_slots := []              # the slots of opcode 0xe4, the rectangles that start a scene
 var teleports := []                # the slots of opcode 0xe8: level 7's teleports (godot/teleports.gd)
 var marks := []                    # the slots of opcodes 0xe6, 0x12 and 0x16: the depth bias and the clocks (godot/objects.gd)
 var scene_records := []            # scenes.json: seq_data's sixteen records of 52 bytes
@@ -197,6 +196,7 @@ var lever_rows := {}               # slot -> lootNN.json's row, with its node an
 var traps := []                    # the slots of the traps (traps.gd) and the pads (warps.gd)
 var trap_rows := {}                # slot -> what the arms read of its type, its nodes and skin
 var trap_world := {}               # what the arms ask of the world
+var interp: KFInterpret = null     # object_interpreter's walk over them all (interpret.gd)
 
 
 # @port data -- reads lootNN.json, tools/level3d.py build_loot's rows, and finds their nodes
@@ -254,8 +254,6 @@ func _ready() -> void:
 			triggers.append(int(f[0]))
 		if f.size() > 10 and int(f[10]) in [KFLake.OP_STAMP, KFLake.OP_SWITCH]:
 			lake.append(int(f[0]))
-		if f.size() > 10 and int(f[10]) == KFScenes.SCENE_OP:
-			scene_slots.append(int(f[0]))
 		if f.size() > 10 and int(f[10]) in [KFTeleports.OP, KFTeleports.FADE_OP]:
 			teleports.append(int(f[0]))
 		if f.size() > 10 and int(f[10]) in KFObjects.MARK_OPS:
@@ -801,49 +799,41 @@ func _obj_place(addr: int) -> Array:
 	return [] if o == null else [int(o["x"]), int(o["y"]), int(o["z"])]
 
 
-# Opcode 0xe1 for every trigger rectangle, a frame of object_interpreter's
-# (KFTriggers.arm): the player out of its rectangle clears its +0x40 at
-# once; in it and not yet fired, the arm runs over the port's bytes and what
-# it wrote goes back.
-# @port engine -- the triggers' arm a frame at a time over the port's bytes
-func _triggers() -> void:
-	if triggers.is_empty():
+# Opcode 0xe1 for the trigger rectangle in slot k (KFTriggers.arm): the
+# player out of its rectangle clears its +0x40 at once; in it and not yet
+# fired, the arm runs over the port's bytes and what it wrote goes back.
+# @port engine -- a trigger's arm over the port's bytes
+func trigger_arm(k: int) -> void:
+	var f: Array = finds[k]
+	var inside := KFObjects.player_in_rect(player.gx, player.gz, int(f[3]) >> 11,
+		int(f[5]) >> 11, int(f[11]), int(f[12]), player.gy, int(f[4]))
+	if not inside:
+		fired[k] = 0
+		return
+	if int(fired.get(k, 0)):
 		return
 	var lv: int = player._level()
-	for k in triggers:
-		var f: Array = finds[k]
-		var inside := KFObjects.player_in_rect(player.gx, player.gz, int(f[3]) >> 11,
-			int(f[5]) >> 11, int(f[11]), int(f[12]), player.gy, int(f[4]))
-		if not inside:
-			fired[k] = 0
-			continue
-		if int(fired.get(k, 0)):
-			continue
-		KFTalk.load_level(lv)
-		var w := _bytes()
-		KFTriggers.arm(lv, w["m"], k)
-		_bytes_back(w)
-		_play_frames(w["m"])
-		_act(w["m"]["calls"])
-		if not (w["m"]["calls"] as Array).is_empty():
-			KFInfo.note("trigger: slot %d, %s" % [k, str(w["m"]["calls"])])
+	KFTalk.load_level(lv)
+	var w := _bytes()
+	KFTriggers.arm(lv, w["m"], k)
+	_bytes_back(w)
+	_play_frames(w["m"])
+	_act(w["m"]["calls"])
+	if not (w["m"]["calls"] as Array).is_empty():
+		KFInfo.note("trigger: slot %d, %s" % [k, str(w["m"]["calls"])])
 
 
-# Opcode 0xe6's depth bias and the clocks of 0x12 and 0x16 (objects.gd),
-# over the table, slot by slot; +0x40, which views() would put back as the
-# loader left it, kept in `fired` as the triggers' is.
-# @port engine -- the marks' arms run over the port's table once a frame of the game
-func _marks() -> void:
-	var au := KFAudio.get_audio()
-	for k in marks:
-		var op := KFObjTable.u8(k, 4)
-		if op == 0xE6:
-			KFObjects.depth_bias(k, player.gx, player.gy, player.gz)
-		elif op == 0x12 or op == 0x16:
-			KFObjects.clock(k, au.blanks if au else 0)
-		else:
-			continue
-		fired[k] = KFObjTable.u8(k, 0x40)
+# Opcode 0xe6's depth bias or a clock of 0x12 and 0x16 (objects.gd) over
+# slot k of the table; +0x40, which views() would put back as the loader
+# left it, kept in `fired` as the triggers' is.
+# @port engine -- a mark's arm over the port's table
+func mark_arm(k: int) -> void:
+	if KFObjTable.u8(k, 4) == 0xE6:
+		KFObjects.depth_bias(k, player.gx, player.gy, player.gz)
+	else:
+		var au := KFAudio.get_audio()
+		KFObjects.clock(k, au.blanks if au else 0)
+	fired[k] = KFObjTable.u8(k, 0x40)
 
 
 # @port data -- scenes.json: seq_data's sixteen records, which tools/scenes.py reads off FDAT entry 97
@@ -908,16 +898,22 @@ func _scene_out(m: Dictionary) -> void:
 		player.scene_tilt[i] = player.coll._s16(KFLevelIn.rd(m, 0x801B2620 + 2 * i, 2))
 
 
-# object_interpreter's part of the scenes, a frame of the game's (player.gd
-# calls it before its controller, as game_main runs the objects first):
-# opcode 0xe4's arm for each of the level's rectangles (KFScenes.arm).
-# @port engine -- the scene rectangles a frame at a time over the port's bytes
-func scene_objects() -> void:
-	if scene_slots.is_empty() or not loaded:
-		return
-	_scene_run(func(m: Dictionary) -> void:
-		for k in scene_slots:
-			KFScenes.arm(m, k), false, [], false)
+# Whether opcode 0xe4's arm has anything to do for slot k (KFScenes.arm):
+# no scene under way and the player in its rectangle, or its own scene under
+# way and the player out of it.
+# @port helper -- the arm's two tests, asked before the port's bytes are taken out
+func scene_asks(k: int) -> bool:
+	if KFScenes.number != 0xFF and KFScenes.number != KFObjTable.u8(k, 0x3A):
+		return false
+	var inside := KFObjects.player_in_rect(player.gx, player.gz, KFObjTable.s32(k, 0x14) >> 11,
+		KFObjTable.s32(k, 0x1C) >> 11, KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39))
+	return inside == (KFScenes.number == 0xFF)
+
+
+# @port engine -- opcode 0xe4's arm for slot k over the port's bytes
+func scene_arm(k: int) -> void:
+	if scene_asks(k):
+		_scene_run(func(m: Dictionary) -> void: KFScenes.arm(m, k), false, [], false)
 
 
 # game_main's cutscene_step, tenth in its frame (player.gd calls it after its
@@ -1002,37 +998,6 @@ func _lake_words() -> Array:
 	if typeof(d) != TYPE_DICTIONARY:
 		return []
 	return (d.get("patterns", []) as Array).map(func(v): return int(v))
-
-
-# Opcode 0x5f's arm and the switch's (level 2's entry 9) for the lake's
-# slots, a frame of object_interpreter's: once any is moving, every one in
-# slot order over the port's bytes -- so the stones the switch sets off run
-# in the same frame, as they do in the game -- and what they wrote put back,
-# the stamps laid (doors.gd stamp_rect). Not the switch's sound.
-# @port engine -- the lake's arms a frame at a time over the port's bytes
-func _lake() -> void:
-	if lake.is_empty():
-		return
-	var objs := views()
-	var moving := false
-	for k in lake:
-		var o = objs[k]
-		if o != null and int(o["state"]) >= 1 and int(o["state"]) <= 4:
-			moving = true
-	if not moving:
-		return
-	var lv: int = player._level()
-	KFTalk.load_level(lv)
-	var w := _bytes()
-	for i in lake_words.size():
-		KFLevelIn.wr(w["m"], KFLake.PATTERNS + 4 * i, int(lake_words[i]), 4)
-	for k in lake:
-		KFLake.arm(lv, w["m"], k)
-	_bytes_back(w)
-	_act(w["m"]["calls"])
-	var laid: Array = (w["m"]["calls"] as Array).filter(func(c): return str(c[0]) == "stamp")
-	if not laid.is_empty():
-		KFInfo.note("lake: %d stamps laid" % laid.size())
 
 
 # level_overlay_tick (KFTicks.overlay_tick), a frame of the game at a time:
@@ -1515,55 +1480,57 @@ func _holding() -> bool:
 		or not give.is_empty() or not gifts.is_empty()
 
 
-# object_interpreter's part of game_main's frame that loot.gd keeps -- the
-# chests, the things, the seals, the bobs and the pedestals of its rows, the
-# key pedestals, the lake, the levers, the traps and the warps, the
-# trigger rectangles, the marks and clocks, the teleports -- before
-# player_controller (player.gd _tick calls it, after the doors' and the
-# scenes' rectangles). Each group in turn, each in slot order.
-# @port engine -- the objects' arms loot.gd keeps, a frame of the game's, as player.gd's frame asks
+# object_interpreter's place in game_main's frame (player.gd _tick calls it,
+# before player_controller): every object's arm in slot order
+# (KFInterpret.walk), and the levers and the traps drawn as it left them.
+# @port engine -- the objects' frame, as player.gd's frame asks
 func objects_frame() -> void:
 	if KFGame.follow or KFGame.modal or _holding():
 		return
-	for k in slots:
-		var r = rows[k]
-		var op := int(r["op"])
-		if op == 6:
-			lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v),
-				func(chest) -> void: _chest_shot(chest))
-		elif op == 7:
-			big_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
-		elif op >= 0x60 and op <= 0x62 and int(r["state"]) != 0x63:
-			var p: Vector3i = r["pos"]
-			var t := int(r["type"])
-			var f: Array = player.coll.surface_of(p.x, p.y, p.z, KFObjTable.type_u16(t, 4),
-				KFObjTable.type_u16(t, 8))
-			fall_step(r, int(f[0]), int(f[1]), func(pt: Vector3i) -> void:
-				var fx := get_node_or_null("../Effects")
-				if fx != null and fx.has_method("fall_splash"):
-					fx.fall_splash([pt.x, pt.y, pt.z]))
-		elif op == SEAL_OP:
-			var t: Array = r["tail"]
-			seal_step(r, _rec(int(t[2]) | int(t[3]) << 8), _rec(int(t[4]) | int(t[5]) << 8),
-				player.coll)
-		elif op == BOB_OP:
-			bob_step(r, player.coll)
-		elif op == ORLADIN_OP:
-			var ring := int(r["ring"])
-			var key = rows.get(GOLD_RING + ring) if ring < 10 else null
-			# the gate is asked of only once a key is there
-			var gate := _gate_of(int(r["tail"][3])) if key != null else {"lock": 0}
-			if orladin_step(r, key, gate, player.coll):
-				KFInfo.note("pedestal: Orladin's key on slot %d, and the lock of slot %d is %d" % [
-					k, int(r["tail"][3]), int(gate["lock"])])
-	for pd in pedestals:
-		_pedestal(pd)
-	_lake()
-	_levers()
-	_traps()
-	_triggers()
-	_marks()
-	_teleports()
+	if interp == null:
+		interp = KFInterpret.new(self)
+	interp.walk()
+	for k in levers:
+		_draw_lever(k)
+	for k in traps:
+		_draw_trap(k, held_locks[k])
+
+
+# The arm of an object kept as a row -- a view of its record -- by its
+# opcode: the chests, the things that fall, the seals, what they lift and
+# Orladin's pedestals. The rest of the rows have none.
+# @port engine -- the arms of loot.gd's rows, each with what it asks of the world
+func row_arm(k: int) -> void:
+	var r = rows[k]
+	var op := int(r["op"])
+	if op == 6:
+		lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v),
+			func(chest) -> void: _chest_shot(chest))
+	elif op == 7:
+		big_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
+	elif op >= 0x60 and op <= 0x62 and int(r["state"]) != 0x63:
+		var p: Vector3i = r["pos"]
+		var t := int(r["type"])
+		var f: Array = player.coll.surface_of(p.x, p.y, p.z, KFObjTable.type_u16(t, 4),
+			KFObjTable.type_u16(t, 8))
+		fall_step(r, int(f[0]), int(f[1]), func(pt: Vector3i) -> void:
+			var fx := get_node_or_null("../Effects")
+			if fx != null and fx.has_method("fall_splash"):
+				fx.fall_splash([pt.x, pt.y, pt.z]))
+	elif op == SEAL_OP:
+		var t: Array = r["tail"]
+		seal_step(r, _rec(int(t[2]) | int(t[3]) << 8), _rec(int(t[4]) | int(t[5]) << 8),
+			player.coll)
+	elif op == BOB_OP:
+		bob_step(r, player.coll)
+	elif op == ORLADIN_OP:
+		var ring := int(r["ring"])
+		var key = rows.get(GOLD_RING + ring) if ring < 10 else null
+		# the gate is asked of only once a key is there
+		var gate := _gate_of(int(r["tail"][3])) if key != null else {"lock": 0}
+		if orladin_step(r, key, gate, player.coll):
+			KFInfo.note("pedestal: Orladin's key on slot %d, and the lock of slot %d is %d" % [
+				k, int(r["tail"][3]), int(gate["lock"])])
 
 
 # level_overlay_tick's place in game_main's frame, after effect_driver
@@ -2340,27 +2307,6 @@ func _lever_row(row: Dictionary, objs: Node) -> void:
 		"skin": {}, "drawn": []}
 
 
-# Opcodes 0x53, 0x56 and 0x58 a frame, over the level's bytes while any of
-# them has work to do; object_signal reaches every object the port keeps.
-# @port engine -- the arms over the game's bytes, what they wrote and called acted out
-func _levers() -> void:
-	var moving := false
-	for k in levers:
-		var h: Dictionary = held_locks[k]
-		if int(h["op"]) in KFLevers.OPS and KFLevers.busy(int(h["op"]), int(h["state"]),
-				int(h["b39"]), int(h["scale"])):
-			moving = true
-	if moving:
-		var w := _bytes()
-		for k in levers:
-			if int(held_locks[k]["op"]) in KFLevers.OPS:
-				KFLevers.arm(w["m"], k)
-		_bytes_back(w)
-		_act(w["m"]["calls"])
-	for k in levers:
-		_draw_lever(k)
-
-
 # A lever or a slab at its clock (the animation +1 names, as a lift door's); a
 # tree at its scale, and object_collide's circle with it: the row's +4 by
 # +0x38 / 128. Nothing drawn while +0 is 0.
@@ -2591,24 +2537,23 @@ func _slide(dx: int, dz: int) -> void:
 		an.slide(dx, dz)
 
 
-# The traps' and the pads' arms a frame, in slot order among themselves. A
-# pad's warp runs to its end inside the arm in the game, and the arms after it
-# meet the player where they came down; here it is frames of fading, so they
-# wait: a pad further on would see the player gone and clear its own +0x40.
-# @port engine -- the arms, and their models drawn
-func _traps() -> void:
-	for k in traps:
-		var d: Dictionary = held_locks[k]
-		trap_world["at"] = d
-		if int(d["op"]) in KFTraps.OPS:
-			KFTraps.step(d, trap_rows[k], trap_world)
-		elif int(d["op"]) == KFWarps.OP:
-			KFWarps.step(d, trap_world)
-			if KFGame.modal:
-				return
-		elif int(d["op"]) == KFWarps.WRAP_OP:
-			KFWarps.wrap(d, trap_world)
-		_draw_trap(k, d)
+# A trap's or a pad's arm, over what held_locks keeps of it. A pad's warp
+# runs to its end inside the arm in the game, and the arms after it meet the
+# player where they came down; here it is frames of fading, so they wait
+# (false): a pad further on would see the player gone and clear its own +0x40.
+# @port engine -- a trap's arm over the port's fields; false once a warp holds the world
+func trap_arm(k: int) -> bool:
+	var d: Dictionary = held_locks[k]
+	var op := int(d["op"])
+	trap_world["at"] = d
+	if op in KFTraps.OPS:
+		KFTraps.step(d, trap_rows[k], trap_world)
+	elif op == KFWarps.OP:
+		KFWarps.step(d, trap_world)
+		return not KFGame.modal
+	elif op == KFWarps.WRAP_OP:
+		KFWarps.wrap(d, trap_world)
+	return true
 
 
 # A trap at its clock, the animation +1 names, while it has a scale; posed only
@@ -3396,30 +3341,19 @@ static func ichrius_step(p, key, c: KFCollision) -> bool:
 	return use_state(p, key, c, KFTeleports.KEY_START, KFTeleports.KEY_END)
 
 
-# Opcode 0xe8 for each of level 7's teleports, a frame of object_interpreter's
-# (KFTeleports.arm), over the port's bytes on a frame the player stands in
-# one or one has fired (+0x40 1, back to 0 as the player steps out), and
-# what it did acted: the two screen_captures on either side (KFCapture,
+# Opcode 0xe8 for the teleport in slot k, one of level 7's (KFTeleports.arm),
+# over the port's bytes on a frame the player stands in it or it has fired
+# (+0x40 1, back to 0 as the player steps out), and what it did acted: the two screen_captures on either side (KFCapture,
 # which keeps the frame drawn before the player moves and holds the world
 # through its frames), the player at the place, on its layer and facing its
 # way, put on the terrain (place_on_terrain). Not acted: grid_mark; +0xa,
 # the clock, and +1 are not drawn. An 0xe7, which no level places, runs
 # KFTeleports.fade_arm instead, and its fades are not acted.
-# @port engine -- the teleports' arm a frame at a time over the port's bytes
-func _teleports() -> void:
-	if teleports.is_empty():
-		return
-	var objs := views()
-	var asked := false
-	for k in teleports:
-		var o = objs[k]
-		if o == null:
-			continue
-		var wh := int(o["h3a"])
-		if int(fired.get(k, o["b40"])) == 1 or KFObjects.player_in_rect(player.gx, player.gz,
-				int(o["lock"]), int(o["b39"]), wh & 0xFF, wh >> 8):
-			asked = true
-	if not asked:
+# @port engine -- a teleport's arm over the port's bytes
+func teleport_arm(k: int) -> void:
+	if int(fired.get(k, KFObjTable.u8(k, 0x40))) != 1 and not KFObjects.player_in_rect(
+			player.gx, player.gz, KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39),
+			KFObjTable.u8(k, 0x3A), KFObjTable.u8(k, 0x3B)):
 		return
 	var lv: int = player._level()
 	KFTalk.load_level(lv)
@@ -3430,11 +3364,10 @@ func _teleports() -> void:
 	var offs := [int(player.tilt[1]), int(player.scene_tilt[1]), 0]
 	for i in 3:
 		KFLevelIn.wr(m, int(KFTeleports.YAW_OFFSETS[i]), offs[i], 2)
-	for k in teleports:
-		if KFObjTable.u8(k, 4) == KFTeleports.FADE_OP:
-			KFTeleports.fade_arm(m, k)
-		else:
-			KFTeleports.arm(m, k)
+	if KFObjTable.u8(k, 4) == KFTeleports.FADE_OP:
+		KFTeleports.fade_arm(m, k)
+	else:
+		KFTeleports.arm(m, k)
 	_bytes_back(w)
 	var dirs := []
 	for c in m["calls"]:

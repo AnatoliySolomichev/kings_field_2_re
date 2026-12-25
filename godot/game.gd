@@ -41,8 +41,8 @@ extends Node
 # and `tools/portmap.py --next` ranks them.
 #
 # The frame itself runs in player.gd's _tick, once a frame of the game's, in
-# this order: light_table_reset and render_flags_reset; object_interpreter's
-# arms (the scenes' rectangles, doors.gd game_frame, loot.gd objects_frame);
+# this order: light_table_reset and render_flags_reset; object_interpreter
+# (loot.gd objects_frame: interpret.gd's walk, every slot in turn);
 # player_controller; actor_tick_driver (actors.gd game_frame); effect_driver
 # (effects.gd game_frame); level_overlay_tick (loot.gd level_frame);
 # cutscene_step (loot.gd scene_main); light_table_step; then render_frame's
@@ -52,9 +52,9 @@ extends Node
 # the nodes do each rendered frame. Until 2026-12-24 each
 # ticked on a clock of its own in the scene tree's order -- the player
 # before the objects, the creatures before the doors -- and render_frame's
-# steps until 2026-12-25. Not yet in it: the objects' arms across their
-# modules in slot order (each module's group in turn) and level_load's
-# pending change (crossing.gd's own). This node is the map.
+# steps until 2026-12-25. The objects' arms run
+# across their modules in slot order since the same day (interpret.gd). Not
+# yet in it: level_load's pending change (crossing.gd's own). This node is the map.
 #
 # @exe game
 
