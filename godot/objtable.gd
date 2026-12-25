@@ -9,9 +9,10 @@ extends RefCounted
 # (`Load(lv).first_frame().table()`, objtableNN.bin), whose loader part the
 # game's own load_object_placement holds byte for byte on every level
 # (objload --table: 753 984 of 753 984). The chests, the things, the seals
-# and Orladin's pedestals keep their records here already: loot.gd's rows
-# are views of them (objrec.gd). Until the other modules do -- doors.gd, the
-# levers' and traps' held_locks, the pedestals -- loot.gd writes what its
+# and the pedestals (loot.gd's rows) and the doors, lifts, gates and hidden
+# walls (doors.gd's) keep their records here already: what the port holds of
+# them are views (objrec.gd). Until the levers and the traps, whose
+# held_locks are apart, do too, loot.gd writes what its
 # views() has of every object into it once a frame of the game (put_view):
 # the place, the type, +0, the opcode, the state, the locks and the rest
 # use_item and the levels' code read -- and

@@ -1113,7 +1113,9 @@ their frame, a page shut by a button drawn at random and the port's by the same;
 a menu -- the save, a shop, the sage, the inn, the smith -- is cancelled as it
 comes up, the port's by its own cancel, and no second sequence may be open after
 it. The nodes run in the scene's order while something holds. The story flags and the pack are
-compared too. A sequence ends where another level is asked for;
+compared too, and the level grid: its 64 000 bytes against the port's grid and
+the collision's copies of it, and each cell's count against the marks of the
+objects, the creatures and the player. A sequence ends where another level is asked for;
 `level_load` answers that a change of the same level is in. `--only fight|spell|talk|scene|use|item|creature|object` makes every
 sequence begin that way; `scene` is on one of the nine rectangles a scene begins
 on, on a pad of its own level, or before a talker whose inn's night is taken, `str_play` and the fades stood

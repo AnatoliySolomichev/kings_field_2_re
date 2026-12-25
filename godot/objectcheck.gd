@@ -16,10 +16,6 @@ extends SceneTree
 # @exe game
 
 const STRIDE := 0x44
-# a door's, a lift's, a gate's or a hidden wall's own clock and speeds, which
-# doors.gd keeps and holds to the game's arms one by one (tools/against.py)
-const DOORS := [0, 1, 2, 3, 4, 5, 0x1B, 0x54]
-const DOOR_BYTES := [1, 0xA, 0xB, 0xE, 0xF, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x40, 0x41, 0x42, 0x43]
 # held_locks' keys and where the game has them: [key, offset, bytes]
 const HELD := [["b40", 0x40, 1], ["ha", 0xA, 2], ["x", 0x14, 4], ["z", 0x1C, 4], ["b0", 0, 1], ["b1", 1, 1],
 	["b42", 0x42, 1], ["b43", 0x43, 1], ["state", 8, 2], ["lock", 0x38, 1], ["scale", 0x2C, 2], ["yaw", 0x26, 2]]
@@ -28,6 +24,7 @@ const HELD := [["b40", 0x40, 1], ["ha", 0xA, 2], ["x", 0x14, 4], ["z", 0x1C, 4],
 const CREATURE := [["cat", 0, 1], ["st", 9, 1], ["px", 0x2C, 4], ["py", 0x30, 4], ["pz", 0x34, 4],]
 
 var world: Node
+var doc_grids := {}                 # framecheck.gd's: level -> level_grid
 var level := 0
 var queue := []
 var seqs := 0
@@ -60,6 +57,7 @@ func _told(_s: Dictionary) -> void:
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var d = JSON.parse_string(FileAccess.get_file_as_string(_file()))
+	doc_grids = d.get("grids", {})
 	for s in d["sequences"]:
 		if args.is_empty() or str(int(s["level"])) in args:
 			queue.append(s)
@@ -267,19 +265,13 @@ func _differs(b: PackedByteArray, loot) -> String:
 	return "" if out.is_empty() else "%d bytes: %s" % [out.size(), "; ".join(out.slice(0, 4))]
 
 
-# What is not held: the doors' own bytes; the other leaf of a double door,
-# which doors.gd turns with the first (the leaf has no opcode of its own);
-# the slot of the effect an effect's record or a fountain keeps at +0x40,
+# What is not held: the slot of the effect an effect's record or a fountain keeps at +0x40,
 # effect_spawn being stood in for in the game's runs; and level 7's
 # teleports' clock, +0xa, which nothing reads.
 # @port check -- whether byte i of a record of opcode op is left out
-func _spared(op: int, typ: int, i: int) -> bool:
-	if op in DOORS:
-		return i in DOOR_BYTES
+func _spared(op: int, _typ: int, i: int) -> bool:
 	if op == 0x62 and (i == 0x3A or i == 0x3B):      # rand's, and the scene draws of its own before it
 		return true
-	if op == 0xFF and typ != 0xFF and KFObjTable.type_u8(typ, 0) in [0, 1, 0x1B, 0xFF]:
-		return i in [1, 0xE, 0xF, 0x26, 0x27]
 	if op == 0x1F or op == 0x16 or op == 0x12:
 		return i == 0x40 or i == 0x41
 	return op == 0xE8 and (i == 0xA or i == 0xB)

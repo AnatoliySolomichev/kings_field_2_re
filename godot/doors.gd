@@ -160,23 +160,16 @@ func _ready() -> void:
 	var objs := get_node_or_null("../Objects")
 	var geometry := get_node_or_null("../Level")
 	for row in rows:
-		var d: Dictionary = row
-		if int(d["op"]) in GATE_OPS:
+		var d = _of(row)
+		if int(row["op"]) in GATE_OPS:
 			d["node"] = objs.find_child("l%03d" % int(d["slot"]), true, false) if objs else null
-			d["yaw0"] = int(d["yaw"])
-			d["state"] = 0
-			d["counter"] = 0
-			d["lock"] = int(d["tail"][0])
 			d["laid"] = GATE_SHUT       # load_object_placement's stamp
 			d["skin"] = {}
 			gates.append(d)
 			continue
-		if int(d["op"]) in LIFT_OPS or int(d["op"]) in WALL_OPS:
+		if int(row["op"]) in LIFT_OPS or int(row["op"]) in WALL_OPS:
 			d["node"] = objs.find_child("l%03d" % int(d["slot"]), true, false) if objs else null
 			d["tiles"] = geometry.find_child("t%03d" % int(d["slot"]), true, false) if geometry else null
-			d["state"] = 0
-			d["counter"] = 0
-			d["scale"] = 0
 			d["skin"] = {}
 			# the drawn tile of each cell of the tile table, as the loader left it
 			var hi := int(d["hi"])
@@ -186,31 +179,53 @@ func _ready() -> void:
 			d["drawn"] = drawn
 			if d["node"]:
 				d["node"].visible = false
-			if int(d["op"]) in WALL_OPS:
-				d["lock"] = int(d["tail"][0])
-				d["b1"] = 0
+			if int(row["op"]) in WALL_OPS:
 				walls.append(d)
 			else:
 				lifts.append(d)
 			continue
 		d["node"] = objs.find_child("d%03d" % int(d["slot"]), true, false) if objs else null
-		d["yaw0"] = int(d["yaw"])
-		d["state"] = 0
-		d["counter"] = 0x3e7
+		d["at0"] = int(row["yaw"])     # the yaw its node was built at
 		d["push"] = 0
 		if d.has("px"):                # a leaf of its own node, the row's partner
 			d["pnode"] = objs.find_child("d%03d" % int(d["partner"]), true, false) if objs else null
-			d["pyaw0"] = int(d["pyaw"])
+			d["pyaw0"] = int(row["pyaw"])
 		doors.append(d)
 	made_epoch = KFLevelState.epoch
 	level = player._level()
-	take_stream(KFLevelState.decoded(level))
+
+
+# A row of doorsNN.json over the door's record: its state, lock, yaw, place,
+# +1, +3, +0xe and scale the object table's, as the loader and the arm leave
+# them, and beside it what the build says of it -- the stamps, the size, the
+# model. A swinging door counts at +0x40 and has the yaw it was placed at in
+# +0x42; the rest count at +0xa and keep +0x26. A pair's leaf has the other
+# one's yaw, place, +1, +3 and +0xe too.
+# @port data -- a door's row as a view of its record
+static func _of(row: Dictionary) -> KFObjRec:
+	var k := int(row["slot"])
+	var swings: bool = int(row["op"]) in [0, 1, 0x1B]
+	var names := {"x": [k, 0x14, 4, true], "y": [k, 0x18, 4, true], "z": [k, 0x1C, 4, true],
+		"yaw": [k, 0x26, 2, false], "yaw0": [k, 0x42 if swings else 0x26, 2, false],
+		"height": [k, 0xC, 2, false], "scale": [k, 0x2C, 2, false]}
+	if swings:
+		names["counter"] = [k, 0x40, 2, false]
+	if row.has("px"):
+		var o := int(row["partner"])
+		names.merge({"px": [o, 0x14, 4, true], "pz": [o, 0x1C, 4, true], "pyaw": [o, 0x26, 2, false],
+			"pb1": [o, 1, 1, false], "pb3": [o, 3, 1, false], "pbias": [o, 0xE, 2, false]})
+	var own := {}
+	for key in row:
+		if not names.has(key) and not KFObjRec.FIELDS.has(key):
+			own[key] = row[key]
+	return KFObjRec.wrap(k, own, names)
 
 
 # The object section of a level's stream (KFLevelState.decode), over the
 # doors: 0xfd puts a door's, a lift's, a gate's or a wall's lock
 # (+0x38) back -- the state (+8) is the fresh load's, and the arms take it from
 # there: a gate whose lock opens itself rises, a wall whose lock is 0xff opens.
+# loot.gd _ready calls it, the table being filled there, after this node is up.
 # @orig game:0x8005f770 apply_level_state+0x32c  status:transcribed -- whole: 0xfd's arm over the doors, the lifts, the gates and the hidden walls, the lock put back; the rest of the table is KFLevelState's (46 of 46 streams, tools/levelstate.py)
 func take_stream(d: Dictionary) -> void:
 	if d.is_empty():
@@ -219,17 +234,7 @@ func take_stream(d: Dictionary) -> void:
 	for o in doors + lifts + gates + walls:
 		var row: Array = ops[int(o["slot"])]
 		if int(row[0]) == 0xFD:
-			_set_lock(o, int(row[1]))
-
-
-# A swinging door and a lift keep their lock as the placement's tail[0], which
-# key_test turns; a gate and a wall have one of their own.
-# @port helper -- the lock, wherever this kind keeps it
-func _set_lock(d: Dictionary, v: int) -> void:
-	if d.has("lock"):
-		d["lock"] = v
-	else:
-		d["tail"][0] = v
+			o["lock"] = int(row[1])
 
 
 # @port engine -- every lock into the level's table (KFLevelState), for level_state_write
@@ -242,7 +247,7 @@ func _exit_tree() -> void:
 	for d in doors + lifts + gates + walls:
 		var e = table[int(d["slot"])]
 		if e != null:
-			e[7] = int(d["lock"]) if d.has("lock") else int(d["tail"][0])
+			e[7] = int(d["lock"])
 
 
 # @port engine -- the arms at 15 a second, the nodes turned to the yaw
@@ -257,8 +262,8 @@ func _process(dt: float) -> void:
 		if d["node"]:
 			# rot_matrix_y is cos, -sin / sin, cos, so with y and z flipped the
 			# game's Ry(t) is a turn of +t about Godot's up axis.
-			d["node"].rotation.y = float(int(d["yaw"]) - int(d["yaw0"])) * TAU / 4096.0
-		if d.get("pnode"):
+			d["node"].rotation.y = float(int(d["yaw"]) - int(d["at0"])) * TAU / 4096.0
+		if d.has("px") and d["pnode"]:
 			d["pnode"].rotation.y = float(int(d["pyaw"]) - int(d["pyaw0"])) * TAU / 4096.0
 	for d in lifts:
 		_draw_lift(d)
@@ -268,14 +273,28 @@ func _process(dt: float) -> void:
 		_draw_lift(d)
 
 
+# The doors' share of the pass object_interpreter makes as a level comes in:
+# the loader leaves a swinging door at state 2 and count 999, which that pass
+# brings to rest. What a gate's or a hidden wall's does waits for the frames.
+# @port helper -- each swinging door's arm once, for loot.gd _first_frame
+func first_pass() -> void:
+	for d in doors:
+		if int(d["state"]) != 0:
+			if int(d["op"]) == 1:
+				_step(d)
+			else:
+				_double(d)
+
+
 # The yaw the arms keep and ask about is the view's (0x801aec5e, as the last
 # picture was drawn, and 0x801b260a): the player's `seen`, tilts and all.
 # @port helper -- hands swing_step the player, the doorway test and the stamps
-func _step(d: Dictionary) -> void:
+func _step(d) -> void:
 	var w := {"x": player.gx, "z": player.gz, "facing": int(player.seen[1]),
 		"saved": int(d["push"]), "stf": player.stf_speed, "fwd": player.fwd_speed}
 	swing_step(d, w, player.coll, func() -> bool: return _swing_clear(d),
 		func(k: int) -> void: _stamp(d, k), func() -> void: KFAudio.get_audio().door(d))
+	player.coll.moved(player.gx, player.gz, int(w["x"]), int(w["z"]))
 	player.gx = int(w["x"])
 	player.gz = int(w["z"])
 	player.stf_speed = int(w["stf"])
@@ -287,7 +306,7 @@ func _step(d: Dictionary) -> void:
 
 # The point the doorway is asked about, 0x400 along the door's yaw.
 # @port helper -- Ry(yaw0) . (0x400, 0, 0), as double_query
-static func swing_query(d: Dictionary, c: KFCollision) -> Vector2i:
+static func swing_query(d, c: KFCollision) -> Vector2i:
 	var a := KFWeapon.s16(int(d["yaw0"]))
 	return Vector2i(int(d["x"]) + ((c.game_cos(a) * 0x400) >> 12),
 		int(d["z"]) + ((c.game_sin(a) * 0x400) >> 12))
@@ -299,12 +318,12 @@ static func swing_query(d: Dictionary, c: KFCollision) -> Vector2i:
 # fwd), `clear` collide_query about the doorway and `stamp(k)` the template k
 # along.
 # @orig game:0x8004814c object_interpreter+0x113c  status:verified -- opcode 1's arm: 1000 of 1000 frames of the game's own over the doors of levels 0, 1, 4, 5 and 6, the calls in order, the record and the player (tools/against.py); 226 of 226 recorded steps (emu/bp24.lua, tools/doors.py)
-static func swing_step(d: Dictionary, w: Dictionary, c: KFCollision, clear: Callable,
+static func swing_step(d, w: Dictionary, c: KFCollision, clear: Callable,
 		stamp: Callable, sound := Callable()) -> void:
 	if int(d["state"]) == 0:
 		return
 	var yaw0 := KFWeapon.s16(int(d["yaw0"]))
-	if int(d.get("b3", 0)) & 0x80:
+	if int(KFObjRec.val(d, "b3", 0)) & 0x80:
 		var t := c.vec_angle(int(w["x"]) - int(d["x"]), int(w["z"]) - int(d["z"]))
 		d["bias"] = (-0x30 if ((t - yaw0) & 0xFFF) < 0x801 else 0xF0) & 0xFFFF
 	if int(d["state"]) == 1:
@@ -352,7 +371,7 @@ static func swing_step(d: Dictionary, w: Dictionary, c: KFCollision, clear: Call
 # collide_query(the doorway's point, the door's y, 0x5dc, its height, 0xc0):
 # the creatures awake, then the player.
 # @port helper -- as _double_clear
-func _swing_clear(d: Dictionary) -> bool:
+func _swing_clear(d) -> bool:
 	var q := swing_query(d, player.coll)
 	var y := int(d["y"])
 	var h := int(d["height"])
@@ -364,23 +383,27 @@ func _swing_clear(d: Dictionary) -> bool:
 
 
 # @port helper -- hands double_step the player, the doorway test and the stamps
-func _double(d: Dictionary) -> void:
+func _double(d) -> void:
 	var w := {"x": player.gx, "z": player.gz, "facing": int(player.seen[1]),
 		"view": int(player.seen[1]), "saved": int(saved[int(d["op"])]),
 		"stf": player.stf_speed, "fwd": player.fwd_speed}
+	var was := int(d["state"])
 	double_step(d, w, player.coll, func() -> bool: return _double_clear(d),
 		func(k: int) -> void: _stamp(d, k), func() -> void: KFAudio.get_audio().door(d))
+	player.coll.moved(player.gx, player.gz, int(w["x"]), int(w["z"]))
 	player.gx = int(w["x"])
 	player.gz = int(w["z"])
 	player.stf_speed = int(w["stf"])
 	player.fwd_speed = int(w["fwd"])
 	saved[int(d["op"])] = int(w["saved"])
+	if was != 0 and int(d["state"]) == 0 and d.has("px"):     # .L62: a class no USE asks for
+		KFObjTable.types[24 * KFObjTable.u16(int(d["partner"]), 6)] = 0x24
 
 
 # The point the doorway is asked about, 0x700 along the door's yaw: behind a
 # class-0x1b door, ahead of a class-0 one.
 # @port helper -- Ry(yaw0) . (off, 0, 0), as the arm's rot_matrix_y and ApplyMatrixLV give it
-static func double_query(d: Dictionary, c: KFCollision) -> Vector2i:
+static func double_query(d, c: KFCollision) -> Vector2i:
 	var off: int = DOUBLE_POINT[int(d["op"])]
 	var a := KFWeapon.s16(int(d["yaw0"]))
 	return Vector2i(int(d["x"]) + ((c.game_cos(a) * off) >> 12),
@@ -390,16 +413,22 @@ static func double_query(d: Dictionary, c: KFCollision) -> Vector2i:
 # One frame of opcodes 0x1b's and 0's arm on d's state, counter and two yaws;
 # `w` the player as the arm sees them (x, z, facing, view, this opcode's saved
 # word, stf, fwd), `clear` collide_query about the doorway and `stamp(k)` the
-# template k along. tools/doors.py double_step; +1 and +0xe of the leaves, and
-# the partner's class, are not kept: nothing the port draws reads them.
+# template k along. tools/doors.py double_step. The partner's
+# type row, which the game makes class 0x24 as the pair comes to rest, is
+# _double's to write.
 # @orig game:0x80047858 object_interpreter+0x848  status:verified -- opcode 0x1b's arm; 18200 of 18200 frames of the game's own arms (tools/doors.py double_game_runs, both opcodes), the calls in order and all of RAM but the stack, the object_sounds among them (tools/doors.py logs them); played where the door stands
 # @orig game:0x80047cbc object_interpreter+0xcac  status:verified -- opcode 0's, the same arm with the leaf the other way round and the doorway's point ahead
-static func double_step(d: Dictionary, w: Dictionary, c: KFCollision, clear: Callable,
+static func double_step(d, w: Dictionary, c: KFCollision, clear: Callable,
 		stamp: Callable, sound := Callable()) -> void:
 	if int(d["state"]) == 0:
 		return
-	var has := d.has("px")
+	var has: bool = d.has("px")
 	var yaw0 := KFWeapon.s16(int(d["yaw0"]))
+	# the draw's depth by the side the player is on, the other leaf's the other way
+	if int(KFObjRec.val(d, "b3", 0)) & 0x80:
+		d["bias"] = (-0x30 if _side(d["x"], d["z"], yaw0, w, c) else 0xF0) & 0xFFFF
+	if has and int(KFObjRec.val(d, "pb3", 0)) & 0x80:
+		d["pbias"] = (0xF0 if _side(d["px"], d["pz"], yaw0, w, c) else -0x30) & 0xFFFF
 	if int(d["state"]) == 1:
 		d["state"] = 2
 		d["counter"] = 0
@@ -430,10 +459,12 @@ static func double_step(d: Dictionary, w: Dictionary, c: KFCollision, clear: Cal
 		d["yaw"] = (int(d["yaw"]) + turn) & 0xFFFF
 		if has:
 			d["pyaw"] = (int(d["pyaw"]) - turn) & 0xFFFF
+		_b1(d, has, 0x81)
 		if n == STAMP_OPEN:
 			stamp.call(0)
 		elif n == LAST_SWING:
 			d["counter"] = WAIT_FROM
+			_b1(d, has, 0x82)
 		return
 	if n < CLOSE_AT:
 		return
@@ -448,15 +479,34 @@ static func double_step(d: Dictionary, w: Dictionary, c: KFCollision, clear: Cal
 		d["yaw"] = (int(d["yaw"]) - turn) & 0xFFFF
 		if has:
 			d["pyaw"] = (int(d["pyaw"]) + turn) & 0xFFFF
+		_b1(d, has, 0x81)
 		return
 	d["state"] = 0
+	d["bias"] = -0x32 & 0xFFFF
+	_b1(d, has, 0x80)
+	if has:
+		d["pbias"] = -0x32 & 0xFFFF
+
+
+# Whether the player stands on the side of the leaf at (x, z) that yaw0 and
+# the half turn on from it cover.
+# @port helper -- ((vec_angle(player - leaf) - yaw0) & 0xfff) < 0x801
+static func _side(x: int, z: int, yaw0: int, w: Dictionary, c: KFCollision) -> bool:
+	return ((c.vec_angle(int(w["x"]) - x, int(w["z"]) - z) - yaw0) & 0xFFF) < 0x801
+
+
+# @port helper -- +1 of a pair's leaves
+static func _b1(d, has: bool, v: int) -> void:
+	d["b1"] = v
+	if has:
+		d["pb1"] = v
 
 
 # collide_query(the doorway's point, the door's y, 0xbb8, its height, 0xc0): the
 # creatures awake, then the player; the door's own mark, radius 0xbb8, covers
 # the point, so the cell's count is never what answers.
 # @port helper -- as _gate_clear
-func _double_clear(d: Dictionary) -> bool:
+func _double_clear(d) -> bool:
 	var q := double_query(d, player.coll)
 	var y := int(d["y"])
 	var h := int(d["height"])
@@ -468,7 +518,7 @@ func _double_clear(d: Dictionary) -> bool:
 
 
 # @port helper -- hands lift_step the doorway test and the stamps
-func _lift(d: Dictionary) -> void:
+func _lift(d) -> void:
 	lift_step(d, func() -> bool: return _lift_clear(d),
 		func(t: int, sel: int) -> void: _stamp_table(d, t, sel),
 		func() -> void: KFAudio.get_audio().door(d))
@@ -480,7 +530,7 @@ func _lift(d: Dictionary) -> void:
 # @orig game:0x800470c4 object_interpreter+0xb4  status:verified -- opcode 3's arm: the lift, the stamps and the wait; 3528 of 3528 recorded steps of doors 51 and 123 over 15 lifts (emu/bp27.lua, tools/doors.py); and 400 of 400 frames of the game's own arm, its sounds as it starts to rise and to shut among them (tools/against.py)
 # @orig game:0x80047290 object_interpreter+0x280  status:verified -- 400 of 400: opcode 4's, the same arm with its own tables (tools/against.py)
 # @orig game:0x80047444 object_interpreter+0x434  status:verified -- 400 of 400: opcode 5's (tools/against.py)
-static func lift_step(d: Dictionary, clear: Callable, stamp: Callable,
+static func lift_step(d, clear: Callable, stamp: Callable,
 		sound := Callable()) -> void:
 	var st := int(d["state"])
 	if st == 0:
@@ -490,7 +540,7 @@ static func lift_step(d: Dictionary, clear: Callable, stamp: Callable,
 			if sound.is_valid():
 				sound.call()            # 0x80047118 (3), 0x800472d4 (4), 0x80047488 (5)
 			stamp.call(1, 1)
-			d["scale"] = 0x1000
+			_scale(d, 0x1000)
 		d["counter"] = (int(d["counter"]) + LIFT_RATE) & 0xFFFF
 		if int(d["counter"]) == LIFT_PASSABLE:
 			stamp.call(0, 1)
@@ -510,9 +560,16 @@ static func lift_step(d: Dictionary, clear: Callable, stamp: Callable,
 		stamp.call(1, 0)
 		d["counter"] = 0
 		d["state"] = 0
-		d["scale"] = 0
+		_scale(d, 0)
 	else:
 		d["state"] = (st + 1) & 0xFFFF
+
+
+# The record's three scales, all alike; `scale` is what the port draws by.
+# @port helper -- +0x2c, +0x2e and +0x30 written together
+static func _scale(d, v: int) -> void:
+	for key in ["scale", "sx", "sy", "sz"]:
+		d[key] = v
 
 
 # collide_query(x, y, z, 0x700, 0xc80, 0xc0) is 0: no awake creature within
@@ -520,7 +577,7 @@ static func lift_step(d: Dictionary, clear: Callable, stamp: Callable,
 # 0x700 + 0x320 (player_in_range). The cell's occupancy count, asked first,
 # follows from either: each marks every cell within its radius + 0x800.
 # @orig game:0x80033f38 collide_query  status:verified -- the doorway test the lift arm asks, against bp27's answers: the player (0x80) 1078 of 1078, the creatures (0x40) 457 of 457 with the ones near listed
-func _lift_clear(d: Dictionary) -> bool:
+func _lift_clear(d) -> bool:
 	var x := int(d["x"])
 	var y := int(d["y"])
 	var z := int(d["z"])
@@ -533,36 +590,30 @@ func _lift_clear(d: Dictionary) -> bool:
 
 
 # @port helper -- hands gate_step the gateway test and stamp_rect, keeping the template laid
-func _gate(d: Dictionary) -> void:
-	var k := int(d["slot"])
-	var held := KFObjTable.bytes.size() == KFObjTable.SIZE
-	if held:
-		d["b3"] = KFObjTable.u8(k, 3)
+func _gate(d) -> void:
 	gate_step(d, func() -> bool: return _gate_clear(d),
 		func(k: int) -> void:
 			_stamp(d, k * int(d["w"]))
 			d["laid"] = k,
 		func() -> void: KFAudio.get_audio().door(d))
-	if held:
-		KFObjTable.put(k, 3, 1, int(d["b3"]))
 
 
 # One frame of the gate's arm (0x800475f8) on d's state, counter and lock;
 # `clear` answers collide_query about the gateway, `stamp(k)` lays the
 # template k gate-widths along down. tools/doors.py gate_step.
 # @orig game:0x800475f8 object_interpreter+0x5e8  status:verified -- 520 of 520 frames of the game's own arm, run over silv1 by tools/mipsrun.py (four gates: three turns and a lock that opens itself; the doorway test scripted), as tools/doors.py gate_step; and 600 of 600 with its two sounds and +3's bit 2 (tools/against.py); no recording of a gate yet
-static func gate_step(d: Dictionary, clear: Callable, stamp: Callable,
+static func gate_step(d, clear: Callable, stamp: Callable,
 		sound := Callable()) -> void:
 	var st := int(d["state"])
 	var auto := (((int(d["lock"]) + 0x6A) & 0xFF) < 0x31) and (int(d["lock"]) & 1) != 0
 	if st == 0:
-		d["b3"] = int(d.get("b3", 0)) | 2      # drawn from the cells about it (view_bits_at)
+		d["b3"] = int(KFObjRec.val(d, "b3", 0)) | 2      # drawn from the cells about it (view_bits_at)
 		if auto:
 			d["state"] = 1
 		return
 	if st == 1:
 		if int(d["counter"]) == 0:
-			d["b3"] = int(d.get("b3", 0)) & 0xFD
+			d["b3"] = int(KFObjRec.val(d, "b3", 0)) & 0xFD
 			stamp.call(GATE_MOVING)
 			if sound.is_valid():
 				sound.call()            # 0x800476d4, after the stamp
@@ -594,7 +645,7 @@ static func gate_step(d: Dictionary, clear: Callable, stamp: Callable,
 
 
 # @port helper -- hands wall_step player_in_rect over its rectangle and stamp_table
-func _wall(d: Dictionary) -> void:
+func _wall(d) -> void:
 	var r: Array = d["rect"]
 	wall_step(d, func() -> bool: return KFObjects.player_in_rect(player.gx, player.gz,
 			int(r[0]), int(r[1]), int(r[2]), int(r[3]), player.gy, int(r[4])),
@@ -605,7 +656,7 @@ func _wall(d: Dictionary) -> void:
 # scale, lock and +1; `inside` is player_in_rect over its rectangle,
 # `stamp(sel)` lays its table down. tools/doors.py wall_step.
 # @orig game:0x80048ecc object_interpreter+0x1ebc  status:verified -- opcode 0x54's arm: 140 of 140 frames of the game's own, run over a1 by tools/mipsrun.py with the player put in its rectangle (one that stays open, one that shuts), as tools/doors.py wall_step
-static func wall_step(d: Dictionary, inside: Callable, stamp: Callable) -> void:
+static func wall_step(d, inside: Callable, stamp: Callable) -> void:
 	var st := int(d["state"])
 	if st == 1:
 		d["counter"] = (int(d["counter"]) + 0x100) & 0xFFFF
@@ -622,7 +673,7 @@ static func wall_step(d: Dictionary, inside: Callable, stamp: Callable) -> void:
 			return
 		stamp.call(1)
 		d["state"] = 1
-		d["scale"] = 0x1000
+		_scale(d, 0x1000)
 		return
 	if st == 0x20:
 		d["counter"] = (int(d["counter"]) + 0x80) & 0xFFFF
@@ -632,7 +683,7 @@ static func wall_step(d: Dictionary, inside: Callable, stamp: Callable) -> void:
 		d["counter"] = 0
 		d["state"] = 0
 		stamp.call(0)
-		d["scale"] = 0
+		_scale(d, 0)
 		return
 	if st == 0x63:
 		return
@@ -642,7 +693,7 @@ static func wall_step(d: Dictionary, inside: Callable, stamp: Callable) -> void:
 # collide_query(the gate, 0x1130, 0xc80, 0xc0) is 0: no awake creature within
 # its radius + 0x1130 and the player not within 0x1130 + 0x320.
 # @orig game:0x80033f38 collide_query  status:verified -- the gateway's test, the lift's with 0x1130; 0xc0 among effects.gd collide_query's cases, whose two asks these are
-func _gate_clear(d: Dictionary) -> bool:
+func _gate_clear(d) -> bool:
 	var x := int(d["x"])
 	var y := int(d["y"])
 	var z := int(d["z"])
@@ -656,7 +707,7 @@ func _gate_clear(d: Dictionary) -> bool:
 # The gate's model, standing while shut and lifted by its counter: the
 # animation +1 names at the counter's clock, as a lift door's.
 # @orig game:0x8003e34c draw_model_plain  status:partial -- the gate's model at the counter's frame
-func _draw_gate(d: Dictionary) -> void:
+func _draw_gate(d) -> void:
 	var nd: Node3D = d["node"]
 	if nd == null:
 		return
@@ -678,7 +729,7 @@ func _draw_gate(d: Dictionary) -> void:
 # tiles of the drawn layer kept in `drawn` to show or hide the door's tNNN
 # cells. Without a grid in hand the cells take the table's bytes as they are.
 # @port engine -- KFObjPlace.stamp_table, then the collision's copies and the drawn tiles kept with the grid
-func _stamp_table(d: Dictionary, t: int, sel: int) -> void:
+func _stamp_table(d, t: int, sel: int) -> void:
 	if t == 1:
 		d["tile_open"] = sel == 1
 	else:
@@ -689,7 +740,7 @@ func _stamp_table(d: Dictionary, t: int, sel: int) -> void:
 	var glo := 0 if hi == 3 else 5
 	var cells: PackedInt32Array = player.coll.cells
 	var upper: PackedByteArray = player.coll.upper
-	var has_grid := KFGrid.bytes.size() == KFGrid.SIZE and d.has("tables") and KFObjPlace.load_stamps()
+	var has_grid: bool = KFGrid.bytes.size() == KFGrid.SIZE and d.has("tables") and KFObjPlace.load_stamps()
 	if has_grid:
 		KFObjPlace.stamp_table(player.coll, int(d["stamp_b0"]), int(d["x"]), int(d["z"]),
 			int(d["yaw"]), int(d["tables"][t]), sel, 0xFF)
@@ -729,7 +780,7 @@ func _stamp_table(d: Dictionary, t: int, sel: int) -> void:
 # tile is one draw_terrain draws.
 # @orig game:0x8003e34c draw_model_plain  status:partial -- the model while the scale is not 0, at the counter's frame
 # @orig game:0x8003c1b8 draw_terrain+0x1e8  status:transcribed -- a cell is drawn while its tile is under 0xf0: draw_terrain's test, not draw_tile's
-func _draw_lift(d: Dictionary) -> void:
+func _draw_lift(d) -> void:
 	var nd: Node3D = d["node"]
 	if d["tiles"]:
 		var shown := false
@@ -770,7 +821,7 @@ func follow(slot: int, op: int, state: int, counter: int, third: int) -> void:
 					want = GATE_OPEN
 				elif state == 0:
 					want = GATE_SHUT
-				if want != int(d.get("laid", GATE_SHUT)):
+				if want != int(KFObjRec.val(d, "laid", GATE_SHUT)):
 					_stamp(d, want * int(d["w"]))
 					d["laid"] = want
 		return
@@ -782,77 +833,31 @@ func follow(slot: int, op: int, state: int, counter: int, third: int) -> void:
 		if op == 1:
 			d["yaw"] = third
 			var open := state == 2 and counter > STAMP_OPEN and counter <= CLOSE_AT
-			if open != bool(d.get("open", false)):
+			if open != bool(KFObjRec.val(d, "open", false)):
 				_stamp(d, 0 if open else 2)
 		else:
-			d["scale"] = third
+			_scale(d, third)
 			var tile := state != 0
 			var shape := (state == 1 and counter >= LIFT_PASSABLE) \
 				or (state >= 2 and state <= LIFT_WAIT)
-			if tile != bool(d.get("tile_open", false)):
+			if tile != bool(KFObjRec.val(d, "tile_open", false)):
 				_stamp_table(d, 1, 1 if tile else 0)
-			if shape != bool(d.get("shape_open", false)):
+			if shape != bool(KFObjRec.val(d, "shape_open", false)):
 				_stamp_table(d, 0, 1 if shape else 0)
 		return
 
 
-# stamp_rect (0x800445b8) over the port's collision cells, with the mask the
-# doors and gates use (0x2d): layer 1's rotation (added to by the turn), its
-# shape, and bit 0x40 of its +9 -- the fence, a wall to the creatures alone,
-# which an open gate's template has and a shut one's has not. The tile (mask 1)
-# is the same in the templates the port's levels use. `shift` is where the
-# template sits relative to p[+0x13]: 0 open, 1 closed, 2 closed again.
-# @orig game:0x800445b8 stamp_rect  status:transcribed
-func _stamp(d: Dictionary, shift: int) -> void:
+# The stamp a door's or a gate's arm asks for, with the mask they use (0x2d):
+# the upper layer's tile, its rotation (the turn added), its shape, and bit
+# 0x40 of its +9 -- the fence, a wall to the creatures alone, which an open
+# gate's template has and a shut one's has not. `shift` is where the template
+# sits relative to p[+0x13]: 0 open, 1 closed, 2 closed again.
+# @port helper -- stamp_rect's arguments out of the door's record
+func _stamp(d, shift: int) -> void:
 	d["open"] = shift == 0
 	var t: Array = d["tail"]
-	var b0 := int(d["b0"])
-	if not (b0 & 2):
-		return
-	var sx := int(t[3]) + shift
-	var sz := int(t[4])
-	var dx := int(t[1])
-	var dz := int(t[2])
-	var w := int(d["w"])
-	var h := int(d["h"])
-	if sx == 0xFF or dx == 0xFF or w == 0xFF:
-		return
-	var rot := (-(int(d["yaw0"]) >> 10)) & 3
-	var step := 1
-	var row := 80
-	if rot == 1:
-		step = -80
-		row = 1
-		dz += w - 1
-	elif rot == 2:
-		step = -1
-		row = -80
-		dx += w - 1
-		dz += h - 1
-	elif rot == 3:
-		step = 80
-		row = -1
-		dx += h - 1
-	var cells: PackedInt32Array = player.coll.cells
-	var fence: PackedByteArray = player.coll.fence
-	var src := sz * 80 + sx
-	var dst := dz * 80 + dx
-	for _r in h:
-		var s := src
-		var o := dst
-		for _c in w:
-			if MASK & 4:
-				cells[o * 6 + 4] = (cells[s * 6 + 4] + rot) & 3
-			if MASK & 8:
-				cells[o * 6 + 3] = cells[s * 6 + 3]
-			if MASK & 0x20 and not fence.is_empty():
-				fence[o] = (fence[o] & 1) | (fence[s] & 2)
-			s += 1
-			o += step
-		src += 80
-		dst += row
-	player.coll.cells = cells
-	player.coll.fence = fence
+	stamp_rect(int(d["b0"]), int(t[3]) + shift, int(t[4]), int(t[1]), int(t[2]),
+		int(d["w"]), int(d["h"]), int(d["yaw0"]), MASK)
 
 
 # stamp_rect (0x800445b8) as a level's own code or an arm asks it, any mask:

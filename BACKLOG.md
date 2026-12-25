@@ -1402,8 +1402,9 @@ each one is also in its function's marker, as `partial` and what differs:
   things, the seals and Orladin's pedestals keep their records in it**:
   `loot.gd`'s rows are views of them (`godot/objrec.gd`, each field at the
   offset its arm uses -- a fall's speed at `+0x3e`, its angle of rest at
-  `+0x2a`, the bob's height at `+0x40`). What is left: `doors.gd`, the
-  levers' and traps' `held_locks` and the pedestals still keep their own,
+  `+0x2a`, the bob's height at `+0x40`), and since 2026-12-26 so are the
+  pedestals' and `doors.gd`'s doors, lifts, gates and hidden walls. What is
+  left: the levers' and traps' `held_locks` still keep their own,
   which the table is kept from once a frame -- each of them onto the table
   in turn, and `views()` and `_bytes_back`'s object half going; the fields `views()` does not
   carry stay what the first frame or the levels' code left; the drops and the things the level's code makes
@@ -1902,6 +1903,31 @@ A freeze of the game's own came out of it too: `player_horizontal` never
 returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
+
+**Found later, and fixed: the frame a teleport happens in (2026-12-26).** Level 7's
+teleports, woken, are in the sequences now (`tools/worldframe.py --only
+object`). The game draws `screen_capture`'s 64 frames inside the teleport's
+arm and then runs the rest of the frame -- the other objects, the player, the
+creatures, the effects. The port played them and lost that rest; it goes on
+where it stopped now, as after a scene's fades. And what is cast in that very frame looks by
+the view's yaw as the arm wrote it (`0x801b260a`, the whole halfword), which
+the port worked out again from the facing: the effects and the levels' own
+code read the player's `seen` now. 25 teleports, 4153 of 4153 frames.
+
+**Found later, and fixed: the doors' records, and what a shove leaves in the grid (2026-12-26).**
+The doors, the lifts, the gates and the hidden walls keep their records in the
+object table now (`doors.gd _of`): the counts, `+1`, `+0xe`, the scales and
+the other leaf's yaw were the port's own and left out of the comparison, and
+nothing of a door is left out any more. `tools/worldframe.py` compares the
+**level grid** too, all 64 000 bytes, with the collision's copies of it and
+each cell's count against the marks the port works out. That found one thing: a door
+that shoves the player writes the place and no mark, and the player's tick
+takes its mark off where it stands by then -- so a shove across the edge of a
+cell leaves one mark too many behind and one too few ahead, until the level is
+read again, as a warp on the level in hand does. The same goes for the
+creatures `world_slide` moves (levels 25 and 27).
+A door's stamp goes into the port's grid as well as into the collision's cells.
+14 625 of 14 625 frames of USE over all levels, seed 0x82.
 
 **Found later, and fixed: a key on its pedestal, byte for byte (2026-12-25).**
 `tools/worldframe.py --only item` now stands before free pedestals with their

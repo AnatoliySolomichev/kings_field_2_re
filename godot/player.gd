@@ -1329,7 +1329,8 @@ func _tick(dir: Vector3, controller := true) -> void:
 # menu.gd), so the frame stops where it stands and _process ends it once
 # nothing holds. Until 2026-12-25 the rest ran at once, before the thing was
 # taken, and the level's code not at all that frame. A scene's movie and its
-# fades are among them; a crossing's fade (crossing.gd) is not: the world it
+# fades are among them, and the frames either side of a teleport (capture.gd,
+# until 2026-12-26 the rest of that frame was lost); a crossing's fade (crossing.gd) is not: the world it
 # leaves ends with it.
 var held_at := 0                     # where the frame cut short goes on: -1 the objects' walk, 1 the controller, 2 its caps and arm, 3 the turn past the button's thing, 4 the menu's test, 5 the end; 0 none
 var held_controller := true
@@ -1354,6 +1355,9 @@ func _holds() -> bool:
 	var an := get_node_or_null("../Actors")
 	var cr := get_node_or_null("../Crossing")
 	if cr != null and bool(cr.get("scene_held")):
+		return true
+	var cap := get_node_or_null("../Capture")
+	if cap != null and bool(cap.get("visible")):       # screen_capture's frames, inside a teleport's arm
 		return true
 	return (lt != null and lt.has_method("_inside") and lt._inside()) or (m != null and str(m.get("state")) != "") \
 		or (an != null and an.get("statue") != null and not an.statue.is_empty())

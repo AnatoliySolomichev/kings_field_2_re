@@ -2086,7 +2086,13 @@ in hand that is not `player_controller`'s own -- a pad's arm, the level's code -
 moves the player between the two: the mark it had stays where it was, and one is
 taken off where it is put down, until the level is read again. There a cell a
 creature alone marks counts 0, and it is walked through; one nothing marks counts
-0x3f, and is asked after for nothing (`collision.gd drift`). Then
+0x3f, and is asked after for nothing (`collision.gd drift`). A door's shove
+(`0x800482e4`, `0x80047b10`, `0x80047f74`) moves the player the same way, inside
+the objects' pass, so a shove over the edge of a cell leaves the cells about the
+door wrong too; and `world_slide` moves every creature without its mark, though
+the arm that calls it takes the player's off and lays it again. A teleport of
+level 7's leaves nothing wrong: its arm takes the mark off and
+`place_player_on_terrain` lays it again. Then
 `object_collide` (`0x80045ac8`) answers with the first slot hit, the mask gains
 `0x20`, and `current_object`, which it skips, is 0 by then -- the interpreter
 clears it (`0x8004b4ec`) when its pass ends.
@@ -3198,8 +3204,9 @@ purpose is caught.
 frames of `double_cycles`), each leaf a node of its own (`level3d.py`,
 `dNNN`, the partner's row in its door's). The stamps change the shapes and
 the fence only, and that is all the two templates differ in: their tiles are
-the same. Not kept: `+1`, `+0xe`, the partner's class (the port draws with a
-depth buffer) and the sounds. Run headless on level 12: door 12 opens from
+the same. The door's row is a view of its record, `+1`, `+0xe` and the
+partner's bytes among them (the port draws with a depth buffer, and reads
+neither). Run headless on level 12: door 12 opens from
 USE, both leaves a quarter turn apart and back, the doorway's shapes 59, 25,
 19, 24, 58, 23 giving way to 2, 22, 1, 1, 0, 21 and back, holding while the
 player stands in it; key door 115 says "Locked", and after key 0x8c opens.

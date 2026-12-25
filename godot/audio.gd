@@ -496,7 +496,7 @@ func tone_of(type: int) -> int:
 
 # A door's sound where it stands: object_sound(r, its row's +0xf).
 # @port engine -- the doors' object_sound acted out
-func door(d: Dictionary) -> void:
+func door(d) -> void:
 	object([int(d["x"]), int(d["y"]), int(d["z"])], tone_of(int(d["type"])))
 
 

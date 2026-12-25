@@ -83,6 +83,7 @@ func _ready() -> void:
 	actors.resize(SLOTS)
 	if player and player.get("coll") is KFCollision:
 		coll = player.get("coll")
+		coll.others = marks_cell
 	else:
 		coll = KFCollision.new()
 		coll.load_from("res://coll%02d.json" % level)
@@ -1334,6 +1335,8 @@ func slide(dx: int, dz: int) -> void:
 		var a = actors[k]
 		if a == null or not a.has("px"):
 			continue
+		if int(a["st"]) == ACTIVE:           # its mark stays, as the player's does
+			coll.moved(int(a["px"]), int(a["pz"]), int(a["px"]) + dx, int(a["pz"]) + dz, int(a["radius"]))
 		a["px"] = int(a["px"]) + dx
 		a["pz"] = int(a["pz"]) + dz
 		_place(k)

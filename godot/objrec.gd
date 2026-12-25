@@ -32,6 +32,10 @@ extends RefCounted
 var k := -1                            # the slot
 var extra := {}                        # what the row carries that is not the record
 var present := {}                      # the record's fields the row was given or has set
+# names of this row's own: name -> [slot, offset, bytes, signed], asked before
+# FIELDS -- a door's counter is at +0x40 where a lift's is at +0xa, and a
+# pair's leaf turns the other one's record too
+var alias := {}
 
 # [offset, bytes, signed] of each field kept in the table
 const FIELDS := {
@@ -42,16 +46,17 @@ const FIELDS := {
 	"vel": [0x3E, 2, true], "n": [0x40, 1, false], "base": [0x40, 4, true],
 	"spring": [0x40, 2, true], "trap": [0x3C, 1, false], "count": [0x3C, 1, false],
 	"inside": [0x3A, 2, false], "bias": [0xE, 2, false],
-	"sx": [0x2C, 2, false], "sy": [0x2E, 2, false], "sz": [0x30, 2, false],
+	"b3": [0x3, 1, false], "sx": [0x2C, 2, false], "sy": [0x2E, 2, false], "sz": [0x30, 2, false],
 }
 
 
 # A row for slot k: the record's fields `d` has written into the table, the
 # rest kept beside it.
 # @port engine -- a row's dictionary into a view of its record
-static func wrap(slot: int, d: Dictionary) -> KFObjRec:
+static func wrap(slot: int, d: Dictionary, names := {}) -> KFObjRec:
 	var r := KFObjRec.new()
 	r.k = slot
+	r.alias = names
 	for key in d:
 		r._set(StringName(key), d[key])
 	return r
@@ -60,6 +65,11 @@ static func wrap(slot: int, d: Dictionary) -> KFObjRec:
 # @port helper -- a field of the record, or what the row keeps beside it
 func _get(p: StringName):
 	var key := str(p)
+	if alias.has(key):
+		var f: Array = alias[key]
+		var v := KFObjTable.u8(f[0], f[1]) if int(f[2]) == 1 else (
+			KFObjTable.u16(f[0], f[1]) if int(f[2]) == 2 else KFObjTable.s32(f[0], f[1]))
+		return v - 0x10000 if bool(f[3]) and int(f[2]) == 2 and v & 0x8000 else v
 	if FIELDS.has(key):
 		var f: Array = FIELDS[key]
 		var v := KFObjTable.u8(k, int(f[0])) if int(f[1]) == 1 else (
@@ -79,8 +89,12 @@ func _get(p: StringName):
 # @port helper -- a field of the record into the table, or beside it
 func _set(p: StringName, v) -> bool:
 	var key := str(p)
-	if key == "k" or key == "extra" or key == "present":
+	if key == "k" or key == "extra" or key == "present" or key == "alias":
 		return false
+	if alias.has(key):
+		var f: Array = alias[key]
+		KFObjTable.put(f[0], f[1], f[2], int(v))
+		return true
 	if FIELDS.has(key):
 		var f: Array = FIELDS[key]
 		KFObjTable.put(k, int(f[0]), int(f[1]), int(v))
@@ -108,7 +122,7 @@ func _set(p: StringName, v) -> bool:
 # @port helper -- whether the row has `key`, as a dictionary would say
 func has(key) -> bool:
 	var s := str(key)
-	return FIELDS.has(s) or s == "pos" or s == "angles" or extra.has(s)
+	return FIELDS.has(s) or alias.has(s) or s == "pos" or s == "angles" or extra.has(s)
 
 
 # @port helper -- `key`, or `default` when the row has none

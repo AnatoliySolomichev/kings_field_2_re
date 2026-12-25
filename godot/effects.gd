@@ -1432,13 +1432,14 @@ func _tick_vaculacia(s: int) -> void:
 # --- the weapons' other spells ----------------------------------------------
 
 # The view's angles as an arm copies them (view_angles, 8 bytes): the pitch,
-# the yaw, the roll 0.
+# the yaw, the roll; the fourth halfword 0.
 # @port helper -- view_angles from the world's fields
 func _view() -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(8)
 	b.encode_s16(0, int(world.field("vp")))
 	b.encode_s16(2, int(world.field("vy")))
+	b.encode_s16(4, int(world.field("vr")))
 	return b
 
 
@@ -3865,9 +3866,10 @@ func field(name: String) -> int:
 		"pz": return int(player.get("gz"))
 		"s18": return surface18
 		"cs": return collision_surface
-		"vp": return int(player.call("view_pitch_now")) if player.has_method("view_pitch_now") else 0
+		"vp", "vr":                     # view_angles as the controller's end, or a teleport's arm, left them
+			return int(player.get("seen")[0 if name == "vp" else 2]) if player.get("seen") is Array else 0
 		"pw": return 0                  # 0x801b25fc: not kept by the port
-		"vy": return (int(player.get("facing")) + int(player.get("tilt")[1])) & 0xFFFF
+		"vy": return int(player.get("seen")[1]) & 0xFFFF if player.get("seen") is Array else int(player.get("facing"))
 		"pvx": return int(player.get("step").x)
 		"pvy": return int(player.get("step").y)
 		"pvz": return int(player.get("step").z)

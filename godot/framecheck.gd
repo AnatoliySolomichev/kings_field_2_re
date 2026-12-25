@@ -17,6 +17,9 @@ const ST := preload("res://selftest.gd")
 const TORNADO := 0x0F
 const SPEAKER := 0xA6
 const LOOT := preload("res://loot.gd")
+var floor_moved := true            # a byte of the game's grid other than a count, this frame
+var held := []                     # the port's copies of the grid as last looked at
+var grids := {}                     # level -> the game's level_grid, as its first sequence has it
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
 
 
@@ -48,6 +51,10 @@ func _run(s: Dictionary) -> bool:
 	var an = world.get_node("Actors")
 	var fx = world.get_node("Effects")
 	loot.objects_frame()                    # the first pass whole, as objectcheck.gd's
+	for k in KFObjTable.COUNT if bool(s.get("woken", false)) else 0:
+		if KFObjTable.u8(k, 4) == KFTeleports.OP:
+			KFObjTable.put(k, 1, 1, 0x81)
+			loot.fired[k] = 0
 	loot.table_sync()
 	var b: PackedByteArray = str(s["table"]).hex_decode()
 	var why := _differs(b, loot)
@@ -79,6 +86,12 @@ func _run(s: Dictionary) -> bool:
 	var ab := str(s["actors"]).hex_decode()
 	var eb: PackedByteArray = str(s["effects"]).hex_decode()
 	var flags: PackedByteArray = str(s["flags"]).hex_decode()
+	var grid := _grid_of(s)
+	floor_moved = true
+	if why == "":
+		why = _grid_differs(grid, pl, an)
+		if why != "":
+			why = "as it comes in: " + why
 	var f := 0
 	var scened := false                     # a scene keeps its number, its count and the view in player_velocity's halves
 	for fr in s["frames"]:
@@ -88,12 +101,18 @@ func _run(s: Dictionary) -> bool:
 			_patch(b, fr[3])
 			_patch(ab, fr[4])
 			var stormy := _tornado(eb)          # up as the frame began: its last strike
+			var puff: PackedByteArray = fx.tick_frame.slice(0x50, 0x56)      # a tornado's alone: one that came and went inside the frame
 			_patch(eb, fr[5])
 			_patch(flags, fr[6])
 			_patch(pack, fr[7])
+			_patch(grid, fr[11])
+			floor_moved = false
+			for i in range(0, fr[11].size(), 2):
+				floor_moved = floor_moved or int(fr[11][i]) % 10 != 2
 			KFPad.now = int(fr[0])
 			pl._tick(Vector3.ZERO)
 			_pump(pl, loot, an, fr[8], fr[10], int(fr[0]))
+			stormy = stormy or fx.tick_frame.slice(0x50, 0x56) != puff
 			scened = scened and not int(pl.pstate) in [3, 5, 0x10] or int(pl.pstate) in [7, 8, 9]
 			for e in fields:
 				var want := ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2]))
@@ -111,6 +130,8 @@ func _run(s: Dictionary) -> bool:
 			if why == "":
 				loot.table_sync()
 				why = _differs(b, loot)
+			if why == "":
+				why = _grid_differs(grid, pl, an)
 			if why == "" and _unset(eb, fx.m):
 				n -= 1
 				break
@@ -153,6 +174,7 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 	var cr = world.get_node_or_null("Crossing")
 	var at := 0
 	var reads := 0                              # the pad's since a thing's flight began
+	var flight := {}                            # the flight they are of: one may begin as another ends
 	for i in 3000:
 		if pl.held_at == 0 and not (KFGame.modal and pl._holds()):
 			return
@@ -161,7 +183,8 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 				KFPad.now = word                    # the controller reads the pad after the objects
 			pl._tick(Vector3.ZERO)
 			continue
-		reads = reads + 1 if not loot.give.is_empty() else 0
+		reads = 0 if loot.give.is_empty() else reads + 1 if is_same(loot.give, flight) else 1
+		flight = loot.give
 		KFPad.prev = KFPad.now
 		KFPad.now = KFPad.binding[KFPad.USE] if reads % 60 == 58 else 0   # the flight reads it once before its first frame
 		if doc != null and doc.is_open():       # shut as the game's run shut it: in the wait by that button, or its fade in
@@ -188,6 +211,9 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 			menu._process(1.0 / 15.0)
 		an._process(1.0 / 15.0)
 		loot._process(1.0 / 15.0)
+		var cap = world.get_node_or_null("Capture")
+		if cap != null and cap.visible:         # a teleport's frames, at once
+			cap._finish()
 		if cr.scene_held:
 			if cr.movie != null:                # to its end at once
 				cr._movie_done()
@@ -290,4 +316,68 @@ func _effects(want: PackedByteArray, got: PackedByteArray) -> String:
 				out.append("+0x%x %x/%x" % [i, want[o + i], got[o + i]])
 		if not out.is_empty():
 			return "effect %d, kind 0x%x (the game/the port): %s" % [k, want[o + 1], " ".join(out.slice(0, 12))]
+	return ""
+
+
+# @port check -- the game's level_grid as a sequence begins: the level's, and what differs of it
+func _grid_of(s: Dictionary) -> PackedByteArray:
+	var lv := str(int(s["level"]))
+	if not grids.has(lv):
+		grids[lv] = str(doc_grids[lv]).hex_decode()
+	var g: PackedByteArray = grids[lv].duplicate()
+	_patch(g, s["grid"])
+	return g
+
+
+# The game's grid against what the port walks by: the two layers' shape,
+# rotation and height, the upper tile, the lighting classes and the fences,
+# and the six bits of a cell's count -- the objects' marks, the awake
+# creatures', the player's and what a warp left.
+# @port check -- the port's cells and marks against the 64 000 bytes, or "" when alike
+func _grid_differs(g: PackedByteArray, pl, an) -> String:
+	var c = pl.coll
+	var n: PackedInt32Array = PackedInt32Array()
+	n.resize(6400)
+	for i in mini(c.occ.size(), 6400):
+		n[i] = int(c.occ[i]) + (0 if c.drift.is_empty() else int(c.drift[i]))
+	var laid := [[pl.gx, pl.gz, KFCollision.PLAYER_MARK, 1]]
+	for a in an.actors:
+		if a != null and int(a["st"]) == an.ACTIVE:
+			laid.append([a["px"], a["pz"], a["radius"], 1])
+	for m in laid:
+		var r := int(m[2]) + 0x800
+		for cz in range(maxi((int(m[1]) - r) >> 11, 0), mini((int(m[1]) + r) >> 11, 79) + 1):
+			for cx in range(maxi((int(m[0]) - r) >> 11, 0), mini((int(m[0]) + r) >> 11, 79) + 1):
+				n[cz * 80 + cx] += int(m[3])
+	for i in 6400:
+		if n[i] & 0x3F != g[10 * i + 2] >> 2:
+			return "cell (%d, %d)'s count: the game %d, the port %d" % [i % 80, i / 80, g[10 * i + 2] >> 2, n[i] & 0x3F]
+	# the rest moves seldom: looked at when the game's or the port's has
+	var own := KFGrid.bytes
+	var now := [c.cells.duplicate(), c.upper.duplicate(), c.light.duplicate(), c.fence.duplicate(), own.duplicate()]
+	if not floor_moved and now == held:
+		return ""
+	held = now
+	for i in 6400:
+		var o := 10 * i
+		var q := 6 * i
+		var why := ""
+		if c.cells[q] != g[o + 3] or c.cells[q + 3] != g[o + 8]:
+			why = "shapes: the game %d and %d, the port %d and %d" % [g[o + 3], g[o + 8], c.cells[q], c.cells[q + 3]]
+		elif c.cells[q + 1] != g[o + 2] & 3 or c.cells[q + 4] != g[o + 7] & 3:
+			why = "turns: the game %d and %d, the port %d and %d" % [g[o + 2] & 3, g[o + 7] & 3, c.cells[q + 1], c.cells[q + 4]]
+		elif c.cells[q + 2] != g[o + 1] or c.cells[q + 5] != g[o + 6]:
+			why = "heights: the game %d and %d, the port %d and %d" % [g[o + 1], g[o + 6], c.cells[q + 2], c.cells[q + 5]]
+		elif not c.upper.is_empty() and c.upper[i] != g[o + 5]:
+			why = "upper tile: the game %d, the port %d" % [g[o + 5], c.upper[i]]
+		elif c.light.size() >= 12800 and (c.light[2 * i] != g[o + 4] & 0x3F or c.light[2 * i + 1] != g[o + 9] & 0x3F):
+			why = "lights: the game %d and %d, the port %d and %d" % [g[o + 4] & 0x3F, g[o + 9] & 0x3F, c.light[2 * i], c.light[2 * i + 1]]
+		elif not c.fence.is_empty() and c.fence[i] & 3 != (g[o + 4] >> 6 & 1) | (g[o + 9] >> 5 & 2):
+			why = "fences: the game %d, the port %d" % [(g[o + 4] >> 6 & 1) | (g[o + 9] >> 5 & 2), c.fence[i]]
+		elif own[o] != g[o] or own[o + 1] != g[o + 1] or (own[o + 2] ^ g[o + 2]) & 3 or own[o + 3] != g[o + 3] \
+				or own[o + 4] != g[o + 4] or own[o + 5] != g[o + 5] or own[o + 6] != g[o + 6] \
+				or own[o + 7] != g[o + 7] or own[o + 8] != g[o + 8] or own[o + 9] != g[o + 9]:
+			why = "bytes: the game %s, the port %s" % [g.slice(o, o + 10).hex_encode(), own.slice(o, o + 10).hex_encode()]
+		if why != "":
+			return "cell (%d, %d)'s %s" % [i % 80, i / 80, why]
 	return ""

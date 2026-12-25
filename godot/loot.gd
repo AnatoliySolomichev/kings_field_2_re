@@ -205,6 +205,7 @@ var levers := []                   # the slots of opcodes 0x53, 0x56 and 0x58 (l
 var lever_rows := {}               # slot -> lootNN.json's row, with its node and skin
 var traps := []                    # the slots of the traps (traps.gd) and the pads (warps.gd)
 var trap_rows := {}                # slot -> what the arms read of its type, its nodes and skin
+var door_slots := {}               # doors.gd's and the other leaves', whose records are the table's own
 var trap_world := {}               # what the arms ask of the world
 var interp: KFInterpret = null     # object_interpreter's walk over them all (interpret.gd)
 
@@ -336,6 +337,13 @@ func _ready() -> void:
 	KFLevelState.apply_table(table, d, classes, _rand_fn())
 	KFLevelState.tables[lv] = table
 	take_stream(d)
+	var dn := get_node_or_null("../Doors")
+	if dn:
+		dn.take_stream(d)
+		for o in dn.doors + dn.lifts + dn.gates + dn.walls:
+			door_slots[int(o["slot"])] = true
+			if o.has("px"):
+				door_slots[int(o["partner"])] = true
 	KFScenes.reset()                       # level_load's, before the level's own hooks
 	loaded = true
 	call_deferred("_come_in")
@@ -360,7 +368,7 @@ func table_sync(objs := []) -> void:
 		objs = views()
 	for k in objs.size():
 		var o = objs[k]
-		if o != null and fired.has(k) and not rows.has(k):
+		if o != null and fired.has(k) and not rows.has(k) and not door_slots.has(k):
 			o["b40"] = int(fired[k])
 		KFObjTable.put_view(k, o)
 
@@ -488,7 +496,7 @@ func _live_field(at: int) -> int:
 		KFLevelIn.DROP_COUNT:
 			return int(counters[0x15E])
 		KFTicks.VIEW_YAW:
-			return player.coll._s16(player.facing + int(player.tilt[1]))
+			return int(player.seen[1])
 		KFTicks.MUSIC_ON:
 			return int(au.music_playing)
 		KFTicks.MUSIC:
@@ -1176,6 +1184,9 @@ func _ended(m: Dictionary) -> void:
 # The rest wait for the frames _process runs.
 # @port engine -- the arms' state 0 before the first frame is drawn, in slot order
 func _first_frame() -> void:
+	var dn := get_node_or_null("../Doors")
+	if dn:
+		dn.first_pass()
 	for k in KFObjTable.COUNT:
 		if KFObjTable.u8(k, 4) == 9:
 			KFObjects.hide_named(k)
@@ -1595,7 +1606,7 @@ func row_arm(k: int) -> void:
 		var ring := int(r["ring"])
 		var key = rows.get(GOLD_RING + ring) if ring < 10 else null
 		# the gate is asked of only once a key is there
-		var gate := _gate_of(int(r["tail"][3])) if key != null else {"lock": 0}
+		var gate = _gate_of(int(r["tail"][3])) if key != null else {"lock": 0}
 		if orladin_step(r, key, gate, player.coll):
 			KFInfo.note("pedestal: Orladin's key on slot %d, and the lock of slot %d is %d" % [
 				k, int(r["tail"][3]), int(gate["lock"])])
@@ -3246,15 +3257,6 @@ func views() -> Array:
 			# lid's spring, the seal's count, a bobbing thing's height, the
 			# clock -- handed back as it stands, not as the placement had it
 			_as_table(out[k], k)
-	var dn := get_node_or_null("../Doors")
-	if dn:
-		for d in dn.doors + dn.lifts + dn.gates + dn.walls:
-			var k := int(d["slot"])
-			if out[k] == null:
-				continue
-			out[k]["yaw"] = KFWeapon.s16(int(d["yaw"]))
-			out[k]["state"] = int(d["state"])
-			out[k]["lock"] = int(d["lock"]) if d.has("lock") else int(d["tail"][0])
 	for pd in pedestals:
 		var k := int(pd["slot"])
 		if out[k] == null:
@@ -3262,8 +3264,13 @@ func views() -> Array:
 		_as_table(out[k], k)
 		out[k]["lock"] = int(pd["lock"])
 		out[k]["state"] = int(pd["state"])
+	for k in door_slots:
+		if out[k] != null:
+			_as_table(out[k], k)
+			out[k]["state"] = KFObjTable.u16(k, 8)
+			out[k]["lock"] = KFObjTable.u8(k, 0x38)
 	for k in held_locks:
-		if out[k] == null:
+		if out[k] == null or door_slots.has(k):
 			continue
 		out[k]["op"] = int(held_locks[k]["op"])
 		out[k]["state"] = int(held_locks[k]["state"])
@@ -3302,14 +3309,11 @@ func _write_view(k: int, o: Dictionary) -> void:
 		if rows[k].has("ring"):
 			rows[k]["ring"] = int(o["b39"])
 		return
-	var dn := get_node_or_null("../Doors")
-	if dn:
-		for d in dn.doors + dn.lifts + dn.gates + dn.walls:
-			if int(d["slot"]) == k:
-				dn._set_lock(d, int(o["lock"]))
-				d["state"] = int(o["state"])
-				return
-	var g := _gate_of(k)
+	if door_slots.has(k):
+		KFObjTable.put(k, 0x38, 1, int(o["lock"]))
+		KFObjTable.put(k, 8, 2, int(o["state"]))
+		return
+	var g = _gate_of(k)
 	g["lock"] = int(o["lock"])
 	g["state"] = int(o["state"])
 	g["b3f"] = int(o.get("b3f", 0xFF))
@@ -3515,7 +3519,7 @@ func _pedestal(p) -> void:
 			KFInfo.note("pedestal: Ichrius' key rests on slot %d, and the %d teleports wake" % [
 				int(p["slot"]), teleports.size()])
 		return
-	var gate := _gate_of(int(p["tail"][3]))
+	var gate = _gate_of(int(p["tail"][3]))
 	var was := int(p["state"])
 	if pedestal_step(p, key, gate, player.coll, int(KFGame.level)):
 		KFInfo.note("pedestal: the key stands on slot %d, and the lock of slot %d is %d" % [
@@ -3576,11 +3580,12 @@ func teleport_arm(k: int) -> void:
 			get_parent().add_child(cap)
 		cap.play(dirs)
 	for c in m["calls"]:
-		if str(c[0]) == "place":
+		if str(c[0]) == "place":        # the arm takes the player's mark off and place_player_on_terrain lays it again
 			player.gx = KFTicks.s32(KFLevelIn.rd(m, KFTriggers.PLAYER_POS, 4))
 			player.gz = KFTicks.s32(KFLevelIn.rd(m, KFTriggers.PLAYER_POS + 8, 4))
 			player.layer = KFLevelIn.rd(m, KFTeleports.LAYER, 2)
 			player.facing = KFLevelIn.rd(m, KFTeleports.FACING, 2) & 0xFFF
+			player.seen[1] = KFWeapon.s16(KFLevelIn.rd(m, KFTeleports.VIEW_YAW, 2))      # what is cast in this very frame looks by it
 			player.rotation.y = float(player.facing) * TAU / 4096.0
 			player.place_on_terrain()
 			KFInfo.note("teleport: to cell (%d, %d), facing 0x%x" % [player.gx >> 11,
@@ -3598,10 +3603,10 @@ func _pedestal_target(slot: int) -> int:
 # The object in `slot` as the dictionary that holds its lock: a gate of
 # doors.gd's, or one kept here for anything else a pedestal names.
 # @port helper -- the object a pedestal serves, by slot
-func _gate_of(slot: int) -> Dictionary:
+func _gate_of(slot: int):
 	var dn := get_node_or_null("../Doors")
 	if dn:
-		for d in dn.gates:
+		for d in dn.doors + dn.lifts + dn.gates + dn.walls:
 			if int(d["slot"]) == slot:
 				return d
 	if not held_locks.has(slot):
@@ -3617,7 +3622,7 @@ func _gate_of(slot: int) -> Dictionary:
 # the walk is to wait for it.
 # @orig game:0x8005db30 object_give  status:verified -- whole, through give_test, give_start, give_step and _decide: tools/against.py, 600 of 600 whole runs of the game's own over levels 0, 1, 7 and 14, things and gifts, each frame's record and pitch, the pack, the gold and the banners
 func _give(r, at: int, gift := false) -> bool:
-	var g := {}
+	var g = {}
 	if int(r["op"]) == KEY_OP and int(r["type"]) in PEDESTAL_KEYS:
 		g = _gate_of(_pedestal_target(int(KFObjRec.val(r, "link", 0))))
 	var how := give_test(r, int(player.facing), int(KFGame.level), g)
@@ -3649,13 +3654,13 @@ func _give(r, at: int, gift := false) -> bool:
 # is a gate on the move (.L3); on level 7 a type 0x85 is taken only when the
 # player faces it within 0x100 of the angle opposite its own (.L4).
 # @orig game:0x8005dc5c object_give+0x12c  status:verified -- through tools/against.py's object_give, 600 of 600 whole runs of the game's own
-static func give_test(r, facing: int, lv: int, gate: Dictionary) -> int:
+static func give_test(r, facing: int, lv: int, gate) -> int:
 	if int(r["lock"]) != FREE:
 		return 0
 	if int(r["kind"]) == GOLD_KIND:
 		return 1
 	if int(r["op"]) == KEY_OP and int(r["type"]) in PEDESTAL_KEYS:
-		if int(gate.get("op", 0)) == 2 and int(gate.get("state", 0)) != 0:
+		if int(KFObjRec.val(gate, "op", 0)) == 2 and int(KFObjRec.val(gate, "state", 0)) != 0:
 			return 0
 	elif int(r["type"]) == 0x85 and lv == 7:
 		if not KFCreatureAI.facing_test(KFWeapon.s16(facing + 0x800), KFWeapon.s16(int(r["angles"][1])), 0x100):

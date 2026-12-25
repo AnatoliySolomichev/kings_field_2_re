@@ -86,11 +86,13 @@ BUSY, PENDING = 0x8018FAD4, 0x8018FAE4        # level_change_busy, and the block
 STR_PLAY, CLEAR_MOVEMENT, CUT_NUMBER, CUT_RECORD = 0x80060D20, 0x8002B6F0, 0x801E8260, 0x801E825C
 MOVIES = 0x10                        # a scene's record below it names its movie, the inns' a dream by rand
 CUTSCENE_RESET, SCENE_OP, PAD_OP, GOLD, INN_PRICE = 0x80061918, 0xE4, 0xEB, 0x801B2534, 150
-# fade_frames, res_wait, MoveImage, DrawSync, SsSetMVol, SsSeqPause and SsSeqReplay: the frames and the sound of a scene
-SCENERY = (0x80046C00, 0x80019AB4, 0x80079E90, 0x80079BA0, 0x800699D8, 0x8007311C, 0x80067ACC)
+# fade_frames, res_wait, MoveImage, DrawSync, SsSetMVol, SsSeqPause, SsSeqReplay and screen_capture: the frames and the sound of a scene or a teleport
+SCENERY = (0x80046C00, 0x80019AB4, 0x80079E90, 0x80079BA0, 0x800699D8, 0x8007311C, 0x80067ACC, 0x8003DAEC)
 HOME = {0x82: 4, 0x83: 17, 0x84: 5, **{PLACES + i: i for i in range(12)}}      # the things that take the player to a level, and which
 PEDESTALS = {0x101: 0x8D, 0x102: 0x88, 0x13F: 0x86, 0x140: 0x85}      # their types, and the key each holds
 FACED = 0x140                        # the one that asks to be faced
+GRID, GRID_SIZE = 0x801D4464, 64000  # level_grid: 80 x 80 cells of ten bytes
+TELEPORT_OP = 0xE8
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
@@ -158,6 +160,18 @@ class Ends(Exception):
 def _seen(cpu, k):
     a, n = WATCHED[k]
     return bytes(cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + n])
+
+
+def _grid(cpu):
+    return bytes(cpu.ram[GRID & 0x1FFFFF:(GRID & 0x1FFFFF) + GRID_SIZE])
+
+
+def _changed(was, now):
+    """[index, byte, ...] of what differs, a chunk alike passed over."""
+    if was == now:
+        return []
+    return [v for o in range(0, len(now), 256) if now[o:o + 256] != was[o:o + 256]
+            for i in range(o, min(o + 256, len(now))) if now[i] != was[i] for v in (i, now[i])]
 
 
 def _job(job):
@@ -344,7 +358,7 @@ def _job(job):
     scenes = [k for k in working if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == SCENE_OP
               or cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == PAD_OP and cpu.rd(O.TABLE + O.STRIDE * k + 0x38, 1) == lv]
     how, face = rg.random() if only is None else ONLY[only], rg.randrange(0x1000)
-    before = fight = talk = False
+    before = fight = talk = woken = False
     if creatures and how < 0.4:                # face to face with one, and at it
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
@@ -390,6 +404,14 @@ def _job(job):
         x, y, z = x + rg.randrange(-0x1000, 0x1000), y - 0x100, z + rg.randrange(-0x1000, 0x1000)
     elif working and how < 0.95:
         x, y, z = O._by(rg, cpu, rg.choice(working))
+        gates = [O.TABLE + O.STRIDE * k for k in working if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == TELEPORT_OP]
+        if gates and rg.random() < 0.5:        # level 7's awake, as Ichrius' key leaves them, and in one
+            for a in gates:
+                cpu.wr(a + 1, 1, 0x81)
+                cpu.wr(a + 0x40, 1, 0)
+            a, woken = rg.choice(gates), True
+            x, z = ((cpu.rd(a + 0x38 + i, 1) << 11) + rg.randrange(max(cpu.rd(a + 0x3A + i, 1), 1) << 11) for i in (0, 1))
+            y = R.s32(cpu.rd(a + 0x18, 4)) - 0x100
     else:
         x, y, z = rg.randrange(0x1000, 0x27000), -0x3000, rg.randrange(0x1000, 0x27000)
     x, z = min(max(x, 0x1000), 0x27000), min(max(z, 0x1000), 0x27000)
@@ -413,13 +435,13 @@ def _job(job):
     cpu.wr(ACTOR_FRAMES, 4, 0)
     anywhere = int(fight or talk) or rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
     cpu.wr(SPAWN_ANYWHERE, 1, anywhere)
-    was = {k: _seen(cpu, k) for k in WATCHED}
+    was, grid = {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu)
     seq = {"level": lv, "weapon": weapon, "anywhere": anywhere, "seed": st["next"], "bind": bind, "block": was["player"].hex(),
            "speaker": cpu.rd(against.SCRIPT_SPEAKER, 1),
            "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
            "flags": was["flags"].hex(), "told": told.hex(),
-           "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "held": [], "frames": []}
+           "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": grid, "woken": woken, "held": [], "frames": []}
 
     def frame(w):
         st["pad"] = w
@@ -436,12 +458,12 @@ def _job(job):
             if cpu.rd(R.PLAYER_STATE, 1) == WARPED and cpu.rd(CUT_NUMBER, 1) == 0xFF or cpu.rd(BUSY, 2) and cpu.rd(PENDING, 1) != 0xFF:
                 break                                     # a pad's, a scene's or a crossing's from here
             load(cpu)
-            now = {k: _seen(cpu, k) for k in WATCHED}
+            now, floor = {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu)
             seq["held"] += st["held"]
             pages, left, menus, st["pages"], st["held"], st["left"], st["menus"] = st["pages"], st["left"], st["menus"], [], [], [], []
-            seq["frames"].append([w, st["next"]] + [[v for i in range(len(now[k])) if now[k][i] != was[k][i]
-                                                     for v in (i, now[k][i])] for k in WATCHED] + [pages, left, menus])
-            was = now
+            seq["frames"].append([w, st["next"]] + [_changed(was[k], now[k]) for k in WATCHED]
+                                 + [pages, left, menus, _changed(grid, floor)])
+            was, grid = now, floor
     except Ends:
         cpu.r[29] = mipsrun.STACK
     except (mipsrun.Stop, AssertionError) as e:
@@ -453,7 +475,11 @@ def _job(job):
 def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=None):
     jobs = [(lv, n, seed, most, only) for lv in levels for n in range(count)]
     with ProcessPoolExecutor(12) as pool:
-        return {"player": P.BLOCK, "sequences": [s for s in pool.map(_job, jobs) if s["frames"]]}
+        made, grids = [s for s in pool.map(_job, jobs) if s["frames"]], {}
+    for s in made:                             # a level's grid once, a sequence's what differs from it
+        first = grids.setdefault(s["level"], s["grid"])
+        s["grid"] = _changed(first, s["grid"])
+    return {"player": P.BLOCK, "grids": {lv: g.hex() for lv, g in grids.items()}, "sequences": made}
 
 
 def export(out, levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=None):

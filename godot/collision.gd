@@ -58,10 +58,12 @@ var isqrt_below := PackedInt32Array()   # the 192 halfwords 640 bytes before it
 var sin_table := PackedInt32Array()
 var ratan_table := PackedInt32Array()
 var occ := PackedInt32Array()        # each cell's occupancy count, byte +2 >> 2
-# The marks a warp on the level in hand leaves wrong: the player's stays where
-# the player was, and player_controller takes one off where the player is put
-# down (crossing.gd _jump). [x, z, 1 or -1] each, until the level is read again
-var drift := []
+# What of each cell's count is left wrong by whatever moves a thing without
+# its mark -- a warp on the level in hand, a door's shove, world_slide's
+# creatures: the mark stays where the thing was, and its tick takes one
+# off where it is now (`moved`). Empty until something does; the level read
+# again clears it.
+var drift := PackedInt32Array()
 const PLAYER_MARK := 0x320           # the radius the player's own mark is laid with
 var others: Callable                 # others.call(cx, cz): the creatures' marks on a cell, asked for while there is drift
 var objects_off := {}                # slots object_collide skips: +0 gone 0 since the export
@@ -959,14 +961,34 @@ static func marks(px: int, pz: int, r: int, cx: int, cz: int) -> bool:
 	return cx >= (px - r) >> 11 and cx <= (px + r) >> 11 and cz >= (pz - r) >> 11 and cz <= (pz + r) >> 11
 
 
+# A thing put from one place to another by something that leaves grid_mark
+# alone: the mark of the first stays, and the thing's own tick takes one off
+# about the second.
+# @port helper -- the two marks into `drift`, when they are not the same cells
+func moved(x: int, z: int, tx: int, tz: int, r := PLAYER_MARK) -> void:
+	r += 0x800
+	if (x - r) >> 11 != (tx - r) >> 11 or (x + r) >> 11 != (tx + r) >> 11 \
+			or (z - r) >> 11 != (tz - r) >> 11 or (z + r) >> 11 != (tz + r) >> 11:
+		lay(x, z, r, 1)
+		lay(tx, tz, r, -1)
+
+
+# @port helper -- n onto `drift` over the cells within r of (x, z)
+func lay(x: int, z: int, r: int, n: int) -> void:
+	if drift.is_empty():
+		drift.resize(W * W)
+	for cz in range(maxi((z - r) >> 11, 0), mini((z + r) >> 11, W - 1) + 1):
+		for cx in range(maxi((x - r) >> 11, 0), mini((x + r) >> 11, W - 1) + 1):
+			drift[cz * W + cx] += n
+
+
 # A cell's count as collide_query tests it, six bits of the byte: the objects'
 # marks, `standing` those of what stands about, and what the warps left.
 # @port helper -- the level grid's +2 >> 2, summed
 func count(cx: int, cz: int, standing: int) -> int:
 	var n := standing + (0 if occ.is_empty() else occ[cz * W + cx])
-	for d in drift:
-		if marks(int(d[0]), int(d[1]), PLAYER_MARK, cx, cz):
-			n += int(d[2])
+	if not drift.is_empty():
+		n += drift[cz * W + cx]
 	return n & 0x3F
 
 

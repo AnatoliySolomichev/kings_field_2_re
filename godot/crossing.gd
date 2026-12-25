@@ -592,10 +592,7 @@ func _jump(plan: Dictionary) -> void:
 		at.z >> 11, int(plan["facing"]), str(KFGame.block)])
 	if bool(plan["same"]):
 		if player.held_at < 2:            # out of player_controller, whose own marks go with the player
-			var an0 := get_node_or_null("../Actors")
-			if an0 != null and an0.has_method("marks_cell"):
-				player.coll.others = Callable(an0, "marks_cell")
-				player.coll.drift += [[player.gx, player.gz, 1], [at.x, at.z, -1]]
+			player.coll.moved(player.gx, player.gz, at.x, at.z)
 		player.gx = at.x
 		player.gy = at.y
 		player.gz = at.z
