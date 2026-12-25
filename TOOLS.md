@@ -2158,7 +2158,11 @@ turn's cap and rate, the facing, the pitch and its rate strewn, 600 of 600
 against `player.gd turn_step` and `look_step`. And `vec_rotate`
 (`vec_rotate_cases`): the angles and a vector of halfwords strewn -- what
 the symbols call ApplyMatrixLV takes three halfwords -- 600 of 600 against
-`weapon.gd vec_rotate`, exactly.
+`weapon.gd vec_rotate`, exactly. And the damage a creature takes
+(`creature_damage_cases`): `actor_take_hit` run until its damage is made,
+over a1 afresh, the stat, the attacks, the kind's defences and the
+strength strewn: 400 of 400 against `weapon.gd creature_damage`; the
+product taken whole, past a word, fails 25.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

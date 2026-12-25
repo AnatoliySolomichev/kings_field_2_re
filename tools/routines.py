@@ -405,6 +405,7 @@ def cases(n=300, snap=SNAP):
     out["message_tick"] = message_cases(cpu, rg)
     out["player_look"] = look_cases(cpu, rg)
     out["vec_rotate"] = vec_rotate_cases(cpu, rg)
+    out["creature_damage"] = creature_damage_cases(cpu, rg)
     return out
 
 
@@ -899,6 +900,57 @@ def vec_rotate_cases(cpu, rg, n=600):
             cpu.wr(SCRATCH + 0x110 + 2 * k, 2, vec[k] & 0xFFFF)
         call(cpu, VEC_ROTATE, SCRATCH + 0x100, SCRATCH + 0x110, SCRATCH + 0x120)
         rows.append(ang + vec + [s32(cpu.rd(SCRATCH + 0x120 + 4 * k, 4)) for k in range(3)] + [1])
+    return rows
+
+
+ACTOR_TAKE_HIT, DAMAGE_MADE, ENTITY_TABLE = 0x8004C668, 0x8004C970, 0x8018C7E8
+
+
+def creature_damage_cases(cpu, rg, n=400):
+    """actor_take_hit (0x8004c668), the game's own as far as its damage is
+    made (0x8004c970, before the level's hook is handed it at sp+0x30): a1's
+    first awake creature hit, the stat, the eight attacks (most 0), the
+    strength and its kind's eight defences (+0x20..+0x2e) strewn, the sum's
+    cap and the meter's 5000 among them. Each row: the stat, the eight
+    attacks, the eight defences, the strength, the damage, and 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    slot = None
+    for k in range(200):
+        a = ACTOR_TABLE + ACTOR_STRIDE * k
+        if cpu.rd(a + 9, 1) == 1 and cpu.rd(a, 1) == 1 and cpu.rd(a + 1, 1) not in (0x6E, 1, 2, 0x1D, 0x16):
+            slot = k
+            break
+    if slot is None:
+        return []
+    a = ACTOR_TABLE + ACTOR_STRIDE * slot
+    kind = cpu.rd(a + 2, 1)
+    pt = SCRATCH + 0x300
+    for i in range(3):
+        cpu.wr(pt + 4 * i, 4, cpu.rd(a + 0x2C + 4 * i, 4))
+    rows = []
+    for _ in range(n):
+        stat = rg.choice((0, 20, 50, 99, rg.randrange(0x100)))
+        attacks = [rg.choice((0, 0, 0, rg.randrange(1, 40), rg.randrange(0x100))) for _k in range(8)]
+        defence = [rg.choice((0, 1, 50, 200, rg.randrange(0x100), rg.randrange(0x400))) for _k in range(8)]
+        strength = rg.choice((5000, 5000, 0, 2500, rg.randrange(5001), rg.randrange(0x10000)))
+        for i in range(8):
+            cpu.wr(ENTITY_TABLE + 120 * kind + 0x20 + 2 * i, 2, defence[i])
+        args = [slot, stat, attacks[0], attacks[1]] + attacks[2:] + [strength, 0, 0, pt]
+        sp = mipsrun.STACK - 0x100
+        for i, v in enumerate(args[4:]):
+            cpu.wr(sp + 0x10 + 4 * i, 4, v & 0xFFFFFFFF)
+        cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7] = args[0], args[1], args[2], args[3]
+        cpu.r[29] = sp
+        cpu.r[31] = mipsrun.RETURN
+        cpu.pc = ACTOR_TAKE_HIT
+        steps = 0
+        while cpu.pc != DAMAGE_MADE:
+            cpu.step()
+            steps += 1
+            if steps > 20000 or cpu.pc == mipsrun.RETURN:
+                raise RuntimeError("actor_take_hit made no damage")
+        rows.append([stat] + attacks + defence + [strength, s32(cpu.rd(cpu.r[29] + 0x30, 4)), 1])
     return rows
 
 

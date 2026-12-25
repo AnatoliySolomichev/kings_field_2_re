@@ -416,14 +416,19 @@ static func type_damage(stat: int, attack: int, defence: int) -> int:
 
 
 # actor_take_hit's damage, before the level's hook: the eight summed and held
-# to 0x68db7, times the strength over 5000, rounded to sixteenths.
-# @orig game:0x8004c668 actor_take_hit  status:transcribed -- the damage; the reaction is actors.gd's strike
+# to 0x68db7, times the strength (a halfword) over 5000, rounded to
+# sixteenths -- the product a word, as the game's mult keeps its low half
+# (0x8004c92c), so a strength past 5000 can carry it round to a negative.
+# @orig game:0x8004c668 actor_take_hit  status:transcribed -- the damage (verified: tools/routines.py creature_damage_cases, 400 of 400 runs of the game's own to the damage the level's hook is handed, the self-test); the reaction is actors.gd's strike
 static func creature_damage(stat: int, attacks: Array, defence: Array, strength: int) -> int:
 	var s := 0
 	for i in 8:
 		s += type_damage(stat, int(attacks[i]), int(defence[i]))
 	s = mini(s, SUM_CAP)
-	return (_trunc(s * strength, 5000) + 0x80) >> 4
+	var p := (s * (strength & 0xFFFF)) & 0xFFFFFFFF
+	if p & 0x80000000:
+		p -= 0x100000000
+	return (_trunc(p, 5000) + 0x80) >> 4
 
 
 # The push a hit gives a creature (0x8004cc10), from the player's point to its

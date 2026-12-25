@@ -3862,6 +3862,12 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "vec_rotate %s %s: godot %s, the game %s" % [str(c.slice(0, 3)), str(c.slice(3, 6)),
 							str(vr_got), str(c.slice(6, 9))]
+				"creature_damage":
+					var cdm: int = KFWeapon.creature_damage(c[0], c.slice(1, 9), c.slice(9, 17), c[17])
+					got = 1 if cdm == c[18] else 0
+					if got == 0 and first == "":
+						first = "creature_damage stat %d attacks %s defence %s strength %d: godot %d, the game %d" % [c[0],
+							str(c.slice(1, 9)), str(c.slice(9, 17)), c[17], cdm, c[18]]
 				"effect_object":
 					# effects.gd object_of: the object from 0x80, the first below
 					# (the game's through model_animate)

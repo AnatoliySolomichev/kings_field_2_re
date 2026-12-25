@@ -12161,7 +12161,14 @@ kind's eight defences (+0x20..+0x2e) through `0x8004c5ec` --
 `max(0, A - D) + A*A / (2D)` with `A = (attack + stat) * 16` for a non-zero
 attack and `D = defence * 16` -- sums them to at most 0x68db7 and makes
 `((sum * strength / 5000) + 0x80) >> 4` of it (the multiply by `0x68db8bad`
-and the shift by 11 are the division by 5000). The dagger at a full meter does
+and the shift by 11 are the division by 5000) -- `sum * strength` a word,
+the low half `mult` leaves (`0x8004c92c`), so past a strength of 5000 the
+sum's cap no longer keeps it from carrying round to a negative; no caller
+passes more than 5000. **Against the game's own** (`tools/routines.py
+creature_damage_cases`): the routine run to the damage the level's hook is
+handed, the stat, the attacks, the kind's defences and the strength
+strewn, **400 of 400** against `weapon.gd creature_damage`, which took the
+product whole until 2026-12-25 and missed 25 of them. The dagger at a full meter does
 67 to a kind-0 creature's 200 HP; at half, 37. The level's hook at
 `level_hooks+0x48` may change it -- level 0's zeroes the damage to actor slot
 0x20 (kind 13) unless it kills. A blow of strength 2500 or more on a creature
