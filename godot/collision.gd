@@ -58,6 +58,12 @@ var isqrt_below := PackedInt32Array()   # the 192 halfwords 640 bytes before it
 var sin_table := PackedInt32Array()
 var ratan_table := PackedInt32Array()
 var occ := PackedInt32Array()        # each cell's occupancy count, byte +2 >> 2
+# The marks a warp on the level in hand leaves wrong: the player's stays where
+# the player was, and player_controller takes one off where the player is put
+# down (crossing.gd _jump). [x, z, 1 or -1] each, until the level is read again
+var drift := []
+const PLAYER_MARK := 0x320           # the radius the player's own mark is laid with
+var others: Callable                 # others.call(cx, cz): the creatures' marks on a cell, asked for while there is drift
 var objects_off := {}                # slots object_collide skips: +0 gone 0 since the export
 var objects := []                    # [slot, 0 circle / 1 rect, a, b, byte +3,
                                      #  x, y, z, top, angle, push radius]
@@ -953,6 +959,17 @@ static func marks(px: int, pz: int, r: int, cx: int, cz: int) -> bool:
 	return cx >= (px - r) >> 11 and cx <= (px + r) >> 11 and cz >= (pz - r) >> 11 and cz <= (pz + r) >> 11
 
 
+# A cell's count as collide_query tests it, six bits of the byte: the objects'
+# marks, `standing` those of what stands about, and what the warps left.
+# @port helper -- the level grid's +2 >> 2, summed
+func count(cx: int, cz: int, standing: int) -> int:
+	var n := standing + (0 if occ.is_empty() else occ[cz * W + cx])
+	for d in drift:
+		if marks(int(d[0]), int(d[1]), PLAYER_MARK, cx, cz):
+			n += int(d[2])
+	return n & 0x3F
+
+
 # collide_query with the player's 0x31, the objects included: the tile answer
 # with "object" the slot hit or -1.
 # @orig game:0x80033f38 collide_query  status:verified -- the tiles and the objects (0x21), in player_move_cases' steps and heights (tools/routines.py, 960 of 960); the creatures (0x10) are player.gd _query31's
@@ -961,8 +978,9 @@ func query_all(x: int, y: int, z: int) -> Dictionary:
 	q["object"] = -1
 	var cx := x >> 11
 	var cz := z >> 11
-	if cx < 0 or cx >= W or cz < 0 or cz >= W or occ.is_empty() \
-			or occ[cz * W + cx] == 0:
+	if cx < 0 or cx >= W or cz < 0 or cz >= W or occ.is_empty():
+		return q
+	if count(cx, cz, 0 if drift.is_empty() else int(others.call(cx, cz))) == 0:
 		return q
 	var k := object_collide(x, y, z)
 	if k != -1:

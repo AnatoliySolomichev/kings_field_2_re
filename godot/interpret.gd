@@ -64,19 +64,29 @@ func op_at(k: int) -> int:
 	return KFObjTable.u8(k, 4)
 
 
+var at := 0                          # the slot a walk an arm held goes on from
+
+
 # The walk: every slot whose +4 is not 0xff as it is met, its arm run -- so
 # what an arm writes of a later slot that one's arm sees in the same frame.
 # It stops where the port has to let frames go by that the game runs inside
-# the arm (a pad's warp).
+# the arm (a pad's warp on its own level, a light), and goes on from the next
+# slot once they have (`at`, player.gd's frame); for good where the level goes.
 # @orig game:0x80047010 object_interpreter  status:verified -- tools/objectframe.py: 1920 of 1920 frames of the game's own over level 0, the 396 records, rand and the player's place after each (38520 of 38520 over all 28 levels as it was made); each arm its module's, held to the game's own one by one (PORT.md lists them); worldcheck.gd holds the order to KFObjects.walk_plan; current_object and current_object_type (0x80198394, 0x80198390) are the arms' arguments here
 func walk() -> void:
-	for k in KFObjTable.COUNT:
+	var from := at
+	at = 0
+	for k in range(from, KFObjTable.COUNT):
 		var op := op_at(k)
 		if op == KFObjects.SKIP:
 			continue
 		if log != null:
 			log.append([k, op])
-		if not arm(k, op):
+		var on := arm(k, op)
+		if KFGame.modal and lt.player != null and lt.player.has_method("_holds") and lt.player._holds():
+			at = k + 1
+			break
+		if not on:
 			break
 	close()
 

@@ -548,16 +548,16 @@ func _query(a: Dictionary, x: int, z: int, others: Array, player: Vector3i,
 func _marked(a: Dictionary, cx: int, cz: int, others: Array, player: Vector3i) -> bool:
 	if cx < 0 or cx >= KFCollision.W or cz < 0 or cz >= KFCollision.W:
 		return false
-	if not coll.occ.is_empty() and coll.occ[cz * KFCollision.W + cx] != 0:
-		return true
-	if KFCollision.marks(player.x, player.z, 0x320, cx, cz):
+	var n := 1 if KFCollision.marks(player.x, player.z, 0x320, cx, cz) else 0
+	if coll.drift.is_empty() and (n != 0 or not coll.occ.is_empty() and coll.occ[cz * KFCollision.W + cx] != 0):
 		return true
 	if marked_at.is_valid():
-		return bool(marked_at.call(cx, cz))
-	for o in others:
-		if o != a and KFCollision.marks(int(o["px"]), int(o["pz"]), int(o["radius"]), cx, cz):
-			return true
-	return false
+		n += int(marked_at.call(cx, cz))
+	else:
+		for o in others:
+			if o != a and KFCollision.marks(int(o["px"]), int(o["pz"]), int(o["radius"]), cx, cz):
+				n += 1
+	return coll.count(cx, cz, n) != 0
 
 
 # @port helper -- actor_spot_taken for the creature acting: actors.gd's, or over the list handed over

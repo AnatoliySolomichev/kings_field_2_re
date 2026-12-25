@@ -86,12 +86,13 @@ func _run(s: Dictionary) -> bool:
 			_patch(block, fr[2])
 			_patch(b, fr[3])
 			_patch(ab, fr[4])
+			var stormy := _tornado(eb)          # up as the frame began: its last strike
 			_patch(eb, fr[5])
 			_patch(flags, fr[6])
 			_patch(pack, fr[7])
 			KFPad.now = int(fr[0])
 			pl._tick(Vector3.ZERO)
-			_pump(pl, loot, an, fr[8], fr[10])
+			_pump(pl, loot, an, fr[8], fr[10], int(fr[0]))
 			scened = scened and not int(pl.pstate) in [3, 5, 0x10] or int(pl.pstate) in [7, 8, 9]
 			for e in fields:
 				var want := ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2]))
@@ -123,7 +124,7 @@ func _run(s: Dictionary) -> bool:
 				why = "the port holds the world, the game does not"
 			if why == "" and KFAudio.get_audio().lib.seq_mask & ~1 != 0:   # the game opens the music alone
 				why = "a second sequence open: the mask 0x%x" % KFAudio.get_audio().lib.seq_mask
-			if why != "" and _tornado(eb):
+			if why != "" and (stormy or _tornado(eb)):
 				why = ""
 				n -= 1
 				break
@@ -145,7 +146,7 @@ func _run(s: Dictionary) -> bool:
 # what shut the game's (tools/worldframe.py page), and the rest of
 # the frame it was inside.
 # @port check -- loot.gd's and the page's frames until nothing holds, then the frame's end
-func _pump(pl, loot, an, pages: Array, menus: Array) -> void:
+func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 	var doc = world.get_node_or_null("UI/Document")
 	var menu = world.get_node_or_null("UI/Menu")
 	var cr = world.get_node_or_null("Crossing")
@@ -155,6 +156,8 @@ func _pump(pl, loot, an, pages: Array, menus: Array) -> void:
 		if pl.held_at == 0 and not (KFGame.modal and pl._holds()):
 			return
 		if not KFGame.modal and not pl._holds():   # the scene's order: the player, the creatures, Loot, the crossing, the UI
+			if pl.held_at < 2:
+				KFPad.now = word                    # the controller reads the pad after the objects
 			pl._tick(Vector3.ZERO)
 			continue
 		reads = reads + 1 if not loot.give.is_empty() else 0

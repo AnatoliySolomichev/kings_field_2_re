@@ -1113,10 +1113,10 @@ their frame, a page shut by a button drawn at random and the port's by the same;
 a menu -- the save, a shop, the sage, the inn, the smith -- is cancelled as it
 comes up, the port's by its own cancel, and no second sequence may be open after
 it. The nodes run in the scene's order while something holds. The story flags and the pack are
-compared too. A sequence ends where the level asks for another level or a
-warp. `--only fight|spell|talk|scene|use|item|creature|object` makes every
+compared too. A sequence ends where another level is asked for;
+`level_load` answers that a change of the same level is in. `--only fight|spell|talk|scene|use|item|creature|object` makes every
 sequence begin that way; `scene` is on one of the nine rectangles a scene begins
-on, or before a talker whose inn's night is taken, `str_play` and the fades stood
+on, on a pad of its own level, or before a talker whose inn's night is taken, `str_play` and the fades stood
 in for -- 130 frames see one to its end; `spell` is a fight with ACTION alone, `item` the pause menu every
 thirteenth frame handing back a thing of the pack (`item_consume` first, as
 `menu_use_item` has it) or a spell, a thing on the button, the PAUSE screen now and
@@ -1131,7 +1131,7 @@ levels built into DIR, `KF_EACH=1` for every sequence's first difference:
 menus, 4432 of 4432 (33 saves) and 5850 of 5850 (27 services);
 things used, 31 534 of 31 534; with some of the story's flags up as the level
 comes in (two sequences in five begin with none), 11 715 of 11 715; scenes,
-20 160 of 20 160.
+20 160 of 20 160; warps on the level in hand, 12 421 of 12 421.
 
 **`against.py`** — the port against the game's own code, routine by routine,
 with nothing of this project's in between: the game is the model.

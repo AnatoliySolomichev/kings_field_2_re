@@ -521,7 +521,7 @@ static func warp_plan(i: int, block: Array, pitch: int) -> Dictionary:
 				b[k] = int(t[k])
 	return {"level": int(b[1]), "block": b, "same": same,
 		"pos": [(int(rec[3]) << 11) + 0x400, -(int(rec[5]) << 7), z],
-		"facing": (-(int(rec[6]) | (int(rec[7]) << 8))) & 0xFFF, "pitch": pitch,
+		"facing": (-(int(rec[6]) | (int(rec[7]) << 8))) & 0xFFFF, "pitch": pitch,   # the halfword whole, till the player turns (0x8005cac0)
 		"answer": 1 if i < 0xC else 0,
 		"sound": [0xFF, 0xFF] if i == 0xD else [int(rec[1]), int(rec[2])],
 		"out": [1, 0, 0x1000, 0x100] if i < 0xC or i == 0xD else [],

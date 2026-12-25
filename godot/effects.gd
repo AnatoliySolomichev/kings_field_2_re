@@ -4114,17 +4114,16 @@ func collide_query(x: int, y: int, z: int, r: int, h: int, flags: int) -> int:
 		return _kept(mask)
 	var cx := x >> 11
 	var cz := z >> 11
-	var c := cz * KFCollision.W + cx
-	var marked := false
+	var marked := 0
 	if player:
 		var px := int(player.get("gx"))
 		var pz := int(player.get("gz"))
-		marked = KFCollision.marks(px, pz, 0x320, cx, cz)
+		marked = 1 if KFCollision.marks(px, pz, 0x320, cx, cz) else 0
 	var an := get_node_or_null("../Actors")
-	if not marked and an and an.has_method("marks_cell"):
-		marked = bool(an.call("marks_cell", cx, cz))
+	if (marked == 0 or not coll.drift.is_empty()) and an and an.has_method("marks_cell"):
+		marked += int(an.call("marks_cell", cx, cz))
 	collide_actor = -1
-	if (coll.occ.is_empty() or coll.occ[c] == 0) and not marked:
+	if coll.count(cx, cz, marked) == 0:
 		return _kept(mask)
 	if flags & 0x10 and an and an.has_method("spot_taken"):
 		collide_actor = int(an.call("spot_taken", x, y, z, r, h & 0x0FFFFFFF))

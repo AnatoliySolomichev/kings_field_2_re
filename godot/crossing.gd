@@ -378,8 +378,10 @@ func warp(plan: Dictionary) -> void:
 			KFInfo.note("warp: level %d is not built (python3 tools/level3d.py %d)" % [lv, lv])
 			return
 	var out: Array = plan.get("out", [])
+	scene_held = bool(plan["same"])       # warp_to returns into the frame it was called from
 	if out.is_empty():
 		_jump(plan)
+		scene_held = scene_held and fade_then != ""
 		return
 	fade_plan = plan
 	_fade([out], "jump")
@@ -403,7 +405,8 @@ func leave(word: int, vsyncs: int, runs: Array, scene := -1) -> void:
 
 
 # A scene's movie or its fades are up: frames inside the player's state 7 or 8
-# or cutscene_step, which the frame under way waits for (player.gd _holds).
+# or cutscene_step, which the frame under way waits for (player.gd _holds); and so
+# are a warp's on the level in hand.
 var scene_held := false
 
 
@@ -567,22 +570,32 @@ func _jump(plan: Dictionary) -> void:
 	var clear := bool(plan.get("clear", false))
 	player.facing = int(plan["facing"])
 	player.pitch = int(plan["pitch"])
+	player.seen = [KFWeapon.s16(player.pitch), KFWeapon.s16(player.facing), KFWeapon.s16(player.roll)]
 	player.pstate = 0
 	if int(plan.get("answer", 0)):
 		player.warped = 1                # 0x801b25ee, below record 0xc
+		player.recalc_stats()            # 0x8005cba8
 	if bool(plan.get("tilt", true)):     # a pad leaves it (warps.gd)
-		player.tilt = [0, 0, 0]
-		player.tilt_vel = [0, 0, 0]
+		player.tilt = [0, 0, 0]          # the angles alone (0x8005cbb4): what they turn by stays
 	player.scene_tilt = [0, 0, 0]         # 0x801b2620..24, warp_to's and the pads' alike
 	# its first object_trigger, which notes the level as visited: the
 	# level's three, or on its own level the textures again
 	_visited(change([KFLevelLoad.KEEP, KFLevelLoad.KEEP, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP] if bool(plan["same"])
 		else [lv, lv, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP], shift_bytes(null)))
-	block_asked = sound_asked(plan.get("sound", [0xFF, 0xFF]))
+	var sound: Array = plan.get("sound", [0xFF, 0xFF])
+	if bool(plan["same"]):               # its second, for the bank and the music, notes it too (0x8005cb80)
+		_visited(change([KFLevelLoad.KEEP, KFLevelLoad.KEEP, KFLevelLoad.KEEP, int(sound[0]), int(sound[1])],
+			shift_bytes(null)))
+	block_asked = sound_asked(sound)
 	KFGame.block = (plan["block"] as Array).map(func(v): return int(v))
 	KFInfo.note("warp: level %d, cell (%d, %d), facing 0x%x, block %s" % [lv, at.x >> 11,
 		at.z >> 11, int(plan["facing"]), str(KFGame.block)])
 	if bool(plan["same"]):
+		if player.held_at < 2:            # out of player_controller, whose own marks go with the player
+			var an0 := get_node_or_null("../Actors")
+			if an0 != null and an0.has_method("marks_cell"):
+				player.coll.others = Callable(an0, "marks_cell")
+				player.coll.drift += [[player.gx, player.gz, 1], [at.x, at.z, -1]]
 		player.gx = at.x
 		player.gy = at.y
 		player.gz = at.z

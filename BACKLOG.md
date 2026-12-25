@@ -1903,6 +1903,21 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a warp on the level in hand (2026-12-25).** Ichrius'
+key, eye, wings and crown to a place of the level one is on, and level 20's two
+pads: the game does it all inside the call, fades and all, and goes on with the
+frame -- the objects after the pad in the walk, the player's controller from the
+new place, the creatures. The port let the frame run first and put the player
+down after it. The walk stops at a pad now and goes on from the next slot
+(`interpret.gd at`), and the frame waits (`crossing.gd scene_held`). With it:
+the facing is the record's halfword whole (0xf800, not 0x800), the view's
+turning speeds stay and its angles alone go to 0, the figures are worked out
+again, and the second `object_trigger` notes the level as the first does. And
+the marks: a pad's warp leaves the player's own mark in the grid behind and
+`player_controller` takes one off where the player lands, so by level 20's pads
+a creature can be walked through, and something unmarked is asked after
+(`collision.gd drift`, FORMATS.md). 12 421 of 12 421 frames.
+
 **Found later, and fixed: the frame a scene's movie and fades stand in (2026-12-25).**
 The scenes run whole in the frames' check now (`tools/worldframe.py --only
 scene`): the player set down where one of the nine begins, or an inn's night

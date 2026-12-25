@@ -63,7 +63,7 @@ LOOP = (0x800341E8, 0x80034180, O.INTERPRETER, P.PLAYER_CONTROLLER, 0x80052E5C, 
 SPAWN_ANYWHERE, ACTOR_FRAMES = 0x801B24F2, 0x8018FAC8
 MODEL_TABLE, MODEL_PTR, HEAP, HEAP_END = 0x801A92B0, 0x800405E8, 0x80120000, 0x8014F000
 SOUNDS = (0x8001576C, 0x80015410, 0x80015790, 0x80015654, 0x80015688, 0x8002792C)      # ui_sound the last
-WARP_TO = 0x8005C864
+LEVEL_LOAD, IN_HAND = 0x80018358, 0x8018FAD8
 PACK = O.PACK
 MENU_INN = 0x8002200C
 MENUS = {0x8002008C: 0, 0x80021114: 0, 0x80021AAC: -1, 0x80021D94: -1}   # the save's, a shop's, the sage's, the smith's, and what each answers cancelled
@@ -85,9 +85,10 @@ TOLD = (0, 0, 0.1, 0.4, 0.8)          # how many of the story's flags are up as 
 BUSY, PENDING = 0x8018FAD4, 0x8018FAE4        # level_change_busy, and the block asked for, its first byte the level's grid
 STR_PLAY, CLEAR_MOVEMENT, CUT_NUMBER, CUT_RECORD = 0x80060D20, 0x8002B6F0, 0x801E8260, 0x801E825C
 MOVIES = 0x10                        # a scene's record below it names its movie, the inns' a dream by rand
-CUTSCENE_RESET, SCENE_OP, GOLD, INN_PRICE = 0x80061918, 0xE4, 0x801B2534, 150
+CUTSCENE_RESET, SCENE_OP, PAD_OP, GOLD, INN_PRICE = 0x80061918, 0xE4, 0xEB, 0x801B2534, 150
 # fade_frames, res_wait, MoveImage, DrawSync, SsSetMVol, SsSeqPause and SsSeqReplay: the frames and the sound of a scene
 SCENERY = (0x80046C00, 0x80019AB4, 0x80079E90, 0x80079BA0, 0x800699D8, 0x8007311C, 0x80067ACC)
+HOME = {0x82: 4, 0x83: 17, 0x84: 5, **{PLACES + i: i for i in range(12)}}      # the things that take the player to a level, and which
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
@@ -248,6 +249,8 @@ def _job(job):
             thing = st["wants"] if st["wants"] in held and rg.random() < 0.6 else rg.choice(held)
             if thing == 0x85 and lv not in (25, 27) and not (lv == 7 and 0x3E <= cx < 0x47 and cz < 0xC):
                 thing = PLACES + rg.randrange(12)
+            if rg.random() < 0.2:                 # and to a place on this very level
+                thing = rg.choice([k for k, to in HOME.items() if to == lv] or [thing])
             if 0x68 <= thing <= 0x78 and not (lv == 2 and 10 <= cx < 14 and 38 <= cz < 43 and thing in (0x68, 0x6B, 0x6C, 0x6D)):
                 run(c, ITEM_CONSUME, thing)
         st["held"].append("menu")
@@ -256,9 +259,17 @@ def _job(job):
     cpu.hooks[PAUSE_MENU] = pause
     cpu.hooks[PAUSE_SCREEN] = lambda c: st["held"].append("menu")
 
-    def warp(_c):
-        raise Ends
-    cpu.hooks[WARP_TO] = warp
+    def load(c):
+        """level_load, its reads in at once: a change that names another level ends the sequence."""
+        if c.rd(BUSY, 2):
+            if c.rd(PENDING, 1) not in (0xFF, c.rd(IN_HAND, 1)):
+                raise Ends
+            for i in range(5):
+                if c.rd(PENDING + i, 1) != 0xFF:
+                    c.wr(IN_HAND + i, 1, c.rd(PENDING + i, 1))
+            c.wr(BUSY, 2, 0)
+        return 0
+    cpu.hooks[LEVEL_LOAD] = load
 
     def first_effect(c):
         """The three halfwords the frame's first effect finds left on the stack."""
@@ -328,7 +339,8 @@ def _job(job):
         if t != 0xFF and cpu.rd(R.OBJECT_TYPES + 24 * t, 1) in ANSWER:
             answering.setdefault(cpu.rd(R.OBJECT_TYPES + 24 * t, 1), []).append(k)
     talkers = [k for k in range(200) if _says(cpu, R.ACTOR_TABLE + R.ACTOR_STRIDE * k)]
-    scenes = [k for k in working if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == SCENE_OP]
+    scenes = [k for k in working if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == SCENE_OP
+              or cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == PAD_OP and cpu.rd(O.TABLE + O.STRIDE * k + 0x38, 1) == lv]
     how, face = rg.random() if only is None else ONLY[only], rg.randrange(0x1000)
     before = fight = talk = False
     if creatures and how < 0.4:                # face to face with one, and at it
@@ -340,7 +352,8 @@ def _job(job):
     elif scenes and only == "scene":           # where a scene begins
         k = O.TABLE + O.STRIDE * rg.choice(scenes)
         x, y, z = (R.s32(cpu.rd(k + 0x14 + 4 * i, 4)) for i in range(3))
-        x, z = (x & ~0x7FF) + rg.randrange(cpu.rd(k + 0x38, 1) << 11), (z & ~0x7FF) + rg.randrange(cpu.rd(k + 0x39, 1) << 11)
+        w, h = (cpu.rd(k + 0x38, 1), cpu.rd(k + 0x39, 1)) if cpu.rd(k + 4, 1) == SCENE_OP else (1, 1)       # or on a pad
+        x, z = (x & ~0x7FF) + rg.randrange(w << 11), (z & ~0x7FF) + rg.randrange(h << 11)
         y -= 0x100
     elif talkers and 0.4 <= how < 0.48:        # before one with something to say
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(talkers)
@@ -411,6 +424,7 @@ def _job(job):
             frame(w)
             if cpu.rd(R.PLAYER_STATE, 1) == WARPED and cpu.rd(CUT_NUMBER, 1) == 0xFF or cpu.rd(BUSY, 2) and cpu.rd(PENDING, 1) != 0xFF:
                 break                                     # a pad's, a scene's or a crossing's from here
+            load(cpu)
             now = {k: _seen(cpu, k) for k in WATCHED}
             seq["held"] += st["held"]
             pages, left, menus, st["pages"], st["held"], st["left"], st["menus"] = st["pages"], st["left"], st["menus"], [], [], [], []

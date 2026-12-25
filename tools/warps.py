@@ -110,7 +110,7 @@ def plan(d, block, pitch):
                 b[k] = t[k]
     return {"level": b[1], "block": b, "same": same,
             "pos": [(d["b3b"] << 11) + 0x400, -(d["b3d"] << 7), (d["b3c"] << 11) + 0x400],
-            "facing": (-(d["b3e"] << 4)) & 0xFFF, "pitch": pitch, "answer": 0,
+            "facing": (-(d["b3e"] << 4)) & 0xFFFF, "pitch": pitch, "answer": 0,
             "sound": [d["b39"], d["b3a"]], "out": OUT, "back": BACK, "clear": False, "tilt": False}
 
 

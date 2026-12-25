@@ -1208,16 +1208,17 @@ func spot_taken(x: int, y: int, z: int, r: int, own: int) -> int:
 # Whether an awake creature has the cell marked: grid_mark (0x80033c4c) from
 # actor_wake, actor_activate and actor_tick marks every cell within its
 # radius + 0x800 of where it stands, which is what lets collide_query ask
-# there after the creatures and the objects. `but` leaves one slot out.
+# there after the creatures and the objects. How many do; `but` leaves one out.
 # @port helper -- a creature's grid_mark marks, asked by a cell
-func marks_cell(cx: int, cz: int, but := -1) -> bool:
+func marks_cell(cx: int, cz: int, but := -1) -> int:
+	var n := 0
 	for k in actors.size():
 		var o = actors[k]
 		if o == null or o["st"] != ACTIVE or k == but:
 			continue
 		if KFCollision.marks(int(o["px"]), int(o["pz"]), int(o["radius"]), cx, cz):
-			return true
-	return false
+			n += 1
+	return n
 
 
 # actor_spot_taken as a creature's collide_query asks it inside actor_tick:
@@ -1232,7 +1233,7 @@ func _spot_for_ai(x: int, y: int, z: int, r: int, own: int):
 # The cell marked by a creature other than the one acting, whose own marks
 # actor_tick takes off as it begins (0x8005010c) and lays again at its end.
 # @port helper -- marks_cell for ai.gd _query
-func _marked_for_ai(cx: int, cz: int) -> bool:
+func _marked_for_ai(cx: int, cz: int) -> int:
 	return marks_cell(cx, cz, ai.index)
 
 

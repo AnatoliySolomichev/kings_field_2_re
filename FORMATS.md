@@ -2081,7 +2081,12 @@ occupancy count -- byte +2 of its first layer, `& 0xfc` -- which `grid_mark`
 (`0x80033c4c`) raises by 4 for every cell within an object's radius + `0x800`
 at load. The player marks itself too, but `player_controller` takes its mark
 off (`grid_mark(.., -1)` at `0x80031008`) before it moves and puts it back
-(`0x800320d8`) after, so the player never runs into itself. Then
+(`0x800320d8`) after, so the player never runs into itself. A warp on the level
+in hand that is not `player_controller`'s own -- a pad's arm, the level's code --
+moves the player between the two: the mark it had stays where it was, and one is
+taken off where it is put down, until the level is read again. There a cell a
+creature alone marks counts 0, and it is walked through; one nothing marks counts
+0x3f, and is asked after for nothing (`collision.gd drift`). Then
 `object_collide` (`0x80045ac8`) answers with the first slot hit, the mask gains
 `0x20`, and `current_object`, which it skips, is 0 by then -- the interpreter
 clears it (`0x8004b4ec`) when its pass ends.

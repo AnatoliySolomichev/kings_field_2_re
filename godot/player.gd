@@ -1278,7 +1278,7 @@ func _tick(dir: Vector3, controller := true) -> void:
 	var lt := get_node_or_null("../Loot")
 	if from < 1 and lt and lt.has_method("objects_frame"):
 		lt.objects_frame()          # object_interpreter, slot by slot (interpret.gd)
-		if _held(1):
+		if _held(-1 if lt.interp != null and lt.interp.at > 0 else 1):
 			return
 	var an := get_node_or_null("../Actors")
 	if from < 2 and controller:     # not in F1's flight, the port's own, where the world goes on
@@ -1331,7 +1331,7 @@ func _tick(dir: Vector3, controller := true) -> void:
 # taken, and the level's code not at all that frame. A scene's movie and its
 # fades are among them; a crossing's fade (crossing.gd) is not: the world it
 # leaves ends with it.
-var held_at := 0                     # where the frame cut short goes on: 1 the controller, 2 its caps and arm, 3 the turn past the button's thing, 4 the menu's test, 5 the end; 0 none
+var held_at := 0                     # where the frame cut short goes on: -1 the objects' walk, 1 the controller, 2 its caps and arm, 3 the turn past the button's thing, 4 the menu's test, 5 the end; 0 none
 var held_controller := true
 var thing_due := false               # held in the button's thing, the rest of player_turn still to come
 var menu_due := false                # held in object_interact, the menu's own test still to come
@@ -4088,6 +4088,11 @@ func _horizontal(angle: int, dist: int) -> void:
 # the ones it lets through.
 # @orig game:0x8004d644 actor_spot_taken  status:verified -- the player's side, over actors.gd solid()'s list, in player_move_cases' steps and heights (tools/routines.py, 960 of 960); the walk whole is actors.gd first_at, held to the game's own
 func _creature_at(x: int, y: int, z: int) -> int:
+	var cx := x >> 11
+	var cz := z >> 11
+	if not coll.drift.is_empty() and cx >= 0 and cx < KFCollision.W and cz >= 0 and cz < KFCollision.W \
+			and coll.count(cx, cz, int(coll.others.call(cx, cz))) == 0:
+		return -1                     # a cell a warp took a mark from: nobody is asked after there
 	for i in creatures.size():
 		var c: Array = creatures[i]
 		if int(c[5]) & PLAYER_ACTOR_MASK:

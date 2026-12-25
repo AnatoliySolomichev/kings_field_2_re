@@ -1891,7 +1891,7 @@ def warp_plan(i, block, pitch):
             (back if loaded else out).append([c[1], c[2], c[3], s32(c[4])])
     return {"level": b[1], "block": b, "same": f[SPAWN_ANYWHERE] == 1,
             "pos": [s32(f[PLAYER_POS]), s32(f[PLAYER_POS + 4]), s32(f[PLAYER_POS + 8])],
-            "facing": f[PLAYER_ANGLES + 2] & 0xFFF, "pitch": s16(f[PLAYER_ANGLES]),
+            "facing": f[PLAYER_ANGLES + 2] & 0xFFFF, "pitch": s16(f[PLAYER_ANGLES]),
             "answer": f[ANSWER], "sound": sound, "out": out[0] if out else [], "back": back,
             "clear": ("screen_fade", 0xFF, 0, 0, 0) in calls}
 
