@@ -139,7 +139,6 @@ var saves := {}                     # LOAD's list while it is up
 var shop := -1                      # the shop a conversation has opened, or -1
 var shop_sel := 0                   # its page's line: buy, sell
 var stall := {}                     # its list while it is up
-var sell_cursor := 0                # gp+0x89
 var inn := {}                       # the inn a conversation has opened: "n", "sel", "gold"
 var guide := {}                     # the guide while it is up: its list, its page, the state it came from
 var map_st := {}                    # the fairy's map while it is up: the level, the player, the frames drawn
@@ -783,8 +782,8 @@ static func store_rows(inv: PackedByteArray, st: Dictionary) -> Dictionary:
 # (1, menu_take_out) the things in storage, inventory_b, as item_list does;
 # three rows from y 0x93, the selection where gp+0x1a or gp+0x1b left it, the
 # quantity 1 as ui_menu_label leaves it.
-# @orig game:0x8001dee4 menu_store  status:transcribed -- whole: "store", the list 200 of 200 as the game's own builds it and runs of pad words through storage_press as the game's own runs them, over menu1 (tools/ui.py storage_check, the model stood in for there), the guide, and the turning model -- picked as the list comes up, a frame each (menu.gd _model_frame)
-# @orig game:0x8001e1b4 menu_take_out  status:transcribed -- whole: "take out", as menu_store, its list and pad verified by the same check
+# @orig game:0x8001dee4 menu_store  status:verified -- whole: "store", the list 200 of 200 as the game's own builds it and runs of pad words through storage_press as the game's own runs them, over menu1 (tools/ui.py storage_check, the model stood in for there), the guide, and the turning model -- picked as the list comes up, a frame each (menu.gd _model_frame); the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, STORE
+# @orig game:0x8001e1b4 menu_take_out  status:verified -- whole: "take out", as menu_store, its list and pad verified by the same check; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, TAKE OUT
 static func storage_list(which: int, inv: PackedByteArray, st: Dictionary, cursor: int) -> Dictionary:
 	var l := store_rows(inv, st) if which == 0 else item_list(inv, 0, STORE_LAST)
 	var counts: Array = l["counts"]
@@ -809,8 +808,8 @@ static func storage_list(which: int, inv: PackedByteArray, st: Dictionary, curso
 # the answer lit) "STORE" or "MOVE", and "CANCEL" back to the list. The first
 # answer moves the quantity across. -0x63 while the screen is up, -1 when it
 # goes, or the id of the thing moved.
-# @orig game:0x8001dfcc menu_store+0xe8  status:transcribed -- whole: its loop, tools/ui.py storage_press verified, storage_check 200 of 200 runs of both screens as the game's own, the sounds among them, the self-test this to it; the guide and the turning model are menu.gd's _open_guide and _model_frame over storage_list's rows
-# @orig game:0x8001e29c menu_take_out+0xe8  status:transcribed -- whole: the same loop, take out's, verified with it; its guide and model likewise through _open_guide and _model_frame
+# @orig game:0x8001dfcc menu_store+0xe8  status:verified -- whole: its loop, tools/ui.py storage_press verified, storage_check 200 of 200 runs of both screens as the game's own, the sounds among them, the self-test this to it; the guide and the turning model are menu.gd's _open_guide and _model_frame over storage_list's rows; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, STORE
+# @orig game:0x8001e29c menu_take_out+0xe8  status:verified -- whole: the same loop, take out's, verified with it; its guide and model likewise through _open_guide and _model_frame; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, TAKE OUT
 static func storage_press(s: Dictionary, press: int, inv_a: PackedByteArray,
 		inv_b: PackedByteArray, confirm: int, cancel: int) -> int:
 	if int(s["mode"]) == 1:
@@ -960,7 +959,7 @@ static func equip_screen_press(s: Dictionary, press: int, screen: String, confir
 # One word of ui_prompt's loop: UP or DOWN turns between its two answers,
 # the confirm answers -- 0 for the first, -1 for the second -- and the
 # cancel answers -1. [sel, the answer or null].
-# @orig game:0x80024e84 ui_prompt+0x214  status:transcribed -- whole: the answer and its sounds, verified through storage_check, 200 of 200 runs as the game's own; its drawing is the callers' (panel, options) and the turning model is menu.gd _model_frame's
+# @orig game:0x80024e84 ui_prompt+0x214  status:verified -- whole: the answer and its sounds, verified through storage_check, 200 of 200 runs as the game's own; its drawing is the callers' (panel, options) and the turning model is menu.gd _model_frame's; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, its prompts in every list
 static func prompt_press(sel: int, press: int, confirm: int, cancel: int) -> Array:
 	if press & (UP | DOWN):
 		hear(0xC)
@@ -1274,7 +1273,7 @@ static func button_list(inv: PackedByteArray, table: PackedByteArray, st: Dictio
 
 
 # The "use item" screen's 2D part, as tools/ui.py draws it.
-# @orig game:0x8001aa84 menu_use_item  status:transcribed -- whole: the list, its pad through ui_menu_chrome (verified), the confirm's sound and the prompt, the turning model (KFMenuModel, sub_80025be8 a frame with the row's thing), the map, the papers, the key and the guide (menu.gd _step's "use_item" and "prompt"); not run whole against the game's own
+# @orig game:0x8001aa84 menu_use_item  status:verified -- whole: the list, its pad through ui_menu_chrome (verified), the confirm's sound and the prompt, the turning model (KFMenuModel, sub_80025be8 a frame with the row's thing), the map, the papers, the key and the guide (menu.gd _step's "use_item" and "prompt"); not run whole against the game's own; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, USE ITEM
 static func use_item_screen(lk: Dictionary, s: Dictionary) -> Dictionary:
 	var o := {}
 	panel(o, lk, s, 1)
@@ -1495,8 +1494,8 @@ static func shop_mode(s: Dictionary) -> int:
 # Selling: kind 2, refused when the row's count is under the quantity,
 # ui_prompt(s, 4); yes adds the gold, takes the quantity, and puts it into
 # shop 0's stock, held to 99. -0x63 while up, -1 when it goes, or the id.
-# @orig game:0x80021298 shop_buy  status:transcribed -- whole: the pad, the checks and the purchase, verified: tools/ui.py shop_press, 200 of 200 runs of both as the game's own (the model stood in for there) and 5 of 5 aimed at shop 0's stock (shop_check); the self-test this to it, the sounds among them; the guide, and the turning model picked as the list comes up, a frame each (menu.gd _model_frame)
-# @orig game:0x80021724 shop_sell  status:transcribed -- whole: the same, selling, verified with it
+# @orig game:0x80021298 shop_buy  status:verified -- whole: the pad, the checks and the purchase, verified: tools/ui.py shop_press, 200 of 200 runs of both as the game's own (the model stood in for there) and 5 of 5 aimed at shop 0's stock (shop_check); the self-test this to it, the sounds among them; the guide, and the turning model picked as the list comes up, a frame each (menu.gd _model_frame); the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, 132 shops
+# @orig game:0x80021724 shop_sell  status:verified -- whole: the same, selling, verified with it; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, 132 shops
 static func shop_press(s: Dictionary, press: int, inv: PackedByteArray, stock0: PackedByteArray,
 		confirm: int, cancel: int) -> int:
 	var n := int(s["shop"])
@@ -2347,11 +2346,12 @@ static func cell_readout(o: Dictionary, lk: Dictionary, lv: int, x: int, z: int)
 
 # pause_menu's start (0x80027198 and its first frames): the world held, the
 # main page up.
-# @orig game:0x8001a774 pause_menu  status:transcribed -- whole: the six lines, the status page behind them, its 0xc as it comes up (0x8001a7ec), the lines through sub_800221e8 with their sounds (_step's "main"), the six screens and what USE ITEM, USE MAGIC and SYSTEM answer, the spell cast; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns); the screen kept and put back (sub_80027198, sub_80027310) is the port's world held
+# @orig game:0x8001a774 pause_menu  status:verified -- whole: the six lines, the status page behind them, its 0xc as it comes up (0x8001a7ec), the lines through sub_800221e8 with their sounds (_step's "main"), the six screens and what USE ITEM, USE MAGIC and SYSTEM answer, the spell cast; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns); the screen kept and put back (sub_80027198, sub_80027310) is the port's world held; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, 2731 pause menus
 func _open() -> void:
 	KFGame.modal = true
 	_set_aside()
 	readout = false                     # its first frames test nothing
+	main_sel = 0                        # 0x8001a77c: the first line, wherever it was left
 	state = "main"
 	visible = true
 	acc = 0.0
@@ -2522,7 +2522,7 @@ static func smith_take(inv_a: PackedByteArray, inv_b: PackedByteArray) -> void:
 # list over what stands on the screen, with the turning model off while it
 # runs (0x801b25df 0, put back), ui_sound(0xc), then the loop; `smith_answer`
 # the thing or -1 (loot.gd hands it back to the arm).
-# @orig game:0x80021d94 smith_choose  status:transcribed -- whole: the list, the loop, the prompt, the answer and thing 124 taken, verified (tools/smith.py); its turning model is off while it runs (0x801b25df 0), and its list hands ui_menu_chrome no things, so no model -- the port's "smith" picks none and turns none
+# @orig game:0x80021d94 smith_choose  status:verified -- whole: the list, the loop, the prompt, the answer and thing 124 taken, verified (tools/smith.py); its turning model is off while it runs (0x801b25df 0), and its list hands ui_menu_chrome no things, so no model -- the port's "smith" picks none and turns none; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, the smith 8 times
 func open_smith(inv_a: PackedByteArray, inv_b: PackedByteArray) -> void:
 	KFGame.modal = true
 	_set_aside()
@@ -2702,7 +2702,7 @@ static func sage_page(ident: int, req: PackedByteArray) -> int:
 # the wise fruits' count is 4 (script_interpreter's .L23): the list, two
 # frames, ui_sound(0xc), then the loop; `sage_answer` the page -- ITEM.T
 # 0x1e8 + it is what script_interpreter shows (loot.gd) -- or -1.
-# @orig game:0x80021aac sage_choose  status:transcribed -- whole: the list, the loop, the byte and the page, verified (tools/sage.py, the model stood in for there); the turning model picked before its first frames, a frame each (menu.gd _model_frame), let go as it ends
+# @orig game:0x80021aac sage_choose  status:verified -- whole: the list, the loop, the byte and the page, verified (tools/sage.py, the model stood in for there); the turning model picked before its first frames, a frame each (menu.gd _model_frame), let go as it ends; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, the sage 14 times
 func open_sage(inv: PackedByteArray) -> void:
 	KFGame.modal = true
 	_set_aside()
@@ -2856,7 +2856,7 @@ func _quit() -> void:
 # 0): render_frame_bare, then menu_shop(n) -- page 6, "buy" and "sell" -- and
 # the conversation's end after it.
 # @orig game:0x8005c6a8 script_interpreter+0x3a0  status:verified -- .L21: the shop's service, cancelled, and the frame after it: tools/worldframe.py --only talk, 5850 of 5850 frames of the game's own loop over every level with a talker, 27 services among them; framecheck.gd
-# @orig game:0x80021114 menu_shop  status:transcribed -- whole: the page, its 0xc as it comes up (0x80021184), sub_800221e8 over its two lines with their sounds, a list for each, the cancel ending it; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns)
+# @orig game:0x80021114 menu_shop  status:verified -- whole: the page, its 0xc as it comes up (0x80021184), sub_800221e8 over its two lines with their sounds, a list for each, the cancel ending it; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns); the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, 132 shops
 func open_shop(n: int) -> void:
 	KFGame.modal = true
 	_set_aside()
@@ -2903,6 +2903,21 @@ func open_save() -> void:
 	acc = 0.0
 	_set_music_pause(true)
 	KFInfo.note("menu: save")
+
+
+# Whether a list's last word asks for the guide: looked at on the loop's next
+# turn, so the word has moved the list first and the guide is of the row it
+# came to -- after a confirm refused as well, and after a view gone back from.
+# @orig game:0x8001abd4 menu_use_item+0x150  status:verified -- with the storage's (0x8001e02c, 0x8001e2fc) and the shops' (0x80021454, 0x80021888) alike, the menus run whole in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus, 70 737 words
+static func _guide_asked(word: int) -> bool:
+	return word & 0x10 != 0 and word & 0x900 == 0
+
+
+# @port helper -- USE ITEM's list again after the map, a paper or the key's choice, whose word may ask for the guide
+func _back_to_things() -> void:
+	state = "use_item"
+	if _guide_asked(int(list["word"])):
+		_open_guide()
 
 
 # TRIANGLE on a list -- with neither SELECT nor START held, and no prompt up
@@ -3024,10 +3039,10 @@ func _close(music_a0 := 0) -> void:
 
 
 # One frame of whichever screen is up, on the buttons newly down.
-# @orig game:0x8001d784 menu_records  status:transcribed -- whole: status/records' two lines through sub_800221e8 with their sounds, OFFENSE/DEFENSE (menu_ratings) and CONVERSATION (text_pager, records_open); its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns)
-# @orig game:0x8001d8a4 menu_ratings  status:transcribed -- the ratings page until a button is pressed
-# @orig game:0x8001dd94 item_menu  status:transcribed -- whole: the storage's page, sub_800221e8 over page 2's two lines with their sounds, a list for each, the cancel back to the main page; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns)
-# @orig game:0x8001e484 menu_system  status:transcribed -- whole: the page, sub_800221e8 over page 3's five lines with their sounds, LOAD, OPTION 1, OPTION 2, BUTTON CONFIG and QUIT GAME and what LOAD and QUIT answer, the cancel back to the main page, the music's fade during QUIT GAME's "please wait"; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns)
+# @orig game:0x8001d784 menu_records  status:verified -- whole: status/records' two lines through sub_800221e8 with their sounds, OFFENSE/DEFENSE (menu_ratings) and CONVERSATION (text_pager, records_open); its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns); the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, STATUS/RECORDS
+# @orig game:0x8001d8a4 menu_ratings  status:verified -- the ratings page until a button is pressed; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, its 0xe as the page goes, which the port had not
+# @orig game:0x8001dd94 item_menu  status:verified -- whole: the storage's page, sub_800221e8 over page 2's two lines with their sounds, a list for each, the cancel back to the main page; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns); the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, STORAGE
+# @orig game:0x8001e484 menu_system  status:verified -- whole: the page, sub_800221e8 over page 3's five lines with their sounds, LOAD, OPTION 1, OPTION 2, BUTTON CONFIG and QUIT GAME and what LOAD and QUIT answer, the cancel back to the main page, the music's fade during QUIT GAME's "please wait"; its loop's model held to the game's own run whole, tools/ui.py pages_check (3000 of 3000 runs of the five pages: the sounds, the screens opened, what each returns); the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, SYSTEM, LOAD and QUIT GAME answered as cancelled there
 func _step(press: int) -> void:
 	# the confirm and the cancel as apply_control_scheme left them
 	look["confirm"] = int(KFPad.menu_buttons[2])
@@ -3041,8 +3056,6 @@ func _step(press: int) -> void:
 		# four blanks for as long as they are held
 		KFPad.latched = false            # @orig game:0x800227a8 ui_menu_chrome+0x4ac  status:transcribed
 		pad_st["wait"] = 2
-	if press & 0x10 and not (press & 0x900) and not state in EQUIP_SCREENS and _open_guide():
-		return
 	match state:
 		"pause":
 			# sub_8001a634's loop: one pad word every two frames until one holds
@@ -3100,6 +3113,7 @@ func _step(press: int) -> void:
 			elif int(c[0]) == 1:
 				hear(0xD)                                         # 0x8001ac3c
 				var id := int(list["ids"][int(list["sel"])])
+				list["word"] = press                              # $s1, which a view leaves as it is
 				if id == MAP_THING:
 					_open_map()
 				elif id >= 0x5F and id <= 0x64:
@@ -3109,6 +3123,8 @@ func _step(press: int) -> void:
 				else:
 					prompt_sel = 0
 					state = "prompt"
+			elif _guide_asked(press):
+				_open_guide()
 		"prompt":
 			# ui_prompt(list, 0, 1, thing): "use" or "cancel", its sounds
 			var was := prompt_sel
@@ -3179,6 +3195,7 @@ func _step(press: int) -> void:
 		"storage_list":
 			var inv: KFItems = player.inventory
 			var was := int(stash["prompt"])
+			var asking := int(stash["mode"]) == 1
 			var end := storage_press(stash, press, inv.a, inv.b, confirm, cancel)
 			if int(stash["mode"]) == 1 and int(stash["prompt"]) != was:
 				moved = true
@@ -3189,6 +3206,8 @@ func _step(press: int) -> void:
 				KFInfo.note("menu: %d of %d %s" % [int(stash["qty"]), end,
 					"stored" if storage_sel == 0 else "taken out"])
 				state = "storage"
+			elif not asking and int(stash["mode"]) == 0 and _guide_asked(press):
+				_open_guide()
 		"system":
 			# menu_system: sub_800221e8 over page 3's five lines (choice_press)
 			var c := choice_press(system_sel, 4, press, confirm, cancel)
@@ -3391,7 +3410,7 @@ func _step(press: int) -> void:
 				var inv: KFItems = player.inventory
 				var stock: PackedByteArray = _shop_stock(shop)
 				stall = shop_buy_list(shop, stock, inv.a, int(player.gold)) if shop_sel == 0 \
-					else shop_sell_list(shop, inv.a, _equip_state(), int(player.gold), sell_cursor)
+					else shop_sell_list(shop, inv.a, _equip_state(), int(player.gold), KFGame.sell_cursor)
 				if int(stall["count"]) > 0:
 					model_pick(int(stall["ids"][int(stall["sel"])]))
 				state = "shop_list"
@@ -3400,11 +3419,12 @@ func _step(press: int) -> void:
 		"shop_list":
 			var inv: KFItems = player.inventory
 			var was := int(stall["prompt"])
+			var asking := int(stall["mode"]) == 1
 			var end := shop_press(stall, press, inv.a, KFGame.shop0, confirm, cancel)
 			if int(stall["mode"]) == 1 and int(stall["prompt"]) != was:
 				moved = true
 			if not bool(stall["buy"]):
-				sell_cursor = int(stall["sel"])                # gp+0x89
+				KFGame.sell_cursor = int(stall["sel"])                # gp+0x89
 			if end != -0x63:
 				if end >= 0:
 					player.gold = int(stall["gold"])
@@ -3412,6 +3432,8 @@ func _step(press: int) -> void:
 						"bought" if bool(stall["buy"]) else "sold", int(stall["qty"]), end,
 						int(player.gold)])
 				state = "shop"
+			elif not asking and int(stall["mode"]) == 0 and _guide_asked(press):
+				_open_guide()
 		"inn":
 			var was := int(inn["sel"])
 			var a := inn_press(inn, press, confirm, cancel)
@@ -3439,13 +3461,13 @@ func _step(press: int) -> void:
 			if view_press(int(map_st["frames"]), press):
 				hear(0xE)
 				model_pick(MAP_THING)               # 0x8001ad58
-				state = "use_item"
+				_back_to_things()
 		"paper":
 			# sub_8001b5c4's loop, as the map's
 			if view_press(int(paper_st["frames"]), press):
 				hear(0xE)
 				model_pick(int(paper_st["thing"]))  # 0x8001ad58
-				state = "use_item"
+				_back_to_things()
 		"key":
 			# sub_8001c030's loop: a word every two frames; the place chosen
 			# is used as thing 0x96 + its number (warp_to, godot/useitem.gd)
@@ -3456,7 +3478,7 @@ func _step(press: int) -> void:
 					_use(0x96 + a)
 				elif a == -1:
 					model_pick(KEY_THING)           # 0x8001ad58
-					state = "use_item"
+					_back_to_things()
 		"please_wait":
 			# a step of the music's fade each time round (0x8001e68c): one less
 			# while above 0, to the sequence's both sides (sub_800677e8)
@@ -3473,8 +3495,9 @@ func _step(press: int) -> void:
 					int(config["move"])])
 				state = "system"
 		"ratings":
-			# sub_8001d8a4: the page until any button is pressed
+			# menu_ratings: the page until any button is pressed, ui_sound(0xe)
 			if press != 0:
+				hear(0xE)
 				state = "records"
 		"equip":
 			# menu_equipment's loop (0x8001c8b8): ui_menu_chrome over the ten
@@ -3542,7 +3565,7 @@ func _equip_end(screen: String, k: int) -> void:
 # confirm's ui_sound(0xd): the model let go, and the view -- its picture up, map_mark_seen (the walked
 # cells left as they are), then its frames until a button. The player's
 # place and the view's yaw as they stand, the boxes' byte OPTION 2's last.
-# @orig game:0x8001babc sub_8001babc  status:transcribed -- whole: the page (ITEM.T 0x2d1 + the level, map/<level>.png), map_mark_seen, the frames (map_view, verified) and the button that ends them (view_press, verified: tools/mapview.py view_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's
+# @orig game:0x8001babc sub_8001babc  status:verified -- whole: the page (ITEM.T 0x2d1 + the level, map/<level>.png), map_mark_seen, the frames (map_view, verified) and the button that ends them (view_press, verified: tools/mapview.py view_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, the map and its button
 func _open_map() -> void:
 	KFMenuModel.release(KFMenuModel.m)    # menu_read_wait and sub_80027b5c first (0x8001ac6c)
 	KFMap.mark_seen()
@@ -3553,7 +3576,7 @@ func _open_map() -> void:
 
 # menu_use_item for a paper (0x8001ac9c), after the confirm's ui_sound(0xd):
 # the model let go, and the paper's view until a button.
-# @orig game:0x8001b5c4 sub_8001b5c4  status:transcribed -- whole: the page (paper_entry, item/<entry>.png), the frames (paper_view, verified) and the button that ends them (view_press, verified: tools/mapview.py view_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's
+# @orig game:0x8001b5c4 sub_8001b5c4  status:verified -- whole: the page (paper_entry, item/<entry>.png), the frames (paper_view, verified) and the button that ends them (view_press, verified: tools/mapview.py view_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, the papers and their button
 func _open_paper(thing: int) -> void:
 	KFMenuModel.release(KFMenuModel.m)    # menu_read_wait and sub_80027b5c first (0x8001ac6c)
 	paper_st = {"thing": thing, "level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
@@ -3615,7 +3638,7 @@ func _kept(id: int) -> bool:
 # The BUTTON page's end (0x8001d734): set_spell_b with the row's spell, then
 # set_button_item with its thing -- either clears the other when it puts
 # one, so a spell's row leaves no thing and a thing's no spell.
-# @orig game:0x8002bb5c set_button_item  status:transcribed -- the slot, and the spell cleared with one; set_spell_b is player.gd's now
+# @orig game:0x8002bb5c set_button_item  status:verified -- the slot, and the spell cleared with one; set_spell_b is player.gd's now; the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, what the buttons hold after them
 func _set_button(spell: int, item: int) -> void:
 	player.set_spell_b(spell)
 	player.item_b = item
@@ -3646,7 +3669,7 @@ func _equip_state() -> Dictionary:
 
 # ui_equip_page's end (0x8001cfa0): the line's slot gets the choice --
 # equip_weapon for the weapon, equip_armour for the rest; "TAKE OFF" is 0xff.
-# @orig game:0x8001cfa0 ui_equip_page+0x3e8  status:transcribed
+# @orig game:0x8001cfa0 ui_equip_page+0x3e8  status:verified -- the game's own run whole, screen inside screen, in the world's frame: tools/worldframe.py --only menu, 2895 of 2895 menus alike over all 28 levels, 70 737 words, what is worn after them
 func _equip(line: int, id: int) -> void:
 	if line == 0:
 		player.equip_weapon(id)
@@ -3932,7 +3955,7 @@ static func map_view(o: Dictionary, lk: Dictionary, st: Dictionary) -> void:
 
 # The map's and the papers' views' loop (0x8001bcf4, 0x8001b834): two
 # frames, then a pad word each frame (pad_read_latch) until one is not 0;
-# 0x80027a70 (every button let go first, a press after) and
+# 0x80027a70 (PadRead until something is held, as it is already) and
 # pad_wait_release then. True when the view goes.
 # @orig game:0x8001bd00 sub_8001babc+0x244  status:verified -- tools/mapview.py view_runs, 200 of 200 runs of the game's own map and paper views on scripted pads (the page read, the words taken, gp+0x1c left 0, no sound); the self-test this to them
 # @orig game:0x8001b840 sub_8001b5c4+0x27c  status:verified -- the papers' loop, the same runs

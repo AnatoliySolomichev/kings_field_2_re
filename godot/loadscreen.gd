@@ -91,6 +91,7 @@ func _init_game() -> void:
 	KFSeq.reset()                         # build_seq_index (0x80014d70)
 	KFGame.minutes = 0                    # the player block's block_zero (0x80014c4c)
 	KFGame.cursors = PackedByteArray([0, 0, 0, 0])   # gp+0x18..0x1b as GAME.EXE comes off the disc
+	KFGame.sell_cursor = 0                           # and gp+0x89
 	KFGame.music_kept = 0                 # gp+0x170 likewise
 	LOOT.key_end[1] = -0x500              # gp+0x10e, where a key rests on its pedestal
 	KFGame.shop0 = PackedByteArray()      # the disc's, when the menu next wants it

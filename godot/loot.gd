@@ -129,6 +129,7 @@ const EMPTY := 0x1A
 const GOLD := 0x19
 
 var after_service := false         # a service a conversation ended in is up
+var sage_page := false              # the sage's page is up, or has just gone
 var talker = null                   # the creature a conversation's call is with
 var talk_header := {}               # its conversation's header, for the call's end
 var talk_saved := -1                # the talker's +0xc kept at the call's first line; -1 none started
@@ -579,6 +580,12 @@ func _bytes_back(w: Dictionary) -> int:
 					3:
 						list[k]["floor"] = int(mem[a])
 					9:
+						# no grid_mark goes with it: put away awake (1), a creature
+						# leaves its cells marked, and woken so has none
+						var up: bool = int(mem[a]) == 1
+						if up != (int(list[k]["st"]) == 1):
+							player.coll.lay(int(list[k]["px"]), int(list[k]["pz"]),
+								int(list[k]["radius"]) + 0x800, -1 if up else 1)
 						list[k]["st"] = int(mem[a])
 		elif a >= KFLevelIn.OBJECTS and a < KFLevelIn.O(KFLevelIn.COUNT):
 			touched[(a - KFLevelIn.OBJECTS) / KFLevelIn.OSTRIDE] = true
@@ -1396,9 +1403,13 @@ func _process(dt: float) -> void:
 		if menu != null and int(menu.sage_answer) >= 0 and doc != null:
 			_sage_page(doc, int(menu.sage_answer))
 			menu.sage_answer = -1
+			sage_page = doc.is_open()
 			return
 		if doc != null and doc.is_open():
 			return
+		if sage_page:
+			sage_page = false
+			_page_shut(doc)                # load_entry's word on USE, as any page's
 		after_service = false
 		if _talk_end_anim():               # the service first, then the end animation
 			talk_ending = true

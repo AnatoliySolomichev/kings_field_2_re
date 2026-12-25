@@ -17,9 +17,12 @@ const ST := preload("res://selftest.gd")
 const TORNADO := 0x0F
 const SPEAKER := 0xA6
 const LOOT := preload("res://loot.gd")
+const MENU := preload("res://menu.gd")
 var floor_moved := true            # a byte of the game's grid other than a count, this frame
 var held := []                     # the port's copies of the grid as last looked at
 var grids := {}                     # level -> the game's level_grid, as its first sequence has it
+var menu_why := ""                  # what a menu run whole did otherwise than the game's
+var menus_run := 0                  # how many were
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
 
 
@@ -30,7 +33,8 @@ func _file() -> String:
 
 # @port check -- what the counts are of
 func _counted() -> String:
-	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words" % [ok, n, whole, seqs, lefts]
+	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words%s" % [ok, n, whole, seqs, lefts,
+		"" if menus_run == 0 else ", %d menus word for word" % menus_run]
 
 
 # @port check -- the story's flags as the game's level came in with them
@@ -41,6 +45,24 @@ func _told(s: Dictionary) -> void:
 	LOOT.clear_drop_counts()                   # the things made so far: none
 	KFScenes.reset()
 	LOOT.key_end[1] = -0x500
+
+
+# @port check -- the options, the cursors and shop 0's stock as the game's run had them
+func _menus_as(m: Dictionary) -> void:
+	menu_why = ""
+	var menu = world.get_node_or_null("UI/Menu")
+	if m.is_empty() or menu == null:
+		return
+	var o: Array = (m["options"] as Array).map(func(v): return int(v))
+	KFGame.sound = [o[0], o[1], o[6]]
+	KFGame.display = [o[2], o[3], o[4], o[5], o[9]]
+	var bound := KFPad.binding.duplicate()
+	KFPad.apply(o[8], o[7])                     # and the confirm and the cancel of the scheme
+	KFPad.binding = bound
+	for i in 4:
+		KFGame.cursors[i] = int(m["cursors"][i])
+	KFGame.sell_cursor = int(m["cursors"][4])
+	KFGame.shop0 = str(m["shop"]).hex_decode()
 
 
 # @port check -- the things of the level before, as the game's run had them in the table
@@ -83,7 +105,9 @@ func _run(s: Dictionary) -> bool:
 	for e in fields:
 		ST._set_field(pl, e, ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2])))
 	KFPad.binding = PackedInt32Array((s["bind"] as Array).map(func(v): return int(v)))
+	pl.character["spells"] = (s["spells"] as Array).map(func(v): return int(v))
 	KFRand.next = int(s["seed"])
+	_menus_as(s.get("kept", {}))
 	an.frame = 0
 	KFTicks.flicker = 1
 	KFTalk.states = {}                      # every conversation at its first line, and nobody's yet
@@ -93,6 +117,8 @@ func _run(s: Dictionary) -> bool:
 	var ab := str(s["actors"]).hex_decode()
 	var eb: PackedByteArray = str(s["effects"]).hex_decode()
 	var flags: PackedByteArray = str(s["flags"]).hex_decode()
+	var said: PackedByteArray = str(s["said"]).hex_decode()
+	KFSeq.mem = said.duplicate()
 	var grid := _grid_of(s)
 	floor_moved = true
 	if why == "":
@@ -113,6 +139,7 @@ func _run(s: Dictionary) -> bool:
 			_patch(flags, fr[6])
 			_patch(pack, fr[7])
 			_patch(grid, fr[11])
+			_patch(said, fr[12])
 			floor_moved = false
 			for i in range(0, fr[11].size(), 2):
 				floor_moved = floor_moved or int(fr[11][i]) % 10 != 2
@@ -121,6 +148,7 @@ func _run(s: Dictionary) -> bool:
 			_pump(pl, loot, an, fr[8], fr[10], int(fr[0]))
 			stormy = stormy or fx.tick_frame.slice(0x50, 0x56) != puff
 			scened = scened and not int(pl.pstate) in [3, 5, 0x10] or int(pl.pstate) in [7, 8, 9]
+			why = menu_why
 			for e in fields:
 				var want := ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2]))
 				var got := ST._field(pl, e)
@@ -132,6 +160,8 @@ func _run(s: Dictionary) -> bool:
 				var told := PackedByteArray(KFTalk.flags)
 				told[SPEAKER] = KFTalk.speaker & 0xFF      # script_speaker lies among them; the port keeps it apart
 				why = _bytes_of("story flag", flags, told)
+			if why == "":
+				why = _bytes_of("the talkers' lines", said, KFSeq.mem)
 			if why == "":
 				why = _bytes_of("thing", pack, PackedByteArray(pl.inventory.a + pl.inventory.b))
 			if why == "":
@@ -200,7 +230,10 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 				KFPad.now = by if by != 0 else 0x8000
 				at += 1
 			doc._process(1.0 / 15.0)
-		if menu != null and str(menu.state) == "main":   # the pause menu, answered as the game's was
+		if menu != null and str(menu.state) != "" and not str(menu.state).begins_with("save") \
+				and not menus.is_empty() and menus[0] is Dictionary:
+			_menu_whole(menu, menus.pop_front())   # every screen of it on the game's own words
+		elif menu != null and str(menu.state) == "main":   # the pause menu, answered as the game's was
 			var thing := int(menus.pop_front()) if not menus.is_empty() else -1
 			if thing & 0x1000 and thing > 0:
 				pl.cast_from_menu(thing & 0xFFF)
@@ -225,6 +258,70 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 				cr._movie_done()
 			else:
 				cr._fading(1.0 / 15.0)          # not _process: the new game's movie node is still there, never run
+
+
+# A menu that came up in the game's run, tools/menuframe.py's: the port's
+# menu that is up given the same words until it has gone, and what it
+# sounded, the pages it opened and what it left held to the game's. LOAD and
+# QUIT GAME are answered as if cancelled, as there; a word is two frames, a
+# map's or a paper's one after its first.
+# @port check -- one menu, word for word
+func _menu_whole(menu, m: Dictionary) -> void:
+	var words: Array = m["words"]
+	var heard := [0xC]                          # the opening's own, played as it came up
+	var pages := []
+	var used := 0
+	var was := ""
+	var lines := 0                              # of CONVERSATION's reads, those noted
+	while str(menu.state) != "":
+		var up := str(menu.state)
+		if up == "load_probe" or up == "quit":
+			heard.append("load" if up == "load_probe" else "quit")
+			menu._set_music_pause(false)
+			menu.state = "system"
+			continue
+		var frames := 2 if up != was or not up in MENU.EVERY_FRAME else 1
+		if up != was:
+			lines = 0
+			match up:
+				"guide":
+					pages.append([6, int(menu.guide["entry"])])
+				"map":
+					pages.append([6, 0x2D1 + int(menu.map_st["level"])])
+				"paper":
+					pages.append([6, MENU.paper_entry(int(menu.paper_st["thing"]))])
+				"key":
+					pages.append([6, 0x2F1])
+		was = up
+		if up == "talk_records":
+			for e in (menu.talk_st["reads"] as Array).slice(lines):
+				pages.append([8, int(e)])
+			lines = (menu.talk_st["reads"] as Array).size()
+		if used >= words.size():
+			break
+		for i in frames:
+			menu.pulse_step()
+		menu._step(int(words[used]))
+		used += 1
+		if OS.get_environment("KF_MENU") != "":
+			print("MT %s 0x%x -> %s %s" % [up, int(words[used - 1]), str(menu.state), str(menu.heard)])
+		heard += menu.heard
+		menu.heard.clear()
+	var ints := func(a: Array) -> Array:        # JSON's numbers
+		return a.map(func(v): return int(v) if v is float else (v as Array).map(func(w): return int(w) if w is float else w) if v is Array else v)
+	var o: Array = [int(KFGame.sound[0]), int(KFGame.sound[1])] + KFGame.display.slice(0, 4) \
+		+ [int(KFGame.sound[2]), KFPad.action_type, KFPad.move_type, int(KFGame.display[4])]
+	var shut := str(menu.state) == ""
+	for e in [["the words read", words.size(), used if shut else -1], ["the sounds", ints.call(m["heard"]), heard],
+			["the pages read", ints.call(m["pages"]), pages], ["the options", ints.call(m["options"]), o.map(func(v): return int(v))],
+			["the bindings", ints.call(m["bind"]), Array(KFPad.binding)],
+			["the cursors", ints.call(m["cursors"]), Array(KFGame.cursors) + [int(KFGame.sell_cursor)]],
+			["shop 0's stock", str(m["shop"]), KFGame.shop0.hex_encode()]]:
+		if menu_why == "" and str(e[1]) != str(e[2]):
+			menu_why = "a menu of %d words, %s: the game %s, the port %s" % [words.size(), str(e[0]), str(e[1]), str(e[2])]
+	if not shut:
+		menu._close()
+	menus_run += 1
 
 
 const KFPlayerBlock := 0x801B24E0

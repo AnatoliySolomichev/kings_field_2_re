@@ -1897,6 +1897,26 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: five things the menus did otherwise, run whole (2026-12-26).**
+Every loop of the menus had been held to the game's by itself, with the screens
+around it stood in for. `tools/worldframe.py --only menu` runs them one inside
+another in the world's frame, both sides on the same words. What that found:
+the pause menu opens on its first line each time (`0x8001a77c`; the port came
+back to the line it was left at); OFFENSE/DEFENSE goes with `ui_sound(0xe)`;
+TRIANGLE is looked at on the list's next turn, so the word moves the list first
+and the description is of the row it came to, and a word that held it as well
+as the confirm brings the description after a refusal, or after the map or a
+paper is shut; the sage's page, shut by a button other than USE, takes USE out
+of the player's buttons, as any page does; and the shops' selling list opens
+where it was left even on another level (`gp+0x89`, now `KFGame.sell_cursor`).
+
+**Found later, and fixed: the mark of a creature the level's code puts away (2026-12-26).**
+A level's own code writes a creature's `+9` and no `grid_mark` goes with it: put
+away awake, it leaves its cells marked until the level is read again, and woken
+so it has no mark. The port worked its marks out from who is awake; what the
+code leaves goes into the collision's `drift` now (`loot.gd _bytes_back`).
+Level 13's creature 30, as object 20 goes: 22 945 of 22 945 frames.
+
 **Found later, and fixed: what was dropped and left lies on the next level too (2026-12-26).**
 `level_load` takes every slot's opcode off (`+4` 0xff) and no more, the
 placement fills only the first 350, and `apply_level_state` returns at once

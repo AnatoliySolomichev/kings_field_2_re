@@ -1094,7 +1094,7 @@ order, the game's own, against the port's scene run by `player.gd _tick`
 python3 tools/worldframe.py                          level 0's sequences, and what they went through
 python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
                             [--seed N] [--sequences N] [--frames N]
-                            [--only fight|spell|talk|scene|use|item|creature|object]
+                            [--only fight|spell|talk|scene|use|item|creature|object|menu]
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
@@ -1117,7 +1117,7 @@ it. The nodes run in the scene's order while something holds. The story flags an
 compared too, and the level grid: its 64 000 bytes against the port's grid and
 the collision's copies of it, and each cell's count against the marks of the
 objects, the creatures and the player. A sequence ends where another level is asked for;
-`level_load` answers that a change of the same level is in. `--only fight|spell|talk|scene|use|item|creature|object` makes every
+`level_load` answers that a change of the same level is in. `--only fight|spell|talk|scene|use|item|creature|object|menu` makes every
 sequence begin that way; `scene` is on one of the nine rectangles a scene begins
 on, on a pad of its own level, or before a talker whose inn's night is taken, `str_play` and the fades stood
 in for -- 130 frames see one to its end; `spell` is a fight with ACTION alone, `item` the pause menu every
@@ -1125,7 +1125,19 @@ thirteenth frame handing back a thing of the pack (`item_consume` first, as
 `menu_use_item` has it) or a spell, a thing on the button, the PAUSE screen now and
 then, before an object the thing is for or a free pedestal with its key in the pack. The words a frame's first
 effect finds on the stack, which a fire wall strikes about (FORMATS.md, "Fire
-wall"), are compared while a creature is awake.
+wall"), are compared while a creature is awake. The talkers' lines heard
+(`seq_state`) are compared as well.
+
+`menu`, and four sequences a level when nothing is asked for, stands no menu in:
+`pause_menu` and every screen under it, the shops, the inns, the sage and the
+smith run as the game's own code on words drawn at random, sixty and then the
+cancel until the menu is gone (`tools/menuframe.py`), and the port's menu is
+handed the same words. Compared as each goes: the words it read, its sounds
+in order, the pages it had read off the disc, the options, the bindings, the
+lists' cursors, shop 0's stock -- and the world after it as ever. Left out: the
+drawing (each page has a check of its own), the turning model, the blanks
+between the words, and LOAD, the save's menu and QUIT GAME, cancelled as they
+come up. 2026-12-26: 2895 menus alike, 70 737 words, in 65 169 of 65 169 frames.
 What a slot holds off the game's stack is `framecheck.gd _left_over` and
 `_unset`. The build runs level 0's eight; a wide run is a seed of its own over
 levels built into DIR, `KF_EACH=1` for every sequence's first difference:

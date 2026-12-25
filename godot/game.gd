@@ -105,6 +105,9 @@ static var blank_counter := 0
 # 0x8001c62c, menu_store 0x8001e084, menu_take_out 0x8001e354); 0 as
 # GAME.EXE comes off the disc, and a save carries them
 static var cursors := PackedByteArray([0, 0, 0, 0])
+# gp+0x89 (0x8009c29d): where shop_sell's list was left, whichever the shop
+# and the level; 0 as GAME.EXE comes off the disc, and no save carries it
+static var sell_cursor := 0
 # shop 0's stock (0x80080718, 150 bytes), which buying runs down and selling
 # fills -- the save carries it; empty until the menu's data gives the disc's
 static var shop0 := PackedByteArray()

@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|spell|talk|scene|use|item|creature|object]
+                                [--only fight|spell|talk|scene|use|item|creature|object|menu]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -31,6 +31,10 @@ nothing is asked of it. The models are the disc's, given to model_ptr as they
 are asked for (_models), so the strikes' and the volleys' vertices are the
 game's own.
 
+With --only menu, and in the last four sequences of a level when nothing is
+asked for by --only, the menus are not stood in for but run whole on words of
+their own (tools/menuframe.py).
+
 A sequence carries what the port is given -- the player's block, the pack,
 the table as it comes in -- and after every frame the bytes that changed in
 the player's block, the object table, the creatures', the effects', the story
@@ -48,6 +52,7 @@ import ai                                                            # noqa: E40
 import anim                                                          # noqa: E402
 import effects                                                       # noqa: E402
 import level3d                                                       # noqa: E402
+import menuframe                                                     # noqa: E402
 import mipsrun                                                       # noqa: E402
 import movement                                                      # noqa: E402
 import objectframe as O                                              # noqa: E402
@@ -57,7 +62,7 @@ import routines as R                                                 # noqa: E40
 from tarc import TArc                                                # noqa: E402
 
 LEVELS = (0,)
-SEED, SEQUENCES, FRAMES = 0x3F1, 8, 60
+SEED, SEQUENCES, FRAMES, MENU_SEQUENCES = 0x3F1, 8, 60, 4
 LOOP = (0x800341E8, 0x80034180, O.INTERPRETER, P.PLAYER_CONTROLLER, 0x80052E5C, 0x8005BC50, None,
         0x8005EB20, 0x80061940, 0x80034300)
 SPAWN_ANYWHERE, ACTOR_FRAMES = 0x801B24F2, 0x8018FAC8
@@ -67,16 +72,17 @@ LEVEL_LOAD, IN_HAND = 0x80018358, 0x8018FAD8
 PACK = O.PACK
 MENU_INN = 0x8002200C
 MENUS = {0x8002008C: 0, 0x80021114: 0, 0x80021AAC: -1, 0x80021D94: -1}   # the save's, a shop's, the sage's, the smith's, and what each answers cancelled
-GIVE, LOAD_ENTRY, SEQ_LOOKUP = 0x8005DB30, 0x800441D4, 0x800608EC      # run whole; the page shut at once; no speech
+GIVE, LOAD_ENTRY = 0x8005DB30, 0x800441D4      # run whole; the page shut at once
+HEARD, HEARD_SIZE, TALKERS, LINES = 0x801983A8, 0x5A0, 0x80198468, 0x80198588      # seq_index, the talkers' table and seq_state, a byte a line
 FLASH, RENDER_FRAME, POSE_CACHE_FLUSH, UPLOADS = 0x8005D948, 0x800422B8, 0x800438E0, (0x80018CD0, 0x80015A48, 0x80019538)
 EXP, EXP_NEXT = 0x801B24E4, 0x801B24E8
 BUTTONS = 0x801B265C
 EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and where in it a fire wall's offset is left
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
-ONLY = {"fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
+ONLY = {"menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
 ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
-PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD
+PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B, WISE = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD, 0x801B2530
 PAUSE_SCREEN, PAUSE = 0x8001A634, 13
 THINGS, SPELL_USED, PLACES = range(0x65, 0x96), 0x1000, 0x96     # what USE ITEM hands on, a spell's mark, Ichrius' key's places
 WANTED = {4: ((0x7B, 141),), 6: ((0x80, 0x5B), (0x80, 0x53)), 8: ((0x81, 0x34),), 17: ((0x8F, 0xB),)}   # the thing a level's own code wants, and before what
@@ -93,10 +99,12 @@ PEDESTALS = {0x101: 0x8D, 0x102: 0x88, 0x13F: 0x86, 0x140: 0x85}      # their ty
 FACED = 0x140                        # the one that asks to be faced
 GRID, GRID_SIZE = 0x801D4464, 64000  # level_grid: 80 x 80 cells of ten bytes
 TELEPORT_OP = 0xE8
+SPELLS = 0x801B77EC                  # spell_table: 96 records of 24, +0 whether it is learned
 WARPED = 7                           # player_state while a pad or a scene has the player
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
            "flags": (O.FLAGS, 0x100), "things": (PACK, 300)}
+LISTENED = {"heard": (HEARD, HEARD_SIZE)}
 
 
 def _models(lv, cpu):
@@ -158,7 +166,7 @@ class Ends(Exception):
 
 
 def _seen(cpu, k):
-    a, n = WATCHED[k]
+    a, n = (WATCHED | LISTENED)[k]
     return bytes(cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + n])
 
 
@@ -228,7 +236,6 @@ def _job(job):
     cpu.watch[GIVE] = give
     for a in (RENDER_FRAME, POSE_CACHE_FLUSH) + UPLOADS:
         cpu.hooks[a] = lambda c: 0
-    cpu.hooks[SEQ_LOOKUP] = lambda c: 0xFFFFFFFF
 
     def page(c):
         """load_entry's one mark: USE in or out of the player's buttons by
@@ -297,6 +304,9 @@ def _job(job):
     cpu.hooks[PAUSE_MENU] = pause
     cpu.hooks[PAUSE_SCREEN] = lambda c: st["held"].append("menu")
 
+    if only == "menu":                         # the menus' own code, whole
+        menuframe.install(cpu, st, rg)
+
     def load(c):
         """level_load, its reads in at once: a change that names another level ends the sequence."""
         if c.rd(BUSY, 2):
@@ -353,20 +363,40 @@ def _job(job):
     P._strew(rg, cpu)
     # and now and then what a longer play has: a spell on each button and the MP
     # for it, a level an enemy away, or a blow away from death
-    if only == "spell" or rg.random() < 0.6:
+    if only in ("spell", "menu") or rg.random() < 0.6:
         for a in (0x801B25AB, 0x801B25AC):
-            cpu.wr(a, 1, rg.randrange(0x20))
+            cpu.wr(a, 1, rg.randrange(0x1F if only == "menu" else 0x20))         # a menu names them: no 0x1f
         for a in (0x801B24FE, 0x801B2500):
             cpu.wr(a, 2, 900)
     if rg.random() < 0.5:
         cpu.wr(EXP, 4, max(cpu.rd(EXP_NEXT, 4) - rg.randrange(1, 12), 0))
     if rg.random() < 0.15:
         cpu.wr(0x801B24FC, 2, rg.randrange(1, 12))
-    if only == "item" or rg.random() < 0.4:    # and a pack: the keys, and enough of a thing to have no room for more
+    if only in ("item", "menu") or rg.random() < 0.4:    # and a pack: the keys, and enough of a thing to have no room for more
         for i in range(150):
             if rg.random() < 0.4:
                 cpu.wr(PACK + i, 1, rg.choice((1, 1, 2, 9, 99)))
-    if only == "scene":
+    if only == "menu":                         # the storage, the spells and the wise fruits as strewn
+        for k in range(0x1F):                  # the magic learned
+            cpu.wr(SPELLS + 24 * k, 1, int(rg.random() < 0.6))
+        for a in range(4):                     # where the lists were left
+            cpu.wr(menuframe.CURSORS + a, 1, rg.randrange(60))
+        cpu.wr(menuframe.SELL_CURSOR, 1, rg.randrange(60))
+        if rg.random() < 0.25:                 # and USE ITEM's on Ichrius' key, which asks where to
+            cpu.wr(PACK + 0x85, 1, 1)
+            cpu.wr(menuframe.CURSORS, 1, sum(1 for i in range(0x5F, 0x85) if cpu.rd(PACK + i, 1)))
+        cpu.wr(WISE, 2, rg.choice((0, 1, 2, 3, 4, 4, 4)))
+        for k in range(0x30):                  # and what the talkers have said
+            r = TALKERS + 6 * k
+            if cpu.rd(r, 1) == 0xFF:
+                break
+            for line in range(cpu.rd(HEARD + 4 * k + 1, 1)):
+                if rg.random() < 0.3:
+                    cpu.wr(LINES + cpu.rd(r + 4, 2) + line, 1, rg.choice((3, 3, 0)))
+        for i in range(150):
+            if rg.random() < 0.3:
+                cpu.wr(PACK + 150 + i, 1, rg.choice((1, 2, 9, 98, 99)))
+    if only in ("scene", "menu"):
         cpu.wr(GOLD, 4, rg.randrange(1000))
     if only == "item":
         cpu.wr(ITEM_B, 1, rg.choice((0x65, rg.choice(THINGS))))      # the truth glass, whose page comes mid-turn
@@ -394,7 +424,7 @@ def _job(job):
         w, h = (cpu.rd(k + 0x38, 1), cpu.rd(k + 0x39, 1)) if cpu.rd(k + 4, 1) == SCENE_OP else (1, 1)       # or on a pad
         x, z = (x & ~0x7FF) + rg.randrange(w << 11), (z & ~0x7FF) + rg.randrange(h << 11)
         y -= 0x100
-    elif talkers and 0.4 <= how < 0.48:        # before one with something to say
+    elif talkers and 0.4 <= how < 0.48 and (only != "menu" or rg.random() < 0.5):        # before one with something to say
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(talkers)
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
         far = cpu.rd(a + 0x1C, 2) + rg.randrange(0x330, 0x600)
@@ -458,13 +488,13 @@ def _job(job):
     cpu.wr(ACTOR_FRAMES, 4, 0)
     anywhere = int(fight or talk) or rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
     cpu.wr(SPAWN_ANYWHERE, 1, anywhere)
-    was, grid = {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu)
+    was, grid, said = {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu), _seen(cpu, "heard")
     seq = {"level": lv, "weapon": weapon, "anywhere": anywhere, "seed": st["next"], "bind": bind, "block": was["player"].hex(),
            "speaker": cpu.rd(against.SCRIPT_SPEAKER, 1),
            "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
            "flags": was["flags"].hex(), "told": told.hex(),
-           "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": grid, "woken": woken, "laid": laid, "held": [], "frames": []}
+           "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": grid, "woken": woken, "laid": laid, "kept": menuframe.kept(cpu), "said": said.hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": []}
 
     def frame(w):
         st["pad"] = w
@@ -475,6 +505,8 @@ def _job(job):
                 cpu.call(a, limit=3_000_000)
     try:
         for w in words:
+            if only == "menu" and len(seq["frames"]) % 13 == 2 and not talk:      # the menu's button as the options have it now
+                w |= cpu.rd(P.BINDINGS + 2 * MENU, 2)
             if fight:
                 w = _at_them(cpu, bind, rg, only == "spell")
             frame(w)
@@ -485,8 +517,8 @@ def _job(job):
             seq["held"] += st["held"]
             pages, left, menus, st["pages"], st["held"], st["left"], st["menus"] = st["pages"], st["left"], st["menus"], [], [], [], []
             seq["frames"].append([w, st["next"]] + [_changed(was[k], now[k]) for k in WATCHED]
-                                 + [pages, left, menus, _changed(grid, floor)])
-            was, grid = now, floor
+                                 + [pages, left, menus, _changed(grid, floor), _changed(said, _seen(cpu, "heard"))])
+            was, grid, said = now, floor, _seen(cpu, "heard")
     except Ends:
         cpu.r[29] = mipsrun.STACK
     except (mipsrun.Stop, AssertionError) as e:
@@ -497,6 +529,8 @@ def _job(job):
 
 def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=None):
     jobs = [(lv, n, seed, most, only) for lv in levels for n in range(count)]
+    if only is None:                           # and a few with the menus run whole
+        jobs += [(lv, n, seed, most, "menu") for lv in levels for n in range(MENU_SEQUENCES)]
     with ProcessPoolExecutor(12) as pool:
         made, grids = [s for s in pool.map(_job, jobs) if s["frames"]], {}
     for s in made:                             # a level's grid once, a sequence's what differs from it
@@ -516,7 +550,7 @@ def tally(made):
     """What the sequences went through."""
     n = {"frames": 0, "with an effect": 0, "with a creature awake": 0, "the HP moved": 0, "USE pressed": 0,
          "a creature hurt": 0, "one dead": 0, "things taken": 0, "pages": 0, "lights": 0, "menus": 0, "movies": 0,
-         "a flag moved": 0}
+         "a flag moved": 0, "menus whole": 0, "words in them": 0}
     for s in made["sequences"]:
         act = {}
         for k, name in (("things taken", "thing"), ("pages", "page"), ("lights", "light"), ("menus", "menu"), ("movies", "movie")):
@@ -524,6 +558,9 @@ def tally(made):
         for f in s["frames"]:
             n["frames"] += 1
             n["a flag moved"] += bool(f[6])
+            whole = [m for m in f[10] if isinstance(m, dict)]
+            n["menus whole"] += len(whole)
+            n["words in them"] += sum(len(m["words"]) for m in whole)
             for i, v in zip(f[4][::2], f[4][1::2]):
                 if i % R.ACTOR_STRIDE == 9:
                     act[i // R.ACTOR_STRIDE] = v
