@@ -2206,6 +2206,8 @@ the player's place strewn, 300 of 300 against `crossing.gd shifted`. And
 before and the index strewn, 300 of 300 against `menu.gd place`. And
 `equip_names` (`equip_names_cases`): the weapon, the three in hand and the
 seven worn strewn, 300 of 300 against `menu.gd equip_names`, name for name.
+And `actor_turn` (`turn_cases`): a creature's yaw and turn rate and the
+aim, the most and the step strewn, 600 of 600 against `ai.gd turn`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

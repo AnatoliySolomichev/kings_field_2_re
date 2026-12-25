@@ -419,7 +419,7 @@ static func approach(cur: int, target: int, step: int) -> int:
 	return cur
 
 
-# @orig game:0x8004e928 actor_turn  status:transcribed
+# @orig game:0x8004e928 actor_turn  status:verified -- tools/routines.py turn_cases, 600 of 600 calls of the game's own over a creature's strewn yaw and rate and the aim, the most and the step handed it; the self-test
 func turn(a: Dictionary, target: int, most: int, accel: int) -> void:
 	# 0x8004e928
 	target = s16(target)

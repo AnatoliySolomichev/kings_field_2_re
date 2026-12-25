@@ -397,7 +397,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`dist_to`](godot/ai.gd#L389) | — port's own, *helper*: vec_length_2d (KFCollision's) of the player less the actor, as the arms take it | |
 | [`choose_dist`](godot/ai.gd#L398) | `game:0x8004c01c` actor_choose | verified |
 | [`approach`](godot/ai.gd#L407) | `game:0x80015fdc` approach | verified |
-| [`turn`](godot/ai.gd#L423) | `game:0x8004e928` actor_turn | transcribed |
+| [`turn`](godot/ai.gd#L423) | `game:0x8004e928` actor_turn | verified |
 | [`_gt`](godot/ai.gd#L449) | `game:0x80016a78` sub_80016a78 | verified |
 | [`drive`](godot/ai.gd#L455) | `game:0x8004e824` actor_drive | transcribed |
 | [`walk_to`](godot/ai.gd#L470) | `game:0x8004ea7c` actor_walk_to | transcribed |
@@ -2186,80 +2186,80 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 | [`_looks`](godot/selftest.gd#L3472) | — port's own, *check*: KFLightTable.look against the overlay's own look routine | |
 | [`_music`](godot/selftest.gd#L3507) | — port's own, *check* | |
 | [`_routines`](godot/selftest.gd#L3571) | — port's own, *check* | |
-| [`_run`](godot/selftest.gd#L4277) | — port's own, *check* | |
-| [`_take_hit`](godot/selftest.gd#L4316) | — port's own, *check* | |
-| [`_status_tick`](godot/selftest.gd#L4366) | — port's own, *check* | |
-| [`_casting`](godot/selftest.gd#L4425) | — port's own, *check* | |
-| [`_worn`](godot/selftest.gd#L4476) | — port's own, *check* | |
-| [`_props`](godot/selftest.gd#L4536) | — port's own, *check* | |
-| [`_attacks`](godot/selftest.gd#L4588) | — port's own, *check* | |
-| [`_creature_hits`](godot/selftest.gd#L4630) | — port's own, *check* | |
-| [`_strike_areas`](godot/selftest.gd#L4697) | — port's own, *check*: strike_area against strikecheck.json | |
-| [`_ints`](godot/selftest.gd#L4810) | — port's own, *check*: JSON's floats back to ints, all the way down | |
-| [`_saves`](godot/selftest.gd#L4827) | — port's own, *check* | |
-| [`_read_in`](godot/selftest.gd#L4931) | — port's own, *check*: the port's read of a save, and what it would write of it | |
-| [`_card_writes`](godot/selftest.gd#L4953) | — port's own, *check*: KFCard.file, blank, put_file and write_card against the emulator's cards | |
-| [`_differs`](godot/selftest.gd#L5033) | — port's own, *check*: the first offset where two byte runs differ, outside the ranges given; -1 for none | |
-| [`_chain`](godot/selftest.gd#L5047) | — port's own, *check*: the frames of the file whose first frame is `f`, down its chain | |
-| [`_sealed`](godot/selftest.gd#L5057) | — port's own, *check*: every frame of the card's directory whole: its last byte the XOR of the others | |
-| [`_all_valid`](godot/selftest.gd#L5068) | — port's own, *check*: every BASLUS-00255 file on the card believed, as save_load_slot believes it | |
-| [`_strew_save`](godot/selftest.gd#L5093) | — port's own, *check*: a save buffer with its fields strewn, for _saves' written-again copies | |
-| [`_save_field_at`](godot/selftest.gd#L5113) | — port's own, *check*: the name of the field or block a save buffer's offset is in | |
-| [`_globals`](godot/selftest.gd#L5126) | — port's own, *check*: the globals KFCard.put and take_save write | |
-| [`_put_globals`](godot/selftest.gd#L5136) | — port's own, *check*: _globals' state put back | |
-| [`_level_states`](godot/selftest.gd#L5163) | — port's own, *check* | |
-| [`_table`](godot/selftest.gd#L5248) | — port's own, *check* | |
-| [`_chests`](godot/selftest.gd#L5259) | — port's own, *check* | |
-| [`_seals`](godot/selftest.gd#L5395) | — port's own, *check* | |
-| [`_fades`](godot/selftest.gd#L5471) | — port's own, *check* | |
-| [`_sounds`](godot/selftest.gd#L5522) | — port's own, *check* | |
-| [`_libsnd`](godot/selftest.gd#L5573) | — port's own, *check* | |
-| [`_seqopen`](godot/selftest.gd#L5641) | — port's own, *check* | |
-| [`_seqplay`](godot/selftest.gd#L5689) | — port's own, *check* | |
-| [`_seqtick`](godot/selftest.gd#L5754) | — port's own, *check* | |
-| [`_libsnd_load`](godot/selftest.gd#L5829) | — port's own, *check*: a case's state into a KFLibSnd | |
-| [`_libsnd_state`](godot/selftest.gd#L5850) | — port's own, *check*: a KFLibSnd's state as the cases keep it | |
-| [`_libsnd_state_of`](godot/selftest.gd#L5858) | — port's own, *check*: a case's state as _libsnd_state gives it | |
-| [`_spu`](godot/selftest.gd#L5869) | — port's own, *check* | |
-| [`_carry`](godot/selftest.gd#L5904) | — port's own, *check* | |
-| [`_conversations`](godot/selftest.gd#L5959) | — port's own, *check* | |
-| [`_menus`](godot/selftest.gd#L6008) | — port's own, *check* | |
-| [`_menu_model`](godot/selftest.gd#L6462) | — port's own, *check*: KFMenuModel.draw against the snapshots' packets | |
-| [`_use_items`](godot/selftest.gd#L6510) | — port's own, *check*: a primitive list with every number an int and every pair an array, for comparing | |
-| [`_hooks`](godot/selftest.gd#L6639) | — port's own, *check* | |
-| [`_level_ins`](godot/selftest.gd#L6706) | — port's own, *check* | |
-| [`_title_menu`](godot/selftest.gd#L6788) | — port's own, *check*: opening.gd's title_layer_c and title_confirm_fade against OPEN.EXE's own | |
-| [`_ending`](godot/selftest.gd#L6931) | — port's own, *check* | |
-| [`_lake_runs`](godot/selftest.gd#L6979) | — port's own, *check* | |
-| [`_barrels`](godot/selftest.gd#L7023) | — port's own, *check* | |
-| [`_fountains`](godot/selftest.gd#L7068) | — port's own, *check* | |
-| [`_ticks`](godot/selftest.gd#L7121) | — port's own, *check* | |
-| [`_ticks_whole`](godot/selftest.gd#L7169) | — port's own, *check* | |
-| [`_scenes`](godot/selftest.gd#L7224) | — port's own, *check* | |
-| [`_traps`](godot/selftest.gd#L7278) | — port's own, *check* | |
-| [`_warps`](godot/selftest.gd#L7388) | — port's own, *check* | |
-| [`_levers`](godot/selftest.gd#L7480) | — port's own, *check* | |
-| [`_teleports`](godot/selftest.gd#L7527) | — port's own, *check* | |
-| [`_deaths`](godot/selftest.gd#L7571) | — port's own, *check* | |
-| [`_give_takes`](godot/selftest.gd#L7614) | — port's own, *check* | |
-| [`_trigger_runs`](godot/selftest.gd#L7671) | — port's own, *check* | |
-| [`_use_world`](godot/selftest.gd#L7712) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
-| [`_map_view`](godot/selftest.gd#L7743) | — port's own, *check* | |
-| [`_card_question`](godot/selftest.gd#L7869) | — port's own, *check* | |
-| [`_sage`](godot/selftest.gd#L8019) | — port's own, *check* | |
-| [`_pause_screen`](godot/selftest.gd#L8094) | — port's own, *check*: the PAUSE screen against the game's own | |
-| [`_smith`](godot/selftest.gd#L8172) | — port's own, *check* | |
-| [`_records_run`](godot/selftest.gd#L8303) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
-| [`_records`](godot/selftest.gd#L8320) | — port's own, *check* | |
-| [`_norm`](godot/selftest.gd#L8391) | — port's own, *check* | |
-| [`_inscriptions`](godot/selftest.gd#L8411) | — port's own, *check* | |
-| [`_damage`](godot/selftest.gd#L8456) | — port's own, *check* | |
-| [`_scripts`](godot/selftest.gd#L8499) | — port's own, *check* | |
-| [`_equip`](godot/selftest.gd#L8568) | — port's own, *check* | |
-| [`_objects`](godot/selftest.gd#L8601) | — port's own, *check* | |
-| [`_directions`](godot/selftest.gd#L8636) | — port's own, *check* | |
-| [`_angles`](godot/selftest.gd#L8667) | — port's own, *check* | |
-| [`_levels`](godot/selftest.gd#L8696) | — port's own, *check* | |
+| [`_run`](godot/selftest.gd#L4285) | — port's own, *check* | |
+| [`_take_hit`](godot/selftest.gd#L4324) | — port's own, *check* | |
+| [`_status_tick`](godot/selftest.gd#L4374) | — port's own, *check* | |
+| [`_casting`](godot/selftest.gd#L4433) | — port's own, *check* | |
+| [`_worn`](godot/selftest.gd#L4484) | — port's own, *check* | |
+| [`_props`](godot/selftest.gd#L4544) | — port's own, *check* | |
+| [`_attacks`](godot/selftest.gd#L4596) | — port's own, *check* | |
+| [`_creature_hits`](godot/selftest.gd#L4638) | — port's own, *check* | |
+| [`_strike_areas`](godot/selftest.gd#L4705) | — port's own, *check*: strike_area against strikecheck.json | |
+| [`_ints`](godot/selftest.gd#L4818) | — port's own, *check*: JSON's floats back to ints, all the way down | |
+| [`_saves`](godot/selftest.gd#L4835) | — port's own, *check* | |
+| [`_read_in`](godot/selftest.gd#L4939) | — port's own, *check*: the port's read of a save, and what it would write of it | |
+| [`_card_writes`](godot/selftest.gd#L4961) | — port's own, *check*: KFCard.file, blank, put_file and write_card against the emulator's cards | |
+| [`_differs`](godot/selftest.gd#L5041) | — port's own, *check*: the first offset where two byte runs differ, outside the ranges given; -1 for none | |
+| [`_chain`](godot/selftest.gd#L5055) | — port's own, *check*: the frames of the file whose first frame is `f`, down its chain | |
+| [`_sealed`](godot/selftest.gd#L5065) | — port's own, *check*: every frame of the card's directory whole: its last byte the XOR of the others | |
+| [`_all_valid`](godot/selftest.gd#L5076) | — port's own, *check*: every BASLUS-00255 file on the card believed, as save_load_slot believes it | |
+| [`_strew_save`](godot/selftest.gd#L5101) | — port's own, *check*: a save buffer with its fields strewn, for _saves' written-again copies | |
+| [`_save_field_at`](godot/selftest.gd#L5121) | — port's own, *check*: the name of the field or block a save buffer's offset is in | |
+| [`_globals`](godot/selftest.gd#L5134) | — port's own, *check*: the globals KFCard.put and take_save write | |
+| [`_put_globals`](godot/selftest.gd#L5144) | — port's own, *check*: _globals' state put back | |
+| [`_level_states`](godot/selftest.gd#L5171) | — port's own, *check* | |
+| [`_table`](godot/selftest.gd#L5256) | — port's own, *check* | |
+| [`_chests`](godot/selftest.gd#L5267) | — port's own, *check* | |
+| [`_seals`](godot/selftest.gd#L5403) | — port's own, *check* | |
+| [`_fades`](godot/selftest.gd#L5479) | — port's own, *check* | |
+| [`_sounds`](godot/selftest.gd#L5530) | — port's own, *check* | |
+| [`_libsnd`](godot/selftest.gd#L5581) | — port's own, *check* | |
+| [`_seqopen`](godot/selftest.gd#L5649) | — port's own, *check* | |
+| [`_seqplay`](godot/selftest.gd#L5697) | — port's own, *check* | |
+| [`_seqtick`](godot/selftest.gd#L5762) | — port's own, *check* | |
+| [`_libsnd_load`](godot/selftest.gd#L5837) | — port's own, *check*: a case's state into a KFLibSnd | |
+| [`_libsnd_state`](godot/selftest.gd#L5858) | — port's own, *check*: a KFLibSnd's state as the cases keep it | |
+| [`_libsnd_state_of`](godot/selftest.gd#L5866) | — port's own, *check*: a case's state as _libsnd_state gives it | |
+| [`_spu`](godot/selftest.gd#L5877) | — port's own, *check* | |
+| [`_carry`](godot/selftest.gd#L5912) | — port's own, *check* | |
+| [`_conversations`](godot/selftest.gd#L5967) | — port's own, *check* | |
+| [`_menus`](godot/selftest.gd#L6016) | — port's own, *check* | |
+| [`_menu_model`](godot/selftest.gd#L6470) | — port's own, *check*: KFMenuModel.draw against the snapshots' packets | |
+| [`_use_items`](godot/selftest.gd#L6518) | — port's own, *check*: a primitive list with every number an int and every pair an array, for comparing | |
+| [`_hooks`](godot/selftest.gd#L6647) | — port's own, *check* | |
+| [`_level_ins`](godot/selftest.gd#L6714) | — port's own, *check* | |
+| [`_title_menu`](godot/selftest.gd#L6796) | — port's own, *check*: opening.gd's title_layer_c and title_confirm_fade against OPEN.EXE's own | |
+| [`_ending`](godot/selftest.gd#L6939) | — port's own, *check* | |
+| [`_lake_runs`](godot/selftest.gd#L6987) | — port's own, *check* | |
+| [`_barrels`](godot/selftest.gd#L7031) | — port's own, *check* | |
+| [`_fountains`](godot/selftest.gd#L7076) | — port's own, *check* | |
+| [`_ticks`](godot/selftest.gd#L7129) | — port's own, *check* | |
+| [`_ticks_whole`](godot/selftest.gd#L7177) | — port's own, *check* | |
+| [`_scenes`](godot/selftest.gd#L7232) | — port's own, *check* | |
+| [`_traps`](godot/selftest.gd#L7286) | — port's own, *check* | |
+| [`_warps`](godot/selftest.gd#L7396) | — port's own, *check* | |
+| [`_levers`](godot/selftest.gd#L7488) | — port's own, *check* | |
+| [`_teleports`](godot/selftest.gd#L7535) | — port's own, *check* | |
+| [`_deaths`](godot/selftest.gd#L7579) | — port's own, *check* | |
+| [`_give_takes`](godot/selftest.gd#L7622) | — port's own, *check* | |
+| [`_trigger_runs`](godot/selftest.gd#L7679) | — port's own, *check* | |
+| [`_use_world`](godot/selftest.gd#L7720) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
+| [`_map_view`](godot/selftest.gd#L7751) | — port's own, *check* | |
+| [`_card_question`](godot/selftest.gd#L7877) | — port's own, *check* | |
+| [`_sage`](godot/selftest.gd#L8027) | — port's own, *check* | |
+| [`_pause_screen`](godot/selftest.gd#L8102) | — port's own, *check*: the PAUSE screen against the game's own | |
+| [`_smith`](godot/selftest.gd#L8180) | — port's own, *check* | |
+| [`_records_run`](godot/selftest.gd#L8311) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
+| [`_records`](godot/selftest.gd#L8328) | — port's own, *check* | |
+| [`_norm`](godot/selftest.gd#L8399) | — port's own, *check* | |
+| [`_inscriptions`](godot/selftest.gd#L8419) | — port's own, *check* | |
+| [`_damage`](godot/selftest.gd#L8464) | — port's own, *check* | |
+| [`_scripts`](godot/selftest.gd#L8507) | — port's own, *check* | |
+| [`_equip`](godot/selftest.gd#L8576) | — port's own, *check* | |
+| [`_objects`](godot/selftest.gd#L8609) | — port's own, *check* | |
+| [`_directions`](godot/selftest.gd#L8644) | — port's own, *check* | |
+| [`_angles`](godot/selftest.gd#L8675) | — port's own, *check* | |
+| [`_levels`](godot/selftest.gd#L8704) | — port's own, *check* | |
 
 ### [`godot/seq.gd`](godot/seq.gd)
 
@@ -3201,7 +3201,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004e330` actor_move_vertical | [`godot/ai.gd:707`](godot/ai.gd#L707) | `func move_vertical` | verified |
 | `game:0x8004e6f8` actor_brake | [`godot/ai.gd:477`](godot/ai.gd#L477) | `func brake` | transcribed |
 | `game:0x8004e824` actor_drive | [`godot/ai.gd:454`](godot/ai.gd#L454) | `func drive` | transcribed |
-| `game:0x8004e928` actor_turn | [`godot/ai.gd:422`](godot/ai.gd#L422) | `func turn` | transcribed |
+| `game:0x8004e928` actor_turn | [`godot/ai.gd:422`](godot/ai.gd#L422) | `func turn` | verified |
 | `game:0x8004ea7c` actor_walk_to | [`godot/ai.gd:469`](godot/ai.gd#L469) | `func walk_to` | transcribed |
 | `game:0x8004eaf0` sub_8004eaf0 | [`godot/ai.gd:1480`](godot/ai.gd#L1480) | `func walk_home` | transcribed |
 | `game:0x8004ec08` sub_8004ec08 | [`godot/ai.gd:1711`](godot/ai.gd#L1711) | `func fly_move` | transcribed |

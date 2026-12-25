@@ -422,6 +422,7 @@ def cases(n=300, snap=SNAP):
     out["world_shift"] = shift_cases(rg)
     out["list_place"] = list_place_cases(cpu, rg)
     out["equip_names"] = equip_names_cases(cpu, rg)
+    out["actor_turn"] = turn_cases(cpu, rg)
     return out
 
 
@@ -1486,6 +1487,32 @@ def equip_names_cases(cpu, rg, n=300):
             cpu.wr(out + i, 1, 0xEE)
         call(cpu, EQUIP_NAMES, out)
         rows.append(vals + [cpu.rd(out + i, 1) for i in range(240)] + [1])
+    return rows
+
+
+ACTOR_TURN = 0x8004E928
+
+
+def turn_cases(cpu, rg, n=600):
+    """actor_turn (0x8004e928), the game's own: a creature laid at scratch --
+    its yaw +0x42 and turn rate +0x58 strewn -- and the aim, the most and
+    the step it is handed: the aim on the yaw, either side of it, half a
+    turn off and past a halfword among them, the most and the step past a
+    halfword's sign now and then. Each row: the yaw, the rate, the aim, the
+    most, the step, the yaw and the rate after, and 1."""
+    act = SCRATCH + 0x600
+    rows = []
+    for _ in range(n):
+        yaw = rg.randrange(0x10000)
+        rate = rg.choice((0, 1, -1, rg.randrange(-0x100, 0x100), rg.randrange(0x10000))) & 0xFFFF
+        aim = rg.choice((yaw, yaw + 1, yaw - 1, yaw + rg.randrange(-0x80, 0x80), yaw + 0x800, rg.randrange(0x1000),
+                         rg.randrange(0x10000), rg.randrange(1 << 32))) & 0xFFFFFFFF
+        most = rg.choice((0x20, 0x40, 0x80, 0x100, rg.randrange(0x200), rg.randrange(0x10000)))
+        step = rg.choice((4, 8, 0x10, 0x20, rg.randrange(-0x40, 0x40), rg.randrange(0x10000)))
+        cpu.wr(act + 0x42, 2, yaw)
+        cpu.wr(act + 0x58, 2, rate)
+        call(cpu, ACTOR_TURN, act, aim, most, step)
+        rows.append([yaw, rate, aim, most, step, cpu.rd(act + 0x42, 2), cpu.rd(act + 0x58, 2), 1])
     return rows
 
 

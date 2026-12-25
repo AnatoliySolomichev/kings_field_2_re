@@ -3925,6 +3925,14 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"actor_turn":
+					# ai.gd turn on a creature's yaw and rate
+					var tn := {"ry": KFCreatureAI.s16(c[0]), "turn": KFCreatureAI.s16(c[1])}
+					KFCreatureAI.new().turn(tn, c[2], c[3], c[4])
+					var tn_got := [int(tn["ry"]) & 0xFFFF, int(tn["turn"]) & 0xFFFF]
+					got = 1 if tn_got == c.slice(5, 7) else 0
+					if got == 0 and first == "":
+						first = "actor_turn %s: godot %s, the game %s" % [str(c.slice(0, 5)), str(tn_got), str(c.slice(5, 7))]
 				"equip_names":
 					# menu.gd equip_names over the eleven bytes; where the port has
 					# 0xff alone the game writes the name's first byte only
