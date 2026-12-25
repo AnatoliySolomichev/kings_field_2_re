@@ -430,6 +430,7 @@ def cases(n=300, snap=SNAP):
     out["flier_moves"] = flier_cases(cpu, rg)
     out["actor_move_3d"] = move3d_cases(cpu, rg)
     out["free_slot"] = free_slot_cases(rg)
+    out["objects_clear"] = objects_clear_cases()
     return out
 
 
@@ -1845,6 +1846,36 @@ def free_slot_cases(rg, n=400):
             cpu.wr(r + 0x3C, 2, ages[i])
         got = call(cpu, FIND_FREE_SLOT, start, count, counter) & 0xFFFFFFFF
         rows.append([start, count, counter] + types + ages + [-1 if got == 0 else (got - OBJECT_TABLE) // 0x44, 1])
+    return rows
+
+
+OBJECTS_CLEAR, DROP_COUNTS = 0x8004485C, 0x8019839A
+
+
+def objects_clear_cases():
+    """sub_8004485c, the game's own, on a machine of its own: the 396 slots
+    of object_table laid with a pattern -- byte i of the table (i * m + c)
+    & 0xff, for three m and c -- and the three drop counters (0x8019839a,
+    9c, 9e) not 0. Each row: m, c, how many bytes it changed, each as its
+    offset in the table and the byte after, the three counters after, and
+    1."""
+    import mipsrun
+    ram = open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read()
+    rows = []
+    for m, c in ((0x9D, 0x37), (1, 0), (0x45, 0xFF)):
+        cpu = mipsrun.CPU(ram)
+        size = 0x44 * 396
+        for i in range(size):
+            cpu.wr(OBJECT_TABLE + i, 1, (i * m + c) & 0xFF)
+        for k, v in enumerate((0x1234, 0x5678, 0x9ABC)):
+            cpu.wr(DROP_COUNTS + 2 * k, 2, v)
+        call(cpu, OBJECTS_CLEAR)
+        diff = []
+        for i in range(size):
+            b = cpu.rd(OBJECT_TABLE + i, 1)
+            if b != (i * m + c) & 0xFF:
+                diff += [i, b]
+        rows.append([m, c, len(diff) // 2] + diff + [cpu.rd(DROP_COUNTS + 2 * k, 2) for k in range(3)] + [1])
     return rows
 
 

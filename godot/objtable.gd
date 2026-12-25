@@ -84,7 +84,7 @@ static func load_level(lv: int) -> bool:
 # (the three scale halves, +0x38..+0x3b and +0x3c..+0x3f) -- and the three
 # drop counters (0x8019839a, 9c, 9e) zeroed. The 46 last slots' +6 0xff every
 # snapshot has come from here, not level_load.
-# @orig game:0x8004485c sub_8004485c  status:transcribed -- the 396 slots' fields and the drop counters; every snapshot's table has its bytes (tools/objload.py --table, 753984 of 753984 bytes over 28 levels)
+# @orig game:0x8004485c sub_8004485c  status:verified -- the 396 slots' fields here, the drop counters loot.gd clear_drop_counts': tools/routines.py objects_clear_cases, the game's own over a table laid with three patterns, every byte it changes and the three counters, 3 of 3; the self-test. Every snapshot's table has its bytes (tools/objload.py --table, 753984 of 753984 bytes over 28 levels)
 static func objects_clear() -> void:
 	if bytes.size() != SIZE:
 		bytes = PackedByteArray()

@@ -2230,7 +2230,10 @@ creature's place and velocities strewn, 400 of 400 against `ai.gd move_3d`.
 And `find_free_slot` (`free_slot_cases`): on a machine of its own, the
 start, the count, the counter (-1 among them) and each slot's type and age
 strewn, 400 of 400 against `levelin.gd free_slot` and `useitem.gd
-free_slot` both.
+free_slot` both. And `sub_8004485c` (`objects_clear_cases`): the object
+table laid with three patterns and the drop counters not 0, every byte it
+changes and the counters, 3 of 3 against `objtable.gd objects_clear` and
+`loot.gd clear_drop_counts`.
 
 ```
 python3 tools/routines.py           each routine: how many calls, and a few

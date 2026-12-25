@@ -3925,6 +3925,31 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "key_test op 0x%x state %d lock %d key %d: godot %s, the game %s" % [c[0], c[1], c[2], c[3],
 							str([ka, int(kr["lock"])]), str(c.slice(4, 6))]
+				"objects_clear":
+					# objtable.gd objects_clear over the same pattern, and loot.gd
+					# clear_drop_counts over three counters not 0; both put back after
+					var oc_keep: PackedByteArray = KFObjTable.bytes.duplicate()
+					var oc_counters: Dictionary = (LOOT_GD.counters as Dictionary).duplicate()
+					var oc := PackedByteArray()
+					oc.resize(KFObjTable.SIZE)
+					for i in KFObjTable.SIZE:
+						oc[i] = (i * int(c[0]) + int(c[1])) & 0xFF
+					KFObjTable.bytes = oc.duplicate()
+					KFObjTable.objects_clear()
+					var oc_diff := []
+					for i in KFObjTable.SIZE:
+						if KFObjTable.bytes[i] != oc[i]:
+							oc_diff += [i, int(KFObjTable.bytes[i])]
+					LOOT_GD.counters = {0x15E: 0x1234, 0x168: 0x5678, 0x172: 0x9ABC}
+					LOOT_GD.clear_drop_counts()
+					var oc_now: Dictionary = LOOT_GD.counters
+					var oc_got := [oc_diff.size() / 2] + oc_diff + [int(oc_now[0x15E]), int(oc_now[0x168]), int(oc_now[0x172])]
+					KFObjTable.bytes = oc_keep
+					LOOT_GD.counters = oc_counters
+					var oc_want: Array = c.slice(2, c.size() - 1)
+					got = 1 if oc_got == oc_want else 0
+					if got == 0 and first == "":
+						first = "objects_clear pattern %d, %d: godot %d bytes changed, the game %d" % [c[0], c[1], oc_diff.size() / 2, c[2]]
 				"free_slot":
 					# levelin.gd's and useitem.gd's free_slot over the same slots, the
 					# one as the records' bytes, the other as the world's objects
