@@ -4703,5 +4703,15 @@ static func draw_transform(mode: int, ang: Vector3i, sc: Vector3i, p: Vector3i, 
 		4:
 			return Transform3D(eye.basis * turn, at)
 		8:
-			return Transform3D(eye.basis * Basis(Vector3.RIGHT, float(pitch) * TAU / 4096.0) * turn, at)
+			return Transform3D(hand_basis(eye.basis, pitch) * turn, at)
 	return eye * Transform3D(turn, at)
+
+
+# hand_matrix as the world sees it: view_pose_set makes it rot_matrix_x of
+# the view's pitch alone (0x800358bc), and a model drawn against it in place
+# of the view's matrix is turned, in the world, by the view's turn with that
+# pitch taken back out -- upright, its yaw the eye's, its roll the view's.
+# `eye` is the camera's basis, `pitch` the view's (view_angles).
+# @orig game:0x800358bc view_pose_set+0xd4  status:verified -- hand_matrix, through draw_transform's +8 & 0xc 8 rows of tools/routines.py draw_matrix_cases (400 of 400; the pitch left out fails 73); the self-test
+static func hand_basis(eye: Basis, pitch: int) -> Basis:
+	return eye * Basis(Vector3.RIGHT, float(pitch) * TAU / 4096.0)

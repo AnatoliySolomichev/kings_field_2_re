@@ -2554,7 +2554,12 @@ identity matrix (`0x8007e4c4`), class `0x3c`, flags 7; any other asks
 `view_pose_set` makes `rot_matrix_x` of the view's pitch alone -- with the
 angles zero, the frame + 0x80 as the TMD object to draw, class `0x36` by
 `0x1000` and flags 5. Drawn against the pitch without the yaw, the model
-**stands upright and faces the eye's yaw** wherever the eye is. Each of the
+**stands upright and faces the eye's yaw** wherever the eye is -- and
+leans with the view's roll, which the view's matrix has and hand_matrix
+has not: in the world the model is turned by the view's turn with the pitch
+taken back out (`effects.gd hand_basis`, held to the game's own through the
+effects' matrix 8; the port turned the props and the trees by the yaw alone
+until 2026-12-25, the same but for a roll). Each of the
 three models is four objects, a frame each: two quads in one plane 16 units
 apart, facing -z, 512 by 640, 768 by 960 and 1024 by 1280 units, the four
 64-pixel frames of one strip on page `0x19`. Then, drawn or not, when `+4` is

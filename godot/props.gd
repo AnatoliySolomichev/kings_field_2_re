@@ -29,6 +29,7 @@ extends Node3D
 # @exe game
 
 const LIT_BIT := 0x8000
+const EFFECTS := preload("res://effects.gd")   # hand_basis, hand_matrix as the world sees it
 const MODEL_BASE := 0x28
 const SEE_THROUGH := 0.4   # IMPROVEMENTS.md 1: the share of a flame added with F4 on
 
@@ -148,20 +149,23 @@ func render_step() -> void:
 
 
 # Each prop as draw_model_plain puts it: the frame's TMD object, at its place,
-# turned by hand_matrix -- the view's pitch without its yaw -- so in the world
-# it stands upright and faces the eye's yaw; and each tree the same way, its
-# angles zeroed (render_walk, 0x800413c4).
+# turned by hand_matrix -- rot_matrix_x of the view's pitch -- so in the world
+# it stands upright and faces the eye's yaw, the view's roll kept (effects.gd
+# hand_basis); and each tree the same way, its angles zeroed (render_walk,
+# 0x800413c4).
 # A prop that is not lit is drawn only while the frame's view_table byte at
 # its place has a bit of its +2 (KFView.frame; everything without one).
-# @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object and a tree at their places, turned to the eye's yaw (hand_matrix); a tree's light walk.gd works out at the draw, a prop's is baked (class 54)
+# @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object and a tree at their places, turned by hand_matrix (effects.gd hand_basis, verified); a tree's light walk.gd works out at the draw, a prop's is baked (class 54)
 # @orig game:0x800413c4 render_walk+0x8e0  status:transcribed -- a type with +3 bit 0x40: the angles zeroed and hand_matrix the matrix
 # @orig game:0x80041988 render_walk+0xea4  status:verified -- the view's test, view_bits_at & +2: tools/props.py walk_check, the game's own loop with the view's answer at random; the table is view.gd's
 func _draw_all() -> void:
 	if KFGame.enhanced != see_through:
 		_see_through(KFGame.enhanced)
 	var yaw := Basis.IDENTITY
-	if camera:
-		yaw = Basis(Vector3.UP, camera.global_rotation.y)
+	if camera and camera.is_inside_tree():
+		var pl := camera.get_parent()
+		var pitch := int(pl.call("view_angles")[0]) if pl and pl.has_method("view_angles") else 0
+		yaw = EFFECTS.hand_basis(camera.global_basis.orthonormalized(), pitch)
 	var v := KFView.frame
 	for i in holders.size():
 		var h: Node3D = holders[i]

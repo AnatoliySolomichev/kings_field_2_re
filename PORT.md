@@ -43,16 +43,16 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1781 functions in 80 files: **856 reproduce
+1782 functions in 80 files: **857 reproduce
 code of the game** and 925 are the port's own
-(224 check, 50 data, 233 engine, 418 helper). 956 markers, 1887 addresses cited in
+(224 check, 50 data, 233 engine, 418 helper). 957 markers, 1888 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
 | open | 293 | 15 | 4 | 20002 | 1865 (9%) |
-| game | 859 | 483 | 392 | 97622 | 70162 (71%) |
+| game | 859 | 483 | 393 | 97622 | 70162 (71%) |
 | end | 167 | 6 | 0 | 9966 | 388 (3%) |
 
 Those percentages are of *all* the code in the image, which includes
@@ -957,6 +957,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`load_pages`](godot/effects.gd#L4621) | — port's own, *data*: the effects' four-bit pages and CLUT rows of the level | |
 | [`page_image`](godot/effects.gd#L4645) | — port's own, *engine*: the texels and the palette into the RGBA a material samples | |
 | [`draw_transform`](godot/effects.gd#L4693) | `game:0x800416d8` render_walk+0xbf4 | verified |
+| [`hand_basis`](godot/effects.gd#L4716) | `game:0x800358bc` view_pose_set+0xd4 | verified |
 
 ### [`godot/ending.gd`](godot/ending.gd)
 
@@ -2053,17 +2054,17 @@ The whole file is the port's own: **check** — labels for comparing the two win
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/props.gd#L46) | — port's own, *data*: reads props.json and the PropModels templates, and lays the level's props out | |
-| [`set_mask`](godot/props.gd#L99) | — port's own, *engine*: the levels' code's +2 into the port's table of props | |
-| [`init_record`](godot/props.gd#L108) | `game:0x80043a08` level_props_init | verified |
-| [`tick`](godot/props.gd#L124) | `game:0x800418e4` render_walk+0xe00 | verified |
-| [`_process`](godot/props.gd#L138) | — port's own, *engine*: the props drawn every rendered frame; their clock is render_step's | |
-| [`render_step`](godot/props.gd#L145) | — port's own, *engine*: the props' loop a game frame | |
-| [`_draw_all`](godot/props.gd#L159) | `game:0x8003e34c` draw_model_plain | partial |
+| [`_ready`](godot/props.gd#L47) | — port's own, *data*: reads props.json and the PropModels templates, and lays the level's props out | |
+| [`set_mask`](godot/props.gd#L100) | — port's own, *engine*: the levels' code's +2 into the port's table of props | |
+| [`init_record`](godot/props.gd#L109) | `game:0x80043a08` level_props_init | verified |
+| [`tick`](godot/props.gd#L125) | `game:0x800418e4` render_walk+0xe00 | verified |
+| [`_process`](godot/props.gd#L139) | — port's own, *engine*: the props drawn every rendered frame; their clock is render_step's | |
+| [`render_step`](godot/props.gd#L146) | — port's own, *engine*: the props' loop a game frame | |
+| [`_draw_all`](godot/props.gd#L161) | `game:0x8003e34c` draw_model_plain | partial |
 |  | `game:0x800413c4` render_walk+0x8e0 | transcribed |
 |  | `game:0x80041988` render_walk+0xea4 | verified |
-| [`_see_through`](godot/props.gd#L185) | — port's own, *engine*: the improvements switch's see-through flames, not the game's | |
-| [`blend_modes`](godot/props.gd#L198) | — port's own, *engine*: the semi-transparency rate as a Godot blend mode | |
+| [`_see_through`](godot/props.gd#L189) | — port's own, *engine*: the improvements switch's see-through flames, not the game's | |
+| [`blend_modes`](godot/props.gd#L202) | — port's own, *engine*: the semi-transparency rate as a Godot blend mode | |
 
 ### [`godot/rand.gd`](godot/rand.gd)
 
@@ -2972,6 +2973,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800351fc` texture_scroll_step | [`godot/scroll.gd:396`](godot/scroll.gd#L396) | `func step` | transcribed |
 | `game:0x80035358` fog_range_set | [`godot/scroll.gd:191`](godot/scroll.gd#L191) | `func _swap` | transcribed |
 | `game:0x800357e8` view_pose_set | [`godot/player.gd:3741`](godot/player.gd#L3741) | `func eye_basis` | partial |
+| `game:0x800358bc` view_pose_set+0xd4 | [`godot/effects.gd:4715`](godot/effects.gd#L4715) | `func hand_basis` | verified |
 | `game:0x80035ca4` model_prims | [`godot/compass.gd:147`](godot/compass.gd#L147) | `func _draw` | transcribed |
 | `game:0x80035ca4` model_prims | [`godot/menumodel.gd:362`](godot/menumodel.gd#L362) | `func draw` | verified |
 | `game:0x80037dd8` model_prims_semi+0x1ec | [`godot/effects.gd:4598`](godot/effects.gd#L4598) | `func _row_material` | transcribed |
@@ -2996,7 +2998,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003e34c` draw_model_plain | [`godot/effects.gd:4501`](godot/effects.gd#L4501) | `func _draw_plain` | transcribed |
 | `game:0x8003e34c` draw_model_plain | [`godot/loot.gd:2267`](godot/loot.gd#L2267) | `func _draw_lever` | partial |
 | `game:0x8003e34c` draw_model_plain | [`godot/loot.gd:2516`](godot/loot.gd#L2516) | `func _draw_trap` | partial |
-| `game:0x8003e34c` draw_model_plain | [`godot/props.gd:156`](godot/props.gd#L156) | `func _draw_all` | partial |
+| `game:0x8003e34c` draw_model_plain | [`godot/props.gd:158`](godot/props.gd#L158) | `func _draw_all` | partial |
 | `game:0x8003e584` draw_model_plain+0x238 | [`godot/light.gd:46`](godot/light.gd#L46) | `func cell_class` | verified |
 | `game:0x8003e690` draw_model_plain+0x344 | [`godot/light.gd:120`](godot/light.gd#L120) | `func model_light` | verified |
 | `game:0x8003ee30` draw_model_plain+0xae4 | [`godot/effects.gd:4434`](godot/effects.gd#L4434) | `func object_of` | verified |
@@ -3020,15 +3022,15 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800412ac` render_walk+0x7c8 | [`godot/view.gd:304`](godot/view.gd#L304) | `func object_seen` | verified |
 | `game:0x800412ac` render_walk+0x7c8 | [`godot/walk.gd:174`](godot/walk.gd#L174) | `func cull` | transcribed |
 | `game:0x80041360` render_walk+0x87c | [`godot/light.gd:68`](godot/light.gd#L68) | `func object_light` | verified |
-| `game:0x800413c4` render_walk+0x8e0 | [`godot/props.gd:157`](godot/props.gd#L157) | `func _draw_all` | transcribed |
+| `game:0x800413c4` render_walk+0x8e0 | [`godot/props.gd:159`](godot/props.gd#L159) | `func _draw_all` | transcribed |
 | `game:0x800414a4` render_walk+0x9c0 | [`godot/walk.gd:225`](godot/walk.gd#L225) | `func semi` | transcribed |
 | `game:0x800415b8` render_walk+0xad4 | [`godot/walk.gd:255`](godot/walk.gd#L255) | `func step` | transcribed |
 | `game:0x8004165c` render_walk+0xb78 | [`godot/effects.gd:4382`](godot/effects.gd#L4382) | `func _draw_all` | transcribed |
 | `game:0x8004167c` render_walk+0xb98 | [`godot/view.gd:276`](godot/view.gd#L276) | `func effect_seen` | verified |
 | `game:0x800416d8` render_walk+0xbf4 | [`godot/effects.gd:4692`](godot/effects.gd#L4692) | `func draw_transform` | verified |
 | `game:0x80041744` render_walk+0xc60 | [`godot/effects.gd:4580`](godot/effects.gd#L4580) | `func light_of` | verified |
-| `game:0x800418e4` render_walk+0xe00 | [`godot/props.gd:123`](godot/props.gd#L123) | `func tick` | verified |
-| `game:0x80041988` render_walk+0xea4 | [`godot/props.gd:158`](godot/props.gd#L158) | `func _draw_all` | verified |
+| `game:0x800418e4` render_walk+0xe00 | [`godot/props.gd:124`](godot/props.gd#L124) | `func tick` | verified |
+| `game:0x80041988` render_walk+0xea4 | [`godot/props.gd:160`](godot/props.gd#L160) | `func _draw_all` | verified |
 | `game:0x80041ad4` hud_sprite | [`godot/hud.gd:62`](godot/hud.gd#L62) | `func _switch` | transcribed |
 | `game:0x80041d9c` message_draw | [`godot/messages.gd:190`](godot/messages.gd#L190) | `func _show` | transcribed |
 | `game:0x80041e68` hud_draw | [`godot/hud.gd:61`](godot/hud.gd#L61) | `func _switch` | transcribed |
@@ -3049,7 +3051,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80042eb0` pose_blend | [`godot/anim.gd:86`](godot/anim.gd#L86) | `func blend` | verified |
 | `game:0x800431e8` model_animate | [`godot/anim.gd:105`](godot/anim.gd#L105) | `func vertices` | verified |
 | `game:0x8004352c` model_vertex | [`godot/anim.gd:106`](godot/anim.gd#L106) | `func vertices` | verified |
-| `game:0x80043a08` level_props_init | [`godot/props.gd:107`](godot/props.gd#L107) | `func init_record` | verified |
+| `game:0x80043a08` level_props_init | [`godot/props.gd:108`](godot/props.gd#L108) | `func init_record` | verified |
 | `game:0x80043bb8` load_wait_screen | [`godot/document.gd:149`](godot/document.gd#L149) | `func step` | transcribed |
 | `game:0x80043bb8` load_wait_screen | [`godot/document.gd:200`](godot/document.gd#L200) | `func _show` | transcribed |
 | `game:0x800441d4` load_entry | [`godot/document.gd:79`](godot/document.gd#L79) | `func open` | transcribed |
