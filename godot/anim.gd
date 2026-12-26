@@ -103,6 +103,7 @@ static func blend(verts: Array, pose: Array, t: int) -> void:
 # 0x7f's own vertices, unposed (the first is the base; one the model has not
 # is the base too, where the game would read past the list).
 # @orig game:0x800431e8 model_animate  status:verified -- tools/anim.py against the snapshots
+# @orig game:0x8004316c sub_8004316c  status:verified -- a pose's word for one vertex, the runs it skips stepped over, which here is overlay and blend over all of them: under model_vertex, the same check
 # @orig game:0x8004352c model_vertex  status:verified -- its two ways, model_animate's pose below 0x80 and an object's own vertices from it: tools/anim.py vertex_check, the game's own over every snapshot's models, 1260 of 1260 vertices, 1196 an object's own; the self-test this to it
 static func vertices(model: int, anim: int, clock: int) -> Array:
 	var md: Dictionary = models[model]

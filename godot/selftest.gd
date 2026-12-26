@@ -4651,6 +4651,31 @@ func _routines() -> bool:
 					got = 1 if str(Array(coll.rot_matrix_z(c[0]))) == str(c.slice(1, 10)) else 0
 					if got == 0 and first == "":
 						first = "rot_matrix_z(%d): godot %s, the game %s" % [c[0], str(Array(coll.rot_matrix_z(c[0]))), str(c.slice(1, 10))]
+				"draw_tile":
+					# terrain.gd: the tile a cell asks, its turn (place) and
+					# its light (light_of); the turn and the place in the
+					# camera player.gd eye_basis makes of the view's angles,
+					# in the game's axes, as near as draw_matrix's
+					var tt = load("res://terrain.gd")
+					var eye_of: Basis = load("res://player.gd").eye_basis([c[8], c[9], c[10]])
+					var axes := Basis(Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, -1))
+					var seen_as: Basis = axes * (eye_of.inverse() * tt.place(0, 0, 0, int(c[2]) & 3).basis) * axes
+					var stands: Vector3 = axes * (eye_of.inverse() * (axes * Vector3(c[5], c[6], c[7])))
+					var dt_bad := [] if int(c[11]) == int(c[0]) else ["tile %d/%d" % [c[0], c[11]]]
+					for i in 3:
+						for j in 3:
+							if absf(seen_as[j][i] * 4096.0 - float(c[12 + 3 * i + j])) > 20.0:
+								dt_bad.append("R%d%d %.1f/%d" % [i + 1, j + 1, seen_as[j][i] * 4096.0, c[12 + 3 * i + j]])
+						if absf(stands[i] - float(c[21 + i])) > 2.0 + stands.length() * 0.003:
+							dt_bad.append("TR%d %.1f/%d" % [i, stands[i], c[21 + i]])
+					var lit_got := []
+					for part in tt.light_of(coll.look, int(c[2]) & 3, int(c[4]) & 0x3F):
+						lit_got += Array(part)
+					if str(lit_got) != str(c.slice(24, 47)):
+						dt_bad.append("light %s/%s" % [str(lit_got), str(c.slice(24, 47))])
+					got = 1 if dt_bad.is_empty() else 0
+					if got == 0 and first == "":
+						first = "draw_tile %s: godot/the game %s" % [str(c.slice(0, 11)), str(dt_bad)]
 				"draw_matrix":
 					# effects.gd draw_transform against the camera player.gd
 					# eye_basis makes of the view's angles, taken back into the

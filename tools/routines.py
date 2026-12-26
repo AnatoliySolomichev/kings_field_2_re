@@ -415,6 +415,7 @@ def cases(n=300, snap=SNAP):
     out["give_point"] = give_point_cases(cpu, rg)
     out["key_test"] = key_test_cases(cpu, rg)
     out["map_walk"] = map_walk_cases(cpu, rg)
+    out["draw_tile"] = draw_tile_cases(cpu, rg)
     out["movie_name"] = movie_name_cases(cpu, rg)
     out["exit"] = exit_cases(cpu, rg)
     out["fly_anim"] = fly_anim_cases(cpu, rg)
@@ -585,6 +586,59 @@ def draw_matrix_cases(cpu, rg, n=400):
     del cpu.hooks[VIEW_BITS_AT]
     del cpu.hooks[FOG_RANGE_SET]
     cpu.r[29] = mipsrun.STACK
+    return rows
+
+
+DRAW_TILE, DRAW_TMD_OBJECT, TILE_PRIMS = 0x8003BB04, 0x8003AB04, 0x80039D50
+TILE_MODEL, TILE_OBJECT = 0x1F800010, 0x1F800024
+
+
+def draw_tile_cases(cpu, rg, n=300):
+    """draw_tile itself, its two ways to the primitives (draw_tmd_object,
+    tile_prims) caught as they are asked: a cell's five bytes strewn, a place
+    beside the eye and the view's byte, under a view
+    laid by view_pose_set, a pitch either way, any yaw, a roll now and then. Each
+    row: the five bytes, the place, the view's three angles, the object it asks (the one of the
+    tile's model it left at 0x1f800024), the GTE's rotation (nine) and
+    translation (three), its light matrix (nine), colour matrix (nine) and
+    background (three), the fog's near and far, and 1."""
+    import mipsrun
+    rows, fogs, asked = [], [], []
+    keep = {a: cpu.hooks.get(a) for a in (FOG_RANGE_SET, DRAW_TMD_OBJECT, TILE_PRIMS)}
+    busy = cpu.rd(LEVEL_CHANGE_BUSY, 2)
+    cell, place, model = SCRATCH, SCRATCH + 0x10, SCRATCH + 0x20
+    cpu.hooks[FOG_RANGE_SET] = lambda c: fogs.append([c.r[4] & 0xFFFF, c.r[5] & 0xFFFF]) or 0
+    for a in (DRAW_TMD_OBJECT, TILE_PRIMS):
+        cpu.hooks[a] = lambda c: asked.append((c.rd(TILE_OBJECT, 4) - model - 0xC) // 28) or 0
+    cpu.wr(LEVEL_CHANGE_BUSY, 2, 0)
+    for _ in range(n):
+        b = [rg.randrange(0xF0)] + [rg.randrange(256) for _ in range(4)]
+        at = [rg.randrange(-0x6800, 0x6800) for _ in range(3)]
+        for k in range(5):
+            cpu.wr(cell + k, 1, b[k])
+        for k in range(3):
+            cpu.wr(place + 2 * k, 2, at[k] & 0xFFFF)
+        view = [rg.choice((0, 0, rg.randrange(-0x400, 0x400))), rg.choice((0, rg.randrange(0x1000))), rg.choice((0, 0, 0, rg.randrange(-0x200, 0x200)))]
+        _pos(cpu, model, [0, 0, 0, 0])
+        for k, a in enumerate(view + [0]):
+            cpu.wr(model + 0x10 + 2 * k, 2, a & 0xFFFF)
+        call(cpu, VIEW_POSE_SET, model, model + 0x10)      # the view and its four quarter turns
+        cpu.wr(TILE_MODEL, 4, model)
+        fogs.clear()
+        asked.clear()
+        call(cpu, DRAW_TILE, cell, place, rg.randrange(256))
+        assert len(fogs) == 1 and len(asked) == 1, (b, fogs, asked)
+        c = cpu.gc
+
+        def nine(base):
+            return [s16(c[base + k // 2] >> (16 * (k & 1))) for k in range(9)]
+        rows.append(b + at + view + asked + nine(0) + [s32(c[5]), s32(c[6]), s32(c[7])] + nine(8) + nine(16)
+                    + [c[13] & 0xFFFFFFFF, c[14] & 0xFFFFFFFF, c[15] & 0xFFFFFFFF] + fogs[0] + [1])
+    cpu.wr(LEVEL_CHANGE_BUSY, 2, busy)
+    for a, f in keep.items():
+        cpu.hooks.pop(a, None)
+        if f:
+            cpu.hooks[a] = f
     return rows
 
 

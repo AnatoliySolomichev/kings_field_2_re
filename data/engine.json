@@ -1,6 +1,12 @@
 {
  "_note": "The engine: every routine whose whole job is a mechanism of the console's the port has Godot for -- the picture (the GTE's transforms, the primitives, the ordering tables, VRAM), the disc and the resource queue, the sound chip's uploads, the memory card, the movie decoder, the heap, the BIOS and the interrupts. Not transcribed, but each says what in the port does its job (`port`), how fully (`status`: done, partial, none, or unreached when nothing in the game calls it) and, short of done, what of it shows that the port lacks (`missing`). Everything not here is the game's logic, which markers in godot/ claim. tools/portmap.py counts the two apart (AGENT.md, 'How much of the game the port has') and --check holds this file to the symbol tables.",
  "game": {
+  "0x800144f0": {
+   "name": "sub_800144f0",
+   "kind": "console",
+   "status": "done",
+   "port": "an empty routine: nothing to do"
+  },
   "0x800144f8": {
    "name": "entry_point",
    "kind": "console",
@@ -91,6 +97,30 @@
    "kind": "console",
    "status": "done",
    "port": "the port's own arrays"
+  },
+  "0x800191f8": {
+   "name": "sub_800191f8",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: before a heap is packed, the wait for every block still being read into; heap.gd compact, which it comes before, has none on its way"
+  },
+  "0x80019474": {
+   "name": "sub_80019474",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: a block's state byte, which says whether what is read into it is in; nothing in the port is ever on its way"
+  },
+  "0x8001947c": {
+   "name": "sub_8001947c",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: a block's state byte, which says whether what is read into it is in; nothing in the port is ever on its way"
+  },
+  "0x8001949c": {
+   "name": "sub_8001949c",
+   "kind": "console",
+   "status": "done",
+   "port": "Godot's memory: a block's state byte, which says whether what is read into it is in; nothing in the port is ever on its way"
   },
   "0x800194b0": {
    "name": "sub_800194b0",
@@ -205,6 +235,12 @@
    "kind": "disc",
    "status": "done",
    "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+  },
+  "0x80019f58": {
+   "name": "sub_80019f58",
+   "kind": "console",
+   "status": "done",
+   "port": "an empty routine: nothing to do"
   },
   "0x80019f60": {
    "name": "sub_80019f60",
@@ -397,6 +433,12 @@
    "kind": "disc",
    "status": "done",
    "port": "tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd)"
+  },
+  "0x80035c84": {
+   "name": "sub_80035c84",
+   "kind": "drawing",
+   "status": "done",
+   "port": "the table of the models draw_tile's objects come out of: terrain.gd's tiles, the level's"
   },
   "0x800366a8": {
    "name": "model_prims_flag40",
@@ -604,6 +646,30 @@
    "status": "done",
    "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's"
   },
+  "0x80061be4": {
+   "name": "sub_80061be4",
+   "kind": "card",
+   "status": "done",
+   "port": "the BIOS's card driver: the port's card is a file (card.gd)"
+  },
+  "0x80061c04": {
+   "name": "sub_80061c04",
+   "kind": "card",
+   "status": "done",
+   "port": "the BIOS's card driver: the port's card is a file (card.gd)"
+  },
+  "0x80061c14": {
+   "name": "sub_80061c14",
+   "kind": "card",
+   "status": "done",
+   "port": "the BIOS's card driver: the port's card is a file (card.gd)"
+  },
+  "0x80061c24": {
+   "name": "sub_80061c24",
+   "kind": "card",
+   "status": "done",
+   "port": "the BIOS's card driver: the port's card is a file (card.gd)"
+  },
   "0x80061c64": {
    "name": "sub_80061c64",
    "kind": "disc",
@@ -678,6 +744,12 @@
    "status": "done",
    "port": "opening.gd's pictures and movies, which tools/ take off the disc"
   },
+  "0x800132f4": {
+   "name": "sub_800132f4",
+   "kind": "drawing",
+   "status": "done",
+   "port": "a quad begun at the colour 0x60: opening.gd's sheets, each with its colour (LOADING_COLOUR)"
+  },
   "0x800133c8": {
    "name": "frame_begin",
    "kind": "drawing",
@@ -701,6 +773,12 @@
    "kind": "drawing",
    "status": "done",
    "port": "Godot's textures"
+  },
+  "0x800136c0": {
+   "name": "sub_800136c0",
+   "kind": "console",
+   "status": "done",
+   "port": "an empty routine: nothing to do"
   },
   "0x800136c8": {
    "name": "entry_point",
@@ -840,6 +918,12 @@
    "status": "done",
    "port": "a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS"
   },
+  "0x80014b70": {
+   "name": "sub_80014b70",
+   "kind": "console",
+   "status": "done",
+   "port": "the BIOS's critical section: the port has no interrupts"
+  },
   "0x80014b80": {
    "name": "sub_80014b80",
    "kind": "console",
@@ -888,6 +972,12 @@
    "status": "done",
    "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's two mode bits (0x08000000, 0x02000000) set by the movie's and handed on (0x80014f5c); END.EXE's sub_80012afc"
   },
+  "0x80014dac": {
+   "name": "sub_80014dac",
+   "kind": "movie",
+   "status": "done",
+   "port": "the decoder's output asked for: Godot's VideoStreamPlayer"
+  },
   "0x80014e30": {
    "name": "sub_80014e30",
    "kind": "movie",
@@ -907,6 +997,12 @@
    "kind": "drawing",
    "status": "done",
    "port": "Godot's frame"
+  },
+  "0x80011cfc": {
+   "name": "sub_80011cfc",
+   "kind": "console",
+   "status": "done",
+   "port": "an empty routine: nothing to do"
   },
   "0x8001208c": {
    "name": "sub_8001208c",
@@ -944,6 +1040,12 @@
    "status": "done",
    "port": "Godot's memory: nothing in the port allocates a buffer the game's way"
   },
+  "0x80012a18": {
+   "name": "sub_80012a18",
+   "kind": "console",
+   "status": "done",
+   "port": "the BIOS's critical section: the port has no interrupts"
+  },
   "0x80012a48": {
    "name": "sub_80012a48",
    "kind": "movie",
@@ -962,6 +1064,12 @@
    "status": "done",
    "port": "the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's two mode bits (0x08000000, 0x02000000) set by the movie's and handed on (0x80012d28)"
   },
+  "0x80012b78": {
+   "name": "sub_80012b78",
+   "kind": "movie",
+   "status": "done",
+   "port": "the decoder's output asked for: Godot's VideoStreamPlayer"
+  },
   "0x80012bfc": {
    "name": "sub_80012bfc",
    "kind": "movie",
@@ -970,6 +1078,12 @@
   }
  },
  "boot": {
+  "0x80010118": {
+   "name": "sub_80010118",
+   "kind": "console",
+   "status": "done",
+   "port": "an empty routine: nothing to do"
+  },
   "0x80010120": {
    "name": "entry_point",
    "kind": "console",

@@ -1977,6 +1977,17 @@ the card after byte for byte; and what every frame of a fountain's light is draw
 under, the look and the screen's fade, 216 of 216. The card's comparison had taken
 bytes of a save for the level stream of another game's smaller file lying before it.
 
+**Found later, and checked: how a tile is drawn, and the last small routines of the logic (2026-12-26).**
+`draw_tile`, the largest routine still half done, is held to the game's own under any
+view: the object, its turn and place, the light, colours, background and fog of its
+class, 300 of 300; near and far are the renderer's two ways. With it `view_pose_set`
+is whole. Of the thirty small routines no marker named, the ones that decide
+something have theirs now -- `actor_select`, `model_of_type`, a pose's word for one vertex, the wait
+for any button, `str_play`'s bare caller -- and nineteen are the console's
+(`data/engine.json`): empty ones, the BIOS's calls, a heap block's state byte.
+Left of the logic: a creature a volley makes (arm 0x76, which none on the disc
+fires) and the parts that wait for the disc.
+
 **Found later, and fixed: the menus stand still where the game's do (2026-12-26).**
 The pad's three routines -- `pad_wait_release`, `pad_drain_press`,
 `pad_read_latch` -- were stood in for when the menus were run whole, so when a

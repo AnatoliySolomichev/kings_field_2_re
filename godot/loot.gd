@@ -1184,6 +1184,7 @@ func _let_go(nd: Node) -> void:
 # leaves; until 2026-12-26 they were 0 and a key's +8 0x63.
 # @orig game:0x8005f5fc apply_level_state+0x1b8  status:verified -- the made thing's record, what each arm writes and what it leaves: tools/objectframe.py, the level left and come back to over all 28 levels, a third of the locks and of the +0x39 strewn, keys on the pedestals, things taken and made, creatures killed: 215 of 215 returns, byte for byte
 # @orig game:0x8005f754 apply_level_state+0x310  status:verified -- a key's, by the same returns: +0x38 alone, its +8 and its place left
+# @orig game:0x80040568 model_of_type  status:verified -- a type's model, the level's bank from 300 up: tools/tmd.py model_of, by which tools/level3d.py names each type's node as the port is built; every object the game's own render_walk draws against the model of the number this gave it, by how far it reaches (tools/worldframe.py, framecheck.gd _picture: 60 830 of 60 830 frames over 28 levels); the pending level's bank while a change is half in is not asked, the port's change being whole
 func _made(s: int, t: Dictionary) -> void:
 	if rows.has(s):
 		var old = rows[s].get("node")

@@ -2434,7 +2434,10 @@ handed, 600 of 600 against `ai.gd fly_anim`. And a movie's name (`movie_name_cas
 `rand` anywhere, 356 of 356 against `crossing.gd movie_path`. And the way
 out (`exit_cases`): `game_main`'s test of the word at `$gp+0x1e4` and its
 three arms, the shell's two bytes after, 40 of 40 against `game.gd
-exit_to`. It found `actor_clock_passed`
+exit_to`. And a cell drawn (`draw_tile_cases`): `draw_tile` over a cell
+strewn, under a view strewn, its two ways to the primitives caught -- the
+object, the matrix, the light, 300 of 300 against `terrain.gd place` and
+`light_of`. It found `actor_clock_passed`
 reading the step as a signed halfword: after a rate of -0x8000 nothing
 passes. `clock_cases` now strews steps of 0x8000 and past, where the old
 unsigned reading fails 16 of 300. And `actor_switch` (`switch_cases`): a

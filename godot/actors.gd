@@ -1197,6 +1197,7 @@ func _block(k: int, why: String) -> void:
 # placement's, or a roll's -- until 2026-12-25 a creature that came down
 # tilted woke again tilted. With `entry` the entrance actor_activate gives
 # all but a part; true when one was switched in.
+# @orig game:0x8004b8c4 actor_spawn_slot  status:transcribed -- the slot for its record, and this; nothing in the game calls it
 # @orig game:0x8004b868 actor_spawn  status:verified -- tools/routines.py actor_spawn_cases, 300 of 300 calls of the game's own with actor_wake its own under it: the layer, the state, the three angles; the self-test
 func _spawn(k: int, entry := true) -> bool:
 	var a: Dictionary = actors[k]
@@ -1478,7 +1479,10 @@ func _dist(a: Dictionary, px: int, pz: int, r: int) -> int:
 	return _in_range(a["px"], a["py"], a["pz"], px, NO_Y, pz, r)
 
 
-# @port helper -- the actor in the slot its leader byte names
+# actor_select's part of a part: whom it follows. The rest of what it fills --
+# the creature in hand, its kind and that kind's number -- is what _pass hands
+# ai.gd with each slot (ai.index, kinds).
+# @orig game:0x8004da2c actor_select  status:verified -- the slot +0x22 names, and with _pass the creature and its kind: tools/worldframe.py --only creature on level 3, whose parts follow, 480 of 480 frames; the slot beside, or the creature beside, fails it
 func _leader(a: Dictionary):
 	var j: int = a["leader"]
 	if j < 0 or j >= SLOTS:

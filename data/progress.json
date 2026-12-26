@@ -1867,25 +1867,39 @@
    "logic_game": 99.4,
    "logic_open": 95.5,
    "open": 66.2
+  },
+  {
+   "all": 84.9,
+   "boot": 43.5,
+   "date": "2026-12-26",
+   "end": 56.0,
+   "engine": 78.8,
+   "game": 85.9,
+   "logic": 99.8,
+   "logic_boot": 100.0,
+   "logic_end": 98.1,
+   "logic_game": 99.9,
+   "logic_open": 97.1,
+   "open": 66.2
   }
  ],
  "instructions": {
   "all": {
-   "engine": 12047,
-   "engine_done": 9470.0,
+   "engine": 12161,
+   "engine_done": 9584.0,
    "library": 46359,
-   "logic": 69299,
-   "logic_done": 68795.5,
+   "logic": 69185,
+   "logic_done": 69067.5,
    "own": 81346,
-   "partial": 525,
-   "transcribed": 2405,
-   "verified": 66128
+   "partial": 205,
+   "transcribed": 2419,
+   "verified": 66546
   },
   "boot": {
-   "engine": 63,
-   "engine_done": 63.0,
+   "engine": 65,
+   "engine_done": 65.0,
    "library": 0,
-   "logic": 52,
+   "logic": 50,
    "logic_done": 50.0,
    "own": 115,
    "partial": 0,
@@ -1893,10 +1907,10 @@
    "verified": 0
   },
   "end": {
-   "engine": 280,
-   "engine_done": 280.0,
+   "engine": 292,
+   "engine_done": 292.0,
    "library": 9286,
-   "logic": 400,
+   "logic": 388,
    "logic_done": 380.5,
    "own": 680,
    "partial": 15,
@@ -1904,21 +1918,21 @@
    "verified": 292
   },
   "game": {
-   "engine": 10863,
-   "engine_done": 8286.0,
+   "engine": 10933,
+   "engine_done": 8356.0,
    "library": 19807,
-   "logic": 66952,
-   "logic_done": 66555.0,
+   "logic": 66882,
+   "logic_done": 66827.0,
    "own": 77815,
-   "partial": 400,
-   "transcribed": 2143,
-   "verified": 64212
+   "partial": 80,
+   "transcribed": 2157,
+   "verified": 64630
   },
   "open": {
-   "engine": 841,
-   "engine_done": 841.0,
+   "engine": 871,
+   "engine_done": 871.0,
    "library": 17266,
-   "logic": 1895,
+   "logic": 1865,
    "logic_done": 1810.0,
    "own": 2736,
    "partial": 110,
@@ -1927,16 +1941,16 @@
   }
  },
  "now": {
-  "all": 84.6,
+  "all": 84.9,
   "boot": 43.5,
   "end": 56.0,
-  "engine": 78.6,
-  "game": 85.5,
-  "logic": 99.3,
-  "logic_boot": 96.2,
-  "logic_end": 95.1,
-  "logic_game": 99.4,
-  "logic_open": 95.5,
+  "engine": 78.8,
+  "game": 85.9,
+  "logic": 99.8,
+  "logic_boot": 100.0,
+  "logic_end": 98.1,
+  "logic_game": 99.9,
+  "logic_open": 97.1,
   "open": 66.2
  }
 }

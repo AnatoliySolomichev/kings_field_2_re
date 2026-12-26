@@ -104,7 +104,7 @@ func _cell(c: int, now: PackedByteArray, seen: Dictionary) -> void:
 # the height -128 a step, turned by tile_rotations' quarter, lit by its class's
 # record of tile_look -- the light matrix the one of that turn, so it asks the
 # object's own normals -- with that record's background and fog.
-# @orig game:0x8003bb04 draw_tile  status:partial -- the object, its place, turn, light and fog; not the near and the far way by the view's byte 4 (draw_tmd_object, tile_prims), which the renderer has as one
+# @orig game:0x8003bb04 draw_tile  status:verified -- the object, its place and quarter turn under any view, the light, colour, background and fog of its class: tools/routines.py draw_tile_cases, 300 of 300 calls of the game's own with its two ways to the primitives caught, the self-test; which cells and tiles, tools/worldframe.py's frames (framecheck.gd _terrain); the two ways themselves, near and far, are the renderer's (data/engine.json, tile_prims and draw_tmd_object)
 func _own(k: int, tile: int, height: int, turn: int, cls: int) -> bool:
 	var is_now := [tile, height, turn, cls]
 	var have = own.get(k)
@@ -146,10 +146,17 @@ static func place(cx: int, cz: int, height: int, turn: int) -> Transform3D:
 func _light(nd: MeshInstance3D, turn: int, cls: int) -> void:
 	if look.size() < REC * (cls + 1):
 		return
+	KFLight.apply([nd], light_of(look, turn, cls))
+
+
+# What draw_tile hands the GTE of a cell's record: the light matrix of the
+# turn, the colour matrix, the background, the fog's near and far.
+# @port helper -- _light's words, which the check of draw_tile reads
+static func light_of(table: PackedByteArray, turn: int, cls: int) -> Array:
 	var bk := REC * cls + 0x64
-	KFLight.apply([nd], [KFLight._hw(look, cls, 20 * turn, 9), KFLight._hw(look, cls, 0x50, 9),
-		[look[bk] << 4, look[bk + 1] << 4, look[bk + 2] << 4],
-		[KFLight._u16(look, cls, 0x68), KFLight._u16(look, cls, 0x6A)]])
+	return [KFLight._hw(table, cls, 20 * turn, 9), KFLight._hw(table, cls, 0x50, 9),
+		[table[bk] << 4, table[bk + 1] << 4, table[bk + 2] << 4],
+		[KFLight._u16(table, cls, 0x68), KFLight._u16(table, cls, 0x6A)]]
 
 
 # @port engine -- the level's tiles each by itself, read the first time a cell is not the loader's

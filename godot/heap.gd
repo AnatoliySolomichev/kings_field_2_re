@@ -153,24 +153,11 @@ static func find(m: PackedByteArray, at: int, heap: int, want: int) -> int:
 	return 0
 
 
-# Compaction waits first for any block being loaded into (res_wait until
-# its state is no longer 3); the port loads nothing into a heap, so there
-# is none to wait for.
-# @orig game:0x800191f8 sub_800191f8  status:partial -- the walk; no block of the port's is ever being loaded into, so res_wait is never called
-static func settle(m: PackedByteArray, at: int, heap: int) -> void:
-	var b := heap
-	for _i in WALK:
-		if r8(m, at, b) == END:
-			return
-		b = after(m, at, b)
-
-
 # Compaction: the blocks to be given back given back, every block in use
 # moved down over the free ones in order -- its owner told where it went --
 # and all that is left one free block at the end.
 # @orig game:0x80019294 sub_80019294  status:verified -- the game's own over strewn heaps, through sub_8001939c (tools/against.py)
 static func compact(m: PackedByteArray, at: int, heap: int) -> void:
-	settle(m, at, heap)
 	var dst := heap
 	var cur := heap
 	if r8(m, at, heap) != END:

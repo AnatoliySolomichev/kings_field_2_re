@@ -45,14 +45,14 @@ and `@port` says which kind of the port's own code a function is:
 
 2077 functions in 87 files: **881 reproduce
 code of the game** and 1196 are the port's own
-(347 check, 57 data, 298 engine, 494 helper). 982 markers, 2053 addresses cited in
+(347 check, 57 data, 298 engine, 494 helper). 987 markers, 2053 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
 | --- | --- | --- | --- | --- | --- |
 | boot | 10 | 1 | 1 | 115 | 50 (43%) |
 | open | 293 | 15 | 1 | 20002 | 1865 (9%) |
-| game | 859 | 491 | 411 | 97622 | 71760 (73%) |
+| game | 859 | 496 | 411 | 97622 | 71872 (73%) |
 | end | 167 | 6 | 0 | 9966 | 388 (3%) |
 
 Those percentages are of *all* the code in the image, which includes
@@ -75,13 +75,13 @@ counted. In instructions:
 
 | executable | own code | the logic | of it done | the engine | of it done | all, as first counted | the library |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| boot | 115 | 52 | **96.2%** | 63 | 100.0% | 43.5% | 0 |
-| open | 2736 | 1895 | **95.5%** | 841 | 100.0% | 66.2% | 17266 |
-| game | 77815 | 66952 | **99.4%** | 10863 | 76.3% | 85.5% | 19807 |
-| end | 680 | 400 | **95.1%** | 280 | 100.0% | 56.0% | 9286 |
-| **all** | 81346 | 69299 | **99.3%** | 12047 | 78.6% | 84.6% | 46359 |
+| boot | 115 | 50 | **100.0%** | 65 | 100.0% | 43.5% | 0 |
+| open | 2736 | 1865 | **97.1%** | 871 | 100.0% | 66.2% | 17266 |
+| game | 77815 | 66882 | **99.9%** | 10933 | 76.4% | 85.9% | 19807 |
+| end | 680 | 388 | **98.1%** | 292 | 100.0% | 56.0% | 9286 |
+| **all** | 81346 | 69185 | **99.8%** | 12161 | 78.8% | 84.9% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-25 79.0% (logic 93.3%), 2026-12-25 81.7% (logic 96.5%), 2026-12-25 82.4% (logic 97.4%), 2026-12-25 82.8% (logic 97.8%), 2026-12-25 83.0% (logic 98.0%), 2026-12-25 83.2% (logic 98.3%), 2026-12-25 83.3% (logic 98.4%), 2026-12-26 83.9% (logic 99.1%), 2026-12-26 84.3% (logic 99.0%), 2026-12-26 84.6% (logic 99.3%), 2026-12-26 84.3% (logic 99.0%), 2026-12-26 84.6% (logic 99.3%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-25 81.7% (logic 96.5%), 2026-12-25 82.4% (logic 97.4%), 2026-12-25 82.8% (logic 97.8%), 2026-12-25 83.0% (logic 98.0%), 2026-12-25 83.2% (logic 98.3%), 2026-12-25 83.3% (logic 98.4%), 2026-12-26 83.9% (logic 99.1%), 2026-12-26 84.3% (logic 99.0%), 2026-12-26 84.6% (logic 99.3%), 2026-12-26 84.3% (logic 99.0%), 2026-12-26 84.6% (logic 99.3%), 2026-12-26 84.9% (logic 99.8%).
 
 ## The engine, routine by routine
 
@@ -91,6 +91,7 @@ and to the markers -- a routine is the logic's or the engine's.
 
 | routine | instructions | kind | status | in the port | missing |
 | --- | --- | --- | --- | --- | --- |
+| `boot:0x80010118` sub_80010118 | 2 | console | done | an empty routine: nothing to do |  |
 | `boot:0x80010120` entry_point | 43 | console | done | Godot starts the port (boot.gd) |  |
 | `boot:0x800101dc` EnterCriticalSection | 2 | console | done | the BIOS's critical section: the port has no interrupts |  |
 | `boot:0x800101ec` SetMem | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
@@ -100,10 +101,12 @@ and to the markers -- a routine is the logic's or the engine's.
 | `boot:0x8001022c` Exec | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
 | `boot:0x8001023c` CdRemove | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
 | `open:0x80012494` load_opening_data | 27 | disc | done | opening.gd's pictures and movies, which tools/ take off the disc |  |
+| `open:0x800132f4` sub_800132f4 | 18 | drawing | done | a quad begun at the colour 0x60: opening.gd's sheets, each with its colour (LOADING_COLOUR) |  |
 | `open:0x800133c8` frame_begin | 20 | drawing | done | Godot's frame |  |
 | `open:0x80013418` frame_end | 19 | drawing | done | Godot's frame |  |
 | `open:0x80013464` cd_read_file | 86 | disc | done | Godot reads the files the tools took off the disc, at once |  |
 | `open:0x800135bc` sub_800135bc | 28 | drawing | done | Godot's textures |  |
+| `open:0x800136c0` sub_800136c0 | 2 | console | done | an empty routine: nothing to do |  |
 | `open:0x800136c8` entry_point | 4 | console | done | Godot starts the port (boot.gd) |  |
 | `open:0x80013c94` sub_80013c94 | 28 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): play_movie's stream set up -- the decoder reset (sub_80014c00), its callback (sub_80014e30), the ring (0x8001efa4) and the stream (0x8001d96c); END.EXE's sub_8001208c instruction for instruction |  |
 | `open:0x80013e28` sub_80013e28 | 37 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): play_movie's next frame -- fetched (sub_80013ebc), decoded, the ring let go; END.EXE's sub_80012220 |  |
@@ -127,6 +130,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | `open:0x80014b40` sub_80014b40 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
 | `open:0x80014b50` sub_80014b50 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
 | `open:0x80014b60` sub_80014b60 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
+| `open:0x80014b70` sub_80014b70 | 2 | console | done | the BIOS's critical section: the port has no interrupts |  |
 | `open:0x80014b80` sub_80014b80 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
 | `open:0x80014b90` sub_80014b90 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
 | `open:0x80014bc0` sub_80014bc0 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
@@ -135,7 +139,9 @@ and to the markers -- a routine is the logic's or the engine's.
 | `open:0x80014bf0` sub_80014bf0 | 3 | console | done | a BIOS call (li $t2, 0xa0 / 0xb0; jr $t2): the port has no BIOS |  |
 | `open:0x80014c00` sub_80014c00 | 14 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd) |  |
 | `open:0x80014d30` sub_80014d30 | 31 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's two mode bits (0x08000000, 0x02000000) set by the movie's and handed on (0x80014f5c); END.EXE's sub_80012afc |  |
+| `open:0x80014dac` sub_80014dac | 8 | movie | done | the decoder's output asked for: Godot's VideoStreamPlayer |  |
 | `open:0x80014e30` sub_80014e30 | 9 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's out-callback hooked (0x8001f27c(1)); END.EXE's sub_80012bfc |  |
+| `game:0x800144f0` sub_800144f0 | 2 | console | done | an empty routine: nothing to do |  |
 | `game:0x800144f8` entry_point | 39 | console | done | Godot starts the port (boot.gd) |  |
 | `game:0x80014508` entry_point+0x10 | 61 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
 | `game:0x800147a4` entry_point+0x2ac | 16 | console | done | Godot's memory: entry_point's heap laid out (its base, end and size), which nothing in the port allocates from |  |
@@ -151,6 +157,10 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80018f5c` block_copy | 12 | console | done | the port's own arrays |  |
 | `game:0x80018f8c` sub_80018f8c | 12 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `game:0x80018fbc` block_zero | 9 | console | done | the port's own arrays |  |
+| `game:0x800191f8` sub_800191f8 | 39 | console | done | Godot's memory: before a heap is packed, the wait for every block still being read into; heap.gd compact, which it comes before, has none on its way |  |
+| `game:0x80019474` sub_80019474 | 2 | console | done | Godot's memory: a block's state byte, which says whether what is read into it is in; nothing in the port is ever on its way |  |
+| `game:0x8001947c` sub_8001947c | 3 | console | done | Godot's memory: a block's state byte, which says whether what is read into it is in; nothing in the port is ever on its way |  |
+| `game:0x8001949c` sub_8001949c | 2 | console | done | Godot's memory: a block's state byte, which says whether what is read into it is in; nothing in the port is ever on its way |  |
 | `game:0x800194b0` sub_800194b0 | 16 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
 | `game:0x800194f0` sub_800194f0 | 10 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
 | `game:0x80019518` free_resource | 8 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
@@ -170,6 +180,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80019df0` sub_80019df0 | 22 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `game:0x80019e48` queue_vram_stream | 51 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `game:0x80019f14` entry_extent | 17 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
+| `game:0x80019f58` sub_80019f58 | 2 | console | done | an empty routine: nothing to do |  |
 | `game:0x80019f60` sub_80019f60 | 87 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `game:0x8001a118` sub_8001a118 | 15 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `game:0x8001a154` read_entry_b | 37 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
@@ -202,6 +213,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x8003591c` sub_8003591c | 17 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
 | `game:0x80035954` tmd_prim_walk | 192 | drawing | done | tools/tmd.py reads each model as this leaves it -- the texture words times eight (0x80035ab4) |  |
 | `game:0x80035c44` sub_80035c44 | 16 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
+| `game:0x80035c84` sub_80035c84 | 8 | drawing | done | the table of the models draw_tile's objects come out of: terrain.gd's tiles, the level's |  |
 | `game:0x800366a8` model_prims_flag40 | 1361 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit in scroll.gd's shader as the GTE's NCDS lights them (light.gd) | this walker's own doubled primitives: a near model is drawn as the plain one (BACKLOG 12) |
 | `game:0x80037bec` model_prims_semi | 790 | drawing | partial | scroll.gd's semi-transparent twin of a material, at the page's rate (light.gd semi_rate) | the few texels without STP stay solid on the console and blend in the port (BACKLOG 12) |
 | `game:0x80038844` model_prims_lit | 761 | drawing | unreached | nothing: draw_model_lit's own walker |  |
@@ -235,6 +247,10 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x8006182c` sub_8006182c | 19 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `game:0x80061878` sub_80061878 | 7 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's |  |
 | `game:0x80061894` sub_80061894 | 33 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the MDEC's buffers and the display are Godot's |  |
+| `game:0x80061be4` sub_80061be4 | 3 | card | done | the BIOS's card driver: the port's card is a file (card.gd) |  |
+| `game:0x80061c04` sub_80061c04 | 3 | card | done | the BIOS's card driver: the port's card is a file (card.gd) |  |
+| `game:0x80061c14` sub_80061c14 | 3 | card | done | the BIOS's card driver: the port's card is a file (card.gd) |  |
+| `game:0x80061c24` sub_80061c24 | 3 | card | done | the BIOS's card driver: the port's card is a file (card.gd) |  |
 | `game:0x80061c64` sub_80061c64 | 27 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `game:0x80061d78` sub_80061d78 | 8 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `game:0x80061db8` sub_80061db8 | 6 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
@@ -248,15 +264,18 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80062304` sub_80062304 | 65 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
 | `end:0x80011c60` sub_80011c60 | 20 | drawing | done | Godot's frame |  |
 | `end:0x80011cb0` sub_80011cb0 | 19 | drawing | done | Godot's frame |  |
+| `end:0x80011cfc` sub_80011cfc | 2 | console | done | an empty routine: nothing to do |  |
 | `end:0x8001208c` sub_8001208c | 28 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's stream set up -- the decoder reset (sub_80012a48), its callback (sub_80012bfc), the ring (0x8001b330) and the stream (0x8001752c) |  |
 | `end:0x80012220` sub_80012220 | 37 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's next frame -- fetched (sub_800122b4), decoded, the ring let go (0x8001b4ec) |  |
 | `end:0x800122b4` sub_800122b4 | 37 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's frame off the stream (0x8001b3c0), the ring let go when it is not one |  |
 | `end:0x80012348` sub_80012348 | 30 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): end_play_movie's frame sync, the decoder's flag waited for and the buffer swapped |  |
 | `end:0x800123c0` sub_800123c0 | 19 | disc | done | Godot reads the files the tools took off the disc, at once |  |
 | `end:0x800126a8` heap_init | 16 | console | done | Godot's memory: nothing in the port allocates a buffer the game's way |  |
+| `end:0x80012a18` sub_80012a18 | 2 | console | done | the BIOS's critical section: the port has no interrupts |  |
 | `end:0x80012a48` sub_80012a48 | 14 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd) |  |
 | `end:0x80012aac` sub_80012aac | 20 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd) |  |
 | `end:0x80012afc` sub_80012afc | 31 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's two mode bits (0x08000000, 0x02000000) set by the movie's and handed on (0x80012d28) |  |
+| `end:0x80012b78` sub_80012b78 | 8 | movie | done | the decoder's output asked for: Godot's VideoStreamPlayer |  |
 | `end:0x80012bfc` sub_80012bfc | 9 | movie | done | the movies are played converted, by Godot (cutscene.gd, opening.gd, ending.gd): the decoder's out-callback hooked (0x8001b608(1)) |  |
 
 ## Every function, file by file
@@ -314,38 +333,39 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`_try`](godot/actors.gd#L1165) | `game:0x8004c380` actor_activate+0x190 | verified |
 | [`_woken`](godot/actors.gd#L1180) | `game:0x8004c408` actor_activate+0x218 | verified |
 | [`_block`](godot/actors.gd#L1190) | `game:0x8004c418` actor_activate+0x228 | verified |
-| [`_spawn`](godot/actors.gd#L1201) | `game:0x8004b868` actor_spawn | verified |
-| [`spot_taken`](godot/actors.gd#L1227) | — port's own, *helper*: first_at as collide_query asks it for the effects (tools/effects.py fire_world_check holds that path, 210 of 210) | |
-| [`marks_cell`](godot/actors.gd#L1236) | — port's own, *helper*: a creature's grid_mark marks, asked by a cell | |
-| [`_spot_for_ai`](godot/actors.gd#L1251) | — port's own, *helper*: first_at for ai.gd _query | |
-| [`_marked_for_ai`](godot/actors.gd#L1259) | — port's own, *helper*: marks_cell for ai.gd _query | |
-| [`_taken`](godot/actors.gd#L1269) | — port's own, *helper*: first_at as actor_activate asks it | |
-| [`_dying`](godot/actors.gd#L1284) | — port's own, *engine*: hands the slot to loot.gd death (KFDeaths.entry19), or to the self-test's stand-in | |
-| [`retire_marked`](godot/actors.gd#L1305) | `game:0x8004b794` actors_retire_marked | verified |
-| [`_retire`](godot/actors.gd#L1321) | `game:0x8004b770` actor_retire | verified |
-| [`_bury`](godot/actors.gd#L1332) | — port's own, *helper*: _dying and _kill in their order, as the arms of 3 and 0x1f call them | |
-| [`_kill`](godot/actors.gd#L1341) | `game:0x80052b7c` actor_tick+0x2ad4 | verified |
-| [`_in_range`](godot/actors.gd#L1362) | — port's own, *helper*: in_range through KFCollision | |
-| [`slide`](godot/actors.gd#L1370) | — port's own, *helper*: world_slide's part in the creatures, whose marker loot.gd _slide carries | |
-| [`first_at`](godot/actors.gd#L1394) | `game:0x8004d644` actor_spot_taken | verified |
+| [`_spawn`](godot/actors.gd#L1202) | `game:0x8004b8c4` actor_spawn_slot | transcribed |
+|  | `game:0x8004b868` actor_spawn | verified |
+| [`spot_taken`](godot/actors.gd#L1228) | — port's own, *helper*: first_at as collide_query asks it for the effects (tools/effects.py fire_world_check holds that path, 210 of 210) | |
+| [`marks_cell`](godot/actors.gd#L1237) | — port's own, *helper*: a creature's grid_mark marks, asked by a cell | |
+| [`_spot_for_ai`](godot/actors.gd#L1252) | — port's own, *helper*: first_at for ai.gd _query | |
+| [`_marked_for_ai`](godot/actors.gd#L1260) | — port's own, *helper*: marks_cell for ai.gd _query | |
+| [`_taken`](godot/actors.gd#L1270) | — port's own, *helper*: first_at as actor_activate asks it | |
+| [`_dying`](godot/actors.gd#L1285) | — port's own, *engine*: hands the slot to loot.gd death (KFDeaths.entry19), or to the self-test's stand-in | |
+| [`retire_marked`](godot/actors.gd#L1306) | `game:0x8004b794` actors_retire_marked | verified |
+| [`_retire`](godot/actors.gd#L1322) | `game:0x8004b770` actor_retire | verified |
+| [`_bury`](godot/actors.gd#L1333) | — port's own, *helper*: _dying and _kill in their order, as the arms of 3 and 0x1f call them | |
+| [`_kill`](godot/actors.gd#L1342) | `game:0x80052b7c` actor_tick+0x2ad4 | verified |
+| [`_in_range`](godot/actors.gd#L1363) | — port's own, *helper*: in_range through KFCollision | |
+| [`slide`](godot/actors.gd#L1371) | — port's own, *helper*: world_slide's part in the creatures, whose marker loot.gd _slide carries | |
+| [`first_at`](godot/actors.gd#L1395) | `game:0x8004d644` actor_spot_taken | verified |
 |  | `game:0x8004d838` actor_in_range | verified |
-| [`asked_at`](godot/actors.gd#L1423) | `game:0x8004d6e0` actor_spot_taken+0x9c | verified |
-| [`in_range_of`](godot/actors.gd#L1446) | — port's own, *helper*: first_at as actor_in_range, outside player_controller and actor_tick_driver | |
-| [`talker`](godot/actors.gd#L1455) | — port's own, *helper*: first_at as object_interact asks it | |
-| [`solid`](godot/actors.gd#L1466) | — port's own, *helper*: the awake creatures' shapes, which player.gd asks as actor_spot_taken does | |
-| [`_dist`](godot/actors.gd#L1477) | — port's own, *helper*: in_range with the height skipped (y 0xffff), the ring test actor_activate makes | |
-| [`_leader`](godot/actors.gd#L1482) | — port's own, *helper*: the actor in the slot its leader byte names | |
-| [`_home`](godot/actors.gd#L1495) | `game:0x8004b560` actor_stand_at_home | verified |
-| [`_rand`](godot/actors.gd#L1515) | — port's own, *helper*: KFRand.rand, which ai.gd's seam is handed | |
-| [`_state`](godot/actors.gd#L1523) | — port's own, *helper*: writes the state, the game's +9, and logs the change | |
-| [`_nearest`](godot/actors.gd#L1538) | — port's own, *check*: the nearest awake creature, for F10 | |
-| [`_shown`](godot/actors.gd#L1558) | `game:0x80040b9c` render_walk+0xb8 | verified |
-| [`_cull`](godot/actors.gd#L1571) | — port's own, *engine*: each creature's node shown or not by _shown, and lit, every rendered frame | |
-| [`_light`](godot/actors.gd#L1596) | — port's own, *engine*: light_of's light into the creature's meshes, and its materials' semi-transparent twins at its rate | |
-| [`light_of`](godot/actors.gd#L1669) | `game:0x80040cbc` render_walk+0x1d8 | verified |
-| [`_banks`](godot/actors.gd#L1684) | `game:0x80040d2c` render_walk+0x248 | verified |
-| [`refresh`](godot/actors.gd#L1700) | — port's own, *engine*: each creature's node shown by _shown and turned by _draw_basis | |
-| [`summary`](godot/actors.gd#L1716) | — port's own, *check*: the readout's lines | |
+| [`asked_at`](godot/actors.gd#L1424) | `game:0x8004d6e0` actor_spot_taken+0x9c | verified |
+| [`in_range_of`](godot/actors.gd#L1447) | — port's own, *helper*: first_at as actor_in_range, outside player_controller and actor_tick_driver | |
+| [`talker`](godot/actors.gd#L1456) | — port's own, *helper*: first_at as object_interact asks it | |
+| [`solid`](godot/actors.gd#L1467) | — port's own, *helper*: the awake creatures' shapes, which player.gd asks as actor_spot_taken does | |
+| [`_dist`](godot/actors.gd#L1478) | — port's own, *helper*: in_range with the height skipped (y 0xffff), the ring test actor_activate makes | |
+| [`_leader`](godot/actors.gd#L1486) | `game:0x8004da2c` actor_select | verified |
+| [`_home`](godot/actors.gd#L1499) | `game:0x8004b560` actor_stand_at_home | verified |
+| [`_rand`](godot/actors.gd#L1519) | — port's own, *helper*: KFRand.rand, which ai.gd's seam is handed | |
+| [`_state`](godot/actors.gd#L1527) | — port's own, *helper*: writes the state, the game's +9, and logs the change | |
+| [`_nearest`](godot/actors.gd#L1542) | — port's own, *check*: the nearest awake creature, for F10 | |
+| [`_shown`](godot/actors.gd#L1562) | `game:0x80040b9c` render_walk+0xb8 | verified |
+| [`_cull`](godot/actors.gd#L1575) | — port's own, *engine*: each creature's node shown or not by _shown, and lit, every rendered frame | |
+| [`_light`](godot/actors.gd#L1600) | — port's own, *engine*: light_of's light into the creature's meshes, and its materials' semi-transparent twins at its rate | |
+| [`light_of`](godot/actors.gd#L1673) | `game:0x80040cbc` render_walk+0x1d8 | verified |
+| [`_banks`](godot/actors.gd#L1688) | `game:0x80040d2c` render_walk+0x248 | verified |
+| [`refresh`](godot/actors.gd#L1704) | — port's own, *engine*: each creature's node shown by _shown and turned by _draw_basis | |
+| [`summary`](godot/actors.gd#L1720) | — port's own, *check*: the readout's lines | |
 
 ### [`godot/actortable.gd`](godot/actortable.gd)
 
@@ -484,10 +504,11 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`overlay`](godot/anim.gd#L75) | `game:0x80042d70` pose_start | verified |
 |  | `game:0x80042e34` pose_overlay | verified |
 | [`blend`](godot/anim.gd#L87) | `game:0x80042eb0` pose_blend | verified |
-| [`vertices`](godot/anim.gd#L107) | `game:0x800431e8` model_animate | verified |
+| [`vertices`](godot/anim.gd#L108) | `game:0x800431e8` model_animate | verified |
+|  | `game:0x8004316c` sub_8004316c | verified |
 |  | `game:0x8004352c` model_vertex | verified |
-| [`skin`](godot/anim.gd#L131) | — port's own, *engine*: makes a node's meshes movable, each vertex matched to the model's | |
-| [`animate`](godot/anim.gd#L171) | — port's own, *engine*: moves a skin's vertices to vertices() and rebuilds its surfaces | |
+| [`skin`](godot/anim.gd#L132) | — port's own, *engine*: makes a node's meshes movable, each vertex matched to the model's | |
+| [`animate`](godot/anim.gd#L172) | — port's own, *engine*: moves a skin's vertices to vertices() and rebuilds its surfaces | |
 
 ### [`godot/audio.gd`](godot/audio.gd)
 
@@ -718,14 +739,15 @@ and to the markers -- a routine is the logic's or the engine's.
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/cutscene.gd#L51) | `game:0x80014ddc` game_main+0x208 | verified |
+| [`_ready`](godot/cutscene.gd#L52) | `game:0x80014ddc` game_main+0x208 | verified |
 |  | `game:0x80014e4c` game_main+0x278 | verified |
+|  | `game:0x80061bc4` sub_80061bc4 | verified |
 |  | `game:0x8003c9dc` load_data_screen | transcribed |
 |  | `game:0x80060d20` str_play | transcribed |
-| [`_process`](godot/cutscene.gd#L110) | — port's own, *engine*: the card's 90 frames, then the movie to its end. GAME.EXE's | |
-| [`_draw_card`](godot/cutscene.gd#L138) | — port's own, *engine*: the card load_data_screen puts up, over the whole window (loadscreen.gd draw_card) | |
-| [`_music`](godot/cutscene.gd#L147) | — port's own, *engine*: pause_music's calls over the port's sequence | |
-| [`_finish`](godot/cutscene.gd#L158) | — port's own, *engine*: gives the player back its _process and goes | |
+| [`_process`](godot/cutscene.gd#L111) | — port's own, *engine*: the card's 90 frames, then the movie to its end. GAME.EXE's | |
+| [`_draw_card`](godot/cutscene.gd#L139) | — port's own, *engine*: the card load_data_screen puts up, over the whole window (loadscreen.gd draw_card) | |
+| [`_music`](godot/cutscene.gd#L148) | — port's own, *engine*: pause_music's calls over the port's sequence | |
+| [`_finish`](godot/cutscene.gd#L159) | — port's own, *engine*: gives the player back its _process and goes | |
 
 ### [`godot/damage.gd`](godot/damage.gd)
 
@@ -1197,9 +1219,8 @@ The whole file is the port's own: **check** — the side-by-side comparison with
 | [`give_back`](godot/heap.gd#L94) | `game:0x80019454` sub_80019454 | verified |
 | [`merge`](godot/heap.gd#L103) | `game:0x80019004` sub_80019004 | verified |
 | [`find`](godot/heap.gd#L123) | `game:0x800190a8` sub_800190a8 | verified |
-| [`settle`](godot/heap.gd#L160) | `game:0x800191f8` sub_800191f8 | partial |
-| [`compact`](godot/heap.gd#L172) | `game:0x80019294` sub_80019294 | verified |
-| [`take`](godot/heap.gd#L208) | `game:0x8001939c` sub_8001939c | verified |
+| [`compact`](godot/heap.gd#L160) | `game:0x80019294` sub_80019294 | verified |
+| [`take`](godot/heap.gd#L195) | `game:0x8001939c` sub_8001939c | verified |
 
 ### [`godot/held.gd`](godot/held.gd)
 
@@ -1562,105 +1583,106 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`take_stream`](godot/loot.gd#L1144) | `game:0x8005f520` apply_level_state+0xdc | verified |
 |  | `game:0x8005f770` apply_level_state+0x32c | verified |
 | [`_let_go`](godot/loot.gd#L1172) | — port's own, *engine*: a node freed at the frame's end, out of its slot's name now | |
-| [`_made`](godot/loot.gd#L1187) | `game:0x8005f5fc` apply_level_state+0x1b8 | verified |
+| [`_made`](godot/loot.gd#L1188) | `game:0x8005f5fc` apply_level_state+0x1b8 | verified |
 |  | `game:0x8005f754` apply_level_state+0x310 | verified |
-| [`_exit_tree`](godot/loot.gd#L1238) | — port's own, *engine*: the level left: the map's bits, and the port's objects into the writer's table | |
-| [`level_left`](godot/loot.gd#L1253) | — port's own, *engine*: the map's bits, the objects and the creatures written as the crossing begins | |
-| [`_into_table`](godot/loot.gd#L1268) | — port's own, *engine*: the object table's records into the writer's table | |
-| [`use`](godot/loot.gd#L1292) | — port's own, *engine*: object_interact's call, to _interact | |
-| [`_process`](godot/loot.gd#L1304) | — port's own, *engine*: the arms at 15 a second, and object_give's own frames while it runs | |
-| [`_page_shut`](godot/loot.gd#L1459) | `game:0x80044300` load_entry+0x12c | verified |
-| [`_holding`](godot/loot.gd#L1474) | — port's own, *engine*: the states _process acts out frame by frame | |
-| [`_inside`](godot/loot.gd#L1479) | — port's own, *engine*: _holding's states themselves, a level with nothing to open aside | |
-| [`objects_frame`](godot/loot.gd#L1490) | — port's own, *engine*: the objects' frame, as player.gd's frame asks | |
-| [`render_step`](godot/loot.gd#L1505) | — port's own, *engine*: the levers' and the traps' nodes, as render_walk's frame begins | |
-| [`row_arm`](godot/loot.gd#L1516) | — port's own, *engine*: the arms of loot.gd's rows, each with what it asks of the world | |
-| [`level_frame`](godot/loot.gd#L1558) | — port's own, *engine*: level_overlay_tick and the frame's end loot.gd keeps, as player.gd's frame asks | |
-| [`_heard`](godot/loot.gd#L1567) | — port's own, *engine*: heard handed to KFAudio | |
-| [`spawn`](godot/loot.gd#L1583) | — port's own, *engine*: the slot, the record (drop_record) and the node of a thing dropped | |
-| [`drop_record`](godot/loot.gd#L1637) | `game:0x80046294` spawn_gold | verified |
+|  | `game:0x80040568` model_of_type | verified |
+| [`_exit_tree`](godot/loot.gd#L1239) | — port's own, *engine*: the level left: the map's bits, and the port's objects into the writer's table | |
+| [`level_left`](godot/loot.gd#L1254) | — port's own, *engine*: the map's bits, the objects and the creatures written as the crossing begins | |
+| [`_into_table`](godot/loot.gd#L1269) | — port's own, *engine*: the object table's records into the writer's table | |
+| [`use`](godot/loot.gd#L1293) | — port's own, *engine*: object_interact's call, to _interact | |
+| [`_process`](godot/loot.gd#L1305) | — port's own, *engine*: the arms at 15 a second, and object_give's own frames while it runs | |
+| [`_page_shut`](godot/loot.gd#L1460) | `game:0x80044300` load_entry+0x12c | verified |
+| [`_holding`](godot/loot.gd#L1475) | — port's own, *engine*: the states _process acts out frame by frame | |
+| [`_inside`](godot/loot.gd#L1480) | — port's own, *engine*: _holding's states themselves, a level with nothing to open aside | |
+| [`objects_frame`](godot/loot.gd#L1491) | — port's own, *engine*: the objects' frame, as player.gd's frame asks | |
+| [`render_step`](godot/loot.gd#L1506) | — port's own, *engine*: the levers' and the traps' nodes, as render_walk's frame begins | |
+| [`row_arm`](godot/loot.gd#L1517) | — port's own, *engine*: the arms of loot.gd's rows, each with what it asks of the world | |
+| [`level_frame`](godot/loot.gd#L1559) | — port's own, *engine*: level_overlay_tick and the frame's end loot.gd keeps, as player.gd's frame asks | |
+| [`_heard`](godot/loot.gd#L1568) | — port's own, *engine*: heard handed to KFAudio | |
+| [`spawn`](godot/loot.gd#L1584) | — port's own, *engine*: the slot, the record (drop_record) and the node of a thing dropped | |
+| [`drop_record`](godot/loot.gd#L1638) | `game:0x80046294` spawn_gold | verified |
 |  | `game:0x800460bc` spawn_thing | verified |
 |  | `game:0x80046014` object_start_op | verified |
-| [`free_slot`](godot/loot.gd#L1678) | `game:0x80046034` find_free_slot | verified |
-| [`fall_step`](godot/loot.gd#L1713) | `game:0x8004b228` object_interpreter+0x4218 | verified |
+| [`free_slot`](godot/loot.gd#L1679) | `game:0x80046034` find_free_slot | verified |
+| [`fall_step`](godot/loot.gd#L1714) | `game:0x8004b228` object_interpreter+0x4218 | verified |
 |  | `game:0x8004b300` object_interpreter+0x42f0 | verified |
 |  | `game:0x8004b388` object_interpreter+0x4378 | verified |
-| [`object_aim`](godot/loot.gd#L1777) | `game:0x80046dcc` sub_80046dcc | verified |
-| [`chest_shot`](godot/loot.gd#L1824) | `game:0x80048820` object_interpreter+0x1810 | verified |
-| [`_chest_shot`](godot/loot.gd#L1837) | — port's own, *engine*: chest_shot into the effects | |
-| [`_mode`](godot/loot.gd#L1859) | — port's own, *helper*: object_mode on the thing a chest's +0x3a names | |
-| [`thing_mode`](godot/loot.gd#L1873) | — port's own, *helper*: object_mode over a loot row, through objects.gd mode | |
-| [`_rec`](godot/loot.gd#L1904) | — port's own, *helper*: the row in `slot`, or a scratch one | |
-| [`_fade`](godot/loot.gd#L1914) | — port's own, *helper*: the fade's two bytes, as the seal and the pedestal set them | |
-| [`seal_step`](godot/loot.gd#L1931) | `game:0x8004847c` object_interpreter+0x146c | verified |
-| [`bob_step`](godot/loot.gd#L2005) | `game:0x8004b1d4` object_interpreter+0x41c4 | verified |
-| [`orladin_step`](godot/loot.gd#L2020) | `game:0x8004b000` object_interpreter+0x3ff0 | verified |
-| [`lid_step`](godot/loot.gd#L2054) | `game:0x80048790` object_interpreter+0x1780 | verified |
-| [`big_step`](godot/loot.gd#L2090) | `game:0x80048960` object_interpreter+0x1950 | verified |
-| [`_interact`](godot/loot.gd#L2128) | `game:0x8005e2d0` object_interact | verified |
-| [`_save_point`](godot/loot.gd#L2185) | `game:0x8005e9b4` object_interact+0x6e4 | verified |
-| [`_fountain`](godot/loot.gd#L2204) | — port's own, *engine*: a fountain's arm over the port's bytes, its frames run here | |
-| [`_fountain_tick`](godot/loot.gd#L2226) | — port's own, *engine*: the fountain's calls in order, a ramp's frame a game frame | |
-| [`_entry0`](godot/loot.gd#L2322) | — port's own, *engine*: the level's entry 0 over the port's bytes, object_give's frames between its steps | |
-| [`_light`](godot/loot.gd#L2357) | — port's own, *engine*: sub_8005d948's frames, as KFFountains.flash_frames has them, through player.gd flash_frame | |
-| [`_given`](godot/loot.gd#L2368) | — port's own, *engine*: KFBarrels.given over the port's bytes | |
-| [`_held_of`](godot/loot.gd#L2377) | — port's own, *helper*: a record as held_locks has it, a view of the object table's | |
-| [`_lever_row`](godot/loot.gd#L2389) | — port's own, *data*: lootNN.json's lever row | |
-| [`_draw_lever`](godot/loot.gd#L2402) | `game:0x8003e34c` draw_model_plain | partial |
-| [`_trap_row`](godot/loot.gd#L2433) | — port's own, *data*: lootNN.json's trap row | |
-| [`_trap_world`](godot/loot.gd#L2452) | — port's own, *engine*: the world handed to KFTraps | |
-| [`_trap_present`](godot/loot.gd#L2495) | — port's own, *engine*: KFObjPlace.object_set_present on the trap's record, its held scale and the collision's copy kept with it | |
-| [`_cell_tile`](godot/loot.gd#L2502) | — port's own, *engine*: the collision's upper copy of the cell's tile brought into step with KFGrid | |
-| [`_chest_present`](godot/loot.gd#L2512) | — port's own, *engine*: KFObjPlace.object_set_present(it, 1, row +0xc), the collision's copy kept with it | |
-| [`follow`](godot/loot.gd#L2528) | — port's own, *check*: the game's objects laid over the port's, for the comparison | |
-| [`_follow_row`](godot/loot.gd#L2573) | — port's own, *check*: the game's new objects given nodes, for the comparison | |
-| [`_unfollow`](godot/loot.gd#L2591) | — port's own, *check*: a row _follow_row made, and its node, gone | |
-| [`_carry`](godot/loot.gd#L2601) | — port's own, *engine*: opcode 0xeb's warp handed to the crossing, as warp_to's is | |
-| [`_slide`](godot/loot.gd#L2614) | `game:0x80046cb0` world_slide | verified |
-| [`trap_arm`](godot/loot.gd#L2631) | — port's own, *engine*: a trap's arm over the port's fields; false once a warp holds the world | |
-| [`_draw_trap`](godot/loot.gd#L2648) | `game:0x8003e34c` draw_model_plain | partial |
-| [`_read`](godot/loot.gd#L2674) | — port's own, *engine*: load_entry's page put up by document.gd, the walk to go on after it | |
-| [`_talk`](godot/loot.gd#L2690) | `game:0x8005e3a4` object_interact+0xd4 | verified |
-| [`_talk_next`](godot/loot.gd#L2709) | — port's own, *engine*: the lines of a call shown one after another through document.gd | |
-| [`_talk_begin_anim`](godot/loot.gd#L2766) | `game:0x8005c568` script_interpreter+0x260 | verified |
-| [`_talk_end_anim`](godot/loot.gd#L2788) | `game:0x8005c778` script_interpreter+0x470 | verified |
-| [`_anim_frames`](godot/loot.gd#L2808) | — port's own, *helper*: KFCreatureAI.set_animation's clocks as frames to play | |
-| [`_talk_line`](godot/loot.gd#L2818) | — port's own, *engine*: a held line through document.gd | |
-| [`_talk_release`](godot/loot.gd#L2830) | — port's own, *engine*: object_interact going on after the call | |
-| [`_choose_back`](godot/loot.gd#L2841) | — port's own, *engine*: the hook's arm finished with the answer the port's menu gave | |
-| [`_sage_page`](godot/loot.gd#L2852) | `game:0x8005c6f8` script_interpreter+0x3f0 | verified |
-| [`_hook`](godot/loot.gd#L2876) | — port's own, *engine*: the world handed to KFTalk.hook and its calls acted out | |
-| [`_gift`](godot/loot.gd#L2960) | `game:0x8005db30` object_give | verified |
-| [`gift_place`](godot/loot.gd#L2996) | `game:0x8005dbe4` object_give+0xb4 | verified |
-| [`gift_record`](godot/loot.gd#L3005) | `game:0x800448b8` init_object_record | verified |
-| [`use_item`](godot/loot.gd#L3024) | — port's own, *engine*: the world handed to KFUseItem.run and its calls acted out | |
-| [`views`](godot/loot.gd#L3142) | — port's own, *helper*: the port's objects as KFUseItem's world rows | |
-| [`_view_of`](godot/loot.gd#L3154) | — port's own, *helper*: slot k's row of views() | |
-| [`_awake`](godot/loot.gd#L3178) | — port's own, *helper*: actors.gd's awake creatures, as sub_8004d3c4's and actor_spot_taken's list | |
-| [`key_test`](godot/loot.gd#L3201) | `game:0x80046608` key_test | verified |
-| [`_put_key`](godot/loot.gd#L3229) | `game:0x8005c7e8` pedestal_put_key | verified |
-| [`_new_key`](godot/loot.gd#L3249) | — port's own, *helper*: the row and the node of a key put on a pedestal | |
-| [`pedestal_step`](godot/loot.gd#L3279) | `game:0x8004aeb8` object_interpreter+0x3ea8 | verified |
-| [`use_state`](godot/loot.gd#L3305) | `game:0x80046914` object_use_state | verified |
-| [`_key_of`](godot/loot.gd#L3355) | — port's own, *helper*: a slot of the keys' rings as a row | |
-| [`_pedestal`](godot/loot.gd#L3362) | — port's own, *helper*: a pedestal's frame: its key out of the rows, its gate out of doors.gd | |
-| [`ichrius_step`](godot/loot.gd#L3388) | — port's own, *helper*: level 7's entry 9 (overlay 0x801e87d0, reached through object_interpreter+0x44a4, whose marker lake.gd carries) on loot.gd's rows: tools/teleports.py pedestal_step, which 1440 of 1440 frames of the game's own arm, object_use_state and the overlay hold | |
-| [`teleport_arm`](godot/loot.gd#L3403) | — port's own, *engine*: a teleport's arm over the port's bytes | |
-| [`_pedestal_target`](godot/loot.gd#L3448) | — port's own, *helper*: the slot a pedestal's tail[3] names, from the pedestal's slot (a key's +0x40) | |
-| [`_gate_of`](godot/loot.gd#L3458) | — port's own, *helper*: the object a pedestal serves, by slot | |
-| [`_give`](godot/loot.gd#L3473) | `game:0x8005db30` object_give | verified |
-| [`give_test`](godot/loot.gd#L3506) | `game:0x8005dc5c` object_give+0x12c | verified |
-| [`eye_point`](godot/loot.gd#L3525) | `game:0x8005be28` object_give_point | verified |
-| [`give_start`](godot/loot.gd#L3534) | — port's own, *helper*: object_give's set-up: where it flies from and to, and the view's pitch | |
-| [`object_lerp`](godot/loot.gd#L3557) | `game:0x8005bee0` object_lerp | verified |
-| [`madd32`](godot/loot.gd#L3569) | — port's own, *helper*: fixed_madd in 32 bits, for object_lerp | |
-| [`_w32`](godot/loot.gd#L3574) | — port's own, *helper*: a word sign-extended | |
-| [`give_step`](godot/loot.gd#L3582) | `game:0x8005dda4` object_give+0x274 | verified |
-| [`_decide`](godot/loot.gd#L3639) | `game:0x8005dff0` object_give+0x4c0 | verified |
-| [`_out`](godot/loot.gd#L3673) | — port's own, *helper*: the flight out, from `frm` (t = 0) to where it is (t = 0x1000) | |
-| [`_give_done`](godot/loot.gd#L3689) | `game:0x8005e284` object_give+0x754 | verified |
-| [`_draw`](godot/loot.gd#L3716) | — port's own, *engine*: the nodes: a lid turned by its angles, a big chest posed by its counter, a thing shown while it is there | |
-| [`game_basis`](godot/loot.gd#L3749) | `game:0x800166f4` matrix_from_angles | verified |
+| [`object_aim`](godot/loot.gd#L1778) | `game:0x80046dcc` sub_80046dcc | verified |
+| [`chest_shot`](godot/loot.gd#L1825) | `game:0x80048820` object_interpreter+0x1810 | verified |
+| [`_chest_shot`](godot/loot.gd#L1838) | — port's own, *engine*: chest_shot into the effects | |
+| [`_mode`](godot/loot.gd#L1860) | — port's own, *helper*: object_mode on the thing a chest's +0x3a names | |
+| [`thing_mode`](godot/loot.gd#L1874) | — port's own, *helper*: object_mode over a loot row, through objects.gd mode | |
+| [`_rec`](godot/loot.gd#L1905) | — port's own, *helper*: the row in `slot`, or a scratch one | |
+| [`_fade`](godot/loot.gd#L1915) | — port's own, *helper*: the fade's two bytes, as the seal and the pedestal set them | |
+| [`seal_step`](godot/loot.gd#L1932) | `game:0x8004847c` object_interpreter+0x146c | verified |
+| [`bob_step`](godot/loot.gd#L2006) | `game:0x8004b1d4` object_interpreter+0x41c4 | verified |
+| [`orladin_step`](godot/loot.gd#L2021) | `game:0x8004b000` object_interpreter+0x3ff0 | verified |
+| [`lid_step`](godot/loot.gd#L2055) | `game:0x80048790` object_interpreter+0x1780 | verified |
+| [`big_step`](godot/loot.gd#L2091) | `game:0x80048960` object_interpreter+0x1950 | verified |
+| [`_interact`](godot/loot.gd#L2129) | `game:0x8005e2d0` object_interact | verified |
+| [`_save_point`](godot/loot.gd#L2186) | `game:0x8005e9b4` object_interact+0x6e4 | verified |
+| [`_fountain`](godot/loot.gd#L2205) | — port's own, *engine*: a fountain's arm over the port's bytes, its frames run here | |
+| [`_fountain_tick`](godot/loot.gd#L2227) | — port's own, *engine*: the fountain's calls in order, a ramp's frame a game frame | |
+| [`_entry0`](godot/loot.gd#L2323) | — port's own, *engine*: the level's entry 0 over the port's bytes, object_give's frames between its steps | |
+| [`_light`](godot/loot.gd#L2358) | — port's own, *engine*: sub_8005d948's frames, as KFFountains.flash_frames has them, through player.gd flash_frame | |
+| [`_given`](godot/loot.gd#L2369) | — port's own, *engine*: KFBarrels.given over the port's bytes | |
+| [`_held_of`](godot/loot.gd#L2378) | — port's own, *helper*: a record as held_locks has it, a view of the object table's | |
+| [`_lever_row`](godot/loot.gd#L2390) | — port's own, *data*: lootNN.json's lever row | |
+| [`_draw_lever`](godot/loot.gd#L2403) | `game:0x8003e34c` draw_model_plain | partial |
+| [`_trap_row`](godot/loot.gd#L2434) | — port's own, *data*: lootNN.json's trap row | |
+| [`_trap_world`](godot/loot.gd#L2453) | — port's own, *engine*: the world handed to KFTraps | |
+| [`_trap_present`](godot/loot.gd#L2496) | — port's own, *engine*: KFObjPlace.object_set_present on the trap's record, its held scale and the collision's copy kept with it | |
+| [`_cell_tile`](godot/loot.gd#L2503) | — port's own, *engine*: the collision's upper copy of the cell's tile brought into step with KFGrid | |
+| [`_chest_present`](godot/loot.gd#L2513) | — port's own, *engine*: KFObjPlace.object_set_present(it, 1, row +0xc), the collision's copy kept with it | |
+| [`follow`](godot/loot.gd#L2529) | — port's own, *check*: the game's objects laid over the port's, for the comparison | |
+| [`_follow_row`](godot/loot.gd#L2574) | — port's own, *check*: the game's new objects given nodes, for the comparison | |
+| [`_unfollow`](godot/loot.gd#L2592) | — port's own, *check*: a row _follow_row made, and its node, gone | |
+| [`_carry`](godot/loot.gd#L2602) | — port's own, *engine*: opcode 0xeb's warp handed to the crossing, as warp_to's is | |
+| [`_slide`](godot/loot.gd#L2615) | `game:0x80046cb0` world_slide | verified |
+| [`trap_arm`](godot/loot.gd#L2632) | — port's own, *engine*: a trap's arm over the port's fields; false once a warp holds the world | |
+| [`_draw_trap`](godot/loot.gd#L2649) | `game:0x8003e34c` draw_model_plain | partial |
+| [`_read`](godot/loot.gd#L2675) | — port's own, *engine*: load_entry's page put up by document.gd, the walk to go on after it | |
+| [`_talk`](godot/loot.gd#L2691) | `game:0x8005e3a4` object_interact+0xd4 | verified |
+| [`_talk_next`](godot/loot.gd#L2710) | — port's own, *engine*: the lines of a call shown one after another through document.gd | |
+| [`_talk_begin_anim`](godot/loot.gd#L2767) | `game:0x8005c568` script_interpreter+0x260 | verified |
+| [`_talk_end_anim`](godot/loot.gd#L2789) | `game:0x8005c778` script_interpreter+0x470 | verified |
+| [`_anim_frames`](godot/loot.gd#L2809) | — port's own, *helper*: KFCreatureAI.set_animation's clocks as frames to play | |
+| [`_talk_line`](godot/loot.gd#L2819) | — port's own, *engine*: a held line through document.gd | |
+| [`_talk_release`](godot/loot.gd#L2831) | — port's own, *engine*: object_interact going on after the call | |
+| [`_choose_back`](godot/loot.gd#L2842) | — port's own, *engine*: the hook's arm finished with the answer the port's menu gave | |
+| [`_sage_page`](godot/loot.gd#L2853) | `game:0x8005c6f8` script_interpreter+0x3f0 | verified |
+| [`_hook`](godot/loot.gd#L2877) | — port's own, *engine*: the world handed to KFTalk.hook and its calls acted out | |
+| [`_gift`](godot/loot.gd#L2961) | `game:0x8005db30` object_give | verified |
+| [`gift_place`](godot/loot.gd#L2997) | `game:0x8005dbe4` object_give+0xb4 | verified |
+| [`gift_record`](godot/loot.gd#L3006) | `game:0x800448b8` init_object_record | verified |
+| [`use_item`](godot/loot.gd#L3025) | — port's own, *engine*: the world handed to KFUseItem.run and its calls acted out | |
+| [`views`](godot/loot.gd#L3143) | — port's own, *helper*: the port's objects as KFUseItem's world rows | |
+| [`_view_of`](godot/loot.gd#L3155) | — port's own, *helper*: slot k's row of views() | |
+| [`_awake`](godot/loot.gd#L3179) | — port's own, *helper*: actors.gd's awake creatures, as sub_8004d3c4's and actor_spot_taken's list | |
+| [`key_test`](godot/loot.gd#L3202) | `game:0x80046608` key_test | verified |
+| [`_put_key`](godot/loot.gd#L3230) | `game:0x8005c7e8` pedestal_put_key | verified |
+| [`_new_key`](godot/loot.gd#L3250) | — port's own, *helper*: the row and the node of a key put on a pedestal | |
+| [`pedestal_step`](godot/loot.gd#L3280) | `game:0x8004aeb8` object_interpreter+0x3ea8 | verified |
+| [`use_state`](godot/loot.gd#L3306) | `game:0x80046914` object_use_state | verified |
+| [`_key_of`](godot/loot.gd#L3356) | — port's own, *helper*: a slot of the keys' rings as a row | |
+| [`_pedestal`](godot/loot.gd#L3363) | — port's own, *helper*: a pedestal's frame: its key out of the rows, its gate out of doors.gd | |
+| [`ichrius_step`](godot/loot.gd#L3389) | — port's own, *helper*: level 7's entry 9 (overlay 0x801e87d0, reached through object_interpreter+0x44a4, whose marker lake.gd carries) on loot.gd's rows: tools/teleports.py pedestal_step, which 1440 of 1440 frames of the game's own arm, object_use_state and the overlay hold | |
+| [`teleport_arm`](godot/loot.gd#L3404) | — port's own, *engine*: a teleport's arm over the port's bytes | |
+| [`_pedestal_target`](godot/loot.gd#L3449) | — port's own, *helper*: the slot a pedestal's tail[3] names, from the pedestal's slot (a key's +0x40) | |
+| [`_gate_of`](godot/loot.gd#L3459) | — port's own, *helper*: the object a pedestal serves, by slot | |
+| [`_give`](godot/loot.gd#L3474) | `game:0x8005db30` object_give | verified |
+| [`give_test`](godot/loot.gd#L3507) | `game:0x8005dc5c` object_give+0x12c | verified |
+| [`eye_point`](godot/loot.gd#L3526) | `game:0x8005be28` object_give_point | verified |
+| [`give_start`](godot/loot.gd#L3535) | — port's own, *helper*: object_give's set-up: where it flies from and to, and the view's pitch | |
+| [`object_lerp`](godot/loot.gd#L3558) | `game:0x8005bee0` object_lerp | verified |
+| [`madd32`](godot/loot.gd#L3570) | — port's own, *helper*: fixed_madd in 32 bits, for object_lerp | |
+| [`_w32`](godot/loot.gd#L3575) | — port's own, *helper*: a word sign-extended | |
+| [`give_step`](godot/loot.gd#L3583) | `game:0x8005dda4` object_give+0x274 | verified |
+| [`_decide`](godot/loot.gd#L3640) | `game:0x8005dff0` object_give+0x4c0 | verified |
+| [`_out`](godot/loot.gd#L3674) | — port's own, *helper*: the flight out, from `frm` (t = 0) to where it is (t = 0x1000) | |
+| [`_give_done`](godot/loot.gd#L3690) | `game:0x8005e284` object_give+0x754 | verified |
+| [`_draw`](godot/loot.gd#L3717) | — port's own, *engine*: the nodes: a lid turned by its angles, a big chest posed by its counter, a thing shown while it is there | |
+| [`game_basis`](godot/loot.gd#L3750) | `game:0x800166f4` matrix_from_angles | verified |
 
 ### [`godot/map.gd`](godot/map.gd)
 
@@ -1862,16 +1884,17 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_sra0`](godot/menu.gd#L4032) | — port's own, *helper*: an arithmetic shift right that rounds towards 0, as an addiu before the sra does for a negative | |
 | [`_h16`](godot/menu.gd#L4037) | — port's own, *helper*: a halfword's sign, as sll 16 and sra 16 leave it | |
 | [`map_view`](godot/menu.gd#L4050) | `game:0x8001bb7c` sub_8001babc+0xc0 | verified |
-| [`view_press`](godot/menu.gd#L4076) | `game:0x8001bd00` sub_8001babc+0x244 | verified |
+| [`view_press`](godot/menu.gd#L4077) | `game:0x8001bd00` sub_8001babc+0x244 | verified |
 |  | `game:0x8001b840` sub_8001b5c4+0x27c | verified |
-| [`paper_entry`](godot/menu.gd#L4083) | `game:0x8001b5d0` sub_8001b5c4+0xc | verified |
-| [`paper_page`](godot/menu.gd#L4094) | `game:0x8001b88c` sub_8001b88c | verified |
-| [`_hi`](godot/menu.gd#L4112) | — port's own, *helper*: the high word of a signed product, as mult and mfhi leave it | |
-| [`paper_view`](godot/menu.gd#L4123) | `game:0x8001b6a0` sub_8001b5c4+0xdc | verified |
-| [`key_first`](godot/menu.gd#L4148) | — port's own, *helper*: sub_8001c030's first place | |
-| [`key_view`](godot/menu.gd#L4160) | `game:0x8001c180` sub_8001c030+0x150 | verified |
-| [`key_press`](godot/menu.gd#L4188) | `game:0x8001c320` sub_8001c030+0x2f0 | verified |
-| [`_draw`](godot/menu.gd#L4231) | — port's own, *engine*: the GPU's drawing of SPRT and POLY_FT4, on a 320 x 240 screen centred in the window | |
+|  | `game:0x80027a70` sub_80027a70 | verified |
+| [`paper_entry`](godot/menu.gd#L4084) | `game:0x8001b5d0` sub_8001b5c4+0xc | verified |
+| [`paper_page`](godot/menu.gd#L4095) | `game:0x8001b88c` sub_8001b88c | verified |
+| [`_hi`](godot/menu.gd#L4113) | — port's own, *helper*: the high word of a signed product, as mult and mfhi leave it | |
+| [`paper_view`](godot/menu.gd#L4124) | `game:0x8001b6a0` sub_8001b5c4+0xdc | verified |
+| [`key_first`](godot/menu.gd#L4149) | — port's own, *helper*: sub_8001c030's first place | |
+| [`key_view`](godot/menu.gd#L4161) | `game:0x8001c180` sub_8001c030+0x150 | verified |
+| [`key_press`](godot/menu.gd#L4189) | `game:0x8001c320` sub_8001c030+0x2f0 | verified |
+| [`_draw`](godot/menu.gd#L4232) | — port's own, *engine*: the GPU's drawing of SPRT and POLY_FT4, on a 320 x 240 screen centred in the window | |
 
 ### [`godot/menumodel.gd`](godot/menumodel.gd)
 
@@ -2269,7 +2292,7 @@ The whole file is the port's own: **check** — the running game, played at rand
 | [`_knock_end`](godot/player.gd#L3965) | `game:0x8003078c` player_state_reset | verified |
 | [`_view`](godot/player.gd#L3980) | `game:0x8002b330` camera_pose | verified |
 | [`_listen`](godot/player.gd#L3994) | `game:0x80014f74` game_main+0x3a0 | verified |
-| [`eye_basis`](godot/player.gd#L4010) | `game:0x800357e8` view_pose_set | partial |
+| [`eye_basis`](godot/player.gd#L4010) | `game:0x800357e8` view_pose_set | verified |
 | [`_horizontal`](godot/player.gd#L4056) | `game:0x8002e3f8` player_horizontal | verified |
 | [`_creature_at`](godot/player.gd#L4195) | `game:0x8004d644` actor_spot_taken | verified |
 | [`_trunc12`](godot/player.gd#L4214) | — port's own, *helper*: a product over 4096 rounded towards zero, as player_horizontal's push-out does it | |
@@ -2477,83 +2500,83 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 | [`_move_player`](godot/selftest.gd#L4455) | — port's own, *check*: a player.gd of MOVE_STAND_IN's | |
 | [`_move_coll`](godot/selftest.gd#L4465) | — port's own, *check*: a KFCollision out of a case's level | |
 | [`_routines`](godot/selftest.gd#L4499) | — port's own, *check* | |
-| [`_run`](godot/selftest.gd#L6126) | — port's own, *check* | |
-| [`_take_hit`](godot/selftest.gd#L6165) | — port's own, *check* | |
-| [`_status_tick`](godot/selftest.gd#L6215) | — port's own, *check* | |
-| [`_casting`](godot/selftest.gd#L6274) | — port's own, *check* | |
-| [`_worn`](godot/selftest.gd#L6325) | — port's own, *check* | |
-| [`_props`](godot/selftest.gd#L6385) | — port's own, *check* | |
-| [`_attacks`](godot/selftest.gd#L6437) | — port's own, *check* | |
-| [`_creature_hits`](godot/selftest.gd#L6479) | — port's own, *check* | |
-| [`_strike_areas`](godot/selftest.gd#L6571) | — port's own, *check*: strike_area against strikecheck.json | |
-| [`_ints`](godot/selftest.gd#L6684) | — port's own, *check*: JSON's floats back to ints, all the way down | |
-| [`_saves`](godot/selftest.gd#L6701) | — port's own, *check* | |
-| [`_read_in`](godot/selftest.gd#L6805) | — port's own, *check*: the port's read of a save, and what it would write of it | |
-| [`_card_writes`](godot/selftest.gd#L6827) | — port's own, *check*: KFCard.file, blank, put_file and write_card against the emulator's cards | |
-| [`_differs`](godot/selftest.gd#L6907) | — port's own, *check*: the first offset where two byte runs differ, outside the ranges given; -1 for none | |
-| [`_chain`](godot/selftest.gd#L6921) | — port's own, *check*: the frames of the file whose first frame is `f`, down its chain | |
-| [`_sealed`](godot/selftest.gd#L6931) | — port's own, *check*: every frame of the card's directory whole: its last byte the XOR of the others | |
-| [`_all_valid`](godot/selftest.gd#L6942) | — port's own, *check*: every BASLUS-00255 file on the card believed, as save_load_slot believes it | |
-| [`_strew_save`](godot/selftest.gd#L6967) | — port's own, *check*: a save buffer with its fields strewn, for _saves' written-again copies | |
-| [`_save_field_at`](godot/selftest.gd#L6987) | — port's own, *check*: the name of the field or block a save buffer's offset is in | |
-| [`_globals`](godot/selftest.gd#L7000) | — port's own, *check*: the globals KFCard.put and take_save write | |
-| [`_put_globals`](godot/selftest.gd#L7010) | — port's own, *check*: _globals' state put back | |
-| [`_level_states`](godot/selftest.gd#L7037) | — port's own, *check* | |
-| [`_table`](godot/selftest.gd#L7122) | — port's own, *check* | |
-| [`_chests`](godot/selftest.gd#L7133) | — port's own, *check* | |
-| [`_seals`](godot/selftest.gd#L7271) | — port's own, *check* | |
-| [`_fades`](godot/selftest.gd#L7347) | — port's own, *check* | |
-| [`_sounds`](godot/selftest.gd#L7398) | — port's own, *check* | |
-| [`_libsnd`](godot/selftest.gd#L7449) | — port's own, *check* | |
-| [`_seqopen`](godot/selftest.gd#L7517) | — port's own, *check* | |
-| [`_seqplay`](godot/selftest.gd#L7565) | — port's own, *check* | |
-| [`_seqtick`](godot/selftest.gd#L7630) | — port's own, *check* | |
-| [`_libsnd_load`](godot/selftest.gd#L7705) | — port's own, *check*: a case's state into a KFLibSnd | |
-| [`_libsnd_state`](godot/selftest.gd#L7726) | — port's own, *check*: a KFLibSnd's state as the cases keep it | |
-| [`_libsnd_state_of`](godot/selftest.gd#L7734) | — port's own, *check*: a case's state as _libsnd_state gives it | |
-| [`_spu`](godot/selftest.gd#L7745) | — port's own, *check* | |
-| [`_carry`](godot/selftest.gd#L7822) | — port's own, *check* | |
-| [`_conversations`](godot/selftest.gd#L7877) | — port's own, *check* | |
-| [`_menus`](godot/selftest.gd#L7926) | — port's own, *check* | |
-| [`_menu_model`](godot/selftest.gd#L8380) | — port's own, *check*: KFMenuModel.draw against the snapshots' packets | |
-| [`_use_items`](godot/selftest.gd#L8428) | — port's own, *check*: a primitive list with every number an int and every pair an array, for comparing | |
-| [`_hooks`](godot/selftest.gd#L8557) | — port's own, *check* | |
-| [`_level_ins`](godot/selftest.gd#L8624) | — port's own, *check* | |
-| [`_title_menu`](godot/selftest.gd#L8706) | — port's own, *check*: opening.gd's title_layer_c and title_confirm_fade against OPEN.EXE's own | |
-| [`_title_cards`](godot/selftest.gd#L8850) | — port's own, *check*: KFCard.saves' count against OPEN.EXE's own (tools/title.py card_runs) | |
-| [`_title_whole`](godot/selftest.gd#L8875) | — port's own, *check*: opening.gd's open_main against OPEN.EXE's own (tools/title.py main_runs) | |
-| [`_ending`](godot/selftest.gd#L8932) | — port's own, *check* | |
-| [`_lake_runs`](godot/selftest.gd#L8980) | — port's own, *check* | |
-| [`_barrels`](godot/selftest.gd#L9024) | — port's own, *check* | |
-| [`_fountains`](godot/selftest.gd#L9069) | — port's own, *check* | |
-| [`_ticks`](godot/selftest.gd#L9122) | — port's own, *check* | |
-| [`_ticks_whole`](godot/selftest.gd#L9170) | — port's own, *check* | |
-| [`_scenes`](godot/selftest.gd#L9225) | — port's own, *check* | |
-| [`_traps`](godot/selftest.gd#L9279) | — port's own, *check* | |
-| [`_warps`](godot/selftest.gd#L9389) | — port's own, *check* | |
-| [`_levers`](godot/selftest.gd#L9481) | — port's own, *check* | |
-| [`_teleports`](godot/selftest.gd#L9528) | — port's own, *check* | |
-| [`_deaths`](godot/selftest.gd#L9572) | — port's own, *check* | |
-| [`_give_takes`](godot/selftest.gd#L9615) | — port's own, *check* | |
-| [`_trigger_runs`](godot/selftest.gd#L9672) | — port's own, *check* | |
-| [`_use_world`](godot/selftest.gd#L9713) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
-| [`_map_view`](godot/selftest.gd#L9744) | — port's own, *check* | |
-| [`_card_question`](godot/selftest.gd#L9870) | — port's own, *check* | |
-| [`_sage`](godot/selftest.gd#L10028) | — port's own, *check* | |
-| [`_pause_screen`](godot/selftest.gd#L10103) | — port's own, *check*: the PAUSE screen against the game's own | |
-| [`_smith`](godot/selftest.gd#L10181) | — port's own, *check* | |
-| [`_records_run`](godot/selftest.gd#L10312) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
-| [`_records`](godot/selftest.gd#L10329) | — port's own, *check* | |
-| [`_norm`](godot/selftest.gd#L10400) | — port's own, *check* | |
-| [`_inscriptions`](godot/selftest.gd#L10424) | — port's own, *check*: document.gd against readcheck.json | |
-| [`_page_quads`](godot/selftest.gd#L10470) | — port's own, *check*: a frame of the page's quads against the nodes' | |
-| [`_damage`](godot/selftest.gd#L10493) | — port's own, *check* | |
-| [`_scripts`](godot/selftest.gd#L10536) | — port's own, *check* | |
-| [`_equip`](godot/selftest.gd#L10605) | — port's own, *check* | |
-| [`_objects`](godot/selftest.gd#L10638) | — port's own, *check* | |
-| [`_directions`](godot/selftest.gd#L10673) | — port's own, *check* | |
-| [`_angles`](godot/selftest.gd#L10704) | — port's own, *check* | |
-| [`_levels`](godot/selftest.gd#L10733) | — port's own, *check* | |
+| [`_run`](godot/selftest.gd#L6151) | — port's own, *check* | |
+| [`_take_hit`](godot/selftest.gd#L6190) | — port's own, *check* | |
+| [`_status_tick`](godot/selftest.gd#L6240) | — port's own, *check* | |
+| [`_casting`](godot/selftest.gd#L6299) | — port's own, *check* | |
+| [`_worn`](godot/selftest.gd#L6350) | — port's own, *check* | |
+| [`_props`](godot/selftest.gd#L6410) | — port's own, *check* | |
+| [`_attacks`](godot/selftest.gd#L6462) | — port's own, *check* | |
+| [`_creature_hits`](godot/selftest.gd#L6504) | — port's own, *check* | |
+| [`_strike_areas`](godot/selftest.gd#L6596) | — port's own, *check*: strike_area against strikecheck.json | |
+| [`_ints`](godot/selftest.gd#L6709) | — port's own, *check*: JSON's floats back to ints, all the way down | |
+| [`_saves`](godot/selftest.gd#L6726) | — port's own, *check* | |
+| [`_read_in`](godot/selftest.gd#L6830) | — port's own, *check*: the port's read of a save, and what it would write of it | |
+| [`_card_writes`](godot/selftest.gd#L6852) | — port's own, *check*: KFCard.file, blank, put_file and write_card against the emulator's cards | |
+| [`_differs`](godot/selftest.gd#L6932) | — port's own, *check*: the first offset where two byte runs differ, outside the ranges given; -1 for none | |
+| [`_chain`](godot/selftest.gd#L6946) | — port's own, *check*: the frames of the file whose first frame is `f`, down its chain | |
+| [`_sealed`](godot/selftest.gd#L6956) | — port's own, *check*: every frame of the card's directory whole: its last byte the XOR of the others | |
+| [`_all_valid`](godot/selftest.gd#L6967) | — port's own, *check*: every BASLUS-00255 file on the card believed, as save_load_slot believes it | |
+| [`_strew_save`](godot/selftest.gd#L6992) | — port's own, *check*: a save buffer with its fields strewn, for _saves' written-again copies | |
+| [`_save_field_at`](godot/selftest.gd#L7012) | — port's own, *check*: the name of the field or block a save buffer's offset is in | |
+| [`_globals`](godot/selftest.gd#L7025) | — port's own, *check*: the globals KFCard.put and take_save write | |
+| [`_put_globals`](godot/selftest.gd#L7035) | — port's own, *check*: _globals' state put back | |
+| [`_level_states`](godot/selftest.gd#L7062) | — port's own, *check* | |
+| [`_table`](godot/selftest.gd#L7147) | — port's own, *check* | |
+| [`_chests`](godot/selftest.gd#L7158) | — port's own, *check* | |
+| [`_seals`](godot/selftest.gd#L7296) | — port's own, *check* | |
+| [`_fades`](godot/selftest.gd#L7372) | — port's own, *check* | |
+| [`_sounds`](godot/selftest.gd#L7423) | — port's own, *check* | |
+| [`_libsnd`](godot/selftest.gd#L7474) | — port's own, *check* | |
+| [`_seqopen`](godot/selftest.gd#L7542) | — port's own, *check* | |
+| [`_seqplay`](godot/selftest.gd#L7590) | — port's own, *check* | |
+| [`_seqtick`](godot/selftest.gd#L7655) | — port's own, *check* | |
+| [`_libsnd_load`](godot/selftest.gd#L7730) | — port's own, *check*: a case's state into a KFLibSnd | |
+| [`_libsnd_state`](godot/selftest.gd#L7751) | — port's own, *check*: a KFLibSnd's state as the cases keep it | |
+| [`_libsnd_state_of`](godot/selftest.gd#L7759) | — port's own, *check*: a case's state as _libsnd_state gives it | |
+| [`_spu`](godot/selftest.gd#L7770) | — port's own, *check* | |
+| [`_carry`](godot/selftest.gd#L7847) | — port's own, *check* | |
+| [`_conversations`](godot/selftest.gd#L7902) | — port's own, *check* | |
+| [`_menus`](godot/selftest.gd#L7951) | — port's own, *check* | |
+| [`_menu_model`](godot/selftest.gd#L8405) | — port's own, *check*: KFMenuModel.draw against the snapshots' packets | |
+| [`_use_items`](godot/selftest.gd#L8453) | — port's own, *check*: a primitive list with every number an int and every pair an array, for comparing | |
+| [`_hooks`](godot/selftest.gd#L8582) | — port's own, *check* | |
+| [`_level_ins`](godot/selftest.gd#L8649) | — port's own, *check* | |
+| [`_title_menu`](godot/selftest.gd#L8731) | — port's own, *check*: opening.gd's title_layer_c and title_confirm_fade against OPEN.EXE's own | |
+| [`_title_cards`](godot/selftest.gd#L8875) | — port's own, *check*: KFCard.saves' count against OPEN.EXE's own (tools/title.py card_runs) | |
+| [`_title_whole`](godot/selftest.gd#L8900) | — port's own, *check*: opening.gd's open_main against OPEN.EXE's own (tools/title.py main_runs) | |
+| [`_ending`](godot/selftest.gd#L8957) | — port's own, *check* | |
+| [`_lake_runs`](godot/selftest.gd#L9005) | — port's own, *check* | |
+| [`_barrels`](godot/selftest.gd#L9049) | — port's own, *check* | |
+| [`_fountains`](godot/selftest.gd#L9094) | — port's own, *check* | |
+| [`_ticks`](godot/selftest.gd#L9147) | — port's own, *check* | |
+| [`_ticks_whole`](godot/selftest.gd#L9195) | — port's own, *check* | |
+| [`_scenes`](godot/selftest.gd#L9250) | — port's own, *check* | |
+| [`_traps`](godot/selftest.gd#L9304) | — port's own, *check* | |
+| [`_warps`](godot/selftest.gd#L9414) | — port's own, *check* | |
+| [`_levers`](godot/selftest.gd#L9506) | — port's own, *check* | |
+| [`_teleports`](godot/selftest.gd#L9553) | — port's own, *check* | |
+| [`_deaths`](godot/selftest.gd#L9597) | — port's own, *check* | |
+| [`_give_takes`](godot/selftest.gd#L9640) | — port's own, *check* | |
+| [`_trigger_runs`](godot/selftest.gd#L9697) | — port's own, *check* | |
+| [`_use_world`](godot/selftest.gd#L9738) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
+| [`_map_view`](godot/selftest.gd#L9769) | — port's own, *check* | |
+| [`_card_question`](godot/selftest.gd#L9895) | — port's own, *check* | |
+| [`_sage`](godot/selftest.gd#L10053) | — port's own, *check* | |
+| [`_pause_screen`](godot/selftest.gd#L10128) | — port's own, *check*: the PAUSE screen against the game's own | |
+| [`_smith`](godot/selftest.gd#L10206) | — port's own, *check* | |
+| [`_records_run`](godot/selftest.gd#L10337) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
+| [`_records`](godot/selftest.gd#L10354) | — port's own, *check* | |
+| [`_norm`](godot/selftest.gd#L10425) | — port's own, *check* | |
+| [`_inscriptions`](godot/selftest.gd#L10449) | — port's own, *check*: document.gd against readcheck.json | |
+| [`_page_quads`](godot/selftest.gd#L10495) | — port's own, *check*: a frame of the page's quads against the nodes' | |
+| [`_damage`](godot/selftest.gd#L10518) | — port's own, *check* | |
+| [`_scripts`](godot/selftest.gd#L10561) | — port's own, *check* | |
+| [`_equip`](godot/selftest.gd#L10630) | — port's own, *check* | |
+| [`_objects`](godot/selftest.gd#L10663) | — port's own, *check* | |
+| [`_directions`](godot/selftest.gd#L10698) | — port's own, *check* | |
+| [`_angles`](godot/selftest.gd#L10729) | — port's own, *check* | |
+| [`_levels`](godot/selftest.gd#L10758) | — port's own, *check* | |
 
 ### [`godot/seq.gd`](godot/seq.gd)
 
@@ -2666,12 +2689,13 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 | [`_init`](godot/terrain.gd#L38) | — port's own, *engine*: the terrain of a level: the scroll's node, the mesh's materials | |
 | [`draw`](godot/terrain.gd#L52) | `game:0x8003bfd0` draw_terrain | verified |
 | [`_cell`](godot/terrain.gd#L87) | — port's own, *engine*: a cell's two tiles: the mesh's own where its bytes are the loader's, a node where they are not | |
-| [`_own`](godot/terrain.gd#L108) | `game:0x8003bb04` draw_tile | partial |
+| [`_own`](godot/terrain.gd#L108) | `game:0x8003bb04` draw_tile | verified |
 | [`place`](godot/terrain.gd#L138) | — port's own, *helper*: a tile's place in the port's axes: Y up, Z the other way | |
 | [`_light`](godot/terrain.gd#L146) | — port's own, *engine*: a cell's record of tile_look into its node, as a model's | |
-| [`_load_tiles`](godot/terrain.gd#L156) | — port's own, *engine*: the level's tiles each by itself, read the first time a cell is not the loader's | |
-| [`_look`](godot/terrain.gd#L172) | — port's own, *engine*: the 64 records into a texture for the mesh's materials | |
-| [`_rows`](godot/terrain.gd#L197) | — port's own, *helper*: nine halfwords as three texels | |
+| [`light_of`](godot/terrain.gd#L155) | — port's own, *helper*: _light's words, which the check of draw_tile reads | |
+| [`_load_tiles`](godot/terrain.gd#L163) | — port's own, *engine*: the level's tiles each by itself, read the first time a cell is not the loader's | |
+| [`_look`](godot/terrain.gd#L179) | — port's own, *engine*: the 64 records into a texture for the mesh's materials | |
+| [`_rows`](godot/terrain.gd#L204) | — port's own, *helper*: nine halfwords as three texels | |
 
 ### [`godot/ticks.gd`](godot/ticks.gd)
 
@@ -2939,7 +2963,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8001660c` rot_matrix_y | [`godot/collision.gd:162`](godot/collision.gd#L162) | `func rot_matrix_y` | verified |
 | `game:0x80016680` rot_matrix_z | [`godot/collision.gd:172`](godot/collision.gd#L172) | `func rot_matrix_z` | verified |
 | `game:0x800166f4` matrix_from_angles | [`godot/light.gd:112`](godot/light.gd#L112) | `func matrix_from_angles` | verified |
-| `game:0x800166f4` matrix_from_angles | [`godot/loot.gd:3748`](godot/loot.gd#L3748) | `func game_basis` | verified |
+| `game:0x800166f4` matrix_from_angles | [`godot/loot.gd:3749`](godot/loot.gd#L3749) | `func game_basis` | verified |
 | `game:0x800167cc` direction_from_angles | [`godot/collision.gd:194`](godot/collision.gd#L194) | `func direction_from_angles` | verified |
 | `game:0x800168a8` vec_rotate | [`godot/weapon.gd:262`](godot/weapon.gd#L262) | `func vec_rotate` | verified |
 | `game:0x800168f0` vec2_scale11 | [`godot/objects.gd:414`](godot/objects.gd#L414) | `func scale11` | verified |
@@ -2984,10 +3008,9 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80019004` sub_80019004 | [`godot/heap.gd:102`](godot/heap.gd#L102) | `func merge` | verified |
 | `game:0x80019088` sub_80019088 | [`godot/heap.gd:83`](godot/heap.gd#L83) | `func release` | verified |
 | `game:0x800190a8` sub_800190a8 | [`godot/heap.gd:122`](godot/heap.gd#L122) | `func find` | verified |
-| `game:0x800191f8` sub_800191f8 | [`godot/heap.gd:159`](godot/heap.gd#L159) | `func settle` | partial |
-| `game:0x80019294` sub_80019294 | [`godot/heap.gd:171`](godot/heap.gd#L171) | `func compact` | verified |
+| `game:0x80019294` sub_80019294 | [`godot/heap.gd:159`](godot/heap.gd#L159) | `func compact` | verified |
 | `game:0x8001937c` sub_8001937c | [`godot/heap.gd:74`](godot/heap.gd#L74) | `func init` | verified |
-| `game:0x8001939c` sub_8001939c | [`godot/heap.gd:207`](godot/heap.gd#L207) | `func take` | verified |
+| `game:0x8001939c` sub_8001939c | [`godot/heap.gd:194`](godot/heap.gd#L194) | `func take` | verified |
 | `game:0x80019454` sub_80019454 | [`godot/heap.gd:93`](godot/heap.gd#L93) | `func give_back` | verified |
 | `game:0x80019570` vblank_tick | [`godot/game.gd:213`](godot/game.gd#L213) | `func vblank_tick` | verified |
 | `game:0x80019614` frame_limit | [`godot/player.gd:1175`](godot/player.gd#L1175) | `func _process` | transcribed |
@@ -3011,18 +3034,18 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8001b564` sub_8001b564 | [`godot/player.gd:2383`](godot/player.gd#L2383) | `func _dark_hold` | verified |
 | `game:0x8001b594` sub_8001b594 | [`godot/player.gd:2374`](godot/player.gd#L2374) | `func _curse_hold` | verified |
 | `game:0x8001b5c4` sub_8001b5c4 | [`godot/menu.gd:3691`](godot/menu.gd#L3691) | `func _open_paper` | verified |
-| `game:0x8001b5d0` sub_8001b5c4+0xc | [`godot/menu.gd:4082`](godot/menu.gd#L4082) | `func paper_entry` | verified |
-| `game:0x8001b6a0` sub_8001b5c4+0xdc | [`godot/menu.gd:4122`](godot/menu.gd#L4122) | `func paper_view` | verified |
+| `game:0x8001b5d0` sub_8001b5c4+0xc | [`godot/menu.gd:4083`](godot/menu.gd#L4083) | `func paper_entry` | verified |
+| `game:0x8001b6a0` sub_8001b5c4+0xdc | [`godot/menu.gd:4123`](godot/menu.gd#L4123) | `func paper_view` | verified |
 | `game:0x8001b840` sub_8001b5c4+0x27c | [`godot/menu.gd:4075`](godot/menu.gd#L4075) | `func view_press` | verified |
-| `game:0x8001b88c` sub_8001b88c | [`godot/menu.gd:4093`](godot/menu.gd#L4093) | `func paper_page` | verified |
+| `game:0x8001b88c` sub_8001b88c | [`godot/menu.gd:4094`](godot/menu.gd#L4094) | `func paper_page` | verified |
 | `game:0x8001babc` sub_8001babc | [`godot/menu.gd:3680`](godot/menu.gd#L3680) | `func _open_map` | verified |
 | `game:0x8001bb7c` sub_8001babc+0xc0 | [`godot/menu.gd:4049`](godot/menu.gd#L4049) | `func map_view` | verified |
 | `game:0x8001bd00` sub_8001babc+0x244 | [`godot/menu.gd:4074`](godot/menu.gd#L4074) | `func view_press` | verified |
 | `game:0x8001bd48` ui_draw_map | [`godot/menu.gd:4003`](godot/menu.gd#L4003) | `func ui_draw_map` | verified |
 | `game:0x8001bea8` map_mark_seen | [`godot/map.gd:98`](godot/map.gd#L98) | `func mark_seen` | verified |
 | `game:0x8001c030` sub_8001c030 | [`godot/menu.gd:3718`](godot/menu.gd#L3718) | `func _open_key` | verified |
-| `game:0x8001c180` sub_8001c030+0x150 | [`godot/menu.gd:4159`](godot/menu.gd#L4159) | `func key_view` | verified |
-| `game:0x8001c320` sub_8001c030+0x2f0 | [`godot/menu.gd:4187`](godot/menu.gd#L4187) | `func key_press` | verified |
+| `game:0x8001c180` sub_8001c030+0x150 | [`godot/menu.gd:4160`](godot/menu.gd#L4160) | `func key_view` | verified |
+| `game:0x8001c320` sub_8001c030+0x2f0 | [`godot/menu.gd:4188`](godot/menu.gd#L4188) | `func key_press` | verified |
 | `game:0x8001c48c` menu_use_magic | [`godot/menu.gd:754`](godot/menu.gd#L754) | `func use_magic_list` | verified |
 | `game:0x8001c540` menu_use_magic+0xb4 | [`godot/menu.gd:932`](godot/menu.gd#L932) | `func equip_screen_press` | verified |
 | `game:0x8001c6c0` sub_8001c6c0 | [`godot/menu.gd:737`](godot/menu.gd#L737) | `func spell_rows` | verified |
@@ -3142,6 +3165,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800279a4` pad_read_latch | [`godot/pad.gd:217`](godot/pad.gd#L217) | `func read_latch` | verified |
 | `game:0x800279d8` pad_drain_press | [`godot/menu.gd:1958`](godot/menu.gd#L1958) | `func pad_blank` | verified |
 | `game:0x80027a40` pad_wait_release | [`godot/pad.gd:207`](godot/pad.gd#L207) | `func wait_release` | verified |
+| `game:0x80027a70` sub_80027a70 | [`godot/menu.gd:4076`](godot/menu.gd#L4076) | `func view_press` | verified |
 | `game:0x80027a9c` menu_model_pick | [`godot/menumodel.gd:76`](godot/menumodel.gd#L76) | `func pick` | verified |
 | `game:0x80027ac0` menu_model_load | [`godot/menumodel.gd:96`](godot/menumodel.gd#L96) | `func start_read` | verified |
 | `game:0x80027b5c` sub_80027b5c | [`godot/menumodel.gd:85`](godot/menumodel.gd#L85) | `func release` | verified |
@@ -3319,16 +3343,16 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800351fc` texture_scroll_step | [`godot/scroll.gd:323`](godot/scroll.gd#L323) | `func step` | verified |
 | `game:0x80035358` fog_range_set | [`godot/scroll.gd:166`](godot/scroll.gd#L166) | `func _swap` | transcribed |
 | `game:0x80035598` sub_80035394+0x204 | [`godot/messages.gd:68`](godot/messages.gd#L68) | `func reset` | verified |
-| `game:0x800357e8` view_pose_set | [`godot/player.gd:4009`](godot/player.gd#L4009) | `func eye_basis` | partial |
+| `game:0x800357e8` view_pose_set | [`godot/player.gd:4009`](godot/player.gd#L4009) | `func eye_basis` | verified |
 | `game:0x800358bc` view_pose_set+0xd4 | [`godot/effects.gd:4810`](godot/effects.gd#L4810) | `func hand_basis` | verified |
 | `game:0x80035ca4` model_prims | [`godot/compass.gd:177`](godot/compass.gd#L177) | `func faces` | verified |
 | `game:0x80035ca4` model_prims | [`godot/menumodel.gd:362`](godot/menumodel.gd#L362) | `func draw` | verified |
 | `game:0x80037dd8` model_prims_semi+0x1ec | [`godot/effects.gd:4686`](godot/effects.gd#L4686) | `func _row_material` | transcribed |
 | `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:167`](godot/scroll.gd#L167) | `func _swap` | transcribed |
-| `game:0x8003bb04` draw_tile | [`godot/terrain.gd:107`](godot/terrain.gd#L107) | `func _own` | partial |
+| `game:0x8003bb04` draw_tile | [`godot/terrain.gd:107`](godot/terrain.gd#L107) | `func _own` | verified |
 | `game:0x8003bfd0` draw_terrain | [`godot/terrain.gd:51`](godot/terrain.gd#L51) | `func draw` | verified |
 | `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:176`](godot/compass.gd#L176) | `func faces` | verified |
-| `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:49`](godot/cutscene.gd#L49) | `func _ready` | transcribed |
+| `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:50`](godot/cutscene.gd#L50) | `func _ready` | transcribed |
 | `game:0x8003cacc` load_data_screen+0xf0 | [`godot/loadscreen.gd:187`](godot/loadscreen.gd#L187) | `func draw_card` | verified |
 | `game:0x8003d280` overlay_plane_18 | [`godot/game.gd:303`](godot/game.gd#L303) | `func plane_quads` | verified |
 | `game:0x8003d38c` overlay_plane_19 | [`godot/game.gd:304`](godot/game.gd#L304) | `func plane_quads` | verified |
@@ -3345,8 +3369,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003e34c` draw_model_plain | [`godot/doors.gd:651`](godot/doors.gd#L651) | `func _draw_gate` | partial |
 | `game:0x8003e34c` draw_model_plain | [`godot/doors.gd:718`](godot/doors.gd#L718) | `func _draw_lift` | partial |
 | `game:0x8003e34c` draw_model_plain | [`godot/effects.gd:4589`](godot/effects.gd#L4589) | `func _draw_plain` | transcribed |
-| `game:0x8003e34c` draw_model_plain | [`godot/loot.gd:2401`](godot/loot.gd#L2401) | `func _draw_lever` | partial |
-| `game:0x8003e34c` draw_model_plain | [`godot/loot.gd:2647`](godot/loot.gd#L2647) | `func _draw_trap` | partial |
+| `game:0x8003e34c` draw_model_plain | [`godot/loot.gd:2402`](godot/loot.gd#L2402) | `func _draw_lever` | partial |
+| `game:0x8003e34c` draw_model_plain | [`godot/loot.gd:2648`](godot/loot.gd#L2648) | `func _draw_trap` | partial |
 | `game:0x8003e34c` draw_model_plain | [`godot/props.gd:158`](godot/props.gd#L158) | `func _draw_all` | partial |
 | `game:0x8003e584` draw_model_plain+0x238 | [`godot/light.gd:46`](godot/light.gd#L46) | `func cell_class` | verified |
 | `game:0x8003e690` draw_model_plain+0x344 | [`godot/light.gd:120`](godot/light.gd#L120) | `func model_light` | verified |
@@ -3355,17 +3379,18 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003ee44` draw_model_plain+0xaf8 | [`godot/effects.gd:4544`](godot/effects.gd#L4544) | `func _pose` | verified |
 | `game:0x8003eec4` draw_model_plain+0xb78 | [`godot/light.gd:159`](godot/light.gd#L159) | `func semi_rate` | verified |
 | `game:0x800400ac` draw_model_at_eye | [`godot/sky.gd:128`](godot/sky.gd#L128) | `func _process` | transcribed |
+| `game:0x80040568` model_of_type | [`godot/loot.gd:1187`](godot/loot.gd#L1187) | `func _made` | verified |
 | `game:0x80040694` view_bits_at | [`godot/view.gd:226`](godot/view.gd#L226) | `func bits_at` | verified |
 | `game:0x80040708` view_bits_around | [`godot/view.gd:236`](godot/view.gd#L236) | `func bits_around` | verified |
 | `game:0x800407cc` object_in_view | [`godot/view.gd:294`](godot/view.gd#L294) | `func object_in_view` | verified |
 | `game:0x800408d0` sound_banks_keep | [`godot/audio.gd:421`](godot/audio.gd#L421) | `func keep_banks` | verified |
 | `game:0x80040ae4` render_walk | [`godot/player.gd:1273`](godot/player.gd#L1273) | `func _render_walk` | verified |
-| `game:0x80040b9c` render_walk+0xb8 | [`godot/actors.gd:1557`](godot/actors.gd#L1557) | `func _shown` | verified |
+| `game:0x80040b9c` render_walk+0xb8 | [`godot/actors.gd:1561`](godot/actors.gd#L1561) | `func _shown` | verified |
 | `game:0x80040bac` render_walk+0xc8 | [`godot/view.gd:268`](godot/view.gd#L268) | `func creature_seen` | verified |
 | `game:0x80040c20` render_walk+0x13c | [`godot/actors.gd:737`](godot/actors.gd#L737) | `func draw_transform_of` | verified |
 | `game:0x80040c94` render_walk+0x1b0 | [`godot/actors.gd:748`](godot/actors.gd#L748) | `func _draw_basis` | verified |
-| `game:0x80040cbc` render_walk+0x1d8 | [`godot/actors.gd:1668`](godot/actors.gd#L1668) | `func light_of` | verified |
-| `game:0x80040d2c` render_walk+0x248 | [`godot/actors.gd:1683`](godot/actors.gd#L1683) | `func _banks` | verified |
+| `game:0x80040cbc` render_walk+0x1d8 | [`godot/actors.gd:1672`](godot/actors.gd#L1672) | `func light_of` | verified |
+| `game:0x80040d2c` render_walk+0x248 | [`godot/actors.gd:1687`](godot/actors.gd#L1687) | `func _banks` | verified |
 | `game:0x80040d80` render_walk+0x29c | [`godot/view.gd:269`](godot/view.gd#L269) | `func creature_seen` | verified |
 | `game:0x80040e3c` render_walk+0x358 | [`godot/walk.gd:241`](godot/walk.gd#L241) | `func _drawn` | verified |
 | `game:0x80040fac` render_walk+0x4c8 | [`godot/sky.gd:127`](godot/sky.gd#L127) | `func _process` | verified |
@@ -3402,20 +3427,21 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80042d70` pose_start | [`godot/anim.gd:73`](godot/anim.gd#L73) | `func overlay` | verified |
 | `game:0x80042e34` pose_overlay | [`godot/anim.gd:74`](godot/anim.gd#L74) | `func overlay` | verified |
 | `game:0x80042eb0` pose_blend | [`godot/anim.gd:86`](godot/anim.gd#L86) | `func blend` | verified |
+| `game:0x8004316c` sub_8004316c | [`godot/anim.gd:106`](godot/anim.gd#L106) | `func vertices` | verified |
 | `game:0x800431e8` model_animate | [`godot/anim.gd:105`](godot/anim.gd#L105) | `func vertices` | verified |
-| `game:0x8004352c` model_vertex | [`godot/anim.gd:106`](godot/anim.gd#L106) | `func vertices` | verified |
+| `game:0x8004352c` model_vertex | [`godot/anim.gd:107`](godot/anim.gd#L107) | `func vertices` | verified |
 | `game:0x80043a08` level_props_init | [`godot/props.gd:108`](godot/props.gd#L108) | `func init_record` | verified |
 | `game:0x80043bb8` load_wait_screen | [`godot/document.gd:170`](godot/document.gd#L170) | `func step` | verified |
 | `game:0x80043bb8` load_wait_screen | [`godot/document.gd:233`](godot/document.gd#L233) | `func _show` | verified |
 | `game:0x800441d4` load_entry | [`godot/document.gd:82`](godot/document.gd#L82) | `func open` | verified |
 | `game:0x800442c8` load_entry+0xf4 | [`godot/document.gd:171`](godot/document.gd#L171) | `func step` | verified |
-| `game:0x80044300` load_entry+0x12c | [`godot/loot.gd:1458`](godot/loot.gd#L1458) | `func _page_shut` | verified |
+| `game:0x80044300` load_entry+0x12c | [`godot/loot.gd:1459`](godot/loot.gd#L1459) | `func _page_shut` | verified |
 | `game:0x800443c8` stamp_table | [`godot/objplace.gd:180`](godot/objplace.gd#L180) | `func stamp_table` | verified |
 | `game:0x800445b8` stamp_rect | [`godot/objplace.gd:121`](godot/objplace.gd#L121) | `func stamp_rect` | verified |
 | `game:0x8004482c` object_sound | [`godot/sound.gd:148`](godot/sound.gd#L148) | `func object_sound` | verified |
 | `game:0x8004485c` sub_8004485c | [`godot/objtable.gd:80`](godot/objtable.gd#L80) | `func objects_clear` | verified |
 | `game:0x800448b8` init_object_record | [`godot/levelin.gd:187`](godot/levelin.gd#L187) | `func init_record` | verified |
-| `game:0x800448b8` init_object_record | [`godot/loot.gd:3004`](godot/loot.gd#L3004) | `func gift_record` | verified |
+| `game:0x800448b8` init_object_record | [`godot/loot.gd:3005`](godot/loot.gd#L3005) | `func gift_record` | verified |
 | `game:0x80044900` object_mode | [`godot/objects.gd:358`](godot/objects.gd#L358) | `func mode` | verified |
 | `game:0x80044b40` object_set_present | [`godot/objplace.gd:223`](godot/objplace.gd#L223) | `func object_set_present` | verified |
 | `game:0x80044d9c` load_object_placement | [`godot/objplace.gd:274`](godot/objplace.gd#L274) | `func load_placement` | verified |
@@ -3427,23 +3453,23 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80045b9c` object_collide+0xd4 | [`godot/objcoll.gd:61`](godot/objcoll.gd#L61) | `func shape_of` | verified |
 | `game:0x80045c7c` find_object | [`godot/barrels.gd:92`](godot/barrels.gd#L92) | `func find_object` | verified |
 | `game:0x80045c7c` find_object | [`godot/useitem.gd:814`](godot/useitem.gd#L814) | `func find_object` | verified |
-| `game:0x80046014` object_start_op | [`godot/loot.gd:1636`](godot/loot.gd#L1636) | `func drop_record` | verified |
+| `game:0x80046014` object_start_op | [`godot/loot.gd:1637`](godot/loot.gd#L1637) | `func drop_record` | verified |
 | `game:0x80046034` find_free_slot | [`godot/levelin.gd:168`](godot/levelin.gd#L168) | `func free_slot` | verified |
-| `game:0x80046034` find_free_slot | [`godot/loot.gd:1677`](godot/loot.gd#L1677) | `func free_slot` | verified |
+| `game:0x80046034` find_free_slot | [`godot/loot.gd:1678`](godot/loot.gd#L1678) | `func free_slot` | verified |
 | `game:0x80046034` find_free_slot | [`godot/useitem.gd:847`](godot/useitem.gd#L847) | `func free_slot` | verified |
-| `game:0x800460bc` spawn_thing | [`godot/loot.gd:1635`](godot/loot.gd#L1635) | `func drop_record` | verified |
-| `game:0x80046294` spawn_gold | [`godot/loot.gd:1634`](godot/loot.gd#L1634) | `func drop_record` | verified |
+| `game:0x800460bc` spawn_thing | [`godot/loot.gd:1636`](godot/loot.gd#L1636) | `func drop_record` | verified |
+| `game:0x80046294` spawn_gold | [`godot/loot.gd:1635`](godot/loot.gd#L1635) | `func drop_record` | verified |
 | `game:0x800463bc` object_signal | [`godot/useitem.gd:753`](godot/useitem.gd#L753) | `func object_signal` | verified |
-| `game:0x80046608` key_test | [`godot/loot.gd:3200`](godot/loot.gd#L3200) | `func key_test` | verified |
+| `game:0x80046608` key_test | [`godot/loot.gd:3201`](godot/loot.gd#L3201) | `func key_test` | verified |
 | `game:0x800466e8` key_test_all | [`godot/levelin.gd:138`](godot/levelin.gd#L138) | `func key_test_all` | verified |
 | `game:0x80046760` object_vertex_point | [`godot/traps.gd:354`](godot/traps.gd#L354) | `func point` | verified |
 | `game:0x80046884` player_in_rect | [`godot/objects.gd:107`](godot/objects.gd#L107) | `func player_in_rect` | verified |
 | `game:0x80046884` player_in_rect | [`godot/triggers.gd:52`](godot/triggers.gd#L52) | `func in_rect` | verified |
-| `game:0x80046914` object_use_state | [`godot/loot.gd:3304`](godot/loot.gd#L3304) | `func use_state` | verified |
+| `game:0x80046914` object_use_state | [`godot/loot.gd:3305`](godot/loot.gd#L3305) | `func use_state` | verified |
 | `game:0x80046914` object_use_state | [`godot/pedestals.gd:42`](godot/pedestals.gd#L42) | `func use_state` | verified |
 | `game:0x80046c00` fade_frames | [`godot/game.gd:260`](godot/game.gd#L260) | `func fade_frames` | verified |
-| `game:0x80046cb0` world_slide | [`godot/loot.gd:2613`](godot/loot.gd#L2613) | `func _slide` | verified |
-| `game:0x80046dcc` sub_80046dcc | [`godot/loot.gd:1776`](godot/loot.gd#L1776) | `func object_aim` | verified |
+| `game:0x80046cb0` world_slide | [`godot/loot.gd:2614`](godot/loot.gd#L2614) | `func _slide` | verified |
+| `game:0x80046dcc` sub_80046dcc | [`godot/loot.gd:1777`](godot/loot.gd#L1777) | `func object_aim` | verified |
 | `game:0x80047010` object_interpreter | [`godot/interpret.gd:75`](godot/interpret.gd#L75) | `func walk` | verified |
 | `game:0x80047054` object_interpreter+0x44 | [`godot/objects.gd:178`](godot/objects.gd#L178) | `func walk_plan` | verified |
 | `game:0x800470bc` object_interpreter+0xac | [`godot/interpret.gd:96`](godot/interpret.gd#L96) | `func arm` | verified |
@@ -3455,10 +3481,10 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80047858` object_interpreter+0x848 | [`godot/doors.gd:368`](godot/doors.gd#L368) | `func double_step` | verified |
 | `game:0x80047cbc` object_interpreter+0xcac | [`godot/doors.gd:369`](godot/doors.gd#L369) | `func double_step` | verified |
 | `game:0x8004814c` object_interpreter+0x113c | [`godot/doors.gd:269`](godot/doors.gd#L269) | `func swing_step` | verified |
-| `game:0x8004847c` object_interpreter+0x146c | [`godot/loot.gd:1930`](godot/loot.gd#L1930) | `func seal_step` | verified |
-| `game:0x80048790` object_interpreter+0x1780 | [`godot/loot.gd:2053`](godot/loot.gd#L2053) | `func lid_step` | verified |
-| `game:0x80048820` object_interpreter+0x1810 | [`godot/loot.gd:1823`](godot/loot.gd#L1823) | `func chest_shot` | verified |
-| `game:0x80048960` object_interpreter+0x1950 | [`godot/loot.gd:2089`](godot/loot.gd#L2089) | `func big_step` | verified |
+| `game:0x8004847c` object_interpreter+0x146c | [`godot/loot.gd:1931`](godot/loot.gd#L1931) | `func seal_step` | verified |
+| `game:0x80048790` object_interpreter+0x1780 | [`godot/loot.gd:2054`](godot/loot.gd#L2054) | `func lid_step` | verified |
+| `game:0x80048820` object_interpreter+0x1810 | [`godot/loot.gd:1824`](godot/loot.gd#L1824) | `func chest_shot` | verified |
+| `game:0x80048960` object_interpreter+0x1950 | [`godot/loot.gd:2090`](godot/loot.gd#L2090) | `func big_step` | verified |
 | `game:0x80048a8c` object_interpreter+0x1a7c | [`godot/objects.gd:431`](godot/objects.gd#L431) | `func slide` | verified |
 | `game:0x80048c34` object_interpreter+0x1c24 | [`godot/objects.gd:214`](godot/objects.gd#L214) | `func hide_named` | verified |
 | `game:0x80048c7c` object_interpreter+0x1c6c | [`godot/levers.gd:46`](godot/levers.gd#L46) | `func lever` | verified |
@@ -3486,23 +3512,24 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004ab40` object_interpreter+0x3b30 | [`godot/levers.gd:151`](godot/levers.gd#L151) | `func slab` | verified |
 | `game:0x8004ac90` object_interpreter+0x3c80 | [`godot/objects.gd:282`](godot/objects.gd#L282) | `func vanish` | verified |
 | `game:0x8004ae34` object_interpreter+0x3e24 | [`godot/pedestals.gd:98`](godot/pedestals.gd#L98) | `func arm` | verified |
-| `game:0x8004aeb8` object_interpreter+0x3ea8 | [`godot/loot.gd:3278`](godot/loot.gd#L3278) | `func pedestal_step` | verified |
-| `game:0x8004b000` object_interpreter+0x3ff0 | [`godot/loot.gd:2019`](godot/loot.gd#L2019) | `func orladin_step` | verified |
+| `game:0x8004aeb8` object_interpreter+0x3ea8 | [`godot/loot.gd:3279`](godot/loot.gd#L3279) | `func pedestal_step` | verified |
+| `game:0x8004b000` object_interpreter+0x3ff0 | [`godot/loot.gd:2020`](godot/loot.gd#L2020) | `func orladin_step` | verified |
 | `game:0x8004b154` object_interpreter+0x4144 | [`godot/objects.gd:266`](godot/objects.gd#L266) | `func spin` | verified |
 | `game:0x8004b168` object_interpreter+0x4158 | [`godot/traps.gd:315`](godot/traps.gd#L315) | `func follow` | verified |
-| `game:0x8004b1d4` object_interpreter+0x41c4 | [`godot/loot.gd:2004`](godot/loot.gd#L2004) | `func bob_step` | verified |
+| `game:0x8004b1d4` object_interpreter+0x41c4 | [`godot/loot.gd:2005`](godot/loot.gd#L2005) | `func bob_step` | verified |
 | `game:0x8004b204` object_interpreter+0x41f4 | [`godot/objects.gd:258`](godot/objects.gd#L258) | `func clock` | verified |
-| `game:0x8004b228` object_interpreter+0x4218 | [`godot/loot.gd:1710`](godot/loot.gd#L1710) | `func fall_step` | verified |
-| `game:0x8004b300` object_interpreter+0x42f0 | [`godot/loot.gd:1711`](godot/loot.gd#L1711) | `func fall_step` | verified |
-| `game:0x8004b388` object_interpreter+0x4378 | [`godot/loot.gd:1712`](godot/loot.gd#L1712) | `func fall_step` | verified |
+| `game:0x8004b228` object_interpreter+0x4218 | [`godot/loot.gd:1711`](godot/loot.gd#L1711) | `func fall_step` | verified |
+| `game:0x8004b300` object_interpreter+0x42f0 | [`godot/loot.gd:1712`](godot/loot.gd#L1712) | `func fall_step` | verified |
+| `game:0x8004b388` object_interpreter+0x4378 | [`godot/loot.gd:1713`](godot/loot.gd#L1713) | `func fall_step` | verified |
 | `game:0x8004b4b4` object_interpreter+0x44a4 | [`godot/lake.gd:73`](godot/lake.gd#L73) | `func entry9` | verified |
-| `game:0x8004b560` actor_stand_at_home | [`godot/actors.gd:1494`](godot/actors.gd#L1494) | `func _home` | verified |
+| `game:0x8004b560` actor_stand_at_home | [`godot/actors.gd:1498`](godot/actors.gd#L1498) | `func _home` | verified |
 | `game:0x8004b560` actor_stand_at_home | [`godot/actortable.gd:210`](godot/actortable.gd#L210) | `func stand_at_home` | verified |
 | `game:0x8004b624` actor_copy_kind | [`godot/actortable.gd:191`](godot/actortable.gd#L191) | `func copy_kind` | verified |
 | `game:0x8004b698` actor_wake | [`godot/ai.gd:2351`](godot/ai.gd#L2351) | `func wake` | verified |
-| `game:0x8004b770` actor_retire | [`godot/actors.gd:1320`](godot/actors.gd#L1320) | `func _retire` | verified |
-| `game:0x8004b794` actors_retire_marked | [`godot/actors.gd:1304`](godot/actors.gd#L1304) | `func retire_marked` | verified |
-| `game:0x8004b868` actor_spawn | [`godot/actors.gd:1200`](godot/actors.gd#L1200) | `func _spawn` | verified |
+| `game:0x8004b770` actor_retire | [`godot/actors.gd:1321`](godot/actors.gd#L1321) | `func _retire` | verified |
+| `game:0x8004b794` actors_retire_marked | [`godot/actors.gd:1305`](godot/actors.gd#L1305) | `func retire_marked` | verified |
+| `game:0x8004b868` actor_spawn | [`godot/actors.gd:1201`](godot/actors.gd#L1201) | `func _spawn` | verified |
+| `game:0x8004b8c4` actor_spawn_slot | [`godot/actors.gd:1200`](godot/actors.gd#L1200) | `func _spawn` | transcribed |
 | `game:0x8004b8fc` actor_table_clear | [`godot/actortable.gd:110`](godot/actortable.gd#L110) | `func clear` | verified |
 | `game:0x8004b94c` actor_switch | [`godot/ai.gd:210`](godot/ai.gd#L210) | `func switch_to` | verified |
 | `game:0x8004b984` actor_behaviour | [`godot/ai.gd:279`](godot/ai.gd#L279) | `func score` | verified |
@@ -3529,11 +3556,12 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004d254` actor_blow | [`godot/actors.gd:771`](godot/actors.gd#L771) | `func _blow` | verified |
 | `game:0x8004d348` actor_blow+0xf4 | [`godot/player.gd:3268`](godot/player.gd#L3268) | `func take_blow` | verified |
 | `game:0x8004d3c4` sub_8004d3c4 | [`godot/player.gd:1808`](godot/player.gd#L1808) | `func sight` | verified |
-| `game:0x8004d644` actor_spot_taken | [`godot/actors.gd:1392`](godot/actors.gd#L1392) | `func first_at` | verified |
+| `game:0x8004d644` actor_spot_taken | [`godot/actors.gd:1393`](godot/actors.gd#L1393) | `func first_at` | verified |
 | `game:0x8004d644` actor_spot_taken | [`godot/player.gd:4194`](godot/player.gd#L4194) | `func _creature_at` | verified |
 | `game:0x8004d644` actor_spot_taken | [`godot/useitem.gd:722`](godot/useitem.gd#L722) | `func spot_taken` | verified |
-| `game:0x8004d6e0` actor_spot_taken+0x9c | [`godot/actors.gd:1422`](godot/actors.gd#L1422) | `func asked_at` | verified |
-| `game:0x8004d838` actor_in_range | [`godot/actors.gd:1393`](godot/actors.gd#L1393) | `func first_at` | verified |
+| `game:0x8004d6e0` actor_spot_taken+0x9c | [`godot/actors.gd:1423`](godot/actors.gd#L1423) | `func asked_at` | verified |
+| `game:0x8004d838` actor_in_range | [`godot/actors.gd:1394`](godot/actors.gd#L1394) | `func first_at` | verified |
+| `game:0x8004da2c` actor_select | [`godot/actors.gd:1485`](godot/actors.gd#L1485) | `func _leader` | verified |
 | `game:0x8004db08` sub_8004db08 | [`godot/ai.gd:156`](godot/ai.gd#L156) | `func clock_loop` | verified |
 | `game:0x8004db3c` actor_clock | [`godot/ai.gd:147`](godot/ai.gd#L147) | `func clock` | verified |
 | `game:0x8004db98` actor_clock_passed | [`godot/ai.gd:164`](godot/ai.gd#L164) | `func clock_passed` | verified |
@@ -3571,7 +3599,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8005205c` actor_tick+0x1fb4 | [`godot/ai.gd:2242`](godot/ai.gd#L2242) | `func _burrowed` | verified |
 | `game:0x80052484` actor_tick+0x23dc | [`godot/ai.gd:2302`](godot/ai.gd#L2302) | `func volley` | verified |
 | `game:0x80052b24` actor_tick+0x2a7c | [`godot/ai.gd:2071`](godot/ai.gd#L2071) | `func _fade_out` | verified |
-| `game:0x80052b7c` actor_tick+0x2ad4 | [`godot/actors.gd:1340`](godot/actors.gd#L1340) | `func _kill` | verified |
+| `game:0x80052b7c` actor_tick+0x2ad4 | [`godot/actors.gd:1341`](godot/actors.gd#L1341) | `func _kill` | verified |
 | `game:0x80052bf8` actor_tick+0x2b50 | [`godot/ai.gd:1727`](godot/ai.gd#L1727) | `func entry17` | verified |
 | `game:0x80052c14` actor_tick+0x2b6c | [`godot/ai.gd:2085`](godot/ai.gd#L2085) | `func _tail` | verified |
 | `game:0x80052c28` actor_tick+0x2b80 | [`godot/ai.gd:2138`](godot/ai.gd#L2138) | `func follow` | verified |
@@ -3699,8 +3727,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8005bbf4` sub_8005bbf4 | [`godot/effects.gd:229`](godot/effects.gd#L229) | `func free_all` | verified |
 | `game:0x8005bc50` effect_driver | [`godot/effects.gd:1148`](godot/effects.gd#L1148) | `func driver` | verified |
 | `game:0x8005bd34` sound_key_fits | [`godot/sound.gd:160`](godot/sound.gd#L160) | `func sound_key_fits` | verified |
-| `game:0x8005be28` object_give_point | [`godot/loot.gd:3524`](godot/loot.gd#L3524) | `func eye_point` | verified |
-| `game:0x8005bee0` object_lerp | [`godot/loot.gd:3556`](godot/loot.gd#L3556) | `func object_lerp` | verified |
+| `game:0x8005be28` object_give_point | [`godot/loot.gd:3525`](godot/loot.gd#L3525) | `func eye_point` | verified |
+| `game:0x8005bee0` object_lerp | [`godot/loot.gd:3557`](godot/loot.gd#L3557) | `func object_lerp` | verified |
 | `game:0x8005c0d4` actor_set_animation | [`godot/ai.gd:183`](godot/ai.gd#L183) | `func set_animation` | verified |
 | `game:0x8005c18c` script_find_label | [`godot/escript.gd:75`](godot/escript.gd#L75) | `func find_label` | verified |
 | `game:0x8005c1e8` script_prescan | [`godot/escript.gd:90`](godot/escript.gd#L90) | `func start_pc` | verified |
@@ -3711,17 +3739,17 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8005c3f8` script_interpreter+0xf0 | [`godot/talk.gd:98`](godot/talk.gd#L98) | `func advance` | verified |
 | `game:0x8005c42c` script_interpreter+0x124 | [`godot/escript.gd:176`](godot/escript.gd#L176) | `func visits` | verified |
 | `game:0x8005c4c0` script_interpreter+0x1b8 | [`godot/talk.gd:270`](godot/talk.gd#L270) | `func hook` | verified |
-| `game:0x8005c568` script_interpreter+0x260 | [`godot/loot.gd:2765`](godot/loot.gd#L2765) | `func _talk_begin_anim` | verified |
+| `game:0x8005c568` script_interpreter+0x260 | [`godot/loot.gd:2766`](godot/loot.gd#L2766) | `func _talk_begin_anim` | verified |
 | `game:0x8005c568` script_interpreter+0x260 | [`godot/talk.gd:206`](godot/talk.gd#L206) | `func first_anims` | verified |
 | `game:0x8005c5c4` script_interpreter+0x2bc | [`godot/talk.gd:99`](godot/talk.gd#L99) | `func advance` | verified |
 | `game:0x8005c604` script_interpreter+0x2fc | [`godot/talk.gd:174`](godot/talk.gd#L174) | `func closed` | verified |
 | `game:0x8005c654` script_interpreter+0x34c | [`godot/talk.gd:229`](godot/talk.gd#L229) | `func service` | verified |
 | `game:0x8005c6a8` script_interpreter+0x3a0 | [`godot/menu.gd:2955`](godot/menu.gd#L2955) | `func open_shop` | verified |
 | `game:0x8005c6e0` script_interpreter+0x3d8 | [`godot/menu.gd:2973`](godot/menu.gd#L2973) | `func open_inn` | verified |
-| `game:0x8005c6f8` script_interpreter+0x3f0 | [`godot/loot.gd:2851`](godot/loot.gd#L2851) | `func _sage_page` | verified |
-| `game:0x8005c778` script_interpreter+0x470 | [`godot/loot.gd:2787`](godot/loot.gd#L2787) | `func _talk_end_anim` | verified |
+| `game:0x8005c6f8` script_interpreter+0x3f0 | [`godot/loot.gd:2852`](godot/loot.gd#L2852) | `func _sage_page` | verified |
+| `game:0x8005c778` script_interpreter+0x470 | [`godot/loot.gd:2788`](godot/loot.gd#L2788) | `func _talk_end_anim` | verified |
 | `game:0x8005c778` script_interpreter+0x470 | [`godot/talk.gd:219`](godot/talk.gd#L219) | `func last_anim` | verified |
-| `game:0x8005c7e8` pedestal_put_key | [`godot/loot.gd:3228`](godot/loot.gd#L3228) | `func _put_key` | verified |
+| `game:0x8005c7e8` pedestal_put_key | [`godot/loot.gd:3229`](godot/loot.gd#L3229) | `func _put_key` | verified |
 | `game:0x8005c864` warp_to | [`godot/useitem.gd:501`](godot/useitem.gd#L501) | `func warp_plan` | verified |
 | `game:0x8005cbe0` use_item | [`godot/useitem.gd:147`](godot/useitem.gd#L147) | `func run` | verified |
 | `game:0x8005cc4c` use_item+0x6c | [`godot/useitem.gd:370`](godot/useitem.gd#L370) | `func _figures` | verified |
@@ -3747,21 +3775,21 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8005d918` give_item+0x80 | [`godot/levelin.gd:644`](godot/levelin.gd#L644) | `func entry6` | verified |
 | `game:0x8005d948` sub_8005d948 | [`godot/fountains.gd:43`](godot/fountains.gd#L43) | `func flash_frames` | verified |
 | `game:0x8005d9b0` sub_8005d948+0x68 | [`godot/player.gd:3797`](godot/player.gd#L3797) | `func flash_frame` | verified |
-| `game:0x8005db30` object_give | [`godot/loot.gd:2959`](godot/loot.gd#L2959) | `func _gift` | verified |
-| `game:0x8005db30` object_give | [`godot/loot.gd:3472`](godot/loot.gd#L3472) | `func _give` | verified |
-| `game:0x8005dbe4` object_give+0xb4 | [`godot/loot.gd:2995`](godot/loot.gd#L2995) | `func gift_place` | verified |
-| `game:0x8005dc5c` object_give+0x12c | [`godot/loot.gd:3505`](godot/loot.gd#L3505) | `func give_test` | verified |
-| `game:0x8005dda4` object_give+0x274 | [`godot/loot.gd:3581`](godot/loot.gd#L3581) | `func give_step` | verified |
-| `game:0x8005dff0` object_give+0x4c0 | [`godot/loot.gd:3638`](godot/loot.gd#L3638) | `func _decide` | verified |
-| `game:0x8005e284` object_give+0x754 | [`godot/loot.gd:3688`](godot/loot.gd#L3688) | `func _give_done` | verified |
-| `game:0x8005e2d0` object_interact | [`godot/loot.gd:2127`](godot/loot.gd#L2127) | `func _interact` | verified |
-| `game:0x8005e3a4` object_interact+0xd4 | [`godot/loot.gd:2689`](godot/loot.gd#L2689) | `func _talk` | verified |
+| `game:0x8005db30` object_give | [`godot/loot.gd:2960`](godot/loot.gd#L2960) | `func _gift` | verified |
+| `game:0x8005db30` object_give | [`godot/loot.gd:3473`](godot/loot.gd#L3473) | `func _give` | verified |
+| `game:0x8005dbe4` object_give+0xb4 | [`godot/loot.gd:2996`](godot/loot.gd#L2996) | `func gift_place` | verified |
+| `game:0x8005dc5c` object_give+0x12c | [`godot/loot.gd:3506`](godot/loot.gd#L3506) | `func give_test` | verified |
+| `game:0x8005dda4` object_give+0x274 | [`godot/loot.gd:3582`](godot/loot.gd#L3582) | `func give_step` | verified |
+| `game:0x8005dff0` object_give+0x4c0 | [`godot/loot.gd:3639`](godot/loot.gd#L3639) | `func _decide` | verified |
+| `game:0x8005e284` object_give+0x754 | [`godot/loot.gd:3689`](godot/loot.gd#L3689) | `func _give_done` | verified |
+| `game:0x8005e2d0` object_interact | [`godot/loot.gd:2128`](godot/loot.gd#L2128) | `func _interact` | verified |
+| `game:0x8005e3a4` object_interact+0xd4 | [`godot/loot.gd:2690`](godot/loot.gd#L2690) | `func _talk` | verified |
 | `game:0x8005e3c8` object_interact+0xf8 | [`godot/interact.gd:56`](godot/interact.gd#L56) | `func next_arm` | verified |
 | `game:0x8005e600` object_interact+0x330 | [`godot/interact.gd:118`](godot/interact.gd#L118) | `func use_answer` | verified |
 | `game:0x8005e6e4` object_interact+0x414 | [`godot/interact.gd:156`](godot/interact.gd#L156) | `func _faced` | verified |
 | `game:0x8005e704` object_interact+0x434 | [`godot/interact.gd:138`](godot/interact.gd#L138) | `func lock` | verified |
 | `game:0x8005e820` object_interact+0x550 | [`godot/fountains.gd:62`](godot/fountains.gd#L62) | `func arm` | verified |
-| `game:0x8005e9b4` object_interact+0x6e4 | [`godot/loot.gd:2184`](godot/loot.gd#L2184) | `func _save_point` | verified |
+| `game:0x8005e9b4` object_interact+0x6e4 | [`godot/loot.gd:2185`](godot/loot.gd#L2185) | `func _save_point` | verified |
 | `game:0x8005ea18` object_interact+0x748 | [`godot/barrels.gd:129`](godot/barrels.gd#L129) | `func head` | verified |
 | `game:0x8005ea18` object_interact+0x748 | [`godot/barrels.gd:143`](godot/barrels.gd#L143) | `func walk` | verified |
 | `game:0x8005ea18` object_interact+0x748 | [`godot/barrels.gd:179`](godot/barrels.gd#L179) | `func given` | verified |
@@ -3795,12 +3823,13 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80060b0c` records_talkers | [`godot/seq.gd:182`](godot/seq.gd#L182) | `func talkers` | verified |
 | `game:0x80060c54` records_talker | [`godot/seq.gd:204`](godot/seq.gd#L204) | `func talker` | verified |
 | `game:0x80060cd0` seq_record_of | [`godot/seq.gd:219`](godot/seq.gd#L219) | `func record_of` | verified |
-| `game:0x80060d20` str_play | [`godot/cutscene.gd:50`](godot/cutscene.gd#L50) | `func _ready` | transcribed |
+| `game:0x80060d20` str_play | [`godot/cutscene.gd:51`](godot/cutscene.gd#L51) | `func _ready` | transcribed |
 | `game:0x80060fd4` str_play+0x2b4 | [`godot/crossing.gd:499`](godot/crossing.gd#L499) | `func movie_path` | verified |
 | `game:0x80061918` cutscene_reset | [`godot/scenes.gd:61`](godot/scenes.gd#L61) | `func reset` | verified |
 | `game:0x80061940` cutscene_step | [`godot/scenes.gd:99`](godot/scenes.gd#L99) | `func step` | verified |
 | `game:0x80061a74` cutscene_step+0x134 | [`godot/scenes.gd:185`](godot/scenes.gd#L185) | `func entry10` | verified |
 | `game:0x80061b8c` cutscene_step+0x24c | [`godot/scenes.gd:264`](godot/scenes.gd#L264) | `func entry7` | verified |
+| `game:0x80061bc4` sub_80061bc4 | [`godot/cutscene.gd:49`](godot/cutscene.gd#L49) | `func _ready` | verified |
 | `game:0x800677a4` sub_800677a4 | [`godot/libsnd.gd:1174`](godot/libsnd.gd#L1174) | `func seq_set_vol` | verified |
 | `game:0x800677e8` sub_800677e8 | [`godot/libsnd.gd:1173`](godot/libsnd.gd#L1173) | `func seq_set_vol` | verified |
 | `game:0x80067a28` sub_80067a28 | [`godot/libsnd.gd:1221`](godot/libsnd.gd#L1221) | `func sep_replay` | verified |

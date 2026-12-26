@@ -4006,7 +4006,7 @@ func _listen() -> void:
 # the world to the eye; 0x800358b0), as the camera's basis in the world: its
 # transpose in Godot's axes, Rz(roll) Ry(yaw) Rx(-pitch). [pitch, yaw, roll]
 # as view_angles gives them.
-# @orig game:0x800357e8 view_pose_set  status:partial -- view_matrix (RotMatrix) as the camera's basis, held to the game's own through draw_model_plain's matrices (tools/routines.py draw_matrix_cases, 400 of 400, the self-test); hand_matrix is effects.gd draw_transform's, the pose and its cell _view's and view.gd's, and the four turns into tile_rotations (light_matrix_turn) the baked tiles'
+# @orig game:0x800357e8 view_pose_set  status:verified -- whole: view_matrix (RotMatrix) as the camera's basis, held to the game's own through draw_model_plain's matrices and draw_tile's (tools/routines.py draw_matrix_cases, 400 of 400, draw_tile_cases, 300 of 300, the self-test); the four turns into tile_rotations through draw_tile's; hand_matrix is effects.gd draw_transform's, the pose and its cell _view's and view.gd's
 static func eye_basis(va: Array) -> Basis:
 	var k := TAU / 4096.0
 	return Basis(Vector3.BACK, float(int(va[2])) * k) * Basis(Vector3.UP, float(int(va[1])) * k) \

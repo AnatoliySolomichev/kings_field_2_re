@@ -4073,6 +4073,7 @@ static func map_view(o: Dictionary, lk: Dictionary, st: Dictionary) -> void:
 # pad_wait_release then. True when the view goes.
 # @orig game:0x8001bd00 sub_8001babc+0x244  status:verified -- tools/mapview.py view_runs, 200 of 200 runs of the game's own map and paper views on scripted pads (the page read, the words taken, gp+0x1c left 0, no sound); the self-test this to them
 # @orig game:0x8001b840 sub_8001b5c4+0x27c  status:verified -- the papers' loop, the same runs
+# @orig game:0x80027a70 sub_80027a70  status:verified -- the wait for any button: a view's in the same runs; a card's box goes by it too, at the first word that is not 0
 static func view_press(frames: int, press: int) -> bool:
 	return frames >= 2 and press != 0
 
