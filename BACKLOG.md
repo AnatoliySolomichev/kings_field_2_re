@@ -1910,6 +1910,19 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the darkness and the light go into the light table, not over the picture (2026-12-26).**
+The curse of darkness, the light, the groundal shield and the healing spells
+blend the first 48 of `tile_look`'s 64 records (`light_records_blend`,
+`0x800344dc`) and the frame is drawn with what comes of it. The port left the
+table alone and had the world's shader move every vertex's fog and background
+alike. So the flames of the level (class 54) and whatever a creature, a thing
+or a spell takes of a second class past 47 -- half of most creatures' light, 0x37
+and 0x3e -- darkened too, a class with a colour of its own was moved from
+another's, and of two spells healing at once the last alone was seen. The port
+blends the table (`KFLightTable.blend`), the shader's own blends are gone, and
+the table's 6912 bytes are compared after every frame of
+`tools/worldframe.py`: 19 162 of 19 162 frames alike, over the 28 levels.
+
 **Found later, and fixed: a game begins where the game begins it, on foot (2026-12-26).**
 `tools/worldframe.py --only start` leaves a game somewhere, loads the
 executable's data anew over it and runs `game_main` (`0x80014bd4`) whole to its

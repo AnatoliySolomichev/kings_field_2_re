@@ -8117,17 +8117,14 @@ laid in and the records reset each frame as the game resets them: **84 of 84
 runs, 13 057 of 13 057 frames**, every field, both screen records and all 48
 lighting records byte for byte. In the port (`player.gd` `take_hit`,
 `status_tick`): 300 of 300 hits and 40 of 40 runs (6312 frames) as the model
-has them. The darkness's and the light's near and far go to the world's
-shader (`scroll.gd`) and are blended vertex by vertex the same way, and so
-does their background colour: `tools/level3d.py` bakes the light with the
-class's background in it and puts the background's byte in the vertex
-colour's alpha, which nothing else reads; the shader moves that byte toward
-the darkness's (10, 10, 10), the light's (0xdc, 0xdc, 0xa0) or an effect's
-pulse colour by `fixed_madd`, as `sub_80034394` moves the record's `+0x64`, and
-adds 16 times the change over 0x1000 to the colour -- what the GTE's `BK`
-term does. Every class a level's cells use (0, 2, 3, 4, 47) is among the 48
+has them. The port blends the table itself (`KFLightTable.blend`, over the
+frame's `tile_look`), and everything drawn takes its near, far and background
+from there. `tools/level3d.py` bakes the light with the class's background in
+it and puts the background's byte in the vertex colour's alpha, which nothing
+else reads. Every class a level's cells use (0, 2, 3, 4, 47) is among the 48
 the game blends; the one tinted background, class 54's (30, 25, 20), is past
-them and no cell uses it. What the bake cannot keep is a colour
+them: the flames, and the second class many creatures take part of their
+light of, stay as they are in the dark. What the bake cannot keep is a colour
 already clamped at full light, which the darkness then dims from 1 rather
 than from above it.
 
@@ -8192,8 +8189,9 @@ wrong models it was tried with -- the earth shield without a weapon, the
 ring's poison missing, the slots taken backwards, the clock read after its
 +1, no throw at 0 -- fail on 9 to 1256 of the 4200. In the port,
 `player.gd worn_tick` copies it, `_worn` runs it at the end of `_tick` and
-hands the groundal shield's blend to the world's shader (`scroll.gd
-set_worn`, between the light's and an effect's, in the game's order); the
+blends the groundal shield's lighting into the frame's table
+(`KFLightTable.blend`), between the light's and an effect's, in the game's
+order; the
 self-test holds the copy to the model on 210 of 210 frames.
 
 What the records on the disc carry (`tools/equip.py --regen`; FDAT 97 blocks

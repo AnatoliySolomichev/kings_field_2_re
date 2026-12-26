@@ -128,7 +128,6 @@ var layer_offset: int:             # collision_layer_offset after the last tile 
 		if coll != null:
 			coll.layer_offset = v
 var world = null                   # what the effects ask of the game; this node, or a stand-in
-var pulse := []                     # this frame's lighting from an effect: [near, far, k, rgb]
 var collide_actor := -1             # 0x801e648c: the creature the last query met
 var collide_mask := 0               # 0x801e6488: what the last query answered
 var left := []                       # the words the frame's creatures left there (stack_left)
@@ -1139,7 +1138,6 @@ func particle(s: int, a: int, scale: int, b: int) -> void:
 # else its kind's arm.
 # @orig game:0x8005bc50 effect_driver  status:verified -- 4702 of 4702 frames, all 128 slots, of the game's own (tools/effects.py), which the self-test holds this to
 func driver() -> void:
-	pulse = []
 	for k in COUNT:
 		var s := k * STRIDE
 		if m[s] == 0xFF:
@@ -1151,10 +1149,6 @@ func driver() -> void:
 			m[s] = 0xFF
 		else:
 			tick(s)
-	if world == self:
-		var sc := get_node_or_null("../Scroll")
-		if sc and sc.has_method("set_pulse"):
-			sc.call("set_pulse", pulse)
 
 
 # effect_tick's switch on the kind (0x80056908), with the arms the port has.
@@ -3941,12 +3935,13 @@ func rand() -> int:
 	return KFRand.rand()
 
 
-# sub_8003456c from an effect: kept for the world's shader, which blends the
-# near and far by it after the frame's darkness and light -- the last one of
-# the frame, the driver hands it on.
-# @port helper -- an effect's lighting, for scroll.gd
+# sub_8003456c from an effect: into the frame's tile_look there and then, one
+# effect's after another's. Until 2026-12-26 the frame's last alone, by the
+# world's shader.
+# @port helper -- an effect's lighting, KFLightTable.blend's
 func lighting(rgb: Array, near: int, far: int, k: int) -> void:
-	pulse = [near, far, k, rgb]
+	if coll != null:
+		coll.look = KFLightTable.blend(coll.look, rgb, near, far, k)
 
 
 # A bolt (0x80058f3c, kinds 0x23 and 0x24): its strike within a scale of

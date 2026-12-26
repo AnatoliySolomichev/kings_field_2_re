@@ -239,7 +239,7 @@ each laid over the code at its address:
 | `0x80027ea8` | `kf_ItemSectorReady` | held: a routine, an event handler `sub_80027bb4` builds at `0x80027c1c` for `sub_80079580` (OpenEvent) — which our walk does not reach (TOOLS.md, "Disassembly") |
 | `0x800305d8` | `kf_Interact` | held: the action `player_controller` hands on -- `object_interact`, `use_item`, `pause_menu` |
 | `0x80030be0` | `kf_AddHp` | held: +HP held to the most, `player_throw(0)` at none; ours is `hp_add_capped`. The commit's "among FORMATS.md's HP writers" put `0x80030c6c` beside it: that one is the **MP**'s, `mp_add_capped` |
-| `0x8003456c` | `kf_SetFog` | held: the lighting blend, `(r, g, b, near, far, k)`, the port's `scroll.gd set_lights` |
+| `0x8003456c` | `kf_SetFog` | held: the lighting blend, `(r, g, b, near, far, k)`, the port's `lighttable.gd blend` |
 | `0x80035394` | `kf_LayoutPrimPools` | held: the graphics set-up, the projection `ctc2 H` 200 among it |
 | `0x80039428` | `kf_DrawModelPolys2` | held: a TMD object's primitive walker |
 | `0x8003d64c` | `kf_DrawScreenTint` | held: the full-screen tint, the port's `player.gd _tints` |

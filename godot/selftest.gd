@@ -6149,9 +6149,9 @@ func _status_tick() -> bool:
 						(int(rec[3]) / c) & 0xFF, (int(rec[4]) / c) & 0xFF])
 			var look: Array = (d["look0"] as Array).map(func(x): return int(x))
 			if int(out["dark"]) != -1:
-				script.light_blend(look, [0xA, 0xA, 0xA], 0x1388, 0x1770, int(out["dark"]))
+				KFLightTable.light_blend(look, [0xA, 0xA, 0xA], 0x1388, 0x1770, int(out["dark"]))
 			if int(out["light"]) != -1:
-				script.light_blend(look, [0xDC, 0xDC, 0xA0], 0xFFFF, 0x4650, int(out["light"]))
+				KFLightTable.light_blend(look, [0xDC, 0xDC, 0xA0], 0xFFFF, 0x4650, int(out["light"]))
 			var want_rects: Array = (row[1] as Array).map(func(r): return (r as Array).map(func(x): return int(x)))
 			var same: bool = fields == (row[0] as Array).map(func(x): return int(x)) \
 				and rects == want_rects and int(out["recalc"]) == int(row[2]) \

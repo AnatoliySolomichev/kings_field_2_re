@@ -154,6 +154,7 @@ VIEW_ANGLES, VIEW_TABLE, SKY_ON = 0x801AEC5C, 0x801AEC84, 0x801AEAEA      # zone
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
            "flags": (O.FLAGS, 0x100), "things": (PACK, 300)}
+LOOK = {"look": (0x801AEEFC, 64 * 108)}        # tile_look, the light every class has this frame
 LISTENED = {"heard": (HEARD, HEARD_SIZE)}
 
 
@@ -220,7 +221,7 @@ class Ends(Exception):
 
 
 def _seen(cpu, k):
-    a, n = (WATCHED | LISTENED)[k]
+    a, n = (WATCHED | LISTENED | LOOK)[k]
     return bytes(cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + n])
 
 
@@ -936,13 +937,13 @@ def _job(job, saves=None):
                 "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
                 "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
                 "flags": was["flags"].hex(), "told": told.hex(),
-                "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": _grid(cpu), "woken": woken, "kept": menuframe.kept(cpu),
+                "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": _grid(cpu), "woken": woken, "kept": menuframe.kept(cpu), "look": _seen(cpu, "look").hex(),
                 "said": _seen(cpu, "heard").hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": [],
                 "vblank": cpu.rd(VBLANK, 4), "ear": ear(),
                 "props": [cpu.rd(PROPS_CLOCK, 4)] + [cpu.rd(PROPS + PROP_STRIDE * k + 5, 1) for k in range(128) if cpu.rd(PROPS + PROP_STRIDE * k, 2) != 0xFFFF]}
 
     def stands():
-        return {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu), _seen(cpu, "heard")
+        return {k: _seen(cpu, k) for k in (*WATCHED, *LOOK)}, _grid(cpu), _seen(cpu, "heard")
     cpu.call(BLOCK_ZERO, WALKED, 0, 0xC8)      # level_load's: no cell walked yet
     first = seq = begins()
     base = _saved(cpu)
@@ -993,7 +994,7 @@ def _job(job, saves=None):
                 break                                     # a pad's, a scene's or a crossing's from here
             if not leaves:
                 load(cpu)
-            now, floor = {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu)
+            now, floor = {k: _seen(cpu, k) for k in (*WATCHED, *LOOK)}, _grid(cpu)
             seq["held"] += st["held"]
             menu = "menu" in st["held"]                   # its own noises, stood in for, or menuframe.py's
             pages, left, menus, st["pages"], st["held"], st["left"], st["menus"] = st["pages"], st["left"], st["menus"], [], [], [], []
@@ -1002,7 +1003,7 @@ def _job(job, saves=None):
             now_shown, view, flat = draw()        # what is drawn otherwise than the frame before, null no more; and the view when it moved
             seq["frames"][-1] += [[[*k, now_shown.get(k)] for k in {**shown, **now_shown} if now_shown.get(k) != shown.get(k)],
                                   view if view != looked else None, flat if flat != lying else None,
-                                  None if only in ("menu", *CARDS) or menu else sounds[:], ear()]
+                                  None if only in ("menu", *CARDS) or menu else sounds[:], ear(), _changed(was["look"], now["look"])]
             sounds.clear()
             shown, looked, lying = now_shown, view, flat
             was, grid, said = now, floor, _seen(cpu, "heard")

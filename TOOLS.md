@@ -1105,7 +1105,7 @@ and their arrows among them -- and spells on the buttons, a scripted pad. Four
 in ten are fights: the player set down before a creature turns to the nearest one
 that is up, walks at it, strikes and casts, half of them a kill away from a level,
 some a blow away from death. After every frame the player's fields, the object table, the 200 creatures, the
-effects' 128 slots byte for byte and where `rand` stands. Only `rand`, the
+effects' 128 slots byte for byte, the light table (`tile_look`, 6912 bytes) and where `rand` stands. Only `rand`, the
 sound chip, `PadRead` and `model_ptr` (which gives the disc's models) are stood in
 for, so what one part hands another -- a volley's vertex and pitch, a blow's
 push, a drop out of the dead -- is under check here as nowhere else. A thing

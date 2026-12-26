@@ -187,6 +187,7 @@ func _run(s: Dictionary) -> bool:
 	if not walked:
 		fx.m = eb.duplicate()
 	var said: PackedByteArray = str(s["said"]).hex_decode()
+	var lit: PackedByteArray = str(s["look"]).hex_decode()
 	if not walked:
 		KFSeq.mem = said.duplicate()
 	var grid := _grid_of(s)
@@ -213,6 +214,7 @@ func _run(s: Dictionary) -> bool:
 			_patch(pack, fr[7])
 			_patch(grid, fr[11])
 			_patch(said, fr[12])
+			_patch(lit, fr[18])
 			floor_moved = false
 			for i in range(0, fr[11].size(), 2):
 				floor_moved = floor_moved or int(fr[11][i]) % 10 != 2
@@ -238,6 +240,8 @@ func _run(s: Dictionary) -> bool:
 				why = _bytes_of("story flag", flags, told)
 			if why == "":
 				why = _bytes_of("the talkers' lines", said, KFSeq.mem)
+			if why == "":
+				why = _bytes_of("tile_look", lit, pl.coll.look)
 			if why == "":
 				why = _bytes_of("thing", pack, PackedByteArray(pl.inventory.a + pl.inventory.b))
 			if why == "":

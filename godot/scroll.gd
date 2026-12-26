@@ -54,22 +54,11 @@ const STEP := 1.0                    # rows a frame
 const FAR_COLOUR := 5.0 / 128.0      # FC, 5 << 4, over the texture's 128
 const CUE_CAP := 7951.0 / 4096.0     # t is capped at 0x1f0f
 const CUE_OFF := 32000.0             # a near this far means no cue at all
-# What sub_80030e14 moves the near and far toward (player.gd status_tick):
-# the darkness's 0x1388 and 0x1770, the light's far 0x4650.
-const DARK_NEAR := 5000.0
-const DARK_FAR := 6000.0
-const LIGHT_FAR := 18000.0
-# and the background colour toward: the darkness's (10, 10, 10), the light's
-# (0xdc, 0xdc, 0xa0). The vertex colour's alpha is the class's own (its red
-# byte; tools/level3d.py shade), moved as the record's is and the colour with
-# it -- 16 times the byte over 0x1000 of light, as the GTE adds BK.
-const DARK_BK := 10.0
 # In a material's name: its vertex colours are sqrt(light / 4), the light the
 # GTE works out before the colour code, which goes past 1 -- a face turned
 # to a strong light is drawn up to twice as bright as its texture. A level
 # built before 2026-12-25 has the light itself, cut at 1.
 const LIT4 := "_lit4"
-const LIGHT_BK := Vector3(220.0, 220.0, 160.0)
 
 const CODE := """
 shader_type spatial;
@@ -80,18 +69,6 @@ uniform bool scrolls = false;
 uniform bool cued = true;
 uniform bool lit4 = false;
 uniform float bright = 1.0;
-uniform float dark_k = -1.0;
-uniform float light_k = -1.0;
-uniform bool worn_on = false;
-uniform float worn_near = 0.0;
-uniform float worn_far = 0.0;
-uniform float worn_k = 0.0;
-uniform vec3 worn_rgb = vec3(0.0);
-uniform bool pulse_on = false;
-uniform float pulse_near = 0.0;
-uniform float pulse_far = 0.0;
-uniform float pulse_k = 0.0;
-uniform vec3 pulse_rgb = vec3(0.0);
 uniform bool viewed = false;
 uniform sampler2D drawn : filter_nearest;
 uniform bool looked = false;
@@ -106,11 +83,9 @@ instance uniform vec3 cm2 = vec3(0.0);
 instance uniform vec3 bkl = vec3(0.0);
 instance uniform vec2 fogl = vec2(0.0);
 varying float cue;
-varying vec3 shift;
 varying vec3 base;
 void vertex() {
 	float z = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z * 1000.0;
-	float b0 = floor(COLOR.a * 255.0 + 0.5);
 	base = lit4 ? COLOR.rgb * COLOR.rgb * 4.0 : COLOR.rgb;
 	float nearz = UV2.x;
 	float farz = UV2.y;
@@ -134,39 +109,8 @@ void vertex() {
 		vec3 ir = clamp(floor(vec3(dot(l0, n), dot(l1, n), dot(l2, n)) / 4096.0), 0.0, 32767.0);
 		base = clamp(floor((back * 4096.0 + vec3(dot(c0, ir), dot(c1, ir), dot(c2, ir))) / 4096.0)
 			/ 4096.0, 0.0, 8.0);
-		b0 = min(floor(back.x / 16.0), 254.0);
 		nearz = fog.x;
 		farz = fog.y;
-	}
-	vec3 bk = vec3(b0);
-	if (b0 < 255.0) {
-		if (dark_k >= 0.0) { bk += floor((vec3(%.1f) - bk) * dark_k / 4096.0); }
-		if (light_k >= 0.0) { bk += floor((vec3(%.1f, %.1f, %.1f) - bk) * light_k / 4096.0); }
-		if (worn_on) { bk += floor((worn_rgb - bk) * worn_k / 4096.0); }
-		if (pulse_on) { bk += floor((pulse_rgb - bk) * pulse_k / 4096.0); }
-	}
-	shift = (bk - vec3(b0)) * 16.0 / 4096.0;
-	if (dark_k >= 0.0) {
-		nearz += floor((%.1f - nearz) * dark_k / 4096.0);
-		if (farz - 4096.0 < nearz) { farz = nearz + 4096.0; }
-		farz += floor((%.1f - farz) * dark_k / 4096.0);
-		if (farz < nearz + 4096.0) { nearz = farz - 4096.0; }
-	}
-	if (light_k >= 0.0) {
-		farz += floor((%.1f - farz) * light_k / 4096.0);
-		if (farz < nearz + 4096.0) { nearz = farz - 4096.0; }
-	}
-	if (worn_on) {
-		nearz += floor((worn_near - nearz) * worn_k / 4096.0);
-		if (farz - 4096.0 < nearz) { farz = nearz + 4096.0; }
-		farz += floor((worn_far - farz) * worn_k / 4096.0);
-		if (farz < nearz + 4096.0) { nearz = farz - 4096.0; }
-	}
-	if (pulse_on) {
-		nearz += floor((pulse_near - nearz) * pulse_k / 4096.0);
-		if (farz - 4096.0 < nearz) { farz = nearz + 4096.0; }
-		farz += floor((pulse_far - farz) * pulse_k / 4096.0);
-		if (farz < nearz + 4096.0) { nearz = farz - 4096.0; }
 	}
 	cue = (!cued || nearz >= %.1f || farz <= nearz) ? 0.0
 		: clamp((z - nearz) / (farz - nearz), 0.0, %.6f);
@@ -180,7 +124,7 @@ void fragment() {
 		px.y = %.1f + mod(px.y - %.1f - offset, %.1f);
 	}
 	vec4 c = texture(page, px / 256.0);
-	vec3 lit = max(base + shift, 0.0) * bright;
+	vec3 lit = max(base, 0.0) * bright;
 	ALBEDO = c.rgb * clamp(lit + cue * (vec3(%.6f) - lit), vec3(0.0), vec3(255.0 / 128.0));
 	%s
 }
@@ -200,10 +144,7 @@ var codes := {}                 # a material -> the shader key it was made with
 var mats: Array[ShaderMaterial] = []
 var every: Array[ShaderMaterial] = []   # all of them, for the F2 switch
 var cued := true
-var lights := [-1, -1]
 var bright := 1.0               # the brightness over 0x80 (KFGame.bright), the colour code's
-var worn_blend := []
-var pulse := []
 # texture_scroll_step's rows, a game frame each: one record in the game's
 # memory (0x801aeb20) whatever the level, so the water goes on where it was.
 static var frames := 0
@@ -265,9 +206,7 @@ func world_of(m: BaseMaterial3D) -> ShaderMaterial:
 	var key := "%s %s %s" % [cull, blend, semi]
 	if not _shaders.has(key):
 		var sh := Shader.new()
-		sh.code = CODE % [cull, blend, DARK_BK, LIGHT_BK.x, LIGHT_BK.y, LIGHT_BK.z,
-			DARK_NEAR, DARK_FAR, LIGHT_FAR,
-			CUE_OFF, CUE_CAP, X0, Y0, Y0 + SIZE,
+		sh.code = CODE % [cull, blend, CUE_OFF, CUE_CAP, X0, Y0, Y0 + SIZE,
 			Y0, Y0, SIZE, FAR_COLOUR, MIXED if semi else CUT]
 		_shaders[key] = sh
 	var s := ShaderMaterial.new()
@@ -330,8 +269,7 @@ func semi_of(m: ShaderMaterial, rate: int) -> ShaderMaterial:
 	var sk := "%s %d" % [code[0], rate]
 	if not _semi_shaders.has(sk):
 		var sh := Shader.new()
-		sh.code = CODE % [code[0], RATES[rate][0], DARK_BK, LIGHT_BK.x, LIGHT_BK.y, LIGHT_BK.z,
-			DARK_NEAR, DARK_FAR, LIGHT_FAR,
+		sh.code = CODE % [code[0], RATES[rate][0],
 			CUE_OFF, CUE_CAP, X0, Y0, Y0 + SIZE,
 			Y0, Y0, SIZE, FAR_COLOUR,
 			"if (c.a < 0.01) { discard; }\n\tALPHA = %.2f;" % RATES[rate][1]]
@@ -355,22 +293,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			s.set_shader_parameter("cued", cued)
 
 
-# The darkness's and the light's intensities this frame (-1: none), which the
-# shader blends every vertex's near, far and background colour by, as
-# sub_80034394 blends the record's -- the background off the vertex colour's
-# alpha, the class's red byte (the one tinted background, class 54's, is
-# past the 48 blended and no cell's).
-# @orig game:0x8003456c sub_8003456c  status:transcribed -- the near, the far and the background colour per vertex
-# @orig game:0x800344dc light_records_blend  status:transcribed -- the 48 records (0..0x2f) each through sub_80034394 (player.gd light_blend, verified), which the shader does per vertex by each one's class; the flag at 0x801aeef8 it sets for a light table turned again is the shader's uniforms here
-func set_lights(dark_k: int, light_k: int) -> void:
-	if lights == [dark_k, light_k]:
-		return
-	lights = [dark_k, light_k]
-	for s in every:
-		s.set_shader_parameter("dark_k", float(dark_k))
-		s.set_shader_parameter("light_k", float(light_k))
-
-
 # The brightness, as render_frame puts it into the colour word every frame
 # (0x800422bc) and the drawing routines hand the GTE as its colour code: the
 # lit colour times it over 0x80 before the depth cue, which goes to the far
@@ -382,44 +304,6 @@ func set_bright(b: float) -> void:
 	bright = b
 	for s in every:
 		s.set_shader_parameter("bright", b)
-
-
-# What is worn's lighting this frame -- the groundal shield's, [near, far, k,
-# rgb], or [] for none: blended after the darkness and the light and before
-# an effect's, as player_controller's last stretch (0x80032450) runs after
-# sub_80030e14 and before effect_driver.
-# @orig game:0x8003456c sub_8003456c  status:transcribed -- the groundal shield's call: the near, the far and the background colour per vertex, as sub_80034394 moves the record's
-func set_worn(p: Array) -> void:
-	if p == worn_blend:
-		return
-	worn_blend = p
-	for s in every:
-		s.set_shader_parameter("worn_on", not p.is_empty())
-		if not p.is_empty():
-			s.set_shader_parameter("worn_near", float(p[0]))
-			s.set_shader_parameter("worn_far", float(p[1]))
-			s.set_shader_parameter("worn_k", float(p[2]))
-			s.set_shader_parameter("worn_rgb", Vector3(float(p[3][0]), float(p[3][1]),
-				float(p[3][2])))
-
-
-# An effect's lighting this frame -- earth heal's, antidote's, blessings' --
-# [near, far, k, rgb], or [] for none: blended after the darkness and the
-# light, as effect_driver runs after player_controller.
-# @orig game:0x8003456c sub_8003456c  status:transcribed -- an effect's call: the near, the far and the background colour per vertex, as sub_80034394 moves the record's
-func set_pulse(p: Array) -> void:
-	if p == pulse:
-		return
-	pulse = p
-	for s in every:
-		s.set_shader_parameter("pulse_on", not p.is_empty())
-		if not p.is_empty():
-			s.set_shader_parameter("pulse_near", float(p[0]))
-			s.set_shader_parameter("pulse_far", float(p[1]))
-			s.set_shader_parameter("pulse_k", float(p[2]))
-			if p.size() > 3:
-				s.set_shader_parameter("pulse_rgb", Vector3(float(p[3][0]), float(p[3][1]),
-					float(p[3][2])))
 
 
 const TERRAIN := preload("res://terrain.gd")

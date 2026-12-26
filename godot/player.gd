@@ -1583,9 +1583,8 @@ func _worn() -> void:
 		hp = int(st["hp"])
 	if thrown:
 		_throw(null)
-	var sc := get_node_or_null("../Scroll")
-	if sc and sc.has_method("set_worn"):
-		sc.call("set_worn", blend)
+	if not blend.is_empty():
+		coll.look = KFLightTable.blend(coll.look, blend[3], int(blend[0]), int(blend[1]), int(blend[2]))
 
 
 # --- casting -------------------------------------------------------------------
@@ -3745,29 +3744,9 @@ static func _tint(tints: Array, mode: int, rgb: Array, k: int, add: bool) -> voi
 		rec[2 + i] = KFWeapon.s16((int(rec[2 + i]) if add else 0) + d)
 
 
-# sub_80034394 on one lighting record [r, g, b, near, far] (the bytes at
-# +0x64 and the halves at +0x68, +0x6a): each moved by fixed_madd toward its
-# target by k / 0x1000 -- 0xff in the colour or 0xffff for a distance leaves
-# it -- and the two kept 0x1000 apart. scroll.gd's shader does the distances
-# the same way, vertex by vertex, from the record's near and far.
-# @orig game:0x80034394 sub_80034394  status:verified -- through status_tick, the 48 records light_records_blend blends
-static func light_blend(rec: Array, rgb: Array, near: int, far: int, k: int) -> void:
-	var colour := int(rgb[0]) & 0xFF != 0xFF and int(rgb[1]) & 0xFF != 0xFF \
-		and int(rgb[2]) & 0xFF != 0xFF
-	if colour:
-		for i in 3:
-			rec[i] = (int(rec[i]) + (_s32((int(rgb[i]) - int(rec[i])) * k) >> 12)) & 0xFF
-	if near != 0xFFFF:
-		rec[3] = (int(rec[3]) + (_s32((near - int(rec[3])) * k) >> 12)) & 0xFFFF
-		if int(rec[4]) - 0x1000 < int(rec[3]):
-			rec[4] = (int(rec[3]) + 0x1000) & 0xFFFF
-	if far != 0xFFFF:
-		rec[4] = (int(rec[4]) + (_s32((far - int(rec[4])) * k) >> 12)) & 0xFFFF
-		if int(rec[4]) < int(rec[3]) + 0x1000:
-			rec[3] = (int(rec[4]) - 0x1000) & 0xFFFF
-
-
-# @port helper -- status_tick on the player's fields, its rectangles drawn and its lighting handed to the world's shader
+# The darkness's lighting toward (10, 10, 10), 0x1388 and 0x1770, the light's
+# toward (0xdc, 0xdc, 0xa0) and a far of 0x4650, into tile_look (0x80030e40..).
+# @port helper -- status_tick on the player's fields, its rectangles drawn and its lighting into the frame's tile_look
 func _status() -> void:
 	var st := {"dark_lv": dark[0], "dark_t": dark[1], "light_lv": light[0],
 		"light_t": light[1], "curse_lv": curse[0], "curse_t": curse[1],
@@ -3782,9 +3761,10 @@ func _status() -> void:
 	if not flash_rgb.is_empty():
 		_tint(KFGame.tints, 1, flash_rgb, KFFountains.HALF, true)
 	_tints(KFGame.tints)
-	var sc := get_node_or_null("../Scroll")
-	if sc and sc.has_method("set_lights"):
-		sc.call("set_lights", int(out["dark"]), int(out["light"]))
+	if int(out["dark"]) != -1:
+		coll.look = KFLightTable.blend(coll.look, [0xA, 0xA, 0xA], 0x1388, 0x1770, int(out["dark"]))
+	if int(out["light"]) != -1:
+		coll.look = KFLightTable.blend(coll.look, [0xDC, 0xDC, 0xA0], KFLightTable.NONE, 0x4650, int(out["light"]))
 
 
 # A frame of sub_8005d948, the light ramp a fountain runs in frames of its own

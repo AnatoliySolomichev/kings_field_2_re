@@ -28,11 +28,15 @@ const PENDING := 0x801AEEF8           # the reset's word, which the step clears
 const RECORDS := 64
 const SRC := 48
 const REC := 108
+const BLENDED := 48                   # light_records_blend's bound: the last 16, the fades' and the flames' among them, are never blended
+const NONE := 0xFFFF
 
 static var source := PackedByteArray()  # light_table_source, 64 x 48
 static var pending := 0                 # the word at 0x801aeef8
 static var looks := {}                  # the levels' look records, {level: {address: bytes}}
 static var moved := false              # the source has changed since tile_look was last made of it
+static var mixes := []                  # what the frame has blended into the 48 so far, and the frame before
+static var mixed := []
 static var gen := 0                     # one up whenever the source changes: the objects' lights go again
 
 
@@ -151,6 +155,8 @@ static func reset(look: PackedByteArray) -> PackedByteArray:
 		for j in 0x1C:
 			look[d + 0x50 + j] = source[s + 0x14 + j]
 	pending = 1
+	mixed = mixes
+	mixes = []
 	if moved:
 		moved = false
 		gen += 1
@@ -161,6 +167,8 @@ static func reset(look: PackedByteArray) -> PackedByteArray:
 # matrix turned by one, two and three quarters beside it; the word cleared.
 # @orig game:0x80034300 light_table_step  status:verified -- the game's own over strewn tables, with the word set and clear (tools/against.py)
 static func step(look: PackedByteArray) -> PackedByteArray:
+	if mixes.size() < mixed.size():
+		gen += 1
 	if pending == 0:
 		return look
 	for i in RECORDS:
@@ -169,4 +177,50 @@ static func step(look: PackedByteArray) -> PackedByteArray:
 		look = matrix_turn(look, d, d + 0x28, 2)
 		look = matrix_turn(look, d, d + 0x3C, 3)
 	pending = 0
+	return look
+
+
+# sub_80034394 on one lighting record [r, g, b, near, far] (the bytes at
+# +0x64 and the halves at +0x68, +0x6a): each moved by fixed_madd toward its
+# target by k / 0x1000 -- 0xff in the colour or 0xffff for a distance leaves
+# it -- and the two kept 0x1000 apart.
+# @orig game:0x80034394 sub_80034394  status:verified -- through status_tick, the 48 records light_records_blend blends (tools/status.py; the self-test's the status:)
+static func light_blend(rec: Array, rgb: Array, near: int, far: int, k: int) -> void:
+	if int(rgb[0]) & 0xFF != 0xFF and int(rgb[1]) & 0xFF != 0xFF and int(rgb[2]) & 0xFF != 0xFF:
+		for i in 3:
+			rec[i] = KFLight.madd(int(rec[i]), int(rgb[i]), k) & 0xFF
+	if near != NONE:
+		rec[3] = KFLight.madd(int(rec[3]), near, k) & 0xFFFF
+		if int(rec[4]) - 0x1000 < int(rec[3]):
+			rec[4] = (int(rec[3]) + 0x1000) & 0xFFFF
+	if far != NONE:
+		rec[4] = KFLight.madd(int(rec[4]), far, k) & 0xFFFF
+		if int(rec[4]) < int(rec[3]) + 0x1000:
+			rec[3] = (int(rec[4]) - 0x1000) & 0xFFFF
+
+
+# sub_8003456c (r, g, b, near, far, k) and light_records_blend: each of
+# tile_look's first 48 records blended -- the darkness's, the light's, the
+# groundal shield's and the spells', one over another as they come in the
+# frame, over what light_table_reset has put there.
+# @orig game:0x8003456c sub_8003456c  status:verified -- through whole frames, 19162 of 19162 of the game's own over the 28 levels, tile_look's 6912 bytes after each (tools/worldframe.py, godot/framecheck.gd)
+# @orig game:0x800344dc light_records_blend  status:verified -- the same frames; bit 1 of its flags, the light matrix's, no caller sets, so that arm is not here
+static func blend(look: PackedByteArray, rgb: Array, near: int, far: int, k: int) -> PackedByteArray:
+	if look.size() != RECORDS * REC:
+		return look
+	var how := [rgb, near, far, k]
+	if mixes.size() >= mixed.size() or mixed[mixes.size()] != how:
+		gen += 1
+	mixes.append(how)
+	var made := {}                       # many classes share a background and a fog
+	for i in BLENDED:
+		var o := REC * i + 0x64
+		var key := look.slice(o, o + 8)
+		if not made.has(key):
+			var rec := [look[o], look[o + 1], look[o + 2], _u16(look, o + 4), _u16(look, o + 6)]
+			light_blend(rec, rgb, near, far, KFWeapon.s16(k))
+			made[key] = PackedByteArray([rec[0], rec[1], rec[2], look[o + 3], int(rec[3]) & 0xFF, int(rec[3]) >> 8, int(rec[4]) & 0xFF, int(rec[4]) >> 8])
+		var b: PackedByteArray = made[key]
+		for j in 8:
+			look[o + j] = b[j]
 	return look
