@@ -1929,6 +1929,17 @@ over all 28 levels, 320 menus, 8109 pictures, now and then with SELECT or START
 held and a shoulder, which turn and move it. Nothing of the port's was wrong; a
 spin of 5, a thing not picked again after a paper, or one left picked fails it.
 
+**Found later, and fixed: two more writers of the stack a tornado and a second flash read (2026-12-26).**
+Sequences of 300 frames, one of each kind on every level, where sixty had been
+the rule: 73 629 of 73 629 frames of eleven kinds alike, and what differed before
+that were two words of the stack ("What the walking leaves at `sp+0x28`",
+FORMATS.md). A volley off a vertex whose arm does not aim leaves
+`rot_matrix_y`'s return at `sp+0x28`, so a flash's second one lives long and
+bursts; and a behaviour chosen under level 25's or 27's own code leaves the
+twelve turns of its bearing at `sp+0x50` and `0x54`, where actor_tick's own
+choice lies past them. A third was the check's: level 27's last model is 296 960
+bytes, longer than the room it had, and the menus' draw buffers lay over its end.
+
 **Found later, and fixed: the menus' pictures, held to the game's (2026-12-26).**
 `tools/menuframe.py` ran the menus' code with the drawing stood in for, and each
 page's picture was checked apart, over a state put together for it. Now the

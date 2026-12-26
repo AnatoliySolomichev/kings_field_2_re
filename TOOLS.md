@@ -1218,7 +1218,8 @@ pictures in the last 5996 of them; `load` 12 887 of 12 887, `save` 13 380 of 13 
 What a slot holds off the game's stack is `framecheck.gd _left_over` and
 `_unset`. The build runs level 0's eight; a wide run is a seed of its own over
 levels built into DIR, `KF_EACH=1` for every sequence's first difference:
-(`--frames 200` finds what sixty do not: 2026-12-26, a scene's end and a flash
+(`--frames 300` finds what sixty do not: 2026-12-26, two writers of the stack,
+73 629 of 73 629 frames of eleven kinds after them; `--frames 200` a scene's end and a flash
 after a light) 2026-12-25, 13 090 of 13 090 frames over 27 levels, and with USE and the bows
 6473 of 6473 over all 28; conversations, 13 060 of 13 060, 1297 pages; spells, 6407 of 6407;
 menus, 4432 of 4432 (33 saves) and 5850 of 5850 (27 services);

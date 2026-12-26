@@ -658,9 +658,11 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 			# own angles (+0x40, no half turn) through vec_rotate
 			w = KFWeapon.vec_rotate(coll, int(angles[0]) & 0xFFFF, int(angles[1]) & 0xFFFF,
 				int(angles[2]) & 0xFFFF, [int(f[1]), int(f[2]), int(f[3])])
+			KFCollision.low[0] = KFCollision.UNSAID
 		elif f.size() == 2:
 			vertex = int(f[0])
 			w = vertex_offset(a, vertex)
+			KFCollision.low[0] = 0x80016630      # on the stack, game_sin's return in rot_matrix_y, for an arm that does not aim
 		elif f.size() == 5 and int(f[0]) == 0x8004:
 			var pt: Array = limb_point(a, int(f[1]), int(f[2]), int(f[3]),
 				Vector3i(int(player.get("gx")), int(player.get("gy")), int(player.get("gz"))))

@@ -7445,6 +7445,11 @@ The rest, read and held to the game's own the same way (`spell_hit_check`,
                           arctan_unit's of the aim, from -0x38; arms 0x12 and
                           0x14 theirs from 0x20; where the throw sounds, the
                           sound's bearing's from -0x68
+  a volley off a vertex whose arm does not aim
+                          0x80016630, game_sin's return in rot_matrix_y
+  a behaviour chosen under levels 25's and 27's own code
+                          arctan_unit's of the bearing to the player, from 0x30
+                          (under actor_tick itself, 0x78: past these words)
   none of these           what the last pass of the effects left
   ```
 * **The second moonlight sword's second**, `0x4b` (`0x80056c7c`): model

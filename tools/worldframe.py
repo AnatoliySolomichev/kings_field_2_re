@@ -180,6 +180,11 @@ def _models(lv, cpu):
             where[m] = lo, hi
             c.ram[lo & 0x1FFFFF:(lo & 0x1FFFFF) + len(raw)] = raw
             at[0] = hi + 3 & ~3
+        if m >= 0x80 and where[m][1] > HEAP_END:  # level 27's last one is longer than that: its end over the draw buffers, which a menu's frames fill
+            lo, hi = (a & 0x1FFFFF for a in where[m])
+            raw = anim.load(m - 0x80).raw
+            if c.ram[lo:hi] != raw:
+                c.ram[lo:hi] = raw
         c.wr(c.r[5], 4, where[m][0] if m >= 0x80 else c.rd(MODEL_TABLE + 4 * m, 4))
         return 0
     model_ptr.forget = lambda: (where.clear(), at.__setitem__(0, HEAP))      # another level's come

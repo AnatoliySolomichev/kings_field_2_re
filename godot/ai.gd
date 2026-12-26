@@ -267,7 +267,9 @@ const SCORED_OWN := [0, 1, 2, 3, 4, 5, 9, 0xB, 0xD, 0x12, 0x13, 0x14, 0x16, 0x17
 
 # @port helper -- the bearing from the creature to the player, as actor_behaviour's arms take it
 func _toward(a: Dictionary, player: Vector3i) -> int:
-	return s16(coll.vec_angle(player.x - int(a["px"]), player.z - int(a["pz"])))
+	var b := s16(coll.vec_angle(player.x - int(a["px"]), player.z - int(a["pz"])))
+	coll.arctan_leaves(deep + 0x20)     # on the stack: past the words under actor_tick, over them under a level's own routine
+	return b
 
 
 # Every arm of the 133-arm switch: what a behaviour scores, rand_score of the
@@ -330,8 +332,7 @@ func score(a: Dictionary, rec: Array, dist: int, player: Vector3i) -> int:
 				return 0
 			if not within(int(a["py"]), int(a["height"]), player.y + 0xC8, 0x834):   # 0x8004bc10
 				return 0
-			var brg := s16(coll.vec_angle(player.x - int(a["px"]), player.z - int(a["pz"])))
-			if not facing_test(s16(a["ry"]), brg, int(rec[0x10]) << 4):
+			if not facing_test(s16(a["ry"]), _toward(a, player), int(rec[0x10]) << 4):
 				return 0
 			if cur:
 				return rand_score(int(rec[3]))
@@ -351,8 +352,7 @@ func score(a: Dictionary, rec: Array, dist: int, player: Vector3i) -> int:
 				return 0
 			if u16f(rec, 0x16) < dist or dist < u16f(rec, 0x14):
 				return 0
-			var b19 := s16(coll.vec_angle(player.x - int(a["px"]), player.z - int(a["pz"])))
-			if not facing_test(s16(a["ry"]), b19, int(rec[0xD]) << 4):
+			if not facing_test(s16(a["ry"]), _toward(a, player), int(rec[0xD]) << 4):
 				return 0
 			return rand_score(base)
 		2, 3:
@@ -1782,7 +1782,9 @@ func entry17(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -
 			a["b14"] = 0x37
 			a["b13"] = 0
 			a["fade"] = 0x800
+			deep -= 0x48
 			finish(a, kind, player)
+			deep += 0x48
 	else:
 		return
 	_deeper(0x48, brake.bind(a, int(kind["accel"]), 0xA, others, player))
