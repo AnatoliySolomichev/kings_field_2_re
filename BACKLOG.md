@@ -2012,6 +2012,11 @@ and stands the player by what it works: 20 810 of 20 810 frames over all 28 leve
 as the game's own. The leaves' partner that opcode 0's arm looks after stands
 nowhere on the disc: every gate of levels 12 and 22 has `0xffff` there.
 
+**Found later, and checked: what a part let go runs into (2026-12-26).**
+A part whose leader is gone asks `collide_query` with `0x81`, the tiles and the
+player, and nothing about a fence: `ai.gd let_go_query` answers as the game's own,
+600 of 600 (`tools/routines.py let_go_cases`), and was partial by its marker alone.
+
 **Found later, and fixed: a teleport's half second was drawn at 320 by 240 (2026-12-26).**
 `screen_capture`'s swelling and shrinking picture was the one thing the port drew
 at the console's resolution, on the processor, 6 ms and more a frame. The same

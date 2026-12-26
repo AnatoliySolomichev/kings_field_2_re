@@ -448,6 +448,7 @@ def cases(n=300, snap=SNAP):
     out["music_start"] = music_start_cases(cpu, random.Random(0x15240))
     out["scene_walk"] = scene_walk_cases(cpu, random.Random(0x315F4))
     out["creature_others"] = creature_others_cases(random.Random(0x33F38))
+    out["let_go"] = let_go_cases(random.Random(0x52CCC))
     out["creature_step"] = creature_step_cases(random.Random(0x4DBC8))
     out["creature_point"] = creature_point_cases(random.Random(0x4EDE0))
     out["actor_blow"] = actor_blow_cases(cpu, random.Random(0x4D254))
@@ -2600,6 +2601,37 @@ def creature_others_cases(rg, n=600):
         for k in slots:
             cpu.wr(ACTOR_TABLE + ACTOR_STRIDE * k + 9, 1, 0)
         rows.append([x, y, z, me, r, h, obj] + player + [len(rest)] + flat + tall + [mask & 0x90, hit, 1])
+    return rows
+
+
+def let_go_cases(rg, n=600):
+    """collide_query as a part let go asks it (actor_tick 0x80052ccc), 0x81:
+    the tiles and the player, the game's own over level 0's collision, the
+    cells' counts taken off, the player's marks grid_mark's and one more on
+    the cell now and then. Each row: x, y, z, the radius and height, that
+    mark, the player's three, the mask and 1."""
+    import mipsrun
+    cpu = mipsrun.CPU(open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read())
+    for c in range(6400):
+        a = LEVEL_GRID + 10 * c + 2
+        cpu.wr(a, 1, cpu.rd(a, 1) & 3)
+    rows = []
+    for _ in range(n):
+        x, z = rg.randrange(0x1000, 0x27000), rg.randrange(0x1000, 0x27000)
+        cell = LEVEL_GRID + (z >> 11) * 800 + (x >> 11) * 10
+        y = -(cpu.rd(cell + rg.choice((1, 6)), 1) << 7) + rg.choice((0, -1, 1, rg.randrange(-0x800, 0x400)))
+        r, h = rg.choice((0x100, 0x320, rg.randrange(0x900))), rg.choice((0x400, 0x6A4, rg.randrange(0x100, 0x1000)))
+        reach = r + 0x500
+        player = [v + rg.randrange(-reach, reach) for v in (x, y, z)] if rg.random() < 0.7 else [-0x100000, 0, -0x100000]
+        obj = int(rg.random() < 0.3)
+        cpu.wr(cell + 2, 1, cpu.rd(cell + 2, 1) + 4 * obj)
+        for i, v in enumerate(player):
+            cpu.wr(PLAYER_POS + 4 * i, 4, v & 0xFFFFFFFF)
+        call(cpu, GRID_MARK, player[0], player[2], 0x320, 1)
+        mask = call(cpu, COLLIDE_QUERY, x, y, z, r, h, 0x81)
+        call(cpu, GRID_MARK, player[0], player[2], 0x320, -1)
+        cpu.wr(cell + 2, 1, cpu.rd(cell + 2, 1) - 4 * obj)
+        rows.append([x, y, z, r, h, obj] + player + [mask, 1])
     return rows
 
 

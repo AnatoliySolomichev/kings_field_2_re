@@ -2184,7 +2184,7 @@ func switch_op(a: Dictionary, kind: Dictionary, op: int) -> void:
 
 # collide_query(x, y, z, radius, height, 0x81) as the let-go part asks it:
 # the tiles (1) and the player (0x80).
-# @orig game:0x80033f38 collide_query  status:partial -- mask 0x81 through _query's tiles and player, its fence aside
+# @orig game:0x80033f38 collide_query  status:verified -- mask 0x81, the tiles and the player, no fence (2) asked (tools/routines.py let_go_cases, 600 of 600 of the game's own over level 0's cells, the player about and a mark more now and then; the self-test)
 func let_go_query(a: Dictionary, player: Vector3i) -> int:
 	var keep_r := coll.radius
 	var keep_b := coll.body

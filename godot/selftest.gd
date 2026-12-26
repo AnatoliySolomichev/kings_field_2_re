@@ -5055,6 +5055,22 @@ func _routines() -> bool:
 					if got == 0 and first == "":
 						first = "creature_others %s: godot %s" % [str(c), str(co_got)]
 					co_an.free()
+				"let_go":
+					# ai.gd let_go_query over level 0's collision, an object's mark
+					# on the cell where the case has one
+					var lg := KFCreatureAI.new()
+					lg.coll = coll
+					var lg_occ := coll.occ
+					coll.occ = PackedInt32Array()
+					if int(c[5]) == 1:
+						coll.occ.resize(KFCollision.W * KFCollision.W)
+						coll.occ[(int(c[2]) >> 11) * KFCollision.W + (int(c[0]) >> 11)] = 1
+					var lg_q := lg.let_go_query({"px": c[0], "py": c[1], "pz": c[2], "radius": c[3], "height": c[4]},
+						Vector3i(c[6], c[7], c[8]))
+					coll.occ = lg_occ
+					got = 1 if lg_q == int(c[9]) else 0
+					if got == 0 and first == "":
+						first = "let_go %s: godot %d" % [str(c), lg_q]
 				"drop":
 					# loot.gd drop_record over the case's record, the place and the
 					# yaw off the draws as ai.gd drops takes them
