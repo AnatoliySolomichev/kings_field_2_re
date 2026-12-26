@@ -7060,7 +7060,14 @@ the give-up.) The PAUSE screen and the two views (`sub_8001babc`,
 `sub_8001b5c4`) read with no drain, the views after every frame;
 `pad_wait_release` (`0x80027a40`), which every choice that opens or leaves
 a screen calls (36 callers), lets the latch go and waits for every button
-to be let go. `ui_menu_chrome` with SELECT or START held lets the latch go
+to be let go -- once the two frames of the word that chose are out; it draws
+nothing, and the loop after it reads on the very blank they are let go. The
+lists that turn a thing stand still a little longer: `sub_80027bb4` takes the
+CD's callbacks as one comes up and `sub_80027c8c` puts them back as it goes,
+each ending in two `VSync(4)`, the first counted from the last frame's. The
+guide's page, the map, a paper and the key wait a `VSync(2)` at the least for
+the disc; the last three then draw two frames before they read, and two more
+on the way back. `ui_menu_chrome` with SELECT or START held lets the latch go
 and waits for the blank after next (`VSync(2)`: the library waits until
 the vblank count passes the last VSync's by one, then for the next), so
 the model turns every four blanks. `tools/cardq.py held_run` runs

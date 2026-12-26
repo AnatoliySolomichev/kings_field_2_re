@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin|through|away|load|save|start]
+                                [--only fight|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -34,7 +34,9 @@ game's own.
 
 With --only menu, and in the last four sequences of a level when nothing is
 asked for by --only, the menus are not stood in for but run whole on words of
-their own (tools/menuframe.py); with --only load and save the card's menus
+their own (tools/menuframe.py); with --only pace, and in one sequence more of
+each level, over buttons held and let go, the pad's own three routines let run
+and every look they take at it kept with its blank; with --only load and save the card's menus
 too, over a card of the sequence's own.
 
 A sequence carries what the port is given -- the player's block, the pack,
@@ -470,6 +472,7 @@ def _card(rg, lv, seed, real):
 
 def _job(job, saves=None):
     lv, n, seed, most, only = job
+    pace, only = only == "pace", "menu" if only == "pace" else only      # the menus' pad by its blanks, menuframe.py's
     rg = random.Random((seed * 100 + lv) * 100 + n)
     cpu = mipsrun.level_cpu(lv)
     st = {"next": 1, "pad": 0, "held": [], "pages": [], "left": [], "menus": [], "wants": -1, "gone": False}
@@ -621,8 +624,9 @@ def _job(job, saves=None):
         some = lambda: [rg.choice((UP, DOWN)) for _ in range(rg.randrange(6))]
         st["script"] = ([DOWN] * 5 + ["confirm"] * 2 if only == "load" else []) + some() + ["confirm"] * 2
     if only == "menu":                         # the menus' own code, whole, now and then to QUIT GAME's "yes" first
+        st["pace"] = pace
         menuframe.install(cpu, st, rg)
-        if rg.random() < 0.2:
+        if not pace and rg.random() < 0.2:
             st["script"] = [UP, "confirm", UP, "confirm"] + [0, DOWN, DOWN][:rg.choice((0, 0, 1, 3))] + [rg.choice((UP, DOWN)), "confirm"]
 
     def load(c):
@@ -1085,7 +1089,7 @@ def _job(job, saves=None):
 def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=None):
     jobs = [(lv, n, seed, most, only) for lv in levels for n in range(count)]
     if only is None:                           # and a few with the menus run whole
-        jobs += [(lv, n, seed, most, "menu") for lv in levels for n in range(MENU_SEQUENCES)]
+        jobs += [(lv, n, seed, most, "menu") for lv in levels for n in range(MENU_SEQUENCES)] + [(lv, 0, seed, most, "pace") for lv in levels]
     with ProcessPoolExecutor(12) as pool:
         made, grids = [s for s in pool.map(_job, jobs) if s["frames"]], {}
     for s in made:                             # a level's grid once, a sequence's what differs from it

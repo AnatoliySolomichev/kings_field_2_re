@@ -42,6 +42,7 @@ var pages_run := 0                  # the pages opened
 var quits := 0                      # the games quit in them
 var menus_shown := 0                # and their pictures looked at
 var menus_run := 0                  # how many were
+var looks_run := 0                  # and, on a pad by the blank, their looks at it
 var then := {}                      # the frames on the level the port is on its way into
 var start := {}                    # the title's screen the next game begins on, as tools/menuframe.py title leaves it
 var start_why := ""                # and what of it the port did otherwise
@@ -61,7 +62,7 @@ func _file() -> String:
 func _counted() -> String:
 	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words, %d with the flash's%s" % [ok, n, whole, seqs, lefts, lows,
 		("" if pages_run == 0 else ", %d pages" % pages_run) + \
-		("" if menus_run == 0 else ", %d menus word for word" % menus_run) + ("" if menus_shown == 0 else ", %d of their pictures" % menus_shown) + ("" if quits == 0 else ", %d of them QUIT GAME" % quits)
+		("" if menus_run == 0 else ", %d menus word for word" % menus_run) + ("" if menus_shown == 0 else ", %d of their pictures" % menus_shown) + ("" if looks_run == 0 else ", %d looks at the pad at their blanks" % looks_run) + ("" if quits == 0 else ", %d of them QUIT GAME" % quits)
 		+ ("" if cards_run == 0 else ", %d of them with a card" % cards_run)
 		+ ("" if saves_run == 0 else ", %d saves byte for byte" % saves_run)]
 
@@ -531,6 +532,9 @@ func _page_whole(doc, m: Array) -> void:
 # map's or a paper's one after its first.
 # @port check -- one menu, word for word
 func _menu_whole(menu, m: Dictionary) -> void:
+	if not (m.get("looks", []) as Array).is_empty():
+		_menu_paced(menu, m)
+		return
 	var words: Array = m["words"]
 	var heard := [] if str(m["menu"]) in ["save", "title"] else [0xC]      # the opening's own, played as it came up; the save's comes after its card
 	var pages := []
@@ -658,6 +662,61 @@ func _menu_whole(menu, m: Dictionary) -> void:
 		DirAccess.remove_absolute(KFCard.port_card)
 		cards_run += 1
 	if not shut:
+		menu._close()
+	menus_run += 1
+
+
+# A menu over buttons held and let go, a blank at a time: every blank at which
+# the port's looks at the pad, the drain's looks and the reads, against the
+# game's own three routines', and the chosen row's pulse there (tools/menuframe.py _paced), the port's own
+# process run a blank a call.
+# @port check -- one menu's looks at the pad, blank for blank
+func _menu_paced(menu, m: Dictionary) -> void:
+	var pad: Array = m["pad"]
+	var want := []
+	for l in m["looks"]:
+		if str(l[1]) in ["d", "r"]:
+			want.append([int(l[0]), str(l[1]), int(l[3])])
+	var got := []
+	var b := int(pad[0])
+	var end := int(m["looks"][-1][0])
+	menu.look["pulse"] = int(m["pulse"][0])
+	menu.pad_screen = ""
+	menu.acc = 0.0
+	KFPad.latched = false
+	while str(menu.state) != "" and b <= end + 4:
+		var i := b - int(pad[0]) + 1
+		KFPad.now = int(pad[i]) if i > 0 and i < pad.size() else 0
+		if KFPad.releasing:
+			KFPad.releasing = KFPad.now != 0
+			KFPad.now = 0
+		if str(menu.state) == "load_probe":     # answered as cancelled there
+			menu._set_music_pause(false)
+			menu.pad_screen = "load"
+			menu.state = "system"
+		if str(menu.state) == "please_wait":    # QUIT GAME's
+			menu._answer(-1)
+			quits += 1
+			break
+		var up := str(menu.state)
+		menu.pad_st["polled"] = false
+		menu.pad_st["read"] = false
+		var pulse := int(menu.look["pulse"])
+		menu._process(1.0 / MENU.FRAME_HZ)
+		if bool(menu.pad_st["polled"]):
+			got.append([b, "d", pulse])
+		if bool(menu.pad_st["read"]):
+			got.append([b, "r", 0 if bool(menu.pad_st["put_back"]) else pulse])
+		var k := got.size() - 1
+		if menu_why == "" and k >= 0 and (k >= want.size() or str(got.slice(maxi(k - 1, 0))) != str(want.slice(maxi(k - 1, 0), k + 1))):
+			menu_why = "a menu's looks at the pad, the %s at blank %d: the game %s, the port %s" % [up, b, str(want.slice(maxi(k - 2, 0), k + 3)), str(got.slice(maxi(k - 2, 0)))]
+			break
+		b += 1
+	looks_run += got.size()
+	if menu_why == "" and (got.size() != want.size() or str(menu.state) != ""):
+		menu_why = "a menu's looks at the pad: the game %d, the port %d, %s" % [want.size(), got.size(), "up still" if str(menu.state) != "" else "gone"]
+	KFPad.releasing = false
+	if str(menu.state) != "":
 		menu._close()
 	menus_run += 1
 

@@ -201,10 +201,10 @@ static func poll() -> void:
 
 # pad_wait_release (0x80027a40): PadRead(1) over and over until its low half
 # is 0 -- every button let go, not one pressed -- after a menu's choice. The
-# game waits there; the port's frames go on, and poll reads nothing until
-# then, so the press that ended a screen is not read again by what comes
+# game waits there; the port's frames go on -- not a menu's own (KFMenu._stands)
+# -- and poll reads nothing until then, so the press that ended a screen is not read again by what comes
 # after it.
-# @orig game:0x80027a40 pad_wait_release  status:transcribed -- the latch let go (gp+0x34 0), and the wait as words of nothing while the frames go on
+# @orig game:0x80027a40 pad_wait_release  status:verified -- the latch let go (gp+0x34 0), and the wait as words of nothing while the frames go on: tools/worldframe.py --only pace, the game's own three pad routines let run through whole menus, 59 507 looks in 8076 of 8076 frames over all 28 levels at their blanks
 static func wait_release() -> void:
 	latched = false
 	releasing = true

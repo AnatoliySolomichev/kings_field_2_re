@@ -48,7 +48,7 @@ const MODEL_SCREENS := ["use_item", "equip_list", "button_list", "storage_list",
 # the screens whose pad is ui_menu_chrome's, which lets the latch go while
 # SELECT or START is held
 const CHROME_SCREENS := ["use_item", "equip_list", "button_list", "storage_list", "shop_list",
-	"sage", "equip", "magic_list", "use_magic"]
+	"sage", "equip", "magic_list", "use_magic", "smith"]
 # The equipment's three lists and their prompts, whose loops ask for the
 # guide themselves after the chrome (equip_screen_press)
 const EQUIP_SCREENS := ["equip_list", "magic_list", "button_list", "equip_prompt", "magic_prompt",
@@ -1937,7 +1937,7 @@ static func order(o: Dictionary) -> Array:
 # A screen's loop between its reads of the pad, fresh: the next blank reads.
 # @port helper -- pad_blank's state as a screen opens
 static func pad_state() -> Dictionary:
-	return {"phase": 0, "drain": -1, "wait": 0, "polled": false, "put_back": false}
+	return {"phase": 0, "drain": -1, "wait": 0, "polled": false, "put_back": false, "read": false, "plan": [], "blank": 0, "last": 0, "let_go": false, "until": -1}
 
 
 # One blank of a menu screen's loop, as the game's screens run it, `word`
@@ -1960,6 +1960,7 @@ static func pad_blank(st: Dictionary, word: int, kind: int) -> int:
 	word &= 0xFFFF
 	st["polled"] = false
 	st["put_back"] = false
+	st["read"] = false
 	if int(st["wait"]) > 0:
 		st["wait"] = int(st["wait"]) - 1
 		return WAITING
@@ -1970,6 +1971,7 @@ static func pad_blank(st: Dictionary, word: int, kind: int) -> int:
 			return -1
 		if kind != 1 or not KFPad.latched:
 			st["phase"] = 1
+			st["read"] = true
 			return KFPad.read_latch(word)
 		KFPad.latched = false               # 0x800279f4: the latch let go
 		d = 0
@@ -1981,7 +1983,73 @@ static func pad_blank(st: Dictionary, word: int, kind: int) -> int:
 		st["put_back"] = true               # 0x80027a28: eight blanks held, gp+0x4c 0
 	st["drain"] = -1
 	st["phase"] = 1
+	st["read"] = true
 	return KFPad.read_latch(word)
+
+
+# The screens that turn a thing, by whose loop it is: the CD's callbacks are
+# taken as one comes up (sub_80027bb4) and put back as it goes (sub_80027c8c),
+# each ending in two VSync(4), in which nothing is drawn. A question, a page or
+# a map over such a list leaves its model be.
+const MODEL_OWNERS := {"use_item": 1, "use_magic": 2, "equip_list": 3, "magic_list": 4, "button_list": 5,
+	"storage": 6, "storage_list": 6, "shop": 7, "shop_list": 7, "sage": 8}
+# The three views (sub_8001babc, sub_8001b5c4, sub_8001c030) and the guide's
+# page read theirs off the disc: a VSync(2) at the least, and the buttons.
+const VIEWS := ["map", "paper", "key"]
+const OVER_LIST := ["prompt", "guide", "map", "paper", "key", "use_magic_prompt", "equip_prompt", "magic_prompt", "button_prompt"]
+var model_owner := 0
+var from_view := false               # whether the screen before is one of the views
+
+
+# The screen up, and in a list whose question is of the same state, which of
+# the two: what pad_wait_release is asked by.
+# @port helper -- the state, told apart where the game has two loops
+func _screen() -> String:
+	match state:
+		"shop_list":
+			return state + str(stall.get("mode", 0))
+		"storage_list":
+			return state + str(stash.get("mode", 0))
+		"smith":
+			return state + str(int(bool(smith.get("asking", false))))
+	return state
+
+
+# Whether this blank goes by before the screen reads the pad, by what is left
+# of its plan: `f` a frame, `w` the buttons let go, a number that VSync, so
+# many blanks from the last frame or VSync, one at the least. All but the
+# frames take no blank of their own once they are done.
+# @orig game:0x80027c64 sub_80027bb4+0xb0  status:verified -- its two VSync(4): tools/worldframe.py --only pace, 59 507 looks at the pad in 8076 of 8076 frames over all 28 levels, each at the game's own blank; left out either way, or the wait, and it fails
+# @orig game:0x80027d60 sub_80027c8c+0xd4  status:verified -- and its own two, the same
+func _stands() -> bool:
+	var plan: Array = pad_st["plan"]
+	pad_st["blank"] = int(pad_st["blank"]) + 1
+	var now := int(pad_st["blank"])
+	while not plan.is_empty():
+		if plan[0] is String and plan[0] == "f":
+			plan.remove_at(0)
+			pad_st["last"] = now + 1
+			pulse_step()
+			return true
+		if plan[0] is String:
+			if not pad_st["let_go"]:
+				if not KFPad.releasing:     # else asked for by the word itself
+					KFPad.wait_release()
+					KFPad.releasing = KFPad.now != 0
+				pad_st["let_go"] = true
+			if KFPad.releasing:
+				return true
+			pad_st["let_go"] = false
+			plan.remove_at(0)
+			continue
+		if int(pad_st["until"]) < 0:
+			pad_st["until"] = maxi(int(pad_st["last"]) + int(plan[0]), now + 1)
+		if now < int(pad_st["until"]):
+			return true
+		pad_st["last"] = now
+		pad_st["until"] = -1
+		plan.remove_at(0)
+	return false
 
 
 # @port engine -- the menu button opens it; its own frames at 60 a second while it is up, a blank each
@@ -1997,18 +2065,36 @@ func _process(dt: float) -> void:
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / FRAME_HZ and state != "":
 		acc -= 1.0 / FRAME_HZ
-		if state != pad_screen:
+		var screen := _screen()
+		if screen != pad_screen:
 			# a screen come up: the game has every one wait for every button
 			# to be let go first (pad_wait_release's 36 callers, pause_menu's
 			# at 0x8001a7f4 among them, each after the choice that opened it),
-			# and its loop reads on its first blank
-			KFPad.wait_release()
+			# once the two frames of the word that chose it are out; it draws
+			# none while it waits, and its loop reads on the very blank they
+			# are let go
 			pad_st = pad_state()
-			pad_screen = state
+			var owner: int = MODEL_OWNERS.get(state, model_owner if state in OVER_LIST else 0)
+			var plan: Array = ["f", "w"]
+			if pad_screen == "":           # two frames as it comes up, and a shop's or the sage's model
+				plan = ["w"] if state in UNDRAINED else ["f", "f", "w"] + ([4, 4] if owner != 0 else [])
+			elif state in VIEWS:
+				plan = [2, "w", "f", "f"]
+			elif from_view:                 # back from one of them
+				plan = ["w", "f", "f"]
+			elif state == "guide":
+				plan = ["f", 2, "w"]
+			elif owner != model_owner:
+				plan += ([4, 4] if model_owner != 0 else []) + ([4, 4] if owner != 0 else [])
+			pad_st["plan"] = plan
+			from_view = state in VIEWS
+			model_owner = owner
+			pad_screen = screen
+		if _stands():
+			continue
 		var kind := 2 if state in EVERY_FRAME else (0 if state in UNDRAINED else 1)
-		# the word as the pad leaves it this blank: nothing while every
-		# button is still to be let go (KFPad.poll's word is the frame's)
-		var w := pad_blank(pad_st, 0 if KFPad.releasing else KFPad.now, kind)
+		# the word as the pad leaves it this blank (KFPad.poll's is the frame's)
+		var w := pad_blank(pad_st, KFPad.now, kind)
 		if bool(pad_st["put_back"]):
 			look["pulse"] = 0               # pad_drain_press gave up: gp+0x4c 0
 		if w == WAITING:
@@ -2016,8 +2102,10 @@ func _process(dt: float) -> void:
 		if w >= 0:
 			_step(w)
 			if state == "main":
-				readout_test(0 if KFPad.releasing else KFPad.now)
+				readout_test(KFPad.now)
 			_heard()
+			if state != pad_screen and (state in VIEWS or pad_screen in VIEWS):
+				continue                    # the word that opens a view or shuts it has no frames of its own
 		pulse_step()
 	if state == "":
 		pad_screen = ""
@@ -2842,7 +2930,7 @@ static func card_box(which: String, answer := 0) -> Array:
 
 # sub_80020fe8 (lines, n, x, y, w, h, legend): sub_8001eb3c's box with the
 # system page's line 5 its title, always -- menu_save's and save_to_slot's.
-# @orig game:0x80020fe8 sub_80020fe8  status:transcribed -- message_box with page 3's line 5 for its title, which sub_8001eb3c reads by its argument
+# @orig game:0x80020fe8 sub_80020fe8  status:verified -- message_box with page 3's line 5 for its title, which sub_8001eb3c reads by its argument: the save's boxes sprite for sprite in the game's own run whole, tools/worldframe.py --only save; line 4 fails it
 func save_message(o: Dictionary, lines: Array, x: int, y: int, w: int, h: int, legend: int) -> void:
 	message_box(o, look, 5, lines, x, y, w, h, legend)
 
@@ -3065,13 +3153,16 @@ func _step(press: int) -> void:
 	look["cancel"] = int(KFPad.menu_buttons[3])
 	var confirm := int(KFPad.menu_buttons[0])
 	var cancel := int(KFPad.menu_buttons[1])
-	if state in CHROME_SCREENS and press & (KFMenuModel.SELECT | KFMenuModel.START):
+	if state in CHROME_SCREENS and not _screen().ends_with("1") and press & (KFMenuModel.SELECT | KFMenuModel.START):
 		# ui_menu_chrome lets pad_read_latch's latch go while SELECT or START
 		# is held, and waits for the blank after next (VSync(2)): no drain
 		# before the next read, so the model turns, and a move repeats, every
 		# four blanks for as long as they are held
-		KFPad.latched = false            # @orig game:0x800227a8 ui_menu_chrome+0x4ac  status:transcribed
+		KFPad.latched = false            # @orig game:0x800227a8 ui_menu_chrome+0x4ac  status:verified -- tools/worldframe.py --only pace, 59 507 looks at the pad over all 28 levels at the game's own blanks
 		pad_st["wait"] = 2
+	elif state == "sound" and press & (KFMenuModel.SELECT | KFMenuModel.START):
+		KFPad.latched = false            # @orig game:0x8001ee20 menu_sound+0x19c  status:verified -- tools/worldframe.py --only pace, as the chrome's
+		pad_st["wait"] = 1               # its own copy of it, with a VSync(0)
 	match state:
 		"pause":
 			# sub_8001a634's loop: one pad word every two frames until one holds

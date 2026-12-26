@@ -1115,7 +1115,7 @@ order, the game's own, against the port's scene run by `player.gd _tick`
 python3 tools/worldframe.py                          level 0's sequences, and what they went through
 python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
                             [--seed N] [--sequences N] [--frames N]
-                            [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin|through|away|load|save|start]
+                            [--only fight|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
@@ -1138,7 +1138,7 @@ it. The nodes run in the scene's order while something holds. The story flags an
 compared too, and the level grid: its 64 000 bytes against the port's grid and
 the collision's copies of it, and each cell's count against the marks of the
 objects, the creatures and the player. A sequence ends where another level is asked for;
-`level_load` answers that a change of the same level is in. `--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin|through|away|load|save|start` makes every
+`level_load` answers that a change of the same level is in. `--only fight|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start` makes every
 sequence begin that way; `scene` is on one of the nine rectangles a scene begins
 on, on a pad of its own level, or before a talker whose inn's night is taken, `str_play` and the fades stood
 in for -- 130 frames see one to its end; `spell` is a fight with ACTION alone, `item` the pause menu every
@@ -1206,7 +1206,11 @@ a yaw, a flame's clock, a walker -- fails it.
 `menu`, and four sequences a level when nothing is asked for, stands no menu in:
 `pause_menu` and every screen under it, the shops, the inns, the sage and the
 smith run as the game's own code on words drawn at random, sixty and then the
-cancel until the menu is gone (`tools/menuframe.py`), and the port's menu is
+cancel until the menu is gone (`tools/menuframe.py`) -- with `--only pace` over
+buttons held some blanks and let go, `pad_wait_release`, `pad_drain_press` and
+`pad_read_latch` let run too, every look they take at the pad kept with its
+blank and the row's pulse, and `framecheck.gd _menu_paced` gives the port's own
+process a blank a call -- and the port's menu is
 handed the same words. Compared as each goes: the words it read, its sounds
 in order, the pages it had read off the disc, the options, the bindings, the
 lists' cursors, shop 0's stock -- and the world after it as ever. And the

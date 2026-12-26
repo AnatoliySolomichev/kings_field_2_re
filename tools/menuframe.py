@@ -66,6 +66,7 @@ UP, DOWN, LEFT, RIGHT, TRIANGLE, SELECT, START, L1, R1 = 0x1000, 0x4000, 0x8000,
 EATEN = 9                                          # item_consume's own, player.gd's to play
 PULSES = GP + 0x4C                                 # the chosen row's pulse, the second's, and 0 when the choice has just moved
 MOST = 60                                          # the words before it is time to go
+WAIT, DRAIN, MODEL_BEGIN = 0x80027A40, 0x800279D8, 0x80027BB4      # pad_wait_release and pad_drain_press, let run in a menu paced by blanks, and sub_80027bb4
 
 
 def kept(cpu):
@@ -95,6 +96,63 @@ def summed(lines):
 
 def packed(b):
     return base64.b64encode(zlib.compress(bytes(b), 9)).decode()
+
+
+def _paced(cpu, st, rg, up):
+    """The pad's own three routines let run -- pad_wait_release, pad_drain_press
+    and pad_read_latch -- over buttons held for some blanks and let go: PadRead
+    hands the word of the blank it is asked in; frame_end waits a blank,
+    VSync(0) one and VSync(n) until n past the last, and pad_wait_release's own loop, which asks
+    for none, until the next. Each menu's "looks": the blank, whose look it is
+    (`w` the wait's, `d` the drain's, `r` the read) the word and the pulse as it stands; and its "pad", the first blank and the word of
+    each from there."""
+    pad, vsync, drawn = cpu.hooks[mipsrun.PAD_READ], cpu.hooks[mipsrun.VSYNC], cpu.hooks[FRAME_END]
+    for a in (PAD_LATCH, WAIT, DRAIN):
+        cpu.hooks.pop(a, None)
+    now = {"blank": 0, "left": 0, "word": 0, "last": 0}
+
+    def step(n):
+        for _ in range(n):
+            if up:
+                up[-1].setdefault("pad", [now["blank"]]).append(now["word"])
+            now["blank"] += 1
+            if now["left"]:
+                now["left"] -= 1
+                continue
+            c = cpu
+            confirm, cancel = c.rd(GP + 0x38, 4), c.rd(GP + 0x3C, 4)
+            late = len(up[-1]["looks"]) > 400 if up else True
+            now["word"] = 0 if now["word"] and rg.random() < 0.7 else cancel if late else rg.choice(
+                (UP, DOWN, DOWN, confirm, confirm, cancel, LEFT, RIGHT, TRIANGLE, SELECT, START, SELECT | RIGHT, START | DOWN))
+            now["left"] = rg.choice((0, 1, 2, 3, 4, 7, 8, 9, 10, 12, 21))
+
+    def asked(c):
+        if not up:
+            return pad(c)
+        ra = c.r[31]
+        if ra == HELD:
+            return now["word"]
+        kind = "w" if WAIT <= ra < WAIT + 0x30 else "d" if DRAIN <= ra < DRAIN + 0x68 else "r" if PAD_LATCH <= ra < PAD_LATCH + 0x34 else hex(ra)
+        up[-1]["looks"].append([now["blank"], kind, now["word"], mipsrun.s32(c.rd(PULSES, 4))])
+        w = now["word"]
+        if kind == "w" and w:
+            step(1)
+        return w
+    cpu.hooks[mipsrun.PAD_READ] = asked
+
+    def waited(n):
+        """VSync(0) or VSync(n), as 0x8007910c counts: at least a blank, and n from the last VSync's."""
+        step(max(now["last"] + n - now["blank"], 1))
+        now["last"] = now["blank"]
+
+    def blank(c):
+        vsync(c)
+        if mipsrun.s32(c.r[4]) >= 0 and c.r[4] != 1:
+            waited(c.r[4])
+        return 0
+    cpu.hooks[mipsrun.VSYNC] = blank
+    cpu.hooks[FRAME_END] = lambda c: drawn(c) or waited(0) or 0
+    cpu.hooks[MODEL_BEGIN] = lambda c: waited(4) or waited(4) or 0      # its last two calls, past the CD's callbacks
 
 
 def title(cpu, rg, card, choice, script):
@@ -162,7 +220,7 @@ def install(cpu, st, rg, card=None):
         if up:
             return                                 # menu_inn from inside itself: never
         ra = c.r[31]
-        up.append({"menu": NAMES[c.pc] if c.pc in NAMES else "title" if c.pc == TITLE_SCREEN else "save", "words": [], "heard": [], "pages": [], "shown": [],
+        up.append({"menu": NAMES[c.pc] if c.pc in NAMES else "title" if c.pc == TITLE_SCREEN else "save", "words": [], "heard": [], "pages": [], "shown": [], "looks": [],
                    "pulse": [mipsrun.s32(c.rd(PULSES + 4 * i, 4)) for i in range(3)],
                    "model": [read_of[0], bytes(c.ram[MODEL & 0x1FFFFF:][:0x178]).hex()]})
         if card:
@@ -209,7 +267,10 @@ def install(cpu, st, rg, card=None):
         return w
     cpu.hooks[PAD_LATCH] = latch
     pad = cpu.hooks[mipsrun.PAD_READ]
-    cpu.hooks[mipsrun.PAD_READ] = lambda c: up[-1]["words"][-1] if up and c.r[31] == HELD else pad(c)
+    if st.get("pace"):
+        _paced(cpu, st, rg, up)
+    if not st.get("pace"):
+        cpu.hooks[mipsrun.PAD_READ] = lambda c: up[-1]["words"][-1] if up and c.r[31] == HELD else pad(c)
 
     def heard(what):
         if up:

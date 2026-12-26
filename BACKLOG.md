@@ -1962,6 +1962,25 @@ title for QUIT GAME, END.EXE with all its movies or with the last alone: 40 of
 40. The three arms were written in two places of the port; now they are one
 function (`game.gd exit_to`), and the QUIT GAME of the menu goes out by it.
 
+**Found later, and fixed: the menus stand still where the game's do (2026-12-26).**
+The pad's three routines -- `pad_wait_release`, `pad_drain_press`,
+`pad_read_latch` -- were stood in for when the menus were run whole, so when a
+menu reads the pad was held to nothing but the listing. Now they run
+(`tools/worldframe.py --only pace`): buttons held some blanks and let go, every look at
+the pad at its blank and the chosen row's pulse there, 59 507 looks in 8076 of 8076
+frames over all 28 levels, and 4723 of 4723 with another seed. The port read a few
+blanks early, and pulsed while the game stood still:
+- a list that turns a thing takes eight blanks to come up and eight to go (two
+  `VSync(4)` each, `sub_80027bb4` and `sub_80027c8c`), and the port took none;
+- while a screen waits for the buttons to be let go it draws nothing, and the pulse
+  stands; the port's went on;
+- the smith's list repeats every four blanks with SELECT or START held, as the
+  others do, and OPTION 1 every three; a question over the storage or the shop does not;
+- STORE's, TAKE OUT's and the shop's question waits for the buttons too: the state is
+  the list's own, so the port did not ask;
+- the map, a paper and the key draw two frames before they read, and two coming back.
+The disc's own time is still not there: a page is in at once.
+
 **Found later, and fixed: a creature shot down in flight lies a step off its home (2026-12-26).**
 A dead creature's body gone, `actor_tick` puts it home inside its arm -- and goes
 on: the brake and the vertical move take it one more step, from its home, with the
