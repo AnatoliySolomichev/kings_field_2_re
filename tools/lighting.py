@@ -308,7 +308,9 @@ def faces_check(out=sys.stdout, models=None, seed=0x6F, turns=2):
     turned at random before the eye -- each packet it files against the
     triangles tools/level3d.py emit_object makes of the model, coloured by
     the light left in the GTE and each corner's own normal. The fog is out of
-    it (tools/routines.py and FORMATS.md, "The depth cue")."""
+    it (tools/routines.py and FORMATS.md, "The depth cue"). The near walker,
+    model_prims_flag40, has each face cut in four by the library: the plain
+    one's corners on the screen have to be among its pieces', places, texels and colours."""
     import collections
     import random
     import anim
@@ -320,8 +322,46 @@ def faces_check(out=sys.stdout, models=None, seed=0x6F, turns=2):
     ram0 = open(os.path.join(ROOT, "out", "snap", "a1.ram"), "rb").read()
     models = models or list(range(3, 420, 3)) + list(range(556, 1420, 11))
     S, HEAP = 0x801FF000, 0x80100000                      # the packets are built from 0x80130000
-    n = ok = seen = smooth = 0
+    n = ok = seen = smooth = near = found = 0
     first = None
+    def drawn(raw, m, at, angles, tint, flags):
+        """The machine after draw_model_plain drew the model: by model_prims, or with flags 0x40 by the near walker."""
+        cpu = mipsrun.menu_cpu(ram0)
+        mipsrun.geom(cpu)
+        cpu.call(0x80035630)                  # frame_begin_3d
+        cpu.ram[HEAP & 0x1FFFFF:(HEAP & 0x1FFFFF) + len(raw)] = raw
+        cpu.wr(MODEL_TABLE + 4 * (0x80 + m), 4, HEAP)
+        cpu.call(TMD_INDICES, HEAP + struct.unpack_from("<I", raw, 8)[0])      # plain indices to byte offsets
+        cpu.call(FOG_RANGE_SET, 18000, 22000)
+        cpu.hooks[FOG_RANGE_SET] = lambda c: 0
+        for i, v in enumerate((0, 0, 0, 0)):
+            cpu.wr(S + 4 * i, 4, v)
+        for i in range(3):
+            cpu.wr(S + 0x10 + 2 * i, 2, 0)
+        cpu.call(VIEW_POSE_SET, S, S + 0x10)
+        for i, v in enumerate(at):
+            cpu.wr(S + 4 * i, 4, v & 0xFFFFFFFF)
+        for i in range(3):
+            cpu.wr(S + 0x10 + 2 * i, 2, angles[i])
+            cpu.wr(S + 0x20 + 2 * i, 2, 0x1000)
+        sp = mipsrun.STACK - 0x400
+        for i, v in enumerate((S + 0x20, 0, VIEW_MATRIX, 0x80, 0, tint, 0x800, flags, 0)):
+            cpu.wr(sp + 0x10 + 4 * i, 4, v)
+        cpu.wr(0x1F800008, 4, cpu.rd(OT_POINTER, 4))      # render_walk's, where the walkers file
+        cpu.r[29], cpu.r[31], cpu.pc = sp, mipsrun.RETURN, DRAW_PLAIN
+        cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7] = 2, 0x80 + m, S, S + 0x10
+        cpu.until(frozenset((mipsrun.RETURN,)), 20_000_000)
+        return cpu
+
+    def corners(cpu):
+        """[(texture page, palette, its corners -- place, texel, colour)] of the packets filed."""
+        for _d, p in gpuframe.frame(cpu.ram, cpu.ram[mipsrun.DRAW_BUFFER & 0x1FFFFF]):
+            if p["kind"] != "sprite" and "uvs" in p:
+                words = p.get("rgbs") or [p["rgb"]]
+                words = words if len(words) == len(p["uvs"]) else words[:1] * len(p["uvs"])
+                yield (p["tpage"] & 0x1F, p["clut"],
+                       [(xy, tuple(uv), (w & 255, w >> 8 & 255, w >> 16 & 255)) for xy, uv, w in zip(p["pts"], p["uvs"], words)])
+
     for m in models:
         try:
             raw = anim.load(m).raw
@@ -330,32 +370,10 @@ def faces_check(out=sys.stdout, models=None, seed=0x6F, turns=2):
             continue
         if max((max(map(abs, v)) for v in objs[0].verts), default=0) > 8000 or len(raw) > 0x30000:
             continue                              # reaches into the fog, or into the packets
-        for _ in range(turns):
-            cpu = mipsrun.menu_cpu(ram0)
-            mipsrun.geom(cpu)
-            cpu.call(0x80035630)                  # frame_begin_3d
-            cpu.ram[HEAP & 0x1FFFFF:(HEAP & 0x1FFFFF) + len(raw)] = raw
-            cpu.wr(MODEL_TABLE + 4 * (0x80 + m), 4, HEAP)
-            cpu.call(TMD_INDICES, HEAP + struct.unpack_from("<I", raw, 8)[0])      # plain indices to byte offsets
-            cpu.call(FOG_RANGE_SET, 18000, 22000)
-            cpu.hooks[FOG_RANGE_SET] = lambda c: 0
-            for i, v in enumerate((0, 0, 0, 0)):
-                cpu.wr(S + 4 * i, 4, v)
-            for i in range(3):
-                cpu.wr(S + 0x10 + 2 * i, 2, 0)
-            cpu.call(VIEW_POSE_SET, S, S + 0x10)
-            for i, v in enumerate((rng.randrange(-0x200, 0x200), rng.randrange(-0x200, 0x600), rng.randrange(0x1000, 0x2000))):
-                cpu.wr(S + 4 * i, 4, v & 0xFFFFFFFF)
-            for i in range(3):
-                cpu.wr(S + 0x10 + 2 * i, 2, rng.randrange(0x1000))
-                cpu.wr(S + 0x20 + 2 * i, 2, 0x1000)
-            sp = mipsrun.STACK - 0x400
-            for i, v in enumerate((S + 0x20, 0, VIEW_MATRIX, 0x80, 0, rng.choice((NONE, NONE, rng.randrange(64))), 0x800, 0, 0)):
-                cpu.wr(sp + 0x10 + 4 * i, 4, v)
-            cpu.wr(0x1F800008, 4, cpu.rd(OT_POINTER, 4))      # render_walk's, where the walkers file
-            cpu.r[29], cpu.r[31], cpu.pc = sp, mipsrun.RETURN, DRAW_PLAIN
-            cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7] = 2, 0x80 + m, S, S + 0x10
-            cpu.until(frozenset((mipsrun.RETURN,)), 20_000_000)
+        for turn in range(turns):
+            pose = ([rng.randrange(-0x200, 0x200), rng.randrange(-0x200, 0x600), rng.randrange(0x1000, 0x2000)],
+                    [rng.randrange(0x1000) for _ in range(3)], rng.choice((NONE, NONE, rng.randrange(64))))
+            cpu = drawn(raw, m, *pose, 0)
             llm, lcm = _gte_matrix(cpu, 8), _gte_matrix(cpu, 16)
             bk = [cpu.gc[13 + i] & 0xFFFFFFFF for i in range(3)]
 
@@ -370,23 +388,109 @@ def faces_check(out=sys.stdout, models=None, seed=0x6F, turns=2):
                 for t in range(0, len(bag[0]), 3):
                     uv = tuple((round(u * 256), round(v * 256)) for u, v in bag[2][t:t + 3])
                     have[page & 0x1F, clut, uv].add(tuple(c[:3] for c in bag[3][t:t + 3]))
-            for _d, p in gpuframe.frame(cpu.ram, cpu.ram[mipsrun.DRAW_BUFFER & 0x1FFFFF]):
-                if p["kind"] == "sprite" or "uvs" not in p:
-                    continue
+            plain = list(corners(cpu))
+            for page, clut, cs in plain:
+                for tri in level3d.FRONT[:1 + (len(cs) == 4)]:
+                    n += 1
+                    want = have.get((page, clut, tuple(cs[i][1] for i in tri)), set())
+                    got = tuple(cs[i][2] for i in tri)
+                    smooth += len(set(got)) > 1
+                    ok += got in want
+                    if got not in want and first is None:
+                        first = f"model {m}: the game {got}, the port {sorted(want)[:3]}"
+            if turn == 0:
+                pieces = {(page, clut, c) for page, clut, cs in corners(drawn(raw, m, *pose, 0x40)) for c in cs}
+                for page, clut, cs in plain:
+                    if any(not (0 <= x < 320 and 0 <= y < 240) for (x, y), _uv, _rgb in cs):
+                        continue                  # the library leaves out the pieces off the screen
+                    near += len(cs)
+                    found += sum((page, clut, c) in pieces for c in cs)
+        seen += 1
+    print(f"  the colour of every corner a model is drawn with, against the game's own walker over "
+          f"{seen} models of the disc: {ok} of {n} triangles, {smooth} of them of more than one colour; "
+          f"and the near walker's pieces have {found} of {near} corners of the plain one's faces", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return n > 0 and ok == n and found == near
+
+
+DRAW_AT_EYE = 0x800400AC
+SIDE_OT = 0x801A91B8             # the word that names the small ordering table of the frame in hand
+SKY_BASE = 0xDD                  # render_walk hands draw_model_at_eye type - 0xdd
+
+
+def sky_check(out=sys.stdout, seed=0x51, turns=12):
+    """The colour of every corner of the sky: draw_model_at_eye with its own
+    walker (0x80039428) over the dome of every level that has one, as
+    render_walk hands it, the eye turned at random -- each packet against the
+    triangles tools/level3d.py build_sky_gltf bakes, lit by the class at the
+    record's +0x3b, and every other time by a class at random: the disc's own
+    lights the dome evenly, one colour all over."""
+    import collections
+    import random
+    import gpuframe
+    import level3d
+    import mipsrun
+    import modelbank
+    import objload
+    rng = random.Random(seed)
+    ram0 = open(os.path.join(ROOT, "out", "snap", "a1.ram"), "rb").read()
+    S = 0x801FF000
+    look = table()
+    n = ok = 0
+    levels, colours = [], set()
+    first = None
+    for lv in range(28):
+        o = next((r for r in objload.Load(lv).recs.values() if r["cls"] == level3d.SKY_CLASS), None)
+        if o is None:
+            continue
+        levels.append(lv)
+        index, tail = o["type"] - SKY_BASE, o["tail"]
+        for turn in range(turns):
+            cls = tail[3] & 0x7F if turn % 2 == 0 else rng.randrange(64)
+            groups = {}
+            light = level3d.light_class(look, cls, 0)
+            level3d.emit_object(modelbank.load(index)[1], lambda v: v, lambda raw, light=light: level3d.shade(raw, *light), groups)
+            have = collections.defaultdict(set)
+            for (page, clut, _semi), bag in groups.items():
+                for t in range(0, len(bag[0]), 3):
+                    uv = tuple((round(u * 256), round(v * 256)) for u, v in bag[2][t:t + 3])
+                    have[page & 0x1F, clut, uv].add(tuple(tuple(min(255, int(4 * x * x * 0x80 + 1e-6)) for x in c[:3])
+                                                          for c in bag[3][t:t + 3]))
+            cpu = mipsrun.menu_cpu(ram0)
+            mipsrun.geom(cpu)
+            cpu.call(0x80035630)                  # frame_begin_3d
+            cpu.ram[TILE_LOOK & 0x1FFFFF:(TILE_LOOK & 0x1FFFFF) + len(look)] = look
+            for i in range(4):
+                cpu.wr(S + 4 * i, 4, 0)
+            for i, v in enumerate((rng.randrange(-0x300, 0x300), rng.randrange(0x1000), 0)):
+                cpu.wr(S + 0x10 + 2 * i, 2, v)
+            cpu.call(VIEW_POSE_SET, S, S + 0x10)
+            for i, v in enumerate(o["angles"]):
+                cpu.wr(S + 0x20 + 2 * i, 2, v)
+                cpu.wr(S + 0x28 + 2 * i, 2, 0x1000)
+            sp = mipsrun.STACK - 0x400
+            for i, v in enumerate((0, tail[4], cls, 0x1FFF - tail[2])):
+                cpu.wr(sp + 0x10 + 4 * i, 4, v)
+            side = cpu.rd(SIDE_OT, 4)
+            cpu.wr(0x1F80000C, 4, side)            # render_walk's: the eight entries the farthest are filed in
+            cpu.r[29], cpu.r[31], cpu.pc = sp, mipsrun.RETURN, DRAW_AT_EYE
+            cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7] = index, S + 0x20, S + 0x28, 0
+            cpu.until(frozenset((mipsrun.RETURN,)), 20_000_000)
+            for p in (p for _d, _a, words in gpuframe.walk(cpu.ram, side, 8) for p in gpuframe.decode(words)):
                 words = p.get("rgbs") or [p["rgb"]]
                 words = words if len(words) == len(p["uvs"]) else words[:1] * len(p["uvs"])
                 cs = [(w & 255, w >> 8 & 255, w >> 16 & 255) for w in words]
                 for tri in level3d.FRONT[:1 + (len(p["uvs"]) == 4)]:
                     n += 1
-                    want = have.get((p["tpage"] & 0x1F, p["clut"], tuple(tuple(p["uvs"][i]) for i in tri)), set())
+                    k = p["tpage"] & 0x1F, p["clut"], tuple(tuple(p["uvs"][i]) for i in tri)
                     got = tuple(cs[i] for i in tri)
-                    smooth += len(set(got)) > 1
-                    ok += got in want
-                    if got not in want and first is None:
-                        first = f"model {m}: the game {got}, the port {sorted(want)[:3]}"
-        seen += 1
-    print(f"  the colour of every corner a model is drawn with, against the game's own walker over "
-          f"{seen} models of the disc: {ok} of {n} triangles, {smooth} of them of more than one colour", file=out)
+                    ok += got in have.get(k, ())
+                    colours |= set(got)
+                    if got not in have.get(k, ()) and first is None:
+                        first = f"level {lv}: the game {got}, the port {sorted(have.get(k, ()))[:3]}"
+    print(f"  the sky's corners, against the game's own draw_model_at_eye over the domes of {len(levels)} levels: "
+          f"{ok} of {n} triangles, {len(colours)} colours", file=out)
     if first:
         print(f"  first difference: {first}", file=out)
     return n > 0 and ok == n
@@ -675,4 +779,6 @@ if __name__ == "__main__":
         sys.exit(0 if object_check() else 1)
     if "--faces" in sys.argv:
         sys.exit(0 if faces_check() else 1)
+    if "--sky" in sys.argv:
+        sys.exit(0 if sky_check() else 1)
     check()

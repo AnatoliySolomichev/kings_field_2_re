@@ -443,9 +443,8 @@
   "0x800366a8": {
    "name": "model_prims_flag40",
    "kind": "drawing",
-   "status": "partial",
-   "port": "Godot's renderer draws the faces tools/level3d.py builds, lit in scroll.gd's shader as the GTE's NCDS lights them (light.gd)",
-   "missing": "this walker's own doubled primitives: a near model is drawn as the plain one (BACKLOG 12)"
+   "status": "done",
+   "port": "Godot's renderer draws the faces tools/level3d.py builds, lit in scroll.gd's shader as the GTE's NCDS lights them (light.gd). What this walker adds is the library's cutting of each face in four, against the texture swimming near the eye; Godot's texture is true to the perspective and needs none. The pieces' corners are the plain walker's (tools/lighting.py --faces)"
   },
   "0x80037bec": {
    "name": "model_prims_semi",
@@ -463,9 +462,8 @@
   "0x80039428": {
    "name": "sub_80039428",
    "kind": "drawing",
-   "status": "partial",
-   "port": "Godot draws the dome sky.gd keeps on the eye (draw_model_at_eye's marker)",
-   "missing": "the colours NCCS gives the dome, not checked against the game"
+   "status": "done",
+   "port": "Godot draws the dome sky.gd keeps on the eye (draw_model_at_eye's marker), its corners' colours baked by tools/level3d.py build_sky_gltf and held to the game's own (tools/lighting.py --sky)"
   },
   "0x80039d50": {
    "name": "tile_prims",

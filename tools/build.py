@@ -431,6 +431,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/lighting.py", "--faces"],
         "the colour of every corner of a model's faces, against the game's own model_prims",
         ["the colour of every corner", "first difference"]))
+    steps.append((["tools/lighting.py", "--sky"],
+        "the sky's colours, against the game's own draw_model_at_eye",
+        ["the sky's corners", "first difference"]))
     steps.append((["tools/worlddraw.py", "--check"],
         "the game's own drawing of the world by tools/mipsrun.py, against the packets the console sent",
         ["the terrain, the panel and the compass", "the whole of a frame"]))

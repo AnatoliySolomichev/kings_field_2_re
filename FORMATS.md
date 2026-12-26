@@ -869,7 +869,12 @@ for every gouraud primitive shifts every reference after it by a word.
 quad's fourth corner an NCDS after; a flat face has one NCDS. More than half of
 the faces of the creatures, objects and props are gouraud (modes `0x34` and
 `0x3c`); the tiles are all flat. `tools/lighting.py --faces` holds
-`level3d.py emit_object` to it.
+`level3d.py emit_object` to it. The near walker (`model_prims_flag40`) lights
+the same and hands each face to a recursive cutter of the library's, one for
+each kind of face (`0x80074d88`, `0x80075188`, `0x800756a8`, `0x80075b48`): in
+four, and deeper, `((0x400 - z) >> 9) + 1` levels, when the mean SZ >> 2 is under
+`0x400`. That is the console's cure for a texture that is not true to the
+perspective, and nothing for the port to copy.
 
 Both together hit mode `0x34`, which is 58 000 of the game's object primitives.
 The result was models that parsed, placed and lit without complaint and came out

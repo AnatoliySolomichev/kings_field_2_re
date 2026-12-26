@@ -2051,7 +2051,7 @@
  "0x800366a8": {
   "name": "model_prims_flag40",
   "kind": "code",
-  "evidence": "draw_model_plain’s primitive walker for draw-mode bit 0x40, taking only the model; it holds two of every GPU code where the others hold one, so it walks the primitives twice. Why, is not settled"
+  "evidence": "draw_model_plain’s primitive walker for draw-mode bit 0x40, taking only the model; each face that shows goes to the library's recursive cutters (0x80074d88, 0x80075188, 0x800756a8 and 0x80075b48, one a kind: three or four corners, flat or gouraud), which cut it in four, deeper when its mean SZ >> 2 is under 0x400, and leave out the pieces off the screen: the texture swims less near the eye"
  },
  "0x8005db30": {
   "name": "object_give",

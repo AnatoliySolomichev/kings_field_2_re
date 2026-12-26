@@ -1988,6 +1988,14 @@ for any button, `str_play`'s bare caller -- and nineteen are the console's
 Left of the logic: a creature a volley makes (arm 0x76, which none on the disc
 fires) and the parts that wait for the disc.
 
+**Found later, and checked: the sky's colours and the near walker (2026-12-26).**
+The dome's corners are lit as the game lights them, on all twelve levels that
+have a sky (`tools/lighting.py --sky`, 11 584 of 11 584 triangles). And what
+`model_prims_flag40` holds two of everything for is settled: it hands each face
+to the library to be cut in four, so that the texture swims less near the eye;
+the pieces are the plain walker's faces, corner for corner (43 096 of 43 096),
+and a perspective-true renderer has nothing to copy.
+
 **Found later, and fixed: the creatures and the objects were drawn in facets (2026-12-26).**
 More than half of their faces are gouraud: a normal at every corner, and the
 game lights each corner by its own (`model_prims`, NCDT). `level3d.py
