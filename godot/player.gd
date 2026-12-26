@@ -3746,6 +3746,15 @@ static func _tint(tints: Array, mode: int, rgb: Array, k: int, add: bool) -> voi
 
 # The darkness's lighting toward (10, 10, 10), 0x1388 and 0x1770, the light's
 # toward (0xdc, 0xdc, 0xa0) and a far of 0x4650, into tile_look (0x80030e40..).
+# sub_8003da10 as the levels' code calls it, on level 6's lesson and level 8's
+# fountain with (0, 0, 0, 0, 1): what the frame has added to the picture so
+# far, a blow's red among it, is put out.
+# @port helper -- the record set and the rectangles drawn again
+func tint_set(call: Array) -> void:
+	_tint(KFGame.tints, int(call[4]), call.slice(0, 3), int(call[3]), false)
+	_tints(KFGame.tints)
+
+
 # @port helper -- status_tick on the player's fields, its rectangles drawn and its lighting into the frame's tile_look
 func _status() -> void:
 	var st := {"dark_lv": dark[0], "dark_t": dark[1], "light_lv": light[0],

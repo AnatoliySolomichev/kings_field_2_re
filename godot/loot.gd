@@ -1335,6 +1335,8 @@ func _process(dt: float) -> void:
 		while acc >= 1.0 / TICK_HZ and not light.is_empty():
 			acc -= 1.0 / TICK_HZ
 			player.flash_frame(light.pop_front())
+			while not light.is_empty() and light[0] is Dictionary:      # the picture's tint put out after it, no frame of its own
+				player.tint_set(light.pop_front()["tint"])
 		if light.is_empty() and light_holds:
 			light_holds = false
 			KFGame.modal = false
@@ -2304,9 +2306,8 @@ func _fountain_tick() -> void:
 					t += KFUseItem.LEVEL17_STEP
 			"tint":
 				# sub_8003da10 (r, g, b, k, mode): render_frame's record of the
-				# mode set to the colour times k >> 12 for the frame -- level
-				# 8's (0, 0, 0, 0, 1) draws nothing
-				KFInfo.note("tint: %s" % str(call.slice(1)))
+				# mode set to the colour times k >> 12 for the frame
+				player.tint_set(call.slice(1))
 			"clear":
 				player.clear_movement()
 
@@ -2937,6 +2938,11 @@ func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 				KFMessages.announce(int(call[1]))
 			"light":
 				_light(call)
+			"da10":                     # after the ramps before it
+				if light.is_empty():
+					player.tint_set(call.slice(1))
+				else:
+					light.append({"tint": call.slice(1)})
 	if recalc:
 		player.recalc_stats()
 	KFInfo.note("talk: level %d's entry 4, arm %d: %s" % [lv, a, str(calls)])

@@ -290,6 +290,8 @@ func statue_scene(obj: int) -> void:
 		KFInfo.note("statue %d: no creature in slot %d" % [obj, k])
 		return
 	var a: Dictionary = actors[k]
+	if int(a["st"]) == ACTIVE and coll != null:      # up already: put to 0 with its cells still marked, and they are again as it wakes
+		coll.lay(int(a["px"]), int(a["pz"]), int(a["radius"]) + 0x800, 1)
 	statue = statue_begin(obj, a, kinds.get(int(a["kind"]), {}))
 	changes += 1
 	KFGame.modal = true

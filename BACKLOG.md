@@ -1893,6 +1893,19 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the levels' code puts out the picture's tint, and a statue's guard leaves its mark (2026-12-26).**
+* `sub_8003da10` with `(0, 0, 0, 0, 1)`, which level 6's lesson (`0x801e8a1c`)
+  and level 8's fountain call after their light, sets the record a blow's red
+  and the ramps add to: nothing of them is left on the pictures that follow.
+  The port noted the call and drew on. It is done now, after the last of the
+  ramp's frames (`player.gd tint_set`).
+* The statue in slot `0x5b` on level 6 puts its creature's state to 0
+  (`0x8005cefc`) whether it is up or not, and `actor_wake` marks its cells a
+  second time; nothing takes the first mark off again. The port lays it too
+  (`actors.gd statue_scene`), so the cell is asked after things as the game asks.
+Both out of `tools/worldframe.py --only item`: 7148 of 7148 frames over the 28
+levels.
+
 **Found later, and fixed: a light kept from a picture drawn half way through a frame (2026-12-26).**
 A creature's, a thing's or a spell's light is worked out of `tile_look` once and
 kept until the table changes, and the port told a change by the frame's blends
