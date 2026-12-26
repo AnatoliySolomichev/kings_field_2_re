@@ -91,6 +91,8 @@ func _drive() -> void:
 # @port check -- the world come up from the title, then from the pause menu's LOAD of the same save
 func _process(_dt: float) -> bool:
 	frames += 1
+	if stage == 2:
+		return _died()
 	if frames == 2 and stage == 0:
 		_drive()
 		return false
@@ -151,7 +153,31 @@ func _process(_dt: float) -> bool:
 	var kept := [_flying(w2, 0x1A), _flying(w2, 0x1C)]
 	print("the title's screen, run: the protecting mark's effects after CONTINUE and after LOAD with one more in the air: %s of [4, 1]; the magic meter 0 after CONTINUE, after LOAD %d as it stood at 1234" % [
 		str(kept), int(pl2.magic_meter) if pl2 else -1])
-	return _end(ok and ok2 and kept == [4, 1] and int(pl2.magic_meter) == 1234)
+	ok = ok and ok2 and kept == [4, 1] and int(pl2.magic_meter) == 1234
+	if not ok:
+		return _end(false)
+	# and a death without the crystal on the frame it ends: new_character over them
+	pl2.inventory.a[pl2.REVIVE_ITEM] = 0
+	pl2.warped = 1
+	pl2.gold = 555
+	pl2.pstate = 0x11
+	pl2.death_frames = 0x40
+	first = w2
+	pl2._dying()
+	stage = 2
+	frames = 0
+	return false
+
+
+# @port check -- the world after the death: a new character with what new_character writes nothing of
+func _died() -> bool:
+	var w := root.get_node_or_null("World")
+	if frames < 3 or ((w == null or w == first) and frames < 300):
+		return false
+	var pl = w.get_node_or_null("Player") if w else null
+	var got := [int(pl.magic_meter), int(pl.warped), int(pl.gold), int(pl.hp), int(pl.hp_max), int(pl.pstate)] if pl else []
+	print("the title's screen, run: then a death without the crystal: the magic meter, the warp's byte, the gold, HP of its most and the state %s of [1234, 1, 0, 50, 50, 0]" % str(got))
+	return _end(got == [1234, 1, 0, 50, 50, 0])
 
 
 # @port check -- the slots in use of a kind in a world's effect_slots

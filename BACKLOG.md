@@ -1897,6 +1897,15 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the magic meter as a game begins and after a death (2026-12-26).**
+`new_character` writes nothing of `0x801b2506`: `game_main`'s `block_zero` (0x67
+words from `0x801b24e4`) leaves it 0, and a new game's gauge fills from
+nothing; after a death without the crystal it is what it was, as are the push,
+the tilt's speed and the byte a warp sets (`0x801b25ee`). The port began each
+new world's player with a full gauge and the rest at 0. `new_character` runs
+over the one who died now (`player.gd _ready`, `arrive["anew"]`);
+`titlecheck.gd` goes through CONTINUE, LOAD and a death.
+
 **Found later, and fixed: what a LOAD from the pause menu leaves of the player (2026-12-26).**
 `save_restore` and `save_loaded_fixup` write over the player who stands there,
 and `game_main`'s `block_zero` is not run: the magic meter, the flash and the

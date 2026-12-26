@@ -183,13 +183,13 @@ var acc := 0.0
 var last_surface := KFCollision.NO_SURFACE
 # What the panel shows (hud.gd): HP 0x801b24fc, MP 0x801b2500, and the weapon
 # and magic meters 0x801b2502 and 0x801b2506, full at 5000. A new character has
-# 50 and 30 and every snapshot at rest holds both meters at 5000; nothing in
-# the port spends them yet, and while comparing they follow the game's.
+# 50 and 30, the weapon's meter 0 (equip_weapon) and the magic one what it was:
+# 0 as a game begins. While comparing they follow the game's.
 var hp := 50
 var hp_max := 50
 var mp := 30
 var weapon_meter := 5000
-var magic_meter := 5000
+var magic_meter := 0                # game_main's block_zero: a new game fills it from nothing
 # What a blow leaves behind (tools/knock.py): player_state (0x801b25e5) 0x10
 # while knocked back and 0x12 while stunned; the push (player_velocity,
 # 0x801b266c); the tilt the view gets (0x801b2618, pitch yaw roll) and its
@@ -593,10 +593,15 @@ func _ready() -> void:
 		coll.look = KFLightTable.step(KFLightTable.reset(coll.look))
 	KFWeapon.load_from()
 	equip.load_tables()
-	# a new game, or a death without the crystal: new_character, the place
+	# a new game, or a death without the crystal (over the one who died):
+	# new_character, the place
 	# then the world's node's (the death's respawn below); a crossing, the
 	# crystal and a save off the card bring their own, over a fresh one
-	if arrive == null and KFCard.loaded == null:
+	if arrive is Dictionary and bool(arrive.get("anew", false)):
+		_arrive(arrive)             # new_character goes over the one who died: what it writes nothing of stays
+		arrive = null
+		new_character()
+	elif arrive == null and KFCard.loaded == null:
 		new_character()
 	else:
 		character = KFLevels.fresh()
@@ -3564,6 +3569,8 @@ func _dying() -> void:
 		# (0x80031e2c) clears the flags and every level's record, and
 		# story_flags + 9 is set again (0x80031e3c)
 		respawn = [0x1F000, -0x3C00, 0x4000, 0]
+		carry_over(Vector3i(gx, gy, gz))
+		arrive["anew"] = true
 		# no map_mark_seen on this way out, only the crystal's (0x80031dd0):
 		# the walked cells go with the level, the seen ones stay
 		KFMap.walked = PackedByteArray()
