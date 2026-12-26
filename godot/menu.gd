@@ -2343,7 +2343,7 @@ func _pause_music(back: bool, on := -1) -> void:
 # pause_menu's main page after its word (sub_800221e8): PadRead(1), the
 # buttons held, and R1 (8) and L1 (4) both held put the cell readout
 # (cell_readout) into the next two frames, before the status page.
-# @orig game:0x8001a8e8 pause_menu+0x174  status:transcribed -- the held word's two bits, kept for the frames
+# @orig game:0x8001a8e8 pause_menu+0x174  status:verified -- the held word's two bits, kept for the frames, against the main page's own picture, the figures up and not: tools/worldframe.py --only menu, 9322 of 9322 frames over all 28 levels, 11 250 pictures; with R1 alone, or never, it fails
 func readout_test(held: int) -> void:
 	readout = (held & 8) != 0 and (held & 4) != 0
 

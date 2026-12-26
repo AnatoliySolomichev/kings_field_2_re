@@ -43,6 +43,7 @@ QUIET = (0x80027A40, 0x800279D8, 0x80027BB4, 0x80079310, 0x80079500, 0x800792F0,
          0x80027D88, 0x80027E60, 0x80043B38, 0x80019518, 0x80079D34, 0x80027198, 0x80027310,
          0x80061E00, 0x80035C44, 0x80077C9C, 0x80074A64, 0x80074A94, 0x80074A34, 0x80074AC4)
 MODEL_LOAD, READ_C, CHECKSUM, MODEL_DRAW = 0x80027AC0, 0x80027D88, 0x80019B68, 0x8004290C      # menu_model_load, read_entry_c, file_checksum, sub_8004290c
+HELD = 0x8001A8F0                                  # where pause_menu asks what is held, for the cell's readout: the word just read, still down
 MODEL = GP + 0x1C                                  # the turning model's words, KFMenuModel's window
 FRAME_END = 0x800270F8                             # whose picture is kept, and nothing sent
 BOXES = {0x8002090C: "probe", 0x8002098C: "no_card", 0x80020A84: "failed", 0x80020B7C: "unformatted", 0x80020C74: "full",
@@ -200,6 +201,8 @@ def install(cpu, st, rg, card=None):
         up[-1]["shown"].append(last[0] if whole else summed(last[0]))
         return w
     cpu.hooks[PAD_LATCH] = latch
+    pad = cpu.hooks[mipsrun.PAD_READ]
+    cpu.hooks[mipsrun.PAD_READ] = lambda c: up[-1]["words"][-1] if up and c.r[31] == HELD else pad(c)
 
     def heard(what):
         if up:

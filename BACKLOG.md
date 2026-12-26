@@ -1929,6 +1929,13 @@ over all 28 levels, 320 menus, 8109 pictures, now and then with SELECT or START
 held and a shoulder, which turn and move it. Nothing of the port's was wrong; a
 spin of 5, a thing not picked again after a paper, or one left picked fails it.
 
+**Found later, and checked: the main page's hidden figures (2026-12-26).**
+With L1 and R1 held `pause_menu` draws the level and the cell the player stands
+in; the figures were held to the game's own, when they are up was not.
+`tools/menuframe.py` hands the page's own `PadRead` the word just read, and the
+pictures before each word are alike with them and without: 9322 of 9322 frames
+over all 28 levels, 469 menus, 11 250 pictures.
+
 **Found later, and fixed: two more writers of the stack a tornado and a second flash read (2026-12-26).**
 Sequences of 300 frames, one of each kind on every level, where sixty had been
 the rule: 73 629 of 73 629 frames of eleven kinds alike, and what differed before

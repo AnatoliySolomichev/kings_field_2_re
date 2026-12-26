@@ -589,12 +589,14 @@ func _menu_whole(menu, m: Dictionary) -> void:
 		if menu_why == "" and m.has("shown"):
 			menu_why = _menu_shown(menu, up, used, m["shown"][used], anew)
 		menu._step(int(words[used]))
+		if up == "main" or str(menu.state) == "main":
+			menu.readout_test(int(words[used]) if up == "main" else 0)      # let go as a screen under it goes
 		used += 1
 		menu_gone = []
 		if str(menu.state) != up and str(menu.state) != "" and m.has("shown"):      # the screen gone, with what its last word did to it
 			var next := str(menu.state)
 			var at := int(menu.look["pulse"])
-			menu.state = up
+			menu.state = str(menu.guide["back"]) if next == "guide" else up      # a paper's button that is the guide's: its list between them
 			if menu.moved:
 				menu.look["pulse"] = 0x2F
 			menu_gone = _menu_after(menu)
