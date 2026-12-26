@@ -560,7 +560,7 @@ var scratch := 0                     # collision_scratch (0x801e6470): the base 
 
 
 # `lay`, 0 or 3, puts the layer outright, as collide_at_cell does.
-# @orig game:0x8003260c tile_collision  status:verified -- 8075 of 8078 logged calls, through tools/collision.py; its whole answer -- the mask, the surface, the ceiling, the push and its angle, the layer -- tools/routines.py tile_answer_cases, 2000 of 2000 of the game's own over eight levels; the self-test
+# @orig game:0x8003260c tile_collision  status:verified -- 8075 of 8078 logged calls, through tools/collision.py; its whole answer -- the mask, the surface, the ceiling, the push and its angle, the layer -- tools/routines.py tile_answer_cases, 6000 of 6000 of the game's own over eight levels; the self-test
 func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 	if ymid == 0x7FFFFFFF:
 		ymid = y - (body >> 1)
@@ -746,7 +746,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 
 
 # Handler 0x31, from 0x800338c4: within op0 + r .. op1 - r across the face.
-# @orig game:0x800338c4 tile_collision+0x12b8  status:transcribed -- a label inside tile_collision, opcode 0x31
+# @orig game:0x800338c4 tile_collision+0x12b8  status:verified -- a label inside tile_collision, opcode 0x31; through its whole answer, 243 cells with it among tools/routines.py tile_answer_cases' 6000 of 6000
 func _opening(f: int, tx: int, tz: int, a3: int, a: Array) -> bool:
 	var u := tz if f == 0 else (tx if f == 1 else (CELL - tz if f == 2 else CELL - tx))
 	return int(a[0]) + a3 <= u and u <= int(a[1]) - a3
@@ -760,7 +760,7 @@ func _opening(f: int, tx: int, tz: int, a3: int, a: Array) -> bool:
 #
 # The code says it in exactly that shape: a pair of tests that only reject
 # together, then two that reject on their own.
-# @orig game:0x80032d3c tile_collision+0x730  status:transcribed -- a label inside tile_collision, opcode 0x25
+# @orig game:0x80032d3c tile_collision+0x730  status:verified -- a label inside tile_collision, opcode 0x25; as opcode 0x31, 678 cells
 func _notch(f: int, tx: int, tz: int, a3: int, a: Array) -> bool:
 	var u := tx if f == 0 else (CELL - tz if f == 1 else
 		(CELL - tx if f == 2 else tz))

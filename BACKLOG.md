@@ -1893,6 +1893,15 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Checked: the walls with a notch and with an opening (2026-12-26).**
+Opcodes 0x25 and 0x31 of a cell's shape (`collision.gd _notch`, `_opening`) were
+read off the listing and never met in a check: three shapes of the levels tried
+have an opening. `tools/routines.py tile_answer_cases` now draws the opcode
+first and puts half its coordinates at an edge the shape names, a unit either
+side of it or of the radius off it: 6000 of 6000 answers of the game's own
+`tile_collision` alike, 678 cells with a notch and 243 with an opening among
+them, and every edge of both moved by one unit fails.
+
 **Found later, and fixed: the levels' code puts out the picture's tint, and a statue's guard leaves its mark (2026-12-26).**
 * `sub_8003da10` with `(0, 0, 0, 0, 1)`, which level 6's lesson (`0x801e8a1c`)
   and level 8's fountain call after their light, sets the record a blow's red

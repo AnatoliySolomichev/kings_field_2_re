@@ -452,7 +452,7 @@ def cases(n=300, snap=SNAP):
      out["player_place"]) = player_move_cases(0x2E3F8)
     out["blow_struck"] = strike_cases(random.Random(0x2DCD8))
     out["world_query"] = world_query_cases(0x33F38)
-    out["tile_answer"] = tile_answer_cases(0x3260C)
+    out["tile_answer"] = tile_answer_cases(13)
     out["drop"] = drop_cases(cpu, random.Random(0x46294))
     out["actor_activate"] = activate_cases(cpu, random.Random(0x4C1F0))
     out["actor_spawn"] = actor_spawn_cases(cpu, random.Random(0x4B868))
@@ -2909,22 +2909,31 @@ def _tile_job(job):
     cpu = mipsrun.level_cpu(lv)
     tail, offs = tiles.table(lv)
     shapes = [s for s in range(256) if tiles.shape(tail, offs[s])[0] is not None]
-    slopes = [s for s in shapes if any(op in (0x30, 0x32, 0x33, 0x34, 0x35) for op, _ in tiles.shape(tail, offs[s])[1])]
+    with_op = {}
+    for sh in shapes:
+        for op, _ in tiles.shape(tail, offs[sh])[1]:
+            with_op.setdefault(op, []).append(sh)
     cx, cz = 40, 40
     cell = LEVEL_GRID + 800 * cz + 10 * cx
     rows = []
     for _ in range(per):
-        shape, rot = rg.choice(slopes if slopes and rg.random() < 0.7 else shapes), rg.randrange(4)
+        shape, rot = rg.choice(with_op[rg.choice(sorted(with_op))] if rg.random() < 0.8 else shapes), rg.randrange(4)
         base = rg.randrange(20, 200)
         for off, v in ((0, 0xFF), (1, 0), (2, 0), (3, 0xFF), (4, 0), (5, 0), (6, base), (7, rot), (8, shape), (9, 0)):
             cpu.wr(cell + off, 1, v)
-        x, z = (cx << 11) + rg.randrange(0x800), (cz << 11) + rg.randrange(0x800)
+        r, h = rg.choice((0xA, 0x64, 0x320, rg.randrange(0x700))), rg.choice((0xA, 0x6A4, rg.randrange(1, 0x1000)))
+        edges = [v for _, ops in tiles.shape(tail, offs[shape])[1] for v in ops if 3 < v <= 0x800] or [0x400]
+        at = [rg.randrange(0x800), rg.randrange(0x800)]
+        for i in 0, 1:
+            if rg.random() < 0.5:                  # at an edge the shape names, the radius off it, either way round
+                v = rg.choice(edges) + rg.choice((-r, 0, r)) + rg.choice((-1, 0, 1))
+                at[i] = max(0, min(0x7FF, rg.choice((v, 0x800 - v))))
+        x, z = (cx << 11) + at[0], (cz << 11) + at[1]
         if rg.random() < 0.1:                      # off the map: GAME.EXE's own cell for it
             x, z = rg.choice(((rg.randrange(-0x3000, 0), z), (rg.randrange(0x28000, 0x2B000), z),
                               (x, rg.randrange(-0x3000, 0)), (x, rg.randrange(0x28000, 0x2B000))))
             base = 0
         y = -(base << 7) + rg.randrange(-0x900, 0x500)
-        r, h = rg.choice((0xA, 0x64, 0x320, rg.randrange(0x700))), rg.choice((0xA, 0x6A4, rg.randrange(1, 0x1000)))
         mask = call(cpu, COLLIDE_QUERY, x, y, z, r, h, 1)
         rows.append([li, shape, rot, base, x, y, z, r, h, mask]
                     + [s32(cpu.rd(a, 4)) for a in (0x801E6474, 0x801E6478, 0x801E6498, 0x801E649C)]
@@ -2932,12 +2941,15 @@ def _tile_job(job):
     return rows
 
 
-def tile_answer_cases(seed, levels=MOVE_LEVELS, per=250):
+def tile_answer_cases(seed, levels=MOVE_LEVELS, per=750):
     """tile_collision whole, the game's own: any of a level's 256 shapes,
     turned any way, put in one cell's upper layer at a base of its own, a
     point anywhere over it, or one in ten off the map, where the cell is
-    GAME.EXE's own -- seven in ten a shape with a slope (0x30, 0x32..0x35). Each row: the level's index, the shape, the rotation, the
-    base, x, y, z, the radius, the height; the mask, collision_surface,
+    GAME.EXE's own -- four in five a shape with an opcode drawn first, so the
+    rare ones (0x31's opening, 0x32..0x35's slopes) come as often as the plain
+    walls, and a coordinate in two at an edge the shape names, a unit either
+    side of it or of the radius off it. Each row: the level's index, the shape, the rotation, the base, x, y,
+    z, the radius, the height; the mask, collision_surface,
     collision_ceiling, tile_push, tile_push_angle and
     collision_layer_offset, and 1."""
     from concurrent.futures import ProcessPoolExecutor

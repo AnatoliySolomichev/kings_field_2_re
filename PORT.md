@@ -635,8 +635,8 @@ and to the markers -- a routine is the logic's or the engine's.
 |  | `game:0x80033308` tile_collision+0xcfc | verified |
 | [`_layer`](godot/collision.gd#L533) | `game:0x800324f0` select_cell_layer | verified |
 | [`query`](godot/collision.gd#L564) | `game:0x8003260c` tile_collision | verified |
-| [`_opening`](godot/collision.gd#L750) | `game:0x800338c4` tile_collision+0x12b8 | transcribed |
-| [`_notch`](godot/collision.gd#L764) | `game:0x80032d3c` tile_collision+0x730 | transcribed |
+| [`_opening`](godot/collision.gd#L750) | `game:0x800338c4` tile_collision+0x12b8 | verified |
+| [`_notch`](godot/collision.gd#L764) | `game:0x80032d3c` tile_collision+0x730 | verified |
 | [`ratan2`](godot/collision.gd#L787) | `game:0x80074380` ratan2 | verified |
 | [`_heights`](godot/collision.gd#L810) | `game:0x80016f28` in_range+0x60 | verified |
 | [`in_range`](godot/collision.gd#L819) | `game:0x80016ec8` in_range | verified |
@@ -3246,12 +3246,12 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800328c0` tile_op_20_wall | [`godot/collision.gd:405`](godot/collision.gd#L405) | `func _plane` | verified |
 | `game:0x80032b90` tile_collision+0x584 | [`godot/collision.gd:427`](godot/collision.gd#L427) | `func _diag_wall` | verified |
 | `game:0x80032c3c` tile_collision+0x630 | [`godot/collision.gd:415`](godot/collision.gd#L415) | `func _slab` | verified |
-| `game:0x80032d3c` tile_collision+0x730 | [`godot/collision.gd:763`](godot/collision.gd#L763) | `func _notch` | transcribed |
+| `game:0x80032d3c` tile_collision+0x730 | [`godot/collision.gd:763`](godot/collision.gd#L763) | `func _notch` | verified |
 | `game:0x80032f78` tile_op_30_ramp | [`godot/collision.gd:444`](godot/collision.gd#L444) | `func _ramp` | verified |
 | `game:0x800331b0` tile_collision+0xba4 | [`godot/collision.gd:502`](godot/collision.gd#L502) | `func _corner` | verified |
 | `game:0x80033308` tile_collision+0xcfc | [`godot/collision.gd:503`](godot/collision.gd#L503) | `func _corner` | verified |
 | `game:0x80033460` tile_collision+0xe54 | [`godot/collision.gd:472`](godot/collision.gd#L472) | `func _diag_ramp` | verified |
-| `game:0x800338c4` tile_collision+0x12b8 | [`godot/collision.gd:749`](godot/collision.gd#L749) | `func _opening` | transcribed |
+| `game:0x800338c4` tile_collision+0x12b8 | [`godot/collision.gd:749`](godot/collision.gd#L749) | `func _opening` | verified |
 | `game:0x80033b10` collide_surface | [`godot/ai.gd:735`](godot/ai.gd#L735) | `func v_surface` | verified |
 | `game:0x80033b10` collide_surface | [`godot/collision.gd:1062`](godot/collision.gd#L1062) | `func surface` | verified |
 | `game:0x80033b10` collide_surface | [`godot/collision.gd:1071`](godot/collision.gd#L1071) | `func surface_of` | verified |
