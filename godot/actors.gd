@@ -74,7 +74,7 @@ var skins := {}                # slot -> its animated mesh (KFAnim), see _skin
 # actor_table_build over the level's records (actortable.gd level_in), each
 # slot's row read off that table; actorsNN.json -- tools/actors.py's reading
 # of the same records -- only when the project has not the records.
-# @orig game:0x8005f444 apply_level_state  status:partial -- the first section: the category-1 states put back from the level's stream (KFLevelState); the table is KFActorTable's, reading aiNN.json and animNN.json and finding the nodes is the port's
+# @orig game:0x8005f444 apply_level_state  status:verified -- the first section, the category-1 states put back from the level's stream (KFLevelState): tools/objectframe.py, the level left and come back to over all 28 levels, a third of the locks and of the +0x39 strewn, keys on the pedestals, things taken and made, creatures killed: 215 of 215 returns, the 200 creatures' records after (godot/objectcheck.gd); the table is KFActorTable's, reading aiNN.json and animNN.json and finding the nodes is the port's
 func _ready() -> void:
 	player = get_node_or_null("../Player")
 	# the level in hand: the scene sets nothing here, and a level other than 0
@@ -181,7 +181,7 @@ static func table_rows(c: KFCollision, lv: int) -> Array:
 
 # level_state_write's first section: the slot and +9 of each category-1
 # actor, which KFLevelState.encode writes as 3 or 0.
-# @orig game:0x8005f00c level_state_write+0x38  status:transcribed -- the walk over the 200 slots for category 1; the stream is KFLevelState's
+# @orig game:0x8005f00c level_state_write+0x38  status:verified -- the walk over the 200 slots for category 1, the stream KFLevelState's: tools/objectframe.py, the level left and come back to over all 28 levels, a third of the locks and of the +0x39 strewn, keys on the pedestals, things taken and made, creatures killed: 215 of 215 returns, the stream byte for byte as the level is left (godot/objectcheck.gd)
 func _exit_tree() -> void:
 	if made_epoch != KFLevelState.epoch:
 		return

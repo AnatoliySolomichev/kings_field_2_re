@@ -269,7 +269,7 @@ static func _store(m: PackedByteArray, at: int, ptrs: int, lv: int, s: PackedByt
 # "talks": [[entity, pc, retry]], "slots": one [opcode, operands...] for each
 # of the 396 slots, "used": the bytes read}, or {} for no stream. A stream
 # that ends early reads on into zeros.
-# @orig game:0x8005f444 apply_level_state  status:verified -- the reading; tools/levelstate.py's, which 90 of 90 runs of the game's own hold, is this on every stream the self-test has (levelstatecheck.json); what each slot's object does with it is actors.gd's, loot.gd's and doors.gd's
+# @orig game:0x8005f444 apply_level_state  status:verified -- the reading; tools/levelstate.py's, which 90 of 90 runs of the game's own hold, is this on every stream the self-test has (levelstatecheck.json); what is done with it is actors.gd's and loot.gd's
 static func decode(b: PackedByteArray) -> Dictionary:
 	if b.is_empty():
 		return {}

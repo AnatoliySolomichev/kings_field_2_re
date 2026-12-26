@@ -1897,6 +1897,19 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a level come back to is every record's (2026-12-26).**
+The port's objects wrote into the level's stream only what they kept a row of,
+each module its own, and took back the same way. The check that a level is left
+and come back to (`tools/objectframe.py`) now strews the locks (`+0x38`) and
+the bytes after them (`+0x39`) of a third of the records and puts keys on the
+pedestals, and holds the stream, all 396 records and the 200 creatures after
+the first pass: 215 of 215 returns over the 28 levels, and every way of breaking
+it that was tried is caught by one of the two seeds. What it found: a key the stream makes (`0xf3`) had its `+8` put to
+0x63 where the game's reader leaves it alone, and the things it makes had
+`+0x3a`, `+0x3c` and `+0x3e` zeroed where the game leaves them. Neither shows.
+The writer now reads the object table itself, as the game's does, so that no
+class can be forgotten; `doors.gd`'s two stretches of it are gone.
+
 **Found later, and fixed: two flashes in a frame, and the second thing a scene takes (2026-12-26).**
 Sequences of two hundred frames (`tools/worldframe.py --frames 200`), where they
 had been of sixty:

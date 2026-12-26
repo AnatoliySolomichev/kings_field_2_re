@@ -212,35 +212,6 @@ static func _of(row: Dictionary) -> KFObjRec:
 	return KFObjRec.wrap(k, own, names)
 
 
-# The object section of a level's stream (KFLevelState.decode), over the
-# doors: 0xfd puts a door's, a lift's, a gate's or a wall's lock
-# (+0x38) back -- the state (+8) is the fresh load's, and the arms take it from
-# there: a gate whose lock opens itself rises, a wall whose lock is 0xff opens.
-# loot.gd _ready calls it, the table being filled there, after this node is up.
-# @orig game:0x8005f770 apply_level_state+0x32c  status:transcribed -- whole: 0xfd's arm over the doors, the lifts, the gates and the hidden walls, the lock put back; the rest of the table is KFLevelState's (46 of 46 streams, tools/levelstate.py)
-func take_stream(d: Dictionary) -> void:
-	if d.is_empty():
-		return
-	var ops: Array = d["slots"]
-	for o in doors + lifts + gates + walls:
-		var row: Array = ops[int(o["slot"])]
-		if int(row[0]) == 0xFD:
-			o["lock"] = int(row[1])
-
-
-# @port engine -- every lock into the level's table (KFLevelState), for level_state_write
-func _exit_tree() -> void:
-	if player == null or made_epoch != KFLevelState.epoch:
-		return
-	var table: Array = KFLevelState.tables.get(level, [])
-	if table.is_empty():
-		return
-	for d in doors + lifts + gates + walls:
-		var e = table[int(d["slot"])]
-		if e != null:
-			e[7] = int(d["lock"])
-
-
 # @port engine -- the arms at 15 a second, the nodes turned to the yaw
 func _process(dt: float) -> void:
 	if doors.is_empty() and lifts.is_empty() and gates.is_empty() and walls.is_empty():

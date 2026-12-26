@@ -94,6 +94,9 @@ def _by(rg, cpu, k):
         return [(a << 11) + rg.randrange(0x1000), y - barrels.USE_UP * rg.randrange(2), (b << 11) + rg.randrange(0x1000)]
     return [x + rg.randrange(-0x600, 0x601), y - barrels.USE_UP * rg.randrange(2), z + rg.randrange(-0x600, 0x601)]
 
+KEYS = {0x101: (0x8D, 380, 16), 0x102: (0x88, 350, 10),     # a pedestal's type: the key it holds, and the ring
+        0x13F: (0x86, 380, 16), 0x140: (0x85, 380, 16)}     # of slots the key's object is made in
+
 
 def _comes_in(cpu, lv):
     """The level's entry 5, and the first pass, which level_load leaves to game_main."""
@@ -134,6 +137,41 @@ def _taken_and_made(rg, cpu):
     return taken, made
 
 
+def _strewn(rg, cpu, made):
+    """The locks (+0x38) and the bytes after them (+0x39) of a third of the
+    level's records put to what the level's others hold, or none, or 0xff, so
+    that every byte level_state_write keeps is some other than the disc's:
+    [slot, +0x38, +0x39] of each. A pedestal has its key instead, as USE
+    leaves one: the key (0x70) in a free slot of the ring, which `made` gets,
+    the pedestal's +0x39 naming it and its lock the key's number."""
+    here = [k for k in range(COUNT) if cpu.rd(TABLE + STRIDE * k + 6, 2) != 0xFF]
+    some = [sorted({cpu.rd(TABLE + STRIDE * k + o, 1) for k in here} | {0, 1, 2, 3, 0xFF}) for o in (0x38, 0x39)]
+    used = set(here)
+    out = []
+    for k in here:
+        r = TABLE + STRIDE * k
+        t = cpu.rd(r + 6, 2)
+        pedestal = t in KEYS
+        if rg.random() >= (0.6 if pedestal else 0.33):
+            continue
+        v = [rg.choice(x) for x in some]
+        if pedestal:
+            typ, first, n = KEYS[t]
+            key = next((k for k in range(first, first + n) if k not in used), None)
+            if key is None:
+                continue
+            used.add(key)
+            lock = rg.choice((0, 0xFF))
+            for off, size, x in ((4, 1, 0x70), (6, 2, typ), (0x38, 1, lock)):
+                cpu.wr(TABLE + STRIDE * key + off, size, x)
+            made.append([key, 0xF3, typ, lock])
+            v = [typ, key - first]
+        for o, x in zip((0x38, 0x39), v):
+            cpu.wr(r + o, 1, x)
+        out.append([k, *v])
+    return out
+
+
 def _in_hand(cpu, lv):
     """The level block in hand and the level loaded: what the level's own code
     and player_recalc_stats ask which level it is."""
@@ -163,6 +201,7 @@ def _back(cpu, lv, st, rg):
     for k in dead:
         cpu.wr(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 9, 1, 3)
     taken, made = _taken_and_made(rg, cpu)
+    strewn = _strewn(rg, cpu, made)
     for a in (levelstate.WRITE, BLOCK_ZERO):       # what USE's cases stand in for is the game's here
         cpu.hooks.pop(a, None)
     cpu.call(levelstate.WRITE, lv)
@@ -184,7 +223,7 @@ def _back(cpu, lv, st, rg):
     _comes_in(cpu, lv)
     o = R.ACTOR_TABLE & 0x1FFFFF
     return [levelstate.encode(m).hex(), seed, _table(cpu).hex(), taken, made, dead,
-            bytes(cpu.ram[o:o + R.ACTOR_STRIDE * 200]).hex()]
+            bytes(cpu.ram[o:o + R.ACTOR_STRIDE * 200]).hex(), strewn]
 
 
 def _job(job):

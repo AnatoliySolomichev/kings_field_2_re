@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|spell|talk|scene|use|item|creature|object|menu|cross]
+                                [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -93,7 +93,7 @@ BUTTONS = 0x801B265C
 EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and where in it a fire wall's offset is left
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
-ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9}   # _job's ways to begin
+ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9, "bow": 0, "spin": 0.7}   # _job's ways to begin
 ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
 PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B, WISE = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD, 0x801B2530
 PAUSE_SCREEN, PAUSE = 0x8001A634, 13
@@ -162,10 +162,11 @@ def _says(cpu, a):
     return at >> 24 == 0x80 and cpu.rd(at, 1) == 0x70
 
 
-def _at_them(cpu, bind, rg, magic=False):
+def _at_them(cpu, bind, rg, magic=False, bow=False):
     """A frame's word for a player after the nearest creature that is up:
     turned to it, walked at it, and ATTACK or ACTION tapped once it is near --
-    ACTION alone, and from further off, for one who casts."""
+    ACTION alone, and from further off, for one who casts, and ATTACK drawn
+    out and let go for one with a bow."""
     x, z, face = R.s32(cpu.rd(R.PLAYER_POS, 4)), R.s32(cpu.rd(R.PLAYER_POS + 8, 4)), cpu.rd(0x801B2612, 2)
     near = None
     for k in range(200):
@@ -184,6 +185,8 @@ def _at_them(cpu, bind, rg, magic=False):
         w |= bind[P.RIGHT if off < 0x800 else P.LEFT]
     if near[0] > 0x500 and (off < 0x300 or off > 0xD00):
         w |= bind[P.FORWARD]
+    if bow:
+        return w & ~bind[P.FORWARD] | bind[P.ATTACK] * (rg.random() < 0.93)
     if rg.random() < (0.5 if near[0] < (0x2000 if magic else 0x900) else 0.12):
         w |= bind[P.ACTION if magic else rg.choice((P.ATTACK, P.ATTACK, P.ACTION))]
     return w
@@ -544,7 +547,7 @@ def _job(job):
     cpu.wr(SKY_ON, 1, 1)
     O._comes_in(cpu, lv)
     # the player: a weapon, what is worn, the skills and the meters, as playframe's
-    weapon = rg.choice(P.WEAPONS)
+    weapon = rg.choice(P.WEAPONS if only != "bow" else P.BOWS)
     if weapon != 0xFF:
         loads = {a: (lambda c: 0) for a in P.WEAPON_STANDS if a not in cpu.hooks}
         cpu.hooks.update(loads)
@@ -557,7 +560,7 @@ def _job(job):
         cpu.ram[buf & 0x1FFFFF:(buf & 0x1FFFFF) + len(raw)] = raw
         cpu.call(P.MODEL_INSTALL, 0x20, buf)
         for i in range(2):
-            cpu.wr(P.ARROWS + i, 1, rg.choice((0, 1, 2, 9)))
+            cpu.wr(P.ARROWS + i, 1, rg.choice((0, 1, 2, 9)) if only != "bow" else rg.choice((1, 5, 30)))
     P._strew(rg, cpu)
     # and now and then what a longer play has: a spell on each button and the MP
     # for it, a level an enemy away, or a blow away from death
@@ -650,9 +653,11 @@ def _job(job):
             x = R.s32(cpu.rd(O.TABLE + O.STRIDE * k + 0x14, 4)) - (movement.game_cos(face + 0x400) * far >> 12)
             z = R.s32(cpu.rd(O.TABLE + O.STRIDE * k + 0x1C, 4)) - (movement.game_sin(face + 0x400) * far >> 12)
     elif creatures and how < 0.85:
-        a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
+        whirls = [k for k in creatures if cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 0x28, 4) & 8] if only == "spin" else []
+        a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(whirls or creatures)
+        off = 0x1000 if not whirls else 0x200  # and into one that spins who stands in it
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
-        x, y, z = x + rg.randrange(-0x1000, 0x1000), y - 0x100, z + rg.randrange(-0x1000, 0x1000)
+        x, y, z = x + rg.randrange(-off, off), y - 0x100, z + rg.randrange(-off, off)
     elif working and how < 0.95:
         x, y, z = O._by(rg, cpu, rg.choice(working))
         gates = [O.TABLE + O.STRIDE * k for k in working if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == TELEPORT_OP]
@@ -729,7 +734,7 @@ def _job(job):
             if only == "menu" and len(seq["frames"]) % 13 == 2 and not talk:      # the menu's button as the options have it now
                 w |= cpu.rd(P.BINDINGS + 2 * MENU, 2)
             if fight:
-                w = _at_them(cpu, bind, rg, only == "spell")
+                w = _at_them(cpu, bind, rg, only == "spell", only == "bow")
             frame(w)
             if cpu.rd(R.PLAYER_STATE, 1) == WARPED and cpu.rd(CUT_NUMBER, 1) == 0xFF or cpu.rd(BUSY, 2) and cpu.rd(PENDING, 1) != 0xFF:
                 break                                     # a pad's, a scene's or a crossing's from here

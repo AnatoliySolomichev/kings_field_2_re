@@ -1159,7 +1159,8 @@ func _rand_fn() -> Callable:
 # the ring (0xf4), and a thing made since the level was built made again
 # (0xf0..0xf3), as apply_table made it. A slot of a class this file does not
 # keep is doors.gd's, or only the table's.
-# @orig game:0x8005f520 apply_level_state+0xdc  status:transcribed -- whole: the object section over the chests, the things, the pedestals, the keys and 0xf5's +0x39 (the levers' rows); a class the port does not run lives in KFLevelState's table, as apply_table puts it, 46 of 46 streams in tools/levelstate.py
+# @orig game:0x8005f520 apply_level_state+0xdc  status:verified -- the object section over the records: tools/objectframe.py, the level left and come back to over all 28 levels, a third of the locks and of the +0x39 strewn, keys on the pedestals, things taken and made, creatures killed: 215 of 215 returns, all 396 records byte for byte after the first pass (godot/objectcheck.gd)
+# @orig game:0x8005f770 apply_level_state+0x32c  status:verified -- 0xfd's arm, the lock put back, by the same returns
 func take_stream(d: Dictionary) -> void:
 	if d.is_empty():
 		return
@@ -1177,22 +1178,22 @@ func take_stream(d: Dictionary) -> void:
 		elif op == 0xF5:
 			KFObjTable.put(s, 0x39, 1, int(row[1]))
 		elif op == 0xF4:
-			for pd in pedestals:
-				if int(pd["slot"]) == s:
-					pd["lock"] = int(row[1])
-					pd["ring"] = int(row[2])
+			KFObjTable.put(s, 0x38, 1, int(row[1]))
+			KFObjTable.put(s, 0x39, 1, int(row[2]))
 		elif KFLevelState.KINDS.has(op):
 			_made(s, made[s] if made.has(s) else KFLevelState.made(row, _rand_fn()))
 
 
 # A thing the stream makes, in slot `s` (KFLevelState.made): its model off the
 # template a drop or a key is copied from; at rest (+8 0x63) and free to take
-# (+0x38 0xff), but for a key, whose +0x38 is the stream's and whose place
-# object_use_state gives it. +0 is the layer select_cell_layer finds -- 2 the
+# (+0x38 0xff), but for a key, whose +0x38 is the stream's, whose +8 stays as
+# the slot had it and whose place object_use_state gives it. +0 is the layer select_cell_layer finds -- 2 the
 # upper, 1 the lower -- and a key's 0, init_object_record's. +0x3a is the
 # stream's own for opcode 0xf2 (t["rest"], the count or gold amount the reader
-# makes), and 0 for the others, as init_object_record leaves it.
-# @orig game:0x8005f5fc apply_level_state+0x1b8  status:transcribed -- the made thing's place, +8, the layer, +0x38 and +0x3a from the stream's t["rest"], as the reader writes them; tools/levelstate.py apply_table holds the table fields to the game's own (46 of 46 streams)
+# makes), and for the others what the slot had, which init_object_record
+# leaves; until 2026-12-26 they were 0 and a key's +8 0x63.
+# @orig game:0x8005f5fc apply_level_state+0x1b8  status:verified -- the made thing's record, what each arm writes and what it leaves: tools/objectframe.py, the level left and come back to over all 28 levels, a third of the locks and of the +0x39 strewn, keys on the pedestals, things taken and made, creatures killed: 215 of 215 returns, byte for byte
+# @orig game:0x8005f754 apply_level_state+0x310  status:verified -- a key's, by the same returns: +0x38 alone, its +8 and its place left
 func _made(s: int, t: Dictionary) -> void:
 	if rows.has(s):
 		var old = rows[s].get("node")
@@ -1213,14 +1214,19 @@ func _made(s: int, t: Dictionary) -> void:
 				and c._layer((cz * KFCollision.W + cx) * 6, pos.y) != 0:
 			b0 = 2
 	var r := {"slot": s, "cls": 0x40, "type": typ, "kind": int(tr.get("kind", 0)),
-		"count": 0, "reach": int(tr.get("reach", 0)), "top": int(tr.get("top", 0)),
+		"reach": int(tr.get("reach", 0)), "top": int(tr.get("top", 0)),
 		"c": int(tr.get("c", 0)), "e": int(tr.get("e", 0)), "lock": int(t["lock"]),
-		"b0": b0, "b1": 0x80, "inside": int(t["rest"]), "op": int(t["kind"]), "state": int(t["state"]),
-		"vel": 0, "rest": 0, "angles": t["angles"], "skin": {}, "model": 0,
-		"link": 0, "pos": pos, "node": null,
+		"b0": b0, "b1": 0x80, "op": int(t["kind"]),
+		"angles": t["angles"], "skin": {}, "model": 0, "link": 0, "node": null,
 		# spawn_thing doubles a thing whose row has 0x10 at +3, and the
 		# template's node has that in it; the reader's scale is init_object_record's
 		"size": 0.5 if int(tr.get("flags", 0)) & 0x10 else 1.0}
+	# what the arm of each writes and no other's: the rest stays the slot's
+	if t.has("pos"):
+		r["pos"] = pos
+		r["state"] = int(t["state"])
+	if int(t["kind"]) == 0x62:
+		r["inside"] = int(t["rest"])
 	var tn = tp.get("node")
 	if tn:
 		var nd := (tn as Node3D).duplicate() as Node3D
@@ -1234,14 +1240,10 @@ func _made(s: int, t: Dictionary) -> void:
 	KFInfo.note("save: type %d made again in slot %d" % [typ, s])
 
 
-# What the chests, the things and the pedestals are as the level is left, into
-# its table: a thing taken is an empty slot, and so is an object the level's
-# code freed (a shrine's); the rest their type, kind, place, yaw and lock --
-# and +0x3a for kind 0x62, the stream's own count (inside) -- and
-# a pedestal its lock and its key's place; then the table is final, and
-# KFLevelState writes it into the level's stream when the level is next asked
-# for (level_state_write, which object_trigger and player_controller call as
-# the level is left).
+# The level left: the map's walked cells, and the records as they stand into
+# the level's table, which KFLevelState writes into its stream when the level
+# is next asked for (level_state_write, which object_trigger and
+# player_controller call as the level is left).
 # @port engine -- the level left: the map's bits, and the port's objects into the writer's table
 func _exit_tree() -> void:
 	if player == null or made_epoch != KFLevelState.epoch:
@@ -1252,39 +1254,23 @@ func _exit_tree() -> void:
 
 # The level as it stands into its table, for KFLevelState to write into its
 # stream when it is next asked for -- as the level is left, and at the save
-# point, where level_state_write is called for the level the player stays on.
-# @port engine -- the port's objects into the writer's table
+# point, where level_state_write is called for the level the player stays on:
+# what the writer reads of each of the 396 records, whatever keeps a row of it.
+# @port engine -- the object table's records into the writer's table
 func _into_table() -> void:
 	var lv := level
 	var table: Array = KFLevelState.tables.get(lv, [])
 	if table.is_empty():
 		return
-	for k in finds:
-		if KFObjTable.u16(k, 6) == GONE and not rows.has(k) and k < table.size():
-			table[k] = null                # freed by the level's code: a shrine's
-	for k in rows:
-		var r = rows[k]
-		var typ := int(r["type"])
+	for k in table.size():
+		var typ := KFObjTable.u16(k, 6)
 		if typ == GONE:
 			table[k] = null
 			continue
-		var e = table[k]
-		var old: Array = e if e != null else [GONE, 0x40, 0, 0, 0, 0, 0, FREE, 0, 0]
-		var op := int(KFObjRec.val(r, "op", old[2]))
-		var p: Vector3i = r["pos"]
-		table[k] = [typ, int(classes[typ]) if typ < classes.size() else int(old[1]), op,
-			p.x, p.y, p.z, int(r["angles"][1]) & 0xFFFF, int(r["lock"]), int(KFObjRec.val(r, "ring", old[8])),
-			int(r["inside"]) if op == 0x62 else int(old[9])]
-	for pd in pedestals:
-		var e = table[int(pd["slot"])]
-		if e != null:
-			e[7] = int(pd["lock"])
-			e[8] = int(pd["ring"])
-	for k in levers + traps:
-		var e = table[k]
-		if e != null:
-			e[7] = int(held_locks[k]["lock"])
-			e[8] = int(held_locks[k]["b39"])
+		table[k] = [typ, int(classes[typ]) if typ < classes.size() else 0, KFObjTable.u8(k, 4),
+			KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x18), KFObjTable.s32(k, 0x1C),
+			KFObjTable.u16(k, 0x26), KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39),
+			KFObjTable.u16(k, 0x3A)]
 	KFLevelState.left[lv] = true
 
 
@@ -1541,7 +1527,7 @@ func row_arm(k: int) -> void:
 		bob_step(r, player.coll)
 	elif op == ORLADIN_OP:
 		var ring := int(r["ring"])
-		var key = rows.get(GOLD_RING + ring) if ring < 10 else null
+		var key = _key_of(GOLD_RING + ring)
 		# the gate is asked of only once a key is there
 		var gate = _gate_of(int(r["tail"][3])) if key != null else {"lock": 0}
 		if orladin_step(r, key, gate, player.coll):
@@ -3338,10 +3324,20 @@ static func use_state(p, key, c: KFCollision,
 	return true
 
 
+# The record a pedestal's +0x39 names, whatever is there -- one with nothing
+# in it too, which the arms seat all the same -- or null past the table's end,
+# where a pedestal that never had a key points (0xff).
+# @port helper -- a slot of the keys' rings as a row
+func _key_of(slot: int):
+	if slot >= KFObjTable.COUNT:
+		return null
+	return rows[slot] if rows.has(slot) else KFObjRec.wrap(slot, {})
+
+
 # @port helper -- a pedestal's frame: its key out of the rows, its gate out of doors.gd
 func _pedestal(p) -> void:
 	var ring := int(p["ring"])
-	var key = rows.get(KEY_RING + ring) if ring < KEY_RING_SIZE else null
+	var key = _key_of(KEY_RING + ring)
 	if int(p["op"]) == KFTeleports.PEDESTAL_OP:
 		if ichrius_step(p, key, player.coll):
 			for k in teleports:

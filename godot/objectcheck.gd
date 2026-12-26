@@ -103,6 +103,9 @@ func _process(_dt: float) -> bool:
 			for m in s["back"][4]:
 				var row: Array = (m as Array).map(func(v): return int(v))
 				loot._made(row[0], KFLevelState.made(row.slice(1), func() -> int: return 0))
+			for r in s["back"][7]:            # and the locks and the bytes after them strewn
+				KFObjTable.put(int(r[0]), 0x38, 1, int(r[1]))
+				KFObjTable.put(int(r[0]), 0x39, 1, int(r[2]))
 	else:
 		why = _back()
 	root.remove_child(world)
