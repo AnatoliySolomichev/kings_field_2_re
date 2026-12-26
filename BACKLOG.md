@@ -2011,6 +2011,16 @@ and stands the player by what it works: 20 810 of 20 810 frames over all 28 leve
 as the game's own. The leaves' partner that opcode 0's arm looks after stands
 nowhere on the disc: every gate of levels 12 and 22 has `0xffff` there.
 
+**Found later, and fixed: one who drowns right after a scene is thrown by what the scene left (2026-12-26).**
+A scene keeps its number, its count and the view it began with in the three
+halfwords of `player_velocity`, and `player_throw(0)` -- drowned, or past the floor
+of the world -- names no push of its own: the body goes by whatever is there, 8463
+to the side at a time after level 2's scene, into the wall and no further. The port
+kept the scene's words apart, and the dead sank straight on. They are one now
+(`player.gd scene_arg`, `walk`), and `framecheck.gd` no longer has to look away from
+that word after a scene. Found by `tools/worldframe.py --only scene`, 350 frames a
+sequence.
+
 **Found later, and fixed: what lies in video memory under a level can be older than the last level (2026-12-26).**
 Of the levels gone through, one that writes nothing of a texture another level
 draws from leaves there what the one before it did. The port asked the last level

@@ -217,14 +217,20 @@ var fell := 0                       # 0x801b25ed: player_move's fall to death, w
 # A scene's walk (states 7, 8, 9; KFScenes): the view's third set of offsets
 # (0x801b2620, pitch yaw roll), which player_controller adds into
 # view_angles with the tilt and the nod; the view's own roll (0x801b2614);
-# the state's scene (0x801b266c) and the walk's count (0x801b266d); and the
-# view as the walk began (0x801b266e: pitch, facing, roll, and the halfword
-# after).
+# the state's scene (0x801b266c) and the walk's count (0x801b266d), the two
+# bytes of the push's first halfword; and the view as the walk began: the
+# pitch and the facing in the push's other two, the roll at 0x801b2672, and
+# the halfword after it, 0, in the pitch's tilt velocity. A throw that names
+# no push of its own (_plane_depth's) goes by what a scene left there.
 var scene_tilt := [0, 0, 0]
 var roll := 0
-var scene_arg := 0
-var walk := 0
-var saved_view := [0, 0, 0, 0]
+var scene_arg: int:
+	get: return int(push[0]) & 0xFF
+	set(v): push[0] = KFWeapon.s16((int(push[0]) & 0xFF00) | (v & 0xFF))
+var walk: int:
+	get: return (int(push[0]) >> 8) & 0xFF
+	set(v): push[0] = KFWeapon.s16((int(push[0]) & 0xFF) | ((v & 0xFF) << 8))
+var saved_roll := 0
 var dip := 0
 var flash := 0
 # The hit's flash itself, 0x801b2658: 0xdac from apply_damage, 0x960 from the
@@ -2846,7 +2852,7 @@ func _scene_frame() -> void:
 		lt.scene_step(runs, turn == 0x82)
 		return
 	var au := KFAudio.get_audio()
-	var st := {"walk": walk, "pos": [gx, gy, gz], "saved": saved_view, "angles": [pitch, facing, roll],
+	var st := {"walk": walk, "pos": [gx, gy, gz], "saved": [int(push[1]), int(push[2]), saved_roll], "angles": [pitch, facing, roll],
 		"tilt": scene_tilt, "on": int(KFGame.sound[1]), "playing": au.music_playing, "seq": au.music_seq}
 	var calls := scene_walk(st, rec, pstate == 9)
 	walk = int(st["walk"])

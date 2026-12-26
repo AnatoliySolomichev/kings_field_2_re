@@ -853,9 +853,10 @@ func _scene_in(m: Dictionary) -> void:
 	KFLevelIn.wr(m, KFScenes.SCENE_ARG, int(player.scene_arg))
 	KFLevelIn.wr(m, KFScenes.WALK, int(player.walk))
 	var view := [int(player.pitch), int(player.facing), int(player.roll), 0]
+	var saved := [int(player.push[1]), int(player.push[2]), int(player.saved_roll), int(player.tilt_vel[0])]
 	for i in 4:
 		KFLevelIn.wr(m, KFScenes.VIEW + 2 * i, view[i], 2)
-		KFLevelIn.wr(m, KFScenes.SAVED + 2 * i, int(player.saved_view[i]), 2)
+		KFLevelIn.wr(m, KFScenes.SAVED + 2 * i, int(saved[i]), 2)
 	for i in 3:
 		KFLevelIn.wr(m, 0x801B2618 + 2 * i, int(player.tilt[i]), 2)
 		KFLevelIn.wr(m, 0x801B2620 + 2 * i, int(player.scene_tilt[i]), 2)
@@ -874,8 +875,10 @@ func _scene_out(m: Dictionary) -> void:
 		player.pstate = st
 	player.scene_arg = KFLevelIn.rd(m, KFScenes.SCENE_ARG)
 	player.walk = KFLevelIn.rd(m, KFScenes.WALK)
-	for i in 4:
-		player.saved_view[i] = KFLevelIn.rd(m, KFScenes.SAVED + 2 * i, 2)
+	for i in 2:
+		player.push[1 + i] = player.coll._s16(KFLevelIn.rd(m, KFScenes.SAVED + 2 * i, 2))
+	player.saved_roll = KFWeapon.s16(KFLevelIn.rd(m, KFScenes.SAVED + 4, 2))
+	player.tilt_vel[0] = KFWeapon.s16(KFLevelIn.rd(m, KFScenes.SAVED + 6, 2))
 	for i in 3:
 		player.tilt[i] = player.coll._s16(KFLevelIn.rd(m, 0x801B2618 + 2 * i, 2))
 		player.scene_tilt[i] = player.coll._s16(KFLevelIn.rd(m, 0x801B2620 + 2 * i, 2))

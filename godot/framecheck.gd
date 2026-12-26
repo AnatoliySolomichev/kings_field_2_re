@@ -254,7 +254,6 @@ func _run(s: Dictionary) -> bool:
 	var lying := []                         # what the game drew flat
 	var f := 0
 	var unsure := false                     # a tornado has struck, or a flash's second one lives, by a word not worked out here (KFCollision.UNSAID)
-	var scened := false                     # a scene keeps its number, its count and the view in player_velocity's halves
 	for fr in s["frames"]:
 		n += 1
 		if why == "":
@@ -280,12 +279,11 @@ func _run(s: Dictionary) -> bool:
 			_pump(pl, loot, an, fr[8], fr[10], int(fr[0]))
 			if menu_why == "" and not flashes.is_empty():
 				menu_why = "a light of %d frames more" % flashes.size()
-			scened = scened and not int(pl.pstate) in [3, 5, 0x10] or int(pl.pstate) in [7, 8, 9]
 			why = menu_why
 			for e in fields:
 				var want := ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2]))
 				var got := ST._field(pl, e)
-				if got != want and why == "" and not (scened and str(e[3]) == "push"):
+				if got != want and why == "":
 					why = "the player's 0x%x (%s %s): the game %d, the port %d" % [int(e[0]), str(e[3]), str(e[4]), want, got]
 			if why == "":
 				why = _creatures_awake(ab, an)
