@@ -130,6 +130,8 @@ var layer_offset: int:             # collision_layer_offset after the last tile 
 var world = null                   # what the effects ask of the game; this node, or a stand-in
 var collide_actor := -1             # 0x801e648c: the creature the last query met
 var collide_mask := 0               # 0x801e6488: what the last query answered
+var volleying := false               # a creature throws (actors.gd), and no player
+var low := KFCollision.KEEP          # what they left at its sp+0x28, or KEEP (collision.gd low)
 var left := []                       # the words the frame's creatures left there (stack_left)
 var tick_frame := PackedByteArray()  # effect_tick's stack frame (0x2b8): what one arm leaves the next
 var surface18 := 100000             # 0x801e647c: the water the last query found
@@ -989,8 +991,12 @@ const SPAWN_SOUND := {0x00: 0x31, 0x01: 0x31, 0x3E: 0x31, 0x66: 0x31, 0x04: 0x90
 # @orig game:0x800532d4 sub_800532d4  status:verified -- through tools/effects.py, every check of the machine against the game's own logging what it hands sound_cue_far; the self-test this to it
 func effect_sound(s: int, sound: int) -> void:
 	heard.append(["far", sound, s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)])
+	KFSound.bearing = KFCollision.KEEP
 	if is_inside_tree():
 		_heard()
+	if volleying and KFSound.bearing != KFCollision.KEEP:   # a volley's: the angle so far, eight of arctan_unit's turns in
+		coll.ratio = KFSound.bearing
+		KFCollision.low = coll.arctan_z(8)
 
 
 # effect_spawn's sound, its arm's last call but one (none writes the place
@@ -1624,8 +1630,11 @@ func _tick_fang(s: int) -> void:
 # last five words for the rest, +7 0x65, so it would burst two frames on --
 # and it bursts: model 0x15, +7 0x6e, +0 | 3 (the player struck too), growing
 # from nothing 0x46 a frame. The second one's life is the stack's word at
-# sp+0x28, which the puff in flight leaves 1: it is freed before it bursts.
-# @orig game:0x80059ba8 effect_tick+0x32ec  status:partial -- tools/effects.py spell_hit_check against the game's own end to end, flash and triple fang's second; the second one's numbers are effect_tick's stack leftovers, which here only the effects write (out_words); the sounds held with it
+# sp+0x28: 1 when another's puff came before it in the pass, and it is freed
+# before it bursts; what the frame's walking left there when none did (`low`,
+# collision.gd), and then it bursts beside the first. Until 2026-12-26 it
+# never did here.
+# @orig game:0x80059ba8 effect_tick+0x32ec  status:verified -- tools/effects.py spell_hit_check against the game's own end to end, flash and triple fang's second; the second one's life through tools/worldframe.py, 2640 of 2640 frames of the game's own with 17 second ones made in them, 3 of which burst, every slot after each; its +0x48 and +0x4a, which nothing reads once it is out, are not the game's; the sounds held with it
 func _tick_flash(s: int) -> void:
 	var kind := u8(s + 1)
 	var ph := u8(s + 7)
@@ -4321,6 +4330,8 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 	var target := Vector3i(int(world.field("px")), int(world.field("py")), int(world.field("pz")))
 	if aim_at_point != null:          # an 0x8004 entry's: the routine's $s3 off the limb (actors.gd limb_point)
 		target = aim_at_point
+	if not arm in [SEATHS, 0x12, 0x14, 0x28, 0x76, 0x55]:
+		KFCollision.low = 0x80016854   # effect_aim's: direction_from_angles' return, which the turn by the yaw saves
 	var pt := PackedByteArray()
 	pt.resize(16)
 	pt.encode_s32(0, point.x)
@@ -4373,6 +4384,8 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 		SEATHS, 0x12, 0x14:                 # 0x8004f9bc, 0x8004fc74: at the eye
 			var a := coll.vec_to_angles(s32v(target.x - point.x), s32v(target.y - (point.y + 0x640)),
 				s32v(target.z - point.z))
+			if coll.ratio != KFCollision.KEEP:
+				KFCollision.low = coll.arctan_x(2)
 			var dv := coll.direction_from_angles(int(a[0]), int(a[1]))
 			var sc := 0x400 if arm == SEATHS else (0xC8 if arm == 0x12 else 0x14)
 			var v := volley_left.duplicate()
@@ -4397,12 +4410,12 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 			# six passes: the throw onto the target (lob_solve, 0xa a frame,
 			# 0x320, from 0x578 above the point), and the target the player
 			# led by its last step (0x801b2600) times the frames >> 6. A pass
-			# with no throw keeps the frames and pitches 0x100; the frame's
-			# words start 0 here, stale stack in the game.
+			# with no throw keeps the frames and pitches 0x100; the first
+			# keeps what the stack has there (KFCollision.lob).
 			var step := Vector3i(int(world.field("pvx")), int(world.field("pvy")),
 				int(world.field("pvz")))
 			var player := target
-			var lob_t := 0
+			var lob_t := KFCollision.lob
 			var lob_a := 0
 			for n in range(5, -1, -1):
 				var dd := coll.vec_length_2d(s32v(target.x - point.x), s32v(target.z - point.z))

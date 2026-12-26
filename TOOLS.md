@@ -1157,6 +1157,10 @@ title screen gets the same card and words (`framecheck.gd _title_as`) and goes o
 effect finds on the stack, which a fire wall strikes about (FORMATS.md, "Fire
 wall"), are compared while a creature is awake. The talkers' lines heard
 (`seq_state`) are compared as well.
+Two more words of the stack are held: `sp+0x28` under `effect_tick`, the life of
+a flash's second one, which `worldframe.py` marks before the player's pass and
+reads before the effects' (index 19 of a frame), and the source of the light
+table (`light_table_source`) as each sequence begins (`source`).
 
 **And the picture.** After each frame the game's own `camera_pose`
 and `render_frame` run too, `model_ptr`, `draw_tile` and

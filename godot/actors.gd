@@ -492,6 +492,11 @@ func _pass(px: int, pz: int) -> void:
 		_place(k)
 	_phantoms(turned)
 	var fx := get_node_or_null("../Effects")
+	if fx != null:
+		fx.low = KFCollision.low
+		if fx.low != KFCollision.KEEP:
+			fx.tick_frame.encode_u32(0x28, fx.low & 0xFFFFFFFF)
+	KFCollision.low = KFCollision.KEEP
 	if fx != null and not ai.left.is_empty():
 		fx.stack_left(ai.left)
 		ai.left = []
@@ -643,6 +648,7 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 	var pct := KFCreatureAI.u16f(raw, 0x18) & 0xFF
 	var who := actors.find(a)
 	var angles := [int(a.get("pitch", 0)), int(a["ry"]), int(a.get("roll", 0))]      # +0x40: a flier aims down its own pitch
+	fx.set("volleying", true)
 	for f in fired:
 		var w: Array
 		var vertex := -1
@@ -670,6 +676,7 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 		if not bool(fx.call("volley_fire", arm, pct, point, angles, 0, who, vertex,
 				int(f[f.size() - 1]))):
 			KFInfo.note("volley: arm 0x%x is not in the port" % arm)
+	fx.set("volleying", false)
 
 
 # An 0x8004 entry's point and aim (0x8004f49c, a2 -2): vertices `va` and
@@ -988,6 +995,8 @@ func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point, attacks 
 	if lead != null and kinds.has(int(lead["kind"])):
 		weight = int(kinds[int(lead["kind"])]["weight"])   # a follower's push is its leader's
 	if point != null:
+		if weight < 0xF0:
+			KFCollision.low = 0             # vec_angle's first angle, the weapon's hit
 		var v := KFWeapon.knock(coll, dmg, weight, point,
 			Vector3i(int(a["px"]), int(a["py"]), int(a["pz"])), int(a["height"]))
 		if not v.is_empty():
@@ -1409,6 +1418,7 @@ func asked_at(a: Dictionary) -> Vector3i:
 	if f & 0x10:
 		at.y = KFTicks.s32((at.y + int(a.get("h", 0))) & 0xFFFFFFFF)
 	elif f & 0x400000:
+		KFCollision.limbed = true
 		var kind: Dictionary = kinds.get(int(a["kind"]), {})
 		var vx := 0x46 if int(kind.get("model_byte", -1)) == 0x6A else 0
 		var v: Array = vertex_hook.call(a, vx) if vertex_hook.is_valid() else vertex_offset(a, vx)

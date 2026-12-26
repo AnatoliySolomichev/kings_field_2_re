@@ -465,7 +465,7 @@ func drive(a: Dictionary, yaw: int, speed: int, accel: int, flags: int,
 	var az := (s16(accel) * dz) >> 11
 	a["vx"] = s16(approach(int(a["vx"]), tx, ax))
 	a["vz"] = s16(approach(int(a["vz"]), tz, az))
-	return move_horizontal(a, flags, others, player)
+	return _deeper(0x38, move_horizontal.bind(a, flags, others, player))
 
 
 # @orig game:0x8004ea7c actor_walk_to  status:verified -- actor_turn and actor_drive in turn, actor_move_horizontal stood in for: tools/routines.py moves_cases, 300 of 300 calls of the game's own -- the yaw, the rate, the velocity, the flags passed on, the answer; the self-test
@@ -473,14 +473,14 @@ func walk_to(a: Dictionary, angle: int, speed: int, most: int, accel: int,
 		turn_accel: int, flags: int, others: Array, player: Vector3i) -> int:
 	# 0x8004ea7c
 	turn(a, angle, most, turn_accel)
-	return drive(a, int(a["ry"]), speed, accel, flags, others, player)
+	return _deeper(0x28, drive.bind(a, int(a["ry"]), speed, accel, flags, others, player))
 
 
 # @orig game:0x8004e6f8 actor_brake  status:verified -- its own code, actor_move_horizontal stood in for: tools/routines.py moves_cases, 300 of 300 calls of the game's own over a creature's strewn state and velocity and the braking and flags handed it, past a halfword now and then -- the velocity, the move asked or not, the answer; the self-test
 func brake(a: Dictionary, decel: int, flags: int, others: Array, player: Vector3i) -> int:
 	# 0x8004e6f8
 	if int(a["vst"]) != 0:
-		return move_horizontal(a, flags, others, player)
+		return _deeper(0x28, move_horizontal.bind(a, flags, others, player))
 	var vx: int = a["vx"]
 	var vz: int = a["vz"]
 	var n := coll.isqrt(vx * vx + vz * vz)
@@ -489,7 +489,51 @@ func brake(a: Dictionary, decel: int, flags: int, others: Array, player: Vector3
 	# the product's low word, doubled within it (mult, mflo, sll), then divided
 	a["vx"] = s16(approach(vx, 0, coll._idiv(lo32((vx * decel) << 1), n)))
 	a["vz"] = s16(approach(vz, 0, coll._idiv(lo32((vz * decel) << 1), n)))
-	return move_horizontal(a, flags, others, player)
+	return _deeper(0x28, move_horizontal.bind(a, flags, others, player))
+
+
+# The stack the creature's move runs on: `deep` is where tile_collision's
+# frame begins, off effect_tick's, when actor_move_horizontal's collide_query
+# asks it, 0x58 with nothing between it and actor_tick; what each of the
+# others between takes is its frame's size.
+# @port helper -- a call made from a routine whose frame is `size` bytes
+func _deeper(size: int, what: Callable) -> int:
+	deep -= size
+	var got = what.call()
+	deep += size
+	return got
+
+
+# The word that query of the tiles leaves at effect_tick's sp+0x28, `at` its
+# frame: x or z as handed it, the lock 0x18 sets, or, when the shape has any
+# instruction, one of tile_collision's sums of the place inside the cell.
+# @port helper -- tile_collision's frame (0x8003260c) seen from effect_tick's
+func _leaves(at: int) -> void:
+	var x := int(coll.asked[0])
+	var z := int(coll.asked[1])
+	var off := 0x28 - at
+	if off == 0:
+		KFCollision.low = x
+	elif off == 8:
+		KFCollision.low = z
+	elif off == 0x10:
+		KFCollision.low = 1 if coll.asked[3] else 0
+	elif coll.asked[2]:
+		x &= 0x7FF
+		z &= 0x7FF
+		match off:
+			0x28:
+				KFCollision.low = x - z
+			0x30:
+				KFCollision.low = -x - z
+			0x38:
+				KFCollision.low = z - x
+			0x40:
+				KFCollision.low = x + z
+			0x48:
+				KFCollision.low = z + 0x800
+			0x50:
+				KFCollision.low = x + 0x800
 
 
 # What a creature's queries ask of the others: spot_at(x, y, z, radius,
@@ -586,6 +630,7 @@ func _floor_at(a: Dictionary, x: int, z: int) -> int:
 	coll.body = int(a["height"])
 	coll.flags = creature_flags(a)
 	var f := int(coll.query(x, int(a["py"]), z)["floor"])
+	_leaves(deep + 0x40)
 	coll.radius = keep_r
 	coll.body = keep_b
 	coll.flags = keep_f
@@ -630,7 +675,11 @@ func move_horizontal(a: Dictionary, flags: int, others: Array, player: Vector3i)
 	for _i in 16:
 		var tx: int = int(a["px"]) + sx
 		var tz: int = int(a["pz"]) + sz
+		KFCollision.limbed = false
 		var q := _query(a, tx, tz, others, player)
+		_leaves(deep)
+		if KFCollision.limbed and deep >= 0x20:    # under actor_drive or actor_brake: the turn of that vertex, a 0 of its matrix
+			KFCollision.low = 0
 		var mask: int = q["mask"]
 		var cur: int = q["floor"]
 		var take := mask == 0
@@ -756,7 +805,10 @@ func v_query(a: Dictionary, x: int, y: int, z: int, others: Array, player) -> Ar
 	var keep := int(a["py"])
 	a["py"] = y
 	var all := not (int(a.get("eflags", 0)) & 4) and player != null
+	KFCollision.limbed = false
 	var q := _query(a, x, z, others if all else [], player if all else Vector3i.ZERO, all)
+	if KFCollision.limbed:
+		KFCollision.low = 0x8001673C      # the return address its last turn saves
 	a["py"] = keep
 	return [int(q["mask"]), int(q["floor"]), int(q["base"]),
 		5 if int(q["at"]) >= 0 and int(q["at"]) % 6 == 3 else 0]
@@ -860,6 +912,7 @@ func move_vertical(a: Dictionary, kind: Dictionary, others := [], player = null)
 	return blow
 
 
+var deep := 0x58                   # tile_collision's frame under a creature's step, off effect_tick's (_deeper)
 var left := []                     # what the last creature moved leaves on the stack (move_vertical)
 const FALL_HURTS := 0x29           # a fall onto the player hurts from this velocity on
 
@@ -1587,7 +1640,7 @@ func walk_home(a: Dictionary, x: int, z: int, speed: int, most: int, last: int, 
 	if s16(last) != -1 and absi(dx) + absi(dz) < 0x259 \
 			and not facing_test(s16(h), s16(last), 0x320):
 		return -1
-	walk_to(a, s16(h), speed, most, accel, turn_accel, flags, others, player)
+	_deeper(0x40, walk_to.bind(a, s16(h), speed, most, accel, turn_accel, flags, others, player))
 	return h & 0xFFF
 
 
@@ -1664,11 +1717,13 @@ func entry17(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -
 	var brg := coll.vec_angle(dx, dz)
 	a["aim"] = s16(brg)
 	var got := 0
+	deep -= 0x48                        # the level's routine's own frame
 	if s16(int(a.get("c74", 0))) == 0:
 		got = walk_to(a, s16(brg), speed, u16f(raw, 0xE), int(kind["accel"]),
 			int(kind["turn_accel"]), 5, others, player)
 	else:
 		got = drive(a, s16(brg) + 0x800, speed, int(kind["accel"]), 5, others, player)
+	deep += 0x48
 	if got != 0:
 		a["c74"] = 1 if s16(int(a.get("c74", 0))) == 0 else 0
 	var d2 := lo32(lo32(dx * dx) + lo32(dz * dz))
@@ -1699,7 +1754,7 @@ func entry17(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -
 			finish(a, kind, player)
 	else:
 		return
-	brake(a, int(kind["accel"]), 0xA, others, player)
+	_deeper(0x48, brake.bind(a, int(kind["accel"]), 0xA, others, player))
 
 
 # actor_tick before its switch: the running record's sound -- at +0xa's time
@@ -1822,7 +1877,7 @@ func fly_move(a: Dictionary, speed: int, accel: int, flags: int, others: Array,
 	a["vx"] = s16(approach(s16(int(a["vx"])), t[0], st[0]))
 	a["vy"] = s16(approach(s16(int(a["vy"])), t[1], st[1]))
 	a["vz"] = s16(approach(s16(int(a["vz"])), t[2], st[2]))
-	var r := move_horizontal(a, flags, others, player)
+	var r := _deeper(0x40, move_horizontal.bind(a, flags, others, player))
 	var got := 1 if lo32(r) != 0 else 0      # sltu: any answer but 0
 	var ny := lo32(s16(int(a["vy"])) + int(a["py"]))
 	if fly_query(a, int(a["px"]), ny, int(a["pz"]), others, player) == 0:
@@ -1839,7 +1894,7 @@ func fly_to(a: Dictionary, target: Array, speed: int, most: int, accel: int, tur
 		flags: int, others: Array, player: Vector3i) -> int:
 	turn(a, s16(int(target[1])), most, turn_accel)
 	a["pitch"] = s16(angle_approach(s16(int(a.get("pitch", 0))), s16(int(target[0])), 8))
-	return fly_move(a, speed, accel, flags, others, player)
+	return _deeper(0x28, fly_move.bind(a, speed, accel, flags, others, player))
 
 
 # The animation by how the flier turns and climbs: left or right by the

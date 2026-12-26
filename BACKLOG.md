@@ -1919,6 +1919,25 @@ The models it lends the game's code go round in the memory they have, so levels
 saves, other games' files, a neighbour's name one figure off, full, not
 formatted (`tools/title.py card_runs`): the port counts as many on all of them.
 
+**Found later, and fixed: a flash's second one bursts, and a lobbed arrow out of reach leads the player (2026-12-26).**
+A flash that meets something makes a second one of its kind and hands it the
+stack's words for its life. The port knew only what the effects themselves leave
+there -- 1, from the last puff -- so the second one never burst. In the game the
+first of a frame's effects finds what the walking left: the last cell a creature
+asked the floor of, the last rectangle the player's step was asked against, and
+so on, nearly always a large number, and the second one bursts beside the first
+and strikes too -- 3 of 17 in 2640 frames of creatures' flashes, a puff coming
+first for the rest. The word is worked out now (`collision.gd low`, `ai.gd
+_leaves`; FORMATS.md, "What the walking leaves at `sp+0x28`") and compared with
+the game's own in every frame of `tools/worldframe.py`, and the frames after such
+a burst, which the check used to leave out, are held like the rest: seed 312, 28
+levels, 6523 frames of creatures, 6551 of spells, 6720 of fights, 5854 and 6575
+more, all alike.
+
+In the same way the arrow level 16's creatures lob (`0x53`), when the player is
+out of its reach, leads the player by the frames the stack has: -1, or 26 when a
+push is throwing the player about (`KFCollision.lob`; it was 0).
+
 **Found later, and fixed: the levels' code puts out the picture's tint, and a statue's guard leaves its mark (2026-12-26).**
 * `sub_8003da10` with `(0, 0, 0, 0, 1)`, which level 6's lesson (`0x801e8a1c`)
   and level 8's fountain call after their light, sets the record a blow's red

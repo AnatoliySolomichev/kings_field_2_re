@@ -92,6 +92,9 @@ static func sound_play_2d(w: Dictionary, sound: int, v: int) -> void:
 	sound_play(w, sound, v, v, 0)
 
 
+static var bearing := KFCollision.KEEP      # what the last sound with a place had its bearing worked out of (collision.gd ratio)
+
+
 # @orig game:0x80015410 sound_play_3d  status:verified -- through tools/sound.py, 1260 of 1260 runs of the game's own, the four bearings exactly among them
 static func sound_play_3d(w: Dictionary, sound: int, pos: Array, far: int, fade: int,
 		note: int) -> int:
@@ -117,6 +120,7 @@ static func sound_play_3d(w: Dictionary, sound: int, pos: Array, far: int, fade:
 	else:
 		both = g + ((0x7F - g) >> 2)
 	var a := c.vec_angle(dx, dz) - int(w["yaw"])
+	bearing = c.ratio
 	if a < 0:
 		a += 0x1000
 	var s := tdiv(((both * c.game_sin(a)) >> 12) * (0x7F - g), 128)

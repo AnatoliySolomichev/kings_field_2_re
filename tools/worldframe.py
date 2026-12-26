@@ -95,6 +95,7 @@ HEARD, HEARD_SIZE, TALKERS, LINES = 0x801983A8, 0x5A0, 0x80198468, 0x80198588   
 FLASH, RENDER_FRAME, POSE_CACHE_FLUSH, UPLOADS = 0x8005D948, 0x800422B8, 0x800438E0, (0x80018CD0, 0x80015A48, 0x80019538)
 EXP, EXP_NEXT = 0x801B24E4, 0x801B24E8
 BUTTONS = 0x801B265C
+DRIVER, LOW_WORD, NOBODYS = 0x8005BC50, 0x2B8, 0x13572468      # the effects' own pass, where effect_tick's sp+0x28 is under the loop's, and a word nothing writes
 EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and where in it a fire wall's offset is left
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
@@ -156,6 +157,7 @@ WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.ST
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
            "flags": (O.FLAGS, 0x100), "things": (PACK, 300)}
 LOOK = {"look": (0x801AEEFC, 64 * 108)}        # tile_look, the light every class has this frame
+LIT_FROM = (0x80081C8C, 64 * 48)               # light_table_source, which the levels' own code moves and the next frame reads
 LISTENED = {"heard": (HEARD, HEARD_SIZE)}
 
 
@@ -951,6 +953,7 @@ def _job(job, saves=None):
                 "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
                 "flags": was["flags"].hex(), "told": told.hex(),
                 "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": _grid(cpu), "woken": woken, "kept": menuframe.kept(cpu), "look": _seen(cpu, "look").hex(),
+                "source": bytes(cpu.ram[LIT_FROM[0] & 0x1FFFFF:][:LIT_FROM[1]]).hex(),
                 "said": _seen(cpu, "heard").hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": [],
                 "vblank": cpu.rd(VBLANK, 4), "ear": ear(),
                 "props": [cpu.rd(PROPS_CLOCK, 4)] + [cpu.rd(PROPS + PROP_STRIDE * k + 5, 1) for k in range(128) if cpu.rd(PROPS + PROP_STRIDE * k, 2) != 0xFFFF]}
@@ -971,6 +974,15 @@ def _job(job, saves=None):
             if a is None:
                 cpu.wr(SPAWN_ANYWHERE, 1, 0)
             else:
+                if a == P.PLAYER_CONTROLLER:              # what the walking leaves at effect_tick's sp+0x28, if anything
+                    at = mipsrun.STACK - LOW_WORD
+                    was_low = cpu.rd(at, 4)
+                    cpu.wr(at, 4, NOBODYS)
+                elif a == DRIVER:
+                    low = cpu.rd(at, 4)
+                    st["low"] = None if low == NOBODYS else low
+                    if low == NOBODYS:
+                        cpu.wr(at, 4, was_low)
                 cpu.call(a, limit=3_000_000)
     begin_at = rg.randrange(1, 15) if only == "start" else -1
     if only == "start":
@@ -1013,7 +1025,7 @@ def _job(job, saves=None):
             now_shown, view, flat = draw()        # what is drawn otherwise than the frame before, null no more; and the view when it moved
             seq["frames"][-1] += [[[*k, now_shown.get(k)] for k in {**shown, **now_shown} if now_shown.get(k) != shown.get(k)],
                                   view if view != looked else None, flat if flat != lying else None,
-                                  None if only in ("menu", *CARDS) or menu else sounds[:], ear(), _changed(was["look"], now["look"])]
+                                  None if only in ("menu", *CARDS) or menu else sounds[:], ear(), _changed(was["look"], now["look"]), st["low"]]
             sounds.clear()
             shown, looked, lying = now_shown, view, flat
             was, grid, said = now, floor, _seen(cpu, "heard")

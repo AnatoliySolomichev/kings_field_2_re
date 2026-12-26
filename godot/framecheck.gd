@@ -36,6 +36,8 @@ var start := {}                    # the title's screen the next game begins on,
 var start_why := ""                # and what of it the port did otherwise
 var cut := []                       # the frame that led to that level, its word, pages and menus, when it ends there
 var walked := false                 # those of a level walked into
+var loose := {}                     # the slots whose +0x48..+0x4b are a second flash's
+var lows := 0                       # and those where the frame's walking left the second flash's life
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
 
 
@@ -46,7 +48,7 @@ func _file() -> String:
 
 # @port check -- what the counts are of
 func _counted() -> String:
-	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words%s" % [ok, n, whole, seqs, lefts,
+	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words, %d with the flash's%s" % [ok, n, whole, seqs, lefts, lows,
 		("" if menus_run == 0 else ", %d menus word for word" % menus_run)
 		+ ("" if cards_run == 0 else ", %d of them with a card" % cards_run)
 		+ ("" if saves_run == 0 else ", %d saves byte for byte" % saves_run)]
@@ -214,6 +216,9 @@ func _run(s: Dictionary) -> bool:
 	var lit: PackedByteArray = str(s["look"]).hex_decode()
 	if not walked:
 		KFSeq.mem = said.duplicate()
+		if not KFLightTable.source.is_empty():      # the light every class is made from, which the sequence before may have moved
+			KFLightTable.source = str(s["source"]).hex_decode()
+		KFLightTable.moved = true
 	var grid := _grid_of(s)
 	floor_moved = true
 	if why == "":
@@ -272,15 +277,16 @@ func _run(s: Dictionary) -> bool:
 				why = _differs(b)
 			if why == "":
 				why = _grid_differs(grid, pl, an)
-			if why == "" and _unset(eb, fx.m):
-				n -= 1
-				s = {}                       # and what it leads to is not looked at
-				break
 			if why == "" and fx.m != eb:
 				why = _effects(eb, fx.m)
 			if why == "" and not (fr[9] as Array).is_empty():
 				lefts += 1
 				why = _stack_words(fr[9], fx.left)
+			if why == "" and (fr[19] != null or fx.low != KFCollision.KEEP):
+				lows += 1
+				var had: int = fx.low & 0xFFFFFFFF if fx.low != KFCollision.KEEP else -1
+				if had != int(fr[19] if fr[19] != null else -1):
+					why = "the stack at +0x28: the game 0x%x, the port 0x%x" % [int(fr[19] if fr[19] != null else -1), had]
 			if why == "" and KFRand.next != int(fr[1]):
 				why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[1]), KFRand.next]
 			if why == "" and KFGame.modal:
@@ -1169,23 +1175,12 @@ func _creatures_awake(b: PackedByteArray, an) -> String:
 # unset, of a creature's earth wave (0x07), which its volley hands the velocity
 # of whatever aimed before it (0x8004faf8), and of the six cast on oneself (0x17, 0x19 to 0x1c, 0x1e), player_action's
 # sp+0x40 (0x8002cd2c on); and the fourth of the angles of a volley's 0x53
-# (0x8004ff40).
+# (0x8004ff40). And flash's second one's speeds (+0x48, +0x4a: effect_tick's
+# sp+0x20 and +0x24), which nothing reads once its +7 is 0x65.
 # @port check -- whether byte i of a slot whose +1 is `kind` is left out
 static func _left_over(kind: int, i: int) -> bool:
 	return (i >= 0x24 and i <= 0x27) or i == 0x3E or i == 0x3F or (kind == 0x53 and i >= 0x2E and i <= 0x2F) \
 		or ((i == 0xD or i >= 0x38 and i <= 0x3D) and kind in [0x07, 0x70, 0x72, 0x7E, 0x80, 0x16, 0x13, 0x29, 0x2D, 0x17, 0x19, 0x1A, 0x1B, 0x1C, 0x1E])
-
-
-# A burst (+1 0x14) spawned with a life off the stack -- flash's and triple
-# fang's second, effects.gd at 0x80059ba8 -- lasts as long as that says, so the
-# sequence says nothing from there on.
-# @port check -- whether a burst's life, +0x10, is not the port's
-static func _unset(want: PackedByteArray, got: PackedByteArray) -> bool:
-	for k in 128:
-		var o := 0x4C * k
-		if want[o] != 0xFF and want[o + 1] == 0x14 and want.decode_u16(o + 0x10) != got.decode_u16(o + 0x10):
-			return true
-	return false
 
 
 # The halfwords at effect_tick's sp+0x170 as the frame's first effect found
@@ -1215,11 +1210,16 @@ static func _tornado(want: PackedByteArray) -> bool:
 func _effects(want: PackedByteArray, got: PackedByteArray) -> String:
 	for k in 128:
 		var o := 0x4C * k
+		if want[o] != 0xFF and want[o + 7] >= 0x65 and want[o + 1] in [0x47, 0x12, 0x14]:
+			loose[k] = true                   # a second flash: its +0x48 and +0x4a stay when the slot is another's
+		elif want.slice(o + 0x48, o + 0x4C) == got.slice(o + 0x48, o + 0x4C):
+			loose.erase(k)
 		if want.slice(o, o + 0x4C) == got.slice(o, o + 0x4C):
 			continue
 		var out := []
 		for i in 0x4C:
-			if want[o + i] != got[o + i] and not _left_over(want[o + 1], i):
+			if want[o + i] != got[o + i] and not _left_over(want[o + 1], i) \
+					and not (i >= 0x48 and loose.has(k)):
 				out.append("+0x%x %x/%x" % [i, want[o + i], got[o + i]])
 		if not out.is_empty():
 			return "effect %d, kind 0x%x (the game/the port): %s" % [k, want[o + 1], " ".join(out.slice(0, 12))]

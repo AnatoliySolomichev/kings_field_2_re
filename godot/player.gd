@@ -1330,6 +1330,9 @@ func _tick(dir: Vector3, controller := true) -> void:
 	var an := get_node_or_null("../Actors")
 	if from >= 2 and an and an.has_method("solid"):
 		creatures = an.solid()      # those there now, another level's maybe
+	if from < 2:
+		KFCollision.lob = -1            # what the walking of this frame leaves on the stack (collision.gd low)
+		KFCollision.low = KFCollision.KEEP
 	if from < 2 and controller:     # not in F1's flight, the port's own, where the world goes on
 		KFMap.walk(gx, gz)          # player_controller's first: the cell walked (map.gd)
 		creatures = an.solid() if an and an.has_method("solid") else []
@@ -1856,8 +1859,11 @@ static func spell_aim(st: Dictionary, speed: int, w, c: KFCollision, calls: Arra
 		[int(st["off_x"]), int(st["off_y"]), int(st["off_z"])])
 	var point := [_s32(int(v[0]) + int(pos[0])), _s32(int(v[1]) - 0x640 + int(pos[1])),
 		_s32(int(v[2]) + int(pos[2]))]
+	c.ratio = KFCollision.KEEP
 	var found := sight(c, w.sight_list(), pos, KFWeapon.s16(int(view[1])),
 		KFWeapon.s16(int(view[0])), 0x55F0, 0x200, 0x200)
+	if c.ratio != KFCollision.KEEP:
+		KFCollision.low = c.arctan_x(10)
 	var t = found[0]
 	st["target"] = int(t[0]) if t != null else -1
 	if t != null:
@@ -3313,6 +3319,8 @@ func _apply_damage(dmg: int, has_at: bool, at: Vector3i, effect: int, rnd := Cal
 		var dz := gz - at.z
 		yaw = coll.vec_angle(dx, dz)
 		var pitch_to := (-coll.vec_angle(gy - (at.y + 0x352), coll.vec_length_2d(dx, dz))) & 0xFFF
+		if coll.ratio != KFCollision.KEEP:
+			KFCollision.low = coll.arctan_y()
 		s1 = maxi(s1, 0x50)
 		s1 = mini(s1 * 5, 0x258) if effect & 0x40 else mini(s1, 0x1C2)
 		var d := coll.direction_from_angles(pitch_to, yaw)
@@ -3385,12 +3393,16 @@ func _push() -> bool:
 	var ny: int = gy + int(push[1])
 	var nz: int = gz + int(push[2])
 	var q := _query31(nx, ny, nz)
+	if coll.rect != KFCollision.KEEP:
+		KFCollision.lob = coll.body
 	if int(q["mask"]) == 0 and int(push[1]) >= 0x12C and int(q["floor"]) - gy > 0x5000:
 		_throw(null)
 		fell = 1
 	if int(q["mask"]) != 0:
 		ny = gy
 		q = _query31(nx, ny, nz)
+		if coll.rect != KFCollision.KEEP:
+			KFCollision.lob = coll.body
 		var cut := 0x20
 		var mask: int = q["mask"]
 		if mask == 0:
@@ -4057,6 +4069,8 @@ func _horizontal(angle: int, dist: int) -> void:
 		var tx := x + s4
 		var tz := z + s2
 		var q := coll.query_all(tx, gy, tz)
+		if coll.rect != KFCollision.KEEP:
+			KFCollision.low = coll.rect
 		last = int(q["at"])
 		var mask: int = int(q["mask"])
 		var who := _creature_at(tx, gy, tz)
@@ -4125,6 +4139,8 @@ func _horizontal(angle: int, dist: int) -> void:
 				var nz := z + ((vz + 0xFFF if vz < 0 else vz) >> 12)
 				s0 -= SHRINK
 				var sq := coll.query_all(nx, gy, nz)
+				if coll.rect != KFCollision.KEEP:
+					KFCollision.low = coll.rect
 				last = int(sq["at"])
 				if int(sq["mask"]) == 0 and _creature_at(nx, gy, nz) == -1:
 					x = nx

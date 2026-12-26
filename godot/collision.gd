@@ -243,17 +243,77 @@ func _idiv(a: int, b: int) -> int:
 	return -q if (a < 0) != (b < 0) else q
 
 
+# What the frame's walking leaves at effect_tick's sp+0x28, which the second
+# flash takes for its life (effects.gd _tick_flash): KEEP, or the last word
+# written there -- a creature's query of the tiles (ai.gd _leaves), the ratio
+# of the last rectangle a step of the player's was asked against, the aim of
+# a volley. `ratio` is what the last vec_angle handed arctan_unit, KEEP for a
+# (0, 0); `asked` the last tile query's x, z, whether its shape has any
+# instruction, and the lock 0x18 sets.
+const KEEP := 1 << 40
+static var low := KEEP
+# Likewise actor_animation_effects' sp+0x98, the frames a lobbed arrow leads
+# the player by when the player is out of its reach (effects.gd volley_fire):
+# the -1 tile_collision counts its instructions down to, asked for the
+# player's floor each frame, or the player's height, 0x6a4, that a push of
+# the player's (player_move) hands object_collide's rectangles after it.
+static var lob := -1
+var ratio := KEEP
+var asked := [0, 0, false, false]
+static var limbed := false                   # a creature asked at a vertex of its model since this was cleared (actors.gd asked_at)
+var rect := KEEP                      # the same of object_collide's last rectangle
+
+
+# arctan_unit's x after `n` of its twelve turns, which it keeps on the stack.
+# @port helper -- arctan_unit's own array of them, sp+0 on
+func arctan_x(n: int) -> int:
+	var x := 0x1000
+	var y := ratio
+	for i in n:
+		var nx := x + (y >> i) if y >= 0 else x - (y >> i)
+		y = y - (x >> i) if y >= 0 else y + (x >> i)
+		x = nx
+	return x
+
+
+# And its angle after `n`.
+# @port helper -- arctan_unit's own array of them, sp+0x70 on
+func arctan_z(n: int) -> int:
+	var x := 0x1000
+	var y := ratio
+	var z := 0
+	for i in n:
+		var nx := x + (y >> i) if y >= 0 else x - (y >> i)
+		z += CORDIC[i] if y >= 0 else -int(CORDIC[i])
+		y = y - (x >> i) if y >= 0 else y + (x >> i)
+		x = nx
+	return z
+
+
+# And its y after all twelve.
+# @port helper -- arctan_unit's own array of them, sp+0x38 on
+func arctan_y() -> int:
+	var x := 0x1000
+	var y := ratio
+	for i in 12:
+		var nx := x + (y >> i) if y >= 0 else x - (y >> i)
+		y = y - (x >> i) if y >= 0 else y + (x >> i)
+		x = nx
+	return y
+
+
 # @orig game:0x80016ab8 vec_angle  status:verified -- 601 of 601 calls of the game's own, the axes and diagonals among them (tools/routines.py)
 func vec_angle(u: int, v: int) -> int:
+	ratio = KEEP
 	if absi(v) >= absi(u):
-		if v > 0:
-			return (-arctan_unit(_idiv(u << 12, v))) & 0xFFF
-		if v < 0:
-			return 0x800 - arctan_unit(_idiv(u << 12, v))
-		return 0
+		if v == 0:
+			return 0
+		ratio = _idiv(u << 12, v)
+		return (-arctan_unit(ratio)) & 0xFFF if v > 0 else 0x800 - arctan_unit(ratio)
+	ratio = _idiv(v << 12, u)
 	if u < 0:
-		return arctan_unit(_idiv(v << 12, u)) + 0x400
-	return arctan_unit(_idiv(v << 12, u)) + 0xC00
+		return arctan_unit(ratio) + 0x400
+	return arctan_unit(ratio) + 0xC00
 
 
 # vec_length_2d (0x80016c08): each >> 3, the squares summed in a word, the
@@ -583,6 +643,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 	out["at"] = i                    # the cell and layer, what 0x801e6468 holds
 	layer_offset = 5 if i >= 0 and i % 6 != 0 else 0
 	out["base"] = base               # collision_scratch, as select_cell_layer leaves it
+	asked = [x, z, shapes.has(key) and not shapes[key]["ins"].is_empty(), false]
 	if not shapes.has(key):             # 255 is a shape too: the void (tools/collision.py Level.shape)
 		return out
 	var sh: Dictionary = shapes[key]
@@ -716,6 +777,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 					if h < y:
 						mask |= FLOOR_BIT
 						locked = true
+						asked[3] = true
 				if flags & 0x40000000:
 					ceil = h
 					if not (h < s3):
@@ -913,6 +975,7 @@ func object_collide(x: int, y: int, z: int, me := -1) -> int:
 				KFObjTable.s32(k, 0x18), KFObjTable.s32(k, 0x1C), x, y, z,
 				KFObjTable.type_u16(t, 0xE) + radius, KFObjTable.type_u16(t, 0x10) + radius,
 				KFObjTable.u16(k, 0xC), body)
+			rect = ratio if ratio != KEEP else rect
 		else:
 			continue
 		if hit != -1:
@@ -996,13 +1059,14 @@ func count(cx: int, cz: int, standing: int) -> int:
 # with "object" the slot hit or -1.
 # @orig game:0x80033f38 collide_query  status:verified -- the tiles and the objects (0x21), in player_move_cases' steps and heights (tools/routines.py, 960 of 960); the creatures (0x10) are player.gd _query31's
 func query_all(x: int, y: int, z: int) -> Dictionary:
+	rect = KEEP
 	var q := query(x, y, z)
 	q["object"] = -1
 	var cx := x >> 11
 	var cz := z >> 11
 	if cx < 0 or cx >= W or cz < 0 or cz >= W or occ.is_empty():
 		return q
-	if count(cx, cz, 0 if drift.is_empty() else int(others.call(cx, cz))) == 0:
+	if count(cx, cz, int(others.call(cx, cz)) if others.is_valid() else 0) == 0:
 		return q
 	var k := object_collide(x, y, z)
 	if k != -1:

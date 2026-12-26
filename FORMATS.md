@@ -7403,12 +7403,37 @@ The rest, read and held to the game's own the same way (`spell_hit_check`,
   3`, `+7` `0x65` so that it bursts two frames on, handed its angles and only
   two words: the arm reads the other five -- `+0x44..+0x4a` and **the life**
   -- from `effect_tick`'s stack, whatever the last call to hand that many
-  left there. In flight the last such call is its own puff, whose seventh
-  word is 1, so the second one lives one frame and is freed before it
-  bursts: in the 42 times the check made one, every one did. Only something
-  else's call in between -- in the game, any of the code that runs between
-  two passes of `effect_driver` -- could make it burst. The port keeps the
-  words the effects leave (`out_words`), not the rest of the game's.
+  left there. The word the life comes from is `sp+0x28`. An effect's puff
+  before it in the same pass leaves 1 there, so the second one lives one frame
+  and is freed before it bursts. But the first of a frame's effects finds what
+  the walking left, and then **the second one does burst**: see "What the
+  walking leaves at `sp+0x28`", below.
+
+  **What the walking leaves at `sp+0x28`** (0x801fbd48 with the loop's stack at
+  0x801fc000), the last writer of the frame, held to the game's own frame by
+  frame (`tools/worldframe.py`; `collision.gd low`):
+
+  ```
+  a creature's step, actor_move_horizontal's collide_query: tile_collision's
+  frame begins 0x58 past effect_tick's less the frames between it and
+  actor_tick -- actor_walk_to 0x28, actor_drive 0x38, actor_brake 0x28, the
+  fliers' 0x28 and 0x40, going home 0x40, levels 25's and 27's own code 0x48;
+  the two probes for a ledge ask 0x40 later. With x, z the place asked, tx, tz
+  its place in the cell, the word is that frame's
+      +0x00 x      +0x08 z      +0x10 the lock instruction 0x18 sets
+      +0x28 tx - tz   +0x30 -tx - tz   +0x38 tz - tx   +0x40 tx + tz
+      +0x48 tz + 0x800                 +0x50 tx + 0x800
+      (the sums only for a shape with an instruction in it)
+      so -tx - tz for a walk, z for a drive, tz - tx for a flier
+  a push off a creature   0 where one of flag 0x400000 was asked after
+  the player's step       the ratio handed arctan_unit for the last rectangle
+                          object_collide asked (one shorter side over the longer)
+  a creature's blow       arctan_unit's y after its twelve turns, apply_damage's
+  a volley                0x80016854, a return address; for arms 0x12 and 0x14
+                          arctan_unit's x after two turns; and where the throw
+                          sounds, its angle after eight, the sound's bearing
+  none of these           what the last pass of the effects left
+  ```
 * **The second moonlight sword's second**, `0x4b` (`0x80056c7c`): model
   `0x44` at `0x1400`, aimed along its velocity, rolling `0xc8` a frame, a
   spark (kind 3: particle `0x45`, `0x4b0` taller a frame, flickering) on
@@ -11948,8 +11973,13 @@ a frame, the speed 0x320) onto it from the point, `d` the level distance
 the target is the player's place plus the player's last step at
 `0x801b2600` times (the frames >> 6) (`0x800175a8`, a madd of halfwords, no
 shift). A pass with no throw keeps the frames the last one found and
-pitches 0x100; the routine's frame words they live in start as whatever
-the stack held, 0 in the checks. Then `effect_aim` at 0x320 with that pitch
+pitches 0x100. The frames begin as what the stack held at the routine's
+`sp+0x98`, which tells where the player's step leaves it: -1, the count of
+instructions `tile_collision` runs down to when the player's floor is asked
+for, or 0x6a4, the player's height, when a push (`player_move`) had an
+object's rectangle asked after it -- so out of reach of a pushed player the
+arrow goes for where the push would have them 26 frames on
+(`KFCollision.lob`). Then `effect_aim` at 0x320 with that pitch
 and the spread 0xc00, and the kind spawned with the pitch and the yaw as
 its angles, life 0x32, +7 0, +0x44 the point's height.
 
