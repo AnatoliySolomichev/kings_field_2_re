@@ -1473,17 +1473,17 @@ The whole file is the port's own: **check** — labels for comparing the two win
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`load_source`](godot/lighttable.gd#L44) | — port's own, *data*: lightsrc.bin: light_table_source as game_main leaves it, as tools/level3d.py writes it (tools/lighting.py source) | |
-| [`fresh`](godot/lighttable.gd#L57) | — port's own, *data*: the source forgotten and loaded anew, as init_level_state copies it (0x80017864) | |
-| [`_u16`](godot/lighttable.gd#L63) | — port's own, *helper*: an unsigned halfword of m at o | |
-| [`_put16`](godot/lighttable.gd#L68) | — port's own, *helper*: a halfword of v into m at o | |
-| [`matrix_turn`](godot/lighttable.gd#L79) | `game:0x80016290` light_matrix_turn | verified |
-| [`look`](godot/lighttable.gd#L108) | — port's own, *helper*: the overlays' look routine, held to level 4's own by the self-test (looks: tools/levelin.py look_cases) | |
-| [`look_call`](godot/lighttable.gd#L131) | — port's own, *data*: looks.json, the levels' look records as tools/levelin.py writes them | |
-| [`reset`](godot/lighttable.gd#L147) | `game:0x800341e8` light_table_reset | verified |
-| [`step`](godot/lighttable.gd#L169) | `game:0x80034300` light_table_step | verified |
-| [`light_blend`](godot/lighttable.gd#L188) | `game:0x80034394` sub_80034394 | verified |
-| [`blend`](godot/lighttable.gd#L208) | `game:0x8003456c` sub_8003456c | verified |
+| [`load_source`](godot/lighttable.gd#L45) | — port's own, *data*: lightsrc.bin: light_table_source as game_main leaves it, as tools/level3d.py writes it (tools/lighting.py source) | |
+| [`fresh`](godot/lighttable.gd#L58) | — port's own, *data*: the source forgotten and loaded anew, as init_level_state copies it (0x80017864) | |
+| [`_u16`](godot/lighttable.gd#L64) | — port's own, *helper*: an unsigned halfword of m at o | |
+| [`_put16`](godot/lighttable.gd#L69) | — port's own, *helper*: a halfword of v into m at o | |
+| [`matrix_turn`](godot/lighttable.gd#L80) | `game:0x80016290` light_matrix_turn | verified |
+| [`look`](godot/lighttable.gd#L109) | — port's own, *helper*: the overlays' look routine, held to level 4's own by the self-test (looks: tools/levelin.py look_cases) | |
+| [`look_call`](godot/lighttable.gd#L132) | — port's own, *data*: looks.json, the levels' look records as tools/levelin.py writes them | |
+| [`reset`](godot/lighttable.gd#L148) | `game:0x800341e8` light_table_reset | verified |
+| [`step`](godot/lighttable.gd#L171) | `game:0x80034300` light_table_step | verified |
+| [`light_blend`](godot/lighttable.gd#L192) | `game:0x80034394` sub_80034394 | verified |
+| [`blend`](godot/lighttable.gd#L212) | `game:0x8003456c` sub_8003456c | verified |
 |  | `game:0x800344dc` light_records_blend | verified |
 
 ### [`godot/loadscreen.gd`](godot/loadscreen.gd)
@@ -2901,7 +2901,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80016044` sub_80016044 | [`godot/effects.gd:3341`](godot/effects.gd#L3341) | `func vec_toward` | verified |
 | `game:0x80016168` spring_to | [`godot/ai.gd:130`](godot/ai.gd#L130) | `func spring_to` | verified |
 | `game:0x80016240` facing_vector | [`godot/objects.gd:406`](godot/objects.gd#L406) | `func facing` | verified |
-| `game:0x80016290` light_matrix_turn | [`godot/lighttable.gd:78`](godot/lighttable.gd#L78) | `func matrix_turn` | verified |
+| `game:0x80016290` light_matrix_turn | [`godot/lighttable.gd:79`](godot/lighttable.gd#L79) | `func matrix_turn` | verified |
 | `game:0x80016598` rot_matrix_x | [`godot/collision.gd:155`](godot/collision.gd#L155) | `func rot_matrix_x` | verified |
 | `game:0x8001660c` rot_matrix_y | [`godot/collision.gd:162`](godot/collision.gd#L162) | `func rot_matrix_y` | verified |
 | `game:0x80016680` rot_matrix_z | [`godot/collision.gd:172`](godot/collision.gd#L172) | `func rot_matrix_z` | verified |
@@ -3271,11 +3271,11 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80033f94` collide_query+0x5c | [`godot/collision.gd:1017`](godot/collision.gd#L1017) | `func fenced` | verified |
 | `game:0x80034144` collide_query+0x20c | [`godot/effects.gd:4194`](godot/effects.gd#L4194) | `func _kept` | verified |
 | `game:0x80034180` render_flags_reset | [`godot/game.gd:224`](godot/game.gd#L224) | `func render_flags_reset` | verified |
-| `game:0x800341e8` light_table_reset | [`godot/lighttable.gd:146`](godot/lighttable.gd#L146) | `func reset` | verified |
-| `game:0x80034300` light_table_step | [`godot/lighttable.gd:168`](godot/lighttable.gd#L168) | `func step` | verified |
-| `game:0x80034394` sub_80034394 | [`godot/lighttable.gd:187`](godot/lighttable.gd#L187) | `func light_blend` | verified |
-| `game:0x800344dc` light_records_blend | [`godot/lighttable.gd:207`](godot/lighttable.gd#L207) | `func blend` | verified |
-| `game:0x8003456c` sub_8003456c | [`godot/lighttable.gd:206`](godot/lighttable.gd#L206) | `func blend` | verified |
+| `game:0x800341e8` light_table_reset | [`godot/lighttable.gd:147`](godot/lighttable.gd#L147) | `func reset` | verified |
+| `game:0x80034300` light_table_step | [`godot/lighttable.gd:170`](godot/lighttable.gd#L170) | `func step` | verified |
+| `game:0x80034394` sub_80034394 | [`godot/lighttable.gd:191`](godot/lighttable.gd#L191) | `func light_blend` | verified |
+| `game:0x800344dc` light_records_blend | [`godot/lighttable.gd:211`](godot/lighttable.gd#L211) | `func blend` | verified |
+| `game:0x8003456c` sub_8003456c | [`godot/lighttable.gd:210`](godot/lighttable.gd#L210) | `func blend` | verified |
 | `game:0x800345f4` view_shade_forward | [`godot/view.gd:170`](godot/view.gd#L170) | `func _shade` | verified |
 | `game:0x80034704` view_shade_forward+0x110 | [`godot/view.gd:197`](godot/view.gd#L197) | `func _run` | verified |
 | `game:0x800348f4` view_shade_back | [`godot/view.gd:171`](godot/view.gd#L171) | `func _shade` | verified |

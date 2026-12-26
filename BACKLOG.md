@@ -1893,6 +1893,17 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a light kept from a picture drawn half way through a frame (2026-12-26).**
+A creature's, a thing's or a spell's light is worked out of `tile_look` once and
+kept until the table changes, and the port told a change by the frame's blends
+against the frame's before. But a menu, a page, a scene or a talk draws its
+pictures inside a frame, when only some of the blends are in; what was lit then
+was kept for the whole table. After a spell cast from the menu in the dark a
+creature stayed lit as without it (level 10, a frame of `tools/worldframe.py
+--only menu`). The key is what the table is made of as it stands now: the source,
+its turns, and each blend so far. Introduced the same day with the blends in the
+table; 6339 of 6339 menu frames alike.
+
 **Found later, and fixed: the title's list of saves goes by a new game's options (2026-12-26).**
 `game_main` runs its block of initialisation, a new game's options among it,
 and only then `read_overlay_arg2`. The port ran the block after the answer, so

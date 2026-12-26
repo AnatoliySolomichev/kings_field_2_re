@@ -35,9 +35,10 @@ static var source := PackedByteArray()  # light_table_source, 64 x 48
 static var pending := 0                 # the word at 0x801aeef8
 static var looks := {}                  # the levels' look records, {level: {address: bytes}}
 static var moved := false              # the source has changed since tile_look was last made of it
-static var mixes := []                  # what the frame has blended into the 48 so far, and the frame before
-static var mixed := []
-static var gen := 0                     # one up whenever the source changes: the objects' lights go again
+static var mixes := []                  # what the frame has blended into the 48 so far
+static var changes := 0                 # one up whenever tile_look is made of a source that has moved, and again as it is turned
+static var unturned := false           # made of it, and not turned yet
+static var gen := 0                     # what tile_look is made of as it stands, for whoever keeps a light worked out of it: a picture may be drawn half way through a frame
 
 
 # @port data -- lightsrc.bin: light_table_source as game_main leaves it, as tools/level3d.py writes it (tools/lighting.py source)
@@ -155,11 +156,12 @@ static func reset(look: PackedByteArray) -> PackedByteArray:
 		for j in 0x1C:
 			look[d + 0x50 + j] = source[s + 0x14 + j]
 	pending = 1
-	mixed = mixes
 	mixes = []
 	if moved:
 		moved = false
-		gen += 1
+		unturned = true
+		changes += 1
+	gen = hash([changes, mixes])
 	return look
 
 
@@ -167,10 +169,12 @@ static func reset(look: PackedByteArray) -> PackedByteArray:
 # matrix turned by one, two and three quarters beside it; the word cleared.
 # @orig game:0x80034300 light_table_step  status:verified -- the game's own over strewn tables, with the word set and clear (tools/against.py)
 static func step(look: PackedByteArray) -> PackedByteArray:
-	if mixes.size() < mixed.size():
-		gen += 1
 	if pending == 0:
 		return look
+	if unturned:
+		unturned = false
+		changes += 1
+		gen = hash([changes, mixes])
 	for i in RECORDS:
 		var d := REC * i
 		look = matrix_turn(look, d, d + 0x14, 1)
@@ -208,10 +212,8 @@ static func light_blend(rec: Array, rgb: Array, near: int, far: int, k: int) -> 
 static func blend(look: PackedByteArray, rgb: Array, near: int, far: int, k: int) -> PackedByteArray:
 	if look.size() != RECORDS * REC:
 		return look
-	var how := [rgb, near, far, k]
-	if mixes.size() >= mixed.size() or mixed[mixes.size()] != how:
-		gen += 1
-	mixes.append(how)
+	mixes.append([rgb, near, far, k])
+	gen = hash([changes, mixes])
 	var made := {}                       # many classes share a background and a fog
 	for i in BLENDED:
 		var o := REC * i + 0x64
