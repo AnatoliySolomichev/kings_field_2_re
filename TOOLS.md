@@ -2277,7 +2277,7 @@ python3 tools/level3d.py 0
 A level whose faces sample VRAM its own `RTIM.T` leaves alone -- 4, 9, 11, 12
 and 26, over the texels `sampled` reads off its glTFs -- also gets
 `retexNN.json` and `tex/lvNN/setK/` (`retextures`): those textures as they
-come out over each other level's and, on 12, each set its
+come out over each other level that writes any of them and, on 12, each set its
 crossings load alone (slots 143 and 144, `RTIM.T` 40 and 41), for
 crossing.gd and scroll.gd to swap (FORMATS.md, "What the level block's five
 bytes load"). Some ten seconds for each of these.

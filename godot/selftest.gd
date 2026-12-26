@@ -1067,6 +1067,9 @@ func _init() -> void:
 	if not _effects():
 		quit(1)
 		return
+	if not _vram_left():
+		quit(1)
+		return
 	if not _fx_pages():
 		quit(1)
 		return
@@ -3664,6 +3667,40 @@ func _fx_heard(fx, run: Dictionary) -> bool:
 	if not run.has("heard"):
 		return true
 	return str(fx.heard) == str(_ints(run["heard"]))
+
+
+# What the levels gone through leave in VRAM: a texture two of them write,
+# one of them and a set of its own on top, in every order of three levels;
+# the newest that wrote it shows, and the title's under them all.
+# @port check -- crossing.gd texture_set and gone_through, over a document made up here
+func _vram_left() -> bool:
+	var was := [KFCrossing.retex, KFCrossing.came_through, KFCrossing.vram_set, KFGame.level]
+	KFGame.level = 12
+	KFCrossing.retex = {"entries": [40.0], "textures": {"t": {"-1,": "", "-1,40": "s", "4,": "a", "5,": "b", "5,40": "c"}}}
+	var n := 0
+	var good := 0
+	for first in [4, 5, 13]:
+		for then in [4, 5, 13]:
+			for last in [4, 5, 12, 13]:
+				KFCrossing.came_through = []
+				for lv in [first, then, last]:
+					KFCrossing.gone_through(lv)
+				var want := ""
+				var over := "s"
+				for lv in [first, then, last]:
+					want = {4: "a", 5: "b"}.get(lv, want)
+					over = {5: "c"}.get(lv, over)
+				for e in ["", "40"]:
+					KFCrossing.vram_set = e
+					n += 1
+					if KFCrossing.texture_set("t") == (want if e == "" else over) and KFCrossing.texture_set("u") == "":
+						good += 1
+	KFCrossing.retex = was[0]
+	KFCrossing.came_through = was[1]
+	KFCrossing.vram_set = was[2]
+	KFGame.level = was[3]
+	print("VRAM under a level's own: %d of %d ways through three levels show the last that wrote it" % [good, n])
+	return good == n
 
 
 # effects.gd page_image against tools/level3d.py's bake: every page the

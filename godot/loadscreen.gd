@@ -127,7 +127,7 @@ func _init_game() -> void:
 	KFMessages.reset()                    # sub_80035394's message ring
 	# OPEN.EXE's pictures went over the last game's in VRAM: what a level
 	# draws from it that its own RTIM.T leaves alone is no level's
-	KFCrossing.came_from = -1
+	KFCrossing.came_through = []
 	KFCrossing.vram_level = -1
 	KFCrossing.vram_set = ""
 	KFCard.kept = {}

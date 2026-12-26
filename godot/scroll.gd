@@ -254,19 +254,19 @@ func _solids(s: ShaderMaterial, cull: String) -> ShaderMaterial:
 
 
 # A page of the level's own as VRAM holds it: the level's own picture, or
-# the one a set has for it (KFCrossing.texture_set -- levels 4, 11, 12 and
-# 26, by the level the player came from, and on 12 the set its crossings
+# the one a set has for it (KFCrossing.texture_set -- levels 4, 9, 11,
+# 12 and 26, by the levels the player came through, and on 12 the set its crossings
 # loaded since).
 # @port engine -- the pixels level_load's RTIM.T and the level before left at a page, as one texture or another
 func _page(t: Texture2D) -> Texture2D:
-	var folder := KFCrossing.texture_set()
-	if folder == "" or t == null:
+	if t == null:
 		return t
 	var own := "res://tex/lv%02d/" % KFGame.level
 	var name := t.resource_path.get_file()
-	if not t.resource_path.begins_with(own) or not name in KFCrossing.retex["textures"]:
+	var other := KFCrossing.texture_set(name) if t.resource_path.begins_with(own) else ""
+	if other == "":
 		return t
-	var path := "res://%s/%s" % [folder, name]
+	var path := "res://" + other
 	if not _sets.has(path):
 		_sets[path] = load(path) if ResourceLoader.exists(path) else t
 	return _sets[path]

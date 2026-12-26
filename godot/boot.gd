@@ -74,8 +74,8 @@ func _exec() -> void:
 	match next_exe:
 		OPEN:
 			# the title's pictures go into VRAM: what a level left there is
-			# none the next level's to know (KFCrossing.came_from)
-			KFCrossing.came_from = -1
+			# none the next level's to know (KFCrossing.came_through)
+			KFCrossing.came_through = []
 			KFCrossing.vram_level = -1
 			KFCrossing.vram_set = ""
 			var op := preload("res://opening.gd").new()

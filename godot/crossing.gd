@@ -54,12 +54,13 @@ static var place_back := false
 static var begun := false             # the game has just been begun on the title: enter_current_level runs entry 5 again (loot.gd _come_in)
 static var status_back := false
 # What VRAM holds under a level's own RTIM.T where it loads nothing: the
-# level the player came from (-1 for the title's pictures), and the texture set a
+# levels the player came through, the last first (none, and the title's
+# pictures show), and the texture set a
 # crossing of the level's own loaded alone since ('' for none) -- level 12's
 # 40 and 41. Levels 4, 9, 11, 12 and 26 draw from it (retexNN.json,
 # tools/level3d.py retextures); `vram_level` the level these are of,
 # `retex` the level's document, {} for the rest.
-static var came_from := -1
+static var came_through := []
 # The level block as the crossing that brought the level asked it, its 0xff
 # kept -- byte 3 or 4 0xff leaves the bank or the music -- for _ready to hand
 # KFAudio; [] none (a level entered anew, a warp: the block's own).
@@ -152,18 +153,26 @@ func _vram_in(lv: int) -> void:
 		vram_set = ""
 
 
-# The folder of the textures the level's materials draw with for what VRAM
-# holds -- "" for the level's own -- and whether `path`, a texture of the
-# level's own, is one of those it has otherwise.
-# @port helper -- retexNN.json's set for (came_from, vram_set)
-static func texture_set() -> String:
-	if retex.is_empty():
+# The picture a texture of the level's own (`name`, its file) is for what VRAM
+# holds, "" for its own.
+# A level that wrote nothing there has none, and the one before it shows.
+# @port helper -- retexNN.json's set for (came_through, vram_set)
+static func texture_set(name: String) -> String:
+	if retex.is_empty() or not (retex["textures"] as Dictionary).has(name):
 		return ""
-	var sets: Dictionary = retex["sets"]
-	var k := "%d,%s" % [came_from, vram_set]
-	if not sets.has(k):
-		k = "-1,%s" % vram_set                # a way in no crossing makes: none known
-	return str(sets.get(k, ""))
+	var sets: Dictionary = retex["textures"][name]
+	for lv in came_through:
+		var k := "%d,%s" % [lv, vram_set]
+		if sets.has(k):
+			return str(sets[k])
+	return str(sets.get("-1,%s" % vram_set, ""))
+
+
+# `lv` left: what its RTIM.T put in VRAM is the newest there.
+# @port helper -- came_through, `lv` first
+static func gone_through(lv: int) -> void:
+	came_through.erase(lv)
+	came_through.push_front(lv)
 
 
 # The block a level is in hand as: what its own crossings that keep it ask
@@ -316,7 +325,7 @@ func _cross(hit: Dictionary) -> void:
 	KFObjTable.shift_by = by
 	_visited(c)
 	KFGame.block = c.hand
-	came_from = player._level()
+	gone_through(player._level())
 	block_asked = block.duplicate()
 	KFGame.level = lv
 	get_tree().change_scene_to_file(scene)
@@ -329,7 +338,7 @@ func _same_level(c: KFLevelLoad, block: Array) -> void:
 	for call in c.calls:
 		if str(call[0]) == "vram_stream" and not retex.is_empty():
 			var e := int(call[2])
-			vram_set = str(e) if (retex["sets"] as Dictionary).has("-1,%d" % e) else ""
+			vram_set = str(e) if float(e) in retex["entries"] else ""
 			KFInfo.note("crossing: RTIM.T %d into VRAM" % e)
 			var sc := get_node_or_null("../Scroll")
 			if sc != null and sc.has_method("retexture"):
@@ -352,7 +361,7 @@ func _same_level(c: KFLevelLoad, block: Array) -> void:
 # second trigger's textures, is 0xff from both callers. The routine is
 # KFLevelLoad.anew; here the next world comes in with what it asks for
 # (place_back, status_back, fades_back, bank_late), over the VRAM the level
-# in hand leaves (came_from).
+# in hand leaves (gone_through).
 # Both its callers are inside player_controller, whose frame goes on on the
 # level it brings: it is held where it stands (player.gd _held), and _process
 # makes the change.
@@ -375,7 +384,7 @@ func _anew(b: Array) -> void:
 	bank_late = true
 	KFGame.block = KFLevelLoad.block_of(b)
 	if int(b[0]) != KFGame.level:
-		came_from = KFGame.level
+		gone_through(KFGame.level)
 	KFGame.level = int(b[0])
 	place_back = true
 	status_back = true
@@ -680,7 +689,7 @@ func _jump(plan: Dictionary) -> void:
 	player.carry_over(at)
 	_effects_over(get_node_or_null("../Effects"), Vector3i.ZERO)       # its triggers have no shift (0x7f)
 	bank_late = true
-	came_from = player._level()
+	gone_through(player._level())
 	KFGame.level = lv
 	if not back.is_empty() or clear:
 		fades_back = back

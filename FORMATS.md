@@ -8598,7 +8598,11 @@ halfwords only the title wrote are as it left them, the rest 92 texels of its
 picture a snapshot. An object's page of level 9 (CLUT 0x7d06) is one of
 the places nothing loads, and is drawn empty. The way from any other level
 has its own set too: Ichrius' key goes to levels 4, 9 and 11 from
-everywhere, and a save made on 12 can be loaded from any. kf3-enhanced reads bytes 3 and 4 the same
+everywhere, and a save made on 12 can be loaded from any. A level that writes
+nothing of a texture leaves what the one before it did -- 13, 19, 20, 25 and 27
+nothing of 12's stone -- so the set is asked, texture by texture, of the
+levels gone through, the last first, and of the title at the end (`crossing.gd
+came_through`, `texture_set`). kf3-enhanced reads bytes 3 and 4 the same
 (`world.md`); its "map, placement and code" for bytes 0..2 holds for byte 0
 alone.
 
@@ -8609,7 +8613,7 @@ would name a bank's samples for every even n.
 
 **In the port** (`godot/crossing.gd`) byte 1 is the level and a change of
 byte 0 or 1 loads that level's world; on levels 4, 11, 12 and 26 the
-materials draw with the set the pair names (`crossing.gd came_from`,
+materials draw with the set the levels gone through name (`crossing.gd came_through`,
 `vram_set`, `scroll.gd retexture`), held headless entering each from each
 neighbour and from the title, and on 12 over slots 144, 143 and 0 in turn. The other 31 blocks come out the
 same (`object_trigger` never asks for slot 0's block on level 12: withdrawn

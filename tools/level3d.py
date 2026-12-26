@@ -594,8 +594,11 @@ def retextures(lv, out="out/godot"):
     were the ways no crossing makes: level 4's CLUT 0x7800 is the title's
     artwork's in every snapshot, and walls were drawn empty. A texture whose
     sampled texels come out otherwise under some pair is written again
-    under the pair's folder, one folder for each set of pictures. {textures:
-    the files, sets: {"<from>,<entry>": folder, '' for the level's own}},
+    under a folder of its own, one for each picture it comes to. {entries:
+    the sets the level's crossings load, textures: {the file: {"<from>,<entry>":
+    the picture, '' for the level's own}}}; a level that writes nothing of a
+    texture has no key, and what was there before it shows (crossing.gd's
+    came_through),
     read by godot/crossing.gd and scroll.gd.
     """
     import glob
@@ -648,19 +651,25 @@ def retextures(lv, out="out/godot"):
     changed = sorted(n for n in keys if any(differ(base, v, n) for _k, v in sets))
     if not changed:
         return None
-    doc = {"textures": changed, "sets": {}}
-    made = {}
-    for k, v in sets:
-        if not any(differ(base, v, n) for n in changed):
-            doc["sets"][k] = ""                  # the level's own
-            continue
-        mine = tuple(bytes(b for i, px in enumerate(pics(v, n)) if masks[n][i] for b in px) for n in changed)
-        if mine not in made:
-            made[mine] = f"tex/lv{lv:02d}/set{len(made)}"
-            os.makedirs(f"{out}/{made[mine]}", exist_ok=True)
-            for n in changed:
-                tim.write_png(f"{out}/{made[mine]}/{n}", 256, 256, pics(v, n))
-        doc["sets"][k] = made[mine]
+    # by the texture: a level that writes none of it is left out, the one before it shows
+    own = dict(sets)
+    doc = {"entries": entries, "textures": {}}
+    for n in changed:
+        doc["textures"][n] = at = {}
+        made = {}
+        for k, v in sets:
+            if not k.startswith("-1,") and not differ(own["-1," + k.split(",")[1]], v, n):
+                continue
+            if not differ(base, v, n):
+                at[k] = ""                       # the level's own
+                continue
+            pic = pics(v, n)
+            mine = bytes(b for i, px in enumerate(pic) if masks[n][i] for b in px)
+            if mine not in made:
+                made[mine] = f"tex/lv{lv:02d}/set{len(made)}/{n}"
+                os.makedirs(f"{out}/tex/lv{lv:02d}/set{len(made) - 1}", exist_ok=True)
+                tim.write_png(f"{out}/{made[mine]}", 256, 256, pic)
+            at[k] = made[mine]
     with open(f"{out}/retex{lv:02d}.json", "w") as fh:
         json.dump(doc, fh, indent=1)
     return doc

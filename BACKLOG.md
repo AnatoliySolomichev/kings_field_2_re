@@ -1518,7 +1518,7 @@ each one is also in its function's marker, as `partial` and what differs:
   `init_level_state` reads off the disc again (`lighttable.gd fresh`); the
   message ring, which `sub_80035394` empties (`messages.gd reset`), so a
   banner still queued came up in the new game; and what the last level left
-  in VRAM, which OPEN.EXE's pictures go over (`crossing.gd came_from`,
+  in VRAM, which OPEN.EXE's pictures go over (`crossing.gd came_through`,
   `vram_level`, `vram_set`). `loadscreen.gd _init_game` does all three; the
   first two held to the game's own (`game_start_cases`, 21 of 21).
 * **The creatures' turns, a frame of `actor_tick_driver` -- 2026-12-25.**
@@ -2010,6 +2010,13 @@ traps, trees and slabs answer. The whole frames seldom had one pulled, so
 and stands the player by what it works: 20 810 of 20 810 frames over all 28 levels
 as the game's own. The leaves' partner that opcode 0's arm looks after stands
 nowhere on the disc: every gate of levels 12 and 22 has `0xffff` there.
+
+**Found later, and fixed: what lies in video memory under a level can be older than the last level (2026-12-26).**
+Of the levels gone through, one that writes nothing of a texture another level
+draws from leaves there what the one before it did. The port asked the last level
+alone and took the title's then; it goes back through them now, texture by
+texture (`crossing.gd came_through`; the self-test, 72 of 72 ways through three
+levels, the order turned round caught).
 
 **Found later, and fixed: levels come into past their crossings drew some walls and floors empty (2026-12-26).**
 Five levels draw partly from video memory their own textures leave alone. The port
