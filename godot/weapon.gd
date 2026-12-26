@@ -447,6 +447,9 @@ static func knock(c: KFCollision, dmg: int, weight: int, point: Vector3i,
 	var ln := c.isqrt((dx >> 3) * (dx >> 3) + (dz >> 3) * (dz >> 3)) << 3
 	var pitch := (-c.vec_angle(dy, ln)) & 0xFFF
 	var d := c.direction_from_angles(pitch, yaw)
+	c.arctan_leaves(-0x48)                  # on the stack, and over it the turn by the yaw
+	KFCollision.low[1] = c.game_cos(yaw) & 0xFFFF
+	KFCollision.low[2] = -c.game_sin(yaw) & 0xFFFF
 	var m := c.isqrt(c.isqrt(dmg << 11)) << 10
 	m = mini(_trunc(_trunc(m, weight) << 5, weight), PUSH_CAP)
 	return [s16((int(d[0]) * m) >> 12) >> 3, s16((int(d[1]) * m) >> 12) >> 6,

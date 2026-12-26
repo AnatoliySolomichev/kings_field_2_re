@@ -118,6 +118,7 @@ static func find_object(m: Dictionary, start: int, pt: Array, facing: int, c: KF
 		if not door and t == 0x95:
 			return k
 		var ang := KFWeapon.s16(c.vec_angle(_s32(ox - x), _s32(oz - z)))
+		c.arctan_leaves(0x48)            # on the stack, under a level's own entry 0
 		var d := (facing - ang) & 0xFFF
 		if d <= TOL or d >= 0x1000 - TOL:
 			return k

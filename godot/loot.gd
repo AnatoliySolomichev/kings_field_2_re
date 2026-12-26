@@ -3524,6 +3524,7 @@ static func give_test(r, facing: int, lv: int, gate) -> int:
 # @orig game:0x8005be28 object_give_point  status:verified -- the point ahead of the eye, and the one to the side: tools/routines.py give_point_cases, 400 of 400 calls of the game's own over strewn offsets, pitches, facings, dy, dz and places -- dy in the offset before the turn and again after it; the self-test
 static func eye_point(c: KFCollision, player: Vector3i, pitch: int, facing: int,
 		v: Array, dy: int) -> Vector3i:
+	KFCollision.low.fill(KFCollision.UNSAID)      # the turn's matrices, on the stack
 	var r := KFWeapon.vec_rotate(c, KFWeapon.s16(-pitch), facing, 0, v)
 	return Vector3i(int(r[0]) + player.x, int(r[1]) - EYE + dy + player.y,
 		int(r[2]) + player.z)

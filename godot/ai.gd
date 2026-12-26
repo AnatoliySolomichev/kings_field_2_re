@@ -504,36 +504,65 @@ func _deeper(size: int, what: Callable) -> int:
 	return got
 
 
-# The word that query of the tiles leaves at effect_tick's sp+0x28, `at` its
-# frame: x or z as handed it, the lock 0x18 sets, or, when the shape has any
-# instruction, one of tile_collision's sums of the place inside the cell.
-# @port helper -- tile_collision's frame (0x8003260c) seen from effect_tick's
-func _leaves(at: int) -> void:
+# What a query of the tiles leaves at those words, `at` its frame: the place
+# as handed it, the lock 0x18 sets, the sums of the place inside the cell when
+# the shape has any instruction, the count of them run down to -1, and the
+# registers it saves -- its caller's: the height with the flags, x, y, z, the
+# radius. The words are KFCollision.low.
+# @port helper -- tile_collision's frame (0x8003260c) and collide_wrapper_actor's over it, seen from effect_tick's
+func _leaves(at: int, a: Dictionary) -> void:
+	for k in 3:
+		var w := _tile_word(KFCollision.WORDS[k] - at, a)
+		if w != KFCollision.KEEP:
+			KFCollision.low[k] = w
+
+
+# @port helper -- the word `off` into tile_collision's frame
+func _tile_word(off: int, a: Dictionary) -> int:
 	var x := int(coll.asked[0])
-	var z := int(coll.asked[1])
-	var off := 0x28 - at
-	if off == 0:
-		KFCollision.low = x
-	elif off == 8:
-		KFCollision.low = z
-	elif off == 0x10:
-		KFCollision.low = 1 if coll.asked[3] else 0
-	elif coll.asked[2]:
+	var z := int(coll.asked[2])
+	if off >= 0x28 and off <= 0x50 and off & 7 == 0:
+		if not coll.asked[3]:
+			return KFCollision.KEEP
 		x &= 0x7FF
 		z &= 0x7FF
-		match off:
-			0x28:
-				KFCollision.low = x - z
-			0x30:
-				KFCollision.low = -x - z
-			0x38:
-				KFCollision.low = z - x
-			0x40:
-				KFCollision.low = x + z
-			0x48:
-				KFCollision.low = z + 0x800
-			0x50:
-				KFCollision.low = x + 0x800
+		return [x - z, -x - z, z - x, x + z, z + 0x800, x + 0x800][(off - 0x28) >> 3]
+	match off:
+		0, 0x64:
+			return x
+		8, 0x6C:
+			return z
+		0x10:
+			return 1 if coll.asked[4] else 0
+		0x18:
+			return 0
+		0x58:
+			return -1
+		0x60, 0x98:
+			return int(a["height"]) | creature_flags(a)
+		0x68:
+			return int(coll.asked[1])
+		0x70:
+			return int(a["radius"])
+		0x84:
+			return 0x80033D60             # collide_wrapper_actor's return
+	return KFCollision.UNSAID if off > 0x70 and off < 0xB8 else KFCollision.KEEP
+
+
+# And what actor_spot_taken's walk over the creatures leaves after it, when the
+# cell was marked: in_range's return and the creature it asked last, a walk's;
+# of the frames the others have, nothing worked out. With a creature asked at a
+# vertex of its model the turn of that vertex is there: 0 at the first word
+# under actor_drive and actor_brake.
+# @port helper -- actor_spot_taken's frame (0x8004d644) and in_range's, seen from effect_tick's
+func _spot_leaves(at: int) -> void:
+	if KFCollision.limbed:
+		KFCollision.low = [0 if at >= 0x20 else KFCollision.low[0], KFCollision.UNSAID, KFCollision.UNSAID]
+	elif KFCollision.tested != -1 and at == -8:
+		KFCollision.low[1] = 0x80185DC6 + 0x88 * KFCollision.tested
+		KFCollision.low[2] = 0x8004D7E4
+	elif KFCollision.tested != -1 and at < -0x10:
+		KFCollision.low = [KFCollision.UNSAID, KFCollision.UNSAID, KFCollision.UNSAID]
 
 
 # What a creature's queries ask of the others: spot_at(x, y, z, radius,
@@ -630,7 +659,7 @@ func _floor_at(a: Dictionary, x: int, z: int) -> int:
 	coll.body = int(a["height"])
 	coll.flags = creature_flags(a)
 	var f := int(coll.query(x, int(a["py"]), z)["floor"])
-	_leaves(deep + 0x40)
+	_leaves(deep + 0x40, a)
 	coll.radius = keep_r
 	coll.body = keep_b
 	coll.flags = keep_f
@@ -676,10 +705,10 @@ func move_horizontal(a: Dictionary, flags: int, others: Array, player: Vector3i)
 		var tx: int = int(a["px"]) + sx
 		var tz: int = int(a["pz"]) + sz
 		KFCollision.limbed = false
+		KFCollision.tested = -1
 		var q := _query(a, tx, tz, others, player)
-		_leaves(deep)
-		if KFCollision.limbed and deep >= 0x20:    # under actor_drive or actor_brake: the turn of that vertex, a 0 of its matrix
-			KFCollision.low = 0
+		_leaves(deep, a)
+		_spot_leaves(deep)
 		var mask: int = q["mask"]
 		var cur: int = q["floor"]
 		var take := mask == 0
@@ -694,7 +723,9 @@ func move_horizontal(a: Dictionary, flags: int, others: Array, player: Vector3i)
 					break
 				var th: Vector2i = q["thing"]
 				var b := coll.vec_angle(th.x - int(a["px"]), th.y - int(a["pz"]))
+				coll.arctan_leaves(deep + 0x38)
 				var step_dir := s16(coll.vec_angle(sx, sz))
+				coll.arctan_leaves(deep + 0x38)
 				var side := (b + 0x400) if angle_past(step_dir, s16(b)) else (b - 0x400)
 				side &= 0xFFF
 				var n := coll.isqrt(sx * sx + sz * sz)
@@ -808,7 +839,7 @@ func v_query(a: Dictionary, x: int, y: int, z: int, others: Array, player) -> Ar
 	KFCollision.limbed = false
 	var q := _query(a, x, z, others if all else [], player if all else Vector3i.ZERO, all)
 	if KFCollision.limbed:
-		KFCollision.low = 0x8001673C      # the return address its last turn saves
+		KFCollision.low = [0x8001673C, KFCollision.UNSAID, KFCollision.UNSAID]      # the return address its last turn saves
 	a["py"] = keep
 	return [int(q["mask"]), int(q["floor"]), int(q["base"]),
 		5 if int(q["at"]) >= 0 and int(q["at"]) % 6 == 3 else 0]

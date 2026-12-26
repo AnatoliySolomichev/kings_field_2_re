@@ -131,7 +131,7 @@ var world = null                   # what the effects ask of the game; this node
 var collide_actor := -1             # 0x801e648c: the creature the last query met
 var collide_mask := 0               # 0x801e6488: what the last query answered
 var volleying := false               # a creature throws (actors.gd), and no player
-var low := KFCollision.KEEP          # what they left at its sp+0x28, or KEEP (collision.gd low)
+var low := [KFCollision.KEEP, KFCollision.KEEP, KFCollision.KEEP]          # what they left at its sp+0x28, or KEEP (collision.gd low)
 var left := []                       # the words the frame's creatures left there (stack_left)
 var tick_frame := PackedByteArray()  # effect_tick's stack frame (0x2b8): what one arm leaves the next
 var surface18 := 100000             # 0x801e647c: the water the last query found
@@ -994,9 +994,12 @@ func effect_sound(s: int, sound: int) -> void:
 	KFSound.bearing = KFCollision.KEEP
 	if is_inside_tree():
 		_heard()
-	if volleying and KFSound.bearing != KFCollision.KEEP:   # a volley's: the angle so far, eight of arctan_unit's turns in
+	if KFSound.bearing != KFCollision.KEEP:   # its bearing worked out, deeper in a volley than in a cast
 		coll.ratio = KFSound.bearing
-		KFCollision.low = coll.arctan_z(8)
+		if volleying:
+			coll.arctan_leaves(-0x68)
+		KFCollision.low[1] = KFCollision.UNSAID
+		KFCollision.low[2] = KFCollision.low[2] if volleying else KFCollision.UNSAID
 
 
 # effect_spawn's sound, its arm's last call but one (none writes the place
@@ -2996,11 +2999,12 @@ func _tick_blast(s: int) -> void:
 # that has just met a wall, its +0 0xff, strikes the player too. The point is
 # offset by the three halfwords at effect_tick's sp+0x50, which the arm
 # writes only after, with its puff's velocity: within a frame the tornado
-# before it; the first of a frame reads what the rest of the game's frame
-# left there, which the port does not have -- it keeps the last tornado's.
+# before it; the first of a frame reads what the frame's walking left there
+# (collision.gd low), often 0 or a step's place in its cell, or near a
+# creature -10268 along z, and then it strikes at nobody.
 # A puff (0x6f) a frame, velocity three rands over 0x7fff; a splash in the
 # water; it turns 0x15e a frame.
-# @orig game:0x80056ac4 effect_tick+0x208  status:verified -- tools/effects.py spell_hit_check against the game's own end to end, 126 of 126 runs; the self-test this to it. The leftover a frame's first tornado reads is the last tornado's here, the game's other routines' there
+# @orig game:0x80056ac4 effect_tick+0x208  status:verified -- tools/effects.py spell_hit_check against the game's own end to end, 126 of 126 runs; the self-test this to it. The first of a frame's by tools/worldframe.py, whose frames with a tornado up are held like the rest but where the words are not worked out (KFCollision.UNSAID)
 func _tick_tornado(s: int) -> void:
 	var hit := move(0xB4, 0, 0)
 	if hit != 0:
@@ -4257,6 +4261,10 @@ func aim(apitch: int, ayaw: int, target: Vector3i, speed: int, point: Vector3i,
 	var tg := target
 	while true:
 		var ang := coll.vec_to_angles(tg.x - point.x, tg.y - (point.y + 0x640), tg.z - point.z)
+		if volleying:                        # on the stack, and then direction_from_angles' return and its matrix
+			coll.arctan_leaves(-0x38)
+			KFCollision.low[0] = 0x80016854
+			KFCollision.low[1] = KFCollision.UNSAID
 		var d: int = (int(ang[1]) - ayaw) & 0xFFF
 		if d >= 0x800:
 			d = 0x1000 - d
@@ -4330,8 +4338,6 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 	var target := Vector3i(int(world.field("px")), int(world.field("py")), int(world.field("pz")))
 	if aim_at_point != null:          # an 0x8004 entry's: the routine's $s3 off the limb (actors.gd limb_point)
 		target = aim_at_point
-	if not arm in [SEATHS, 0x12, 0x14, 0x28, 0x76, 0x55]:
-		KFCollision.low = 0x80016854   # effect_aim's: direction_from_angles' return, which the turn by the yaw saves
 	var pt := PackedByteArray()
 	pt.resize(16)
 	pt.encode_s32(0, point.x)
@@ -4384,8 +4390,7 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 		SEATHS, 0x12, 0x14:                 # 0x8004f9bc, 0x8004fc74: at the eye
 			var a := coll.vec_to_angles(s32v(target.x - point.x), s32v(target.y - (point.y + 0x640)),
 				s32v(target.z - point.z))
-			if coll.ratio != KFCollision.KEEP:
-				KFCollision.low = coll.arctan_x(2)
+			coll.arctan_leaves(0x20)
 			var dv := coll.direction_from_angles(int(a[0]), int(a[1]))
 			var sc := 0x400 if arm == SEATHS else (0xC8 if arm == 0x12 else 0x14)
 			var v := volley_left.duplicate()

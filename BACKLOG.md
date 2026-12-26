@@ -1919,6 +1919,22 @@ The models it lends the game's code go round in the memory they have, so levels
 saves, other games' files, a neighbour's name one figure off, full, not
 formatted (`tools/title.py card_runs`): the port counts as many on all of them.
 
+**Found later, and fixed: a frame's first tornado strikes where the stack says (2026-12-26).**
+A tornado moves its strike by three halfwords of the stack, which the tornado
+before it in the same frame leaves; the first of a frame finds the walking's.
+The port kept the last tornado's, so it always struck about itself. Now the
+words are worked out like the second flash's life (`collision.gd low`; FORMATS.md,
+"What the walking leaves at `sp+0x28`"): with a creature walking where another
+stands the strike lands 10268 back along z and meets nobody, and only the second
+tornado of the two hurts. What a tornado itself meets it strikes as before.
+Compared with the game's own frame by frame in `tools/worldframe.py`, whose
+sequences with a tornado up used to be let go at the first difference; let go
+now only where the words come of a volley's aim, a menu, or a thing used
+(`KFCollision.UNSAID`).
+1440 of 1440 frames of six levels with nothing but tornados cast, 691 of them with
+one up; with the last tornado's word instead, five of the six part ways, by the
+creatures' HP and the player's experience.
+
 **Found later, and fixed: a flash's second one bursts, and a lobbed arrow out of reach leads the player (2026-12-26).**
 A flash that meets something makes a second one of its kind and hands it the
 stack's words for its life. The port knew only what the effects themselves leave

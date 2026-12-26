@@ -95,7 +95,8 @@ HEARD, HEARD_SIZE, TALKERS, LINES = 0x801983A8, 0x5A0, 0x80198468, 0x80198588   
 FLASH, RENDER_FRAME, POSE_CACHE_FLUSH, UPLOADS = 0x8005D948, 0x800422B8, 0x800438E0, (0x80018CD0, 0x80015A48, 0x80019538)
 EXP, EXP_NEXT = 0x801B24E4, 0x801B24E8
 BUTTONS = 0x801B265C
-DRIVER, LOW_WORD, NOBODYS = 0x8005BC50, 0x2B8, 0x13572468      # the effects' own pass, where effect_tick's sp+0x28 is under the loop's, and a word nothing writes
+DRIVER, NOBODYS = 0x8005BC50, 0x13572468           # the effects' own pass, and a word nothing writes
+LOW_WORDS = [mipsrun.STACK - 0x2E0 + o for o in (0x28, 0x50, 0x54)]        # effect_tick's frame's words the walking reaches
 EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and where in it a fire wall's offset is left
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
@@ -974,15 +975,15 @@ def _job(job, saves=None):
             if a is None:
                 cpu.wr(SPAWN_ANYWHERE, 1, 0)
             else:
-                if a == P.PLAYER_CONTROLLER:              # what the walking leaves at effect_tick's sp+0x28, if anything
-                    at = mipsrun.STACK - LOW_WORD
-                    was_low = cpu.rd(at, 4)
-                    cpu.wr(at, 4, NOBODYS)
+                if a == P.PLAYER_CONTROLLER:              # what the walking leaves where effect_tick's frame has these words, if anything
+                    were = [cpu.rd(at, 4) for at in LOW_WORDS]
+                    for at in LOW_WORDS:
+                        cpu.wr(at, 4, NOBODYS)
                 elif a == DRIVER:
-                    low = cpu.rd(at, 4)
-                    st["low"] = None if low == NOBODYS else low
-                    if low == NOBODYS:
-                        cpu.wr(at, 4, was_low)
+                    st["low"] = [None if (v := cpu.rd(at, 4)) == NOBODYS else v for at in LOW_WORDS]
+                    for at, w, v in zip(LOW_WORDS, were, st["low"]):
+                        if v is None:
+                            cpu.wr(at, 4, w)
                 cpu.call(a, limit=3_000_000)
     begin_at = rg.randrange(1, 15) if only == "start" else -1
     if only == "start":

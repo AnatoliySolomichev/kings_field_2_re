@@ -229,6 +229,7 @@ func _run(s: Dictionary) -> bool:
 	var wanted := {}                        # what the game draws: [whose, slot] -> draw_model_plain's words
 	var lying := []                         # what the game drew flat
 	var f := 0
+	var unsure := false                     # a tornado has struck by a word not worked out here (KFCollision.UNSAID)
 	var scened := false                     # a scene keeps its number, its count and the view in player_velocity's halves
 	for fr in s["frames"]:
 		n += 1
@@ -236,8 +237,7 @@ func _run(s: Dictionary) -> bool:
 			_patch(block, fr[2])
 			_patch(b, fr[3])
 			_patch(ab, fr[4])
-			var stormy := _tornado(eb)          # up as the frame began: its last strike
-			var puff: PackedByteArray = fx.tick_frame.slice(0x50, 0x56)      # a tornado's alone: one that came and went inside the frame
+			var stormy := _tornado(eb)          # up as the frame began
 			_patch(eb, fr[5])
 			_patch(flags, fr[6])
 			_patch(pack, fr[7])
@@ -253,7 +253,6 @@ func _run(s: Dictionary) -> bool:
 			KFSound.asked = []
 			pl._tick(Vector3.ZERO)
 			_pump(pl, loot, an, fr[8], fr[10], int(fr[0]))
-			stormy = stormy or fx.tick_frame.slice(0x50, 0x56) != puff
 			scened = scened and not int(pl.pstate) in [3, 5, 0x10] or int(pl.pstate) in [7, 8, 9]
 			why = menu_why
 			for e in fields:
@@ -282,11 +281,16 @@ func _run(s: Dictionary) -> bool:
 			if why == "" and not (fr[9] as Array).is_empty():
 				lefts += 1
 				why = _stack_words(fr[9], fx.left)
-			if why == "" and (fr[19] != null or fx.low != KFCollision.KEEP):
-				lows += 1
-				var had: int = fx.low & 0xFFFFFFFF if fx.low != KFCollision.KEEP else -1
-				if had != int(fr[19] if fr[19] != null else -1):
-					why = "the stack at +0x28: the game 0x%x, the port 0x%x" % [int(fr[19] if fr[19] != null else -1), had]
+			for k in 3:
+				var had := int(fx.low[k])
+				var game = (fr[19] as Array)[k]
+				if had == KFCollision.UNSAID:
+					unsure = unsure or k > 0 and (stormy or _tornado(eb))
+				elif why == "" and (game != null or had != KFCollision.KEEP):
+					lows += 1
+					if game == null or had & 0xFFFFFFFF != int(game):
+						why = "the stack at +0x%x: the game %s, the port %s" % [KFCollision.WORDS[k],
+							"nothing" if game == null else "0x%x" % int(game), "nothing" if had == KFCollision.KEEP else "0x%x" % (had & 0xFFFFFFFF)]
 			if why == "" and KFRand.next != int(fr[1]):
 				why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[1]), KFRand.next]
 			if why == "" and KFGame.modal:
@@ -307,7 +311,7 @@ func _run(s: Dictionary) -> bool:
 			if why == "":
 				why = _heard(fr[16], fr[17])
 			KFSound.asked = null
-			if why != "" and (stormy or _tornado(eb)):
+			if why != "" and unsure:
 				why = ""
 				n -= 1
 				s = {}                       # and what it leads to is not looked at
@@ -1194,9 +1198,10 @@ static func _stack_words(want: Array, words: Array) -> String:
 	return ""
 
 
-# A tornado strikes about a point the game moves by what its stack held
-# (effects.gd _tick_tornado): whom, how hard, and so the push are not the
-# port's, and a sequence that differs with one up says nothing from there on.
+# The first tornado of a frame strikes about a point moved by what the walking
+# left on the stack (effects.gd _tick_tornado). Where that is not worked out
+# here (KFCollision.UNSAID) whom it strikes is not the port's, and a sequence
+# that differs from there on says nothing.
 # @port check -- whether a tornado is up
 static func _tornado(want: PackedByteArray) -> bool:
 	for k in 128:

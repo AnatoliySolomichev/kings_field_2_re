@@ -243,15 +243,18 @@ func _idiv(a: int, b: int) -> int:
 	return -q if (a < 0) != (b < 0) else q
 
 
-# What the frame's walking leaves at effect_tick's sp+0x28, which the second
-# flash takes for its life (effects.gd _tick_flash): KEEP, or the last word
-# written there -- a creature's query of the tiles (ai.gd _leaves), the ratio
-# of the last rectangle a step of the player's was asked against, the aim of
-# a volley. `ratio` is what the last vec_angle handed arctan_unit, KEEP for a
-# (0, 0); `asked` the last tile query's x, z, whether its shape has any
-# instruction, and the lock 0x18 sets.
+# What the frame's walking leaves at three words of effect_tick's frame before
+# the effects run: sp+0x28, which the second flash takes for its life
+# (effects.gd _tick_flash), and sp+0x50 and 0x54, whose first three halfwords
+# move the first tornado's strike (_tick_tornado). KEEP where nothing wrote,
+# UNSAID where something did that is not worked out here. `ratio` is what the
+# last vec_angle handed arctan_unit, KEEP for a (0, 0); `asked` the last tile
+# query's x, y, z, whether its shape has any instruction, and the lock 0x18
+# sets.
 const KEEP := 1 << 40
-static var low := KEEP
+const UNSAID := 1 << 41
+const WORDS := [0x28, 0x50, 0x54]
+static var low := [KEEP, KEEP, KEEP]
 # Likewise actor_animation_effects' sp+0x98, the frames a lobbed arrow leads
 # the player by when the player is out of its reach (effects.gd volley_fire):
 # the -1 tile_collision counts its instructions down to, asked for the
@@ -259,47 +262,37 @@ static var low := KEEP
 # the player's (player_move) hands object_collide's rectangles after it.
 static var lob := -1
 var ratio := KEEP
-var asked := [0, 0, false, false]
-static var limbed := false                   # a creature asked at a vertex of its model since this was cleared (actors.gd asked_at)
+var asked := [0, 0, 0, false, false]
 var rect := KEEP                      # the same of object_collide's last rectangle
+static var limbed := false            # a creature asked at a vertex of its model since this was cleared (actors.gd first_at)
+static var tested := -1               # the last creature actor_spot_taken put to in_range since then, its slot
 
 
-# arctan_unit's x after `n` of its twelve turns, which it keeps on the stack.
-# @port helper -- arctan_unit's own array of them, sp+0 on
-func arctan_x(n: int) -> int:
-	var x := 0x1000
-	var y := ratio
-	for i in n:
-		var nx := x + (y >> i) if y >= 0 else x - (y >> i)
-		y = y - (x >> i) if y >= 0 else y + (x >> i)
-		x = nx
-	return x
-
-
-# And its angle after `n`.
-# @port helper -- arctan_unit's own array of them, sp+0x70 on
-func arctan_z(n: int) -> int:
+# What arctan_unit leaves of its own when its frame begins `at` past
+# effect_tick's: x, y and the angle, each kept for its twelve turns, from
+# sp+0, 0x38 and 0x70 on. The last ratio's; nothing for a (0, 0).
+# @port helper -- arctan_unit's frame (0x800742ac) seen from effect_tick's
+func arctan_leaves(at: int) -> void:
+	if ratio == KEEP:
+		return
 	var x := 0x1000
 	var y := ratio
 	var z := 0
-	for i in n:
+	for i in 13:
+		for k in 3:
+			match WORDS[k] - at - 4 * i:
+				0:
+					low[k] = x
+				0x38:
+					low[k] = y
+				0x70:
+					low[k] = z
+		if i == 12:
+			break
 		var nx := x + (y >> i) if y >= 0 else x - (y >> i)
 		z += CORDIC[i] if y >= 0 else -int(CORDIC[i])
 		y = y - (x >> i) if y >= 0 else y + (x >> i)
 		x = nx
-	return z
-
-
-# And its y after all twelve.
-# @port helper -- arctan_unit's own array of them, sp+0x38 on
-func arctan_y() -> int:
-	var x := 0x1000
-	var y := ratio
-	for i in 12:
-		var nx := x + (y >> i) if y >= 0 else x - (y >> i)
-		y = y - (x >> i) if y >= 0 else y + (x >> i)
-		x = nx
-	return y
 
 
 # @orig game:0x80016ab8 vec_angle  status:verified -- 601 of 601 calls of the game's own, the axes and diagonals among them (tools/routines.py)
@@ -643,7 +636,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 	out["at"] = i                    # the cell and layer, what 0x801e6468 holds
 	layer_offset = 5 if i >= 0 and i % 6 != 0 else 0
 	out["base"] = base               # collision_scratch, as select_cell_layer leaves it
-	asked = [x, z, shapes.has(key) and not shapes[key]["ins"].is_empty(), false]
+	asked = [x, y, z, shapes.has(key) and not shapes[key]["ins"].is_empty(), false]
 	if not shapes.has(key):             # 255 is a shape too: the void (tools/collision.py Level.shape)
 		return out
 	var sh: Dictionary = shapes[key]
@@ -777,7 +770,7 @@ func query(x: int, y: int, z: int, ymid := 0x7FFFFFFF, lay := -1) -> Dictionary:
 					if h < y:
 						mask |= FLOOR_BIT
 						locked = true
-						asked[3] = true
+						asked[4] = true
 				if flags & 0x40000000:
 					ceil = h
 					if not (h < s3):

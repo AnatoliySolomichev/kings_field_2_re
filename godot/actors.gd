@@ -493,10 +493,11 @@ func _pass(px: int, pz: int) -> void:
 	_phantoms(turned)
 	var fx := get_node_or_null("../Effects")
 	if fx != null:
-		fx.low = KFCollision.low
-		if fx.low != KFCollision.KEEP:
-			fx.tick_frame.encode_u32(0x28, fx.low & 0xFFFFFFFF)
-	KFCollision.low = KFCollision.KEEP
+		fx.low = KFCollision.low.duplicate()
+		for i in 3:
+			if int(fx.low[i]) < KFCollision.KEEP:
+				fx.tick_frame.encode_u32(KFCollision.WORDS[i], int(fx.low[i]) & 0xFFFFFFFF)
+	KFCollision.low.fill(KFCollision.KEEP)
 	if fx != null and not ai.left.is_empty():
 		fx.stack_left(ai.left)
 		ai.left = []
@@ -995,8 +996,6 @@ func take_hit_flags(k: int, dmg: int, strength: int, flags: int, point, attacks 
 	if lead != null and kinds.has(int(lead["kind"])):
 		weight = int(kinds[int(lead["kind"])]["weight"])   # a follower's push is its leader's
 	if point != null:
-		if weight < 0xF0:
-			KFCollision.low = 0             # vec_angle's first angle, the weapon's hit
 		var v := KFWeapon.knock(coll, dmg, weight, point,
 			Vector3i(int(a["px"]), int(a["py"]), int(a["pz"])), int(a["height"]))
 		if not v.is_empty():
@@ -1401,6 +1400,7 @@ func first_at(x: int, y: int, z: int, r: int, own: int, in_range_way := false, m
 		if f & 0x10 and int(a.get("leader", -1)) == index:
 			continue
 		var at := asked_at(a)
+		KFCollision.tested = k
 		if _in_range(at.x, at.y, at.z, x, y, z, int(a["radius"]) + r, a["height"], own) != -1:
 			return k
 	return -1

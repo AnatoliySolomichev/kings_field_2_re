@@ -7410,28 +7410,41 @@ The rest, read and held to the game's own the same way (`spell_hit_check`,
   walking leaves at `sp+0x28`", below.
 
   **What the walking leaves at `sp+0x28`** (0x801fbd48 with the loop's stack at
-  0x801fc000), the last writer of the frame, held to the game's own frame by
-  frame (`tools/worldframe.py`; `collision.gd low`):
+  0x801fc000) and at `sp+0x50` and `0x54`, where the first tornado of a frame
+  reads its strike's offset: the last writer of the frame, held to the game's
+  own frame by frame (`tools/worldframe.py`; `collision.gd low`):
 
   ```
   a creature's step, actor_move_horizontal's collide_query: tile_collision's
   frame begins 0x58 past effect_tick's less the frames between it and
   actor_tick -- actor_walk_to 0x28, actor_drive 0x38, actor_brake 0x28, the
   fliers' 0x28 and 0x40, going home 0x40, levels 25's and 27's own code 0x48;
-  the two probes for a ledge ask 0x40 later. With x, z the place asked, tx, tz
-  its place in the cell, the word is that frame's
+  the two probes for a ledge ask 0x40 later. With x, y, z the place asked, tx,
+  tz its place in the cell, the word is that frame's
       +0x00 x      +0x08 z      +0x10 the lock instruction 0x18 sets
+      +0x18 0
       +0x28 tx - tz   +0x30 -tx - tz   +0x38 tz - tx   +0x40 tx + tz
       +0x48 tz + 0x800                 +0x50 tx + 0x800
       (the sums only for a shape with an instruction in it)
-      so -tx - tz for a walk, z for a drive, tz - tx for a flier
+      +0x58 -1, the instructions counted down
+      +0x60 the height, the flags in its top bits    +0x64 x   +0x68 y
+      +0x6c z      +0x70 the radius    +0x84 a return address
+      so at the first word -tx - tz for a walk, z for a drive, tz - tx for
+      a flier, and at the second 0 once a walk has asked for a ledge
+  a walk that asked the creatures (a marked cell)
+                          at +0x50 the last one's record + 0x1e, at +0x54 a
+                          return address: 0xd7e4, 10268 back along z
   a push off a creature   0 where one of flag 0x400000 was asked after
-  the player's step       the ratio handed arctan_unit for the last rectangle
-                          object_collide asked (one shorter side over the longer)
-  a creature's blow       arctan_unit's y after its twelve turns, apply_damage's
-  a volley                0x80016854, a return address; for arms 0x12 and 0x14
-                          arctan_unit's x after two turns; and where the throw
-                          sounds, its angle after eight, the sound's bearing
+  the player's step, a creature's blow, a weapon's hit, a spell's start
+                          arctan_unit's frame, its x, y and angle of the
+                          twelve turns from +0x00, +0x38 and +0x70 on: it
+                          begins at -0x10, -0x40, -0x48 and 0. The step's is
+                          the last rectangle object_collide asked; over the
+                          hit's lie the push's cosine and minus its sine
+  a volley                0x80016854, a return address, and at +0x54
+                          arctan_unit's of the aim, from -0x38; arms 0x12 and
+                          0x14 theirs from 0x20; where the throw sounds, the
+                          sound's bearing's from -0x68
   none of these           what the last pass of the effects left
   ```
 * **The second moonlight sword's second**, `0x4b` (`0x80056c7c`): model
@@ -12846,9 +12859,10 @@ and `effect_driver` calls nothing else, so within a frame the second
 tornado's strike is offset by the first's puff velocity (up to 0x100 each
 way); the first of a frame reads what the rest of the game's frame left on
 the stack. `tools/effects.py` keeps the three halfwords in RAM where the
-check's run of the game keeps them (`0x801fbc70`); the port keeps the last
-tornado's, from 0 -- the frame's first strike may stand up to 0x100 off the
-game's, and nothing in the port knows by how much.
+check's run of the game keeps them (`0x801fbc70`); the port works the first
+of a frame out ("What the walking leaves at `sp+0x28`", under Flash). With
+creatures about it may be far from the tornado: 10268 back along z once one
+has walked where another stands.
 
 **A tornado that meets a wall strikes the player.** Freed, its `+0` is
 0xff, and the strike in the same frame reads bit 1 from it:
