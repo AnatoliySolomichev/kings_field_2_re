@@ -1128,8 +1128,8 @@ effect finds on the stack, which a fire wall strikes about (FORMATS.md, "Fire
 wall"), are compared while a creature is awake. The talkers' lines heard
 (`seq_state`) are compared as well.
 
-**And the picture.** After each frame the game's own `camera_pose`,
-`view_pose_set`, `view_table_build` and `render_walk` run too, `model_ptr` and
+**And the picture.** After each frame the game's own `camera_pose`
+and `render_frame` run too, `model_ptr`, `draw_tile` and
 the three draw routines stood in for, and what each draw was handed goes with
 the frame (`_drawing`): whose it is, the model, the floor, place, turn, scale,
 which matrix, the animation and its clock, the second class and how far, the
@@ -1142,7 +1142,10 @@ way and drawn from one side (`_stands`, `_one_sided`); the
 light's parameters (`_lit`); the object shown and the blend (`_object_and_rate`).
 So is the terrain: which cells `draw_terrain` hands `draw_tile`, and with what
 tile, height, turn and class (`_terrain`), and a tile by itself against the
-level's mesh (`_tiles_alike`). With it the view's angles, `sky_on`, `zone_view_byte`, `view_table` and the marks
+level's mesh (`_tiles_alike`). And what `render_frame` draws flat: the hand, the
+panel, the banner, the compass's faces, the tints and the fade, each packet's
+place, size, corner of the page, CLUT, rate and colour, in the GPU's order
+(`_flat`), the port's side made of what its nodes have. With it the view's angles, `sky_on`, `zone_view_byte`, `view_table` and the marks
 for the sound banks. A mistake put into the port on purpose -- a light's share,
 a yaw, a flame's clock, a walker -- fails it.
 
@@ -2528,6 +2531,25 @@ frame (FORMATS.md, "The flames").
 python3 tools/props.py              every level's count
 python3 tools/props.py 0            level 0's, one line each
 python3 tools/props.py --check      the unpack and the loop against the game
+```
+
+### A frame of the world drawn again (`tools/worlddraw.py`)
+
+A snapshot of the world holds the packets of the frame the console last sent
+and the state it was drawn from. `mipsrun.world` runs the game's own drawing
+over that state -- `frame_begin_3d`, the compass, the panel, the banner,
+`draw_terrain`, `render_walk`, the tints and the fade, with the GTE's commands
+in Python and its constants as the game sets them (`mipsrun.geom`) -- and
+every packet must be one the console sent, place, picture, colour, page and
+CLUT: the terrain, the panel and the compass on the twelve snapshots of the
+world (9200 of 9200), and the whole frame but the sky on the three where
+nothing walks (2269, and it sent 2269). On the others the creatures and the
+flames are a frame on, and `render_walk` puts `sky_on` out once it has drawn
+the sky. So a routine that draws can be asked what it draws.
+
+```
+python3 tools/worlddraw.py --check   every snapshot of the world
+python3 tools/worlddraw.py silv1     one, and what is left over by kind
 ```
 
 ### Which cells are seen (`tools/view.py`)

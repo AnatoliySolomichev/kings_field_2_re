@@ -58,6 +58,7 @@ import against                                                       # noqa: E40
 import ai                                                            # noqa: E402
 import anim                                                          # noqa: E402
 import effects                                                       # noqa: E402
+import gpuframe                                                      # noqa: E402
 import menuframe                                                     # noqa: E402
 import mipsrun                                                       # noqa: E402
 import movement                                                      # noqa: E402
@@ -73,7 +74,8 @@ SEED, SEQUENCES, FRAMES, MENU_SEQUENCES = 0x3F1, 8, 60, 4
 LOOP = (0x800341E8, 0x80034180, O.INTERPRETER, P.PLAYER_CONTROLLER, 0x80052E5C, 0x8005BC50, None,
         0x8005EB20, 0x80061940, 0x80034300)
 SPAWN_ANYWHERE, ACTOR_FRAMES = 0x801B24F2, 0x8018FAC8
-MODEL_TABLE, MODEL_PTR, HEAP, HEAP_END = 0x801A92B0, 0x800405E8, 0x80120000, 0x8014F000
+MODEL_TABLE, MODEL_PTR, HEAP, HEAP_END = 0x801A92B0, 0x800405E8, 0x80120000, 0x8014D000
+FLAT, FLAT_END = HEAP_END, 0x8014F000          # and past the models the packets of what render_frame draws flat
 SOUNDS = (0x8001576C, 0x80015410, 0x80015790, 0x80015654, 0x80015688, 0x8002792C)      # ui_sound the last
 LEVEL_LOAD, IN_HAND = 0x80018358, 0x8018FAD8
 PACK = O.PACK
@@ -99,8 +101,9 @@ BUSY, PENDING = 0x8018FAD4, 0x8018FAE4        # level_change_busy, and the block
 STR_PLAY, CLEAR_MOVEMENT, CUT_NUMBER, CUT_RECORD = 0x80060D20, 0x8002B6F0, 0x801E8260, 0x801E825C
 MOVIES = 0x10                        # a scene's record below it names its movie, the inns' a dream by rand
 CUTSCENE_RESET, SCENE_OP, PAD_OP, GOLD, INN_PRICE = 0x80061918, 0xE4, 0xEB, 0x801B2534, 150
-# fade_frames, res_wait, MoveImage, DrawSync, SsSetMVol, SsSeqPause, SsSeqReplay and screen_capture: the frames and the sound of a scene or a teleport
-SCENERY = (0x80046C00, 0x80019AB4, 0x80079E90, 0x80079BA0, 0x800699D8, 0x8007311C, 0x80067ACC, 0x8003DAEC)
+# res_wait, MoveImage, DrawSync, SsSetMVol, SsSeqPause, SsSeqReplay and screen_capture: the frames and the sound of a scene or a teleport
+FADE_FRAMES, SCREEN = 0x80046C00, 0x801AEAFA        # screen_fade's mode and three colours
+SCENERY = (0x80019AB4, 0x80079E90, 0x80079BA0, 0x800699D8, 0x8007311C, 0x80067ACC, 0x8003DAEC)
 HOME = {0x82: 4, 0x83: 17, 0x84: 5, **{PLACES + i: i for i in range(12)}}      # the things that take the player to a level, and which
 PEDESTALS = {0x101: 0x8D, 0x102: 0x88, 0x13F: 0x86, 0x140: 0x85}      # their types, and the key each holds
 FACED = 0x140                        # the one that asks to be faced
@@ -109,8 +112,12 @@ TELEPORT_OP = 0xE8
 SPELLS = 0x801B77EC                  # spell_table: 96 records of 24, +0 whether it is learned
 FROM = (0, 1, 3, 4, 6, 9, 13, 18, 22)      # levels a fight comes from
 WARPED = 7                           # player_state while a pad or a scene has the player
-CAMERA_POSE, VIEW_POSE_SET, VIEW_TABLE_BUILD, RENDER_WALK = 0x8002B330, 0x800357E8, 0x80034BF4, 0x80040AE4
-DRAW_TERRAIN, DRAW_TILE = 0x8003BFD0, 0x8003BB04
+CAMERA_POSE, DRAW_TILE, DRAW_HELD, DRAW_SLOTS = 0x8002B330, 0x8003BB04, 0x8003DF50, 0x80199158
+FRAME_END = (0x80035700, 0x80019614, 0x80043940)       # frame_end_3d, frame_limit and resource_sweep
+WEAPON, SWING, PHASE = 0x801B25AF, 0x801B25A4, 0x801B25AE
+LOOKS = (0x801B25DD, 0x801B25DE, 0x801B25E1)           # hud_style, compass_style and the brightness
+SCROLLED = 0x801AEB20                # the water's row, texture_scroll_step's first record
+BANNER, BANNERS, COMPASS, BALL_SPEED = 0x801AEAED, 0x80081928, (0x80081C3A, 0x80081C5E), mipsrun.GP + 0xD8
 DRAWS = {0x8003E34C: 0, 0x8003F304: 1}      # draw_model_plain and draw_model_lit, which take the same words
 DRAW_AT_EYE, MODELS_KEEP, BANKS_KEEP, MARKS = 0x800400AC, 0x800409C8, 0x800408D0, 0x270      # the last the banks' marks, in the scratchpad
 AGAINST = {0x801AEB4C: 0, 0x8007E4C4: 1, 0x801AEC0C: 2, 0: 3}      # view_matrix, identity_matrix, hand_matrix, none
@@ -235,10 +242,13 @@ def _extent(m, a, clock):
 
 def _drawing(cpu):
     """What game_main does after the frame's logic, the drawing itself stood
-    in for: camera_pose, view_pose_set, view_table_build and render_walk whole.
+    in for: camera_pose and render_frame whole, but for the walkers of the
+    terrain's and the models' faces, the GPU and the wait for the blank.
     Returns a function that runs them and answers every model asked to be
     drawn -- by [whose, the slot] the words draw_model_plain, draw_model_lit
-    or draw_model_at_eye was handed -- and the view, with the marks for the banks."""
+    or draw_model_at_eye was handed -- the view, with the marks for the
+    banks, and what is drawn flat, packet by packet: the hand, if it is up,
+    the panel, the banner, the compass and what goes over the screen."""
     drawn, marks, tiles = {}, [], []
 
     def tile(c):
@@ -265,7 +275,22 @@ def _drawing(cpu):
     def keep(c):
         marks.append(bytes(c.scratch[MARKS:MARKS + c.r[7]]).hex())
         return 0
-    stands = {DRAW_TILE: tile, MODEL_PTR: lambda c: c.wr(c.r[5], 4, HEAP) or 0, DRAW_AT_EYE: eye, MODELS_KEEP: lambda c: 0, BANKS_KEEP: keep,
+    def held(c):
+        clock = R.s16(c.rd(SWING, 2))
+        hand.append([] if clock == -1 else [c.rd(WEAPON, 1), clock, c.rd(PHASE, 1)])
+        return 0
+
+    def model(c):
+        m = c.r[4] & 0xFFFF
+        c.wr(c.r[5], 4, HEAP if m >= 0x80 else c.rd(MODEL_TABLE + 4 * m, 4))
+        return 0
+    hand = []
+    for i in range(2):                          # the two buffers' packets past the models, which lie where the game has its own
+        cpu.wr(DRAW_SLOTS + 12 * i, 4, FLAT)
+        cpu.wr(DRAW_SLOTS + 12 * i + 4, 4, FLAT_END)
+    mipsrun.geom(cpu)
+    stands = {DRAW_HELD: held, mipsrun.CLEAR_OTAG_R: mipsrun.clear_otag_r, **{a: lambda c: 0 for a in FRAME_END},
+              DRAW_TILE: tile, MODEL_PTR: model, DRAW_AT_EYE: eye, MODELS_KEEP: lambda c: 0, BANKS_KEEP: keep,
               **{a: (lambda c, how=how: words(c, how)) for a, how in DRAWS.items()}}
 
     def draw():
@@ -276,11 +301,11 @@ def _drawing(cpu):
         drawn.clear()
         marks.clear()
         tiles.clear()
+        hand.clear()
+        whole = cpu.hooks.pop(RENDER_FRAME)
         cpu.call(CAMERA_POSE, mipsrun.STACK - 0x800, mipsrun.STACK - 0x7F0)
-        cpu.call(VIEW_POSE_SET, mipsrun.STACK - 0x800, mipsrun.STACK - 0x7F0)
-        cpu.call(VIEW_TABLE_BUILD)
-        cpu.call(DRAW_TERRAIN)
-        cpu.call(RENDER_WALK)
+        cpu.call(RENDER_FRAME, mipsrun.STACK - 0x800, mipsrun.STACK - 0x7F0)
+        cpu.hooks[RENDER_FRAME] = whole
         for a, fn in keep.items():
             if fn is None:
                 del cpu.hooks[a]
@@ -290,8 +315,22 @@ def _drawing(cpu):
         at = VIEW_TABLE & 0x1FFFFF
         return dict(drawn), [cpu.rd(VIEW_ANGLES + 2 * i, 2) for i in range(3)] + [cpu.rd(SKY_ON, 1), cpu.rd(SKY_ON - 1, 1),
                                                                                bytes(cpu.ram[at:at + 624]).hex()] + marks \
-            + [[len(tiles), sum((t + 1) * (t % 977 + 1) for t in tiles) & 0x7FFFFFFF]]
+            + [[len(tiles), sum((t + 1) * (t % 977 + 1) for t in tiles) & 0x7FFFFFFF]], hand + [[cpu.rd(COMPASS[1], 2), R.s32(cpu.rd(BALL_SPEED, 4)), cpu.rd(SCROLLED, 2)]] + _flat(cpu)
     return draw
+
+
+def _flat(cpu):
+    """The frame's packets in the order the GPU draws them: a sprite's depth,
+    place, size, corner of the page, CLUT, page, rate and colour; a face's
+    depth, points, corners, CLUT, page, whether it blends and its colours."""
+    out = []
+    for depth, p in gpuframe.frame(cpu.ram, cpu.ram[mipsrun.DRAW_BUFFER & 0x1FFFFF]):
+        if p["kind"] == "sprite":
+            out.append([depth] + [p[k] for k in ("x", "y", "w", "h", "u", "v", "clut", "tpage", "abr", "rgb")])
+        else:
+            out.append([depth, [v for t in p["pts"] for v in t], [v for t in p["uvs"] for v in t], p["clut"], p["tpage"],
+                        int(p["semi"]), p.get("rgbs") or [p["rgb"]]])
+    return out
 
 
 def _brought(cpu, rg, lv, seed):
@@ -391,6 +430,14 @@ def _job(job):
     cpu.hooks[STR_PLAY] = movie
     for a in SCENERY:
         cpu.hooks[a] = lambda c: 0
+
+    def fades(c):
+        """fade_frames (mode, from, to, step): its last frame's bytes at once."""
+        v = min(0xFF, c.r[6] * c.r[6] >> 16)
+        for i, b in enumerate((c.r[4] & 0xFF, v, v, v)):
+            c.wr(SCREEN + i, 1, b)
+        return 0
+    cpu.hooks[FADE_FRAMES] = fades
 
     def pause(c):
         """pause_menu's answer: nothing, a spell cast, or a thing of the pack
@@ -605,6 +652,17 @@ def _job(job):
         words[:5] = [0, bind[P.USE], bind[P.USE], 0, 0] if only != "item" else [0, 0, bind[MENU], 0, 0]
     st["next"] = rg.randrange(1 << 32)
     cpu.wr(ACTOR_FRAMES, 4, 0)
+    for i in range(13):                        # no banner up, and the compass's ball at north
+        cpu.wr(BANNER + i, 1, 0xFF if i < 8 else 0)
+    for i in range(6):
+        cpu.wr(BANNERS + 20 * i, 1, 0)
+    for a in COMPASS:
+        cpu.wr(a, 2, 0)
+    cpu.wr(BALL_SPEED, 4, 0)
+    cpu.wr(SCROLLED, 2, 0)
+    if rf.random() < 0.5:                      # OPTION 2's panel, compass and brightness as somebody may have them
+        for a, v in zip(LOOKS, (rf.randrange(3), rf.randrange(3), rf.choice((0x80, 0x20, 0x58, 0xA8, 0xFF)))):
+            cpu.wr(a, 1, v)
     anywhere = int(fight or talk) or rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
     cpu.wr(SPAWN_ANYWHERE, 1, anywhere)
     was, grid, said = {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu), _seen(cpu, "heard")
@@ -614,7 +672,7 @@ def _job(job):
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
            "flags": was["flags"].hex(), "told": told.hex(),
            "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": grid, "woken": woken, "kept": menuframe.kept(cpu), "said": said.hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": []}
-    draw, shown, looked = _drawing(cpu), {}, None
+    draw, shown, looked, lying = _drawing(cpu), {}, None, None
     seq["props"] = [cpu.rd(PROPS_CLOCK, 4)] + [cpu.rd(PROPS + PROP_STRIDE * k + 5, 1) for k in range(128) if cpu.rd(PROPS + PROP_STRIDE * k, 2) != 0xFFFF]
 
     def frame(w):
@@ -639,10 +697,10 @@ def _job(job):
             pages, left, menus, st["pages"], st["held"], st["left"], st["menus"] = st["pages"], st["left"], st["menus"], [], [], [], []
             seq["frames"].append([w, st["next"]] + [_changed(was[k], now[k]) for k in WATCHED]
                                  + [pages, left, menus, _changed(grid, floor), _changed(said, _seen(cpu, "heard"))])
-            now_shown, view = draw()              # what is drawn otherwise than the frame before, null no more; and the view when it moved
+            now_shown, view, flat = draw()        # what is drawn otherwise than the frame before, null no more; and the view when it moved
             seq["frames"][-1] += [[[*k, now_shown.get(k)] for k in {**shown, **now_shown} if now_shown.get(k) != shown.get(k)],
-                                  view if view != looked else None]
-            shown, looked = now_shown, view
+                                  view if view != looked else None, flat if flat != lying else None]
+            shown, looked, lying = now_shown, view, flat
             was, grid, said = now, floor, _seen(cpu, "heard")
     except Ends:
         cpu.r[29] = mipsrun.STACK

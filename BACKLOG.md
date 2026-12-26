@@ -1897,6 +1897,38 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: what the frame draws flat, packet for packet (2026-12-26).**
+`tools/mipsrun.py` has the GTE's drawing commands now -- RTPS and RTPT, NCLIP,
+AVSZ, NCS, NCCS and NCDS with their threes, DPCS -- and with them the game's
+own `render_frame` runs whole. The machine is held to the console:
+`tools/worlddraw.py` draws the snapshots' frames of the world again, and every
+packet is one the console sent -- 9200 of 9200 of the terrain, the panel and
+the compass over twelve snapshots, and 2269 of 2269 of the whole of three
+frames nothing walks in, but the sky. So the whole-frame check takes what
+`render_frame` files flat -- the hand, the panel's sprites, the banner, the
+compass's faces, the tints and the fade, in the GPU's order -- and holds the
+port's nodes to it, 32384 of 32384 frames over 28 levels, eight ways to begin,
+at every style of the panel and the compass and five brightnesses. What it
+found:
+
+* **Every flash was half as strong.** The two rectangles over the screen
+  (`0x8003d64c`, `0x8003d79c`) are a white texel under a colour, where 0x80 is
+  the whole of white; the port took 0xff for it. The red of a hit, the poison,
+  the paralysis's orange, the curse, the fountains' light and the spells'.
+* **Which goes over which.** Of the two the subtracting is drawn first; the
+  planes' tints go over a fade at their depth; and the fade of the dying takes
+  the panel and the compass with it but not the banner. In the port the
+  order was the one the layers happened to be made in.
+* **Level 10's letters have a shadow.** `hud_sprite` puts a subtracting sprite a
+  pixel right and down on that level alone (`0x80041b80`).
+* **The compass is a shade darker.** `draw_model_cell_lit` leaves the vertex's
+  z where the other drawers leave the fog's share, so the ball goes a hundredth
+  part to black, every corner of a face by the first one's; and the pitch goes
+  into RotMatrix as its halfword stands, 0xffd and not -3, which the table
+  answers a unit apart.
+* **The water's row** is one for the whole run, as the compass's yaw is; the
+  port began it anew with each level.
+
 **Found later, and fixed: a creature a warp finishes off leaves its mark (2026-12-26).**
 `actors_retire_marked` (`0x8004b794`) puts away for good each creature of
 category 1 caught dying as the player warps or is revived: `+9` 3 and home.

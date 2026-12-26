@@ -164,9 +164,13 @@ func _ready() -> void:
 			m.blend_mode = mode
 			r.material = m
 			r.visible = false
-			add_child(r)
 			pair.append(r)
 		rects.append(pair)
+	# one depth for them all, so the last filed is drawn first: the sprites from
+	# the last, and of one the quarter, the subtracting, the adding
+	for i in range(rects.size() - 1, -1, -1):
+		for j in [2, 0, 1]:
+			add_child(rects[i][j])
 
 
 # @port engine -- the banner shown every rendered frame; message_tick is render_step's, beside the emulator the game's own banner instead
@@ -202,9 +206,12 @@ static func follow(rows: Array) -> void:
 
 # What message_draw draws: each sprite that is on, its blends coloured by the
 # brightness (0x80 leaves a texel as it is), the quarter one with the
-# brightness over four. The game's 320 x 240 screen is centred in the port's
-# window, scaled to its height.
-# @orig game:0x80041d9c message_draw  status:transcribed -- bits 1, 2 and 4 of +0: bit 1 additive, bit 2 subtractive, bit 4 subtractive at a quarter of the brightness (its colour bytes bright >> 2); the blend in Godot's materials, the ordering subtract first
+# brightness over four. On level 10 hud_sprite puts a subtracting sprite a
+# pixel right and down (0x80041b80): the dark of the letters is a shadow
+# there. The game's 320 x 240 screen is centred in the port's window, scaled
+# to its height.
+# @orig game:0x80041ad4 hud_sprite  status:verified -- a banner's sprite with message_draw's packets, level 10's shadow among them
+# @orig game:0x80041d9c message_draw  status:verified -- every packet of a banner off the game's own render_frame, and which is drawn first (tools/worldframe.py, framecheck.gd _flat: 32384 of 32384 frames over 28 levels); bits 1, 2 and 4 of +0: bit 1 additive, bit 2 subtractive, bit 4 subtractive at a quarter of the brightness (its colour bytes bright >> 2); the blend in Godot's materials, the ordering subtract first
 func _show() -> void:
 	if rects.is_empty():
 		return
@@ -222,6 +229,7 @@ func _show() -> void:
 				continue
 			var c := float(amount) / 128.0
 			(r.texture as AtlasTexture).region = region
-			r.position = Vector2(left + int(s["x"]) * k, int(s["y"]) * k)
+			var off := 1 if j != 1 and KFGame.current_level() == 10 else 0
+			r.position = Vector2(left + (int(s["x"]) + off) * k, (int(s["y"]) + off) * k)
 			r.size = Vector2(int(s["w"]), int(s["h"])) * k
 			r.modulate = Color(c, c, c, 1.0)

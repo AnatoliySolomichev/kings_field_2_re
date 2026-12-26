@@ -22,9 +22,12 @@ which `tools/gpuframe.py` reads back. `frame()` does that. The menu snapshots
 check the machine: their own frames, drawn again from the state they hold,
 must come out primitive for primitive.
 
-The GTE is there as far as the object code needs it: its registers, the
-moves to and from them and MVMVA, the matrix times a vector the library's
-ApplyMatrix and its kin are; any other command stops. `object_arm()` runs one
+The GTE is there with the commands the game's drawing gives it: its
+registers, the moves to and from them, MVMVA -- the matrix times a vector the
+library's ApplyMatrix and its kin are -- RTPS and RTPT, NCLIP, AVSZ3 and
+AVSZ4, NCS, NCCS and NCDS with their threes, DPCS and DPCT; any other command
+stops. `world()` draws a snapshot's frame of the world again with them, and
+tools/worlddraw.py holds the packets to the console's own. `object_arm()` runs one
 object's arm of `object_interpreter` -- the registers the loop sets up for it,
 until the loop's continue -- so a door's or a pedestal's frames can be had
 from the game itself, over a snapshot.
@@ -35,7 +38,7 @@ traced a routine's reads, which counted the word a store went into as read
 -- the same memory either way, 4000 of 4000 random words and offsets.
 
 Not modelled: the load delay slot (the compiler never leans on it), the GTE's
-other commands and its flag register, interrupts, exceptions. A routine that
+other commands and its flag register (0 always), interrupts, exceptions. A routine that
 needs one stops with the reason.
 """
 import os
@@ -50,6 +53,7 @@ GP = 0x8009C214
 STACK = 0x801FC000          # below the menus' own frames in the snapshots
 RETURN = 0x80000000         # a return address nothing executes: the end of a call
 CLEAR_OTAG_R = 0x8007A00C
+DRAW_BUFFER = 0x801AEAE8        # which of the two buffers a frame is built in
 UI_SOUND = 0x8002792C
 VSYNC = 0x8007910C
 PAD_READ = 0x800785AC
@@ -381,8 +385,11 @@ def _cop2(self, w, pc, setr):
         cmd = w & 0x3F
         if cmd == 0x12:
             self.mvmva(w)
-            return
-        raise Stop(f"GTE command {cmd:#x} at {pc:#x}")
+        elif cmd in GTE:
+            GTE[cmd](self, w)
+        else:
+            raise Stop(f"GTE command {cmd:#x} at {pc:#x}")
+        return
     if rs == 0:
         setr(rt, self.gte_read(rd))
     elif rs == 2:
@@ -426,6 +433,116 @@ def _mvmva(self, w):
         mac = ((t[i] << 12) + m[3 * i] * v[0] + m[3 * i + 1] * v[1] + m[3 * i + 2] * v[2]) >> sf
         d[25 + i] = mac & 0xFFFFFFFF
         d[9 + i] = max(0 if lm else -0x8000, min(0x7FFF, mac)) & 0xFFFF
+
+
+def _mat(c, base):
+    """Nine halfwords of a control matrix, by rows."""
+    m = []
+    for k in range(5):
+        m += [_s16(c[base + k]), _s16(c[base + k] >> 16)]
+    return m[:9]
+
+
+def _vec(d, k):
+    return [_s16(d[2 * k]), _s16(d[2 * k] >> 16), _s16(d[2 * k + 1])]
+
+
+def _held(v, lm):
+    return max(0 if lm else -0x8000, min(0x7FFF, v))
+
+
+def _macs(d, mac, lm):
+    """MAC1..MAC3, and IR1..IR3 of them held to a halfword."""
+    for i in range(3):
+        d[25 + i] = mac[i] & 0xFFFFFFFF
+        d[9 + i] = _held(mac[i], lm) & 0xFFFF
+
+
+def _push(d, mac):
+    """A colour off MAC1..MAC3 into the colour FIFO, RGBC's code with it."""
+    v = [max(0, min(0xFF, m >> 4)) for m in mac]
+    d[20], d[21], d[22] = d[21], d[22], v[0] | v[1] << 8 | v[2] << 16 | d[6] & 0xFF000000
+
+
+def _cued(c, d, mac, sf, lm):
+    """The depth cue's step: MAC toward the far colour by IR0."""
+    ir0 = _s16(d[8])
+    out = [((_held((s32(c[21 + i]) << 12) - mac[i] >> sf, False)) * ir0 + mac[i]) >> sf for i in range(3)]
+    _macs(d, out, lm)
+    _push(d, out)
+
+
+def _normal(self, w, k, coloured, cue):
+    """NCS, NCCS and NCDS for vector k: the light matrix over the normal, the
+    colour matrix and the background over that, then RGBC's colour times it
+    and the depth cue."""
+    c, d, sf, lm = self.gc, self.gd, 12 if w & (1 << 19) else 0, bool(w & (1 << 10))
+    l, m, v = _mat(c, 8), _mat(c, 16), _vec(d, k)
+    ir = [_held(sum(l[3 * i + j] * v[j] for j in range(3)) >> sf, lm) for i in range(3)]
+    mac = [(s32(c[13 + i]) << 12) + sum(m[3 * i + j] * ir[j] for j in range(3)) >> sf for i in range(3)]
+    if coloured:
+        ir = [_held(x, lm) for x in mac]
+        mac = [((d[6] >> 8 * i) & 0xFF) * ir[i] << 4 for i in range(3)]
+        if cue:
+            _cued(c, d, mac, sf, lm)
+            return
+        mac = [x >> sf for x in mac]
+    _macs(d, mac, lm)
+    _push(d, mac)
+
+
+def _nclip(self, _w):
+    x, y = zip(*[(_s16(self.gd[k]), _s16(self.gd[k] >> 16)) for k in (12, 13, 14)])
+    self.gd[24] = (x[0] * y[1] + x[1] * y[2] + x[2] * y[0] - x[0] * y[2] - x[1] * y[0] - x[2] * y[1]) & 0xFFFFFFFF
+
+
+def _dpcs(self, w, code=6):
+    c, d = self.gc, self.gd
+    _cued(c, d, [((d[code] >> 8 * i) & 0xFF) << 16 for i in range(3)], 12 if w & (1 << 19) else 0, bool(w & (1 << 10)))
+
+
+UNR = [max(0, (0x40000 // (i + 0x100) + 1) // 2 - 0x101) for i in range(0x101)]
+
+
+def _divide(h, z):
+    """H / SZ3 as the GTE divides: a table's guess and two steps after it."""
+    if h >= 2 * z:
+        return 0x1FFFF
+    n = 16 - z.bit_length()
+    h, z = h << n, z << n
+    u = UNR[(z - 0x7FC0) >> 7] + 0x101
+    u = (0x80 + (((0x2000080 - z * u) >> 8) * u)) >> 8
+    return min(0x1FFFF, (h * u + 0x8000) >> 16)
+
+
+def _rtp(self, w, k, last=True):
+    """RTPS for vector k: turned, moved and put on the screen."""
+    c, d, sf, lm = self.gc, self.gd, 12 if w & (1 << 19) else 0, bool(w & (1 << 10))
+    m, v = _mat(c, 0), _vec(d, k)
+    full = [(s32(c[5 + i]) << 12) + sum(m[3 * i + j] * v[j] for j in range(3)) for i in range(3)]
+    _macs(d, [x >> sf for x in full], lm)
+    d[16], d[17], d[18], d[19] = d[17], d[18], d[19], max(0, min(0xFFFF, full[2] >> 12))
+    q = _divide(c[26] & 0xFFFF, d[19])
+    x, y = (max(-0x400, min(0x3FF, (q * _s16(d[9 + i]) + s32(c[24 + i])) >> 16)) for i in (0, 1))
+    d[12], d[13], d[14] = d[13], d[14], (x & 0xFFFF) | (y & 0xFFFF) << 16
+    d[15] = d[14]
+    if last:
+        t = q * _s16(c[27]) + s32(c[28])
+        d[24], d[8] = t & 0xFFFFFFFF, max(0, min(0x1000, t >> 12))
+
+
+def _avsz(self, n):
+    d = self.gd
+    t = _s16(self.gc[29 if n == 3 else 30]) * sum(d[20 - n:20])
+    d[24], d[7] = t & 0xFFFFFFFF, max(0, min(0xFFFF, t >> 12))
+
+
+GTE = {0x01: lambda s, w: _rtp(s, w, 0), 0x30: lambda s, w: [_rtp(s, w, k, k == 2) for k in range(3)], 0x06: _nclip,
+       0x10: _dpcs, 0x2A: lambda s, w: [_dpcs(s, w, 20) for _ in range(3)],
+       0x2D: lambda s, w: _avsz(s, 3), 0x2E: lambda s, w: _avsz(s, 4),
+       **{op: (lambda s, w, a=a: _normal(s, w, 0, *a)) for op, a in ((0x1E, (False, False)), (0x1B, (True, False)), (0x13, (True, True)))},
+       **{op: (lambda s, w, a=a: [_normal(s, w, k, *a) for k in range(3)])
+          for op, a in ((0x20, (False, False)), (0x3F, (True, False)), (0x16, (True, True)))}}
 
 
 CPU.gte_read = _gte_read
@@ -530,12 +647,34 @@ def level_setup(lv, snap="a1"):
     return cpu
 
 
+def geom(cpu):
+    """The GTE's constants as the game's start leaves them: the library's
+    InitGeom (0x80074c68) and sub_80035394's screen, its distance and the far
+    colour."""
+    c = cpu.gc
+    c[21] = c[22] = c[23] = 5 << 4
+    c[24], c[25], c[26] = 0xA0 << 16, 0x78 << 16, 0xC8
+    c[27], c[28], c[29], c[30] = -0x1062 & 0xFFFFFFFF, 0x140 << 16, 0x155, 0x100
+
+
+def world(ram, calls):
+    """frame_begin_3d and then each routine of `calls` over a copy of the RAM,
+    the GTE set as the game has it: the machine, its packets in the buffer
+    tools/gpuframe.py reads by draw_buffer_index."""
+    cpu = menu_cpu(ram)
+    geom(cpu)
+    cpu.call(0x80035630)
+    for a in calls:
+        cpu.call(a)
+    return cpu
+
+
 def clear_otag_r(cpu):
     """ClearOTagR(ot, n): the console's DMA channel 6 -- entry k links to
     k - 1 and the first ends the list."""
     ot, n = cpu.r[4], cpu.r[5]
-    for k in range(n):
-        cpu.wr(ot + 4 * k, 4, 0x00FFFFFF if k == 0 else (ot + 4 * (k - 1)) & 0xFFFFFF)
+    o = ot & 0x1FFFFF
+    cpu.ram[o:o + 4 * n] = struct.pack(f"<{n}I", 0x00FFFFFF, *[(ot + 4 * k) & 0xFFFFFF for k in range(n - 1)])
     return ot
 
 
@@ -575,7 +714,7 @@ def frame(ram, calls, pulse=None):
     cpu.call(0x80026FE4)                                     # frame_begin
     for c in calls:
         cpu.call(c[0], *c[1:])
-    buf = cpu.ram[0x1AEAE8]                                  # draw_buffer_index
+    buf = cpu.ram[DRAW_BUFFER & 0x1FFFFF]
     return gpuframe.frame(cpu.ram, buf), cpu
 
 

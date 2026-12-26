@@ -428,6 +428,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/lighting.py", "--objects"],
         "the light an object is drawn with, against the game's own render_walk object loop",
         ["the light an object is drawn with, against", "first difference"]))
+    steps.append((["tools/worlddraw.py", "--check"],
+        "the game's own drawing of the world by tools/mipsrun.py, against the packets the console sent",
+        ["the terrain, the panel and the compass", "the whole of a frame"]))
     steps.append((["tools/view.py", "--check"],
         "which cells are seen, against the game's own view_table_build",
         ["view_table_build, against"]))

@@ -1985,6 +1985,13 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("20")
 
+[node name="Compass" type="Control" parent="UI"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("21")
+
 [node name="Messages" type="Control" parent="UI"]
 anchors_preset = 15
 anchor_right = 1.0
@@ -1998,13 +2005,6 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("30")
-
-[node name="Compass" type="Control" parent="UI"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-script = ExtResource("21")
 
 [node name="Document" type="Control" parent="UI"]
 anchors_preset = 15

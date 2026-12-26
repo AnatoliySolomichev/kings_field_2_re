@@ -57,9 +57,9 @@ func _ready() -> void:
 # 0, 15 to 29 on its bit 1, 13 and 14 never. Made when the style changes
 # rather than every frame: one pair of nodes per sprite on, in the ordering
 # table's order.
-# @orig game:0x80042330 render_frame+0x78  status:transcribed -- the style's two bits over the records' +0
-# @orig game:0x80041e68 hud_draw  status:transcribed -- the walk over hud_sprites and the order it files them in
-# @orig game:0x80041ad4 hud_sprite  status:transcribed -- one panel sprite: SPRT, DR_TPAGE's blend, the record's place in the ordering table
+# @orig game:0x80042330 render_frame+0x78  status:verified -- the style's two bits over the records' +0, every style (framecheck.gd _flat)
+# @orig game:0x80041e68 hud_draw  status:verified -- every packet of the panel off the game's own render_frame, in its order (tools/worldframe.py, framecheck.gd _flat: 32384 of 32384 frames over 28 levels); the walk over hud_sprites and the order it files them in
+# @orig game:0x80041ad4 hud_sprite  status:verified -- with hud_draw's; one panel sprite: SPRT, DR_TPAGE's blend, the record's place in the ordering table
 func _switch(to: int) -> void:
 	style = to
 	for c in get_children():
@@ -118,8 +118,8 @@ func _process(_dt: float) -> void:
 # render_frame's style-2 arithmetic (0x80042668): three digits of HP and MP,
 # and the meters over 5000 -- tools/hud.py, held to 520 of 520 fields of the
 # live table in the snapshots.
-# @orig game:0x80042668 render_frame+0x3b0  status:transcribed -- style 2's digits and meters; tools/hud.py holds 520 of 520 fields
-# @orig game:0x80042518 render_frame+0x260  status:transcribed -- style 1's four widths, tools/hud.py style1; no snapshot has the style at 1
+# @orig game:0x80042668 render_frame+0x3b0  status:verified -- style 2's digits and meters, with hud_draw's packets; tools/hud.py holds 520 of 520 fields
+# @orig game:0x80042518 render_frame+0x260  status:verified -- style 1's four widths, with hud_draw's packets
 func _update() -> void:
 	if sprites.is_empty():
 		return

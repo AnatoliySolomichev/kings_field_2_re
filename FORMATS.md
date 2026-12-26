@@ -2739,7 +2739,13 @@ Rz(0) with the textbook Ry -- not `rot_matrix_y`'s -- off its own table at
 2047 and 2048). The class's light direction matrix is turned by it, L R, so the
 light stays put on the screen while the ball turns; then the matrix is scaled
 and the model goes through **MVMVA alone**: x and y of R v + place are the
-screen position, z >> 2 the depth -- no perspective. `model_prims` drops a
+screen position, z >> 2 the depth -- no perspective. The z itself goes where
+the other drawers leave a vertex's fog (`+6`), and `model_prims` takes the first
+corner's for the whole of a shaded face (`0x800362f0`): the ball is some 50 /
+4096 of the way to black. The pitch goes in as the sum
+stands (`0x801b2608`): 0xffd, the pitch's own twelve bits, or 0xffba once a nod
+or a tilt is on it, and the table answers the two halves of a turn a unit
+apart. `model_prims` drops a
 face whose NCLIP over its first three points is not positive, and every face
 is semi-transparent (modes 0x36 and 0x3e): the texels with STP mix half and
 half with the wall behind and the letter's do not, which is why the N reads.
@@ -8096,7 +8102,12 @@ are two records at `0x801aeafe` -- a count, a mode, three s16 -- which
 `sub_8003d8ec` adds to and `sub_8003da10` sets, and `render_frame` draws each
 asked-for one as a rectangle over the whole screen (`sub_8003d64c`,
 `sub_8003d79c`), the sum over the count a byte a channel, at the rate its
-mode gives: 1 adds, 2 subtracts. The paralysis adds its own orange (0x3c,
+mode gives: 1 adds, 2 subtracts -- a quad of the white texel
+`screen_fade_draw` uses, so a channel is `(31 * c) >> 7` of 31 and 0x80 the
+whole of white; filed at depth `0x30` both, the subtracting one drawn first,
+over the planes' tints and an ordinary fade (`0x40`) and under the panel
+(`0x28` to `0x18`), the compass (its z / 4, about 11) and the banner and the
+dying's fade (1, the banner over it). The paralysis adds its own orange (0x3c,
 0x1e, 0) every fourth frame (`0x800313ac`). The hit's flash is set by
 `apply_damage` and the two knocks (0xdac, and the step it worked out) and by
 the poison (0x960, 0x3c).

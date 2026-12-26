@@ -204,7 +204,9 @@ var lights := [-1, -1]
 var bright := 1.0               # the brightness over 0x80 (KFGame.bright), the colour code's
 var worn_blend := []
 var pulse := []
-var frames := 0                 # texture_scroll_step's rows, a game frame each
+# texture_scroll_step's rows, a game frame each: one record in the game's
+# memory (0x801aeb20) whatever the level, so the water goes on where it was.
+static var frames := 0
 
 
 # @port engine -- puts the shader in CODE on every material of the world
@@ -373,7 +375,7 @@ func set_lights(dark_k: int, light_k: int) -> void:
 # (0x800422bc) and the drawing routines hand the GTE as its colour code: the
 # lit colour times it over 0x80 before the depth cue, which goes to the far
 # colour as it is, the whole at most 0xff (the shader's 255 / 128).
-# @orig game:0x800422bc render_frame+0x4  status:transcribed -- the brightness byte into gp+0xcc, 0xcd and 0xce, the colour code of the world's primitives
+# @orig game:0x800422bc render_frame+0x4  status:verified -- the panel's and the compass's colours at five brightnesses (framecheck.gd _flat); the brightness byte into gp+0xcc, 0xcd and 0xce, the colour code of the world's primitives
 func set_bright(b: float) -> void:
 	if b == bright:
 		return
@@ -434,7 +436,7 @@ func _process(_dt: float) -> void:
 
 # texture_scroll_step a game frame, as player.gd's render_frame calls it: the
 # squares one row on, wrapped at 32.
-# @orig game:0x800351fc texture_scroll_step  status:transcribed -- delay 0, step 1, wrapped at 32; the shader samples the square the way its MoveImages leave it
+# @orig game:0x800351fc texture_scroll_step  status:verified -- delay 0, step 1, wrapped at 32, the offset after every frame of the game's own render_frame (tools/worldframe.py, framecheck.gd _flat: 32384 of 32384 frames over 28 levels); the shader samples the square the way its MoveImages leave it
 func step() -> void:
 	frames = (frames + 1) % int(SIZE)
 	if mats.is_empty():

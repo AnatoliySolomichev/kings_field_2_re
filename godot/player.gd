@@ -1215,7 +1215,7 @@ func _render_clock(dt: float) -> void:
 # fade -- the nodes do each rendered frame from what these leave; the GPU's
 # frame (frame_begin_3d, frame_end_3d, frame_limit) and the caches
 # (pose_cache_age, resource_sweep) are Godot's.
-# @orig game:0x800422b8 render_frame  status:partial -- its steps that move state, in its order, each a module's; the drawing the nodes' each rendered frame, from that state
+# @orig game:0x800422b8 render_frame  status:verified -- run whole by tools/worldframe.py after every frame of the loop: what it draws flat packet for packet, the terrain's cells, the models' words, the view and what it moves (framecheck.gd _flat, _terrain, _pictured: 32384 of 32384 frames over 28 levels); here its steps that move state, in its order, each a module's, the drawing the nodes' each rendered frame
 func _render_frame() -> void:
 	var sc := get_node_or_null("../Scroll")
 	if sc and sc.has_method("step"):
@@ -3087,12 +3087,19 @@ func _bow(rec: PackedByteArray) -> void:
 		_throw(null)
 
 
+# The halfword at 0x801b2608: the pitch and its tilts summed and not cut to
+# twelve bits, so a look a little up from level is 0xffd without the nod
+# (the pitch keeps its twelve) and 0xffba in one.
+# @port helper -- view_angles' first as it stands, which the compass's RotMatrix tells from its twelve bits
+func view_word() -> int:
+	return view_pitch if view_pitch >= 0 else view_pitch_now()
+
+
 # The view's angles as 0x801b2608 holds them for what reads it: the pitch the
 # view draws at, the yaw with the knock-back's tilt, and its roll.
 # @port helper -- [pitch, yaw, roll], as _view draws them
 func view_angles() -> Array:
-	var p := view_pitch if view_pitch >= 0 else view_pitch_now()
-	return [_signed(p), _signed((facing + int(tilt[1]) + int(scene_tilt[1])) & 0xFFF),
+	return [_signed(view_word()), _signed((facing + int(tilt[1]) + int(scene_tilt[1])) & 0xFFF),
 		_signed((roll + int(tilt[2]) + int(scene_tilt[2])) & 0xFFF)]
 
 
@@ -3754,17 +3761,21 @@ func flash_frame(rgb: Array) -> void:
 
 # render_frame's two rectangles over the whole screen (sub_8003d64c, adding,
 # and sub_8003d79c, subtracting): each record asked for this frame draws its
-# colour over its count, a byte a channel, at the rate its mode gives -- under
-# the panel, which is drawn nearer.
-# @orig game:0x8003d64c sub_8003d64c  status:transcribed -- the colour and the rate; a ColorRect blended as the GPU's B+F
-# @orig game:0x8003d79c sub_8003d79c  status:transcribed -- the same, B-F
+# colour over its count, a byte a channel, at the rate its mode gives -- a
+# quad of a white texel under it, as screen_fade_draw's (KFGame.fade_quad), so
+# 0x80 is the whole of white and more no more -- under the panel, which is
+# drawn nearer. At one depth, so the later, the subtracting one, is drawn
+# first. Until 2026-12-26 the port took 0xff for the whole, and every flash
+# was half as strong.
+# @orig game:0x8003d64c sub_8003d64c  status:verified -- the quad, its colour, rate and place in the list off the game's own render_frame (tools/worldframe.py, framecheck.gd _flat: 32384 of 32384 frames over 28 levels); a ColorRect blended as the GPU's B+F
+# @orig game:0x8003d79c sub_8003d79c  status:verified -- with it, B-F
 func _tints(tints: Array) -> void:
 	var layer := get_node_or_null("Tints")
 	if layer == null:
 		layer = CanvasLayer.new()
 		layer.name = "Tints"
-		layer.layer = 0
-		for m in [1, 2]:
+		layer.layer = -1              # their depth 0x30 over the planes' and the fade's 0x40
+		for m in [2, 1]:
 			var r := ColorRect.new()
 			r.name = "Rate%d" % m
 			r.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3782,36 +3793,48 @@ func _tints(tints: Array) -> void:
 		var n := int(rec[0])
 		r.visible = n > 0
 		if n > 0:
-			r.color = Color8((int(rec[2]) / n) & 0xFF, (int(rec[3]) / n) & 0xFF,
-				(int(rec[4]) / n) & 0xFF)
+			var c := [0.0, 0.0, 0.0]
+			for j in 3:
+				c[j] = mini(31, (31 * ((int(rec[2 + j]) / n) & 0xFF)) >> 7) / 31.0
+			r.color = Color(c[0], c[1], c[2])
 
 
 # screen_fade_draw's quad (KFGame.fade_quad) as Godot draws it, every
 # rendered frame: a rectangle over the view whose blend is the mode's -- mix
-# at a half, add, subtract, add a quarter -- under the panel's layer, or over
-# it for bit 0x80 (the dying's 0x82, which takes the screen to black; a warp's
-# 1, which adds white until it is white).
+# at a half, add, subtract, add a quarter -- under the planes' tints, which its
+# call comes after at their depth, or for bit 0x80 (the dying's 0x82, which
+# takes the screen to black) over the panel and the compass and under the
+# banner, whose depth 1 it has; a warp's 1 adds white until it is white.
 # @port engine -- the screen's fade, as a layer over the view
 func _screen() -> void:
 	var q := KFGame.fade_quad(KFGame.screen)
-	var layer := get_node_or_null("ScreenFade") as CanvasLayer
+	var over := get_node_or_null("../UI/FadeOver") as ColorRect
+	var under := get_node_or_null("ScreenFade/Quad") as ColorRect
+	for r in [over, under]:
+		if r:
+			r.visible = false
 	if q.is_empty():
-		if layer:
-			layer.visible = false
 		return
-	if layer == null:
-		layer = CanvasLayer.new()
-		layer.name = "ScreenFade"
-		var r := ColorRect.new()
-		r.name = "Quad"
-		r.set_anchors_preset(Control.PRESET_FULL_RECT)
-		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		r.material = CanvasItemMaterial.new()
-		layer.add_child(r)
-		add_child(layer)
-	layer.visible = true
-	layer.layer = 10 if bool(q["over"]) else 0
-	var rect := layer.get_node("Quad") as ColorRect
+	var rect: ColorRect = over if bool(q["over"]) else under
+	if rect == null:
+		rect = ColorRect.new()
+		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rect.material = CanvasItemMaterial.new()
+		var ui := get_node_or_null("../UI")
+		if bool(q["over"]) and ui != null:
+			rect.name = "FadeOver"
+			ui.add_child(rect)
+			if ui.has_node("Messages"):
+				ui.move_child(rect, ui.get_node("Messages").get_index())
+		else:
+			var layer := CanvasLayer.new()
+			layer.name = "ScreenFade"
+			layer.layer = -3
+			rect.name = "Quad"
+			layer.add_child(rect)
+			add_child(layer)
+	rect.visible = true
 	var mat := rect.material as CanvasItemMaterial
 	var five: Array = q["five"]
 	var c := Color(int(five[0]) / 31.0, int(five[1]) / 31.0, int(five[2]) / 31.0, 1.0)
@@ -3844,7 +3867,7 @@ func _plane_tints() -> void:
 	if layer == null:
 		layer = CanvasLayer.new()
 		layer.name = "PlaneTints"
-		layer.layer = 0
+		layer.layer = -2
 		for i in 3:
 			var r := ColorRect.new()
 			r.name = "T%d" % i
@@ -4236,7 +4259,7 @@ func _aim() -> void:
 # the knock-back's tilt and the landing's nod.
 # @port helper -- the pitch _view draws at, for object_give to start from
 func view_pitch_now() -> int:
-	return (pitch + int(tilt[0]) + int(scene_tilt[0]) + dip) & 0xFFF
+	return (pitch + int(tilt[0]) + int(scene_tilt[0]) + dip) & 0xFFFF
 
 
 # place_player_on_terrain (0x8002b760): player_clock 0, the height

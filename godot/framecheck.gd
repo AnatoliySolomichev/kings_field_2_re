@@ -24,6 +24,7 @@ const FX := preload("res://effects.gd")
 var floor_moved := true            # a byte of the game's grid other than a count, this frame
 var held := []                     # the port's copies of the grid as last looked at
 var grids := {}                     # level -> the game's level_grid, as its first sequence has it
+const TEXELS := {"0 160": [31, 31, 31], "16 160": [16, 0, 0], "0 176": [0, 0, 16], "16 176": [0, 16, 0]}   # the page of CLUT 0x7a8d (tools/fade.py)
 var tiles_of := -1                  # the level whose tiles _tiles_alike has been over
 var stood := {}                     # a drawn slot -> what _stands last found alike there
 var menu_why := ""                  # what a menu run whole did otherwise than the game's
@@ -126,6 +127,12 @@ func _run(s: Dictionary) -> bool:
 	stood = {}
 	var wanted := {}                        # what the game draws: [whose, slot] -> draw_model_plain's words
 	_props_as(s["props"])
+	KFMessages.reset()
+	var ball = world.get_node("UI/Compass")
+	ball.yaw = 0
+	ball.vel = 0
+	world.get_node("Scroll").frames = 0
+	var lying := []                         # what the game drew flat
 	pl.flying = false                       # on foot: F1's flight draws the whole terrain
 	var f := 0
 	var scened := false                     # a scene keeps its number, its count and the view in player_velocity's halves
@@ -192,6 +199,9 @@ func _run(s: Dictionary) -> bool:
 			if why == "":
 				_picture(pl)
 				why = _pictured(wanted, fr[14], pl, an, fx)
+			lying = fr[15] if fr[15] is Array else lying
+			if why == "":
+				why = _flat(lying, pl)
 			if why != "" and (stormy or _tornado(eb)):
 				why = ""
 				n -= 1
@@ -447,6 +457,117 @@ func _pictured(wanted: Dictionary, looked, pl, an, fx) -> String:
 		if not wanted.has(k):
 			return "%s is in the picture, the game draws none" % k
 	return ""
+
+
+# What the frame draws flat, packet for packet: the game's own of the hand,
+# the panel, the banner, the compass and what goes over the screen, in the
+# order its GPU draws them, against the port's nodes in the order Godot does --
+# the canvas layers from the least, and in one the tree's order. Each is made
+# of what its node has: the place and the size off the rectangle, the corner of
+# the page off its region, the colour off its modulate, the rate off its blend.
+# @port check -- the flat packets, or "" when alike
+func _flat(want: Array, pl) -> String:
+	var held = pl.get_node("Camera/Held")
+	held._process(0.0)
+	var up := []
+	for w in held.nodes:
+		if (held.nodes[w] as Node3D).visible:
+			up = [int(w), int(pl.wstate["clock"]), int(pl.wstate.get("phase", 0))]
+	if (want[0] as Array).map(func(v): return int(v)) != up:
+		return "the hand: the game %s, the port %s" % [want[0], up]
+	var ball = world.get_node("UI/Compass")
+	if (want[1] as Array).map(func(v): return int(v)) != [ball.yaw, ball.vel, world.get_node("Scroll").frames]:
+		return "the compass's yaw and speed, the water's row: the game %s, the port %s" % [want[1],
+			[ball.yaw, ball.vel, world.get_node("Scroll").frames]]
+	var theirs := []
+	for p in want.slice(2):
+		var q := []
+		if p.size() == 7:                   # a face: a rectangle over the screen, or one of the ball's
+			var at: Array = (p[1] as Array).map(func(v): return int(v))
+			if int(p[3]) == 0x7A8D:
+				if int(p[5]) == 0 or at[1] >= 240:   # the water's, at the very back: the world environment's colour; a plane under the screen's foot
+					continue
+				q = ["over", at[0], at[1], at[6] - at[0], at[7] - at[1], (int(p[4]) >> 5) & 3]
+				for i in 3:                     # its texel -- white, red, blue or green -- under the colour
+					var t: int = TEXELS["%d %d" % [int(p[2][0]), int(p[2][1])]][i]
+					q.append(mini(31, (t * ((int(p[6][0]) >> (8 * i)) & 0xFF)) >> 7))
+			else:
+				q = ["ball", at, (p[2] as Array).map(func(v): return int(v)), int(p[3]), int(p[4]),
+					(p[6] as Array).map(func(v): return int(v))]
+		elif int(p[3]) == 0 or int(p[10]) == 0:   # a meter with nothing in it; a banner not yet lit, adding and taking nothing
+			continue
+		else:
+			q = ["sprite"] + (p.slice(1, 8) as Array).map(func(v): return int(v)) + [int(p[9]), int(p[10])]
+		theirs.append(q)
+	var ours := _flat_nodes(pl)
+	for i in maxi(theirs.size(), ours.size()):
+		var a = theirs[i] if i < theirs.size() else null
+		var b = ours[i] if i < ours.size() else null
+		if str(a) != str(b):
+			return "drawn flat, %d: the game %s, the port %s" % [i, str(a), str(b)]
+	return ""
+
+
+# @port check -- what _flat holds, out of the port's nodes
+func _flat_nodes(pl) -> Array:
+	var ui = world.get_node("UI")
+	ui.get_node("Menu")._bare()             # as its own frame does
+	for nd in ["Panel", "Compass", "Messages"]:
+		ui.get_node(nd)._process(0.0)
+	pl._plane_tints()
+	pl._screen()
+	var layers := []                        # the canvas layers of the player's, as Godot stacks them, and the scene's own
+	for c in pl.get_children() + [ui]:
+		if c is CanvasLayer and c.visible:
+			layers.append([c.layer, c.get_index(), c])
+	layers.sort_custom(func(a, b): return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
+	var out := []
+	for l in layers:
+		for nd in l[2].get_children():
+			if nd is CanvasItem and not nd.visible:
+				continue
+			if nd is ColorRect and nd.anchor_top >= 1.0:
+				continue
+			if nd is ColorRect:
+				var rate: int = {CanvasItemMaterial.BLEND_MODE_MIX: 0, CanvasItemMaterial.BLEND_MODE_ADD: 1,
+					CanvasItemMaterial.BLEND_MODE_SUB: 2}[nd.material.blend_mode]
+				if rate == 1 and nd.color.a < 0.5:
+					rate = 3
+				out.append(["over", 0, roundi(nd.anchor_top * 240.0), 320, roundi((nd.anchor_bottom - nd.anchor_top) * 240.0),
+					rate, roundi(nd.color.r * 31.0), roundi(nd.color.g * 31.0), roundi(nd.color.b * 31.0)])
+			elif nd.name == "Panel":
+				var k: float = nd.get_viewport_rect().size.y / 240.0
+				for r in nd.sprites:            # in the order _switch made the nodes
+					var s: Dictionary = nd.sprites[r]
+					var n: TextureRect = nd.rects[r][0]
+					if n.visible:
+						out.append(_sprite_of(n, 0.0, k, int(s["clut"]), [CanvasItemMaterial.BLEND_MODE_MIX,
+							CanvasItemMaterial.BLEND_MODE_ADD].find(nd.rects[r][1].material.blend_mode) * 3))
+			elif nd.name == "Messages":
+				var size: Vector2 = nd.get_viewport_rect().size
+				var k := size.y / 240.0
+				for n in nd.get_children():
+					if n.visible:
+						out.append(_sprite_of(n, (size.x - 320.0 * k) * 0.5, k, 0x7804,
+							2 if n.material.blend_mode == CanvasItemMaterial.BLEND_MODE_SUB else 1))
+			elif nd.name == "Compass" and not nd.rec.is_empty():
+				for f in nd.faces():
+					var at := []
+					var uv := []
+					for i in f[1].size():
+						at.append_array([f[1][i].x, f[1][i].y])
+						uv.append_array([int(f[3]["uv"][i][0]), int(f[3]["uv"][i][1])])
+					out.append(["ball", at, uv, int(f[3]["page"][1]), int(f[3]["page"][0]),
+						f[2].map(func(c): return c[0] | c[1] << 8 | c[2] << 16)])
+	return out
+
+
+# @port check -- a rectangle of the port's as the sprite's packet it stands for
+static func _sprite_of(n: TextureRect, left: float, k: float, clut: int, rate: int) -> Array:
+	var at: Rect2 = (n.texture as AtlasTexture).region
+	var c := roundi(n.modulate.r * 128.0)
+	return ["sprite", roundi((n.position.x - left) / k), roundi(n.position.y / k), roundi(n.size.x / k), roundi(n.size.y / k),
+		int(at.position.x), int(at.position.y), clut, rate, c * 0x10101]
 
 
 # The terrain: the cells the game's draw_terrain hands draw_tile, `want` how

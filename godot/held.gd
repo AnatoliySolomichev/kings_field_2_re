@@ -40,7 +40,7 @@ func _ready() -> void:
 			nodes[w] = nd
 
 
-# @orig game:0x8003df50 draw_held_item  status:transcribed -- the place, the turn, the animation and the light of the player's cell (_light)
+# @orig game:0x8003df50 draw_held_item  status:verified -- up while the swing's clock is not -1, which weapon, phase and clock after every frame (tools/worldframe.py, framecheck.gd _flat: 32384 of 32384 frames over 28 levels), the place and the turn hand_transform's, the light _light's
 func _process(_dt: float) -> void:
 	if player == null or KFWeapon.records.is_empty():
 		return

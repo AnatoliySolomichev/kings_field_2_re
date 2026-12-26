@@ -21,6 +21,7 @@ extends Control
 
 const SCREEN_W := 320.0
 const SCREEN_H := 240.0
+const FAR := 5 << 4                  # the far colour (0x80035500)
 
 var doc := {}
 var rec := {}
@@ -56,7 +57,7 @@ func _ready() -> void:
 # render_frame (0x8004233c): compass_style's bit 0 switches compass record 0
 # on, its bit 1 record 1 -- style 2, a new character's, the second; OPTION 2
 # turns it to 1, the first, or 0, neither.
-# @orig game:0x8004233c render_frame+0x84  status:transcribed -- compass_style's two bits over the records' +0
+# @orig game:0x8004233c render_frame+0x84  status:verified -- every style (framecheck.gd _flat); compass_style's two bits over the records' +0
 func _pick(to: int) -> void:
 	style = to
 	rec = {}
@@ -80,6 +81,8 @@ func _process(_dt: float) -> void:
 # the view's yaw (view_angles: the facing with the tilts).
 # @port engine -- _swing a game frame
 func render_step() -> void:
+	if not doc.is_empty() and int(KFGame.display[1]) != style:
+		_pick(int(KFGame.display[1]))
 	if rec.is_empty() or player == null:
 		return
 	_swing(int(player.call("view_angles")[1]) & 0xFFF if player.has_method("view_angles")
@@ -108,7 +111,7 @@ func _swing(view_yaw: int) -> void:
 	yaw = int(r[1])
 
 
-# @orig game:0x80076168 RotMatrix  status:transcribed -- the sine and cosine it looks up inline for each of the three angles, off its own table
+# @orig game:0x80076168 RotMatrix  status:verified -- through the compass's packets; the sine and cosine it looks up inline for each of the three angles, off its own table
 func _sc(a: int) -> Vector2i:
 	a &= 0xFFFF
 	if a >= 0x8000:
@@ -121,7 +124,7 @@ func _sc(a: int) -> Vector2i:
 
 
 # 0x80076168: Rx(ax) Ry(ay) Rz(az), carrying -sin y as the routine does.
-# @orig game:0x80076168 RotMatrix  status:transcribed -- the library's RotMatrix
+# @orig game:0x80076168 RotMatrix  status:verified -- through the compass's packets (faces)
 func _rot(ax: int, ay: int, az: int) -> Array:
 	var x := _sc(ax)
 	var y := _sc(ay)
@@ -139,10 +142,14 @@ func _rot(ax: int, ay: int, az: int) -> Array:
 			(cy * cx) >> 12]]
 
 
-# The GTE's lit colour for one normal: tools/level3d.py's shade(), times
-# the colour code draw_model_cell_lit hands it, the brightness (KFGame.bright).
-# @port helper -- the GTE's NCS: the coprocessor's arithmetic, which draw_model_cell_lit asks for
-func _shade(n: Array, l: Array) -> Color:
+# The GTE's lit colour for one normal (NCDS): the light over 0x1000 times the
+# colour code draw_model_cell_lit hands it, the brightness, then toward the
+# far colour (5 << 4 each) by `cue` over 0x1000, each step cut as the
+# coprocessor cuts it. Three bytes. The cue is not a fog's:
+# draw_model_cell_lit leaves the vertex's z itself where the other drawers
+# leave the fog's share, so the ball is a hundredth part gone to black.
+# @port helper -- the GTE's NCDS: the coprocessor's arithmetic, which model_prims asks for
+func _shade(n: Array, l: Array, cue: int) -> Array:
 	var ir := [0, 0, 0]
 	for r in 3:
 		var v: int = (int(l[r][0]) * int(n[0]) + int(l[r][1]) * int(n[1])
@@ -150,24 +157,32 @@ func _shade(n: Array, l: Array) -> Color:
 		ir[r] = clampi(v, 0, 0x7FFF)
 	var lcm: Array = doc["colour"]
 	var bk: Array = doc["back"]
-	var c := [0.0, 0.0, 0.0]
+	var code := int(KFGame.sound[2]) & 0xFF
+	var c := [0, 0, 0]
 	for r in 3:
 		var v: int = (int(bk[r]) * 4096 + int(lcm[r][0]) * ir[0]
 			+ int(lcm[r][1]) * ir[1] + int(lcm[r][2]) * ir[2]) >> 12
-		c[r] = minf(clampf(float(v) / 4096.0, 0.0, 1.0) * KFGame.bright(), 255.0 / 128.0)
-	return Color(c[0], c[1], c[2], 1.0)
+		var mac := (code * clampi(v, 0, 0x7FFF)) << 4
+		mac = (clampi(((FAR << 12) - mac) >> 12, -0x8000, 0x7FFF) * cue + mac) >> 12
+		c[r] = clampi(mac >> 4, 0, 0xFF)
+	return c
 
 
-# @orig game:0x8003c35c draw_model_cell_lit  status:transcribed -- the compass: orthographic, the class light turned by R
-# @orig game:0x80035ca4 model_prims  status:transcribed -- the faces NCLIP drops; the ordering is by the mean z; a quad drawn as the GPU draws its corners, the triangles 0 1 2 and 1 2 3
-func _draw() -> void:
-	if rec.is_empty():
-		return
+# The ball's faces as the GPU is handed them, in the order it draws them:
+# [the depth, the corners on the 320 by 240 screen, the colours, the face].
+# A face is filed by the mean of its corners' z / 4 (a third of three, a
+# fourth of four), and of two at one depth the later goes to the head of the
+# list.
+# @orig game:0x8003c35c draw_model_cell_lit  status:verified -- the compass, orthographic, the class light turned by R: every packet of it, its corners, colours, depth and place in the list, off the game's own render_frame (tools/worldframe.py, framecheck.gd _flat: 32384 of 32384 frames over 28 levels)
+# @orig game:0x80035ca4 model_prims  status:verified -- the faces NCLIP drops, the cue, the depth and the order, with it
+func faces() -> Array:
 	# the view's pitch, render_frame's 0x801aec5c into the record's +0x18
-	# (0x800424f8): with the knock-back's and a scene's tilts and the nod
+	# (0x800424f8): with the knock-back's and a scene's tilts and the nod, the
+	# halfword as it stands -- 0xffd and -3 are one angle, which RotMatrix's
+	# table answers a unit apart
 	var pitch := 0
-	if player and player.has_method("view_angles"):
-		pitch = int(player.call("view_angles")[0])
+	if player and player.has_method("view_word"):
+		pitch = int(player.call("view_word"))
 	elif player:
 		pitch = int(player.get("pitch"))
 	var m := _rot(pitch, yaw, 0)
@@ -192,7 +207,7 @@ func _draw() -> void:
 			p[i] = ((int(ms[i][0]) * int(v[0]) + int(ms[i][1]) * int(v[1])
 				+ int(ms[i][2]) * int(v[2])) >> 12) + int(place[i])
 		scr.append(p)
-	var faces := []
+	var out := []
 	for f in doc["faces"]:
 		var vs: Array = f["v"]
 		var a: Vector3i = scr[int(vs[0])]
@@ -202,23 +217,35 @@ func _draw() -> void:
 		if nclip <= 0:
 			continue
 		var zsum := 0
-		for k in vs:
-			zsum += scr[int(k)].z
-		faces.append([float(zsum) / vs.size(), f])
-	faces.sort_custom(func(p, q): return p[0] > q[0])
+		var pts := []
+		var cols := []
+		for i in vs.size():
+			var p: Vector3i = scr[int(vs[i])]
+			zsum += p.z >> 2
+			pts.append(Vector2i(p.x, p.y))
+		for i in vs.size():
+			cols.append(_shade(doc["normals"][int(f["n"][i])], lp, a.z))    # every corner by the first one's cue (0x800362f0)
+		out.append([zsum >> 2 if vs.size() == 4 else zsum / 3, pts, cols, f, out.size()])
+	out.sort_custom(func(p, q): return p[0] > q[0] or p[0] == q[0] and p[4] > q[4])
+	return out
+
+
+# @port engine -- the ball's faces on the port's canvas
+func _draw() -> void:
+	if rec.is_empty():
+		return
 	var k_scale := get_viewport_rect().size.y / SCREEN_H
 	var right := get_viewport_rect().size.x
-	for pair in faces:
-		var f: Dictionary = pair[1]
-		var vs: Array = f["v"]
+	for face in faces():
+		var f: Dictionary = face[3]
 		var pts := PackedVector2Array()
 		var cols := PackedColorArray()
 		var uvs := PackedVector2Array()
-		for i in vs.size():
-			var p: Vector3i = scr[int(vs[i])]
+		for i in face[1].size():
+			var p: Vector2i = face[1][i]
 			pts.append(Vector2(right - (SCREEN_W - p.x) * k_scale, p.y * k_scale))
-			var n: Array = doc["normals"][int(f["n"][i])]
-			cols.append(_shade(n, lp))
+			var c: Array = face[2][i]
+			cols.append(Color(c[0] / 128.0, c[1] / 128.0, c[2] / 128.0, 1.0))
 			uvs.append(Vector2(float(f["uv"][i][0]) + 0.5, float(f["uv"][i][1]) + 0.5) / 256.0)
 		# The GPU's two triangles of a quad, 0 1 2 and 1 2 3, whichever way each
 		# turns; not a polygon, which draw_polygon would have to triangulate and
