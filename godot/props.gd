@@ -39,7 +39,7 @@ var drawn := []        # the frame each prop was drawn at, the last frame
 var bills := []        # the trees' nodes, bNNN
 var flame_mats := []   # the flames' "_add" materials, which the switch dims
 var see_through := false   # the switch as the materials have it
-var clock := 0         # props_clock (0x80182964)
+static var clock := 0  # props_clock (0x80182964), which a change of level leaves
 var camera: Node3D
 
 

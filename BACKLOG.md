@@ -1897,6 +1897,15 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the compass keeps its ball through a change of level (2026-12-26).**
+The ball's yaw (its record's `+0x1a`) and its speed (`gp+0xd8`) are one pair in
+the game's memory, as are `actor_tick_driver`'s frames (`0x8018fac8`) and the
+props' clock (`0x80182964`), which only the start of a game puts to 0. In the
+port they were each level's nodes' own: after every crossing, warp and death
+the ball began at north and swung round to the view, and the creatures' turns
+among the frames and the flames' began again. Static now, `loadscreen.gd
+_init_game` puts them to 0.
+
 **Found later, and fixed: the magic meter as a game begins and after a death (2026-12-26).**
 `new_character` writes nothing of `0x801b2506`: `game_main`'s `block_zero` (0x67
 words from `0x801b24e4`) leaves it 0, and a new game's gauge fills from

@@ -45,7 +45,7 @@ and `@port` says which kind of the port's own code a function is:
 
 1981 functions in 85 files: **879 reproduce
 code of the game** and 1102 are the port's own
-(306 check, 54 data, 272 engine, 470 helper). 977 markers, 2001 addresses cited in
+(306 check, 54 data, 272 engine, 470 helper). 977 markers, 2002 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -657,16 +657,16 @@ and to the markers -- a routine is the logic's or the engine's.
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/compass.gd#L36) | — port's own, *data*: reads compass.json: the model, the light, the records and RotMatrix's table, as tools/compass.py takes them | |
-| [`_pick`](godot/compass.gd#L58) | `game:0x8004233c` render_frame+0x84 | transcribed |
-| [`_process`](godot/compass.gd#L68) | — port's own, *engine*: redraws every rendered frame, the record again when OPTION 2 has changed the style; the spring is render_step's | |
-| [`render_step`](godot/compass.gd#L80) | — port's own, *engine*: _swing a game frame | |
-| [`spring`](godot/compass.gd#L93) | `game:0x80042448` render_frame+0x190 | verified |
-| [`_swing`](godot/compass.gd#L103) | — port's own, *helper*: the ball's spring a game frame, on this node's yaw and velocity | |
-| [`_sc`](godot/compass.gd#L110) | `game:0x80076168` RotMatrix | transcribed |
-| [`_rot`](godot/compass.gd#L123) | `game:0x80076168` RotMatrix | transcribed |
-| [`_shade`](godot/compass.gd#L143) | — port's own, *helper*: the GTE's NCS: the coprocessor's arithmetic, which draw_model_cell_lit asks for | |
-| [`_draw`](godot/compass.gd#L161) | `game:0x8003c35c` draw_model_cell_lit | transcribed |
+| [`_ready`](godot/compass.gd#L38) | — port's own, *data*: reads compass.json: the model, the light, the records and RotMatrix's table, as tools/compass.py takes them | |
+| [`_pick`](godot/compass.gd#L60) | `game:0x8004233c` render_frame+0x84 | transcribed |
+| [`_process`](godot/compass.gd#L70) | — port's own, *engine*: redraws every rendered frame, the record again when OPTION 2 has changed the style; the spring is render_step's | |
+| [`render_step`](godot/compass.gd#L82) | — port's own, *engine*: _swing a game frame | |
+| [`spring`](godot/compass.gd#L95) | `game:0x80042448` render_frame+0x190 | verified |
+| [`_swing`](godot/compass.gd#L105) | — port's own, *helper*: the ball's spring a game frame, on this node's yaw and velocity | |
+| [`_sc`](godot/compass.gd#L112) | `game:0x80076168` RotMatrix | transcribed |
+| [`_rot`](godot/compass.gd#L125) | `game:0x80076168` RotMatrix | transcribed |
+| [`_shade`](godot/compass.gd#L145) | — port's own, *helper*: the GTE's NCS: the coprocessor's arithmetic, which draw_model_cell_lit asks for | |
+| [`_draw`](godot/compass.gd#L163) | `game:0x8003c35c` draw_model_cell_lit | transcribed |
 |  | `game:0x80035ca4` model_prims | transcribed |
 
 ### [`godot/crossing.gd`](godot/crossing.gd)
@@ -1453,14 +1453,14 @@ The whole file is the port's own: **check** — labels for comparing the two win
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/loadscreen.gd#L36) | — port's own, *engine*: the title's screen put up: the menu's node over the "Data Loading" card, read_overlay_arg2's screen in it | |
-| [`_open`](godot/loadscreen.gd#L54) | — port's own, *engine*: the menu's node up: read_overlay_arg2's screen opened in it | |
-| [`_process`](godot/loadscreen.gd#L63) | — port's own, *engine*: the pad read once a rendered frame, for the menu's latch | |
-| [`_init_game`](godot/loadscreen.gd#L78) | `game:0x80014bd4` game_main | transcribed |
+| [`_ready`](godot/loadscreen.gd#L39) | — port's own, *engine*: the title's screen put up: the menu's node over the "Data Loading" card, read_overlay_arg2's screen in it | |
+| [`_open`](godot/loadscreen.gd#L57) | — port's own, *engine*: the menu's node up: read_overlay_arg2's screen opened in it | |
+| [`_process`](godot/loadscreen.gd#L66) | — port's own, *engine*: the pad read once a rendered frame, for the menu's latch | |
+| [`_init_game`](godot/loadscreen.gd#L81) | `game:0x80014bd4` game_main | transcribed |
 |  | `game:0x80017664` init_level_state | transcribed |
 |  | `game:0x80014c24` game_main+0x50 | transcribed |
-| [`_enter`](godot/loadscreen.gd#L122) | `game:0x80014db4` game_main+0x1e0 | transcribed |
-| [`_draw`](godot/loadscreen.gd#L155) | — port's own, *engine*: what read_overlay_arg2's screen stands over: the "Data Loading" card load_data_screen put up, or black | |
+| [`_enter`](godot/loadscreen.gd#L129) | `game:0x80014db4` game_main+0x1e0 | transcribed |
+| [`_draw`](godot/loadscreen.gd#L162) | — port's own, *engine*: what read_overlay_arg2's screen stands over: the "Data Loading" card load_data_screen put up, or black | |
 
 ### [`godot/loot.gd`](godot/loot.gd)
 
@@ -2794,11 +2794,11 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `end:0x80011d04` end_entry | [`godot/ending.gd:69`](godot/ending.gd#L69) | `func _ready` | verified |
 | `end:0x80011d14` end_play_movie | [`godot/ending.gd:112`](godot/ending.gd#L112) | `func _start` | verified |
 | `end:0x80011f64` end_movie_rect | [`godot/ending.gd:47`](godot/ending.gd#L47) | `func rect` | verified |
-| `game:0x80014bd4` game_main | [`godot/loadscreen.gd:75`](godot/loadscreen.gd#L75) | `func _init_game` | transcribed |
-| `game:0x80014c24` game_main+0x50 | [`godot/loadscreen.gd:77`](godot/loadscreen.gd#L77) | `func _init_game` | transcribed |
+| `game:0x80014bd4` game_main | [`godot/loadscreen.gd:78`](godot/loadscreen.gd#L78) | `func _init_game` | transcribed |
+| `game:0x80014c24` game_main+0x50 | [`godot/loadscreen.gd:80`](godot/loadscreen.gd#L80) | `func _init_game` | transcribed |
 | `game:0x80014cf8` game_main+0x124 | [`godot/map.gd:41`](godot/map.gd#L41) | `func clear` | verified |
 | `game:0x80014d70` game_main+0x19c | [`godot/seq.gd:126`](godot/seq.gd#L126) | `func reset` | transcribed |
-| `game:0x80014db4` game_main+0x1e0 | [`godot/loadscreen.gd:121`](godot/loadscreen.gd#L121) | `func _enter` | transcribed |
+| `game:0x80014db4` game_main+0x1e0 | [`godot/loadscreen.gd:128`](godot/loadscreen.gd#L128) | `func _enter` | transcribed |
 | `game:0x80014ddc` game_main+0x208 | [`godot/cutscene.gd:50`](godot/cutscene.gd#L50) | `func _ready` | verified |
 | `game:0x80014e4c` game_main+0x278 | [`godot/cutscene.gd:51`](godot/cutscene.gd#L51) | `func _ready` | transcribed |
 | `game:0x80014f24` game_main+0x350 | [`godot/game.gd:66`](godot/game.gd#L66) | `other static` | partial |
@@ -2856,7 +2856,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80017210` lob_solve | [`godot/collision.gd:291`](godot/collision.gd#L291) | `func lob_solve` | verified |
 | `game:0x8001749c` sub_8001749c | [`godot/ai.gd:1558`](godot/ai.gd#L1558) | `func lob_to` | verified |
 | `game:0x800175a8` vec_madd_s16 | [`godot/ai.gd:86`](godot/ai.gd#L86) | `func vec_madd_s16` | verified |
-| `game:0x80017664` init_level_state | [`godot/loadscreen.gd:76`](godot/loadscreen.gd#L76) | `func _init_game` | transcribed |
+| `game:0x80017664` init_level_state | [`godot/loadscreen.gd:79`](godot/loadscreen.gd#L79) | `func _init_game` | transcribed |
 | `game:0x8001796c` enter_current_level | [`godot/levelload.gd:295`](godot/levelload.gd#L295) | `func enter` | verified |
 | `game:0x80017a74` enter_current_level+0x108 | [`godot/levelin.gd:204`](godot/levelin.gd#L204) | `func entry5` | verified |
 | `game:0x80017aa4` world_shift | [`godot/crossing.gd:244`](godot/crossing.gd#L244) | `func shifted` | verified |
@@ -3210,12 +3210,12 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80035598` sub_80035394+0x204 | [`godot/messages.gd:68`](godot/messages.gd#L68) | `func reset` | verified |
 | `game:0x800357e8` view_pose_set | [`godot/player.gd:3922`](godot/player.gd#L3922) | `func eye_basis` | partial |
 | `game:0x800358bc` view_pose_set+0xd4 | [`godot/effects.gd:4780`](godot/effects.gd#L4780) | `func hand_basis` | verified |
-| `game:0x80035ca4` model_prims | [`godot/compass.gd:160`](godot/compass.gd#L160) | `func _draw` | transcribed |
+| `game:0x80035ca4` model_prims | [`godot/compass.gd:162`](godot/compass.gd#L162) | `func _draw` | transcribed |
 | `game:0x80035ca4` model_prims | [`godot/menumodel.gd:362`](godot/menumodel.gd#L362) | `func draw` | verified |
 | `game:0x80037dd8` model_prims_semi+0x1ec | [`godot/effects.gd:4663`](godot/effects.gd#L4663) | `func _row_material` | transcribed |
 | `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:200`](godot/scroll.gd#L200) | `func _swap` | transcribed |
 | `game:0x8003c1b8` draw_terrain+0x1e8 | [`godot/doors.gd:775`](godot/doors.gd#L775) | `func _draw_lift` | transcribed |
-| `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:159`](godot/compass.gd#L159) | `func _draw` | transcribed |
+| `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:161`](godot/compass.gd#L161) | `func _draw` | transcribed |
 | `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:52`](godot/cutscene.gd#L52) | `func _ready` | transcribed |
 | `game:0x8003cacc` load_data_screen+0xf0 | [`godot/cutscene.gd:149`](godot/cutscene.gd#L149) | `func _draw_card` | transcribed |
 | `game:0x8003d280` overlay_plane_18 | [`godot/game.gd:273`](godot/game.gd#L273) | `func plane_quads` | verified |
@@ -3279,8 +3279,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800422bc` render_frame+0x4 | [`godot/scroll.gd:352`](godot/scroll.gd#L352) | `func set_bright` | transcribed |
 | `game:0x800422f0` render_frame+0x38 | [`godot/player.gd:999`](godot/player.gd#L999) | `func _see` | transcribed |
 | `game:0x80042330` render_frame+0x78 | [`godot/hud.gd:60`](godot/hud.gd#L60) | `func _switch` | transcribed |
-| `game:0x8004233c` render_frame+0x84 | [`godot/compass.gd:57`](godot/compass.gd#L57) | `func _pick` | transcribed |
-| `game:0x80042448` render_frame+0x190 | [`godot/compass.gd:92`](godot/compass.gd#L92) | `func spring` | verified |
+| `game:0x8004233c` render_frame+0x84 | [`godot/compass.gd:59`](godot/compass.gd#L59) | `func _pick` | transcribed |
+| `game:0x80042448` render_frame+0x190 | [`godot/compass.gd:94`](godot/compass.gd#L94) | `func spring` | verified |
 | `game:0x80042518` render_frame+0x260 | [`godot/hud.gd:122`](godot/hud.gd#L122) | `func _update` | transcribed |
 | `game:0x80042668` render_frame+0x3b0 | [`godot/hud.gd:121`](godot/hud.gd#L121) | `func _update` | transcribed |
 | `game:0x80042cac` anim_segment | [`godot/anim.gd:57`](godot/anim.gd#L57) | `func pick` | verified |
@@ -3735,8 +3735,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80074508` game_isqrt | [`godot/collision.gd:331`](godot/collision.gd#L331) | `func isqrt` | verified |
 | `game:0x8007458c` game_sqrt12 | [`godot/collision.gd:369`](godot/collision.gd#L369) | `func sqrt12` | verified |
 | `game:0x80074840` ApplyMatrixLV | [`godot/collision.gd:179`](godot/collision.gd#L179) | `func apply_matrix` | verified |
-| `game:0x80076168` RotMatrix | [`godot/compass.gd:109`](godot/compass.gd#L109) | `func _sc` | transcribed |
-| `game:0x80076168` RotMatrix | [`godot/compass.gd:122`](godot/compass.gd#L122) | `func _rot` | transcribed |
+| `game:0x80076168` RotMatrix | [`godot/compass.gd:111`](godot/compass.gd#L111) | `func _sc` | transcribed |
+| `game:0x80076168` RotMatrix | [`godot/compass.gd:124`](godot/compass.gd#L124) | `func _rot` | transcribed |
 | `game:0x80076168` RotMatrix | [`godot/menumodel.gd:249`](godot/menumodel.gd#L249) | `func _sc` | verified |
 | `game:0x80076168` RotMatrix | [`godot/menumodel.gd:261`](godot/menumodel.gd#L261) | `func rot` | verified |
 | `game:0x80076cc4` game_sin | [`godot/collision.gd:111`](godot/collision.gd#L111) | `func game_sin` | verified |

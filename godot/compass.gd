@@ -27,8 +27,10 @@ var rec := {}
 var style := -1                    # compass_style (0x801b25de) as the record was last picked by it
 var trig := PackedInt32Array()
 var tex := {}                      # png -> Texture2D
-var yaw := 0                       # the record's +0x1a
-var vel := 0                       # $gp+0xd8
+# The ball's yaw and its speed, one pair in the game's memory whatever the
+# level: a crossing leaves the ball where it hangs.
+static var yaw := 0                # the record's +0x1a
+static var vel := 0                # $gp+0xd8
 var player: Node
 
 

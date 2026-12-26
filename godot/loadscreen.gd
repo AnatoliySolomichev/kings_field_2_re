@@ -19,6 +19,9 @@ extends Node2D
 
 const LOOT := preload("res://loot.gd")
 const EFFECTS := preload("res://effects.gd")
+const ACTORS := preload("res://actors.gd")
+const PROPS := preload("res://props.gd")
+const COMPASS := preload("res://compass.gd")
 
 # The new game's scene still to play: game_main's branch sets it when
 # read_overlay_arg2 answers -1 ($s1 1, which story flag 9 waits on too), and
@@ -100,6 +103,10 @@ func _init_game() -> void:
 	KFObjTable.objects_clear()            # sub_8004485c: object_table's 396 slots and the drop counters
 	LOOT.clear_drop_counts()
 	EFFECTS.crossed = {}                  # sub_8005bbf4: every effect's slot free
+	ACTORS.frame = 0                      # and what sub_80035394 and the executable begin at 0:
+	PROPS.clock = 0                       # the creatures' frames, the props' clock, the compass's ball
+	COMPASS.yaw = 0
+	COMPASS.vel = 0
 	KFGame.new_options()                  # sub_8002b64c, init_level_state's last call
 	KFLightTable.fresh()                  # init_level_state's copy of light_table_source (0x80017864)
 	KFMessages.reset()                    # sub_80035394's message ring
