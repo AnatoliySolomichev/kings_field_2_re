@@ -17,9 +17,11 @@ whose model it is, where it stands and its three angles, its own packets
 being tools/menumodel.py's.
 
 Stood in for: the drawing sync, the reads off the disc, each in by the next
-frame, the pad's waits, the light and the pose of the turning model; and QUIT GAME, which answers as if cancelled as it comes up,
-as LOAD does unless there is a card (`card`): then it and the save's menu run
-whole, over the BIOS as tools/memcard.py Bios has it.
+frame, the pad's waits, the light and the pose of the turning model; and
+LOAD, which answers as if cancelled as it comes up unless there is a card
+(`card`): then it and the save's menu run whole, over the BIOS as
+tools/memcard.py Bios has it. QUIT GAME runs to the end of its "please wait",
+and the world goes on after it as after nothing chosen.
 """
 import base64
 import hashlib
@@ -52,7 +54,7 @@ ANSWERS = ((0x8001E710, 0x8001EA34), (0x800203C8, 0x80020560), (0x8001FA60, 0x80
 PRIM, READING = GP + 0x160, GP + 0x1C              # the primitive in hand, and whether a read is under way
 SCRATCH, BUFFER = 0x801F7000, 0x801F0000
 SEQ_VOLUME, SOUND_PLAY = 0x800677E8, 0x80015790
-MENU_LOAD, MENU_QUIT = 0x8001E710, 0x8001F8B4
+MENU_LOAD = 0x8001E710
 NAMES = {0x8001A774: "pause", 0x80021114: "shop", 0x80021AAC: "sage", 0x80021D94: "smith", 0x8002200C: "inn"}      # pause_menu, menu_shop, sage_choose, smith_choose, menu_inn
 MENU_SAVE, ANY_BUTTON, STORE_IMAGE = 0x8002008C, 0x80027A70, 0x80079E2C      # menu_save, the wait for a button, and the header's icon out of VRAM
 SET_ASIDE, PANEL_COLOURS = 0x80027198, 0x8001F274
@@ -174,6 +176,9 @@ def install(cpu, st, rg, card=None):
                 c2.hooks[CHECKSUM] = was_sum
             m = up.pop()
             m.update(kept(c2))
+            if m["menu"] == "pause" and mipsrun.s32(c2.r[2]) == -2:      # QUIT GAME, its "please wait" gone by: the world goes on here
+                m["quit"] = last[0] if whole else summed(last[0])
+                c2.r[2] = 0xFFFFFFFF
             if m["menu"] == "title":
                 m.update(choice=c2.rd(OVERLAY_ARG2, 1), answer=mipsrun.s32(c2.r[2]))
             if card:
@@ -224,7 +229,6 @@ def install(cpu, st, rg, card=None):
             heard(what)
             return 0xFFFFFFFF
         return run
-    cpu.hooks[MENU_QUIT] = away("quit")
     if not card:
         cpu.hooks[MENU_LOAD] = away("load")
     else:

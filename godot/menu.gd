@@ -2853,7 +2853,7 @@ func save_message(o: Dictionary, lines: Array, x: int, y: int, w: int, h: int, l
 # seeing overlay_arg 1, goes straight to the title. The music's fade during
 # the wait is _step's (the steps acted by _heard), and the sound's end is
 # sub_80015064's, KFGame.shutdown, on the way out.
-# @orig game:0x8001e620 menu_system+0x19c  status:transcribed -- the "please wait" box, 0x5a times, and the music's fade a step each (menu.gd _step's "please_wait", held to the game's own through pages_check; SsSeqSetVol acted by _heard); the CD's stop (sub_80061e00) is Godot's
+# @orig game:0x8001e620 menu_system+0x19c  status:verified -- the "please wait" box, 0x5a times, and the music's fade a step each (menu.gd _step's "please_wait"; SsSeqSetVol acted by _heard), the picture and every step of the fade against the game's own run whole: tools/worldframe.py --only menu, 40 games quit in 12 593 of 12 593 frames over all 28 levels; the CD's stop (sub_80061e00) is Godot's
 # @orig game:0x80015034 game_main+0x460  status:transcribed -- state 2: next_exe 0, and back to the shell
 func _quit() -> void:
 	KFInfo.note("menu: quit game")
@@ -3289,7 +3289,7 @@ func _step(press: int) -> void:
 				moved = true
 		"quit":
 			var q := quit_press(quit_sel, press, confirm, cancel)
-			if int(q[0]) != quit_sel:
+			if int(q[0]) != quit_sel or q[1] != null:      # and by the confirm and the cancel, as no other question (0x8001f9ac, 0x8001f9e4)
 				moved = true
 			quit_sel = int(q[0])
 			if q[1] != null:

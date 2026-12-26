@@ -620,8 +620,10 @@ def _job(job, saves=None):
         menuframe.install(cpu, st, rg, memcard.Bios(cpu, image, event))
         some = lambda: [rg.choice((UP, DOWN)) for _ in range(rg.randrange(6))]
         st["script"] = ([DOWN] * 5 + ["confirm"] * 2 if only == "load" else []) + some() + ["confirm"] * 2
-    if only == "menu":                         # the menus' own code, whole
+    if only == "menu":                         # the menus' own code, whole, now and then to QUIT GAME's "yes" first
         menuframe.install(cpu, st, rg)
+        if rg.random() < 0.2:
+            st["script"] = [UP, "confirm", UP, "confirm"] + [0, DOWN, DOWN][:rg.choice((0, 0, 1, 3))] + [rg.choice((UP, DOWN)), "confirm"]
 
     def load(c):
         """level_load, its reads in at once: a change that names another level ends the sequence."""

@@ -1947,6 +1947,14 @@ past a death on the level the crystal brings back to (`worldframe.py`, the
 weapon read again and the blanks waited for), alike: 73 796 of 73 796
 frames, 300 a sequence, of the kinds that change level and of all together.
 
+**Found later, and fixed: QUIT GAME, run whole (2026-12-26).**
+The menus run whole answered QUIT GAME as if cancelled before it came up. Now
+its question, the "please wait", ninety times round, and the music's fade under
+it are the game's own, and the world goes on after as if nothing were chosen:
+40 games quit in 12 593 of 12 593 frames over all 28 levels. The port's question left
+the lit row's pulse alone at its confirm and its cancel; the game puts it back
+at both (`0x8001f9ac`, `0x8001f9e4`), as no other question does.
+
 **Found later, and fixed: two more writers of the stack a tornado and a second flash read (2026-12-26).**
 Sequences of 300 frames, one of each kind on every level, where sixty had been
 the rule: 73 629 of 73 629 frames of eleven kinds alike, and what differed before

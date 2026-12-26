@@ -1220,8 +1220,9 @@ Of a screen that reads the pad before its first frame, the one before it is
 looked for, up to eight frames on, and a list left by a word that moved it
 too draws once more, moved. With the picture goes the thing the lists turn,
 its read, check and turning the game's own: whose model, where, its angles;
-its packets are `menumodel.py`'s. Left out: the blanks between the words, and LOAD, the save's menu and QUIT GAME, cancelled as they
-come up. 2026-12-26: 2895 menus alike, 70 737 words, in 65 169 of 65 169 frames.
+its packets are `menumodel.py`'s. Left out: the blanks between the words, and LOAD and
+the save's menu, cancelled as they come up. QUIT GAME runs to the end of its
+"please wait" (one sequence in five goes there first), and the world goes on. 2026-12-26: 2895 menus alike, 70 737 words, in 65 169 of 65 169 frames.
 And with the pictures, 2026-12-26: 18 208 of 18 208 frames over all 28 levels, 5741
 pictures in the last 5996 of them; `load` 12 887 of 12 887, `save` 13 380 of 13 380.
 What a slot holds off the game's stack is `framecheck.gd _left_over` and

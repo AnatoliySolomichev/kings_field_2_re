@@ -37,6 +37,7 @@ var menu_turned := []               # and as the screen that stands turns it, tw
 var menu_alt := []                  # the pictures after it, were its second pulse on the other way
 var menu_lost := false              # a card's box stood since OPTION 2 was looked at
 var menu_still := false             # and nothing in it pulsed
+var quits := 0                      # the games quit in them
 var menus_shown := 0                # and their pictures looked at
 var menus_run := 0                  # how many were
 var then := {}                      # the frames on the level the port is on its way into
@@ -57,7 +58,7 @@ func _file() -> String:
 # @port check -- what the counts are of
 func _counted() -> String:
 	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words, %d with the flash's%s" % [ok, n, whole, seqs, lefts, lows,
-		("" if menus_run == 0 else ", %d menus word for word" % menus_run) + ("" if menus_shown == 0 else ", %d of their pictures" % menus_shown)
+		("" if menus_run == 0 else ", %d menus word for word" % menus_run) + ("" if menus_shown == 0 else ", %d of their pictures" % menus_shown) + ("" if quits == 0 else ", %d of them QUIT GAME" % quits)
 		+ ("" if cards_run == 0 else ", %d of them with a card" % cards_run)
 		+ ("" if saves_run == 0 else ", %d saves byte for byte" % saves_run)]
 
@@ -560,8 +561,22 @@ func _menu_whole(menu, m: Dictionary) -> void:
 			heard += menu.heard
 			menu.heard.clear()
 			continue
-		if up == "load_probe" or up == "quit":
-			heard.append("load" if up == "load_probe" else "quit")
+		if up == "please_wait":                     # QUIT GAME's, to its last time round; what goes then is the game
+			for i in 2:
+				menu.pulse_step()
+			if menu_why == "" and m.has("quit") and not _same_lines(_menu_lines(menu), m["quit"]):
+				menu_why = "a menu's picture, the last \"please wait\""
+			if int(menu.wait_left) > 1:
+				menu._step(0)
+				heard += menu.heard
+				menu.heard.clear()
+				continue
+			heard.append(["music", maxi(int(menu.wait_volume) - 1, 0), maxi(int(menu.wait_volume) - 1, 0)])
+			menu._answer(-1)
+			quits += 1
+			break
+		if up == "load_probe":
+			heard.append("load")
 			menu._set_music_pause(false)
 			menu.state = "system"
 			continue
