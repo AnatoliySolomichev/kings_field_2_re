@@ -1996,6 +1996,16 @@ to the library to be cut in four, so that the texture swims less near the eye;
 the pieces are the plain walker's faces, corner for corner (43 096 of 43 096),
 and a perspective-true renderer has nothing to copy.
 
+**Found later, and checked: the colours of the walls and the floors (2026-12-26).**
+The tiles of all 28 levels, drawn by the game's own `draw_tile` at random places,
+turns and classes of light, come out in the colours the port gives them, corner
+for corner and through the fog (`tools/lighting.py --tiles`: 1 705 of 1 705
+faces far off, 5 488 of 5 488 pieces by the walker for the tiles beside the
+eye). That one takes one fog a face, the mean of its corners; the port keeps a
+corner's own, which at that distance is all but the same. One oddity of the game's
+no level shows: past eight times the fog's depth the cue runs over its halfword
+and a face comes back lit (class 63 alone could, and no cell has it).
+
 **Found later, and fixed: the creatures and the objects were drawn in facets (2026-12-26).**
 More than half of their faces are gouraud: a normal at every corner, and the
 game lights each corner by its own (`model_prims`, NCDT). `level3d.py

@@ -2506,7 +2506,8 @@ near and far as TEXCOORD_1 (tiles by their own cell, objects and creatures by
 the cell they stand in), and `godot/scroll.gd` replaces every material of the
 world with one shader that works out `t` from the view depth and draws
 `texel * max(colour + t * (5/128 - colour), 0)`. It blends `t` per vertex, as
-`tile_prims` does (NCCS for the face, then DPCS with each corner's own `t`: a
+`tile_prims` does (NCCS for the face, then DPCS with each corner's own `t`:
+`tools/lighting.py --tiles` holds the formula to it, face for face; a
 gouraud primitive); only the tiles `draw_tmd_object` draws, within two cells of
 the eye, and the models' faces take one `t` a face, the mean of their three or
 four corners' (`0x8003af88`, `model_prims_lit`). `tools/shots.py b` shows

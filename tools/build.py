@@ -431,6 +431,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/lighting.py", "--faces"],
         "the colour of every corner of a model's faces, against the game's own model_prims",
         ["the colour of every corner", "first difference"]))
+    steps.append((["tools/lighting.py", "--tiles"],
+        "the colour of every corner of a tile, the fog in it, against the game's own draw_tile",
+        ["the tiles' corners", "first difference"]))
     steps.append((["tools/lighting.py", "--sky"],
         "the sky's colours, against the game's own draw_model_at_eye",
         ["the sky's corners", "first difference"]))

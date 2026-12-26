@@ -468,16 +468,15 @@
   "0x80039d50": {
    "name": "tile_prims",
    "kind": "drawing",
-   "status": "partial",
-   "port": "Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader",
-   "missing": "the depth cue per face"
+   "status": "done",
+   "port": "Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance corner by corner in scroll.gd's shader, as this walker does (NCCS, then DPCS a corner); the colours held to the game's own (tools/lighting.py --tiles)"
   },
   "0x8003ab04": {
    "name": "draw_tmd_object",
    "kind": "drawing",
    "status": "partial",
    "port": "Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader",
-   "missing": "the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd)"
+   "missing": "the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd); the fog of no class a cell names begins under 6000 units, about as far as these tiles reach, so the two are a few of 255 apart at most"
   },
   "0x8003be50": {
    "name": "draw_cell_walk",

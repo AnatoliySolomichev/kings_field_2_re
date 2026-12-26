@@ -7,6 +7,9 @@
                                          every snapshot
     python3 tools/lighting.py --objects  object_light against the game's own
                                          render_walk object loop, every level
+    python3 tools/lighting.py --faces    a model's corners, --tiles a tile's and
+                                         --sky the sky's, their colours against
+                                         the game's own drawing
 
 `tile_look` (`0x801aeefc`) is 64 records of 108 bytes, one per lighting class
 -- `cell[+9] & 0x3f` picks one -- and the port bakes its vertex colours from
@@ -496,6 +499,111 @@ def sky_check(out=sys.stdout, seed=0x51, turns=12):
     return n > 0 and ok == n
 
 
+DRAW_TILE, DRAW_SLOT, FOG_KEPT = 0x8003BB04, 0x80199170, 0x801AEC7C
+
+
+def tiles_check(out=sys.stdout, seed=0x71, per=2, tiles=8):
+    """The colour of every corner of a tile, the fog in it: draw_tile with its
+    own two walkers over the tiles of every level, a class of those the
+    levels' cells name, a turn and a place before the eye at random -- each
+    packet against the face tools/level3d.py lights by its normal and
+    godot/scroll.gd's shader fogs corner by corner.
+    tile_prims (the view's byte without 4) does the same; draw_tmd_object, for
+    the tiles beside the eye, takes the corners' mean, which is worked out here
+    so, and how far the shader's own is from it is told. (Past eight times the
+    fog's depth from its near the game's cue runs over its halfword and the face
+    comes back lit: class 63 at 24 320, and no cell has it.)"""
+    import collections
+    import random
+    import gpuframe
+    import level3d
+    import mipsrun
+    import tmd
+    rng = random.Random(seed)
+    ram0 = open(os.path.join(ROOT, "out", "snap", "a1.ram"), "rb").read()
+    look = table()
+    S, HEAP = 0x801FF000, 0x80150000                      # past both of the frame's packet buffers
+    placed = (0, 2, 3, 4, 5, 6, 41, 42, 43, 44, 47)       # the classes the levels' cells name
+    n, ok, fogged, apart, first = [0, 0], [0, 0], [0, 0], 0, None
+
+    def cued(c, t):
+        return max(0.0, min(255.0, c + t * (5 - c)))
+
+    for lv in range(28):
+        data = tmd.TArc(tmd.ARCHIVES["RTMD"]).raw(lv)
+        data = data[tmd.find_tmd(data):]
+        objs = tmd.load("RTMD", lv)[1]
+        some = [i for i, o in enumerate(objs[:0xF0]) if o.prims]
+        cpu = mipsrun.menu_cpu(ram0)
+        mipsrun.geom(cpu)
+        cpu.ram[HEAP & 0x1FFFFF:(HEAP & 0x1FFFFF) + min(len(data), 0x30000)] = data[:0x30000]
+        cpu.ram[TILE_LOOK & 0x1FFFFF:(TILE_LOOK & 0x1FFFFF) + len(look)] = look
+        cpu.wr(0x8018FAD4, 2, 0)                  # no level change under way
+        for sid in rng.sample(some, min(len(some), tiles)):
+            for k in range(per):
+                cpu.call(0x80035630)              # frame_begin_3d
+                slot = cpu.rd(DRAW_SLOT, 4)       # and what draw_terrain lays out for its walkers
+                for a, v in ((8, cpu.rd(OT_POINTER, 4) + 0x3C0), (0x10, HEAP), (0x14, cpu.rd(slot + 8, 4)),
+                             (0x18, cpu.rd(slot + 4, 4)), (0x44, 0x801AAC54), (0x54, 0x808080)):
+                    cpu.wr(0x1F800000 + a, 4, v)
+                cpu.wr(0x1F800066, 2, 0x64)
+                near = k & 1
+                cls, turn = rng.choice(placed), rng.randrange(4)
+                for i in range(4):
+                    cpu.wr(S + 4 * i, 4, 0)
+                for i, v in enumerate((rng.randrange(-0x200, 0x200), rng.randrange(0x1000), 0)):
+                    cpu.wr(S + 0x10 + 2 * i, 2, v)
+                cpu.call(VIEW_POSE_SET, S, S + 0x10)
+                # a place in view, turned back from the eye's space
+                m = [(cpu.rd(VIEW_MATRIX + 2 * i, 2) ^ 0x8000) - 0x8000 for i in range(9)]
+                z = rng.randrange(3000, 7500) if near else rng.randrange(6000, 26000)
+                e = (rng.randrange(-z // 3, z // 3), rng.randrange(-z // 4, z // 4), z)
+                at = [sum(m[3 * r + c] * e[r] for r in range(3)) >> 12 for c in range(3)]
+                for i, v in enumerate((sid, 0, turn, 0, cls)):
+                    cpu.wr(S + 0x20 + i, 1, v)
+                for i, v in enumerate(at):
+                    cpu.wr(S + 0x30 + 2 * i, 2, v)
+                cpu.call(DRAW_TILE, S + 0x20, S + 0x30, 0x1E if near else 0x1A)
+                rot, tr = _gte_matrix(cpu, 0), [cpu.gc[5 + i] for i in range(3)]
+                lo, hi = cpu.rd(FOG_KEPT, 4), cpu.rd(FOG_KEPT + 4, 4)
+                tz = tr[2] - (1 << 32) if tr[2] >> 31 else tr[2]
+                o, light = objs[sid], level3d.light_class(look, cls, turn)
+                sz = [((tz << 12) + sum(rot[6 + i] * v[i] for i in range(3))) >> 12 for v in o.verts]
+                t = [0.0 if lo >= 0x7D00 else max(0.0, min(0x1F0F / 4096.0, (max(0, z) - lo) / (hi - lo))) for z in sz]
+                have = collections.defaultdict(list)
+                for pr in o.prims:
+                    c = level3d.shade(o.normals[pr.norms[0]], *light)
+                    c = [min(255, int(4 * x * x * 0x80 + 1e-6)) for x in c[:3]]
+                    mean = sum(t[i] for i in pr.verts) / len(pr.verts)
+                    have[pr.tpage & 0x1F, pr.clut, tuple(map(tuple, pr.uvs))].append(
+                        ([[cued(x, mean if near else t[i]) for x in c] for i in pr.verts], [[cued(x, t[i]) for x in c] for i in pr.verts]))
+                if near:
+                    apart = max([apart] + [abs(a - b) for ws in have.values() for x, own in ws for g, w in zip(x, own) for a, b in zip(g, w)])
+                for _d, p in gpuframe.frame(cpu.ram, cpu.ram[mipsrun.DRAW_BUFFER & 0x1FFFFF]):
+                    if p["kind"] == "sprite" or "uvs" not in p:
+                        continue
+                    words = p.get("rgbs") or [p["rgb"]]
+                    words = words if len(words) == len(p["uvs"]) else words[:1] * len(p["uvs"])
+                    cs = [(w & 255, w >> 8 & 255, w >> 16 & 255) for w in words]
+                    n[near] += 1
+                    page, uvs = (p["tpage"] & 0x1F, p["clut"]), tuple(map(tuple, p["uvs"]))
+                    want = have.get(page + (uvs,), [])
+                    if near:                      # a face or a piece of it: one colour, its texels inside the face's
+                        want = [(x[:1] * len(uvs), own) for q, ws in have.items() if q[:2] == page and all(
+                            min(u[a] for u in q[2]) <= g[a] <= max(u[a] for u in q[2]) for g in uvs for a in (0, 1)) for x, own in ws]
+                    off = min((max(abs(a - b) for g, w in zip(cs, x) for a, b in zip(g, w)) for x, _own in want), default=999)
+                    ok[near] += off <= 2
+                    fogged[near] += any(x > 0 for x in t)
+                    if off > 2 and first is None:
+                        first = f"level {lv}, tile {sid}, class {cls}, near {near}: the game {cs}, the port {want[:1]}, fog {lo} {hi} {t[:4]}"
+    print(f"  the tiles' corners, against the game's own draw_tile over 28 levels: tile_prims {ok[0]} of {n[0]} faces "
+          f"({fogged[0]} of them in the fog), draw_tmd_object {ok[1]} of {n[1]} ({fogged[1]}), "
+          f"where the port's corners are within {apart:.0f} of 255 of the face's mean", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return all(n) and ok == n
+
+
 DRAW_HELD = 0x8003DF50
 HELD_LIGHT_SET = 0x8003E0A8      # draw_held_item past BBK, its last light register
 SWING_CLOCK, PLAYER_POS, PLAYER_Z, PLAYER_LAYER = 0x801B25A4, 0x801B25F0, 0x801B25F8, 0x801B2644
@@ -779,6 +887,8 @@ if __name__ == "__main__":
         sys.exit(0 if object_check() else 1)
     if "--faces" in sys.argv:
         sys.exit(0 if faces_check() else 1)
+    if "--tiles" in sys.argv:
+        sys.exit(0 if tiles_check() else 1)
     if "--sky" in sys.argv:
         sys.exit(0 if sky_check() else 1)
     check()

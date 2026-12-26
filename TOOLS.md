@@ -1732,6 +1732,8 @@ python3 tools/lighting.py --objects object_light against the game's own render_w
                                     object loop, draw_model_plain and draw_model_lit
 python3 tools/lighting.py --faces   the colour of every corner of a model's faces against
                                     the game's own draw_model_plain and model_prims
+python3 tools/lighting.py --tiles   the colour of every corner of a tile, the fog
+                                    in it, against the game's own draw_tile
 python3 tools/lighting.py --sky     the sky's colours against the game's own
                                     draw_model_at_eye
 ```
@@ -1746,6 +1748,10 @@ check of its own. Every other pose it draws again by the near walker (flag
 screen, its place, texel and colour: 43 096 of 43 096. `--sky` does the
 domes of the twelve levels that have one, by the class each has and by classes
 at random, since the disc's own lights a dome evenly: 11 584 of 11 584.
+`--tiles` does eight tiles of every level by either walker, under the classes
+the levels' cells name: 1 705 of 1 705 faces of
+`tile_prims`, 1 288 of them in the fog, and 5 488 of 5 488 pieces of
+`draw_tmd_object`'s.
 
 **Doors in the port.** The nine swinging doors of level 0 open with USE --
 CROSS in the scheme the port starts with, **X** on the keyboard as in the

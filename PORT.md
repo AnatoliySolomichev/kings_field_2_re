@@ -77,11 +77,11 @@ counted. In instructions:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | boot | 115 | 50 | **100.0%** | 65 | 100.0% | 43.5% | 0 |
 | open | 2736 | 1865 | **97.1%** | 871 | 100.0% | 66.2% | 17266 |
-| game | 77815 | 66882 | **99.9%** | 10933 | 85.3% | 85.9% | 19807 |
+| game | 77815 | 66882 | **99.9%** | 10933 | 89.3% | 85.9% | 19807 |
 | end | 680 | 388 | **98.1%** | 292 | 100.0% | 56.0% | 9286 |
-| **all** | 81346 | 69185 | **99.8%** | 12161 | 86.8% | 84.9% | 46359 |
+| **all** | 81346 | 69185 | **99.8%** | 12161 | 90.4% | 84.9% | 46359 |
 
-Its history (`data/progress.json`, a line whenever it moves): 2026-12-25 82.4% (logic 97.4%), 2026-12-25 82.8% (logic 97.8%), 2026-12-25 83.0% (logic 98.0%), 2026-12-25 83.2% (logic 98.3%), 2026-12-25 83.3% (logic 98.4%), 2026-12-26 83.9% (logic 99.1%), 2026-12-26 84.3% (logic 99.0%), 2026-12-26 84.6% (logic 99.3%), 2026-12-26 84.3% (logic 99.0%), 2026-12-26 84.6% (logic 99.3%), 2026-12-26 84.9% (logic 99.8%), 2026-12-26 84.9% (logic 99.8%).
+Its history (`data/progress.json`, a line whenever it moves): 2026-12-25 82.8% (logic 97.8%), 2026-12-25 83.0% (logic 98.0%), 2026-12-25 83.2% (logic 98.3%), 2026-12-25 83.3% (logic 98.4%), 2026-12-26 83.9% (logic 99.1%), 2026-12-26 84.3% (logic 99.0%), 2026-12-26 84.6% (logic 99.3%), 2026-12-26 84.3% (logic 99.0%), 2026-12-26 84.6% (logic 99.3%), 2026-12-26 84.9% (logic 99.8%), 2026-12-26 84.9% (logic 99.8%), 2026-12-26 84.9% (logic 99.8%).
 
 ## The engine, routine by routine
 
@@ -218,8 +218,8 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x80037bec` model_prims_semi | 790 | drawing | partial | scroll.gd's semi-transparent twin of a material, at the page's rate (light.gd semi_rate) | the few texels without STP stay solid on the console and blend in the port (BACKLOG 12) |
 | `game:0x80038844` model_prims_lit | 761 | drawing | unreached | nothing: draw_model_lit's own walker |  |
 | `game:0x80039428` sub_80039428 | 586 | drawing | done | Godot draws the dome sky.gd keeps on the eye (draw_model_at_eye's marker), its corners' colours baked by tools/level3d.py build_sky_gltf and held to the game's own (tools/lighting.py --sky) |  |
-| `game:0x80039d50` tile_prims | 877 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader | the depth cue per face |
-| `game:0x8003ab04` draw_tmd_object | 1024 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader | the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd) |
+| `game:0x80039d50` tile_prims | 877 | drawing | done | Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance corner by corner in scroll.gd's shader, as this walker does (NCCS, then DPCS a corner); the colours held to the game's own (tools/lighting.py --tiles) |  |
+| `game:0x8003ab04` draw_tmd_object | 1024 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader | the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd); the fog of no class a cell names begins under 6000 units, about as far as these tiles reach, so the two are a few of 255 apart at most |
 | `game:0x8003be50` draw_cell_walk | 96 | drawing | unreached | nothing: one cell of draw_terrain's walk by itself, which nothing on the disc's levels calls or keeps the address of |  |
 | `game:0x8003c868` sub_8003c868 | 64 | drawing | done | cutscene.gd _draw_card draws load_data_screen's two quads, each a POLY_FT4 from its corners, UVs, CLUT and colour |  |
 | `game:0x8003ccfc` prim_ft4_rect | 114 | drawing | done | game.gd draws the screen fade's quad (screen_fade_draw's marker); the plane overlays that also call it are their own gap, in the logic |  |
