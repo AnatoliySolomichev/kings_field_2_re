@@ -463,6 +463,7 @@ def cases(n=300, snap=SNAP):
     out["opening_music"] = opening_music_cases(cpu, random.Random(0x14DDC))
     out["map_tables"] = map_tables_cases(rg)
     out["object_trigger"], out["level_load"], out["way_in"] = level_change_cases(rg)
+    out["load"] = load_cases()
     return out
 
 
@@ -1566,6 +1567,52 @@ def shift_cases(rg, n=300):
         assert all(slots[i] == after[i] for i in range(len(slots))
                    if not (0x18 <= i % 0x4C < 0x24 and i // 0x4C in used))
         rows.append(place + sh + [s32(cpu.rd(PLAYER_POS + 4 * k, 4)) for k in range(3)] + used + told + [1])
+    return rows
+
+
+LOAD_AREA, SAVE_PLAYER = (0x801B24E0, 0x1A0), (0x5694, 0x8A)       # the player's block, and where a save has its fields
+
+
+def load_cases(n=200, seed=0x10AD):
+    """What a LOAD from the pause menu makes of the player: save_restore, then
+    save_loaded_fixup and clear_movement_state, the game's own, over a player
+    who stands otherwise -- the save the game's own save_serialise wrote of
+    another strewn one. Each row, six bytes to a number: the block before,
+    the save's fields of it, the block after; then story flags 39, 45 and
+    0x61 and the level block's first byte as saved, and 1. What none of the three writes -- the magic meter, the
+    flash, the push -- is what it was."""
+    import against
+    import memcard
+    import mipsrun
+    rg = random.Random(seed)
+    base = open(os.path.join(ROOT, "out", "snap", SNAP + ".ram"), "rb").read()
+    at, size = LOAD_AREA
+    pack = lambda b: [int.from_bytes(b[i:i + 6], "little") for i in range(0, len(b), 6)]
+    rows = []
+    for _ in range(n):
+        cpu = mipsrun.CPU(base)
+        for a in (against.READ_ENTRY_B, against.MODEL_INSTALL, against.VAB_LOAD, against.EFFECT_SPAWN):
+            cpu.hooks[a] = lambda c: 0
+        for save in (True, False):
+            cpu.wr(0x8018FAD8, 1, rg.randrange(28))
+            cpu.wr(0x801BA9E9, 1, rg.choice((0, 1)))
+            against.make_restore(rg, cpu)
+            against.make_save_fixup(rg, cpu)
+            for a in (0x801B24E4, 0x801B24E8, 0x801B2534):
+                cpu.wr(a, 4, rg.randrange(1 << 20))
+            cpu.wr(0x801B24F0, 1, rg.randrange(1, 100))
+            for a in (0x801B2506, 0x801B2646, 0x801B2648, 0x801B264C, 0x801B264E, 0x801B2644):
+                cpu.wr(a, 2, rg.randrange(0x1389))
+            if save:
+                call(cpu, memcard.SAVE_SERIALISE, memcard.BUFFER)
+                flags = [cpu.rd(a, 1) for a in (0x801BA9AF, 0x801BA9B5, 0x801BA9E9, 0x8018FAD8)]
+                kept = bytes(cpu.rd(memcard.BUFFER + SAVE_PLAYER[0] + i, 1) for i in range(SAVE_PLAYER[1]))
+        before = bytes(cpu.rd(at + i, 1) for i in range(size))
+        call(cpu, memcard.SAVE_RESTORE, memcard.BUFFER)
+        call(cpu, 0x80028F90)
+        call(cpu, 0x8002B6F0)
+        after = bytes(cpu.rd(at + i, 1) for i in range(size))
+        rows.append(pack(before) + pack(kept) + pack(after) + flags + [1])
     return rows
 
 

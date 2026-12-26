@@ -1897,6 +1897,15 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: what a LOAD from the pause menu leaves of the player (2026-12-26).**
+`save_restore` and `save_loaded_fixup` write over the player who stands there,
+and `game_main`'s `block_zero` is not run: the magic meter, the flash and the
+push stay as they were. The port took the save up over a new player, its magic
+meter 0 as after the title, and the gauge filled again from nothing. The menu
+hands the player over as a crossing does now, and `take_save` goes over that.
+200 of 200 runs of the three routines (`tools/routines.py load_cases`), and
+`titlecheck.gd`: 0 after CONTINUE, as it stood after LOAD.
+
 **Found later, and fixed: what flies crosses into the next level (2026-12-26).**
 No routine a change of level runs frees an effect's slot -- `sub_8005bbf4` is
 `game_main`'s, once a game -- and `world_shift` moves the 128 with the player,

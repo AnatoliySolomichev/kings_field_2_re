@@ -620,7 +620,8 @@ func _ready() -> void:
 			rotation.y = float(facing) * TAU / 4096.0
 			_to_godot()
 	respawn = null
-	if arrive is Dictionary:        # walked in from another level (crossing.gd), or the crystal's
+	var stood := arrive is Dictionary
+	if stood:                       # walked in from another level (crossing.gd), or the crystal's
 		flying = false
 		_arrive(arrive)
 		if bool(arrive.get("restore", false)):
@@ -629,8 +630,8 @@ func _ready() -> void:
 		rotation.y = float(facing) * TAU / 4096.0
 		_to_godot()
 	arrive = null
-	if KFCard.loaded is Dictionary:  # a save off the card, picked in loadscreen.gd
-		take_save(KFCard.loaded)
+	if KFCard.loaded is Dictionary:  # a save off the card, picked in loadscreen.gd or, over the player as they stood, in the menu
+		take_save(KFCard.loaded, stood)
 		KFCard.loaded = null
 	_refresh()
 
@@ -664,10 +665,11 @@ func _arrive(d: Dictionary) -> void:
 # save_loaded_fixup (0x80028f90) does before the level is entered:
 # sub_80028e9c clears the bob, the crouch, the fall and the player's state;
 # equip_weapon takes the weapon up again, its meter at 0, and recalculates the
-# stats; and the magic meter is game_main's block_zero of the player block,
-# which nothing restores.
-# @orig game:0x8005ffd0 save_restore  status:transcribed -- whole: the player's fields the port keeps, the curse and the timers among them, into take_save; what it keeps without reading (0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present) is KFCard.kept, the panel's bytes and the minutes KFCard.put's
-func take_save(f: Dictionary) -> void:
+# stats. The magic meter nothing restores: 0 of game_main's block_zero after
+# the title, and after the pause menu's LOAD (`stood`: the fields as they were
+# are in already, _arrive's) what it was, as the flash and the push are.
+# @orig game:0x8005ffd0 save_restore  status:verified -- tools/routines.py load_cases, 200 of 200 runs of the game's own save_restore, save_loaded_fixup and clear_movement_state over a player who stood otherwise, every field of MEM and the magic meter; whole: the player's fields the port keeps, the curse and the timers among them, into take_save; what it keeps without reading (0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present) is KFCard.kept, the panel's bytes and the minutes KFCard.put's
+func take_save(f: Dictionary, stood := false) -> void:
 	flying = false
 	gx = KFCard.num(f, "x", true)
 	gy = KFCard.num(f, "y", true)
@@ -711,7 +713,8 @@ func take_save(f: Dictionary) -> void:
 	crouch = 0
 	fwd_speed = 0
 	stf_speed = 0
-	magic_meter = 0
+	if not stood:
+		magic_meter = 0
 	var tm: Array = KFCard.halves(f, "timers")     # 0x801b255e..0x801b2578
 	caps = {"run": 0, "mod": 0, "slow": int(tm[4]), "paralysis": int(tm[5])}
 	curse = [int(tm[0]), int(tm[1])]

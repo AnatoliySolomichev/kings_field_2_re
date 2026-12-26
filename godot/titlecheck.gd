@@ -112,7 +112,9 @@ func _process(_dt: float) -> bool:
 		# the save's mark on the player, as save_loaded_fixup spawns it
 		var marks := _flying(w, 0x1A)
 		ok = ok and marks == 2
+		ok = ok and pl != null and int(pl.magic_meter) == 0    # block_zero's, which nothing restores
 		if w != null:                             # and something in the air for what comes next
+			pl.magic_meter = 1234
 			w.get_node("Effects").spawn(0xA, 0x40, 0x1C, PackedByteArray(), [null, 0])
 		# then the pause menu's LOAD of it: menu_load's list, "yes", the load
 		var menu = w.get_node_or_null("UI/Menu") if w else null
@@ -147,8 +149,9 @@ func _process(_dt: float) -> bool:
 		str(seen), ground, fading, str(KFGame.modal)])
 	# a change of level frees no effect: the one in the air, the two marks and two more
 	var kept := [_flying(w2, 0x1A), _flying(w2, 0x1C)]
-	print("the title's screen, run: the protecting mark's effects after CONTINUE and after LOAD with one more in the air: %s of [4, 1]" % str(kept))
-	return _end(ok and ok2 and kept == [4, 1])
+	print("the title's screen, run: the protecting mark's effects after CONTINUE and after LOAD with one more in the air: %s of [4, 1]; the magic meter 0 after CONTINUE, after LOAD %d as it stood at 1234" % [
+		str(kept), int(pl2.magic_meter) if pl2 else -1])
+	return _end(ok and ok2 and kept == [4, 1] and int(pl2.magic_meter) == 1234)
 
 
 # @port check -- the slots in use of a kind in a world's effect_slots

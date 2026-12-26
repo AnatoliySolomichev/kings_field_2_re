@@ -5653,6 +5653,58 @@ func _routines() -> bool:
 							got = 0
 					if got == 0 and first == "":
 						first = "world_shift %s: godot %s, the game %s" % [str(c.slice(0, 6)), str(ws), str(c.slice(6, 9))]
+				"load":
+					# a player who stands otherwise, and player.gd take_save over them
+					# with what the save has, then clear_movement: every field of the
+					# block MEM names, and the magic meter
+					var lo_b := [PackedByteArray(), PackedByteArray(), PackedByteArray()]
+					var lo_n := [0x1A0, 0x8A, 0x1A0]
+					var lo_at := 0
+					for part in 3:
+						for i in int(lo_n[part]):
+							lo_b[part].append(c[lo_at + i / 6] >> 8 * (i % 6) & 0xFF)
+						lo_at += (int(lo_n[part]) + 5) / 6
+					var lo_pl = load("res://player.gd").new()
+					lo_pl.coll = coll
+					lo_pl.equip.load_tables()
+					lo_pl.character = KFLevels.fresh()
+					var lo_f := []
+					for e in lo_pl.MEM:
+						if int(e[0]) >= 0x801B24E0 and int(e[0]) + int(e[1]) <= 0x801B2680:
+							lo_f.append(e)
+							_set_field(lo_pl, e, _block_value(lo_b[0], int(e[0]) - 0x801B24E0, int(e[1]), bool(e[2])))
+					lo_pl.magic_meter = lo_b[0].decode_u16(0x26)
+					var lo_flags: Array = KFTalk.flags.duplicate()
+					if KFTalk.flags.size() < 0x100:
+						KFTalk.flags.resize(0x100)
+						KFTalk.flags.fill(0)
+					KFTalk.flags[39] = c[lo_at]
+					KFTalk.flags[45] = c[lo_at + 1]
+					KFTalk.flags[0x61] = c[lo_at + 2]
+					var lo_block: Array = KFGame.block
+					KFGame.block = [c[lo_at + 3], c[lo_at + 3], c[lo_at + 3], 0xFF, 0xFF]
+					var lo_s := PackedByteArray()
+					lo_s.resize(KFCard.SUMMED)
+					for i in 0x8A:
+						lo_s[0x5694 + i] = lo_b[1][i]
+					var lo_pad := [KFPad.move_type, KFPad.action_type, KFPad.binding.duplicate(), KFPad.menu_buttons.duplicate()]
+					lo_pl.take_save(KFCard.restore(lo_s), true)
+					lo_pl.clear_movement()
+					KFPad.apply(lo_pad[0], lo_pad[1])
+					KFPad.binding = lo_pad[2]
+					KFPad.menu_buttons = lo_pad[3]
+					KFTalk.flags = lo_flags
+					KFGame.block = lo_block
+					var lo_why := "" if lo_pl.magic_meter == lo_b[2].decode_u16(0x26) else "the magic meter %d, the game's %d" % [
+						lo_pl.magic_meter, lo_b[2].decode_u16(0x26)]
+					for e in lo_f:
+						var lw := _block_value(lo_b[2], int(e[0]) - 0x801B24E0, int(e[1]), bool(e[2]))
+						if _field(lo_pl, e) != lw and lo_why == "":
+							lo_why = "0x%x (%s %s): godot %d, the game %d" % [int(e[0]), str(e[3]), str(e[4]), _field(lo_pl, e), lw]
+					lo_pl.free()
+					got = 1 if lo_why == "" else 0
+					if got == 0 and first == "":
+						first = "a LOAD: " + lo_why
 				"flash_frames":
 					# fountains.gd flash_frames' colours, at the share and the mode
 					# player.gd flash_frame adds them at (KFFountains.HALF, 1)
