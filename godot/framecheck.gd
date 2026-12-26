@@ -1538,8 +1538,8 @@ static func _second_flash(want: PackedByteArray) -> bool:
 func _effects(want: PackedByteArray, got: PackedByteArray) -> String:
 	for k in 128:
 		var o := 0x4C * k
-		if want[o] != 0xFF and want[o + 7] >= 0x65 and want[o + 1] in [0x47, 0x12, 0x14]:
-			loose[k] = true                   # a second flash: its +0x44 to +0x4b, the stack's, stay when the slot is another's
+		if want[o + 7] >= 0x65 and want[o + 1] in [0x47, 0x12, 0x14]:
+			loose[k] = true                   # a second flash, freed in its own frame maybe: its +0x44 to +0x4b, the stack's, stay when the slot is another's
 		elif want.slice(o + 0x44, o + 0x4C) == got.slice(o + 0x44, o + 0x4C):
 			loose.erase(k)
 		if want.slice(o, o + 0x4C) == got.slice(o, o + 0x4C):

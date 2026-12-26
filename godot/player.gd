@@ -1865,7 +1865,7 @@ static func spell_aim(st: Dictionary, speed: int, w, c: KFCollision, calls: Arra
 	c.ratio = KFCollision.KEEP
 	var found := sight(c, w.sight_list(), pos, KFWeapon.s16(int(view[1])),
 		KFWeapon.s16(int(view[0])), 0x55F0, 0x200, 0x200)
-	c.arctan_leaves(0)
+	c.arctan_leaves(int(st.get("deep", 0)))
 	var t = found[0]
 	st["target"] = int(t[0]) if t != null else -1
 	if t != null:
@@ -1874,6 +1874,10 @@ static func spell_aim(st: Dictionary, speed: int, w, c: KFCollision, calls: Arra
 			w.actor_switch(int(t[0]), rec)
 			calls.append(["switch", int(t[0])])
 	var d := c.direction_from_angles(int(view[0]), int(view[1]))
+	if st.has("deep") and int(st["deep"]) == -0x100:      # the weapon's: the last words the aim leaves on the stack
+		KFCollision.low[0] = 0x1000
+		KFCollision.low[1] = int(d[2]) & 0xFFFFFFFF
+		KFCollision.low[2] = speed
 	var vel := []
 	for i in 3:
 		vel.append(KFWeapon.s16((int(d[i]) * KFWeapon.s16(speed)) >> 12))
@@ -2140,15 +2144,16 @@ func _action(st: Dictionary, action: int, count := shots) -> void:
 
 
 # player_action's attacking arms on the player: the view, the place, the cast
-# offset and the shots as the arms read them, and the offset as they leave it.
+# offset and the shots as the arms read them, and the offset as they leave it;
+# `deep` where on the stack the aim works, off player_turn's.
 # @port helper -- attack_action on the player's fields, the player as its world
-func _attack(action: int, count := shots) -> void:
+func _attack(action: int, count := shots, deep := 0) -> void:
 	if not (AIM_PLAIN.has(action) or action in [0x36, 0x0F, 0x07, 0x08, 0x0C, 0x0B,
 			0x13, 0x02, 0x01, 0x14, 0x47, 0x48, 0x49, 0x4A]):
 		return
 	var st := {"view": [int(seen[0]) & 0xFFFF, int(seen[1]) & 0xFFFF, int(seen[2])], "pos": [gx, gy, gz],
 		"off_x": cast_off[0], "off_y": cast_off[1], "off_z": cast_off[2], "off_w": 0,
-		"count": count, "offsets": WEAPON_MARKS, "target": -1}
+		"count": count, "offsets": WEAPON_MARKS, "target": -1, "deep": deep}
 	var calls := []
 	attack_action(st, action, self, coll, calls)
 	cast_off = [int(st["off_x"]), int(st["off_y"]), int(st["off_z"])]
@@ -2156,10 +2161,11 @@ func _attack(action: int, count := shots) -> void:
 
 # spell_begin (spell, commit, n): with the MP for its cost, the spell is the
 # one cast; on the commit -- a weapon's first shot -- the magic meter and its
-# pause go to 0 and the MP pays; the eye's offset for the spell (0x42's turned
-# by n << 9, 0x47's 300 n - 300 across, every other 200, 200, 400) and
-# player_action at once.
-# @orig game:0x8002d130 spell_begin  status:verified -- tools/weapon.py spell_begin, 200 of 200 as the game's own, player_action stood in for (magic_check); not the sound 0x36's commit plays
+# pause go to 0, the MP pays and 0x36 sounds 0x63; 0x47 sounds 0x61 every time;
+# the eye's offset for the spell (0x42's turned by n << 9, 0x47's 300 n - 300
+# across, every other 200, 200, 400) and player_action at once. Until
+# 2026-12-26 the port played neither sound.
+# @orig game:0x8002d130 spell_begin  status:verified -- tools/weapon.py spell_begin, 200 of 200 as the game's own, player_action stood in for (magic_check); whole, the two sounds among it, in the world's frames of one who casts by the weapon (tools/worldframe.py --only blade, 14 940 of 14 940; either sound left out, or the charged spell after the swing's sound, caught there)
 func spell_begin(spell: int, commit: bool, n: int) -> void:
 	var rec: PackedByteArray = _spell_records().get(spell, PackedByteArray())
 	if rec.size() < 24:
@@ -2172,15 +2178,18 @@ func spell_begin(spell: int, commit: bool, n: int) -> void:
 		magic_meter = 0
 		magic_pause = 0
 		mp = (mp - cost) & 0xFFFF
+		if spell == 0x36:
+			KFAudio.get_audio().play_2d(0x63, 0x6E)
 	if spell == 0x42:
 		var a := (n << 9) & 0xFFFFFFFF
 		cast_off = [coll._s16(coll.game_cos(a) >> 3), coll._s16(coll.game_sin(a) >> 3), 0x258]
 	elif spell == 0x47:
+		KFAudio.get_audio().play_2d(0x61, 0x6E)
 		cast_off = [0, coll._s16(300 * n - 300), 0x190]
 	else:
 		cast_off = [0xC8, 0xC8, 0x190]
 	KFInfo.note("player: the weapon's spell 0x%x%s" % [spell, ", the MP paid" if commit else ""])
-	_attack(spell)
+	_attack(spell, shots, -0x100)
 
 
 # @port helper -- the three buttons player_turn writes into the combination's table (gp+0x1b8): bind_use, bind_attack, bind_action
@@ -3087,7 +3096,10 @@ func _weapon() -> void:
 		KFWeapon.refill(wstate, rec, stat, _held_slot(KFPad.ATTACK), int(worn[3]))
 	else:
 		var may := KFWeapon.may_cast(weapon_id, rec, 0, character.get("spells", []), stat, working)
+		var charged := int(wstate.get("phase", 0)) == 0
 		var ev := KFWeapon.swing(wstate, rec, _held_slot(KFPad.ACTION), may, weapon_id, magic_meter)
+		if charged:                    # the charged window's spell, 0x8002d8cc, ahead of the swing's sound
+			_weapon_casts(ev["shot"])
 		if bool(ev["sound"]):          # 0x8002d938: the swing's own sound, the record's +0, at 0x50
 			KFAudio.get_audio().play_2d(int(rec[0]), 0x50)
 		if wstate.has("guard"):       # the blow's frame sets or clears 0x801b25b4
@@ -3097,12 +3109,21 @@ func _weapon() -> void:
 			# 0x8002d9bc: the flame rod's fire ball, aimed as spell 0 is from
 			# (-200, 200, 400), paid for by nothing
 			cast_off = [-0xC8, 0xC8, 0x190]
-			_attack(0)
-		if not (ev["shot"] as Array).is_empty():
-			spell_begin(int(ev["shot"][0]), bool(ev["shot"][1]), int(ev["shot"][2]))
+			var heard: KFCollision = KFAudio.get_audio().coll
+			heard.ratio = KFCollision.KEEP
+			_attack(0, shots, -0x58)
+			heard.arctan_leaves(-0x18)      # on the stack, the bearing its sound came from
+		if not charged:                # the combination's, 0x8002dacc, with the blow
+			_weapon_casts(ev["shot"])
 		if int(ev["hit"]) >= 0:
 			_blow(rec, int(ev["hit"]), bool(ev["push"]))
 	weapon_meter = int(wstate["meter"])
+
+
+# @port helper -- spell_begin of what KFWeapon.swing answers, [spell, commit, n], or nothing of []
+func _weapon_casts(shot: Array) -> void:
+	if not shot.is_empty():
+		spell_begin(int(shot[0]), bool(shot[1]), int(shot[2]))
 
 
 # A bow's frame over the player's own: the arrows counted in inventory_a
@@ -3162,12 +3183,22 @@ func _blow(rec: PackedByteArray, strength: int, push_back: bool) -> void:
 	var step := KFWeapon.probe(coll, pitch, facing, KFWeapon.u16(rec, 0x1A))
 	# held_item_tick hands actor_take_hit the effective stat and the eight
 	# offense ratings (0x8002db64)
+	var words := KFCollision.low.duplicate()
+	KFCollision.low[1] = KFCollision.KEEP
 	var r: Dictionary = an.strike(Vector3i(gx, gy, gz), step,
 		coll._s16(facing + int(tilt[1])), stat, offense, strength, push_back)
+	var pushed: bool = KFCollision.low[1] != KFCollision.KEEP      # actor_take_hit's own, which comes after the experience
+	if not pushed:
+		KFCollision.low[1] = words[1]
+		KFCollision.low[2] = words[2]
 	if r.is_empty():
 		return
 	_strong(r)
+	var was := int(character.get("level", 0))
 	_award(r)
+	if int(character.get("level", 0)) != was and not pushed:      # on the stack, skill_unlock's last: the first skill's place, and 0
+		KFCollision.low[1] = 0x801B2518
+		KFCollision.low[2] = 0
 
 
 # actor_take_hit's call of strong_blow (0x8004c9f4) for a hit that asks for it:

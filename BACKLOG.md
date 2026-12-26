@@ -2006,6 +2006,16 @@ corner's own, which at that distance is all but the same. One oddity of the game
 no level shows: past eight times the fog's depth the cue runs over its halfword
 and a face comes back lit (class 63 alone could, and no cell has it).
 
+**Found later, and fixed: two of the weapons' spells were silent, and the charged ones came after the swing's sound (2026-12-26).**
+`spell_begin` sounds `0x63` as the excellector's charged spell is paid and `0x61`
+at every blow of triple fang's combination; the port played neither. And the
+charged swing's spell comes before the swing's own sound in the frame, the port
+had it after. Found by counting which of the game's instructions whole frames
+run at all: beside opcodes no level holds, what they had never reached was the
+weapons' own spells and the rarer volleys. Both have a kind of sequence of their own now
+(`tools/worldframe.py --only blade`, 14 940 of 14 940 frames, and `--only caster`,
+9982 of 9982, the bosses of levels 19 to 27 among them).
+
 **Found later, and fixed: a cell walked off the grid (2026-12-26).** The game marks
 the cell the player stands in without asking whether it is on the level's grid.
 Thrown past the west edge the mark lands before the table of walked cells, in the

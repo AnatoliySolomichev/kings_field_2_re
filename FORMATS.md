@@ -7287,7 +7287,8 @@ and the least of the five working skills (`0x801b2526`) both 50 or more.
 **`spell_begin(spell, commit, n)`** (`0x8002d130`): short of the spell's MP
 (`+0x16`) nothing at all. Otherwise `casting_spell` is the spell's record; on
 the commit -- the swing's first shot -- the magic meter and its pause go to 0
-and the MP pays, once for all the shots; the eye's offset for the spell:
+and the MP pays, once for all the shots, and `0x36` sounds `0x63` (at 0x6e);
+`0x47` sounds `0x61` at every blow; the eye's offset for the spell:
 `0x42`'s turned by `n << 9` (`cos >> 3`, `sin >> 3`, `0x258` out), `0x47`'s
 `300 n - 300` across and `0x190` out, every other `(200, 200, 400)`; and then
 `player_action(spell)` at once, not through the pending action.

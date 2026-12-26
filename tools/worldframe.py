@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
+                                [--only fight|caster|blade|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -104,9 +104,11 @@ EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and w
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
 ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9, "bow": 0, "spin": 0.7,
-        "through": 0.99, "away": 0.99, "load": 0.99, "save": 0.5, "start": 0.5}   # _job's ways to begin
+        "caster": 0, "blade": 0, "through": 0.99, "away": 0.99, "load": 0.99, "save": 0.5, "start": 0.5}   # _job's ways to begin
 ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
 PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B, WISE = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD, 0x801B2530
+BLADES, UNLOCKED = (2, 8, 9, 11, 12, 13, 14, 15, 16, 17, 23, 0x21), (0x801BA9AF, 0x801BA9B5)       # the weapons with a spell and the flame rod, flags 39 and 45
+EQUIPPED, WEAPON_TABLE, WEAPON_METER, MAGIC_METER, STRENGTH, SKILLS = 0x801B25AF, 0x801D37A4, 0x801B2502, 0x801B2506, 0x801B2516, 0x801B2518
 PAUSE_SCREEN, PAUSE = 0x8001A634, 13
 THINGS, SPELL_USED, PLACES = range(0x65, 0x96), 0x1000, 0x96     # what USE ITEM hands on, a spell's mark, Ichrius' key's places
 WANTED = {4: ((0x7B, 141),), 6: ((0x80, 0x5B), (0x80, 0x53)), 8: ((0x81, 0x34),), 17: ((0x8F, 0xB),)}   # the thing a level's own code wants, and before what
@@ -230,6 +232,45 @@ def _at_them(cpu, bind, rg, magic=False, bow=False):
     if rg.random() < (0.5 if near[0] < (0x2000 if magic else 0x900) else 0.12):
         w |= bind[P.ACTION if magic else rg.choice((P.ATTACK, P.ATTACK, P.ACTION))]
     return w
+
+
+def _throws(cpu, kind):
+    """Whether a kind of the level has a volley (opcode 0x19) among its behaviours."""
+    for i in range(16):
+        at = cpu.rd(ENTITY_TABLE + 120 * kind + 0x38 + 4 * i, 4)
+        if not at:
+            return False
+        if cpu.rd(at, 1) == 0x19:
+            return True
+    return False
+
+
+def _with_blade(cpu, bind, rg):
+    """The pad's words, without end, of one who casts by the weapon: ATTACK
+    and ACTION held once the swing is in the window the weapon's record has
+    for it (now and then out of it), or the three buttons one after another,
+    ACTION now and then held on; then a few steps."""
+    a, b, c = bind[P.USE], bind[P.ATTACK], bind[P.ACTION]
+    yield from [0] * rg.randrange(9, 14)       # equip_weapon's pause, ten frames without a swing
+    while True:
+        r = WEAPON_TABLE + 68 * cpu.rd(EQUIPPED, 1)
+        if rg.random() < (0.5 if cpu.rd(r + 4, 1) != 0xFF else 0.95) and cpu.rd(r + 3, 1) != 0xFF:
+            rate, lo, hi = max(cpu.rd(r + 0x1C, 2), 1), cpu.rd(r + 0x20, 2), cpu.rd(r + 0x22, 2)
+            at = rg.randint(-(-lo // rate) - 1, max(hi // rate, -(-lo // rate)) - 1) + (rg.choice((-1, 1, 2)) if rg.random() < 0.25 else 0)
+            words = [b] + [0] * max(at - 1, 1) + [c] * rg.randrange(1, 16)
+        else:
+            words = [a] * rg.randrange(1, 3) + [0] * rg.randrange(4) + [b] * rg.randrange(1, 3) + [0] * rg.randrange(4) \
+                + [c] * rg.choice((1, 2, 3, 12, 25))
+        words += [0] * rg.randrange(4, 26)
+        words += [bind[rg.choice((P.FORWARD, P.BACK, P.LEFT, P.RIGHT))]] * rg.randrange(8)
+        yield from words
+
+
+def _before_them(w, bind, rg):
+    """A frame's word for a player who stays in a caster's reach: the
+    script's, seldom forward or back, a step aside now and then."""
+    w &= ~(bind[P.FORWARD] | bind[P.BACK] | bind[P.LEFT] | bind[P.RIGHT] | bind[P.USE])
+    return w | (bind[rg.choice((P.STRAFE_L, P.STRAFE_R, P.BACK, P.FORWARD))] if rg.random() < 0.2 else 0)
 
 
 class Ends(Exception):
@@ -740,6 +781,8 @@ def _job(job, saves=None):
     for i in range(128):
         if rf.random() < p and i != ENDING:
             cpu.wr(O.FLAGS + i, 1, 1)
+    for a in UNLOCKED if only == "blade" else ():
+        cpu.wr(a, 1, 1)
     told = _seen(cpu, "flags")
     cpu.wr(BUSY, 2, 0)
     cpu.call(CUTSCENE_RESET)
@@ -764,6 +807,8 @@ def _job(job, saves=None):
     O._comes_in(cpu, lv)
     # the player: a weapon, what is worn, the skills and the meters, as playframe's
     weapon = rg.choice(P.WEAPONS if only != "bow" else P.BOWS)
+    if only == "blade":                        # one with a spell of its own, the two flags that unlock them set
+        weapon = rg.choice(BLADES)
     if weapon != 0xFF:
         loads = {a: (lambda c: 0) for a in P.WEAPON_STANDS if a not in cpu.hooks}
         cpu.hooks.update(loads)
@@ -778,6 +823,12 @@ def _job(job, saves=None):
         for i in range(2):
             cpu.wr(P.ARROWS + i, 1, rg.choice((0, 1, 2, 9)) if only != "bow" else rg.choice((1, 5, 30)))
     P._strew(rg, cpu)
+    if only == "blade":                        # both meters full, the MP, and the skills it asks for
+        for a, v in ((WEAPON_METER, 5000), (MAGIC_METER, 5000), (0x801B24FE, 900), (0x801B2500, 900), (STRENGTH, 160)):
+            cpu.wr(a, 2, v)
+        for i in range(5):
+            cpu.wr(SKILLS + 2 * i, 2, max(cpu.rd(SKILLS + 2 * i, 2), 60))
+        cpu.call(P.RECALC)
     if rg.random() < 0.1:                      # the groundal shield, whose light no other thing makes
         cpu.call(P.EQUIP_ARMOUR, 0x3A, 2)
         cpu.call(P.RECALC)
@@ -838,10 +889,20 @@ def _job(job, saves=None):
               or cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == PAD_OP and cpu.rd(O.TABLE + O.STRIDE * k + 0x38, 1) == lv]
     how, face = rg.random() if only is None else ONLY[only], rg.randrange(0x1000)
     before = fight = talk = woken = False
+    if only == "caster":                       # those with a volley to throw, a kind as likely as another
+        kinds = {}
+        for k in creatures:
+            kinds.setdefault(cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 2, 1), []).append(k)
+        kinds = [v for k, v in sorted(kinds.items()) if _throws(cpu, k)]
+        if not kinds:
+            return {"frames": []}
+        creatures = rg.choice(kinds)
+        cpu.wr(HP, 2, 999)                     # and a player who stands it
+        cpu.wr(HP - 2, 2, 999)
     if creatures and how < 0.4:                # face to face with one, and at it
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
-        far = cpu.rd(a + 0x1C, 2) + rg.randrange(0x340, 0x900)
+        far = cpu.rd(a + 0x1C, 2) + (rg.randrange(0x340, 0x900) if only != "caster" else rg.randrange(0x600, 0x2800))
         x, y, z = x - (movement.game_cos(face + 0x400) * far >> 12), y - 0x40, z - (movement.game_sin(face + 0x400) * far >> 12)
         face, fight = movement.vec_angle(R.s32(R.s32(cpu.rd(a + 0x2C, 4)) - x), R.s32(R.s32(cpu.rd(a + 0x34, 4)) - z)) & 0xFFF, True
     elif scenes and only == "scene":           # where a scene begins
@@ -932,6 +993,7 @@ def _job(job, saves=None):
     if only == "cross":                        # what flew on the level before, shifted with the player
         _brought(cpu, rg, lv, seed * 1000 + n)
     bind = [cpu.rd(P.BINDINGS + 2 * i, 2) for i in range(14)]
+    blade = _with_blade(cpu, bind, rg)
     st["use"] = bind[P.USE]
     words = [w & ~bind[P.MAP] if only != "item" else w | bind[MENU] * (f % 13 == 2) | bind[PAUSE] * (rg.random() < 0.03) for f, w in enumerate(P.pad_script(rg, bind, most))]
     if talk:                                   # USE, and again for the lines after
@@ -1033,7 +1095,8 @@ def _job(job, saves=None):
             if only == "menu" and len(seq["frames"]) % 13 == 2 and not talk:      # the menu's button as the options have it now
                 w |= cpu.rd(P.BINDINGS + 2 * MENU, 2)
             if fight:
-                w = _at_them(cpu, bind, rg, only == "spell", only == "bow")
+                w = _before_them(w, bind, rg) if only == "caster" else next(blade) if only == "blade" \
+                    else _at_them(cpu, bind, rg, only == "spell", only == "bow")
             frame(w)
             if st["gone"]:                                # warp_to or level_enter_anew: the frame ended on the level it led to
                 load(cpu)
@@ -1104,7 +1167,7 @@ def _job(job, saves=None):
 def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=None):
     jobs = [(lv, n, seed, most, only) for lv in levels for n in range(count)]
     if only is None:                           # and a few with the menus run whole
-        jobs += [(lv, n, seed, most, "menu") for lv in levels for n in range(MENU_SEQUENCES)] + [(lv, 0, seed, most, "pace") for lv in levels]
+        jobs += [(lv, n, seed, most, "menu") for lv in levels for n in range(MENU_SEQUENCES)] + [(lv, 0, seed, most, m) for m in ("pace", "blade", "caster") for lv in levels]
     with ProcessPoolExecutor(12) as pool:
         made, grids = [s for s in pool.map(_job, jobs) if s["frames"]], {}
     for s in made:                             # a level's grid once, a sequence's what differs from it

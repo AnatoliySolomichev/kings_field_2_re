@@ -1115,7 +1115,7 @@ order, the game's own, against the port's scene run by `player.gd _tick`
 python3 tools/worldframe.py                          level 0's sequences, and what they went through
 python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
                             [--seed N] [--sequences N] [--frames N]
-                            [--only fight|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
+                            [--only fight|caster|blade|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
@@ -1199,6 +1199,18 @@ loudness it came to. `sound.gd` keeps the port's the same way (`asked`), and
 after the frame. `vblank_count` goes on by four a frame on both sides, so the
 clocks of the zones (`+0x40`) are compared with the rest of the table. A frame a
 menu came up in is left out: its noises are `menuframe.py`'s.
+
+`caster` puts a player who stands it (HP 999) before a creature that throws
+volleys (opcode `0x19`), a kind as likely as another, and keeps in its reach:
+the bosses' own among them. `blade` puts a weapon with a spell of its own, or
+the flame rod, in the hand, flags 39 and 45 up and both meters full, and casts
+by it: ACTION once the swing's clock is in the record's window, or the three
+buttons. One sequence of each a level goes with the default run. Which of the
+game's instructions whole frames run at all was measured for it (each stretch
+`mipsfast.py` makes, over all the kinds): every arm of `object_interpreter`
+and `actor_tick` they had not reached belongs to an opcode no level holds, and
+what was left besides was these two. 2026-12-26: `caster` 9982 of 9982 frames,
+`blade` 14 940 of 14 940.
 
 A mistake put into the port on purpose -- a light's share,
 a yaw, a flame's clock, a walker -- fails it.
