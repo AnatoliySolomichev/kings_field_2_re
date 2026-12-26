@@ -439,26 +439,11 @@
    "port": "Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader",
    "missing": "the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd)"
   },
-  "0x8003bb04": {
-   "name": "draw_tile",
-   "kind": "drawing",
-   "status": "partial",
-   "port": "tools/level3d.py builds each cell's model: the object cell +5 names in the level's RTMD, turned by +7 & 3, lit by the class at +9",
-   "missing": "the near and the far way by the view's byte 4 (draw_tmd_object or tile_prims): the port draws every tile one way"
-  },
   "0x8003be50": {
    "name": "draw_cell_walk",
    "kind": "drawing",
-   "status": "partial",
-   "port": "Godot's renderer draws the faces tools/level3d.py builds for the level",
-   "missing": "the view's choice of cells, as draw_terrain's"
-  },
-  "0x8003bfd0": {
-   "name": "draw_terrain",
-   "kind": "drawing",
-   "status": "partial",
-   "port": "Godot's renderer draws the faces tools/level3d.py builds for the level; a cell drawn while its tile is under 0xf0 is doors.gd's (its stretch at +0x1e8)",
-   "missing": "the view's choice of cells (view_table): the port draws every cell of the terrain"
+   "status": "unreached",
+   "port": "nothing: one cell of draw_terrain's walk by itself, which nothing on the disc's levels calls or keeps the address of"
   },
   "0x8003c868": {
    "name": "sub_8003c868",

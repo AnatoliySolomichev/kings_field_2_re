@@ -92,6 +92,10 @@ uniform float pulse_near = 0.0;
 uniform float pulse_far = 0.0;
 uniform float pulse_k = 0.0;
 uniform vec3 pulse_rgb = vec3(0.0);
+uniform bool viewed = false;
+uniform sampler2D drawn : filter_nearest;
+uniform bool looked = false;
+uniform sampler2D looks : filter_nearest;
 instance uniform bool live = false;
 instance uniform vec3 lm0 = vec3(0.0);
 instance uniform vec3 lm1 = vec3(0.0);
@@ -110,14 +114,29 @@ void vertex() {
 	base = lit4 ? COLOR.rgb * COLOR.rgb * 4.0 : COLOR.rgb;
 	float nearz = UV2.x;
 	float farz = UV2.y;
-	if (live) {
+	vec3 l0 = lm0; vec3 l1 = lm1; vec3 l2 = lm2;
+	vec3 c0 = cm0; vec3 c1 = cm1; vec3 c2 = cm2;
+	vec3 back = bkl;
+	vec2 fog = fogl;
+	if (looked) {                  // a tile: its class's record of tile_look, the light matrix of its turn
+		ivec2 at = ivec2(floor(CUSTOM0.zw + 0.5));
+		l0 = texelFetch(looks, ivec2(3 * at.y, at.x), 0).rgb;
+		l1 = texelFetch(looks, ivec2(3 * at.y + 1, at.x), 0).rgb;
+		l2 = texelFetch(looks, ivec2(3 * at.y + 2, at.x), 0).rgb;
+		c0 = texelFetch(looks, ivec2(12, at.x), 0).rgb;
+		c1 = texelFetch(looks, ivec2(13, at.x), 0).rgb;
+		c2 = texelFetch(looks, ivec2(14, at.x), 0).rgb;
+		back = texelFetch(looks, ivec2(15, at.x), 0).rgb;
+		fog = texelFetch(looks, ivec2(16, at.x), 0).rg;
+	}
+	if (live || looked) {
 		vec3 n = vec3(NORMAL.x, -NORMAL.y, -NORMAL.z) * 4096.0;
-		vec3 ir = clamp(floor(vec3(dot(lm0, n), dot(lm1, n), dot(lm2, n)) / 4096.0), 0.0, 32767.0);
-		base = clamp(floor((bkl * 4096.0 + vec3(dot(cm0, ir), dot(cm1, ir), dot(cm2, ir))) / 4096.0)
+		vec3 ir = clamp(floor(vec3(dot(l0, n), dot(l1, n), dot(l2, n)) / 4096.0), 0.0, 32767.0);
+		base = clamp(floor((back * 4096.0 + vec3(dot(c0, ir), dot(c1, ir), dot(c2, ir))) / 4096.0)
 			/ 4096.0, 0.0, 8.0);
-		b0 = min(floor(bkl.x / 16.0), 254.0);
-		nearz = fogl.x;
-		farz = fogl.y;
+		b0 = min(floor(back.x / 16.0), 254.0);
+		nearz = fog.x;
+		farz = fog.y;
 	}
 	vec3 bk = vec3(b0);
 	if (b0 < 255.0) {
@@ -151,6 +170,9 @@ void vertex() {
 	}
 	cue = (!cued || nearz >= %.1f || farz <= nearz) ? 0.0
 		: clamp((z - nearz) / (farz - nearz), 0.0, %.6f);
+	if (viewed && texelFetch(drawn, ivec2(floor(CUSTOM0.xy + 0.5)), 0).r < 0.5) {
+		VERTEX = vec3(0.0);        // a tile terrain.gd does not draw this frame: nowhere
+	}
 }
 void fragment() {
 	vec2 px = UV * 256.0;
@@ -192,6 +214,8 @@ func _ready() -> void:
 		var root := get_node_or_null(root_name)
 		if root:
 			_swap(root, shaders)
+		if root_name == "../Level":            # the tiles' materials are the level's glTF's own
+			terrain = TERRAIN.new(self, every.duplicate(), KFGame.level)
 
 
 # The shader it hands each material is the depth cue below and the scroll's
@@ -396,9 +420,16 @@ func set_pulse(p: Array) -> void:
 					float(p[3][2])))
 
 
-# @port engine -- the brightness every rendered frame (render_frame's first, 0x800422bc); the scroll is step's
+const TERRAIN := preload("res://terrain.gd")
+var terrain: TERRAIN
+
+
+# @port engine -- the brightness every rendered frame (render_frame's first, 0x800422bc) and the terrain (terrain.gd); the scroll is step's
 func _process(_dt: float) -> void:
 	set_bright(KFGame.bright())
+	var pl := get_node_or_null("../Player")
+	if terrain and pl and pl.coll:
+		terrain.draw(null if pl.flying else KFView.frame, pl.coll.look)
 
 
 # texture_scroll_step a game frame, as player.gd's render_frame calls it: the

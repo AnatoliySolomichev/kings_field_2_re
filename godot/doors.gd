@@ -43,8 +43,8 @@ extends Node
 # marked its own cells at load, so for a door it always is -- and then 0x40 asks
 # every awake creature and 0x80 asks player_in_range (0x80028e48), which is
 # in_range(player, point, 0x5dc + 0x320, 0x6a4, the door's height). Only the
-# player is asked here: the port's creatures stand at home. And a stamp here
-# changes the collision, not the drawn tile.
+# player is asked here: the port's creatures stand at home. What a stamp here
+# changes of the drawn tile terrain.gd draws.
 #
 # @exe game
 
@@ -97,7 +97,6 @@ const USE_UP := 0x1F4              # object_interact's point, above the feet
 const USE_REACH := 0x320           # find_object's $a2, added to the type's +6
 const USE_OWN := 0x9C4             # find_object's $a3, the point's height
 const USE_FACING := 0x200
-const DRAWN := 0xF0                # draw_terrain skips a tile at or above this (0x8003c1b8)
 
 # The gates: opcode 2 (0x800475f8), level 4's walls -- the lift's rise, but
 # stamp_rect lays the doorway down from three templates a gate's width
@@ -158,7 +157,6 @@ func _ready() -> void:
 	if typeof(rows) != TYPE_ARRAY:
 		return
 	var objs := get_node_or_null("../Objects")
-	var geometry := get_node_or_null("../Level")
 	for row in rows:
 		var d = _of(row)
 		if int(row["op"]) in GATE_OPS:
@@ -169,14 +167,7 @@ func _ready() -> void:
 			continue
 		if int(row["op"]) in LIFT_OPS or int(row["op"]) in WALL_OPS:
 			d["node"] = objs.find_child("l%03d" % int(d["slot"]), true, false) if objs else null
-			d["tiles"] = geometry.find_child("t%03d" % int(d["slot"]), true, false) if geometry else null
 			d["skin"] = {}
-			# the drawn tile of each cell of the tile table, as the loader left it
-			var hi := int(d["hi"])
-			var drawn := []
-			for e in d["stamps"][1]:
-				drawn.append(int(e[2][2 if hi == 3 else 3]))
-			d["drawn"] = drawn
 			if d["node"]:
 				d["node"].visible = false
 			if int(row["op"]) in WALL_OPS:
@@ -718,10 +709,10 @@ func _draw_gate(d) -> void:
 # stamp_table, held to the game's own by the loader's cases, over the table's
 # address and the +0 tools/level3d.py exports for the door; then the port's
 # collision cells and its upper copy brought into step over the cells the
-# table names -- worked out at export as objplace.gd works them -- and the
-# tiles of the drawn layer kept in `drawn` to show or hide the door's tNNN
-# cells. Without a grid in hand the cells take the table's bytes as they are.
-# @port engine -- KFObjPlace.stamp_table, then the collision's copies and the drawn tiles kept with the grid
+# table names -- worked out at export as objplace.gd works them. The tiles
+# are drawn off the grid (terrain.gd). Without a grid in hand the cells take
+# the table's bytes as they are.
+# @port engine -- KFObjPlace.stamp_table, then the collision's copies kept with the grid
 func _stamp_table(d, t: int, sel: int) -> void:
 	if t == 1:
 		d["tile_open"] = sel == 1
@@ -753,33 +744,20 @@ func _stamp_table(d, t: int, sel: int) -> void:
 			cells[o + lo] = int(g[base + glo + 3])
 			if hi == 3 and not upper.is_empty():
 				upper[cell] = g[base + ghi]
-			if t == 1:
-				d["drawn"][i] = int(g[base + (ghi if hi == 3 else glo)])
 		else:
 			if int(q[b]) != 0xFC:
 				cells[o + hi] = int(q[b])
 			if int(q[b + 1]) != 0xFC:
 				cells[o + lo] = int(q[b + 1])
-			if t == 1:
-				var tile := int(q[b + (2 if hi == 3 else 3)])
-				if tile != 0xFF:
-					d["drawn"][i] = tile
 	player.coll.cells = cells
 	player.coll.upper = upper
 
 
-# What render_walk and draw_terrain make of it: the model while the scale is not
-# 0, at the counter's frame of its animation, and the door's cells while their
-# tile is one draw_terrain draws.
+# What render_walk makes of it: the model while the scale is not 0, at the
+# counter's frame of its animation; its cells are the terrain's (terrain.gd).
 # @orig game:0x8003e34c draw_model_plain  status:partial -- the model while the scale is not 0, at the counter's frame
-# @orig game:0x8003c1b8 draw_terrain+0x1e8  status:transcribed -- a cell is drawn while its tile is under 0xf0: draw_terrain's test, not draw_tile's
 func _draw_lift(d) -> void:
 	var nd: Node3D = d["node"]
-	if d["tiles"]:
-		var shown := false
-		for tile in d["drawn"]:
-			shown = shown or int(tile) < DRAWN
-		(d["tiles"] as Node3D).visible = shown
 	if nd == null:
 		return
 	nd.visible = int(d["scale"]) != 0

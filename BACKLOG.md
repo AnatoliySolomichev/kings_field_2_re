@@ -1897,6 +1897,39 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the ground the game changes as it goes (2026-12-26).**
+The port drew a level's tiles as one mesh, built off the grid the loader
+leaves and lit by the first frame's `tile_look`, all of it always. The
+picture's check, handed the calls `draw_terrain` makes to `draw_tile`, showed
+four things it left out, and all four are one: the game draws the terrain
+from `level_grid`, `view_table` and `tile_look` as they stand that frame.
+
+* **What `stamp_rect` lays down.** The levels' own code copies a block of the
+  grid over another -- tile, height, turn, shape -- and the port took over the
+  shape and drew the old ground. Level 1's bridge at (27, 17), seven cells, until
+  flag `0xd` a gap and after `0xc` one again; level 6's twelve cells at (58, 53)
+  by the aquarian boots; level 10's (65, 49); level 14's two doorways, (33, 2)
+  and (12, 72), walled up until flag `0x14` is 2; level 16's (12, 1) by flag
+  `0x52`; level 17's three steps at (72, 48) by `0x53`; level 20's six cells at
+  (38, 13) by `0x56`; the lake's seventeen stones of level 2 and their like on
+  17 (opcode `0x5f`).
+* **The pendulums that come out of a wall.** Twenty-nine traps of class `0x51`
+  whose `+0x3b` is not `0xff` (levels 0 and 18) take the wall's tile out of their
+  cell while they are there, as those of class `0x52` do; for these alone the
+  builder had no tile apart, and the wall stood in the trap.
+* **The levels' looks.** Levels 4, 6 and 26 blend two light records into
+  `light_table_source` as flags go up; the models were lit anew, the walls
+  and floors not.
+* **What the view does not name.** A cell whose `view_table` byte has no bit 2
+  is not drawn. The port drew it, black past the fog's far -- over the sky on
+  the open levels.
+
+`godot/terrain.gd` does as the game does: the mesh's own tile where a cell's
+four bytes are the loader's, a node of its own out of tilesNN.gltf where they
+are not, nothing where the view has nothing, the shader reading `tile_look`
+by each tile's class and turn. The nodes the lift doors, the traps and the big
+chests had for their cells (`tNNN`) are gone with it: the grid says it all.
+
 **Found later, and fixed: a face has one side (2026-12-26).**
 Every model of the port was drawn from both sides; the game drops a face turned
 away, by the order of its points on the screen (4c above, FORMATS.md, "The

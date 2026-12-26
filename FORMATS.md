@@ -2364,6 +2364,27 @@ row's, a row out of range is RAM before or after the grid (the port reads 0
 there). `block_copy` takes 0x9c words, 624 of the 625 bytes: the window's
 last cell is never written.
 
+**The terrain, in the port** (`godot/terrain.gd`, since 2026-12-26).
+`draw_terrain` walks the 25 by 25 bytes from the window's corner, passes over a
+cell off the 80 by 80 and one whose byte has no bit 2, and hands `draw_tile` the
+lower layer and then the upper, each while its tile is under `0xf0`. `draw_tile`
+puts the object the tile names at the cell's middle, its height `-128` a step,
+turned by `+2 & 3` (`tile_rotations`), and lights it by record `+4 & 0x3f` of
+`tile_look`: the light matrix is the one of that turn, so it is asked with the
+object's own normals. Nothing of this is kept from one frame to the next, so
+whatever `stamp_rect`, `stamp_table`, `object_set_present` or a level's look
+changes is on the screen in the frame it is done. No level's grid has a tile
+in the lower layer. The port has the loader's grid as one mesh
+(`tools/level3d.py build_gltf`; `drawnNN.bin` the four bytes of each cell that
+went in), each vertex with its cell, class and turn: a cell is drawn off it
+while its bytes are still those, as a node out of `tilesNN.gltf` -- the
+level's objects each by itself, `rNNN` -- when they are not, and not at all
+where the view has nothing; the shader reads `tile_look` out of a texture of 64
+rows. `tools/worldframe.py` hands `framecheck.gd _terrain` the calls the game's
+own `draw_terrain` made, and `_tiles_alike` holds a tile by itself to the same
+tile in the mesh, place, picture and light, for every tile, class and turn a
+level has.
+
 **Checked against the game's own** (`tools/view.py --check`): view_table_build
 run whole by `tools/mipsrun.py` over every level put into a snapshot, the
 pitch, the yaw, the eye's cell, `zone_view_byte` and `player_state` at
@@ -3304,9 +3325,8 @@ blending towards pose 0, which names vertices 0 to 11 -- the slab -- `0xf80`
 higher and skips the frame. So the counter is how far up the slab is.
 
 **In the port** (`godot/doors.gd`): the cells each door's tile table rewrites
-are left out of the level mesh and built as a node of their own, `tNNN`
-(`tools/level3d.py lift_tiles`), shown while their tile is one `draw_terrain`
-draws; the model is `lNNN` in the objects, with the vertices unturned so
+are drawn off the grid like every cell (`godot/terrain.gd`, "The terrain, in the
+port"); the model is `lNNN` in the objects, with the vertices unturned so
 `godot/anim.gd` can pose them, shown while the scale is not 0; and the shapes
 go into the collision cells. `tools/doors.py lift_step` is the arm in Python;
 `godot/selftest.gd` holds the port to it (273 of 273 frames, a door let drop
@@ -3620,7 +3640,7 @@ kind, counted: 22 696 queries, 3385 strikes, 42 comings and goings.
 not the game's bytes, because 44 of these run every frame and the bytes are a
 whole level's; `loot.gd _traps`, 2 to 3.5 ms a frame on level 18. Each trap is a
 node, `lNNN`, posed at its clock within twenty cells of the player; the cell of
-one that comes and goes a node of its own, `tNNN`, as a lift door's. `effects.gd
+one that comes and goes is the terrain's (`godot/terrain.gd`). `effects.gd
 trap_hit` is `actor_attack_player`'s two halves without a spell record. Run
 headless: level 18, the player under trap 51 -- a pendulum, its vertices at y
 -10700 to -9138 over a floor at -8704 -- 50 HP gone at a stroke; into trap 29's
@@ -3943,9 +3963,9 @@ opens it is heard, `object_sound(it, the row's +0xf)`, and, unless the type
 row's `+0xc` is `0xff`, `object_set_present(it, 1, +0xc)`: types 172 and 173,
 18 of the 37, are **niches in a wall** -- the loader leaves the wall's tile,
 `0x7d`, in the cell and the scale 0, and the opening takes the tile away and
-draws the model, the same wall with a panel that swings. In the port such a
-cell is a node of its own, `tNNN`, as a lift door's (held to the game's own
-arm, `tools/against.py`).
+draws the model, the same wall with a panel that swings. In the port the
+cell is drawn off the grid, as every one is (`godot/terrain.gd`; the arm is held
+to the game's own, `tools/against.py`).
 
 **Taking a thing** -- `object_interact`'s `.L13` calls `object_give`
 (`0x8005db30`) for a class-`0x40` object, and stops the walk once one has been
@@ -6833,7 +6853,7 @@ One routine writes all three, `0x80044b40`, and it does exactly two things:
 ```
 object_set_present(record, present, restore):
     cell = level_grid + (record.z >> 11) * 800 + (record.x >> 11) * 10
-    if record[+0] == 1:  cell += 5           the upper of the cell's two layers
+    if record[+0] != 1:  cell += 5           the upper of the cell's two layers
     if present:
         *cell = 0xfc                         the object's own tile id
         record[+0x2c] = record[+0x2e] = record[+0x30] = 0x1000
@@ -12119,7 +12139,7 @@ lets go with them (`_prune`), so they are asked of the view and lit where
 they lie like every record, not by the class 0 at no place their template
 is baked by (`worldcheck.gd _made_node`: a drop, taken in, drawn, lit, let
 go). The lift doors, the gates, the levers and the traps are `lNNN` and lit
-the same; the cells they draw over while away (`tNNN` in the level's mesh)
+the same; the cells they draw over while away
 are tiles. Still baked: the props (class 54).
 
 Two things Godot does stood between the bake and the shader. It imports a

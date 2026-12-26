@@ -24,6 +24,7 @@ const FX := preload("res://effects.gd")
 var floor_moved := true            # a byte of the game's grid other than a count, this frame
 var held := []                     # the port's copies of the grid as last looked at
 var grids := {}                     # level -> the game's level_grid, as its first sequence has it
+var tiles_of := -1                  # the level whose tiles _tiles_alike has been over
 var stood := {}                     # a drawn slot -> what _stands last found alike there
 var menu_why := ""                  # what a menu run whole did otherwise than the game's
 var menus_run := 0                  # how many were
@@ -125,6 +126,7 @@ func _run(s: Dictionary) -> bool:
 	stood = {}
 	var wanted := {}                        # what the game draws: [whose, slot] -> draw_model_plain's words
 	_props_as(s["props"])
+	pl.flying = false                       # on foot: F1's flight draws the whole terrain
 	var f := 0
 	var scened := false                     # a scene keeps its number, its count and the view in player_velocity's halves
 	for fr in s["frames"]:
@@ -384,6 +386,9 @@ func _pictured(wanted: Dictionary, looked, pl, an, fx) -> String:
 		for m in [["creatures'", 6, an.marked], ["objects'", 7, wk.marked]]:
 			if (m[2] as PackedByteArray).hex_encode() != str(looked[int(m[1])]):
 				return "the %s marks for the banks: the game %s, the port %s" % [m[0], str(looked[int(m[1])]), (m[2] as PackedByteArray).hex_encode()]
+	var tiled := _terrain(looked[8] if looked is Array else null, pl)
+	if tiled != "":
+		return tiled
 	var cam: Node3D = pl.get_node("Camera")
 	var eye := cam.global_transform.orthonormalized()
 	var there := {}
@@ -442,6 +447,140 @@ func _pictured(wanted: Dictionary, looked, pl, an, fx) -> String:
 		if not wanted.has(k):
 			return "%s is in the picture, the game draws none" % k
 	return ""
+
+
+# The terrain: the cells the game's draw_terrain hands draw_tile, `want` how
+# many and a sum of which, against those of godot/terrain.gd -- off the
+# level's mesh, whose four bytes a cell are then what the grid has there now,
+# or a node of its own with them -- and nothing more than those.
+# @port check -- the cells drawn and the tiles in them, or "" when alike
+func _terrain(want, pl) -> String:
+	var sc = world.get_node("Scroll")
+	sc._process(0.0)
+	var t = sc.terrain
+	if tiles_of != level:
+		tiles_of = level
+		var alike := _tiles_alike(t)
+		if alike != "":
+			return alike
+	var v = KFView.frame
+	var g := KFGrid.bytes
+	var n := 0
+	var sum := 0
+	var off := 0                            # tiles with nothing in them
+	for i in 625:
+		if v.table[i] & 2 == 0:
+			continue
+		var cx: int = v.ox + i % 25
+		var cz: int = v.oz + i / 25
+		if cx < 0 or cx >= 80 or cz < 0 or cz >= 80:
+			continue
+		var c := cz * 80 + cx
+		for half in 2:
+			var o := 10 * c + 5 * half
+			if g[o] >= 0xF0:
+				continue
+			n += 1
+			sum = (sum + (o + 1) * (o % 977 + 1)) & 0x7FFFFFFF
+			var now := [int(g[o]), int(g[o + 1]), g[o + 2] & 3, g[o + 4] & 0x3F]
+			var by := []
+			var nd = t.own.get(2 * c + half)
+			if nd != null and nd[0].visible:
+				by = nd[1]
+			if half == 1 and t.drawn[c]:
+				if not by.is_empty():
+					return "cell (%d, %d): drawn twice" % [cx, cz]
+				by = Array(t.built.slice(4 * c, 4 * c + 4))
+			if by.is_empty() and t.tiles.has(-1) and not t.tiles.has(now[0]):
+				off += 1
+			elif by != now:
+				return "cell (%d, %d): the game draws %s, the port %s" % [cx, cz, now, by]
+	var shown: int = t.drawn.count(255)
+	for k in t.own:
+		if t.own[k][0].visible:
+			shown += 1
+	if shown != n - off:
+		return "the terrain: %d tiles to draw, the port draws %d" % [n - off, shown]
+	if want != null and [n, sum] != [int(want[0]), int(want[1])]:
+		return "the terrain: the game draws %d cells, the port %d, or others" % [int(want[0]), n]
+	return ""
+
+
+# A tile by itself against the same tile in the level's mesh: every tile,
+# turn and class the grid has as the loader leaves it, put where its first
+# cell is, has that cell's vertices there -- place, picture and the normal the
+# light is asked with -- and its light, worked out as the shader does off the
+# node's parameters, is the vertex colour the level was built with; and the
+# mesh's vertices name the cell, the class and the turn the shader looks up.
+# @port check -- godot/terrain.gd's nodes against its mesh, or "" when alike
+func _tiles_alike(t) -> String:
+	var by_cell := {}                       # [cell, page] -> its vertices: [place, picture, normal, colour, custom]
+	for mi in world.get_node("Level").find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var a: Array = mi.mesh.surface_get_arrays(s)
+			var page: String = mi.mesh.surface_get_material(s).resource_name
+			var cu = a[Mesh.ARRAY_CUSTOM0]
+			for i in a[Mesh.ARRAY_INDEX]:
+				var k := [int(cu[4 * i + 1]) * 80 + int(cu[4 * i]), page]
+				if not by_cell.has(k):
+					by_cell[k] = []
+				by_cell[k].append([a[Mesh.ARRAY_VERTEX][i], a[Mesh.ARRAY_TEX_UV][i], a[Mesh.ARRAY_NORMAL][i],
+					a[Mesh.ARRAY_COLOR][i], [int(cu[4 * i + 2]), int(cu[4 * i + 3])]])
+	var kinds := {}
+	for c in 6400:
+		var kind := [int(t.built[4 * c]), int(t.built[4 * c + 2]), int(t.built[4 * c + 3])]
+		if kind[0] < 0xF0 and not kinds.has(kind):
+			kinds[kind] = c
+	var first: bool = KFLightTable.gen <= 1     # the level's looks still as it was built
+	for kind in kinds:
+		var c: int = kinds[kind]
+		if not t._own(-1, kind[0], int(t.built[4 * c + 1]), kind[1], kind[2]):
+			return "tile 0x%x is not among tiles%02d.gltf's" % [kind[0], level]
+		var nd: MeshInstance3D = t.own[-1][0]
+		var there: Transform3D = t.place(c % 80, c / 80, int(t.built[4 * c + 1]), kind[1])
+		var pages := 0
+		for k in by_cell:
+			pages += 1 if k[0] == c else 0
+		if pages != nd.mesh.get_surface_count():
+			return "tile 0x%x: %d pages by itself, %d in the level" % [kind[0], nd.mesh.get_surface_count(), pages]
+		for s in nd.mesh.get_surface_count():
+			var a: Array = nd.mesh.surface_get_arrays(s)
+			var w = by_cell.get([c, nd.mesh.surface_get_material(s).resource_name])
+			if w == null or w.size() != a[Mesh.ARRAY_INDEX].size():
+				return "tile 0x%x: not the level's triangles" % kind[0]
+			for j in w.size():
+				var i: int = a[Mesh.ARRAY_INDEX][j]
+				if (there * a[Mesh.ARRAY_VERTEX][i] - w[j][0]).length() > 0.0005 \
+						or (a[Mesh.ARRAY_TEX_UV][i] - w[j][1]).length() > 0.0005 \
+						or (a[Mesh.ARRAY_NORMAL][i] - w[j][2]).length() > 0.001 or w[j][4] != [kind[2], kind[1]]:
+					return "tile 0x%x, class %d, turn %d: vertex %d is not the level's" % [kind[0], kind[2], kind[1], j]
+				if first:
+					var lit := _lit_as_shader(nd, a[Mesh.ARRAY_NORMAL][i])
+					var c4: Color = w[j][3]
+					if absf(sqrt(minf(lit.x, 4.0) / 4.0) - c4.r) > 0.004 or absf(sqrt(minf(lit.y, 4.0) / 4.0) - c4.g) > 0.004 \
+							or absf(sqrt(minf(lit.z, 4.0) / 4.0) - c4.b) > 0.004:
+						return "tile 0x%x, class %d, turn %d: lit %s, built %s" % [kind[0], kind[2], kind[1], lit, c4]
+	if t.own.has(-1):
+		t.own[-1][0].free()
+		t.own.erase(-1)
+	tiles_seen += kinds.size()
+	return ""
+
+
+var tiles_seen := 0
+
+
+# @port check -- a face's light as godot/scroll.gd's shader makes it of a node's parameters
+static func _lit_as_shader(nd: MeshInstance3D, nrm: Vector3) -> Vector3:
+	var n := Vector3(nrm.x, -nrm.y, -nrm.z) * 4096.0
+	var ir := Vector3.ZERO
+	var out := Vector3.ZERO
+	for r in 3:
+		ir[r] = clampf(floorf((nd.get_instance_shader_parameter("lm%d" % r) as Vector3).dot(n) / 4096.0), 0.0, 32767.0)
+	for r in 3:
+		out[r] = maxf(0.0, floorf(((nd.get_instance_shader_parameter("bkl") as Vector3)[r] * 4096.0
+			+ (nd.get_instance_shader_parameter("cm%d" % r) as Vector3).dot(ir)) / 4096.0) / 4096.0)
+	return out
 
 
 # The light and the blend a drawn node has against what the game's words make

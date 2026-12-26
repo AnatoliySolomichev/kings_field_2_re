@@ -87,11 +87,14 @@ class Gltf:
             "extensions": {"KHR_materials_unlit": {}}})
         return len(self.materials) - 1
 
-    def primitive(self, pos, nrm, uv, col, fog=None):
+    def primitive(self, pos, nrm, uv, col, fog=None, cell=None, lit=None):
         """Each list is one entry per vertex, three vertices to a triangle.
 
         `fog`, when given, is each vertex's (near, far) of the depth cue the
-        game fades it with, written as TEXCOORD_1 for godot/scroll.gd's shader.
+        game fades it with, written as TEXCOORD_1 for godot/scroll.gd's shader;
+        `cell` and `lit`, for the tiles, the (x, z) of the grid's cell each is
+        of and its (lighting class, turn), as TEXCOORD_2 and 3, which Godot
+        hands a shader as CUSTOM0 (godot/terrain.gd).
         """
         n = len(pos)
         xs = [p[0] for p in pos]
@@ -113,6 +116,11 @@ class Gltf:
             attrs["TEXCOORD_1"] = self._acc(
                 struct.pack(f"<{n * 2}f", *[float(c) for p in fog for c in p]),
                 "VEC2", FLOAT, n, ARRAY_BUFFER)
+        for name, pairs in (("TEXCOORD_2", cell), ("TEXCOORD_3", lit)):
+            if pairs:
+                attrs[name] = self._acc(
+                    struct.pack(f"<{n * 2}f", *[float(c) for p in pairs for c in p]),
+                    "VEC2", FLOAT, n, ARRAY_BUFFER)
         return {"attributes": attrs, "indices": ia}
 
     def write(self, path, prims, name="level", node=None):

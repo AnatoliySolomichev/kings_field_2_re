@@ -280,7 +280,6 @@ func _ready() -> void:
 	scene_records = _scene_records()
 	if not lake.is_empty():
 		lake_words = _lake_words()
-	var level_mesh := get_node_or_null("../Level")
 	for row in doc["rows"]:
 		var r := {}
 		for key in row:
@@ -291,10 +290,6 @@ func _ready() -> void:
 			ang.append(int(v))
 		r["angles"] = ang
 		r["node"] = objs.find_child("k%03d" % int(r["slot"]), true, false) if objs else null
-		if int(r["op"]) == 7 and level_mesh:
-			var cell: Node3D = level_mesh.find_child("t%03d" % int(r["slot"]), true, false)
-			if cell:
-				r["tiles"] = cell
 		r["state"] = 0
 		r["counter"] = 0
 		r["skin"] = {}
@@ -2419,8 +2414,8 @@ func _draw_lever(k: int) -> void:
 		KFAnim.animate(r["skin"], int(r["anim"]), int(h["ha"]))
 
 
-# A trap's row: its record (held_locks), which the arms run on, and its nodes -- the model, and the cell's own tile
-# if it is one that comes and goes (tNNN in the level's mesh).
+# A trap's row: its record (held_locks), which the arms run on, and its model's node; the
+# tile of a cell it comes in place of is the grid's (terrain.gd).
 # @port data -- lootNN.json's trap row
 func _trap_row(row: Dictionary, objs: Node) -> void:
 	var k := int(row["slot"])
@@ -2432,8 +2427,6 @@ func _trap_row(row: Dictionary, objs: Node) -> void:
 		"sound": int(row["sound"]), "tile": int(row["tile"]), "tone": int(row["tone"]),
 		"model": int(row["model"]),
 		"node": objs.find_child("l%03d" % k, true, false) if objs else null, "skin": {}}
-	var level_mesh := get_node_or_null("../Level")
-	r["tiles"] = level_mesh.find_child("t%03d" % k, true, false) if level_mesh else null
 	trap_rows[k] = r
 	if int(f[10]) in KFTraps.OPS and not KFAnim.models.has(int(r["model"])):
 		KFAnim.load_from("res://anim%02d.json" % player._level())
@@ -2634,13 +2627,11 @@ func trap_arm(k: int) -> bool:
 
 
 # A trap at its clock, the animation +1 names, while it has a scale; posed only
-# within NEAR of the player. The cell's own tile stands in while it is away.
+# within NEAR of the player. The cell's own tile stands in while it is away (terrain.gd).
 # @orig game:0x8003e34c draw_model_plain  status:partial -- the model at its clock
 func _draw_trap(k: int, d) -> void:
 	var r: Dictionary = trap_rows[k]
 	var on := int(d["op"]) != 0xFF and int(d["scale"]) != 0
-	if r["tiles"]:
-		(r["tiles"] as Node3D).visible = not on
 	var nd: Node3D = r["node"]
 	if nd == null:
 		return
@@ -3698,8 +3689,6 @@ func _draw() -> void:
 		nd.visible = int(r["b0"]) != 0 and int(r["type"]) != GONE
 		if int(r["op"]) == 7:             # a tile of the grid's until it opens, its scale 0
 			nd.visible = nd.visible and int(KFObjRec.val(r, "sx", 0x1000)) != 0
-			if r.has("tiles"):
-				(r["tiles"] as Node3D).visible = not nd.visible
 		if not nd.visible:
 			continue
 		var p: Vector3i = r["pos"]

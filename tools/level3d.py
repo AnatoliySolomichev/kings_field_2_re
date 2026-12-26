@@ -281,116 +281,101 @@ def build(lv, limit=None):
     return verts, uvs, norms, faces, mats, vram, n
 
 
-def lift_tiles(lv):
-    """{(cx, cz): slot} for the cells whose drawn tile a lift door rewrites.
+def tiles_of(lv, g, out, mats, vram):
+    """What build_gltf and build_tiles_gltf put a tile into a group with:
+    `put(groups, sid, place, turn, cls, cell)`."""
+    _flags, objs = tmd.load("RTMD", lv)
+    look = lighting.table()
 
-    A lift door (opcodes 3 to 5, tools/doors.py) is drawn by the grid while it
-    is shut -- its tile table writes the wall tile into layer 1 of its two
-    cells at load -- and by its own model while it moves, when the same table
-    writes 0xfc there, which draw_terrain skips. So those cells cannot be part of
-    the one level mesh: each door's go into a node of their own, `tNNN` by
-    the door's slot, that godot/doors.gd hides and shows as the stamps do. A
-    trap that comes and goes (tools/traps.py) does the same to its own cell:
-    object_set_present writes the row's +0x17 there till it comes, then 0xfc.
-    And a big chest whose row's +0xc is not 0xff (types 172 and 173): that tile
-    is the chest while it is shut, and its model is drawn from its opening on.
-    """
-    import objload
-    import doors
-    import traps
-    ld = objload.Load(lv)
-    out = {}
-    for k, r in sorted(ld.recs.items()):
-        if r["op"] == traps.POP_OP and r["tail"][5] != traps.FREE:
-            out.setdefault((r["x"] >> 11, r["z"] >> 11), k)
-        if r["op"] == 7 and ld.rows[r["type"]][0xC] != 0xFF:
-            out.setdefault((r["x"] >> 11, r["z"] >> 11), k)
-        if r["op"] not in doors.LIFT_OPS + doors.WALL_OPS:
-            continue
-        drawn = 2 if r["b0"] != 1 else 3       # the byte that lands in cell[+5]
-        for cx, cz, q in doors.lift_stamps(ld, r)[1]:
-            if q[drawn] != 0xFF or q[4 + drawn] != 0xFF:
-                out.setdefault((cx, cz), k)
-    return out
+    def put(groups, sid, place, turn, cls, cell):
+        if sid >= VOID or sid >= len(objs) or not objs[sid].prims:
+            return False
+        obj = objs[sid]
+        llm, lcm, bk = light_class(look, cls, turn)
+        fog = fog_of(look, cls)
+        for pr in obj.prims:
+            if not pr.tex or len(pr.verts) < 3 or max(pr.verts) >= obj.nv:
+                continue
+            ni = pr.norms[0] if pr.norms and pr.norms[0] < obj.nn else None
+            raw = obj.normals[ni] if ni is not None else (0, -4096, 0)
+            rgb = shade(raw, llm, lcm, bk)
+            # the object's own normal, not turned with the tile: what the
+            # class's light matrix of that turn is asked with (draw_tile)
+            nrm = (raw[0] / 4096.0, -raw[1] / 4096.0, -raw[2] / 4096.0)
+            pts = [place(obj.verts[i]) for i in pr.verts]
+            bag = groups.setdefault((pr.tpage, pr.clut, bool(pr.mode & 2)),
+                                    ([], [], [], [], [], [], []))
+            for order in FRONT[:1 + pr.quad]:      # draw_tmd_object's NCLIP, as the models' (emit_object)
+                for i in order:
+                    u, v = pr.uvs[i]
+                    for lst, x in zip(bag, (pts[i], nrm, (u / 256.0, v / 256.0), tuple(rgb),
+                                            fog, cell, (cls, turn))):
+                        lst.append(x)
+        return True
+
+    def prims(groups):
+        out_ = []
+        for key, bags in groups.items():
+            p = g.primitive(*bags)
+            p["material"] = material_for(g, mats, out, lv, key, vram)
+            out_.append(p)
+        return out_
+    return put, prims, len(objs)
 
 
 def build_gltf(lv, out="out/godot", limit=None):
-    """The level as glTF: baked lighting, nearest sampling, no engine lights.
-
-    One node, `level<lv>`, for the grid; and one, `tNNN`, for the cells each
-    lift door draws over (lift_tiles)."""
+    """The level as glTF, one node, `level<lv>`: every tile of the grid the
+    loader leaves, each vertex with its cell, its class and its turn, by which
+    godot/terrain.gd leaves out what the frame does not draw and the shader
+    lights the rest off tile_look; the light in the vertex colours is the first
+    frame's, for a viewer without either. Beside it drawnNN.bin, the four bytes
+    of each cell that went in -- tile, height, turn, class; 0xff no tile."""
     grid = grid_of(lv)
-    _flags, objs = tmd.load("RTMD", lv)
     vram = object_vram(lv)
-    look = lighting.table()
-    g = gltf.Gltf()
-    whole = {}
-    lifts = lift_tiles(lv)
-    apart = {}                                   # door slot -> its own groups
+    g, mats, groups = gltf.Gltf(), {}, {}
+    put, prims, _n = tiles_of(lv, g, out, mats, vram)
     span = range(min(limit, W)) if limit else range(W)
     ncell = 0
+    went = bytearray(b"\xff" * (4 * W * W))
     for cz in span:
         for cx in span:
             c = grid[(cz * W + cx) * CELLB:(cz * W + cx) * CELLB + CELLB]
-            sid = c[5]
-            if sid >= VOID or sid >= len(objs) or not objs[sid].prims:
-                continue
-            obj = objs[sid]
-            ncell += 1
-            groups = (apart.setdefault(lifts[(cx, cz)], {})
-                      if (cx, cz) in lifts else whole)
-            rot = c[7] & 3
-            llm, lcm, bk = light_class(look, c[9] & 0x3F, rot)
-            fog = fog_of(look, c[9] & 0x3F)
+            turn, cls = c[7] & 3, c[9] & 0x3F
             ox, oy, oz = cx * CELL + CELL // 2, -128 * c[6], cz * CELL + CELL // 2
 
             def place(v):
-                x, y, z = spin(v, rot)
+                x, y, z = spin(v, turn)
                 return ((ox + x) / UNIT, -(oy + y) / UNIT, -(oz + z) / UNIT)
 
-            for pr in obj.prims:
-                if not pr.tex or len(pr.verts) < 3 or max(pr.verts) >= obj.nv:
-                    continue
-                ni = pr.norms[0] if pr.norms and pr.norms[0] < obj.nn else None
-                raw = obj.normals[ni] if ni is not None else (0, -4096, 0)
-                rgb = shade(raw, llm, lcm, bk)
-                nx, ny, nz = spin(raw, rot)
-                nrm = (nx / 4096.0, -ny / 4096.0, -nz / 4096.0)
-                pts = [place(obj.verts[i]) for i in pr.verts]
-                key = (pr.tpage, pr.clut, bool(pr.mode & 2))
-                bag = groups.setdefault(key, ([], [], [], [], []))
-                for order in FRONT[:1 + pr.quad]:      # draw_tmd_object's NCLIP, as the models' (emit_object)
-                    for i in order:
-                        bag[0].append(pts[i])
-                        bag[1].append(nrm)
-                        u, v = pr.uvs[i]
-                        bag[2].append((u / 256.0, v / 256.0))
-                        bag[3].append((rgb[0], rgb[1], rgb[2], rgb[3] if len(rgb) > 3 else 1.0))
-                        bag[4].append(fog)
-
-    ntri, mats = 0, {}
-
-    def prims_of(groups):
-        nonlocal ntri
-        prims = []
-        for key, (pos, nrm, uv, col, fogs) in groups.items():
-            m = material_for(g, mats, out, lv, key, vram)
-            p = g.primitive(pos, nrm, uv, col, fogs)
-            p["material"] = m
-            prims.append(p)
-            ntri += len(pos) // 3
-        return prims
+            if put(groups, c[5], place, turn, cls, (cx, cz)):
+                ncell += 1
+                went[4 * (cz * W + cx):4 * (cz * W + cx) + 4] = bytes((c[5], c[6], turn, cls))
     # No `-col` suffix: the level is not handed to a physics engine at all.
     # Movement runs the game's own collision (godot/collision.gd), which is the
     # only way ramps, stairs, steppable walls and drowning come out right.
-    items = [(f"level{lv}", prims_of(whole), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0))]
-    for slot, groups in sorted(apart.items()):
-        items.append((f"t{slot:03d}", prims_of(groups), (0.0, 0.0, 0.0),
-                      (0.0, 0.0, 0.0, 1.0)))
-    path, nbytes = g.write_nodes(f"{out}/level{lv:02d}.gltf", items)
-    print(f"level {lv}: {ncell} cells, {ntri} triangles, {len(mats)} materials, "
-          f"{len(apart)} lift doors' cells apart -> {path}")
+    still = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0))
+    path, nbytes = g.write_nodes(f"{out}/level{lv:02d}.gltf", [(f"level{lv}", prims(groups), *still)])
+    with open(f"{out}/drawn{lv:02d}.bin", "wb") as f:
+        f.write(went)
+    print(f"level {lv}: {ncell} cells, {sum(len(b[0]) for b in groups.values()) // 3} triangles, "
+          f"{len(mats)} materials -> {path}")
+    build_tiles_gltf(lv, out)
     return path
+
+
+def build_tiles_gltf(lv, out="out/godot"):
+    """The level's tiles each by itself, `rNNN` by its object in the RTMD, not
+    turned: what godot/terrain.gd draws a cell with whose bytes are not the
+    loader's any more -- a stamp_rect's, a chest's or a trap's that came."""
+    g, mats = gltf.Gltf(), {}
+    put, prims, n = tiles_of(lv, g, out, mats, object_vram(lv))
+    items = []
+    for sid in range(min(n, VOID)):
+        groups = {}
+        if put(groups, sid, lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT), 0, 0, (0, 0)) and groups:
+            items.append((f"r{sid:03d}", prims(groups), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
+    path, _nb = g.write_nodes(f"{out}/tiles{lv:02d}.gltf", items)
+    print(f"level {lv}: {len(items)} tiles by themselves -> {path}")
 
 
 def write(lv, out="out/godot", limit=None):

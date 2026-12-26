@@ -842,7 +842,7 @@ func _stamps_in_step() -> bool:
 	var keep_d := []
 	var laid := 0
 	for d in dn.lifts + dn.walls:
-		keep_d.append([d, (d["drawn"] as Array).duplicate(), d.get("tile_open"), d.get("shape_open")])
+		keep_d.append([d, d.get("tile_open"), d.get("shape_open")])
 		for sel in [1, 0]:
 			for t in 2:
 				dn._stamp_table(d, t, sel)
@@ -869,9 +869,8 @@ func _stamps_in_step() -> bool:
 	pl.coll.fence = keep_f
 	pl.coll.light = keep_l
 	for e in keep_d:
-		e[0]["drawn"] = e[1]
-		e[0]["tile_open"] = e[2]
-		e[0]["shape_open"] = e[3]
+		e[0]["tile_open"] = e[1]
+		e[0]["shape_open"] = e[2]
 	var n := KFGrid.W * KFGrid.W * 3
 	print("the stamps in step: %d tables of level 0's %d lifts and walls and %d stamp_rects laid, %d of %d cells' collision fields and upper tiles as the grid holds them" % [
 		laid, keep_d.size(), rects, n - bad, n])

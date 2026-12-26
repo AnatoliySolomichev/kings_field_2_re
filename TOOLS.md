@@ -1140,7 +1140,9 @@ it: nothing missing, nothing more; the mesh's vertices taken back through the
 game's words fill the same reach with as many triangles, going round the same
 way and drawn from one side (`_stands`, `_one_sided`); the
 light's parameters (`_lit`); the object shown and the blend (`_object_and_rate`).
-With it the view's angles, `sky_on`, `zone_view_byte`, `view_table` and the marks
+So is the terrain: which cells `draw_terrain` hands `draw_tile`, and with what
+tile, height, turn and class (`_terrain`), and a tile by itself against the
+level's mesh (`_tiles_alike`). With it the view's angles, `sky_on`, `zone_view_byte`, `view_table` and the marks
 for the sound banks. A mistake put into the port on purpose -- a light's share,
 a yaw, a flame's clock, a walker -- fails it.
 
@@ -1666,9 +1668,9 @@ The five lift doors of level 0 (opcodes 3 to 5, FORMATS.md "A door that
 lifts") open with USE too: the wall drawn by the grid gives way to the door's
 model, which rises by its animation, the doorway's collision opens at counter
 0xc18, and after eighteen frames standing it drops once the doorway is clear.
-The cells each door's tile table rewrites are a node of their own in
-`levelNN.gltf`, `tNNN` by slot; the model is `lNNN` in `objectsNN.gltf`; both
-sit in `doorsNN.json` with the cells and bytes of the two stamp tables.
+The cells each door's tile table rewrites are drawn off the grid
+(`godot/terrain.gd`); the model is `lNNN` in `objectsNN.gltf` and
+sits in `doorsNN.json` with the cells and bytes of the two stamp tables.
 
 Level 4's gates (opcode 2, FORMATS.md "A gate") are built the same way --
 `lNNN`, rising by its animation -- and stamp their doorway from the level's

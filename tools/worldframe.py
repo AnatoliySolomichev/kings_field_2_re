@@ -110,6 +110,7 @@ SPELLS = 0x801B77EC                  # spell_table: 96 records of 24, +0 whether
 FROM = (0, 1, 3, 4, 6, 9, 13, 18, 22)      # levels a fight comes from
 WARPED = 7                           # player_state while a pad or a scene has the player
 CAMERA_POSE, VIEW_POSE_SET, VIEW_TABLE_BUILD, RENDER_WALK = 0x8002B330, 0x800357E8, 0x80034BF4, 0x80040AE4
+DRAW_TERRAIN, DRAW_TILE = 0x8003BFD0, 0x8003BB04
 DRAWS = {0x8003E34C: 0, 0x8003F304: 1}      # draw_model_plain and draw_model_lit, which take the same words
 DRAW_AT_EYE, MODELS_KEEP, BANKS_KEEP, MARKS = 0x800400AC, 0x800409C8, 0x800408D0, 0x270      # the last the banks' marks, in the scratchpad
 AGAINST = {0x801AEB4C: 0, 0x8007E4C4: 1, 0x801AEC0C: 2, 0: 3}      # view_matrix, identity_matrix, hand_matrix, none
@@ -238,7 +239,11 @@ def _drawing(cpu):
     Returns a function that runs them and answers every model asked to be
     drawn -- by [whose, the slot] the words draw_model_plain, draw_model_lit
     or draw_model_at_eye was handed -- and the view, with the marks for the banks."""
-    drawn, marks = {}, []
+    drawn, marks, tiles = {}, [], []
+
+    def tile(c):
+        tiles.append(c.r[4] - GRID)            # a cell's +0 or its +5
+        return 0
 
     def words(c, how):
         at = [c.rd(c.r[29] + 0x10 + 4 * i, 4) for i in range(9)]
@@ -260,7 +265,7 @@ def _drawing(cpu):
     def keep(c):
         marks.append(bytes(c.scratch[MARKS:MARKS + c.r[7]]).hex())
         return 0
-    stands = {MODEL_PTR: lambda c: c.wr(c.r[5], 4, HEAP) or 0, DRAW_AT_EYE: eye, MODELS_KEEP: lambda c: 0, BANKS_KEEP: keep,
+    stands = {DRAW_TILE: tile, MODEL_PTR: lambda c: c.wr(c.r[5], 4, HEAP) or 0, DRAW_AT_EYE: eye, MODELS_KEEP: lambda c: 0, BANKS_KEEP: keep,
               **{a: (lambda c, how=how: words(c, how)) for a, how in DRAWS.items()}}
 
     def draw():
@@ -270,9 +275,11 @@ def _drawing(cpu):
         cpu.hooks.update(stands)
         drawn.clear()
         marks.clear()
+        tiles.clear()
         cpu.call(CAMERA_POSE, mipsrun.STACK - 0x800, mipsrun.STACK - 0x7F0)
         cpu.call(VIEW_POSE_SET, mipsrun.STACK - 0x800, mipsrun.STACK - 0x7F0)
         cpu.call(VIEW_TABLE_BUILD)
+        cpu.call(DRAW_TERRAIN)
         cpu.call(RENDER_WALK)
         for a, fn in keep.items():
             if fn is None:
@@ -282,7 +289,8 @@ def _drawing(cpu):
         cpu.ram[lo:lo + 0x1000] = stack
         at = VIEW_TABLE & 0x1FFFFF
         return dict(drawn), [cpu.rd(VIEW_ANGLES + 2 * i, 2) for i in range(3)] + [cpu.rd(SKY_ON, 1), cpu.rd(SKY_ON - 1, 1),
-                                                                               bytes(cpu.ram[at:at + 624]).hex()] + marks
+                                                                               bytes(cpu.ram[at:at + 624]).hex()] + marks \
+            + [[len(tiles), sum((t + 1) * (t % 977 + 1) for t in tiles) & 0x7FFFFFFF]]
     return draw
 
 
