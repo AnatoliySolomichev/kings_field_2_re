@@ -51,6 +51,7 @@ FRAME_END = 0x800270F8                             # whose picture is kept, and 
 BOXES = {0x8002090C: "probe", 0x8002098C: "no_card", 0x80020A84: "failed", 0x80020B7C: "unformatted", 0x80020C74: "full",
          0x80020D6C: "saving", 0x80020DEC: "loading", 0x80020E6C: "load_failed", 0x8001FE9C: "required", 0x8001FF94: "vacant"}      # who writes each of the card's boxes
 ANSWERS = ((0x8001E710, 0x8001EA34), (0x800203C8, 0x80020560), (0x8001FA60, 0x8001FE9C))      # menu_load, save_to_slot and the title's, whose boxes stay until a button
+GUIDE_TABLE = 0x80081780                           # what the guide tells of each thing, which the sage raises
 PRIM, READING = GP + 0x160, GP + 0x1C              # the primitive in hand, and whether a read is under way
 SCRATCH, BUFFER = 0x801F7000, 0x801F0000
 SEQ_VOLUME, SOUND_PLAY = 0x800677E8, 0x80015790
@@ -72,6 +73,7 @@ def kept(cpu):
     return {"options": [cpu.rd(OPTIONS + i, 1) for i in range(OPTIONS_SIZE)],
             "bind": [cpu.rd(P.BINDINGS + 2 * i, 2) for i in range(14)],
             "cursors": [cpu.rd(CURSORS + i, 1) for i in range(4)] + [cpu.rd(SELL_CURSOR, 1)],
+            "guide": bytes(cpu.rd(GUIDE_TABLE + i, 1) for i in range(150)).hex(),
             "shop": bytes(cpu.rd(SHOP0 + i, 1) for i in range(150)).hex()}
 
 

@@ -2848,7 +2848,7 @@ func _choose_back(answer: int) -> void:
 
 # script_interpreter's .L23 after sage_choose: render_frame, then
 # load_entry(6, 0x1e8 + the page) -- ITEM.T, the thing's full description.
-# @orig game:0x8005c6f8 script_interpreter+0x3f0  status:transcribed -- the answer's -1 test and load_entry(6, 0x1e8 + it); render_frame is the world's own next frame
+# @orig game:0x8005c6f8 script_interpreter+0x3f0  status:verified -- the answer's -1 test and load_entry(6, 0x1e8 + it), the page the game's own opens after it: tools/worldframe.py --only menu, 240 sequences of level 1's, 8 sages in them; the entry one off fails it; render_frame is the world's own next frame
 func _sage_page(doc: Node, page: int) -> void:
 	var path: String = doc.page_path(6, 0x1E8 + page)
 	KFInfo.note("talk: the sage's page, ITEM.T %d" % (0x1E8 + page))

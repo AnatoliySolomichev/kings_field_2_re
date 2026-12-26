@@ -36,7 +36,9 @@ var menu_before := []               # the turning model before the last two fram
 var menu_turned := []               # and as the screen that stands turns it, two frames after two
 var menu_alt := []                  # the pictures after it, were its second pulse on the other way
 var menu_lost := false              # a card's box stood since OPTION 2 was looked at
+var menu_put := false               # whether the last word put the pulse back
 var menu_still := false             # and nothing in it pulsed
+var pages_run := 0                  # the pages opened
 var quits := 0                      # the games quit in them
 var menus_shown := 0                # and their pictures looked at
 var menus_run := 0                  # how many were
@@ -58,6 +60,7 @@ func _file() -> String:
 # @port check -- what the counts are of
 func _counted() -> String:
 	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words, %d with the flash's%s" % [ok, n, whole, seqs, lefts, lows,
+		("" if pages_run == 0 else ", %d pages" % pages_run) + \
 		("" if menus_run == 0 else ", %d menus word for word" % menus_run) + ("" if menus_shown == 0 else ", %d of their pictures" % menus_shown) + ("" if quits == 0 else ", %d of them QUIT GAME" % quits)
 		+ ("" if cards_run == 0 else ", %d of them with a card" % cards_run)
 		+ ("" if saves_run == 0 else ", %d saves byte for byte" % saves_run)]
@@ -396,6 +399,7 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 	KFGame.block = KFCrossing.own_block(level, world.get_node("Crossing").trig)      # a sequence before may have asked for other music
 	KFGame.level_change_busy = 0
 	KFMap.walked.fill(0)                    # the world's own first frames walked some
+	KFGame.guide_require = str(s["guide"]).hex_decode()
 	KFMap.seen = str(s["seen"]).hex_decode()      # and a sequence before may have opened the map
 	KFRand.next = int(s["seed"])
 	_menus_as(s.get("kept", {}))
@@ -446,7 +450,7 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 		KFPad.now = KFPad.binding[KFPad.USE] if reads % 60 == 58 else 0   # the flight reads it once before its first frame
 		if doc != null and doc.is_open():       # shut as the game's run shut it: in the wait by that button, or its fade in
 			KFPad.now = 0
-			_page_whole(doc, pages[at] if at < pages.size() else [[], []])
+			_page_whole(doc, pages[at] if at < pages.size() else [[], [], [-1, -1]])
 			at += 1
 		var end: Dictionary = menus[0] if not menus.is_empty() and menus[0] is Dictionary else {}
 		if menu != null and str(menu.state).begins_with("save") and end.has("save"):   # what it would have written, and cancelled below
@@ -503,6 +507,10 @@ func _save_as(pl, want: PackedByteArray) -> void:
 func _page_whole(doc, m: Array) -> void:
 	var used := 0
 	var drew := []
+	var path: String = doc.page_path(int(m[2][0]), int(m[2][1]))
+	if menu_why == "" and (doc.page == null or doc.page.resource_path != path):
+		menu_why = "a page: the game's %s, the port's %s" % [path, "none" if doc.page == null else doc.page.resource_path]
+	pages_run += 1
 	for i in 200:
 		if not doc.is_open():
 			break
@@ -547,6 +555,8 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	if m.has("model"):                          # the turning model's words as they stood
 		KFMenuModel.shown = int(m["model"][0]) if m["model"][0] != null else -1
 		KFMenuModel.m = str(m["model"][1]).hex_decode()
+		if str(menu.state) == "sage" and int(menu.sage["count"]) > 0:      # picked as it opened
+			MENU.model_pick(int(menu.sage["ids"][int(menu.sage["sel"])]))
 	while str(menu.state) != "":
 		var up := str(menu.state)
 		if up != was and up in ["title_probe", "title_box", "load_probe", "loading", "load_box", "save_probe", "saving", "save_box"]:
@@ -608,6 +618,7 @@ func _menu_whole(menu, m: Dictionary) -> void:
 		if menu_why == "" and m.has("shown"):
 			menu_why = _menu_shown(menu, up, used, m["shown"][used], anew)
 		menu._step(int(words[used]))
+		menu_put = menu.moved
 		if up == "main" or str(menu.state) == "main":
 			menu.readout_test(int(words[used]) if up == "main" else 0)      # let go as a screen under it goes
 		used += 1
@@ -630,12 +641,13 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	var o: Array = [int(KFGame.sound[0]), int(KFGame.sound[1])] + KFGame.display.slice(0, 4) \
 		+ [int(KFGame.sound[2]), KFPad.action_type, KFPad.move_type, int(KFGame.display[4])]
 	var shut := str(menu.state) == ""
-	var kept := 7 if str(m["menu"]) != "title" else 6 if int(m["answer"]) < 0 else 3      # a save read has gone over the rest by now: _walked_in has the whole of it
+	var kept := 8 if str(m["menu"]) != "title" else 6 if int(m["answer"]) < 0 else 3      # a save read has gone over the rest by now: _walked_in has the whole of it
 	for e in [["the words read", words.size(), used if shut else -1], ["the sounds", ints.call(m["heard"]), heard],
 			["the pages read", ints.call(m["pages"]), pages], ["the options", ints.call(m["options"]), o.map(func(v): return int(v))],
 			["the bindings", ints.call(m["bind"]), Array(KFPad.binding)],
 			["the cursors", ints.call(m["cursors"]), Array(KFGame.cursors) + [int(KFGame.sell_cursor)]],
-			["shop 0's stock", str(m["shop"]), KFGame.shop0.hex_encode()]].slice(0, kept):
+			["shop 0's stock", str(m["shop"]), KFGame.shop0.hex_encode()],
+			["the guide's table", str(m["guide"]), KFGame.guide_require.hex_encode()]].slice(0, kept):
 		if menu_why == "" and str(e[1]) != str(e[2]):
 			menu_why = "a menu of %d words, %s: the game %s, the port %s" % [words.size(), str(e[0]), str(e[1]), str(e[2])]
 	if m.has("card"):
@@ -694,22 +706,17 @@ func _menu_shown(menu, up: String, k: int, want, anew: bool) -> String:
 		if _same_lines(on[i], want):
 			_menu_on(menu, 2 * i - 2)
 			return ""
-	for i in [1, 0, 2, 3, 4] if anew and not menu_stood.is_empty() else []:
-		if _same_lines(menu_stood[i], want):
-			menu_still = menu_stood[0] == menu_stood[4]
-			_menu_on(menu, 2 * i - 2)
-			_model_back(menu, i, turned)        # and the new one's own frames are still to come
-			return ""
-	for i in menu_gone.size() if anew else 0:
-		if _same_lines(menu_gone[i], want):
-			var from := 2                       # the frames of the new screen, not drawn yet
-			if menu.moved:                      # put back a frame or two before it went
-				menu.moved = false
-				menu.look["pulse"] = 0x2F
-				from = 0
-			_menu_on(menu, 2 * i - from)
-			_model_back(menu, i, turned)
-			return ""
+	for gone in [true, false] if menu_put else [false, true]:      # the pulse put back by the word that left it is the later
+		var was: Array = menu_gone if gone else menu_stood
+		for i in [1, 0, 2, 3, 4] if anew and not was.is_empty() else []:
+			if _same_lines(was[i], want):
+				if not gone:
+					menu_still = menu_stood[0] == menu_stood[4]
+				_menu_on(menu, 2 * i - 2)
+				if gone and menu_put and i == 0:     # 0x2f is as bright as 0x30, one frame on
+					menu.look["pulse"] = 0x30
+				_model_back(menu, i, turned)     # and the new one's own frames are still to come
+				return ""
 	if OS.get_environment("KF_MENU") != "":     # both whole, to look at
 		print("MP the game's\n%s\nMP the port's\n%s\nMP end" % [str(want) if want is String else "\n".join(want), "\n".join(lines)])
 	if want is String:

@@ -491,7 +491,7 @@ def _job(job, saves=None):
 
     def pad(_c):
         if st["reading"]:
-            words, read, _drawn = st["reading"]
+            words, read, *_ = st["reading"]
             read.append(words.pop(0) if words else 0x8000 * (len(read) % 2))
             return read[-1]
         if not inside[0]:
@@ -522,7 +522,7 @@ def _job(job, saves=None):
         words = [use] * rg.choice((0, 1, 3, 12)) + [0] * rg.choice((1, 1, 4, 12)) + [by()] * rg.choice((1, 2, 5, 10)) \
             + [0] * rg.randrange(5) + [by()] * rg.randrange(3)
         st["held"].append("page")
-        st["reading"], ra = (words, [], []), c.r[31]
+        st["reading"], ra = (words, [], [], [c.r[4] & 0xFFFF, c.r[5] & 0xFFFF]), c.r[31]      # and which: the archive and its entry
         keep = {a: c.hooks.get(a) for a in PAGE_STANDS + (mipsrun.CLEAR_OTAG_R,)}
         c.hooks.update({a: lambda c: 0 for a in PAGE_STANDS})
         c.hooks[mipsrun.CLEAR_OTAG_R] = mipsrun.clear_otag_r
@@ -967,6 +967,7 @@ def _job(job, saves=None):
                 "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
                 "flags": was["flags"].hex(), "told": told.hex(),
                 "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": _grid(cpu), "woken": woken, "kept": menuframe.kept(cpu), "look": _seen(cpu, "look").hex(),
+                "guide": bytes(cpu.ram[GUIDE_TABLE & 0x1FFFFF:][:150]).hex(),
                 "seen": bytes(cpu.ram[MAP_SEEN & 0x1FFFFF:][:0x280]).hex(),
                 "source": bytes(cpu.ram[LIT_FROM[0] & 0x1FFFFF:][:LIT_FROM[1]]).hex(),
                 "said": _seen(cpu, "heard").hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": [],

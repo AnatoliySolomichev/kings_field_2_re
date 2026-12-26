@@ -1131,7 +1131,7 @@ for, so what one part hands another -- a volley's vertex and pitch, a blow's
 push, a drop out of the dead -- is under check here as nowhere else. A thing
 taken, a page, a fountain and a conversation hold the world and run whole inside
 their frame, a page on pad words of its own -- `load_entry` whole -- and the port's
-on the same, the frames it drew and the words it read compared;
+on the same, which page it is, the frames it drew and the words it read compared;
 a menu -- the save, a shop, the sage, the inn, the smith -- is cancelled as it
 comes up, the port's by its own cancel, and no second sequence may be open after
 it. The nodes run in the scene's order while something holds. The story flags and the pack are

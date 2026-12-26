@@ -1947,6 +1947,13 @@ past a death on the level the crystal brings back to (`worldframe.py`, the
 weapon read again and the blanks waited for), alike: 73 796 of 73 796
 frames, 300 a sequence, of the kinds that change level and of all together.
 
+**Found later, and checked: which page comes up (2026-12-26).**
+A page read off the disc -- a sign, a book, a talker's line, what the sage says --
+was held to the game's by its words and its fades alone. Now by its archive and
+entry too: 2496 pages in 65 390 of 65 390 frames of the talks, the things used, the
+menus and the objects over all 28 levels, and the sage's answers on level 1, the
+guide's table after each menu with them. Nothing of the port's was wrong.
+
 **Found later, and fixed: QUIT GAME, run whole (2026-12-26).**
 The menus run whole answered QUIT GAME as if cancelled before it came up. Now
 its question, the "please wait", ninety times round, and the music's fade under
