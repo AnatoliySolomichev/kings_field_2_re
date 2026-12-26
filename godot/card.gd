@@ -307,6 +307,7 @@ static func check() -> int:
 	return answer(event, 3 if formatted(card_image()) else -1)
 
 
+static var lost := 0               # the checks': so many writes refused, every other one spoilt instead
 static var event := 0              # what _card_info brings: always the card there; the checks' others too
 
 
@@ -329,17 +330,23 @@ static func format() -> int:
 # the one written; three more tries if it is not. 0, 1 or 2 as the game's;
 # `wrote` the slot it wrote. gp+0xac, the slot written, which nothing reads,
 # is not kept.
-# @orig game:0x80028aa0 save_write_slot+0x350  status:transcribed -- the write, the read back and its sum, three more tries; the BIOS's open, write and read are the port's card file (port_card)
+# @orig game:0x80028aa0 save_write_slot+0x350  status:verified -- the write, the read back and its sum, three more tries: over a BIOS that refuses or spoils up to four writes (tools/memcard.py Bios.lost) the boxes, the words read and the card after byte for byte, 177 of 177 save menus over all 28 levels (tools/worldframe.py --only save); three tries or five fail it; the BIOS's open, write and read are the port's card file (port_card)
 static func write_slot(slot: int, f: Dictionary) -> int:
 	var c := card_image()
 	if not formatted(c):
 		return 1                      # the BIOS writes no file on a card unformatted
 	for _try in TRIES:
+		var spoilt := false            # the checks', as `lost`
 		var r := write_card(c.duplicate(), slot, f)
 		if int(r[0]) == 2:
 			return 2
 		if int(r[0]) != 0:
 			continue
+		if lost > 0:
+			lost -= 1
+			if lost % 2 == 0:
+				continue
+			spoilt = true
 		var out := FileAccess.open(port_card, FileAccess.WRITE)
 		if out == null:
 			continue
@@ -347,6 +354,8 @@ static func write_slot(slot: int, f: Dictionary) -> int:
 		out.close()
 		var back: PackedByteArray = files(FileAccess.get_file_as_bytes(port_card)).get(NAME + char(0x30 + int(r[1])), PackedByteArray())
 		var want: PackedByteArray = files(r[2])[NAME + char(0x30 + int(r[1]))]
+		if spoilt:
+			back[0x500] ^= 1
 		if back.size() >= FILE_SIZE and checksum(back) == checksum(want):
 			wrote = int(r[1])
 			return 0

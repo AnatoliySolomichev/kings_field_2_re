@@ -2136,7 +2136,7 @@ func _heard() -> void:
 # script_interpreter before a shop or an inn: a frame with both styles zeroed
 # and put back after, so the menu stands over a world with no panel and no
 # compass -- the item menu's snapshot has none.
-# @orig game:0x80030568 render_frame_bare  status:transcribed -- whole: the styles' zeroing, as KFGame.bare, which hud.gd and compass.gd read; the frame behind is the port's world, held
+# @orig game:0x80030568 render_frame_bare  status:verified -- whole: the styles' zeroing, as KFGame.bare, which hud.gd and compass.gd read: the styles the game's own render_frame finds in the frame behind a menu against what the port's panel and compass show there, 470 of 470 menus (tools/worldframe.py --only menu and save); the frame itself is the port's world, held
 func _bare() -> void:
 	KFGame.bare = state != "" and state != "pause"   # sub_8001a634 draws over the frame as it stood
 

@@ -1968,6 +1968,15 @@ after a save's. The game's own run whole now says which movie `str_play` was ask
 for, by the record it is handed, and the port's is held to it: 84 of 84 games begun
 over all 28 levels, 50 new and 34 off a card, 5038 of 5038 frames after them.
 
+**Found later, and checked: the frame behind a menu, a save's four tries, a fountain's light (2026-12-26).**
+Three stretches nothing held, each now against the game's own run whole and none of
+them the port's fault: the styles `render_frame` finds in the frame a menu stands
+over -- no panel, no compass, 470 of 470 menus; `save_write_slot` over a card whose
+writes are refused or spoilt up to four times, 177 of 177 save menus, the boxes and
+the card after byte for byte; and what every frame of a fountain's light is drawn
+under, the look and the screen's fade, 216 of 216. The card's comparison had taken
+bytes of a save for the level stream of another game's smaller file lying before it.
+
 **Found later, and fixed: the menus stand still where the game's do (2026-12-26).**
 The pad's three routines -- `pad_wait_release`, `pad_drain_press`,
 `pad_read_latch` -- were stood in for when the menus were run whole, so when a

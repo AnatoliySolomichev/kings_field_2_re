@@ -223,8 +223,10 @@ def install(cpu, st, rg, card=None):
         up.append({"menu": NAMES[c.pc] if c.pc in NAMES else "title" if c.pc == TITLE_SCREEN else "save", "words": [], "heard": [], "pages": [], "shown": [], "looks": [],
                    "pulse": [mipsrun.s32(c.rd(PULSES + 4 * i, 4)) for i in range(3)],
                    "model": [read_of[0], bytes(c.ram[MODEL & 0x1FFFFF:][:0x178]).hex()]})
+        if "styles" in st:                         # the world's frame it stands over
+            up[-1]["styles"] = st.pop("styles")
         if card:
-            up[-1].update(card=packed(card.image), event=card.event, boxes=[])
+            up[-1].update(card=packed(card.image), event=card.event, lost=card.lost, boxes=[])
         c.wr(PRIM, 4, SCRATCH)
         was_sum = c.hooks.get(CHECKSUM)
         c.hooks[CHECKSUM] = lambda _c: 0           # the model's, good

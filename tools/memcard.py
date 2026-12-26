@@ -165,7 +165,7 @@ class Bios:
     the port has it (PLAYTEST B18)."""
 
     def __init__(self, cpu, image, event=0, buffer=0x801F0000):
-        self.image, self.event, self.at, self.fds = bytearray(image), event, 0, {}
+        self.image, self.event, self.at, self.fds, self.lost = bytearray(image), event, 0, {}, 0
         self.buffer = buffer
         for a, fn in ((0x80028034, self.start), (0x80028090, lambda c: 0), (0x80028C98, lambda c: self.event), (0x80028D0C, lambda c: 0), (0x80061BE4, lambda c: 0),
                       (0x80079600, self.first), (0x80079570, self.next), (0x800795E0, self.open), (0x80079320, lambda c: 0),
@@ -237,6 +237,11 @@ class Bios:
         return len(data)
 
     def write(self, c):
+        if self.lost:                              # a write a bad card spoils, or refuses
+            self.lost -= 1
+            if self.lost % 2 == 0:
+                return 0xFFFFFFFF
+            c.ram[(c.r[5] + 0x500) & 0x1FFFFF] ^= 1      # put right by the next try, which builds it anew
         n, blocks = c.r[6], self._chain(self.fds[c.r[4]][0])
         if len(blocks) * BLOCK < n:
             return 0xFFFFFFFF

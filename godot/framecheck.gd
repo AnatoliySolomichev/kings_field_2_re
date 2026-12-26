@@ -43,6 +43,8 @@ var pages_run := 0                  # the pages opened
 var quits := 0                      # the games quit in them
 var menus_shown := 0                # and their pictures looked at
 var menus_run := 0                  # how many were
+var flashes := []                   # the frames of the lights of the frame under way, as the game's own had them
+var flashes_run := 0                # and how many there were
 var looks_run := 0                  # and, on a pad by the blank, their looks at it
 var then := {}                      # the frames on the level the port is on its way into
 var start := {}                    # the title's screen the next game begins on, as tools/menuframe.py title leaves it
@@ -63,7 +65,7 @@ func _file() -> String:
 func _counted() -> String:
 	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words, %d with the flash's%s" % [ok, n, whole, seqs, lefts, lows,
 		("" if pages_run == 0 else ", %d pages" % pages_run) + \
-		("" if menus_run == 0 else ", %d menus word for word" % menus_run) + ("" if menus_shown == 0 else ", %d of their pictures" % menus_shown) + ("" if looks_run == 0 else ", %d looks at the pad at their blanks" % looks_run) + ("" if quits == 0 else ", %d of them QUIT GAME" % quits)
+		("" if menus_run == 0 else ", %d menus word for word" % menus_run) + ("" if menus_shown == 0 else ", %d of their pictures" % menus_shown) + ("" if looks_run == 0 else ", %d looks at the pad at their blanks" % looks_run) + ("" if flashes_run == 0 else ", %d frames of a light" % flashes_run) + ("" if quits == 0 else ", %d of them QUIT GAME" % quits)
 		+ ("" if cards_run == 0 else ", %d of them with a card" % cards_run)
 		+ ("" if saves_run == 0 else ", %d saves byte for byte" % saves_run)]
 
@@ -272,7 +274,10 @@ func _run(s: Dictionary) -> bool:
 			au.blanks = int(s["vblank"]) + 4 * (f + 1)
 			KFSound.asked = []
 			pl._tick(Vector3.ZERO)
+			flashes = fr[20] if fr.size() > 20 else []
 			_pump(pl, loot, an, fr[8], fr[10], int(fr[0]))
+			if menu_why == "" and not flashes.is_empty():
+				menu_why = "a light of %d frames more" % flashes.size()
 			scened = scened and not int(pl.pstate) in [3, 5, 0x10] or int(pl.pstate) in [7, 8, 9]
 			why = menu_why
 			for e in fields:
@@ -427,6 +432,20 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 	pl.flying = false                       # on foot: F1's flight draws the whole terrain
 
 
+# One frame of a light (sub_8005d948): what it is drawn under -- the look and
+# the screen's fade -- as the game's own had them.
+# @port check -- flash_frame, a frame of it
+func _flash_as(pl) -> void:
+	flashes_run += 1
+	var want: Array = flashes.pop_front() if not flashes.is_empty() else []
+	var sum := HashingContext.new()
+	sum.start(HashingContext.HASH_MD5)
+	sum.update(pl.coll.look)
+	var got := [sum.finish().hex_encode()] + KFGame.screen
+	if menu_why == "" and str(got) != str(want.map(func(v): return int(v) if v is float else v)):
+		menu_why = "a light's frame: the game %s, the port %s" % [str(want), str(got)]
+
+
 # A hold's own frames -- a thing's flight, a page, a fountain, a menu -- as the nodes
 # run them, USE pressed now and then as the game's run had it, a page shut by
 # what shut the game's (tools/worldframe.py page), and the rest of
@@ -482,7 +501,10 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 			KFPad.releasing = false
 			menu._process(1.0 / 15.0)
 		an._process(1.0 / 15.0)
+		var lights := int(pl.light_frames)
 		loot._process(1.0 / 15.0)
+		if int(pl.light_frames) != lights:
+			_flash_as(pl)
 		var cap = world.get_node_or_null("Capture")
 		if cap != null and cap.visible:         # a teleport's frames, at once
 			cap._finish()
@@ -538,6 +560,15 @@ func _page_whole(doc, m: Array) -> void:
 # map's or a paper's one after its first.
 # @port check -- one menu, word for word
 func _menu_whole(menu, m: Dictionary) -> void:
+	menu._bare()
+	if m.has("styles") and menu_why == "":
+		var ui = world.get_node("UI")
+		for i in 2:
+			var nd = ui.get_node(["Panel", "Compass"][i])
+			nd._process(0.0)
+			var was := 0 if not nd.visible else int(KFGame.display[i])
+			if was != int(m["styles"][i]):
+				menu_why = "the %s behind the menu \"%s\": the game's style %d, the port's %d" % [nd.name, menu.state, int(m["styles"][i]), was]
 	if not (m.get("looks", []) as Array).is_empty():
 		_menu_paced(menu, m)
 		return
@@ -555,6 +586,7 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	if m.has("card"):                           # what lies in the slot, and what the BIOS says of it
 		KFCard.port_card = "user://framecheck%d.mcd" % OS.get_process_id()
 		KFCard.event = int(m["event"])
+		KFCard.lost = int(m.get("lost", 0))
 		var out := FileAccess.open(KFCard.port_card, FileAccess.WRITE)
 		out.store_buffer(_unpacked(str(m["card"])))
 		out.close()
@@ -663,7 +695,8 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	if m.has("card"):
 		if menu_why == "" and m.get("boxes", boxes) != boxes:
 			menu_why = "the card's boxes: the game %s, the port %s" % [str(m.get("boxes")), str(boxes)]
-		if menu_why == "":
+		var spoilt := int(m.get("lost", 0)) > 3 and boxes.has("failed")      # the game's has the file made and never written
+		if menu_why == "" and not spoilt:
 			menu_why = _cards_alike(_unpacked(str(m["after"])), FileAccess.get_file_as_bytes(KFCard.port_card))
 		DirAccess.remove_absolute(KFCard.port_card)
 		cards_run += 1
@@ -898,7 +931,8 @@ static func _cards_alike(want: PackedByteArray, got: PackedByteArray) -> String:
 	if want == got:
 		return ""
 	for b in range(1, 16):
-		if got.size() == want.size() and got.decode_u32(b * KFCard.FRAME) == KFCard.FIRST:
+		if got.size() == want.size() and got.decode_u32(b * KFCard.FRAME) == KFCard.FIRST \
+				and got.decode_u32(b * KFCard.FRAME + 4) == KFCard.FILE_SIZE:      # another game's file is smaller, and a save may lie past it
 			for r in KFCard.STACK_LEFT:
 				for i in range(int(r[0]), int(r[1])):
 					got[b * KFCard.BLOCK + i] = want[b * KFCard.BLOCK + i]

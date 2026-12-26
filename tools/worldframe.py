@@ -52,6 +52,7 @@ in order -- what sound_play_3d and sound_play are handed -- and the listener
 audio_listener_set leaves; vblank_count goes four on a frame.
 """
 import functools
+import hashlib
 import json
 import os
 import random
@@ -514,8 +515,17 @@ def _job(job, saves=None):
     cpu.watch[GIVE] = give
     st["reading"] = None                        # a page up: the words its pad gives, those read, the brightness of each frame
 
-    for a in (RENDER_FRAME, POSE_CACHE_FLUSH) + UPLOADS:
+    for a in (POSE_CACHE_FLUSH,) + UPLOADS:
         cpu.hooks[a] = lambda c: 0
+
+    def renders(c):
+        """A frame a routine draws of its own: the panel's and the compass's style in it."""
+        st["styles"] = [c.rd(LOOKS[0], 1), c.rd(LOOKS[1], 1)]
+        if FLASH <= c.r[31] < FLASH + 0x140:       # one of a light's: the look and the screen's fade it is drawn under
+            st["flashes"].append([hashlib.md5(_seen(c, "look")).hexdigest()] + [c.rd(SCREEN + i, 1) for i in range(4)])
+        return 0
+    st["flashes"] = []
+    cpu.hooks[RENDER_FRAME] = renders
 
     def page(c):
         """load_entry, whole but for the reads and the GPU: the button that
@@ -620,7 +630,9 @@ def _job(job, saves=None):
     if only in CARDS:                          # as below, and the card's menus among them
         image, event = _card(rg, lv, seed, [_elsewhere(rg, lv, (seed * 1000 + n) * 10 + k) for k in range(rg.choice((1, 1, 2)))] if only == "load" else [])
         st["saving"] = only == "save"
-        menuframe.install(cpu, st, rg, memcard.Bios(cpu, image, event))
+        bios = memcard.Bios(cpu, image, event)
+        bios.lost = random.Random(seed * 1000 + lv * 30 + n).choice((0, 0, 1, 2, 3, 4)) if only == "save" else 0
+        menuframe.install(cpu, st, rg, bios)
         some = lambda: [rg.choice((UP, DOWN)) for _ in range(rg.randrange(6))]
         st["script"] = ([DOWN] * 5 + ["confirm"] * 2 if only == "load" else []) + some() + ["confirm"] * 2
     if only == "menu":                         # the menus' own code, whole, now and then to QUIT GAME's "yes" first
@@ -1047,7 +1059,8 @@ def _job(job, saves=None):
             now_shown, view, flat = draw()        # what is drawn otherwise than the frame before, null no more; and the view when it moved
             seq["frames"][-1] += [[[*k, now_shown.get(k)] for k in {**shown, **now_shown} if now_shown.get(k) != shown.get(k)],
                                   view if view != looked else None, flat if flat != lying else None,
-                                  None if only in ("menu", *CARDS) or menu else sounds[:], ear(), _changed(was["look"], now["look"]), st["low"]]
+                                  None if only in ("menu", *CARDS) or menu else sounds[:], ear(), _changed(was["look"], now["look"]), st["low"], st["flashes"]]
+            st["flashes"] = []
             sounds.clear()
             shown, looked, lying = now_shown, view, flat
             was, grid, said = now, floor, _seen(cpu, "heard")

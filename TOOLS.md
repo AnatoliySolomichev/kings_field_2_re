@@ -1157,7 +1157,7 @@ dying, with the crystal or without (`leaving` is the word of the frame that ends
 the card's menus whole, `menu_load` out of the pause menu and `menu_save` at a save point, over a card
 made for the sequence -- saves other sequences of the game's own left (`_elsewhere`), some short or with a
 sum that does not hold, other games' files, up to all fifteen blocks, or not formatted (`_card`) -- the
-BIOS's file calls as `memcard.py Bios` has them; the port gets the same card and the same words, and the
+BIOS's file calls as `memcard.py Bios` has them, up to four of a save's writes refused or spoilt (`lost`); the port gets the same card and the same words, and the
 card is compared byte for byte after. A save put back goes on on its level like a death. `start` leaves
 the game some frames in, puts `GAME.EXE`'s own bytes back and runs `game_main` from its entry to its
 loop, `read_overlay_arg2` whole among it over a card and a pad as `load`'s (`menuframe.py title`); the port's

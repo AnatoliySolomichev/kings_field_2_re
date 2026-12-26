@@ -231,6 +231,7 @@ var flash := 0
 # poison; sub_80030e14 takes `flash` off it every frame and adds red over the
 # screen by it.
 var flash_colour := 0
+var light_frames := 0               # how many flash_frame has drawn, for the checks
 var flash_rgb := []                  # a light ramp's colour this frame (flash_frame), else []
 # What player_recalc_stats leaves (KFEquip.recalc, recalc_stats below): the
 # eight offense ratings a blow carries (0x801b2538), the eight defence ones a
@@ -3793,7 +3794,7 @@ func _status() -> void:
 # record (sub_8003d8ec, mode 1, 0x800) -- which sums with status_tick's own,
 # the order not mattering -- and status_tick (0x80030e14), drawn; the world
 # itself stands still meanwhile (KFGame.modal).
-# @orig game:0x8005d9b0 sub_8005d948+0x68  status:transcribed -- a frame's colour through sub_8003d8ec and status_tick, with light_table_reset, render_flags_reset and light_table_step kept through KFLightTable and KFGame; render_frame is the port's own
+# @orig game:0x8005d9b0 sub_8005d948+0x68  status:verified -- a frame's colour through sub_8003d8ec and status_tick, with light_table_reset, render_flags_reset and light_table_step: the look and the screen's fade every frame of a fountain's light is drawn under, and all it leaves, the game's own run whole, tools/worldframe.py --only use, 216 frames of light over all 28 levels; without the reset, the flags, the status or the colour it fails (the step turns what stands turned); render_frame is the port's own
 func flash_frame(rgb: Array) -> void:
 	if not KFLightTable.source.is_empty():
 		coll.look = KFLightTable.reset(coll.look)
@@ -3803,6 +3804,7 @@ func flash_frame(rgb: Array) -> void:
 	flash_rgb = rgb
 	_status()
 	flash_rgb = []
+	light_frames += 1
 
 
 # render_frame's two rectangles over the whole screen (sub_8003d64c, adding,
