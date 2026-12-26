@@ -1919,6 +1919,16 @@ The models it lends the game's code go round in the memory they have, so levels
 saves, other games' files, a neighbour's name one figure off, full, not
 formatted (`tools/title.py card_runs`): the port counts as many on all of them.
 
+**Found later, and checked: the thing the menus turn (2026-12-26).**
+The turning model's state was held to the game's a call at a time, and its
+packets over five snapshots; the menus run whole left it out. Now
+`tools/menuframe.py` lets the game's own code read it, check it, turn it and let
+it go, a read being in by the next frame, and which thing turns, where it stands
+and its three angles go with the picture before each word: 6502 of 6502 frames
+over all 28 levels, 320 menus, 8109 pictures, now and then with SELECT or START
+held and a shoulder, which turn and move it. Nothing of the port's was wrong; a
+spin of 5, a thing not picked again after a paper, or one left picked fails it.
+
 **Found later, and fixed: the menus' pictures, held to the game's (2026-12-26).**
 `tools/menuframe.py` ran the menus' code with the drawing stood in for, and each
 page's picture was checked apart, over a state put together for it. Now the

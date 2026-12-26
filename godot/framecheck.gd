@@ -32,6 +32,8 @@ var saves_run := 0                  # saves held byte for byte
 var cards_run := 0                  # menus with a card in the slot
 var menu_stood := []                # the last of them, and as they are the frames after
 var menu_gone := []                 # a screen left, as its last word had it
+var menu_before := []               # the turning model before the last two frames: its words, whose it is, whether it was drawn
+var menu_turned := []               # and as the screen that stands turns it, two frames after two
 var menu_still := false             # and nothing in it pulsed
 var menus_shown := 0                # and their pictures looked at
 var menus_run := 0                  # how many were
@@ -538,6 +540,9 @@ func _menu_whole(menu, m: Dictionary) -> void:
 		menu.look["pulse"] = int(m["pulse"][0])
 		menu.look["pulse2"] = int(m["pulse"][1])
 		menu.moved = int(m["pulse"][2]) == 0
+	if m.has("model"):                          # the turning model's words as they stood
+		KFMenuModel.shown = int(m["model"][0]) if m["model"][0] != null else -1
+		KFMenuModel.m = str(m["model"][1]).hex_decode()
 	while str(menu.state) != "":
 		var up := str(menu.state)
 		if up != was and up in ["title_probe", "title_box", "load_probe", "loading", "load_box", "save_probe", "saving", "save_box"]:
@@ -578,6 +583,7 @@ func _menu_whole(menu, m: Dictionary) -> void:
 			lines = (menu.talk_st["reads"] as Array).size()
 		if used >= words.size():
 			break
+		menu_before = [KFMenuModel.m.duplicate(), KFMenuModel.shown, menu.model_drawn]
 		for i in frames:
 			menu.pulse_step()
 		if menu_why == "" and m.has("shown"):
@@ -634,6 +640,7 @@ func _menu_whole(menu, m: Dictionary) -> void:
 func _menu_shown(menu, up: String, k: int, want, anew: bool) -> String:
 	var lines := _menu_lines(menu)
 	var loose := menu_still
+	var turned := menu_turned
 	menu_still = false
 	menus_shown += 1
 	if _same_lines(lines, want):
@@ -648,13 +655,17 @@ func _menu_shown(menu, up: String, k: int, want, anew: bool) -> String:
 		if _same_lines(menu_stood[i], want):
 			menu_still = menu_stood[0] == menu_stood[4]
 			_menu_on(menu, 2 * i - 2)
+			_model_back(menu, i, turned)        # and the new one's own frames are still to come
 			return ""
 	for i in menu_gone.size() if anew else 0:
 		if _same_lines(menu_gone[i], want):
+			var from := 2                       # the frames of the new screen, not drawn yet
 			if menu.moved:                      # put back a frame or two before it went
 				menu.moved = false
 				menu.look["pulse"] = 0x2F
-			_menu_on(menu, 2 * i)
+				from = 0
+			_menu_on(menu, 2 * i - from)
+			_model_back(menu, i, turned)
 			return ""
 	if OS.get_environment("KF_MENU") != "":     # both whole, to look at
 		print("MP the game's\n%s\nMP the port's\n%s\nMP end" % [str(want) if want is String else "\n".join(want), "\n".join(lines)])
@@ -669,23 +680,46 @@ func _menu_shown(menu, up: String, k: int, want, anew: bool) -> String:
 	return ""
 
 
+# @port check -- the turning model as the screen before left it, 2i frames of its own on, unless the word itself touched it
+func _model_back(menu, i: int, turned: Array) -> void:
+	var to: Array = menu_before
+	if not turned.is_empty() and turned[0][0] == menu_before[0]:
+		to = turned[i]
+	KFMenuModel.m = (to[0] as PackedByteArray).duplicate()
+	KFMenuModel.shown = to[1]
+	menu.model_drawn = to[2]
+	menu_stood = _menu_after(menu)
+
+
 # @port check -- the pulses `n` frames further
 func _menu_on(menu, n: int) -> void:
 	for k in ["pulse", "pulse2"]:
 		menu.look[k] = (int(menu.look[k]) + n + 0x60) % 0x60
+	if menu.model_drawn:
+		KFMenuModel.m.encode_u16(KFMenuModel.ANGLES + 2, _model_yaw(n))
 	menu_stood = _menu_after(menu)
 
 
-# @port check -- the screen two, four, six and eight frames on
+# @port check -- the screen two, four, six and eight frames on, the turning model with it
 func _menu_after(menu, from := 0) -> Array:
-	var was: Array = [menu.look["pulse"], menu.look["pulse2"]]
+	var was: Array = [menu.look["pulse"], menu.look["pulse2"], KFMenuModel.m.duplicate(), KFMenuModel.shown, menu.model_drawn]
 	var out := []
+	menu_turned = []
+	if from != 0 and menu.model_drawn:
+		KFMenuModel.m.encode_u16(KFMenuModel.ANGLES + 2, _model_yaw(from))
 	for i in 5:
 		menu.look["pulse"] = (int(was[0]) + from + 2 * i + 0x60) % 0x60
 		menu.look["pulse2"] = (int(was[1]) + from + 2 * i + 0x60) % 0x60
+		if i > 0:
+			menu._model_frame()
+			menu._model_frame()
+		menu_turned.append([KFMenuModel.m.duplicate(), KFMenuModel.shown, menu.model_drawn])
 		out.append(_menu_lines(menu))
 	menu.look["pulse"] = was[0]
 	menu.look["pulse2"] = was[1]
+	KFMenuModel.m = was[2]
+	KFMenuModel.shown = was[3]
+	menu.model_drawn = was[4]
 	return out
 
 
@@ -712,7 +746,16 @@ func _menu_lines(menu) -> PackedStringArray:
 		else:
 			continue
 		lines.append(" ".join(PackedStringArray(v.map(func(i): return str(i)))))
+	if menu.model_drawn:                        # the turning model: whose, where, its angles
+		var w := KFMenuModel.m
+		lines.append("model %d %d %d %d %d %d %d" % [KFMenuModel.shown, w.decode_s16(KFMenuModel.PLACE), w.decode_s16(KFMenuModel.PLACE + 2),
+			w.decode_s16(KFMenuModel.PLACE + 4), w.decode_s16(KFMenuModel.ANGLES), w.decode_u16(KFMenuModel.ANGLES + 2), w.decode_s16(KFMenuModel.ANGLES + 4)])
 	return lines
+
+
+# @port check -- the turning model's yaw `n` frames on
+static func _model_yaw(n: int) -> int:
+	return (KFMenuModel.m.decode_u16(KFMenuModel.ANGLES + 2) + n * KFMenuModel.m.decode_s32(KFMenuModel.SPIN)) & 0xFFF
 
 
 const AREA_AT := 0x108             # level_state in what save_serialise writes

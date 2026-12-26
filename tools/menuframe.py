@@ -12,10 +12,12 @@ the port's menu the same words.
 
 Every frame's picture is the game's own too: at each word read, a sum of the
 sprites and quads the frame before it left in the ordering table ("shown"),
-which the port's screen is held to.
+which the port's screen is held to -- and with them the thing the lists turn:
+whose model it is, where it stands and its three angles, its own packets
+being tools/menumodel.py's.
 
-Stood in for: the drawing sync, the reads off the disc, the pad's waits, the
-turning model; and QUIT GAME, which answers as if cancelled as it comes up,
+Stood in for: the drawing sync, the reads off the disc, each in by the next
+frame, the pad's waits, the light and the pose of the turning model; and QUIT GAME, which answers as if cancelled as it comes up,
 as LOAD does unless there is a card (`card`): then it and the save's menu run
 whole, over the BIOS as tools/memcard.py Bios has it.
 """
@@ -33,11 +35,15 @@ import objload
 
 GP = mipsrun.GP
 PAD_LATCH, READ_A, GET_BUFFER, UI_SOUND = 0x800279A4, 0x80019CC4, 0x800194F0, 0x8002792C
-# pad_wait_release, pad_drain_press; the model's read, its frame, its callbacks and its
-# end; read_entry_c, menu_read_wait, the upload, free_resource, ClearImage;
-# sub_80027198 and sub_80027310, the screen kept and put back
-QUIET = (0x80027A40, 0x800279D8, 0x80027AC0, 0x80025BE8, 0x80027BB4, 0x80027C8C, 0x80027D88, 0x80027E60, 0x80043B38, 0x80019518,
-         0x80079D34, 0x80027198, 0x80027310)
+# pad_wait_release, pad_drain_press; the CD's callbacks as a list with a model comes up and
+# those its end puts back; read_entry_c, menu_read_wait, the upload, free_resource, ClearImage;
+# sub_80027198 and sub_80027310, the screen kept and put back; the turning model's CD stop, its
+# pose, and the light, colours and matrix the GTE is handed for it
+QUIET = (0x80027A40, 0x800279D8, 0x80027BB4, 0x80079310, 0x80079500, 0x800792F0, 0x80079580, 0x80079340, 0x80061DD0, 0x800795C0,
+         0x80027D88, 0x80027E60, 0x80043B38, 0x80019518, 0x80079D34, 0x80027198, 0x80027310,
+         0x80061E00, 0x80035C44, 0x80077C9C, 0x80074A64, 0x80074A94, 0x80074A34, 0x80074AC4)
+MODEL_LOAD, READ_C, CHECKSUM, MODEL_DRAW = 0x80027AC0, 0x80027D88, 0x80019B68, 0x8004290C      # menu_model_load, read_entry_c, file_checksum, sub_8004290c
+MODEL = GP + 0x1C                                  # the turning model's words, KFMenuModel's window
 FRAME_END = 0x800270F8                             # whose picture is kept, and nothing sent
 BOXES = {0x8002090C: "probe", 0x8002098C: "no_card", 0x80020A84: "failed", 0x80020B7C: "unformatted", 0x80020C74: "full",
          0x80020D6C: "saving", 0x80020DEC: "loading", 0x80020E6C: "load_failed", 0x8001FE9C: "required", 0x8001FF94: "vacant"}      # who writes each of the card's boxes
@@ -115,10 +121,26 @@ def install(cpu, st, rg, card=None):
     last = [[]]
     whole = os.environ.get("WF_SHOWN")             # the lines themselves, to see what differs
 
+    turned, read_of = [], [None]                   # the turning model of the frame under way, and whose it is
+
     def drawn(c):
-        last[0] = picture(c)
+        last[0] = picture(c) + turned
+        turned.clear()
+        if c.rd(READING, 4) == 1:                  # the read is in by the next frame
+            c.wr(READING, 4, 2)
         return 0
     cpu.hooks[FRAME_END] = drawn
+
+    def model(c):
+        """The turning model drawn: whose, where, its angles as they stand."""
+        turned[:] = ["model %d %s" % (read_of[0], " ".join(str((c.rd(GP + o, 2) ^ 0x8000) - 0x8000) for o in (0x180, 0x182, 0x184, 0x188, 0x18A, 0x18C)))]
+        return 0
+
+    def begun(c):
+        read_of[0] = c.rd(GP + 0x28, 1)
+    cpu.hooks[MODEL_DRAW] = model
+    cpu.watch[MODEL_LOAD] = begun
+    cpu.hooks[READ_C] = lambda c: 1                # its sectors
 
     def aside(c):
         """Of sub_80027198 the music's volume as the menu comes up, for its slider and its end, and the look (panel_colours)."""
@@ -136,13 +158,19 @@ def install(cpu, st, rg, card=None):
             return                                 # menu_inn from inside itself: never
         ra = c.r[31]
         up.append({"menu": NAMES[c.pc] if c.pc in NAMES else "title" if c.pc == TITLE_SCREEN else "save", "words": [], "heard": [], "pages": [], "shown": [],
-                   "pulse": [mipsrun.s32(c.rd(PULSES + 4 * i, 4)) for i in range(3)]})
+                   "pulse": [mipsrun.s32(c.rd(PULSES + 4 * i, 4)) for i in range(3)],
+                   "model": [read_of[0], bytes(c.ram[MODEL & 0x1FFFFF:][:0x178]).hex()]})
         if card:
             up[-1].update(card=packed(card.image), event=card.event, boxes=[])
         c.wr(PRIM, 4, SCRATCH)
+        was_sum = c.hooks.get(CHECKSUM)
+        c.hooks[CHECKSUM] = lambda _c: 0           # the model's, good
 
         def done(c2):
             del c2.watch[ra]
+            c2.hooks.pop(CHECKSUM)
+            if was_sum:
+                c2.hooks[CHECKSUM] = was_sum
             m = up.pop()
             m.update(kept(c2))
             if m["menu"] == "title":
@@ -166,7 +194,8 @@ def install(cpu, st, rg, card=None):
             w = cancel
         else:
             w = rg.choice((UP, DOWN, DOWN, DOWN, confirm, confirm, confirm, confirm, cancel, LEFT, RIGHT, TRIANGLE,
-                           rg.choice((SELECT, START, L1 | R1, L1, R1, 0x40 | 0x20, rg.randrange(0x10000))), 0))
+                           rg.choice((SELECT, START, rg.choice((SELECT, START)) | rg.choice((1, 2, 4, 8, 0x10, 0x80)),      # the thing turned and moved by hand
+                                      L1 | R1, L1, R1, 0x40 | 0x20, rg.randrange(0x10000))), 0))
         words.append(w)
         up[-1]["shown"].append(last[0] if whole else summed(last[0]))
         return w
@@ -180,7 +209,7 @@ def install(cpu, st, rg, card=None):
     cpu.hooks[SEQ_VOLUME] = lambda c: heard(["music", mipsrun.s32(c.r[5]), mipsrun.s32(c.r[6])]) or 0
 
     def read(c):
-        if up and c.r[4] in (6, 8):                # ITEM.T: a description, a map, a paper; STALK.T: a line said before
+        if up and c.r[4] in (6, 8) and c.r[31] != MODEL_LOAD + 0x20:                # ITEM.T: a description, a map, a paper; STALK.T: a line said before
             up[-1]["pages"].append([c.r[4], c.r[5]])
         c.wr(READING, 4, 0)
         return 0x2000

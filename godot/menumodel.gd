@@ -154,7 +154,7 @@ static func turn(w: PackedByteArray, arg: int, on: bool, good: bool) -> bool:
 
 # sub_80027c8c as a list goes: the read under way waited for (menu_read_wait),
 # the model let go and nothing picked; the CD's callbacks put back.
-# @orig game:0x80027c94 sub_80027c8c+0x8  status:transcribed -- the model let go (sub_80027b5c) and gp+0x28 -1; the wait for the read and the callbacks are Godot's (the read is at once)
+# @orig game:0x80027c94 sub_80027c8c+0x8  status:verified -- the model let go (sub_80027b5c) and gp+0x28 -1, which thing turns and its angles before every word of the game's own menus: tools/worldframe.py --only menu, 6502 of 6502 frames over all 28 levels; the wait for the read and the callbacks are Godot's (the read is at once)
 static func close(w: PackedByteArray) -> void:
 	release(w)
 	w.encode_s32(PENDING, -1)
