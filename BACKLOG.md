@@ -1897,6 +1897,18 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: every sound lost its first sixtieth of a second (2026-12-26).**
+`spu.gd` gave Godot's players the level each voice's envelope had come to at
+the last vertical blank, and a voice just keyed on has come to 0: it began to
+play at once and at -80 dB, and was let up at the next blank. The chip's attack
+is over in a few samples for nearly every tone there is -- of the disc's 445,
+half are at 0.98 of their loudness over the whole of that first blank -- so what
+was lost was the blow itself: the front of a step, a hit, a door, and of every
+note of the music. A voice is given now the mean of what its envelope does until
+the next blank (`_coming`), from the key-on and the key-off as they come, and a
+volume the moment libsnd writes it; the self-test holds it to the
+sample-by-sample reference, 160 of 160 envelopes.
+
 **Found later, and fixed: a page hurried through, and with what (2026-12-26).**
 `load_entry` marks in the player's buttons whether the page was shut by USE --
 what `script_interpreter` asks before the next line -- in three places, and the

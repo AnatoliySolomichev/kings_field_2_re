@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-2021 functions in 86 files: **884 reproduce
-code of the game** and 1137 are the port's own
-(324 check, 54 data, 282 engine, 477 helper). 982 markers, 2019 addresses cited in
+2022 functions in 86 files: **884 reproduce
+code of the game** and 1138 are the port's own
+(324 check, 54 data, 283 engine, 477 helper). 982 markers, 2019 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -2450,46 +2450,46 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 | [`_libsnd_state`](godot/selftest.gd#L7637) | — port's own, *check*: a KFLibSnd's state as the cases keep it | |
 | [`_libsnd_state_of`](godot/selftest.gd#L7645) | — port's own, *check*: a case's state as _libsnd_state gives it | |
 | [`_spu`](godot/selftest.gd#L7656) | — port's own, *check* | |
-| [`_carry`](godot/selftest.gd#L7727) | — port's own, *check* | |
-| [`_conversations`](godot/selftest.gd#L7782) | — port's own, *check* | |
-| [`_menus`](godot/selftest.gd#L7831) | — port's own, *check* | |
-| [`_menu_model`](godot/selftest.gd#L8285) | — port's own, *check*: KFMenuModel.draw against the snapshots' packets | |
-| [`_use_items`](godot/selftest.gd#L8333) | — port's own, *check*: a primitive list with every number an int and every pair an array, for comparing | |
-| [`_hooks`](godot/selftest.gd#L8462) | — port's own, *check* | |
-| [`_level_ins`](godot/selftest.gd#L8529) | — port's own, *check* | |
-| [`_title_menu`](godot/selftest.gd#L8611) | — port's own, *check*: opening.gd's title_layer_c and title_confirm_fade against OPEN.EXE's own | |
-| [`_ending`](godot/selftest.gd#L8754) | — port's own, *check* | |
-| [`_lake_runs`](godot/selftest.gd#L8802) | — port's own, *check* | |
-| [`_barrels`](godot/selftest.gd#L8846) | — port's own, *check* | |
-| [`_fountains`](godot/selftest.gd#L8891) | — port's own, *check* | |
-| [`_ticks`](godot/selftest.gd#L8944) | — port's own, *check* | |
-| [`_ticks_whole`](godot/selftest.gd#L8992) | — port's own, *check* | |
-| [`_scenes`](godot/selftest.gd#L9047) | — port's own, *check* | |
-| [`_traps`](godot/selftest.gd#L9101) | — port's own, *check* | |
-| [`_warps`](godot/selftest.gd#L9211) | — port's own, *check* | |
-| [`_levers`](godot/selftest.gd#L9303) | — port's own, *check* | |
-| [`_teleports`](godot/selftest.gd#L9350) | — port's own, *check* | |
-| [`_deaths`](godot/selftest.gd#L9394) | — port's own, *check* | |
-| [`_give_takes`](godot/selftest.gd#L9437) | — port's own, *check* | |
-| [`_trigger_runs`](godot/selftest.gd#L9494) | — port's own, *check* | |
-| [`_use_world`](godot/selftest.gd#L9535) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
-| [`_map_view`](godot/selftest.gd#L9566) | — port's own, *check* | |
-| [`_card_question`](godot/selftest.gd#L9692) | — port's own, *check* | |
-| [`_sage`](godot/selftest.gd#L9842) | — port's own, *check* | |
-| [`_pause_screen`](godot/selftest.gd#L9917) | — port's own, *check*: the PAUSE screen against the game's own | |
-| [`_smith`](godot/selftest.gd#L9995) | — port's own, *check* | |
-| [`_records_run`](godot/selftest.gd#L10126) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
-| [`_records`](godot/selftest.gd#L10143) | — port's own, *check* | |
-| [`_norm`](godot/selftest.gd#L10214) | — port's own, *check* | |
-| [`_inscriptions`](godot/selftest.gd#L10238) | — port's own, *check*: document.gd against readcheck.json | |
-| [`_page_quads`](godot/selftest.gd#L10284) | — port's own, *check*: a frame of the page's quads against the nodes' | |
-| [`_damage`](godot/selftest.gd#L10307) | — port's own, *check* | |
-| [`_scripts`](godot/selftest.gd#L10350) | — port's own, *check* | |
-| [`_equip`](godot/selftest.gd#L10419) | — port's own, *check* | |
-| [`_objects`](godot/selftest.gd#L10452) | — port's own, *check* | |
-| [`_directions`](godot/selftest.gd#L10487) | — port's own, *check* | |
-| [`_angles`](godot/selftest.gd#L10518) | — port's own, *check* | |
-| [`_levels`](godot/selftest.gd#L10547) | — port's own, *check* | |
+| [`_carry`](godot/selftest.gd#L7733) | — port's own, *check* | |
+| [`_conversations`](godot/selftest.gd#L7788) | — port's own, *check* | |
+| [`_menus`](godot/selftest.gd#L7837) | — port's own, *check* | |
+| [`_menu_model`](godot/selftest.gd#L8291) | — port's own, *check*: KFMenuModel.draw against the snapshots' packets | |
+| [`_use_items`](godot/selftest.gd#L8339) | — port's own, *check*: a primitive list with every number an int and every pair an array, for comparing | |
+| [`_hooks`](godot/selftest.gd#L8468) | — port's own, *check* | |
+| [`_level_ins`](godot/selftest.gd#L8535) | — port's own, *check* | |
+| [`_title_menu`](godot/selftest.gd#L8617) | — port's own, *check*: opening.gd's title_layer_c and title_confirm_fade against OPEN.EXE's own | |
+| [`_ending`](godot/selftest.gd#L8760) | — port's own, *check* | |
+| [`_lake_runs`](godot/selftest.gd#L8808) | — port's own, *check* | |
+| [`_barrels`](godot/selftest.gd#L8852) | — port's own, *check* | |
+| [`_fountains`](godot/selftest.gd#L8897) | — port's own, *check* | |
+| [`_ticks`](godot/selftest.gd#L8950) | — port's own, *check* | |
+| [`_ticks_whole`](godot/selftest.gd#L8998) | — port's own, *check* | |
+| [`_scenes`](godot/selftest.gd#L9053) | — port's own, *check* | |
+| [`_traps`](godot/selftest.gd#L9107) | — port's own, *check* | |
+| [`_warps`](godot/selftest.gd#L9217) | — port's own, *check* | |
+| [`_levers`](godot/selftest.gd#L9309) | — port's own, *check* | |
+| [`_teleports`](godot/selftest.gd#L9356) | — port's own, *check* | |
+| [`_deaths`](godot/selftest.gd#L9400) | — port's own, *check* | |
+| [`_give_takes`](godot/selftest.gd#L9443) | — port's own, *check* | |
+| [`_trigger_runs`](godot/selftest.gd#L9500) | — port's own, *check* | |
+| [`_use_world`](godot/selftest.gd#L9541) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
+| [`_map_view`](godot/selftest.gd#L9572) | — port's own, *check* | |
+| [`_card_question`](godot/selftest.gd#L9698) | — port's own, *check* | |
+| [`_sage`](godot/selftest.gd#L9848) | — port's own, *check* | |
+| [`_pause_screen`](godot/selftest.gd#L9923) | — port's own, *check*: the PAUSE screen against the game's own | |
+| [`_smith`](godot/selftest.gd#L10001) | — port's own, *check* | |
+| [`_records_run`](godot/selftest.gd#L10132) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
+| [`_records`](godot/selftest.gd#L10149) | — port's own, *check* | |
+| [`_norm`](godot/selftest.gd#L10220) | — port's own, *check* | |
+| [`_inscriptions`](godot/selftest.gd#L10244) | — port's own, *check*: document.gd against readcheck.json | |
+| [`_page_quads`](godot/selftest.gd#L10290) | — port's own, *check*: a frame of the page's quads against the nodes' | |
+| [`_damage`](godot/selftest.gd#L10313) | — port's own, *check* | |
+| [`_scripts`](godot/selftest.gd#L10356) | — port's own, *check* | |
+| [`_equip`](godot/selftest.gd#L10425) | — port's own, *check* | |
+| [`_objects`](godot/selftest.gd#L10458) | — port's own, *check* | |
+| [`_directions`](godot/selftest.gd#L10493) | — port's own, *check* | |
+| [`_angles`](godot/selftest.gd#L10524) | — port's own, *check* | |
+| [`_levels`](godot/selftest.gd#L10553) | — port's own, *check* | |
 
 ### [`godot/seq.gd`](godot/seq.gd)
 
@@ -2547,25 +2547,26 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_init`](godot/spu.gd#L58) | — port's own, *engine*: the voices, and two players each on a bus that keeps only its own ear: all before the tree has it, so the sound can be asked for at once | |
-| [`_ready`](godot/spu.gd#L81) | — port's own, *engine*: in the tree, the reverb made and its two buses with it | |
-| [`_notification`](godot/spu.gd#L90) | — port's own, *engine*: the chip gone, its two buses with it | |
-| [`_route`](godot/spu.gd#L102) | — port's own, *engine*: the voices of `which` put on the bus their EON bit says | |
-| [`_bus`](godot/spu.gd#L112) | — port's own, *engine*: a bus panned all the way to one side, once | |
-| [`place`](godot/spu.gd#L126) | — port's own, *engine*: the samples by address, as open_head lays the addresses out | |
-| [`write`](godot/spu.gd#L142) | — port's own, *engine*: the chip's registers written: a key-on starts a voice, a key-off releases it | |
-| [`_key_on`](godot/spu.gd#L182) | — port's own, *engine*: a key-on: the envelope from 0 in its attack, the sample from its address | |
-| [`_pitch`](godot/spu.gd#L204) | — port's own, *engine*: the pitch register as Godot's pitch scale (0x1000 the sample's own rate; the chip goes no higher than 0x3fff) | |
-| [`reset`](godot/spu.gd#L214) | — port's own, *engine*: the chip reset, its voices off | |
-| [`envx`](godot/spu.gd#L234) | — port's own, *engine*: the chip's ENVX registers | |
-| [`vblank`](godot/spu.gd#L242) | — port's own, *engine*: the chip's 735 samples a vertical blank | |
-| [`main_gain`](godot/spu.gd#L260) | — port's own, *engine*: psx-spx's main volume in its fixed mode | |
-| [`_gain`](godot/spu.gd#L266) | — port's own, *engine*: the voice's two volumes times its envelope and the main volume, onto its players | |
-| [`_rate`](godot/spu.gd#L283) | — port's own, *engine*: psx-spx's ADSR word layout, as tools/spu.py rate | |
-| [`_begin`](godot/spu.gd#L305) | — port's own, *engine*: psx-spx's envelope step, as tools/spu.py Voice._begin | |
-| [`_envelope`](godot/spu.gd#L325) | — port's own, *engine*: psx-spx's envelope, counted in samples (tools/spu.py) | |
-| [`_alike`](godot/spu.gd#L358) | — port's own, *helper*: the run of envelope steps alike, for _envelope | |
-| [`envelope_run`](godot/spu.gd#L395) | — port's own, *check*: the envelope against tools/spu.py's, a blank at a time | |
+| [`_init`](godot/spu.gd#L60) | — port's own, *engine*: the voices, and two players each on a bus that keeps only its own ear: all before the tree has it, so the sound can be asked for at once | |
+| [`_ready`](godot/spu.gd#L83) | — port's own, *engine*: in the tree, the reverb made and its two buses with it | |
+| [`_notification`](godot/spu.gd#L92) | — port's own, *engine*: the chip gone, its two buses with it | |
+| [`_route`](godot/spu.gd#L104) | — port's own, *engine*: the voices of `which` put on the bus their EON bit says | |
+| [`_bus`](godot/spu.gd#L114) | — port's own, *engine*: a bus panned all the way to one side, once | |
+| [`place`](godot/spu.gd#L128) | — port's own, *engine*: the samples by address, as open_head lays the addresses out | |
+| [`write`](godot/spu.gd#L144) | — port's own, *engine*: the chip's registers written: a key-on starts a voice, a key-off releases it | |
+| [`_key_on`](godot/spu.gd#L187) | — port's own, *engine*: a key-on: the envelope from 0 in its attack, the sample from its address | |
+| [`_pitch`](godot/spu.gd#L210) | — port's own, *engine*: the pitch register as Godot's pitch scale (0x1000 the sample's own rate; the chip goes no higher than 0x3fff) | |
+| [`reset`](godot/spu.gd#L220) | — port's own, *engine*: the chip reset, its voices off | |
+| [`envx`](godot/spu.gd#L240) | — port's own, *engine*: the chip's ENVX registers | |
+| [`vblank`](godot/spu.gd#L248) | — port's own, *engine*: the chip's 735 samples a vertical blank | |
+| [`main_gain`](godot/spu.gd#L266) | — port's own, *engine*: psx-spx's main volume in its fixed mode | |
+| [`_gain`](godot/spu.gd#L272) | — port's own, *engine*: the voice's two volumes times its envelope and the main volume, onto its players | |
+| [`_coming`](godot/spu.gd#L293) | — port's own, *engine*: the chip's envelope as Godot's volumes take it | |
+| [`_rate`](godot/spu.gd#L308) | — port's own, *engine*: psx-spx's ADSR word layout, as tools/spu.py rate | |
+| [`_begin`](godot/spu.gd#L330) | — port's own, *engine*: psx-spx's envelope step, as tools/spu.py Voice._begin | |
+| [`_envelope`](godot/spu.gd#L350) | — port's own, *engine*: psx-spx's envelope, counted in samples (tools/spu.py) | |
+| [`_alike`](godot/spu.gd#L387) | — port's own, *helper*: the run of envelope steps alike, for _envelope | |
+| [`envelope_run`](godot/spu.gd#L424) | — port's own, *check*: the envelope against tools/spu.py's, a blank at a time | |
 
 ### [`godot/talk.gd`](godot/talk.gd)
 

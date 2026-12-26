@@ -27,7 +27,8 @@ extends Node
 # game: the sample is decoded once (tools/vab.py voice_decode), so a loop's
 # first samples come round with the first pass's filter state; Godot
 # resamples linearly where the SPU interpolates over four; the envelope
-# reaches Godot's players at each vertical blank, not each sample; the
+# reaches Godot's players at each vertical blank, as the mean of what it does
+# until the next (_coming), not each sample; the
 # noise is not here; the pitch's modulation is not; the main volume is laid on
 # the voices before the reverb hears them, not on what comes back; and a
 # movie's sound, which on the console passes the main volume with the voices,
@@ -43,6 +44,7 @@ var phase := PackedInt32Array()
 var level := PackedInt32Array()      # ENVX
 var wait := PackedInt32Array()       # samples to the envelope's next step
 var pend := PackedInt32Array()       # and the step it takes then
+var under := 0                       # what _envelope's last run lay over: the level times its samples, added up
 var pos := PackedFloat64Array()      # where in its sample, in samples
 var sample: Array = []               # the sample each voice plays, or {}
 var samples := {}                    # address / 8 -> {"stream", "length", "loop"}
@@ -146,6 +148,8 @@ func write(off: int, value: int) -> void:
 		var v := off >> 4
 		if (off & 0xF) == 4 and phase[v] != OFF:
 			_pitch(v)
+		elif (off & 0xF) < 4 and phase[v] != OFF:
+			_gain(v)
 		return
 	match off:
 		0x180, 0x182:
@@ -163,6 +167,7 @@ func write(off: int, value: int) -> void:
 				if value & (1 << b) and base + b < VOICES and phase[base + b] != OFF:
 					phase[base + b] = RELEASE
 					_begin(base + b)
+					_gain(base + b)
 		0x198:
 			var was := reverb
 			reverb = (reverb & 0xFF0000) | value
@@ -194,10 +199,11 @@ func _key_on(v: int) -> void:
 	for p in players[v]:
 		var ap := p as AudioStreamPlayer
 		ap.stream = s["stream"]
-		ap.volume_db = -80.0
-		if ap.is_inside_tree():
-			ap.play()
 	_pitch(v)
+	_gain(v)                          # as loud as its attack gets it to by the next blank, from the first sample
+	for p in players[v]:
+		if (p as AudioStreamPlayer).is_inside_tree():
+			(p as AudioStreamPlayer).play()
 
 
 # @port engine -- the pitch register as Godot's pitch scale (0x1000 the sample's own rate; the chip goes no higher than 0x3fff)
@@ -265,7 +271,7 @@ static func main_gain(reg: int) -> float:
 # @port engine -- the voice's two volumes times its envelope and the main volume, onto its players
 func _gain(v: int) -> void:
 	var on := phase[v] != OFF
-	var e := level[v] / 32768.0
+	var e := _coming(v) / 32768.0 if on else 0.0
 	for i in 2:
 		var ap := players[v][i] as AudioStreamPlayer
 		if not on:
@@ -275,6 +281,25 @@ func _gain(v: int) -> void:
 		var reg := regs[v * 8 + i]
 		var g := (reg & 0x7FFF) / 16384.0 if (reg & 0x8000) == 0 else 0.0
 		ap.volume_db = linear_to_db(maxf(g * e * main_gain(main[i]), 0.00001))
+
+
+# How loud the voice's envelope is over the blank to come: Godot's players
+# take a volume at a blank and not a sample, so they are given the mean of
+# the levels its samples have, the voice's own left as it stands. Until
+# 2026-12-26 they had the level at the blank before, which for a voice just
+# keyed on is 0: the first sixtieth of a second of every sound was silent,
+# and with it the blow of a blow.
+# @port engine -- the chip's envelope as Godot's volumes take it
+func _coming(v: int) -> float:
+	if pend[v] == 0:
+		return level[v]
+	var keep := [phase[v], level[v], wait[v], pend[v]]
+	_envelope(v, VBLANK)
+	phase[v] = keep[0]
+	level[v] = keep[1]
+	wait[v] = keep[2]
+	pend[v] = keep[3]
+	return float(under) / VBLANK
 
 
 # The ADSR's four parts: [shift, step, exponential, decreasing] for the
@@ -324,10 +349,13 @@ func _begin(v: int) -> void:
 # @port engine -- psx-spx's envelope, counted in samples (tools/spu.py)
 func _envelope(v: int, n: int) -> void:
 	var sustain := ((regs[v * 8 + 4] & 0xF) + 1) * 0x800
+	under = 0
 	while n > 0 and phase[v] != OFF:
 		if wait[v] > n:
+			under += n * level[v]
 			wait[v] -= n
 			return
+		under += wait[v] * level[v]
 		n -= wait[v]
 		level[v] = clampi(level[v] + pend[v], 0, 0x7FFF)
 		match phase[v]:
@@ -346,6 +374,7 @@ func _envelope(v: int, n: int) -> void:
 		var k := _alike(v, sustain)
 		if k > 0:
 			k = mini(k, n / wait[v])
+			under += wait[v] * (k * level[v] + pend[v] * k * (k - 1) / 2)
 			level[v] += k * pend[v]
 			n -= k * wait[v]
 
@@ -390,9 +419,9 @@ func _alike(v: int, sustain: int) -> int:
 
 # The envelope alone, for the self-test: voice 0 keyed on with these two
 # words and no sample, keyed off before blank `off` (or never), and ENVX
-# after each blank.
+# after each blank; into `mean`, the levels of each blank's samples added up.
 # @port check -- the envelope against tools/spu.py's, a blank at a time
-func envelope_run(a1: int, a2: int, blanks: int, off: int) -> Array:
+func envelope_run(a1: int, a2: int, blanks: int, off: int, mean := []) -> Array:
 	if regs.is_empty():
 		regs.resize(VOICES * 8)
 		phase.resize(VOICES)
@@ -409,6 +438,7 @@ func envelope_run(a1: int, a2: int, blanks: int, off: int) -> Array:
 		if b == off and phase[0] != OFF:
 			phase[0] = RELEASE
 			_begin(0)
+		mean.append(roundi(_coming(0) * VBLANK) if phase[0] != OFF else 0)
 		_envelope(0, VBLANK)
 		out.append(level[0])
 	return out

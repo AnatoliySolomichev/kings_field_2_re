@@ -9143,7 +9143,10 @@ end loops back if the end repeats, else the voice is silent at once.
 `tools/spu.py` runs the envelope a sample at a time; `godot/spu.gd` takes
 steps that come out alike together and the self-test holds it to the
 reference, **160 of 160 envelopes, 11 460 blanks** -- two of this project's
-readings, not the chip. The samples are the disc's (`tools/vab.py --godot`
+readings, not the chip. A voice is given, at each blank, the mean of the levels
+its samples have until the next (`spu.gd _coming`, held to the reference with
+the envelopes): 443 of the 445 tones are past half their loudness within the
+first, half of them at 0.98 of it over the whole of it. The samples are the disc's (`tools/vab.py --godot`
 decodes each as a voice plays it, to its first end; 92 of the 433 loop as a
 voice plays them, none of pair 0's, the system bank's).
 
@@ -9162,7 +9165,7 @@ compared.
 What the port does not do that the chip does: Gaussian interpolation (Godot
 resamples linearly), the noise, pitch modulation, a loop's filter state on its second pass (the
 sample is decoded once), and the envelope between blanks (Godot's players
-take it at each). The main volume is in since 2026-12-25 (SsSetMVol,
+take a volume at each). The main volume is in since 2026-12-25 (SsSetMVol,
 `0x800699d8`: each side by 129, 15 bits, `0x7f` the whole, into `0x1f801d80`
 and `0x1f801d82` at once, not on the tick): 0 in `sub_8001509c`, `0x7f` at
 game_main's `0x80014da4` and in `sub_80015240`, 0 in `sub_80015354`, and by

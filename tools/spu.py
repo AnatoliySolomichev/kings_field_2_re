@@ -106,17 +106,22 @@ class Voice:
         self._begin()
 
 
-def run(a1, a2, blanks, off_at=-1):
+def run(a1, a2, blanks, off_at=-1, under=None):
     """ENVX after each of `blanks` vertical blanks, the key-off at blank
-    `off_at` (before its samples) or never."""
+    `off_at` (before its samples) or never; with `under`, a list, the levels
+    each blank's samples have, added up."""
     v = Voice(a1, a2)
     out = []
     for b in range(blanks):
         if b == off_at:
             v.key_off()
+        lay = 0
         for _ in range(VBLANK):
+            lay += v.level
             v.sample()
         out.append(v.level)
+        if under is not None:
+            under.append(lay)
     return out
 
 
@@ -253,7 +258,8 @@ def export(out_dir, n=160, seed=0xAD5):
         a1, a2 = _words(rng)
         blanks = rng.choice((30, 60, 120))
         off = rng.choice((-1, rng.randrange(blanks), rng.randrange(1, 20)))
-        cases.append({"adsr": [a1, a2], "off": off, "envx": run(a1, a2, blanks, off)})
+        under = []
+        cases.append({"adsr": [a1, a2], "off": off, "envx": run(a1, a2, blanks, off, under), "under": under})
     path = os.path.join(out_dir, "spucheck.json")
     with open(path, "w") as fh:
         json.dump({"cases": cases, "reverb": reverb_cases(rng)}, fh, separators=(",", ":"))

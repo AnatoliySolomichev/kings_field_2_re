@@ -7666,7 +7666,8 @@ func _spu() -> bool:
 	for c in d["cases"]:
 		var a: Array = _ints(c["adsr"])
 		var want: Array = _ints(c["envx"])
-		var got := s.envelope_run(a[0], a[1], want.size(), int(c["off"]))
+		var mean := []
+		var got := s.envelope_run(a[0], a[1], want.size(), int(c["off"]), mean)
 		n += 1
 		blanks += want.size()
 		if str(got) != str(want):
@@ -7677,8 +7678,13 @@ func _spu() -> bool:
 					i += 1
 				first = "adsr %x %x off %d: blank %d godot %s python %s" % [a[0], a[1],
 					int(c["off"]), i, str(got.slice(i, i + 4)), str(want.slice(i, i + 4))]
+		elif str(mean) != str(_ints(c["under"])):
+			bad += 1
+			if first == "":
+				first = "adsr %x %x off %d, the levels under each blank: godot %s python %s" % [a[0], a[1],
+					int(c["off"]), str(mean.slice(0, 6)), str(_ints(c["under"]).slice(0, 6))]
 	s.free()
-	print("the chip: %d of %d envelopes, %d blanks, as tools/spu.py's sample by sample" % [
+	print("the chip: %d of %d envelopes, %d blanks, as tools/spu.py's sample by sample, and what its voices are given for each" % [
 		n - bad, n, blanks])
 	var sound = JSON.parse_string(FileAccess.get_file_as_string("res://sound.json"))
 	var rooms := 0
