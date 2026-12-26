@@ -8819,12 +8819,36 @@ func _title_menu() -> bool:
 			rok += 1
 		elif first == "":
 			first = "movie_rect %d: godot %s, OPEN.EXE %s" % [int(c[0]), str(op.movie_rect(int(c[0]))), str(c.slice(1, 5))]
-	var whole := _title_whole(d.get("main", {}))
+	var whole := _title_whole(d.get("main", {})) and _title_cards(d.get("cards", []))
 	print("the title's menu: %d of %d runs of OPEN.EXE's own title_layer_c, the colours less the fade, the answer and the pulse; %d of %d choices of its title_confirm_fade, frame for frame; %d of %d runs of its title_layer_a and _b, every primitive; %d of %d calls of its title_menu and %d of %d of its play_sound; the menu's bank %s; %d of %d of its movies' pictures" % [ok, n, cok, (d["confirm"] as Array).size(), abok, abn, mok, mn, pok, pn, bank_said, rok, rn])
 	if first != "":
 		print("  first difference: " + first)
 	return ok == n and cok == (d["confirm"] as Array).size() and abok == abn and mok == mn \
 		and pok == pn and bank_ok and rok == rn and whole
+
+
+# The saves the title counts on a card, against OPEN.EXE's own card_probe and
+# card_list_saves over the same card.
+# @port check -- KFCard.saves' count against OPEN.EXE's own (tools/title.py card_runs)
+func _title_cards(cards: Array) -> bool:
+	var path := "user://titlecards%d.mcd" % OS.get_process_id()
+	var ok := 0
+	var first := ""
+	for c in cards:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_buffer(Marshalls.base64_to_raw(str(c["card"])).decompress(KFCard.CARD_SIZE, FileAccess.COMPRESSION_DEFLATE))
+		f.close()
+		var got := KFCard.saves([path]).size()
+		if got == int(c["saves"]):
+			ok += 1
+		elif first == "":
+			first = "card %d: godot %d saves, OPEN.EXE %d" % [ok, got, int(c["saves"])]
+	if not cards.is_empty():
+		DirAccess.remove_absolute(path)
+	print("the title's cards: %d of %d counted as OPEN.EXE's own card_probe and card_list_saves count them" % [ok, cards.size()])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == cards.size()
 
 
 # open_main run beside OPEN.EXE's own, from its entry to its return, wait by

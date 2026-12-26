@@ -356,7 +356,7 @@ static func write_slot(slot: int, f: Dictionary) -> int:
 # card_list_saves (open:0x80014264) counts the files whose first twelve
 # characters are BASLUS-00255 and files each at its digit; the slot is that
 # digit. [{path, slot, data, title, valid}], by slot.
-# @orig open:0x80014264 card_list_saves  status:transcribed -- the names, by their twelve characters, each at its digit; reading the directory is the BIOS's (files)
+# @orig open:0x80014264 card_list_saves  status:verified -- how many it finds, after card_probe, on 60 cards of every kind: tools/title.py card_runs, OPEN.EXE's own, the self-test this to it; each at its digit, as GAME.EXE's copy lists them (0x800281c4); reading the directory is the BIOS's (files)
 static func saves(paths := []) -> Array:
 	var out := []
 	for path in (paths if not paths.is_empty() else card_paths()):

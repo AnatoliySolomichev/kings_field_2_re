@@ -1914,6 +1914,11 @@ break the three routines fail there.
 The models it lends the game's code go round in the memory they have, so levels
 25 and 27 no longer end a sequence for want of room.
 
+**Checked: the saves the title counts (2026-12-26).**
+`OPEN.EXE`'s own `card_probe` and `card_list_saves` over 60 cards -- this game's
+saves, other games' files, a neighbour's name one figure off, full, not
+formatted (`tools/title.py card_runs`): the port counts as many on all of them.
+
 **Found later, and fixed: the levels' code puts out the picture's tint, and a statue's guard leaves its mark (2026-12-26).**
 * `sub_8003da10` with `(0, 0, 0, 0, 1)`, which level 6's lesson (`0x801e8a1c`)
   and level 8's fountain call after their light, sets the record a blow's red

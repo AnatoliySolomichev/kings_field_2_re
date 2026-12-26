@@ -540,7 +540,7 @@ def main(quick=False, only_check=False, since=None):
         ["opcode 0xe8, the game's", "level 7's pedestal", "  "]))
     steps.append((["tools/title.py", "--check"],
         "the title's menu, against OPEN.EXE's own title_layer_c and title_confirm_fade, its menu, its sounds and open_main whole",
-        ["open_main whole", "title_layer_c, OPEN.EXE's own", "title_confirm_fade, OPEN.EXE's own",
+        ["open_main whole", "card_probe and card_list_saves", "title_layer_c, OPEN.EXE's own", "title_confirm_fade, OPEN.EXE's own",
          "title_layer_a and title_layer_b, OPEN.EXE's own", "title_menu, OPEN.EXE's own",
          "play_sound, OPEN.EXE's own", "the menu's bank", "the movies' picture",
          "first difference"]))

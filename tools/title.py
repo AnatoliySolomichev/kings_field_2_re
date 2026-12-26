@@ -64,7 +64,8 @@ and `sub_800126ac` over the disc's OP.D, what is the console's stood in for.
 **`open_main` whole** (`main_runs`): from its entry to its return, a word of
 the pad for each wait, the card asked anew each time, the movies a few frames
 long. What the program does between two waits is a step; the self-test runs
-godot/opening.gd's beside it, step by step.
+godot/opening.gd's beside it, step by step. And its two card routines over
+cards of every kind (`card_runs`), for godot/card.gd's count of the saves.
 """
 import json
 import os
@@ -757,6 +758,52 @@ def main_runs(n=40, seed=0x7175, most=2600):
     return out
 
 
+# OPEN.EXE's own thunks into the BIOS for the card: the tests of its events, and the calls memcard.py Bios answers
+CARD_EVENTS = {0x80014B60: "test", 0x800144AC: "clear", 0x8002C16C: "info"}
+CARD_CALLS = {0x80014B90: "first", 0x80014B40: "next", 0x80014B80: "open", 0x80014BC0: "memset", 0x80014BD0: "strcat",
+              0x80014BE0: "strncmp", 0x80014BF0: "atoi"}
+
+
+def card_runs(n=60, seed=0x7176):
+    """card_probe and card_list_saves run over cards of every kind -- saves of
+    this game by their digits, other games' files, full or not formatted --
+    as open_main runs them for the title: the card packed, and the saves it
+    goes on with."""
+    import base64
+    import zlib
+
+    import memcard
+    import mipsrun
+    rng, out = random.Random(seed), []
+    for _ in range(n):
+        maker = mipsrun.CPU(bytearray(0x200000))
+        bios = memcard.Bios(maker, memcard.blank())
+        names = [memcard.NAME + d.encode() for d in rng.sample("123456789", rng.randrange(6))]
+        names += [b"BESLES-%05d%d" % (rng.randrange(100000), k) for k in range(rng.choice((0, 0, 1, 3, 9)))]
+        names += [b"BASLUS-0025" + rng.choice((b"41", b"61", b"4X"))] * (rng.random() < 0.3)      # a neighbour's by one figure
+        rng.shuffle(names)
+        for name in names:
+            memcard.put(maker, 0x80100000, b"bu00:" + name + b"\0")
+            maker.r[4], maker.r[5] = 0x80100000, rng.choice((1, 3, 3)) << 16 | 0x200
+            bios.open(maker)
+        image = bytes(bios.image) if rng.random() < 0.85 else bytes(memcard.CARD_SIZE)
+        cpu, event, asked = _cpu(), rng.choice((0, 0, 0, 2)), [0]
+        own = memcard.Bios(maker, image)
+
+        def test(_c, event=event, asked=asked):            # card_event_wait's four in turn: the one that has come
+            asked[0] += 1
+            return int((asked[0] - 1) % 4 == event)
+        cpu.hooks.update({a: lambda c: 0 for a in (0x80014B10, 0x80014B30)})
+        cpu.hooks.update({a: getattr(own, k) for a, k in CARD_CALLS.items()})
+        cpu.hooks.update({a: test if k == "test" else (lambda c: 0) for a, k in CARD_EVENTS.items()})
+        asked[0] = 0
+        cpu.wr(CHOICE_AT, 4, 0)
+        if cpu.call(CARD_PROBE) == 0:
+            cpu.call(CARD_LIST, 0x80110000, CHOICE_AT)
+        out.append({"card": base64.b64encode(zlib.compress(image, 9)).decode(), "saves": cpu.rd(CHOICE_AT, 4)})
+    return out
+
+
 def main_export(n=40):
     """main_runs for the self-test, the frames drawn once each: a step's is
     its place in `shown`, or -1 when it put none up."""
@@ -792,6 +839,9 @@ def main_check(out=sys.stdout):
 
 def check(out=sys.stdout):
     h = main_check(out)
+    cards = card_runs()
+    print(f"card_probe and card_list_saves, OPEN.EXE's own: {len(cards)} cards, {sum(c['saves'] for c in cards)} saves on "
+          f"{sum(c['saves'] > 0 for c in cards)} of them", file=out)
     a = layer_check(out)
     b = confirm_check(out)
     c = ab_check(out)
@@ -809,7 +859,7 @@ def export(out_dir):
                     "title_menu, play_sound, the menu's bank and open_main whole",
            "layer_runs": layer_runs(60), "confirm": confirm_runs(), "ab_runs": ab_runs(40),
            "menu_runs": menu_runs(), "play_runs": play_runs(), "movie_rects": movie_rect_runs(),
-           "main": main_export()}
+           "main": main_export(), "cards": card_runs()}
     try:
         b = bank_run()
         doc["bank"] = {"id": b["id"], "spu": SPU_FIRST, "head": b["head"]}

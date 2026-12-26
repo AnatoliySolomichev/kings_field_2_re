@@ -706,6 +706,8 @@ waits, the primitives of the frame it puts up, the CD's volume, the calls. One
 run in eight presses START on the first logo and then leaves the title alone.
 The self-test runs `opening.gd`'s `open_main` beside it ("open_main whole": 40
 of 40 runs, 28 269 waits).
+`card_runs` has `card_probe` and `card_list_saves` count the saves of 60 cards
+of every kind, for `godot/card.gd` ("the title's cards").
 
 `ticks.py --check` also runs **level_overlay_tick whole**, GAME.EXE's own,
 over every level with the flag `0x65` branch both ways (`whole_check`):
