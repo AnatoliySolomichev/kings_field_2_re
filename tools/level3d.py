@@ -1890,7 +1890,7 @@ SCENE = """[gd_scene load_steps={load_steps} format=3]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
-background_color = Color(0.02, 0.02, 0.03, 1)
+background_color = Color(0, 0, 0, 1)
 ambient_light_source = 0
 
 [node name="World" type="Node3D"]

@@ -561,14 +561,14 @@ func _call(c: Array) -> void:
 # the pose's four halfwords (pitch, yaw, roll and the pair after). Only the
 # eye and the yaw are read by sound_play_3d; the rest is kept as the game
 # keeps it. player.gd computes the layer through KFCollision._layer.
-# @orig game:0x800156bc audio_listener_set  status:transcribed -- the eye, the cell layer and the angles; sound_play_3d reads the eye and yaw, the rest as the game keeps it
+# @orig game:0x800156bc audio_listener_set  status:verified -- the eye, the cell layer and the angles, unmasked, after every frame: tools/worldframe.py, 54 556 of 54 556 frames of the game's own loop over 28 levels (framecheck.gd _heard); sound_play_3d reads the eye and yaw, the rest as the game keeps it
 func listen(eye: Array, angles: Array, layer: int) -> void:
 	listener = [int(eye[0]), int(eye[1]), int(eye[2])]
 	listener_extra = int(eye[3]) if eye.size() > 3 else 0
 	listener_layer = layer & 0xFFFF
-	listener_angles = [int(angles[0]) & 0xFFF, int(angles[1]) & 0xFFF,
-		int(angles[2]) & 0xFFF, int(angles[3]) & 0xFFFF if angles.size() > 3 else 0]
-	yaw = int(angles[1]) & 0xFFF
+	listener_angles = [int(angles[0]) & 0xFFFF, int(angles[1]) & 0xFFFF,
+		int(angles[2]) & 0xFFFF, int(angles[3]) & 0xFFFF if angles.size() > 3 else 0]
+	yaw = KFSound.s16(int(angles[1]))
 
 
 # The menus' noises (ui_sound), as the game's 73 calls make them.

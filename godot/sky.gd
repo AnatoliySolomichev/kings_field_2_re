@@ -54,6 +54,7 @@ void fragment() {
 
 var on := true                     # sky_on, 0x801aeaea
 var view_byte := 13                # zone_view_byte, 0x801aeae9: game_main's 13 (0x80035604)
+var seen := true                   # its record's own test, object_in_view, as walk.gd _drawn found it this frame
 var player: Node3D
 var dome: Node3D
 var mats: Array[ShaderMaterial] = []   # the dome's, for the brightness
@@ -121,7 +122,7 @@ func zone(k: int, px: int, pz: int) -> void:
 		on = int(got[1]) != 0
 
 
-# @orig game:0x80040fac render_walk+0x4c8  status:verified -- class 0xf0: drawn only while sky_on: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
+# @orig game:0x80040fac render_walk+0x4c8  status:verified -- class 0xf0: drawn only while sky_on and its record's +0x38 by +0x39 cells are in view (walk.gd _drawn), which until 2026-12-26 only the table's mark knew: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
 # @orig game:0x800400ac draw_model_at_eye  status:transcribed -- the dome on the eye; the shader in CODE is its view-space (0, 0x64, 0) and the far ordering table
 func _process(_dt: float) -> void:
 	if dome == null:
@@ -130,7 +131,7 @@ func _process(_dt: float) -> void:
 		bright = KFGame.bright()
 		for s in mats:
 			s.set_shader_parameter("bright", bright)
-	dome.visible = on
+	dome.visible = on and seen
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		global_transform = Transform3D(Basis(), cam.global_position)

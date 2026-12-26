@@ -98,6 +98,7 @@ func _ready() -> void:
 	ai = KFCreatureAI.new()
 	ai.coll = coll
 	ai.rand = Callable(self, "_rand")
+	ai.hear = Callable(self, "_heard")
 	var af := FileAccess.open("res://ai%02d.json" % level, FileAccess.READ)
 	if af:
 		var ad = JSON.parse_string(af.get_as_text())
@@ -447,13 +448,6 @@ func _pass(px: int, pz: int) -> void:
 		# that died was left out, and every one after it chose a frame early
 		n += 1
 		ai.tick(a, kind, p, awake)      # its blows and volleys where its arm calls them (_blow, _launch)
-		if a.has("heard"):
-			_heard(a)
-		if a.has("cued"):               # sound_cue_at of an arm's own (0x1c)
-			var au := KFAudio.get_audio()
-			for c in a["cued"]:
-				au.cue(int(c[0]), [int(a["px"]), int(a["py"]), int(a["pz"])], int(c[1]))
-			a.erase("cued")
 		if a.has("drop"):
 			var lt := get_node_or_null("../Loot")
 			if lt:
@@ -520,11 +514,14 @@ func _phantoms(turned: Array) -> void:
 # The running record's sound the head of actor_tick asked for, through
 # actor_step_sound: the record's +4 plus 0xf0 at the creature, far-carrying
 # (0x6000 and 0x7800) for flag 0x800000; the note ai.gd drew.
-# @orig game:0x80050010 actor_step_sound  status:transcribed -- the two calls, as KFSound.actor_step_sound makes them; the note's roll is ai.gd _head's
+# @orig game:0x80050010 actor_step_sound  status:verified -- the two calls, as KFSound.actor_step_sound makes them, in their place in the frame, the note rolled in ai.gd _head: tools/worldframe.py, every sound of every frame call for call against the game's own loop, 54 556 of 54 556 frames over 28 levels; framecheck.gd _heard
 func _heard(a: Dictionary) -> void:
 	var au := KFAudio.get_audio()
-	var pos := [int(a["px"]), int(a["py"]), int(a["pz"])]
-	for h in a["heard"]:
+	for c in a.get("cued", []):         # sound_cue_at of an arm's own (0x1c)
+		au.cue(int(c[0]), c[2], int(c[1]))
+	a.erase("cued")
+	for h in a.get("heard", []):
+		var pos: Array = h[2]
 		if int(a.get("eflags", 0)) & 0x800000:
 			au.cue(int(h[0]) + 0xF0, pos, int(h[1]), 0x6000, 0x7800)
 		else:

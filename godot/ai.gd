@@ -22,6 +22,7 @@ const HOLD := 0x800                # +0x28: bortecth's hold, set by actor_attack
 
 var coll: KFCollision
 var rand: Callable                 # the BIOS rand, 0..0x7fff
+var hear: Callable                 # actors.gd's, called with the creature as it asks for a sound; none, and "heard" and "cued" wait on it
 
 
 # @port helper -- a halfword, sign-extended
@@ -1265,7 +1266,9 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 				fly_state(a)
 				if not a.has("cued"):
 					a["cued"] = []
-				a["cued"].append([0x32, 0])   # sound_cue_at(0x32, its place, 0x78, 0)
+				a["cued"].append([0x32, 0, [int(a["px"]), int(a["py"]), int(a["pz"])]])   # sound_cue_at(0x32, its place, 0x78, 0)
+				if hear.is_valid():
+					hear.call(a)
 			a["pitch"] = s16(int(a.get("pitch", 0)) + 0x80)
 			a["ry"] = s16(int(a["ry"]) + 0x40)
 			var r1c := move_3d(a, others, player)
@@ -1706,7 +1709,7 @@ func entry17(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -
 # of 0x15 only in its sub 2. Then the flash of flag 0x200000 while the kind
 # has a hit (op 2): +0x84 steps it, +0x16 up by 0x200 to 0xfff and down,
 # then the tint taken off and the flag cleared.
-# @orig game:0x80050114 actor_tick+0x6c  status:transcribed -- the sound's three modes and the flash; tools/ai.py _head, which the game's own holds (arm_check); the note's roll is KFSound.step_note's
+# @orig game:0x80050114 actor_tick+0x6c  status:verified -- the sound's three modes and the flash, as tools/ai.py _head, which the game's own holds (arm_check): the creature's fields, rand and every sound of every frame call for call against the game's own loop, 54 556 of 54 556 frames over 28 levels; framecheck.gd _heard (tools/worldframe.py); the note's roll is KFSound.step_note's
 func _head(a: Dictionary, kind: Dictionary, raw: Array) -> void:
 	if int(raw[4]) != 0xFF and not (int(raw[0]) == 0x15 and s16(int(a["sub"])) != 2):
 		var t := u16f(raw, 0xA) & 0x3FFF
@@ -1724,7 +1727,9 @@ func _head(a: Dictionary, kind: Dictionary, raw: Array) -> void:
 				int(sc[1] if sc.size() > 1 else sc[0]))
 			if not a.has("heard"):
 				a["heard"] = []
-			a["heard"].append([int(raw[4]), note])
+			a["heard"].append([int(raw[4]), note, [int(a["px"]), int(a["py"]), int(a["pz"])]])      # where it stands, before its arm moves it
+			if hear.is_valid():
+				hear.call(a)
 	if int(a.get("eflags", 0)) & 0x200000:
 		var r2: Variant = with_op(kind, 2)
 		if r2 != null:

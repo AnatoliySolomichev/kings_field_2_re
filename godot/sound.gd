@@ -27,6 +27,7 @@ const NONE := -1
 const LOADING := 0xFE
 
 static var _records: Array = []
+static var asked = null               # a check's: an Array that every call of sound_play_3d, sound_play and ui_sound goes into with what it was handed
 
 
 # @port data -- sound.json's records, which tools/sound.py reads off FDAT entry 97's eighth block (21 of 21 snapshots' 0x801b0fec alike)
@@ -59,6 +60,8 @@ static func tdiv(a: int, b: int) -> int:
 
 # @orig game:0x80015790 sound_play  status:verified -- tools/sound.py, which GAME.EXE's own holds over every snapshot (1260 of 1260 runs, through every caller below); the self-test this to it
 static func sound_play(w: Dictionary, sound: int, left: int, right: int, note: int) -> void:
+	if asked != null:
+		asked.append(["play", sound, left, right, note])
 	if sound == 0xFF or int(w["volume"]) == 0:
 		return
 	sound &= 0x3FF
@@ -92,6 +95,8 @@ static func sound_play_2d(w: Dictionary, sound: int, v: int) -> void:
 # @orig game:0x80015410 sound_play_3d  status:verified -- through tools/sound.py, 1260 of 1260 runs of the game's own, the four bearings exactly among them
 static func sound_play_3d(w: Dictionary, sound: int, pos: Array, far: int, fade: int,
 		note: int) -> int:
+	if asked != null:
+		asked.append(["at", sound, int(pos[0]), int(pos[1]), int(pos[2]), far, fade, note])
 	var c: KFCollision = w["coll"]
 	var l: Array = w["listener"]
 	var dx := int(pos[0]) - int(l[0])
@@ -157,6 +162,10 @@ static func sound_key_fits(w: Dictionary) -> void:
 # ear, two blanks, then the left. The two blanks are the caller's to wait.
 # @orig game:0x8002792c ui_sound  status:verified -- through tools/sound.py, 1260 of 1260 runs of the game's own
 static func ui_sound(w: Dictionary, mode: int) -> void:
+	var keep = asked                  # its own sound_plays are its, not the frame's
+	if asked != null:
+		asked.append(["ui", mode])
+		asked = null
 	if mode == 0xC or mode == 0xD or mode == 0xE:
 		sound_play(w, mode, 0x38, 0x38, 0)
 	elif mode == 9:
@@ -164,6 +173,7 @@ static func ui_sound(w: Dictionary, mode: int) -> void:
 		w["calls"].append(["vsync"])
 		w["calls"].append(["vsync"])
 		sound_play(w, 9, 0x48, 0, 0)
+	asked = keep
 
 
 # `size` the creature's +0x4a: the smaller it is drawn, the higher.

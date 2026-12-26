@@ -51,6 +51,7 @@ func _told(s: Dictionary) -> void:
 	LOOT.clear_drop_counts()                   # the things made so far: none
 	KFScenes.reset()
 	LOOT.key_end[1] = -0x500
+	KFAudio.get_audio().blanks = int(s["vblank"])      # the clock the loader reads
 
 
 # @port check -- the options, the cursors and shop 0's stock as the game's run had them
@@ -132,6 +133,8 @@ func _run(s: Dictionary) -> bool:
 	ball.yaw = 0
 	ball.vel = 0
 	world.get_node("Scroll").frames = 0
+	var ear: Array = (s["ear"] as Array).map(func(v): return int(v))
+	KFAudio.get_audio().listen(ear.slice(0, 3), ear.slice(4), int(ear[3]))
 	var lying := []                         # what the game drew flat
 	pl.flying = false                       # on foot: F1's flight draws the whole terrain
 	var f := 0
@@ -153,6 +156,9 @@ func _run(s: Dictionary) -> bool:
 			for i in range(0, fr[11].size(), 2):
 				floor_moved = floor_moved or int(fr[11][i]) % 10 != 2
 			KFPad.now = int(fr[0])
+			var au := KFAudio.get_audio()
+			au.blanks = int(s["vblank"]) + 4 * (f + 1)
+			KFSound.asked = []
 			pl._tick(Vector3.ZERO)
 			_pump(pl, loot, an, fr[8], fr[10], int(fr[0]))
 			stormy = stormy or fx.tick_frame.slice(0x50, 0x56) != puff
@@ -202,6 +208,9 @@ func _run(s: Dictionary) -> bool:
 			lying = fr[15] if fr[15] is Array else lying
 			if why == "":
 				why = _flat(lying, pl)
+			if why == "":
+				why = _heard(fr[16], fr[17])
+			KFSound.asked = null
 			if why != "" and (stormy or _tornado(eb)):
 				why = ""
 				n -= 1
@@ -342,6 +351,27 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	if not shut:
 		menu._close()
 	menus_run += 1
+
+
+# @port check -- what the frame asked to hear, call for call, and the listener's words after it
+func _heard(want, ear: Array) -> String:
+	var au := KFAudio.get_audio()
+	var stands: Array = au.listener + [au.listener_layer] + au.listener_angles.slice(0, 3)
+	if str(ear.map(func(v): return int(v))) != str(stands):
+		return "the listener: the game %s, the port %s" % [str(ear), str(stands)]
+	if not want is Array:      # a menu came up
+		return ""
+	var w := (want as Array).map(func(e): return str((e as Array).map(func(v): return int(v) if v is float else v)))
+	var g := (KFSound.asked as Array).map(func(e): return str(e))
+	if w == g:
+		return ""
+	return "the sounds: the game %s, the port %s" % [str(w), str(g)]
+
+
+# The clocks of the zones and of the opcodes 0x12 and 0x16 too: the count is the game's here.
+# @port check -- whether byte i of a record of opcode op is left out
+func _spared(op: int, _typ: int, i: int) -> bool:
+	return op == 0x62 and (i == 0x3A or i == 0x3B) or op == 0xE8 and (i == 0xA or i == 0xB)
 
 
 # @port check -- the props' frames and clock as the game's run had them

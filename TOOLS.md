@@ -1105,7 +1105,7 @@ in ten are fights: the player set down before a creature turns to the nearest on
 that is up, walks at it, strikes and casts, half of them a kill away from a level,
 some a blow away from death. After every frame the player's fields, the object table, the 200 creatures, the
 effects' 128 slots byte for byte and where `rand` stands. Only `rand`, the
-sounds, `PadRead` and `model_ptr` (which gives the disc's models) are stood in
+sound chip, `PadRead` and `model_ptr` (which gives the disc's models) are stood in
 for, so what one part hands another -- a volley's vertex and pitch, a blow's
 push, a drop out of the dead -- is under check here as nowhere else. A thing
 taken, a page, a fountain and a conversation hold the world and run whole inside
@@ -1146,7 +1146,18 @@ level's mesh (`_tiles_alike`). And what `render_frame` draws flat: the hand, the
 panel, the banner, the compass's faces, the tints and the fade, each packet's
 place, size, corner of the page, CLUT, rate and colour, in the GPU's order
 (`_flat`), the port's side made of what its nodes have. With it the view's angles, `sky_on`, `zone_view_byte`, `view_table` and the marks
-for the sound banks. A mistake put into the port on purpose -- a light's share,
+for the sound banks.
+
+**And what it sounds.** `sound_play_3d` runs whole and `sound_play` is stood in
+for, and every call of either in a frame, the drawing's among them, goes with it
+in order: the sound, the place, how far it carries, the note, and the two ears'
+loudness it came to. `sound.gd` keeps the port's the same way (`asked`), and
+`framecheck.gd _heard` holds the one list to the other, and the listener's words
+after the frame. `vblank_count` goes on by four a frame on both sides, so the
+clocks of the zones (`+0x40`) are compared with the rest of the table. A frame a
+menu came up in is left out: its noises are `menuframe.py`'s.
+
+A mistake put into the port on purpose -- a light's share,
 a yaw, a flame's clock, a walker -- fails it.
 
 `menu`, and four sequences a level when nothing is asked for, stands no menu in:
@@ -2605,13 +2616,13 @@ place"): `zone` in Python. `--check` runs the game's own stretch
 (`0x800410a8`) by `tools/mipsrun.py` over every level's 61 zones as
 `load_object_placement` leaves them, the player and the clock at random,
 and holds the model to it: 1464 of 1464. `--export` (and `tools/level3d.py`)
-writes `ambientNN.json` -- the zones the port reads -- and
-`ambientcheck.json` for the self-test (`the zones' sounds:`).
+writes `ambientcheck.json` for the self-test (`the zones' sounds:`); the
+zones themselves the port reads off its object table.
 
 ```
 python3 tools/ambient.py              each level's zones
 python3 tools/ambient.py --check      the model against the game's own, every level
-python3 tools/ambient.py --export D N ambientNN.json and ambientcheck.json
+python3 tools/ambient.py --export D   ambientcheck.json
 ```
 
 ### Watching the two side by side

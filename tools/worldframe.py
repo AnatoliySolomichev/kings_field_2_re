@@ -20,7 +20,8 @@ by an object with an arm or anywhere, or by one who talks, and a scripted pad wa
 casts, shoots, runs and presses USE; what they strike dies and drops, what strikes
 them does what it does.
 
-Stood in for: rand (the port's rule from a seed), the sounds, PadRead, and
+Stood in for: rand (the port's rule from a seed), the sound chip (sound_play,
+its words kept), PadRead, and
 the menus -- the save's, a shop's, the sage's, the inn's and the smith's are
 cancelled as they come up (MENUS), the pause menu answered with a thing or a
 spell (pause), where a thing taken, a page, a fountain or a conversation runs
@@ -43,7 +44,9 @@ flags and the pack.
 And after every frame the picture: camera_pose, view_pose_set,
 view_table_build and render_walk, the game's own, run too (_drawing), what
 they ask to be drawn, by whom and with what words, kept with how far each
-model reaches as it is posed (_extent).
+model reaches as it is posed (_extent). So is every sound the frame asks for,
+in order -- what sound_play_3d and sound_play are handed -- and the listener
+audio_listener_set leaves; vblank_count goes four on a frame.
 """
 import functools
 import json
@@ -76,7 +79,8 @@ LOOP = (0x800341E8, 0x80034180, O.INTERPRETER, P.PLAYER_CONTROLLER, 0x80052E5C, 
 SPAWN_ANYWHERE, ACTOR_FRAMES = 0x801B24F2, 0x8018FAC8
 MODEL_TABLE, MODEL_PTR, HEAP, HEAP_END = 0x801A92B0, 0x800405E8, 0x80120000, 0x8014D000
 FLAT, FLAT_END = HEAP_END, 0x8014F000          # and past the models the packets of what render_frame draws flat
-SOUNDS = (0x8001576C, 0x80015410, 0x80015790, 0x80015654, 0x80015688, 0x8002792C)      # ui_sound the last
+SOUND_PLAY, SOUND_PLAY_3D, OBJECT_SOUND, UI_SOUND, LISTENER = 0x80015790, 0x80015410, 0x8004482C, 0x8002792C, 0x800156BC
+HEARS, VBLANK = 0x801B0A10, 0x801C12E8            # the listener, and vblank_count
 LEVEL_LOAD, IN_HAND = 0x80018358, 0x8018FAD8
 PACK = O.PACK
 MENU_INN = 0x8002200C
@@ -304,6 +308,7 @@ def _drawing(cpu):
         hand.clear()
         whole = cpu.hooks.pop(RENDER_FRAME)
         cpu.call(CAMERA_POSE, mipsrun.STACK - 0x800, mipsrun.STACK - 0x7F0)
+        cpu.call(LISTENER, mipsrun.STACK - 0x800, mipsrun.STACK - 0x7F0)
         cpu.call(RENDER_FRAME, mipsrun.STACK - 0x800, mipsrun.STACK - 0x7F0)
         cpu.hooks[RENDER_FRAME] = whole
         for a, fn in keep.items():
@@ -365,8 +370,15 @@ def _job(job):
         st["next"] = (st["next"] * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
         return (st["next"] >> 16) & 0x7FFF
     cpu.hooks[R.RAND] = rand
-    for a in SOUNDS:
-        cpu.hooks[a] = lambda c: 0
+    sounds = st["sounds"] = []                  # what the frame asks to hear, as sound_play_3d, sound_play and ui_sound are handed it
+
+    def cue(c):
+        sounds.append(["at", c.r[4]] + [R.s32(c.rd(c.r[5] + 4 * i, 4)) for i in range(3)]
+                      + [R.s32(v) for v in (c.r[7], c.rd(c.r[29] + 0x10, 4), c.rd(c.r[29] + 0x14, 4))])
+    cpu.watch[SOUND_PLAY_3D] = cue
+    cpu.hooks.pop(OBJECT_SOUND, None)           # level_cpu's, for the loader
+    cpu.hooks[SOUND_PLAY] = lambda c: sounds.append(["play"] + [R.s32(c.r[i]) for i in (4, 5, 6, 7)]) or 0
+    cpu.hooks[UI_SOUND] = lambda c: sounds.append(["ui", c.r[4]]) or 0
     inside = [0]                                # the pad's reads since a thing's flight began, 0 outside one
 
     def pad(_c):
@@ -666,17 +678,25 @@ def _job(job):
     anywhere = int(fight or talk) or rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
     cpu.wr(SPAWN_ANYWHERE, 1, anywhere)
     was, grid, said = {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu), _seen(cpu, "heard")
+
+    def ear():
+        """The listener: the eye, its cell layer and the view's angles."""
+        return [R.s32(cpu.rd(HEARS + 4 * i, 4)) for i in range(3)] + [cpu.rd(HEARS + 0x10 + 2 * i, 2) for i in range(4)]
     seq = {"level": lv, "weapon": weapon, "anywhere": anywhere, "seed": st["next"], "bind": bind, "block": was["player"].hex(),
            "speaker": cpu.rd(against.SCRIPT_SPEAKER, 1),
            "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
            "flags": was["flags"].hex(), "told": told.hex(),
-           "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": grid, "woken": woken, "kept": menuframe.kept(cpu), "said": said.hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": []}
+           "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": grid, "woken": woken, "kept": menuframe.kept(cpu), "said": said.hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": [],
+           "vblank": cpu.rd(VBLANK, 4), "ear": ear()}
     draw, shown, looked, lying = _drawing(cpu), {}, None, None
     seq["props"] = [cpu.rd(PROPS_CLOCK, 4)] + [cpu.rd(PROPS + PROP_STRIDE * k + 5, 1) for k in range(128) if cpu.rd(PROPS + PROP_STRIDE * k, 2) != 0xFFFF]
 
+    sounds.clear()                             # the first pass over the objects sounded too, as the level came in
+
     def frame(w):
         st["pad"] = w
+        cpu.wr(VBLANK, 4, cpu.rd(VBLANK, 4) + 4)
         for a in LOOP:
             if a is None:
                 cpu.wr(SPAWN_ANYWHERE, 1, 0)
@@ -694,12 +714,15 @@ def _job(job):
             load(cpu)
             now, floor = {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu)
             seq["held"] += st["held"]
+            menu = "menu" in st["held"]                   # its own noises, stood in for, or menuframe.py's
             pages, left, menus, st["pages"], st["held"], st["left"], st["menus"] = st["pages"], st["left"], st["menus"], [], [], [], []
             seq["frames"].append([w, st["next"]] + [_changed(was[k], now[k]) for k in WATCHED]
                                  + [pages, left, menus, _changed(grid, floor), _changed(said, _seen(cpu, "heard"))])
             now_shown, view, flat = draw()        # what is drawn otherwise than the frame before, null no more; and the view when it moved
             seq["frames"][-1] += [[[*k, now_shown.get(k)] for k in {**shown, **now_shown} if now_shown.get(k) != shown.get(k)],
-                                  view if view != looked else None, flat if flat != lying else None]
+                                  view if view != looked else None, flat if flat != lying else None,
+                                  None if only == "menu" or menu else sounds[:], ear()]
+            sounds.clear()
             shown, looked, lying = now_shown, view, flat
             was, grid, said = now, floor, _seen(cpu, "heard")
     except Ends:

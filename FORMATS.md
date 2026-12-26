@@ -2508,7 +2508,7 @@ Looking north-east from level 0 the game draws a dark red, clouded sky over the
 black horizon (`out/snap/inv1.png`). It is an **object**. `render_walk` gives
 class `0xf0` a path of its own (`0x80040fac`): while `sky_on` (`0x801aeaea`) is
 set and `object_in_view` passes -- with +0x38 and +0x39 both 0x28, forty cells,
-it always does -- it draws `model_table[type - 0xdd]` through `draw_model_at_eye`
+it always does on the map -- it draws `model_table[type - 0xdd]` through `draw_model_at_eye`
 (`0x800400ac`):
 
 ```
@@ -8829,7 +8829,8 @@ leaves them -- 61 -- the player in and about each, the clock at random:
 **1464 of 1464** runs, the mark, the sound asked with its loudness, the clock and all
 of RAM but the stack; a model that keeps the clock while outside fails 60 of
 122, one that plays at full loudness 16 of 122. **In the port**
-(`godot/ambient.gd`, the scene's `Ambient`): every zone in slot order at
+(`godot/ambient.gd`, the scene's `Ambient`): every zone in slot order, read
+off the object table and its clock put back there, at
 the game's 15 frames, the sound through `sound_play_2d`, then
 `keep_banks(marks, 0xf1, 0x93, 0x20)`; `audio.gd` counts the blanks. The
 self-test holds `zone` to the model, 300 of 300. `walk.gd` runs the zones
@@ -8924,7 +8925,11 @@ sound_play(sound & 0xfff, left, right, note), and 1
 
 -- so the nearer, the louder and the more both ears alike; the third
 argument is never read, and the sound's top bits but 0x8000 are dropped.
-The callers:
+`game_main` sets the listener once a frame, after the whole of its logic and
+before the drawing (`0x80014f84`), so what a frame sounds is heard from where
+the frame before left the eye; and a creature's own sound is at the place it
+stood before its arm moved it, `actor_step_sound` being the head's of
+`actor_tick`. The callers:
 
 ```
 sound_play_2d(s, v)        0x8001576c  sound_play(s, v, v, 0)

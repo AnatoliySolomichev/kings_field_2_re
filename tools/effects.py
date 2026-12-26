@@ -740,7 +740,7 @@ def export(out_dir):
                             "fields": dict({"px": px, "py": py, "pz": pz, "vy": vy},
                                            **dict(zip(("pvx", "pvy", "pvz"),
                                                       struct.unpack_from("<3h", m, PLAYER_VEL & MASK)))),
-                            "rand": vdrawn,
+                            "rand": vdrawn, "heard": [list(h) for h in mach.heard],
                             "md5": hashlib.md5(_slots(m).hex().encode()).hexdigest()})
             # and now and then the same arm from an 0x8004 entry, along a limb
             if trng.randrange(3):
@@ -773,7 +773,7 @@ def export(out_dir):
                             "fields": dict({"px": px, "py": py, "pz": pz, "vy": vy},
                                            **dict(zip(("pvx", "pvy", "pvz"),
                                                       struct.unpack_from("<3h", m, PLAYER_VEL & MASK)))),
-                            "rand": vdrawn,
+                            "rand": vdrawn, "heard": [list(h) for h in mach.heard],
                             "md5": hashlib.md5(_slots(m).hex().encode()).hexdigest()})
     # and effect_aim: a creature's angles, the target, the speed, the point and
     # the spread, and the velocity and yaw aim() gives -- the game's own, 600
@@ -4302,6 +4302,8 @@ def volley_fire(mach, actor, arm, pct, point, w4=0, vertex=-1, word=0, target=No
 
     if arm in VOLLEY:
         speed, a1, kind, more, b = VOLLEY[arm]
+        if b == 3:                                  # 0x8004f5cc: the fire ball's own, sound_cue_at the point
+            mach.heard.append(("cue", 0x31, *(_s32(v) for v in point)))
         vel = aim_at(speed)
         s = spawn(a1, arm if kind is None else kind,
                   [vel] + [bytes(m[a + 0x40:a + 0x48]) if v == "angles" else v for v in more])
@@ -4645,6 +4647,13 @@ def _strike_row(m, point, near, radius, mode, edge, stat, scale, flags):
 # --- the machine against the game's own code -----------------------------------
 
 SCRATCH = 0x801FF100              # free RAM above the overlay, below mipsrun's stack
+
+
+def _cue(c):
+    """sound_cue_at stood in for: the fire ball's volley's, logged as Machine.heard has it."""
+    if c.r[31] == 0x8004F5D4:
+        c.heard.append(("cue", c.r[4], *(_s32(c.rd(c.r[5] + 4 * i, 4)) for i in range(3))))
+    return 0
 
 
 def _heard_differ(cpu, mach):
@@ -5241,7 +5250,7 @@ def fire_hit_check(out=sys.stdout, per=10, frames=60, kind=None, speed=0x384, na
             lcg = levelstate.Lcg(seed)
             cpu.hooks[RAND] = lambda c, lcg=lcg: lcg()
             g_calls = []
-            cpu.hooks[SOUND_CUE] = lambda c: 0
+            cpu.hooks[SOUND_CUE] = _cue
             cpu.hooks[hit.SKILL_PRACTICE] = lambda c, g=g_calls: g.append(("practice", c.r[4]))
             cpu.hooks[hit.STRONG_BLOW] = lambda c, g=g_calls: g.append(("strong",))
             cpu.hooks[hit.AWARD_EXP] = lambda c, g=g_calls: g.append(("exp", hit._s16(c.r[4])))
@@ -5590,7 +5599,7 @@ def volley_check(out=sys.stdout, per=3):
                 cpu = _game(bytes(ram))
                 lcg = levelstate.Lcg(seed)
                 cpu.hooks[RAND] = lambda c, lcg=lcg: lcg()
-                cpu.hooks[SOUND_CUE] = lambda c: 0
+                cpu.hooks[SOUND_CUE] = _cue
                 if charge:
                     _call(cpu, AAE, [arm, pct, charge[0], SCRATCH_LIST], [0, 0, 0])
                 else:
@@ -5623,7 +5632,7 @@ def volley_check(out=sys.stdout, per=3):
                 cpu = _game(bytes(ram))
                 lcg = levelstate.Lcg(seed)
                 cpu.hooks[RAND] = lambda c, lcg=lcg: lcg()
-                cpu.hooks[SOUND_CUE] = lambda c: 0
+                cpu.hooks[SOUND_CUE] = _cue
                 _call(cpu, AAE, [arm, pct, 0xFFFFFFFE, va], [vb, t & 0xFFFFFFFF, 0])
                 runs += 1
                 limbs += 1

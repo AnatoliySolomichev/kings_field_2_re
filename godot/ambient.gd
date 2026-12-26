@@ -23,25 +23,32 @@ const FIRST_SOUND := 0x1F0
 const FIRST_SLOT := 0x93
 const SLOTS := 0x20
 
-var zones := []                 # ambientNN.json: each zone's fields, in slot order
+const ZONE := 0x1F
+# a zone's fields in its record of the table: [the key, offset, bytes, signed]
+const FIELDS := [["x", 0x14, 4, true], ["y", 0x18, 4, true], ["z", 0x1C, 4, true], ["w", 0x38, 1, false],
+	["h", 0x39, 1, false], ["sound", 0x3A, 1, false], ["loud", 0x3B, 1, false], ["edge", 0x3C, 1, false],
+	["flags", 0x3D, 1, false], ["period", 0x3E, 2, false], ["clock", 0x40, 4, false]]
+
 var player: Node3D
 
 
-# @port data -- ambientNN.json, which tools/ambient.py writes off the level's own records
+# @port engine -- the player's node
 func _ready() -> void:
 	player = get_node_or_null("../Player")
-	var lv: int = int(player.call("_level")) if player and player.has_method("_level") else 0
-	var path := "res://ambient%02d.json" % lv
-	if not FileAccess.file_exists(path):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(d) != TYPE_DICTIONARY:
-		return
-	for z in d.get("zones", []):
-		var o := {}
-		for key in z:
-			o[key] = int(z[key])
-		zones.append(o)
+
+
+# @port data -- slot k's record of object_table as zone reads it
+static func fields(k: int) -> Dictionary:
+	var z := {}
+	for f in FIELDS:
+		match int(f[2]):
+			1:
+				z[f[0]] = KFObjTable.u8(k, f[1])
+			2:
+				z[f[0]] = KFObjTable.u16(k, f[1])
+			_:
+				z[f[0]] = KFObjTable.s32(k, f[1]) if f[3] else KFObjTable.s32(k, f[1]) & 0xFFFFFFFF
+	return z
 
 
 # @port helper -- a word's low 32 bits, signed
@@ -97,10 +104,16 @@ func step(marks: PackedByteArray) -> void:
 	var au := KFAudio.get_audio()
 	var rec := KFSound.records()
 	var p := Vector3i(int(player.get("gx")), int(player.get("gy")), int(player.get("gz")))
-	for z in zones:
+	for k in KFObjTable.COUNT:
+		if KFObjTable.u8(k, 4) != ZONE or KFObjTable.u16(k, 6) == 0xFF:
+			continue
+		var z := fields(k)
 		var s := FIRST_SOUND + int(z["sound"])
 		var slot := int(rec[s][0]) & 0xFFFF if s < rec.size() else 0xFFFF
+		var clock := int(z["clock"])
 		var got := zone(z, p, au.blanks, slot)
+		if int(z["clock"]) != clock:
+			KFObjTable.put(k, 0x40, 4, int(z["clock"]))
 		if int(got[0]) >= 0 and int(got[0]) < marks.size():
 			marks[int(got[0])] = 1
 		if not (got[1] as Array).is_empty():

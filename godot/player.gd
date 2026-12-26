@@ -1332,6 +1332,7 @@ func _tick(dir: Vector3, controller := true) -> void:
 		lt.level_frame()            # level_overlay_tick, its eighth
 	if lt and lt.has_method("scene_main"):
 		lt.scene_main()             # cutscene_step, its tenth; after a fade this frame began too, as the game's blocking one
+	_listen()                       # camera_pose and audio_listener_set, its eleventh and twelfth
 	# @orig game:0x80014f8c game_main+0x3b8  status:verified -- the thirteenth, light_table_step, after the scene's step
 	if not KFLightTable.source.is_empty():
 		coll.look = KFLightTable.step(coll.look)
@@ -3928,22 +3929,30 @@ func _knock_end() -> void:
 # yaw + tilt.y + a scene's, roll + tilt.z + a scene's (player_controller's
 # sums, 0x8003202c), as Rx(pitch) Ry(yaw) Rz(roll) from the world to the eye.
 # The player node carries the facing, so the camera takes what is left of it.
-# @orig game:0x8002b330 camera_pose  status:transcribed -- whole: the eye's bob and crouch, the three view angles with the tilts, and audio_listener_set after it (the eye, the cell layer and the angles)
+# @orig game:0x8002b330 camera_pose  status:transcribed -- whole: the eye's bob and crouch, and the three view angles with the tilts
 func _view() -> void:
-	var eye := KFGame.camera_pose(gx, gy, gz, bob, crouch)    # and game_main's audio_listener_set after it
 	var va: Array = view_angles()
-	var cx: int = eye.x >> 11
-	var cz: int = eye.z >> 11
-	var layer := 0
-	if cx >= 0 and cx < KFCollision.W and cz >= 0 and cz < KFCollision.W:
-		layer = 5 if coll._layer((cz * KFCollision.W + cx) * 6, eye.y) == 3 else 0
-	KFAudio.get_audio().listen([eye.x, eye.y, eye.z, 0],
-		[int(va[0]) & 0xFFF, int(va[1]) & 0xFFF, int(va[2]) & 0xFFF, 0], layer)
 	var cam := get_node_or_null("Camera")
 	if cam == null:
 		return
 	cam.position.y = (EYE_UNITS - float(bob) - float(crouch)) / UNIT
 	cam.basis = Basis(Vector3.UP, float(facing) * TAU / 4096.0).inverse() * eye_basis(va)
+
+
+# What the sounds are heard from, once a frame of the game's after the whole
+# of its logic: a frame's sounds are heard from where the frame before left
+# the player. Until 2026-12-26 the ear went with the camera, ahead of the
+# creatures and the effects.
+# @orig game:0x80014f74 game_main+0x3a0  status:verified -- the eleventh and the twelfth, camera_pose for audio_listener_set: the eye, its cell layer and the angles as they stand, unmasked; tools/worldframe.py, the listener's words after every frame, 54 556 of 54 556 over 28 levels (framecheck.gd _heard)
+func _listen() -> void:
+	var eye := KFGame.camera_pose(gx, gy, gz, bob, crouch)
+	var cx: int = eye.x >> 11
+	var cz: int = eye.z >> 11
+	var layer := 0
+	if cx >= 0 and cx < KFCollision.W and cz >= 0 and cz < KFCollision.W:
+		layer = 5 if coll._layer((cz * KFCollision.W + cx) * 6, eye.y) == 3 else 0
+	KFAudio.get_audio().listen([eye.x, eye.y, eye.z, 0], [view_word(), facing + int(tilt[1]) + int(scene_tilt[1]),
+		roll + int(tilt[2]) + int(scene_tilt[2]), 0], layer)
 
 
 # view_pose_set's view matrix, RotMatrix of the view's angles (Rx Ry Rz, from

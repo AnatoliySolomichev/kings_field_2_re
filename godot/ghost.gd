@@ -411,6 +411,7 @@ func _process(_dt: float) -> void:
 		player.pitch = int(cur["pitch"]) & 0xFFF
 		player.pitch_rate = 0
 		player._aim()
+		player._listen()
 
 	if int(cur["lv"]) != player._level():
 		# The game walked into another level: load its world too, when it is

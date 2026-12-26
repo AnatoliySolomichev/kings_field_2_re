@@ -740,10 +740,10 @@ func _ai_arms() -> bool:
 			got.append(recs.find(a["rec"]) if a["rec"] != null else -1)
 			got.append(brain.steps)
 			got.append(brain.mv)
-			got.append(a.get("heard", []))
+			got.append((a.get("heard", []) as Array).map(func(h): return (h as Array).slice(0, 2)))
 			got.append((a.get("fired", []) as Array).size() if a.has("fired") else 0)
 			got.append(blow)
-			got.append(a.get("cued", []))
+			got.append((a.get("cued", []) as Array).map(func(h): return (h as Array).slice(0, 2)))
 			got.append((a.get("hits", []) as Array).map(func(h): return (h as Array).map(
 				func(x): return int(x) & 0xFFFFFFFF)))
 			got.append(dead)
@@ -1591,6 +1591,7 @@ func vertex_offset(_a: Dictionary, v: int) -> Array:
 	return [((v * 37) & 0x3FF) - 0x200, -((v * 53) & 0x3FF), ((v * 71) & 0x3FF) - 0x200]
 func _heard(a: Dictionary) -> void:
 	a.erase("heard")
+	a.erase("cued")
 func _dying(_k: int) -> void:
 	pass
 """
@@ -3941,10 +3942,10 @@ func _effects() -> bool:
 			tg = Vector3i(int(ta[0]), int(ta[1]), int(ta[2]))
 		fx.volley_fire(int(v["arm"]), int(v["pct"]), Vector3i(int(pt[0]), int(pt[1]), int(pt[2])), ang,
 			0, int(v.get("who", -1)), -2 if tg != null else -1, 0, tg)
-		if rp.bad == "" and rp.rands.is_empty() and fx.m.hex_encode().md5_text() == str(v["md5"]):
+		if rp.bad == "" and rp.rands.is_empty() and fx.m.hex_encode().md5_text() == str(v["md5"]) and str(fx.heard) == str(_ints(v["heard"])):
 			vok += 1
 		elif first == "":
-			first = "%s: the slots differ %s" % [v["label"], rp.bad]
+			first = "%s: the slots differ %s, or its sounds: %s, python %s" % [v["label"], rp.bad, str(fx.heard), str(v["heard"])]
 	fx.free()
 	print("effects: %d of %d runs, %d of %d frames of the effect machine as tools/effects.py's (whose machine the game's own effect_spawn and effect_driver hold: 189 of 189 runs, the healing spells' 126 of 126, the fire ball's 168 of 168); %d of %d aims as its effect_aim (600 of 600 the game's); %d of %d volleys as its volley_fire, some along a limb (3687 of 3687 the game's)" % [
 		good, runs, fgood, frames, aok, aims, vok, vols])

@@ -250,6 +250,8 @@ func _drawn() -> void:
 		if KFObjTable.u8(k, 4) == SKY:
 			on = sky != null and bool(sky.get("on")) and (v == null or KFView.object_in_view(KFObjTable.s32(k, 0x14),
 				KFObjTable.s32(k, 0x1C), KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39), v.eye_cx, v.eye_cz))
+			if sky != null:
+				sky.set("seen", on)
 		else:
 			on = seen(k, v)
 		var now := b & 0x7F | (0x80 if on else 0)

@@ -409,7 +409,9 @@ func _bytes() -> Dictionary:
 # flags, the pack's two arrays, stat 36 and the five skills, the level, the
 # HP, MP and their most, drop_count_gold, the warp's byte (0x801b25ee), the
 # player's place, state and view's yaw, what is worn and in hand, and the
-# music's volume, playing word and sequence. -1 for any other.
+# music's volume, playing word and sequence; the level block in hand, by which
+# level 13's levers sound their own way (0x80048c7c), and level_change_busy. -1
+# for any other.
 # @port engine -- the game's addresses read out of the port's fields
 func live_rd(a: int) -> int:
 	if a >= KFLevelIn.FLAGS and a < KFLevelIn.FLAGS + KFTalk.FLAG_COUNT:
@@ -432,6 +434,10 @@ func live_rd(a: int) -> int:
 			return _byte_of(_live_field(int(f[0])), a - int(f[0]))
 	if a >= 0x801B25D4 and a < 0x801B25DB:
 		return int(player.worn[a - 0x801B25D4]) & 0xFF
+	if a >= player.LEVEL_BLOCK and a < player.LEVEL_BLOCK + 5:
+		return int(KFGame.block[a - player.LEVEL_BLOCK]) & 0xFF if KFGame.block.size() == 5 else -1
+	if a == KFTicks.LEVEL_CHANGE_BUSY or a == KFTicks.LEVEL_CHANGE_BUSY + 1:
+		return _byte_of(KFGame.level_change_busy, a - KFTicks.LEVEL_CHANGE_BUSY)
 	match a:
 		KFLevelIn.PLAYER_LEVEL:
 			return int(ch.get("level", 1)) & 0xFF
@@ -1538,6 +1544,8 @@ func row_arm(k: int) -> void:
 		if orladin_step(r, key, gate, player.coll):
 			KFInfo.note("pedestal: Orladin's key on slot %d, and the lock of slot %d is %d" % [
 				k, int(r["tail"][3]), int(gate["lock"])])
+	if not heard.is_empty():
+		_heard()
 
 
 # level_overlay_tick's place in game_main's frame, after effect_driver

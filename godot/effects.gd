@@ -263,7 +263,6 @@ func _process(dt: float) -> void:
 	if KFGame.follow:                 # the game's own, laid in by ghost.gd
 		_draw_all()
 		return
-	_heard()
 	_draw_all()
 
 
@@ -277,8 +276,9 @@ func game_frame() -> void:
 	driver()
 
 
-# What the effects asked to hear since the last frame -- their own driver's
-# and the spawns the player's and the creatures' code made -- played.
+# What an effect asked to hear, played as it asks: among the creatures' own
+# and from where the frame before left the player. Until 2026-12-26 the
+# rendered frame after played them, by a listener already moved.
 # @port engine -- heard handed to KFAudio
 func _heard() -> void:
 	if heard.is_empty():
@@ -287,6 +287,8 @@ func _heard() -> void:
 	for c in heard:
 		if String(c[0]) == "far":
 			a.cue(int(c[1]), [int(c[2]), int(c[3]), int(c[4])], 0, 0x6D60, 0x7148)
+		elif String(c[0]) == "cue":
+			a.cue(int(c[1]), [int(c[2]), int(c[3]), int(c[4])])
 		else:
 			a.play_2d(int(c[1]), int(c[2]))
 	heard.clear()
@@ -988,6 +990,8 @@ const SPAWN_SOUND := {0x00: 0x31, 0x01: 0x31, 0x3E: 0x31, 0x66: 0x31, 0x04: 0x90
 # @orig game:0x800532d4 sub_800532d4  status:verified -- through tools/effects.py, every check of the machine against the game's own logging what it hands sound_cue_far; the self-test this to it
 func effect_sound(s: int, sound: int) -> void:
 	heard.append(["far", sound, s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)])
+	if is_inside_tree():
+		_heard()
 
 
 # effect_spawn's sound, its arm's last call but one (none writes the place
@@ -999,6 +1003,8 @@ func effect_sound(s: int, sound: int) -> void:
 func _spawn_sound(s: int, kind: int, args: Array) -> void:
 	if kind == 0x17 or kind == 0x19 or kind == 0x1E:
 		heard.append(["2d", 9, 0x78])
+		if is_inside_tree():
+			_heard()
 		return
 	var word := func(i: int) -> int:
 		return int(args[i]) if i < args.size() and typeof(args[i]) == TYPE_INT else 0
@@ -4337,6 +4343,10 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 		return volley_left.duplicate()
 	if VOLLEY.has(arm):
 		var row: Array = VOLLEY[arm]
+		if int(row[4]) == 3:              # 0x8004f5cc: the fire ball's own, sound_cue_at(0x31, the point); silent here until 2026-12-26
+			heard.append(["cue", 0x31, point.x, point.y, point.z])
+			if is_inside_tree():
+				_heard()
 		var args := [aim_at.call(int(row[0]), -1)]
 		for v in row[3]:
 			args.append(ang if str(v) == "angles" else v)

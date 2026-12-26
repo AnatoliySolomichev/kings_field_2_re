@@ -1897,6 +1897,41 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: every sound of a frame, call for call (2026-12-26).**
+The whole-frame check (`tools/worldframe.py`, `framecheck.gd _heard`) stood the
+sounds in for nothing until now. It runs the game's own `sound_play_3d` and
+keeps every call of it and of `sound_play` -- the sound, the place, the reach,
+the note, the loudness of each ear -- in order, the drawing's zones among them,
+and the listener after the frame; `vblank_count` goes on in both. 54 556
+of 54 556 frames over 28 levels, ten ways to begin.
+What it found:
+
+* **A creature's fire ball left without a sound.** `actor_animation_effects`'
+  arm for 0x00, 0x56 and 0x66 calls `sound_cue_at(0x31, the point)` itself
+  (`0x8004f5cc`); FORMATS.md had it, the port did not, and `volley_check` stood
+  that call in for nothing and said nothing. It logs it now, 3687 of 3687.
+* **Level 13's levers beeped.** There a lever sounds its type's `+0xf` plus
+  0x1f0 (`0x80048c7c`), by the level block in hand, which `loot.gd live_rd` did
+  not answer for: the port played sound 9, a menu's. `tools/levers.py` hands the
+  arm that byte itself, so it never showed.
+* **The zones kept clocks of their own.** `ambient.gd` had the zones out of a
+  file, their clocks 0, so a zone the player came into a level in sounded at
+  once; the game's records come in with `vblank + 6 * +0x3e`. It reads them off
+  the object table now, and puts the clock back there.
+* **The ear went ahead of the frame.** The port moved the listener with the
+  camera, before the creatures and the effects; the game after the whole
+  frame's logic, so a frame is heard from where the last one left the eye.
+* **A creature's sound was where it had moved to**, not where it stood as its
+  frame began; and the effects' sounds came a rendered frame after they were
+  asked for.
+* **The sky** goes out once its record is forty cells off, which is past the
+  edge of the map: only the mark in the table knew (`walk.gd _drawn`).
+* **The three counters of the vertical blank** begin at 0 with a game
+  (`timers_init`); the port's ran on from the last.
+
+And the background behind everything is black, as `frame_begin_3d` clears it
+(it was a very dark blue).
+
 **Found later, and fixed: what the frame draws flat, packet for packet (2026-12-26).**
 `tools/mipsrun.py` has the GTE's drawing commands now -- RTPS and RTPT, NCLIP,
 AVSZ, NCS, NCCS and NCDS with their threes, DPCS -- and with them the game's

@@ -88,6 +88,9 @@ func _init_game() -> void:
 	var au := KFAudio.get_audio()
 	au.fade_vol = 0                       # 0x8018faf0, in the level block too
 	au.sound_init()                       # block_zero(0x801b09fc, 0x6ba) and sub_8001509c (0x80014d20)
+	au.blanks = 0                         # and timers_init's three counters (0x8001a438), which the zones' clocks and the minutes go by
+	KFGame.frame_vblanks = 0
+	KFGame.blank_counter = 0
 	au.load_pair(0, 0)                    # init_level_state's pair 0 into slot 0 (0x800177a4)
 	KFLevelState.clear()                  # block_zero(0x801ba984, 0x1451): the flags and the records
 	KFTalk.flags = []

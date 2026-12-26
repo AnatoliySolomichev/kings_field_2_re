@@ -3,8 +3,7 @@
 
     python3 tools/ambient.py --check     the model against the game's own
                                          stretch of render_walk, every level
-    python3 tools/ambient.py --export D [N]  ambientNN.json for the port, and
-                                         ambientcheck.json for the self-test
+    python3 tools/ambient.py --export D  ambientcheck.json for the self-test
 
 An object of class `0x1f` is no model: `render_walk` (`0x800410a8`) asks
 `player_in_rect` of its cell and `+0x38` by `+0x39` cells, and while the
@@ -201,13 +200,10 @@ def check(out=sys.stdout, per=24, seed=0x1F0):
 
 
 def export(out_dir, lv=0, n=300, seed=0x1F1):
-    """ambientNN.json for the level (the zones as the port reads them), and
-    ambientcheck.json: zone's cases for the self-test, on levels 0's and 2's
-    zones, with the sound records' slots the port's sound.json gives."""
-    cpu, zs = zones(lv)
-    path = os.path.join(out_dir, f"ambient{lv:02d}.json")
-    with open(path, "w") as f:
-        json.dump({"zones": [dict(z, slot=k) for k, z in zs]}, f, separators=(",", ":"))
+    """ambientcheck.json: zone's cases for the self-test, on levels 0's and
+    2's zones, with the sound records' slots the port's sound.json gives. The
+    zones themselves the port reads off its object table."""
+    cpu, _zs = zones(lv)
     slots = [struct.unpack_from("<H", cpu.ram, (SOUND_RECORDS & 0x1FFFFF) + 10 * s)[0]
              for s in range(FIRST_SOUND, FIRST_SOUND + 16)]
     rng = random.Random(seed)
@@ -232,7 +228,7 @@ def export(out_dir, lv=0, n=300, seed=0x1F1):
     with open(check_path, "w") as f:
         json.dump({"_note": "tools/ambient.py zone, which the game's own render_walk holds",
                    "cases": cases}, f, separators=(",", ":"))
-    return path, check_path
+    return (check_path,)
 
 
 def main():
