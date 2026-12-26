@@ -1919,6 +1919,27 @@ The models it lends the game's code go round in the memory they have, so levels
 saves, other games' files, a neighbour's name one figure off, full, not
 formatted (`tools/title.py card_runs`): the port counts as many on all of them.
 
+**Found later, and fixed: the menus' pictures, held to the game's (2026-12-26).**
+`tools/menuframe.py` ran the menus' code with the drawing stood in for, and each
+page's picture was checked apart, over a state put together for it. Now the
+drawing runs too, and before every word read the port's screen is held to the
+game's own, sprite for sprite (18 208 frames of 18 208 over all 28 levels,
+5741 pictures in the last six thousand of them, and 12 887 of 12 887 with LOAD
+and 13 380 of 13 380 with a save point). What came of it:
+the look OPTION 2 and the brightness give was set only as those pages were left,
+where the game sets it as any screen comes up (`sub_80027198` calls
+`panel_colours`), so after a save was read or a level changed the boxes went
+back to plain, and a menu's first frames had the scheme before's confirm and
+cancel; the status page's line showed the poison alone, of the paralysis, the
+curse, the slowing, the poison and the dark; the lit row's pulse began again as
+a question came up a second time, which it does only when the choice in it moves
+-- and in the smith's question it did not when it moved; the letters of the
+solid look past a brightness of 0xe0, whose grey is below 0 and is cut to a
+byte, were not grey; the arrow on the maps turned by this frame's yaw, where
+the game reads the last view's.
+With it a word of the stack on level 2, whose entry 0 keeps 8 bytes more than
+the others' (`barrels.gd find_object`): a tornado of the frame a thing is used.
+
 **Found later, and fixed: a frame's first tornado strikes where the stack says (2026-12-26).**
 A tornado moves its strike by three halfwords of the stack, which the tornado
 before it in the same frame leaves; the first of a frame finds the walking's.

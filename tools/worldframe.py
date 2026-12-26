@@ -137,7 +137,7 @@ START_STANDS = (0x8001A438, 0x8003C9DC, 0x8001509C, 0x8001A34C, 0x80018C60, 0x80
                 0x80079310, 0x800795C0, 0x8007311C, 0x8007910C, 0x80079B04, 0x80079700, 0x80079970, 0x80074C68, 0x8007E3C8, 0x8007E488,
                 0x8007A274, 0x8007A178, 0x80043828)      # the timers, the card up, the sound, the archives, VRAM, the banks, the pad and the graphics library
 CARDS, SAVE_POINT = ("load", "save"), 0x0E      # the ways that run the card's menus, and a save point's class
-MARK_SEEN, BLOCK_ZERO, WALKED, LEVEL_STATE_WRITE, HP, BOW_MODEL = 0x8001BEA8, 0x80018FBC, 0x801B594C, 0x8005EFD4, 0x801B24FC, 0x801B2598
+MARK_SEEN, BLOCK_ZERO, MAP_SEEN, WALKED, LEVEL_STATE_WRITE, HP, BOW_MODEL = 0x8001BEA8, 0x80018FBC, 0x801B56CC, 0x801B594C, 0x8005EFD4, 0x801B24FC, 0x801B2598
 DYING, DEATH_FRAMES, CRYSTAL = 0x11, 0x801B261E, 107      # player_state, its clock, and the thing that brings the player back
 AWAY = ("through", "away", "load", "save", "start")           # the ways to begin that go on on another level
 WARPED = 7                           # player_state while a pad or a scene has the player
@@ -757,7 +757,7 @@ def _job(job, saves=None):
     # for it, a level an enemy away, or a blow away from death
     if only in ("spell", "menu") or rg.random() < 0.6:
         for a in (0x801B25AB, 0x801B25AC):
-            cpu.wr(a, 1, rg.randrange(0x1F if only in ("menu", *CARDS) else 0x20))         # a menu names them: no 0x1f
+            cpu.wr(a, 1, rg.randrange(0x1F if only in ("menu", *CARDS) or saves is not None else 0x20))         # a menu names them, of a save read too: no 0x1f
         for a in (0x801B24FE, 0x801B2500):
             cpu.wr(a, 2, 900)
     if rg.random() < 0.5:
@@ -954,6 +954,7 @@ def _job(job, saves=None):
                 "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
                 "flags": was["flags"].hex(), "told": told.hex(),
                 "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": _grid(cpu), "woken": woken, "kept": menuframe.kept(cpu), "look": _seen(cpu, "look").hex(),
+                "seen": bytes(cpu.ram[MAP_SEEN & 0x1FFFFF:][:0x280]).hex(),
                 "source": bytes(cpu.ram[LIT_FROM[0] & 0x1FFFFF:][:LIT_FROM[1]]).hex(),
                 "said": _seen(cpu, "heard").hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": [],
                 "vblank": cpu.rd(VBLANK, 4), "ear": ear(),
@@ -984,7 +985,7 @@ def _job(job, saves=None):
                     for at, w, v in zip(LOW_WORDS, were, st["low"]):
                         if v is None:
                             cpu.wr(at, 4, w)
-                cpu.call(a, limit=3_000_000)
+                cpu.call(a, limit=3_000_000 if only not in ("menu", *CARDS) else 60_000_000)      # a menu's frames are drawn
     begin_at = rg.randrange(1, 15) if only == "start" else -1
     if only == "start":
         saved = [_elsewhere(rg, lv, (seed * 1000 + n) * 10 + k) for k in range(rg.choice((0, 1, 1, 1, 2)))]

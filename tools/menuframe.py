@@ -10,14 +10,21 @@ bytes it may have written that no other comparison holds: the options, the
 bindings, the lists' cursors and shop 0's stock. godot/framecheck.gd hands
 the port's menu the same words.
 
-Stood in for: the drawing, the reads off the disc, the pad's waits, the
+Every frame's picture is the game's own too: at each word read, a sum of the
+sprites and quads the frame before it left in the ordering table ("shown"),
+which the port's screen is held to.
+
+Stood in for: the drawing sync, the reads off the disc, the pad's waits, the
 turning model; and QUIT GAME, which answers as if cancelled as it comes up,
 as LOAD does unless there is a card (`card`): then it and the save's menu run
 whole, over the BIOS as tools/memcard.py Bios has it.
 """
 import base64
+import hashlib
+import os
 import zlib
 
+import gpuframe
 import memcard
 import mipsrun
 import playframe as P
@@ -26,16 +33,12 @@ import objload
 
 GP = mipsrun.GP
 PAD_LATCH, READ_A, GET_BUFFER, UI_SOUND = 0x800279A4, 0x80019CC4, 0x800194F0, 0x8002792C
-# pad_wait_release, pad_drain_press, frame_begin, frame_end; the pages, the
-# panel, the prompt's answers, the values, the plates, the labels, the frame
-# and the primitives under them; the box; the model's read, its frame, its callbacks and its
+# pad_wait_release, pad_drain_press; the model's read, its frame, its callbacks and its
 # end; read_entry_c, menu_read_wait, the upload, free_resource, ClearImage;
 # sub_80027198 and sub_80027310, the screen kept and put back
-QUIET = (0x80027A40, 0x800279D8, 0x80026FE4, 0x800270F8, 0x800252F4, 0x800227EC, 0x80023300, 0x80023CE8, 0x80023FD4,
-         0x800246BC, 0x80024A78, 0x80025468, 0x80025B24, 0x80025DB8, 0x80025E80, 0x80025F38, 0x800261DC, 0x8002636C,
-         0x80026570, 0x800269C0, 0x80026ACC, 0x80027414, 0x80027494, 0x80027530, 0x80027560, 0x80027610, 0x8001BD48,
-         0x8001EB3C, 0x80027AC0, 0x80025BE8, 0x80027BB4, 0x80027C8C, 0x80027D88, 0x80027E60, 0x80043B38, 0x80019518,
+QUIET = (0x80027A40, 0x800279D8, 0x80027AC0, 0x80025BE8, 0x80027BB4, 0x80027C8C, 0x80027D88, 0x80027E60, 0x80043B38, 0x80019518,
          0x80079D34, 0x80027198, 0x80027310)
+FRAME_END = 0x800270F8                             # whose picture is kept, and nothing sent
 BOXES = {0x8002090C: "probe", 0x8002098C: "no_card", 0x80020A84: "failed", 0x80020B7C: "unformatted", 0x80020C74: "full",
          0x80020D6C: "saving", 0x80020DEC: "loading", 0x80020E6C: "load_failed", 0x8001FE9C: "required", 0x8001FF94: "vacant"}      # who writes each of the card's boxes
 ANSWERS = ((0x8001E710, 0x8001EA34), (0x800203C8, 0x80020560), (0x8001FA60, 0x8001FE9C))      # menu_load, save_to_slot and the title's, whose boxes stay until a button
@@ -45,12 +48,13 @@ SEQ_VOLUME, SOUND_PLAY = 0x800677E8, 0x80015790
 MENU_LOAD, MENU_QUIT = 0x8001E710, 0x8001F8B4
 NAMES = {0x8001A774: "pause", 0x80021114: "shop", 0x80021AAC: "sage", 0x80021D94: "smith", 0x8002200C: "inn"}      # pause_menu, menu_shop, sage_choose, smith_choose, menu_inn
 MENU_SAVE, ANY_BUTTON, STORE_IMAGE = 0x8002008C, 0x80027A70, 0x80079E2C      # menu_save, the wait for a button, and the header's icon out of VRAM
-SET_ASIDE = 0x80027198
+SET_ASIDE, PANEL_COLOURS = 0x80027198, 0x8001F274
 TITLE_SCREEN, OVERLAY_ARG2, RES_WAIT = 0x8001FA60, 0x800102FA, 0x80019AB4      # read_overlay_arg2 and the byte it reads: the title menu's choice
 OPTIONS, OPTIONS_SIZE = 0x801B25DB, 10             # the two volumes, OPTION 2's, the brightness, the two schemes, the boxes
 CURSORS, SELL_CURSOR, SHOP0 = GP + 0x18, GP + 0x89, 0x80080718
 UP, DOWN, LEFT, RIGHT, TRIANGLE, SELECT, START, L1, R1 = 0x1000, 0x4000, 0x8000, 0x2000, 0x10, 0x100, 0x800, 4, 8
 EATEN = 9                                          # item_consume's own, player.gd's to play
+PULSES = GP + 0x4C                                 # the chosen row's pulse, the second's, and 0 when the choice has just moved
 MOST = 60                                          # the words before it is time to go
 
 
@@ -60,6 +64,22 @@ def kept(cpu):
             "bind": [cpu.rd(P.BINDINGS + 2 * i, 2) for i in range(14)],
             "cursors": [cpu.rd(CURSORS + i, 1) for i in range(4)] + [cpu.rd(SELL_CURSOR, 1)],
             "shop": bytes(cpu.rd(SHOP0 + i, 1) for i in range(150)).hex()}
+
+
+def picture(cpu):
+    """The sprites and quads of the frame just built, a line each."""
+    out = []
+    for d, p in mipsrun.two_d(gpuframe.frame(cpu.ram, cpu.ram[mipsrun.DRAW_BUFFER & 0x1FFFFF])):
+        if p["kind"] == "sprite":
+            v = [d, p["x"], p["y"], p["w"], p["h"], p["u"], p["v"], p["clut"], p["rgb"], p["tpage"] or 0]
+        else:
+            v = [d, *(c for q in p["pts"] for c in q), *(c for q in p["uvs"] for c in q), p["clut"], p["tpage"], p["rgb"], int(p["semi"])]
+        out.append(" ".join(map(str, v)))
+    return out
+
+
+def summed(lines):
+    return hashlib.md5("\n".join(lines).encode()).hexdigest()[:12]
 
 
 def packed(b):
@@ -91,7 +111,23 @@ def install(cpu, st, rg, card=None):
         return 0
     for a in QUIET:
         cpu.hooks[a] = quiet
-    cpu.hooks[SET_ASIDE] = lambda c: c.wr(GP + 0x170, 1, c.rd(OPTIONS + 1, 1)) or 0      # the music's volume as the menu came up, for its slider and its end
+    cpu.hooks[mipsrun.CLEAR_OTAG_R] = mipsrun.clear_otag_r
+    last = [[]]
+    whole = os.environ.get("WF_SHOWN")             # the lines themselves, to see what differs
+
+    def drawn(c):
+        last[0] = picture(c)
+        return 0
+    cpu.hooks[FRAME_END] = drawn
+
+    def aside(c):
+        """Of sub_80027198 the music's volume as the menu comes up, for its slider and its end, and the look (panel_colours)."""
+        c.wr(GP + 0x170, 1, c.rd(OPTIONS + 1, 1))
+        keep, pc = list(c.r), c.pc
+        c.call(PANEL_COLOURS)
+        c.r[:], c.pc = keep, pc
+        return 0
+    cpu.hooks[SET_ASIDE] = aside
     cpu.wr(PRIM, 4, SCRATCH)
     cpu.hooks[mipsrun.VSYNC] = lambda c: c.wr(READING, 4, 0) or 0            # and what is waited for is in
 
@@ -99,7 +135,8 @@ def install(cpu, st, rg, card=None):
         if up:
             return                                 # menu_inn from inside itself: never
         ra = c.r[31]
-        up.append({"menu": NAMES[c.pc] if c.pc in NAMES else "title" if c.pc == TITLE_SCREEN else "save", "words": [], "heard": [], "pages": []})
+        up.append({"menu": NAMES[c.pc] if c.pc in NAMES else "title" if c.pc == TITLE_SCREEN else "save", "words": [], "heard": [], "pages": [], "shown": [],
+                   "pulse": [mipsrun.s32(c.rd(PULSES + 4 * i, 4)) for i in range(3)]})
         if card:
             up[-1].update(card=packed(card.image), event=card.event, boxes=[])
         c.wr(PRIM, 4, SCRATCH)
@@ -131,6 +168,7 @@ def install(cpu, st, rg, card=None):
             w = rg.choice((UP, DOWN, DOWN, DOWN, confirm, confirm, confirm, confirm, cancel, LEFT, RIGHT, TRIANGLE,
                            rg.choice((SELECT, START, L1 | R1, L1, R1, 0x40 | 0x20, rg.randrange(0x10000))), 0))
         words.append(w)
+        up[-1]["shown"].append(last[0] if whole else summed(last[0]))
         return w
     cpu.hooks[PAD_LATCH] = latch
 
@@ -161,12 +199,13 @@ def install(cpu, st, rg, card=None):
         def says(name):
             return lambda c: up[-1]["boxes"].append(name if name != "load_failed" else "load_failed %d" % c.r[5])
         cpu.watch.update({a: says(name) for a, name in BOXES.items()})
-        rect = memcard.head_rects() if st.get("saving") else None
+        rect = memcard.head_rects()              # a save point may come up in a load too
 
         def button(c):
             if not any(lo <= c.r[31] < hi for lo, hi in ANSWERS):      # a view's, whose latch has read that very press
                 return up[-1]["words"][-1]
             up[-1]["words"].append(rg.choice((UP, DOWN, TRIANGLE, 0x20, 0x40, START)))
+            up[-1]["shown"].append(last[0] if whole else summed(last[0]))
             return up[-1]["words"][-1]
 
         def store(c):

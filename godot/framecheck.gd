@@ -30,6 +30,10 @@ var stood := {}                     # a drawn slot -> what _stands last found al
 var menu_why := ""                  # what a menu run whole did otherwise than the game's
 var saves_run := 0                  # saves held byte for byte
 var cards_run := 0                  # menus with a card in the slot
+var menu_stood := []                # the last of them, and as they are the frames after
+var menu_gone := []                 # a screen left, as its last word had it
+var menu_still := false             # and nothing in it pulsed
+var menus_shown := 0                # and their pictures looked at
 var menus_run := 0                  # how many were
 var then := {}                      # the frames on the level the port is on its way into
 var start := {}                    # the title's screen the next game begins on, as tools/menuframe.py title leaves it
@@ -49,7 +53,7 @@ func _file() -> String:
 # @port check -- what the counts are of
 func _counted() -> String:
 	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words, %d with the flash's%s" % [ok, n, whole, seqs, lefts, lows,
-		("" if menus_run == 0 else ", %d menus word for word" % menus_run)
+		("" if menus_run == 0 else ", %d menus word for word" % menus_run) + ("" if menus_shown == 0 else ", %d of their pictures" % menus_shown)
 		+ ("" if cards_run == 0 else ", %d of them with a card" % cards_run)
 		+ ("" if saves_run == 0 else ", %d saves byte for byte" % saves_run)]
 
@@ -170,7 +174,8 @@ func _walked_in(s: Dictionary, pl, an) -> String:
 	var want := (s["props"] as Array).map(func(v): return int(v))
 	if pr != null and flames.slice(0, want.size()) != want.slice(0, flames.size()):
 		return "the flames: the game %s, the port %s" % [str(want), str(flames)]
-	menu_why = ""
+	if menu_why != "":                          # the load's own, of the frame that left
+		return menu_why
 	_save_as(pl, str(s["save"]).hex_decode())
 	if menu_why != "":
 		return "what a save would be: " + menu_why
@@ -229,7 +234,7 @@ func _run(s: Dictionary) -> bool:
 	var wanted := {}                        # what the game draws: [whose, slot] -> draw_model_plain's words
 	var lying := []                         # what the game drew flat
 	var f := 0
-	var unsure := false                     # a tornado has struck by a word not worked out here (KFCollision.UNSAID)
+	var unsure := false                     # a tornado has struck, or a flash's second one lives, by a word not worked out here (KFCollision.UNSAID)
 	var scened := false                     # a scene keeps its number, its count and the view in player_velocity's halves
 	for fr in s["frames"]:
 		n += 1
@@ -285,7 +290,7 @@ func _run(s: Dictionary) -> bool:
 				var had := int(fx.low[k])
 				var game = (fr[19] as Array)[k]
 				if had == KFCollision.UNSAID:
-					unsure = unsure or k > 0 and (stormy or _tornado(eb))
+					unsure = unsure or (stormy or _tornado(eb) if k > 0 else _second_flash(eb))
 				elif why == "" and (game != null or had != KFCollision.KEEP):
 					lows += 1
 					if game == null or had & 0xFFFFFFFF != int(game):
@@ -386,6 +391,7 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 	KFGame.block = KFCrossing.own_block(level, world.get_node("Crossing").trig)      # a sequence before may have asked for other music
 	KFGame.level_change_busy = 0
 	KFMap.walked.fill(0)                    # the world's own first frames walked some
+	KFMap.seen = str(s["seen"]).hex_decode()      # and a sequence before may have opened the map
 	KFRand.next = int(s["seed"])
 	_menus_as(s.get("kept", {}))
 	an.frame = 0
@@ -517,6 +523,9 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	var pages := []
 	var used := 0
 	var was := ""
+	var was_mode := ""                          # and whether its question is up
+	menu_stood = []
+	menu_still = false
 	var lines := 0                              # of CONVERSATION's reads, those noted
 	var boxes := []
 	if m.has("card"):                           # what lies in the slot, and what the BIOS says of it
@@ -525,6 +534,10 @@ func _menu_whole(menu, m: Dictionary) -> void:
 		var out := FileAccess.open(KFCard.port_card, FileAccess.WRITE)
 		out.store_buffer(_unpacked(str(m["card"])))
 		out.close()
+	if m.has("pulse"):                          # where the last menu's frames left them
+		menu.look["pulse"] = int(m["pulse"][0])
+		menu.look["pulse2"] = int(m["pulse"][1])
+		menu.moved = int(m["pulse"][2]) == 0
 	while str(menu.state) != "":
 		var up := str(menu.state)
 		if up != was and up in ["title_probe", "title_box", "load_probe", "loading", "load_box", "save_probe", "saving", "save_box"]:
@@ -532,6 +545,8 @@ func _menu_whole(menu, m: Dictionary) -> void:
 				else "load_failed %d" % int(menu.load_answer) if up == "load_box" else up)
 		if m.has("card") and up in ["title_probe", "load_probe", "loading", "save_probe", "saving"]:      # the card's own time, no word read
 			was = up
+			if m.has("shown"):
+				menu_stood = _menu_after(menu)
 			menu._step(0)
 			heard += menu.heard
 			menu.heard.clear()
@@ -542,6 +557,9 @@ func _menu_whole(menu, m: Dictionary) -> void:
 			menu.state = "system"
 			continue
 		var frames := 2 if up != was or not up in MENU.EVERY_FRAME else 1
+		var mode := up + str({"shop_list": menu.stall, "storage_list": menu.stash, "smith": menu.smith}.get(up, {}).get("asking" if up == "smith" else "mode", 0))
+		var anew := mode != was_mode
+		was_mode = mode
 		if up != was:
 			lines = 0
 			match up:
@@ -562,10 +580,22 @@ func _menu_whole(menu, m: Dictionary) -> void:
 			break
 		for i in frames:
 			menu.pulse_step()
+		if menu_why == "" and m.has("shown"):
+			menu_why = _menu_shown(menu, up, used, m["shown"][used], anew)
 		menu._step(int(words[used]))
 		used += 1
+		menu_gone = []
+		if str(menu.state) != up and str(menu.state) != "" and m.has("shown"):      # the screen gone, with what its last word did to it
+			var next := str(menu.state)
+			var at := int(menu.look["pulse"])
+			menu.state = up
+			if menu.moved:
+				menu.look["pulse"] = 0x2F
+			menu_gone = _menu_after(menu)
+			menu.state = next
+			menu.look["pulse"] = at
 		if OS.get_environment("KF_MENU") != "":
-			print("MT %s 0x%x -> %s %s" % [up, int(words[used - 1]), str(menu.state), str(menu.heard)])
+			print("MT %s 0x%x -> %s %s, the pulse 0x%x%s" % [up, int(words[used - 1]), str(menu.state), str(menu.heard), int(menu.look["pulse"]), " put back" if menu.moved else ""])
 		heard += menu.heard
 		menu.heard.clear()
 	var ints := func(a: Array) -> Array:        # JSON's numbers
@@ -591,6 +621,98 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	if not shut:
 		menu._close()
 	menus_run += 1
+
+
+# The screen as it stands before the word `k`, its sprites and quads in the
+# order the GPU draws them, against the game's own frame (tools/menuframe.py
+# picture, the lines or their sum). A screen that has just come up may read
+# the pad before its first frame: the one before it stands then, some frames on;
+# how many a box with nothing that pulses does not tell (`menu_still`), and the
+# picture after it may be as much further. A list that moves and opens its
+# guide in one word draws itself once more, moved.
+# @port check -- a menu's picture at one word read
+func _menu_shown(menu, up: String, k: int, want, anew: bool) -> String:
+	var lines := _menu_lines(menu)
+	var loose := menu_still
+	menu_still = false
+	menus_shown += 1
+	if _same_lines(lines, want):
+		menu_stood = _menu_after(menu)
+		return ""
+	var on := _menu_after(menu, -2) if loose else []
+	for i in on.size():
+		if _same_lines(on[i], want):
+			_menu_on(menu, 2 * i - 2)
+			return ""
+	for i in [1, 0, 2, 3, 4] if anew and not menu_stood.is_empty() else []:
+		if _same_lines(menu_stood[i], want):
+			menu_still = menu_stood[0] == menu_stood[4]
+			_menu_on(menu, 2 * i - 2)
+			return ""
+	for i in menu_gone.size() if anew else 0:
+		if _same_lines(menu_gone[i], want):
+			if menu.moved:                      # put back a frame or two before it went
+				menu.moved = false
+				menu.look["pulse"] = 0x2F
+			_menu_on(menu, 2 * i)
+			return ""
+	if OS.get_environment("KF_MENU") != "":     # both whole, to look at
+		print("MP the game's\n%s\nMP the port's\n%s\nMP end" % [str(want) if want is String else "\n".join(want), "\n".join(lines)])
+	if want is String:
+		return "a menu's picture, the %s's, word %d" % [up, k]
+	for i in maxi(lines.size(), (want as Array).size()):
+		var a := lines[i] if i < lines.size() else "nothing"
+		var b := str(want[i]) if i < (want as Array).size() else "nothing"
+		if a != b:
+			return "a menu's picture, the %s's, word %d%s, primitive %d of %d: the game %s, the port %s" % [up, k,
+				" (come up)" if anew else "", i, (want as Array).size(), b, a]
+	return ""
+
+
+# @port check -- the pulses `n` frames further
+func _menu_on(menu, n: int) -> void:
+	for k in ["pulse", "pulse2"]:
+		menu.look[k] = (int(menu.look[k]) + n + 0x60) % 0x60
+	menu_stood = _menu_after(menu)
+
+
+# @port check -- the screen two, four, six and eight frames on
+func _menu_after(menu, from := 0) -> Array:
+	var was: Array = [menu.look["pulse"], menu.look["pulse2"]]
+	var out := []
+	for i in 5:
+		menu.look["pulse"] = (int(was[0]) + from + 2 * i + 0x60) % 0x60
+		menu.look["pulse2"] = (int(was[1]) + from + 2 * i + 0x60) % 0x60
+		out.append(_menu_lines(menu))
+	menu.look["pulse"] = was[0]
+	menu.look["pulse2"] = was[1]
+	return out
+
+
+# @port check -- lines against the game's, its lines or their sum
+static func _same_lines(lines: PackedStringArray, want) -> bool:
+	return "\n".join(lines).md5_text().substr(0, 12) == want if want is String else Array(lines) == want
+
+
+# @port check -- the menu's sprites and quads as tools/menuframe.py picture writes them
+func _menu_lines(menu) -> PackedStringArray:
+	menu._build()
+	var lines := PackedStringArray()
+	for e in MENU.order(menu.ot):
+		var p: Dictionary = e[1]
+		var v := [int(e[0])]
+		if p["kind"] == "sprite":
+			for f in ["x", "y", "w", "h", "u", "v", "clut", "rgb"]:
+				v.append(int(p[f]))
+			v.append(int(p["tpage"]) if p["tpage"] != null else 0)
+		elif p["kind"] == "quad":
+			for c in p["pts"] + p["uvs"]:
+				v += [int(c[0]), int(c[1])]
+			v += [int(p["clut"]), int(p["tpage"]), int(p["rgb"]), int(bool(p["semi"]))]
+		else:
+			continue
+		lines.append(" ".join(PackedStringArray(v.map(func(i): return str(i)))))
+	return lines
 
 
 const AREA_AT := 0x108             # level_state in what save_serialise writes
@@ -1207,6 +1329,15 @@ static func _tornado(want: PackedByteArray) -> bool:
 	for k in 128:
 		var o := 0x4C * k
 		if want[o] != 0xFF and want[o + 1] == TORNADO:
+			return true
+	return false
+
+
+# @port check -- whether a flash's second one was made in this frame, its life the word at sp+0x28
+static func _second_flash(want: PackedByteArray) -> bool:
+	for k in 128:
+		var o := 0x4C * k
+		if want[o] != 0xFF and want[o + 1] in [0x47, 0x12, 0x14] and want[o + 7] in [0x65, 0x66]:
 			return true
 	return false
 

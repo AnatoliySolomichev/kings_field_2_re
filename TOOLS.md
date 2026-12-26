@@ -1200,10 +1200,20 @@ smith run as the game's own code on words drawn at random, sixty and then the
 cancel until the menu is gone (`tools/menuframe.py`), and the port's menu is
 handed the same words. Compared as each goes: the words it read, its sounds
 in order, the pages it had read off the disc, the options, the bindings, the
-lists' cursors, shop 0's stock -- and the world after it as ever. Left out: the
-drawing (each page has a check of its own), the turning model, the blanks
+lists' cursors, shop 0's stock -- and the world after it as ever. And the
+picture before each word: the game's own drawing runs, and what its frame
+leaves in the ordering table, sprites and quads in the GPU's order, goes as a
+sum (`shown`; the lines themselves with `WF_SHOWN=1` over the export, and
+`KF_MENU=1` over the check prints both sides of one that differs);
+`framecheck.gd _menu_shown` builds the port's screen and sums the same. The
+two pulses go on from where the game's stood as the menu came up (`pulse`).
+Of a screen that reads the pad before its first frame, the one before it is
+looked for, up to eight frames on, and a list left by a word that moved it
+too draws once more, moved. Left out: the turning model, the blanks
 between the words, and LOAD, the save's menu and QUIT GAME, cancelled as they
 come up. 2026-12-26: 2895 menus alike, 70 737 words, in 65 169 of 65 169 frames.
+And with the pictures, 2026-12-26: 18 208 of 18 208 frames over all 28 levels, 5741
+pictures in the last 5996 of them; `load` 12 887 of 12 887, `save` 13 380 of 13 380.
 What a slot holds off the game's stack is `framecheck.gd _left_over` and
 `_unset`. The build runs level 0's eight; a wide run is a seed of its own over
 levels built into DIR, `KF_EACH=1` for every sequence's first difference:

@@ -211,6 +211,7 @@ static func rec(addr) -> Array:
 
 # @port helper -- grey: the colour byte in all three channels
 static func grey(v: int) -> int:
+	v &= 0xFF                           # the solid panel's text is below 0 past a brightness of 0xe0
 	return v | (v << 8) | (v << 16)
 
 
@@ -222,7 +223,7 @@ static func add(o: Dictionary, depth: int, p: Dictionary) -> void:
 
 
 # ui_set_tpage (0x80027610): the page, filed one deeper than what uses it.
-# @orig game:0x80027610 ui_set_tpage  status:transcribed
+# @orig game:0x80027610 ui_set_tpage  status:verified -- every word's picture against the game's own run whole: tools/worldframe.py --only menu, 18 208 of 18 208 frames over all 28 levels; filed a depth off, two of three levels part ways
 static func set_tpage(o: Dictionary, depth: int, tpage: int) -> void:
 	add(o, depth + 1, {"kind": "tpage", "tpage": tpage})
 
@@ -329,7 +330,7 @@ static func bar_colour(lk: Dictionary) -> Array:
 # sub_80026020 (rec, label, pulse): a plate in the pulsing colour -- of the
 # selection's pulse (gp+0x4c) for every caller but ui_display_values, which hands
 # it the second (gp+0x50, lk["pulse2"]).
-# @orig game:0x80026020 sub_80026020  status:transcribed
+# @orig game:0x80026020 sub_80026020  status:verified -- every word's picture against the game's own run whole: tools/worldframe.py --only menu, 18 208 of 18 208 frames over all 28 levels; a pixel off or in the other pulse it fails
 static func lit_plate(o: Dictionary, lk: Dictionary, r: Array, x: int, y: int, pulse := -1) -> void:
 	var c: Array = bar_colour(lk)
 	if pulse >= 0:
@@ -338,9 +339,9 @@ static func lit_plate(o: Dictionary, lk: Dictionary, r: Array, x: int, y: int, p
 		int(r[0]), int(r[1]), int(c[0]) | (int(c[0]) << 8) | (int(c[1]) << 16), int(lk["semi"])))
 
 
-# @orig game:0x80026158 sub_80026158  status:transcribed
+# @orig game:0x80026158 sub_80026158  status:verified -- every word's picture against the game's own run whole: tools/worldframe.py --only menu, 18 208 of 18 208 frames over all 28 levels, the solid look among them
 static func dim_label(o: Dictionary, lk: Dictionary, style: Array, x: int, y: int, glyphs: Array) -> void:
-	var col := 0x57 | (0x57 << 8) | (int(lk["text"]) << 16)
+	var col := 0x57 | (0x57 << 8) | ((int(lk["text"]) & 0xFF) << 16)
 	if int(lk["semi"]) == 0:
 		col = 0x47 | (0x47 << 8) | (0x57 << 16)
 	draw_label(o, lk, style, x, y, glyphs, col)
@@ -1752,7 +1753,7 @@ static func format_page(o: Dictionary, lk: Dictionary, sel: int) -> void:
 # The legend by the fourth argument (0x800253c4): 0 the confirm button at
 # 0x5f, 1 button 9 at 0x5b (OPTION 1 and 2), anything else none (no caller
 # passes one); "select", then the cancel button and "return", each time.
-# @orig game:0x800252f4 sub_800252f4  status:transcribed
+# @orig game:0x800252f4 sub_800252f4  status:verified -- every word's picture against the game's own run whole: tools/worldframe.py --only menu, 18 208 of 18 208 frames over all 28 levels; with the other legend it fails
 static func menu_page(o: Dictionary, lk: Dictionary, page: int, n: int, sel: int,
 		legend_mode := 0) -> void:
 	var style: Array = rec(LABEL_STYLE)
@@ -2158,7 +2159,7 @@ static func _list(parts: PackedStringArray) -> Dictionary:
 # frame_begin (0x80026fe4): the chosen row's pulse goes round 0..0x5f, one a
 # frame, and starts again from 0x30 when the choice has just moved (gp+0x54);
 # the second (gp+0x50) goes round beside it and is never put back.
-# @orig game:0x80027090 frame_begin+0xac  status:transcribed
+# @orig game:0x80027090 frame_begin+0xac  status:verified -- both pulses through the lit plates, every word's picture against the game's own run whole: tools/worldframe.py --only menu, 18 208 of 18 208 frames over all 28 levels; a pulse begun at 0x31, or the second two a frame, fails
 func pulse_step() -> void:
 	look["pulse"] = (int(look["pulse"]) + 1) % 0x60
 	look["pulse2"] = (int(look["pulse2"]) + 1) % 0x60
@@ -3011,7 +3012,7 @@ func _set_music_pause(paused: bool, on := -1) -> void:
 # -3 and -2; else the music byte now against the one kept as the menu came
 # up (gp+0x170, KFGame.music_kept): turned on, started (sub_80015240);
 # turned off, stopped; else left as it plays.
-# @orig game:0x80027310 sub_80027310  status:transcribed -- the music; the buffers' pointers and the draw areas' isbg and dfe are Godot's
+# @orig game:0x80027310 sub_80027310  status:verified -- the music, whether a sequence is open after every menu: tools/worldframe.py --only menu, 18 208 of 18 208 frames over all 28 levels; the buffers' pointers and the draw areas' isbg and dfe are Godot's
 func _music_back(a0 := 0) -> void:
 	var au := KFAudio.get_audio()
 	if a0 == 1:
@@ -3029,9 +3030,18 @@ func _music_back(a0 := 0) -> void:
 # (the PAUSE screen, the menu, the title's, the save's, a shop's, the sage's,
 # the inn's and the smith's): the music byte into gp+0x170, for sub_80027310
 # to hold the byte against as the screen goes (_music_back).
-# @orig game:0x800272a0 sub_80027198+0x108  status:transcribed -- the music byte's copy; the poses' cache, the resource buffers' pointers, the draw areas and the screen kept are Godot's
+# And panel_colours (0x8001f274): the menus' look by OPTION 2's last and OPTION
+# 1's brightness, whichever game or level it was set in. Until 2026-12-26 the
+# port's stood as the option's own page had left it, so a save read or another
+# level gone to had the boxes clear and the brightness plain again.
+# @orig game:0x800272a0 sub_80027198+0x108  status:verified -- the music byte's copy, and panel_colours before every menu, every word's picture against the game's own run whole: tools/worldframe.py --only menu, 18 208 of 18 208 frames over all 28 levels; with the look left as it stood, or the byte 0, it fails; the poses' cache, the resource buffers' pointers, the draw areas and the screen kept are Godot's
 func _set_aside() -> void:
 	KFGame.music_kept = int(KFGame.sound[1])
+	look["confirm"] = int(KFPad.menu_buttons[2])      # the scheme's, of a save read just now
+	look["cancel"] = int(KFPad.menu_buttons[3])
+	look["semi"] = int(KFGame.display[4])
+	look["bright"] = int(KFGame.sound[2])
+	look.merge(panel_look(int(look["semi"]), int(look["bright"])), true)
 
 
 # The movement is left as it was: what clears it is the caller's -- the
@@ -3157,7 +3167,7 @@ func _step(press: int) -> void:
 			var lit := int(spells["prompt"])
 			var end := equip_screen_press(spells, press, "use_magic", confirm, cancel)
 			prompt_sel = int(spells["prompt"])
-			if prompt_sel != lit:
+			if asked and prompt_sel != lit:         # not as the question comes up with "use" lit again
 				moved = true
 			if not asked:
 				KFGame.cursors[1] = int(spells["sel"]) & 0xFF
@@ -3207,7 +3217,7 @@ func _step(press: int) -> void:
 			var was := int(stash["prompt"])
 			var asking := int(stash["mode"]) == 1
 			var end := storage_press(stash, press, inv.a, inv.b, confirm, cancel)
-			if int(stash["mode"]) == 1 and int(stash["prompt"]) != was:
+			if asking and int(stash["prompt"]) != was:
 				moved = true
 			KFGame.cursors[2 + storage_sel] = int(stash["sel"]) & 0xFF   # gp+0x1a, gp+0x1b (0x8001e084, 0x8001e354)
 			if end == -1:
@@ -3339,7 +3349,11 @@ func _step(press: int) -> void:
 			if records_press(talk_st, KFSeq.state_run(), press, cancel):
 				state = "records"
 		"smith":
+			var asking := bool(smith["asking"])
+			var was := int(smith["prompt"])
 			var r = smith_press(smith, press, confirm, cancel)
+			if asking and int(smith["prompt"]) != was:
+				moved = true
 			if r != null:
 				if int(r) >= 0:
 					smith_take(player.inventory.a, player.inventory.b)
@@ -3431,7 +3445,7 @@ func _step(press: int) -> void:
 			var was := int(stall["prompt"])
 			var asking := int(stall["mode"]) == 1
 			var end := shop_press(stall, press, inv.a, KFGame.shop0, confirm, cancel)
-			if int(stall["mode"]) == 1 and int(stall["prompt"]) != was:
+			if asking and int(stall["prompt"]) != was:
 				moved = true
 			if not bool(stall["buy"]):
 				KFGame.sell_cursor = int(stall["sel"])                # gp+0x89
@@ -3541,10 +3555,11 @@ func _step(press: int) -> void:
 			# the way out lets the model go (sub_80027c8c: 0x8001cfa0,
 			# 0x8001d354, 0x8001d718) and a row used goes into its slot
 			var screen := str(chooser["screen"])
+			var asked := int(chooser["mode"]) == 1
 			var lit := int(chooser["prompt"])
 			var end := equip_screen_press(chooser, press, screen, confirm, cancel)
 			prompt_sel = int(chooser["prompt"])
-			if prompt_sel != lit:
+			if asked and prompt_sel != lit:
 				moved = true
 			if end != -0x63:
 				KFMenuModel.close(KFMenuModel.m)
@@ -3580,7 +3595,7 @@ func _open_map() -> void:
 	KFMenuModel.release(KFMenuModel.m)    # menu_read_wait and sub_80027b5c first (0x8001ac6c)
 	KFMap.mark_seen()
 	map_st = {"level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
-		"yaw": int(player.view_angles()[1]), "semi": int(KFGame.display[4]), "frames": 0}
+		"yaw": int(player.seen[1]), "semi": int(KFGame.display[4]), "frames": 0}
 	state = "map"
 
 
@@ -3590,7 +3605,7 @@ func _open_map() -> void:
 func _open_paper(thing: int) -> void:
 	KFMenuModel.release(KFMenuModel.m)    # menu_read_wait and sub_80027b5c first (0x8001ac6c)
 	paper_st = {"thing": thing, "level": KFMap.level, "x": int(player.gx), "z": int(player.gz),
-		"yaw": int(player.view_angles()[1]), "semi": int(KFGame.display[4]),
+		"yaw": int(player.seen[1]), "semi": int(KFGame.display[4]),
 		"bright": int(KFGame.sound[2]), "frames": 0}
 	state = "paper"
 
@@ -3687,14 +3702,16 @@ func _equip(line: int, id: int) -> void:
 		player.equip_armour(id, int(ARMOUR_SLOT[line]))
 
 
-# @port helper -- what ui_status_page reads, out of the player: the paralysis, the curse, the slowing and the dark are not in the port
+# @port helper -- what ui_status_page reads, out of the player
 func _status() -> Dictionary:
 	var ch: Dictionary = player.character
 	return {"exp": int(ch.get("exp", 0)), "level": int(ch.get("level", 1)),
 		"hp": player.hp, "hp_max": player.hp_max, "mp": player.mp,
 		"mp_max": int(ch.get("mp_max", player.mp)), "stat": player.stat,
 		"wis": int(ch.get("wis", 0)), "working": player.working,
-		"poison": player.poison, "gold": player.gold}
+		"paralyze": int(player.caps.get("paralysis", 0)), "curse": int(player.curse[0]),
+		"slow": int(player.caps.get("slow", 0)), "poison": player.poison, "dark": int(player.dark[0]),
+		"gold": player.gold}
 
 
 # @port engine -- a quad drawn from an ITEM.T page the guide loaded (guide/<entry>.png), coloured as the GPU colours a texel

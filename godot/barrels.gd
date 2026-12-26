@@ -90,7 +90,7 @@ static func says(lv: int, t: int) -> int:
 # before or behind it along its own yaw, its record's +0xc its top. KFUseItem's
 # test, on the records rather than on the port's rows.
 # @orig game:0x80045c7c find_object  status:verified -- tools/barrels.py's, held to the game's own through every level's entry 0 (2000 of 2000 runs) as tools/useitem.py's through use_item; the self-test this to it
-static func find_object(m: Dictionary, start: int, pt: Array, facing: int, c: KFCollision) -> int:
+static func find_object(m: Dictionary, start: int, pt: Array, facing: int, c: KFCollision, deep := 0x48) -> int:
 	for k in range(maxi(start, 0), KFLevelIn.COUNT):
 		var r := KFLevelIn.O(k)
 		var t := KFLevelIn.rd(m, r + 6, 2)
@@ -118,7 +118,7 @@ static func find_object(m: Dictionary, start: int, pt: Array, facing: int, c: KF
 		if not door and t == 0x95:
 			return k
 		var ang := KFWeapon.s16(c.vec_angle(_s32(ox - x), _s32(oz - z)))
-		c.arctan_leaves(0x48)            # on the stack, under a level's own entry 0
+		c.arctan_leaves(deep)            # on the stack, under a level's own entry 0
 		var d := (facing - ang) & 0xFFF
 		if d <= TOL or d >= 0x1000 - TOL:
 			return k
@@ -144,7 +144,7 @@ static func head(lv: int, m: Dictionary) -> void:
 static func walk(lv: int, m: Dictionary, start: int, pt: Array, facing: int, c: KFCollision) -> int:
 	var k := start
 	while true:
-		k = find_object(m, k, pt, facing, c)
+		k = find_object(m, k, pt, facing, c, 0x40 if lv == 2 else 0x48)      # level 2's keeps 8 bytes more
 		if k < 0:
 			return -1
 		var r := KFLevelIn.O(k)
