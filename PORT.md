@@ -45,7 +45,7 @@ and `@port` says which kind of the port's own code a function is:
 
 2053 functions in 86 files: **880 reproduce
 code of the game** and 1173 are the port's own
-(333 check, 57 data, 297 engine, 486 helper). 979 markers, 2044 addresses cited in
+(333 check, 57 data, 297 engine, 486 helper). 979 markers, 2046 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -1824,9 +1824,9 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`_equip_end`](godot/menu.gd#L3565) | `game:0x8001d36c` sub_8001d0c4+0x2a8 | verified |
 | [`_open_map`](godot/menu.gd#L3579) | `game:0x8001babc` sub_8001babc | verified |
 | [`_open_paper`](godot/menu.gd#L3590) | `game:0x8001b5c4` sub_8001b5c4 | verified |
-| [`_key_chooses`](godot/menu.gd#L3603) | `game:0x8001acb4` menu_use_item+0x230 | transcribed |
-| [`_open_key`](godot/menu.gd#L3617) | `game:0x8001c030` sub_8001c030 | transcribed |
-| [`_use`](godot/menu.gd#L3631) | `game:0x8001adc0` menu_use_item+0x33c | transcribed |
+| [`_key_chooses`](godot/menu.gd#L3603) | `game:0x8001acb4` menu_use_item+0x230 | verified |
+| [`_open_key`](godot/menu.gd#L3617) | `game:0x8001c030` sub_8001c030 | verified |
+| [`_use`](godot/menu.gd#L3631) | `game:0x8001adc0` menu_use_item+0x33c | verified |
 | [`_kept`](godot/menu.gd#L3640) | — port's own, *helper*: menu_use_item's level-2 test: the player's cell, rounded towards 0 as the sra after addiu 0x7ff does | |
 | [`_set_button`](godot/menu.gd#L3652) | `game:0x8002bb5c` set_button_item | verified |
 | [`_spell_table`](godot/menu.gd#L3660) | — port's own, *helper*: spell_table's 96 records as the lists read them: +0 the unlocked flag off the character | |
@@ -2969,8 +2969,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8001a9dc` sub_8001a9dc | [`godot/menu.gd:2354`](godot/menu.gd#L2354) | `func cell_readout` | verified |
 | `game:0x8001aa84` menu_use_item | [`godot/menu.gd:1288`](godot/menu.gd#L1288) | `func use_item_screen` | verified |
 | `game:0x8001abd4` menu_use_item+0x150 | [`godot/menu.gd:2922`](godot/menu.gd#L2922) | `func _guide_asked` | verified |
-| `game:0x8001acb4` menu_use_item+0x230 | [`godot/menu.gd:3602`](godot/menu.gd#L3602) | `func _key_chooses` | transcribed |
-| `game:0x8001adc0` menu_use_item+0x33c | [`godot/menu.gd:3630`](godot/menu.gd#L3630) | `func _use` | transcribed |
+| `game:0x8001acb4` menu_use_item+0x230 | [`godot/menu.gd:3602`](godot/menu.gd#L3602) | `func _key_chooses` | verified |
+| `game:0x8001adc0` menu_use_item+0x33c | [`godot/menu.gd:3630`](godot/menu.gd#L3630) | `func _use` | verified |
 | `game:0x8001aea4` item_list | [`godot/menu.gd:566`](godot/menu.gd#L566) | `func item_list` | verified |
 | `game:0x8001af88` item_list_unheld | [`godot/menu.gd:769`](godot/menu.gd#L769) | `func store_rows` | verified |
 | `game:0x8001b150` sage_rows | [`godot/menu.gd:2673`](godot/menu.gd#L2673) | `func sage_list` | verified |
@@ -2988,7 +2988,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8001bd00` sub_8001babc+0x244 | [`godot/menu.gd:3970`](godot/menu.gd#L3970) | `func view_press` | verified |
 | `game:0x8001bd48` ui_draw_map | [`godot/menu.gd:3899`](godot/menu.gd#L3899) | `func ui_draw_map` | verified |
 | `game:0x8001bea8` map_mark_seen | [`godot/map.gd:98`](godot/map.gd#L98) | `func mark_seen` | verified |
-| `game:0x8001c030` sub_8001c030 | [`godot/menu.gd:3616`](godot/menu.gd#L3616) | `func _open_key` | transcribed |
+| `game:0x8001c030` sub_8001c030 | [`godot/menu.gd:3616`](godot/menu.gd#L3616) | `func _open_key` | verified |
 | `game:0x8001c180` sub_8001c030+0x150 | [`godot/menu.gd:4055`](godot/menu.gd#L4055) | `func key_view` | verified |
 | `game:0x8001c320` sub_8001c030+0x2f0 | [`godot/menu.gd:4083`](godot/menu.gd#L4083) | `func key_press` | verified |
 | `game:0x8001c48c` menu_use_magic | [`godot/menu.gd:753`](godot/menu.gd#L753) | `func use_magic_list` | verified |

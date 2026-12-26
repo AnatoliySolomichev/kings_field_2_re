@@ -1902,6 +1902,18 @@ side of it or of the radius off it: 6000 of 6000 answers of the game's own
 `tile_collision` alike, 678 cells with a notch and 243 with an opening among
 them, and every edge of both moved by one unit fails.
 
+**Checked: where USE ITEM keeps a thing (2026-12-26).**
+`menu_use_item`'s end on two levels goes by where the player stands: about the
+lake of level 2 the four things its overlay asks for are not eaten
+(`0x8001adc0`), and by the pedestal of level 7, or on 25 and 27, Ichrius' key is
+used and not asked where to (`0x8001acb4`); elsewhere its choice comes up
+(`sub_8001c030`). `tools/worldframe.py --only menu` now stands the player about
+those cells with the things in the pack and the cursor on one: 1635 of 1635
+frames on the two levels and 6339 of 6339 over all 28; six of nine ways to
+break the three routines fail there.
+The models it lends the game's code go round in the memory they have, so levels
+25 and 27 no longer end a sequence for want of room.
+
 **Found later, and fixed: the levels' code puts out the picture's tint, and a statue's guard leaves its mark (2026-12-26).**
 * `sub_8003da10` with `(0, 0, 0, 0, 1)`, which level 6's lesson (`0x801e8a1c`)
   and level 8's fountain call after their light, sets the record a blow's red

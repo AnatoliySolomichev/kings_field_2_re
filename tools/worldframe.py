@@ -126,6 +126,7 @@ LOAD_STANDS = (0x80043894, 0x80019518, 0x80018C60, 0x80019E48, 0x80015CE0, 0x800
 SPELLS = 0x801B77EC                  # spell_table: 96 records of 24, +0 whether it is learned
 FROM = (0, 1, 3, 4, 6, 9, 13, 18, 22)      # levels a fight comes from
 SAVED_ON = tuple(k for k in range(28) if k not in (20, 21))
+KEPT_AT = {2: (10, 38, 4, 5), 7: (0x3E, 0, 9, 0xC)}      # menu_use_item's two places: the lake's four things, and Ichrius' key by its pedestal
 MINUTES, GUIDE_TABLE, UNREAD = 0x801B2588, 0x80081780, ((0x801B2522, 2), (0x801B2514, 2), (0x801B24F1, 1))      # play_minutes, the guide's 150 bytes, and what a save carries for nobody
 MENU_SAVE, SERIALISE, SAVE, SAVE_SIZE = 0x8002008C, 0x8005F7BC, 0x801F0000, 0x5C00
 GAME_MAIN, GAME_LOOP = 0x80014BD4, 0x80014F24      # game_main and its loop
@@ -162,17 +163,21 @@ def _models(lv, cpu):
     """model_ptr's answers: the resident bank's as they stand, a creature's
     (0x80 and on) and an object's (0x100 and on) off the disc."""
     at = [HEAP]
-    where = {}
+    where = {}                                    # a model: where it lies and where it ends
 
     def model_ptr(c):
         m = c.r[4] & 0xFFFF
         if m >= 0x80 and m not in where:
             raw = anim.load(m - 0x80).raw         # model_of_type has the level's bank in it already
-            assert at[0] + len(raw) < HEAP_END, "no room for the models"
-            where[m] = at[0]
-            c.ram[at[0] & 0x1FFFFF:(at[0] & 0x1FFFFF) + len(raw)] = raw
-            at[0] = at[0] + len(raw) + 3 & ~3
-        c.wr(c.r[5], 4, where[m] if m >= 0x80 else c.rd(MODEL_TABLE + 4 * m, 4))
+            if at[0] + len(raw) >= HEAP_END:      # full: round again, over the ones read longest ago
+                at[0] = HEAP
+            lo, hi = at[0], at[0] + len(raw)
+            for k in [k for k, (a, b) in where.items() if a < hi and lo < b]:
+                del where[k]
+            where[m] = lo, hi
+            c.ram[lo & 0x1FFFFF:(lo & 0x1FFFFF) + len(raw)] = raw
+            at[0] = hi + 3 & ~3
+        c.wr(c.r[5], 4, where[m][0] if m >= 0x80 else c.rd(MODEL_TABLE + 4 * m, 4))
         return 0
     model_ptr.forget = lambda: (where.clear(), at.__setitem__(0, HEAP))      # another level's come
     return model_ptr
@@ -865,6 +870,14 @@ def _job(job, saves=None):
         x, z = ((t[c] << 11) + rg.randrange(t[n] << 11) for c, n in (("cx", "w"), ("cz", "h")))
         x, z = x - (movement.game_cos(face + 0x400) * off >> 12), z - (movement.game_sin(face + 0x400) * off >> 12)
         y = t["y"] - 0x40
+    if only == "menu" and lv in KEPT_AT and rg.random() < 0.7:      # about the cells where USE ITEM keeps a thing
+        cx, cz, w, h = KEPT_AT[lv]
+        x, z = ((max(c - 1, 1) << 11) + rg.randrange(n + 2 << 11) for c, n in ((cx, w), (cz, h)))
+        y = -0x3000
+        for i in (0x68, 0x6B, 0x6C, 0x6D) if lv == 2 else (0x85,):
+            cpu.wr(PACK + i, 1, 2)
+        cpu.wr(menuframe.CURSORS, 1, sum(1 for i in range(0x5F, rg.choice((0x68, 0x6B, 0x6C, 0x6D)) if lv == 2 else 0x85) if cpu.rd(PACK + i, 1)))
+        st["script"] = ["confirm"] * rg.choice((2, 3, 4))      # USE ITEM, that thing, and yes
     pads = [O.TABLE + O.STRIDE * k for k in working if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == PAD_OP
             and cpu.rd(O.TABLE + O.STRIDE * k + 0x38, 1) != 0xFF] if only == "away" and rg.random() < 0.6 else []
     dies = rg.random() < 0.5

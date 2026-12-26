@@ -3599,7 +3599,7 @@ func _open_paper(thing: int) -> void:
 # in hand is 25 or 27, or it is 7 and the player stands in its cells 0x3e
 # to 0x46 across and short of 0xc along -- by the pedestal, where the key is
 # used as any thing is.
-# @orig game:0x8001acb4 menu_use_item+0x230  status:transcribed -- the test before sub_8001c030, the cells rounded towards 0
+# @orig game:0x8001acb4 menu_use_item+0x230  status:verified -- the test before sub_8001c030, the cells rounded towards 0: tools/worldframe.py --only menu, 1635 of 1635 frames about the cells of level 2's lake and level 7's pedestal and 6339 of 6339 over the 28 levels
 func _key_chooses() -> bool:
 	var lv := KFMap.level
 	if lv == 0x19 or lv == 0x1B:
@@ -3613,7 +3613,7 @@ func _key_chooses() -> bool:
 
 # menu_use_item for Ichrius' key's choice, after the confirm's
 # ui_sound(0xd): the model let go, then the choice on the kingdom's map.
-# @orig game:0x8001c030 sub_8001c030  status:transcribed -- whole: the first place (the level in hand under 12 but 8, else 0), the page (ITEM.T 0x2f1, item/753.png), the frames (key_view, verified) and the words (key_press, verified: tools/mapview.py key_runs), the model's state word left 0 (KFMenuModel.release); the read off the disc is Godot's
+# @orig game:0x8001c030 sub_8001c030  status:verified -- whole: the first place (the level in hand under 12 but 8, else 0), the page (ITEM.T 0x2f1, item/753.png), the frames (key_view) and the words (key_press, tools/mapview.py key_runs), the model's state word left 0 (KFMenuModel.release); as 0x8001acb4; the read off the disc is Godot's
 func _open_key() -> void:
 	KFMenuModel.release(KFMenuModel.m)    # menu_read_wait and sub_80027b5c first (0x8001ac6c)
 	key_st = {"sel": key_first(KFMap.level), "semi": int(KFGame.display[4]),
@@ -3627,7 +3627,7 @@ func _open_key() -> void:
 # earth herb, the dragon crystal, the blood stone and the moon stone are kept,
 # for the level's own entry 2 to have; then the menu closes and use_item runs
 # (godot/useitem.gd, through loot.gd).
-# @orig game:0x8001adc0 menu_use_item+0x33c  status:transcribed
+# @orig game:0x8001adc0 menu_use_item+0x33c  status:verified -- as 0x8001acb4
 func _use(id: int) -> void:
 	var eaten := false
 	if id >= 0x68 and id <= 0x78 and not _kept(id):
