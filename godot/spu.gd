@@ -26,7 +26,8 @@ extends Node
 # What differs from the chip, and is said here so it is not taken for the
 # game: the sample is decoded once (tools/vab.py voice_decode), so a loop's
 # first samples come round with the first pass's filter state; Godot
-# resamples linearly where the SPU interpolates over four; the envelope
+# resamples linearly where the SPU interpolates over four, and the samples come
+# filtered for the difference (tools/vab.py as_played); the envelope
 # reaches Godot's players at each vertical blank, as the mean of what it does
 # until the next (_coming), not each sample; the
 # noise is not here; the pitch's modulation is not; the main volume is laid on

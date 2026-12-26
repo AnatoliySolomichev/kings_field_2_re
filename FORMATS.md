@@ -9162,8 +9162,17 @@ samples behind most of the logged voices are not settled by their address
 alone (the bank in each slot is not logged yet), so the sample ends are not
 compared.
 
-What the port does not do that the chip does: Gaussian interpolation (Godot
-resamples linearly), the noise, pitch modulation, a loop's filter state on its second pass (the
+**The interpolation.** The chip weighs four of the sample's points by a table of
+512 (psx-spx, "4-Point Gaussian Interpolation"), at every pitch, which takes
+the top off a sample: 1.1 dB at a fifth of its rate, 3.9 at two fifths, 6 at
+the half, over what Godot's straight line between two does. The samples the
+port is given have that difference in them (`tools/vab.py as_played`, five
+weights): against the chip's formula worked out on 25 of the disc's samples,
+what is left over goes from 20 to 29 dB under the sound to 28 to 35 dB, at a
+quarter of the pitch to one and a half.
+
+What the port does not do that the chip does: the same above the sample's own
+rate, where a low pitch leaves a little more of its images, the noise, pitch modulation, a loop's filter state on its second pass (the
 sample is decoded once), and the envelope between blanks (Godot's players
 take a volume at each). The main volume is in since 2026-12-25 (SsSetMVol,
 `0x800699d8`: each side by 129, 15 bits, `0x7f` the whole, into `0x1f801d80`

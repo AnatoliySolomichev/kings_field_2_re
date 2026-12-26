@@ -2547,26 +2547,26 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_init`](godot/spu.gd#L60) | — port's own, *engine*: the voices, and two players each on a bus that keeps only its own ear: all before the tree has it, so the sound can be asked for at once | |
-| [`_ready`](godot/spu.gd#L83) | — port's own, *engine*: in the tree, the reverb made and its two buses with it | |
-| [`_notification`](godot/spu.gd#L92) | — port's own, *engine*: the chip gone, its two buses with it | |
-| [`_route`](godot/spu.gd#L104) | — port's own, *engine*: the voices of `which` put on the bus their EON bit says | |
-| [`_bus`](godot/spu.gd#L114) | — port's own, *engine*: a bus panned all the way to one side, once | |
-| [`place`](godot/spu.gd#L128) | — port's own, *engine*: the samples by address, as open_head lays the addresses out | |
-| [`write`](godot/spu.gd#L144) | — port's own, *engine*: the chip's registers written: a key-on starts a voice, a key-off releases it | |
-| [`_key_on`](godot/spu.gd#L187) | — port's own, *engine*: a key-on: the envelope from 0 in its attack, the sample from its address | |
-| [`_pitch`](godot/spu.gd#L210) | — port's own, *engine*: the pitch register as Godot's pitch scale (0x1000 the sample's own rate; the chip goes no higher than 0x3fff) | |
-| [`reset`](godot/spu.gd#L220) | — port's own, *engine*: the chip reset, its voices off | |
-| [`envx`](godot/spu.gd#L240) | — port's own, *engine*: the chip's ENVX registers | |
-| [`vblank`](godot/spu.gd#L248) | — port's own, *engine*: the chip's 735 samples a vertical blank | |
-| [`main_gain`](godot/spu.gd#L266) | — port's own, *engine*: psx-spx's main volume in its fixed mode | |
-| [`_gain`](godot/spu.gd#L272) | — port's own, *engine*: the voice's two volumes times its envelope and the main volume, onto its players | |
-| [`_coming`](godot/spu.gd#L293) | — port's own, *engine*: the chip's envelope as Godot's volumes take it | |
-| [`_rate`](godot/spu.gd#L308) | — port's own, *engine*: psx-spx's ADSR word layout, as tools/spu.py rate | |
-| [`_begin`](godot/spu.gd#L330) | — port's own, *engine*: psx-spx's envelope step, as tools/spu.py Voice._begin | |
-| [`_envelope`](godot/spu.gd#L350) | — port's own, *engine*: psx-spx's envelope, counted in samples (tools/spu.py) | |
-| [`_alike`](godot/spu.gd#L387) | — port's own, *helper*: the run of envelope steps alike, for _envelope | |
-| [`envelope_run`](godot/spu.gd#L424) | — port's own, *check*: the envelope against tools/spu.py's, a blank at a time | |
+| [`_init`](godot/spu.gd#L61) | — port's own, *engine*: the voices, and two players each on a bus that keeps only its own ear: all before the tree has it, so the sound can be asked for at once | |
+| [`_ready`](godot/spu.gd#L84) | — port's own, *engine*: in the tree, the reverb made and its two buses with it | |
+| [`_notification`](godot/spu.gd#L93) | — port's own, *engine*: the chip gone, its two buses with it | |
+| [`_route`](godot/spu.gd#L105) | — port's own, *engine*: the voices of `which` put on the bus their EON bit says | |
+| [`_bus`](godot/spu.gd#L115) | — port's own, *engine*: a bus panned all the way to one side, once | |
+| [`place`](godot/spu.gd#L129) | — port's own, *engine*: the samples by address, as open_head lays the addresses out | |
+| [`write`](godot/spu.gd#L145) | — port's own, *engine*: the chip's registers written: a key-on starts a voice, a key-off releases it | |
+| [`_key_on`](godot/spu.gd#L188) | — port's own, *engine*: a key-on: the envelope from 0 in its attack, the sample from its address | |
+| [`_pitch`](godot/spu.gd#L211) | — port's own, *engine*: the pitch register as Godot's pitch scale (0x1000 the sample's own rate; the chip goes no higher than 0x3fff) | |
+| [`reset`](godot/spu.gd#L221) | — port's own, *engine*: the chip reset, its voices off | |
+| [`envx`](godot/spu.gd#L241) | — port's own, *engine*: the chip's ENVX registers | |
+| [`vblank`](godot/spu.gd#L249) | — port's own, *engine*: the chip's 735 samples a vertical blank | |
+| [`main_gain`](godot/spu.gd#L267) | — port's own, *engine*: psx-spx's main volume in its fixed mode | |
+| [`_gain`](godot/spu.gd#L273) | — port's own, *engine*: the voice's two volumes times its envelope and the main volume, onto its players | |
+| [`_coming`](godot/spu.gd#L294) | — port's own, *engine*: the chip's envelope as Godot's volumes take it | |
+| [`_rate`](godot/spu.gd#L309) | — port's own, *engine*: psx-spx's ADSR word layout, as tools/spu.py rate | |
+| [`_begin`](godot/spu.gd#L331) | — port's own, *engine*: psx-spx's envelope step, as tools/spu.py Voice._begin | |
+| [`_envelope`](godot/spu.gd#L351) | — port's own, *engine*: psx-spx's envelope, counted in samples (tools/spu.py) | |
+| [`_alike`](godot/spu.gd#L388) | — port's own, *helper*: the run of envelope steps alike, for _envelope | |
+| [`envelope_run`](godot/spu.gd#L425) | — port's own, *check*: the envelope against tools/spu.py's, a blank at a time | |
 
 ### [`godot/talk.gd`](godot/talk.gd)
 

@@ -1897,6 +1897,17 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the sounds were brighter than the chip's (2026-12-26).**
+The SPU plays a sample back through a Gaussian over four of its points,
+whatever the pitch, and Godot along the straight line between two: the port's
+sounds had up to 6 dB more at the top. The difference between the two, worked
+out of the chip's table (psx-spx) over the sample's band, is five weights, and
+`tools/vab.py` puts them on the samples as it writes them for the port
+(`as_played`). Against the chip's own formula over 25 of the disc's samples
+at five pitches the error falls by 6 to 8 dB (FORMATS.md, "The interpolation").
+The sounds, unlike the frames, have nothing of the console's to be held to:
+the emulator's SPU is another's reading of the same chip.
+
 **Found later, and fixed: every sound lost its first sixtieth of a second (2026-12-26).**
 `spu.gd` gave Godot's players the level each voice's envelope had come to at
 the last vertical blank, and a voice just keyed on has come to 0: it began to

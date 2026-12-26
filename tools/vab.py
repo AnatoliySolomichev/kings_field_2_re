@@ -354,10 +354,34 @@ def voice_decode(vag):
     return pcm, -1
 
 
+# The chip plays a sample back through four of its points weighed by a table of
+# 512 (psx-spx, "4-Point Gaussian Interpolation"), whatever the pitch, which
+# takes the top off it; Godot draws a straight line between two. What the one
+# does over the other, as five weights on the sample itself: least squares over
+# the sample's own band, both ways of playing it worked out at the table's 256
+# places between two points. Of the chip's loudness at 0, 0.1 .. 0.4 of the
+# sample's rate it is within 0.2 dB, and 1.1 dB over at 0.5 -- where without it
+# Godot's is 0.2, 0.4, 1.1, 2.3, 3.9 and 6 dB over.
+CHIP_FILTER = (-0.01538, 0.0998, 0.79958, 0.0998, -0.01538)
+
+
+def as_played(pcm, loop):
+    """The sample as Godot has to be handed it to sound as the chip plays it:
+    CHIP_FILTER over it, silence before it, its loop's start after its end."""
+    n = len(pcm)
+    if not n:
+        return pcm
+    after = [pcm[loop + k % (n - loop)] for k in range(2)] if 0 <= loop < n else [0, 0]
+    p = [0, 0, *pcm, *after]
+    a, b, c, _b, _a = CHIP_FILTER
+    return [max(-0x8000, min(0x7FFF, round(a * (v + z) + b * (w + y) + c * x)))
+            for v, w, x, y, z in zip(p, p[1:], p[2:], p[3:], p[4:])]
+
+
 def bank_files(d, stem, vh, vb):
     """One bank for the port, into `d`: its header as the disc has it
     (`stem`.vh), its samples as a voice plays them, signed 16-bit one after
-    another (`stem`.pcm); and its rows -- each sample by number from 1, its
+    another (`stem`.pcm, through as_played); and its rows -- each sample by number from 1, its
     place and length in the .pcm, its loop's start (or -1) and its size in
     the SPU's memory, the header's halfword << 3, which open_head lays the
     addresses out by."""
@@ -368,7 +392,7 @@ def bank_files(d, stem, vh, vb):
         sz = sizes[j]
         p, loop = voice_decode(vb[at:at + sz]) if sz else ([], -1)
         rows.append([len(pcm), len(p), loop, sz])
-        pcm.extend(p)
+        pcm.extend(as_played(p, loop))
         at += sz
     with open(os.path.join(d, f"{stem}.vh"), "wb") as fh:
         fh.write(vh[:n])
