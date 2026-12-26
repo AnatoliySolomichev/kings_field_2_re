@@ -750,7 +750,7 @@ static func spot_taken(w: Dictionary, x: int, y: int, z: int, r: int, own: int, 
 # 0x56's +0x3a turns +0x39; 0x58's +0x39 starts it and turns +0x38 between 0
 # and 1; 0x59's +0x38 starts it; 0x5f's +0x38 starts it and turns +0x3f. An id
 # of 0xff is none.
-# @orig game:0x800463bc object_signal  status:verified -- tools/useitem.py signal_check, 280 of 280 runs of the game's own over every level, all 396 records; through level 2's entry 2 among 2800 runs of use_item, the self-test this to it
+# @orig game:0x800463bc object_signal  status:verified -- tools/useitem.py signal_check, 280 of 280 runs of the game's own over every level, all 396 records; through level 2's entry 2 among 2800 runs of use_item, the self-test this to it; and what it sets going, in the world's frames after it (tools/worldframe.py --only signal, 20 810 of 20 810 over 28 levels)
 static func object_signal(w: Dictionary, sig: int) -> void:
 	sig &= 0xFF
 	if sig == 0xFF:

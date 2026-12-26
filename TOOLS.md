@@ -1115,7 +1115,7 @@ order, the game's own, against the port's scene run by `player.gd _tick`
 python3 tools/worldframe.py                          level 0's sequences, and what they went through
 python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
                             [--seed N] [--sequences N] [--frames N]
-                            [--only fight|caster|blade|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
+                            [--only fight|caster|blade|signal|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
@@ -1210,7 +1210,12 @@ game's instructions whole frames run at all was measured for it (each stretch
 `mipsfast.py` makes, over all the kinds): every arm of `object_interpreter`
 and `actor_tick` they had not reached belongs to an opcode no level holds, and
 what was left besides was these two. 2026-12-26: `caster` 9982 of 9982 frames,
-`blade` 14 940 of 14 940.
+`blade` 14 940 of 14 940. `signal` pulls a lever somewhere: one of the numbers
+`object_signal` knows -- a door's lock, a gate, a trap, a tree, a slab, a kind
+as likely as another -- is told on both sides before the first frame, and the
+player stands by what it works; 20 810 of 20 810 over all 28 levels, and an arm
+of `object_signal` broken in the port is caught. One a level goes with the
+default run too.
 
 A mistake put into the port on purpose -- a light's share,
 a yaw, a flame's clock, a walker -- fails it.

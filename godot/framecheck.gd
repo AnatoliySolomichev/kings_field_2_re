@@ -247,6 +247,8 @@ func _run(s: Dictionary) -> bool:
 		why = _grid_differs(grid, pl, an)
 		if why != "":
 			why = "level %d%s as it comes in: %s" % [level, " walked into," if walked else "", why]
+	if s.has("tell"):                       # worldframe.py's `--only signal`
+		_pulled(int(s["tell"]))
 	stood = {}
 	var wanted := {}                        # what the game draws: [whose, slot] -> draw_model_plain's words
 	var lying := []                         # what the game drew flat
@@ -434,6 +436,24 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 
 # One frame of a light (sub_8005d948): what it is drawn under -- the look and
 # the screen's fade -- as the game's own had them.
+# object_signal over the table as it stands, a lever pulled somewhere.
+# @port check -- KFUseItem.object_signal on every slot, what it moved put back
+func _pulled(sig: int) -> void:
+	var at := {"op": 4, "lock": 0x38, "b39": 0x39, "h3a": 0x3A, "b3d": 0x3D, "b3f": 0x3F, "state": 8}
+	var objs := []
+	for k in KFObjTable.COUNT:
+		var o := {}
+		for i in at:
+			o[i] = KFObjTable.u16(k, at[i]) if i in ["state", "h3a"] else KFObjTable.u8(k, at[i])
+		objs.append(o)
+	var was := objs.duplicate(true)
+	KFUseItem.object_signal({"objects": objs}, sig)
+	for k in KFObjTable.COUNT:
+		for i in at:
+			if int(objs[k][i]) != int(was[k][i]):
+				KFObjTable.put(k, at[i], 2 if i == "state" else 1, int(objs[k][i]))
+
+
 # @port check -- flash_frame, a frame of it
 func _flash_as(pl) -> void:
 	flashes_run += 1

@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|caster|blade|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
+                                [--only fight|caster|blade|spell|talk|scene|use|item|creature|object|signal|menu|pace|cross|bow|spin|through|away|load|save|start]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -103,10 +103,13 @@ LOW_WORDS = [mipsrun.STACK - 0x2E0 + o for o in (0x28, 0x50, 0x54)]        # eff
 EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and where in it a fire wall's offset is left
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
-ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9, "bow": 0, "spin": 0.7,
+ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9, "signal": 0.9, "bow": 0, "spin": 0.7,
         "caster": 0, "blade": 0, "through": 0.99, "away": 0.99, "load": 0.99, "save": 0.5, "start": 0.5}   # _job's ways to begin
 ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
 PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B, WISE = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD, 0x801B2530
+SIGNALLED = {**dict.fromkeys((0, 1, 2, 3, 4, 5, 0x1B, 0x54, 0x5F, 0x17, 0x53, 0x6, 0x7, 0x18, 0x1A), 0x38), 0x58: 0x39, 0x56: 0x3A, 0x51: 0x3D,
+             0x52: 0x3F, 0x55: 0x3F, 0x5A: 0x3F}       # object_signal's, by opcode where the group's number stands; and some that only stand by
+OBJECT_SIGNAL = 0x800463BC
 BLADES, UNLOCKED = (2, 8, 9, 11, 12, 13, 14, 15, 16, 17, 23, 0x21), (0x801BA9AF, 0x801BA9B5)       # the weapons with a spell and the flame rod, flags 39 and 45
 EQUIPPED, WEAPON_TABLE, WEAPON_METER, MAGIC_METER, STRENGTH, SKILLS = 0x801B25AF, 0x801D37A4, 0x801B2502, 0x801B2506, 0x801B2516, 0x801B2518
 PAUSE_SCREEN, PAUSE = 0x8001A634, 13
@@ -945,7 +948,21 @@ def _job(job, saves=None):
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
         x, y, z = x + rg.randrange(-off, off), y - 0x100, z + rg.randrange(-off, off)
     elif working and how < 0.95:
-        x, y, z = O._by(rg, cpu, rg.choice(working))
+        k = rg.choice(working)
+        if only == "signal":                   # one that a lever, a key or a pad works, an opcode as likely as another, and mostly told
+            told_to = {}
+            for i in working:
+                op = cpu.rd(O.TABLE + O.STRIDE * i + 4, 1)
+                if op in SIGNALLED:
+                    told_to.setdefault(op, []).append(i)
+            if not told_to:
+                return {"frames": []}
+            op = rg.choice(sorted(told_to))
+            k = rg.choice(told_to[op])
+            if rg.random() < 0.8:
+                v = cpu.rd(O.TABLE + O.STRIDE * k + SIGNALLED[op], 1)
+                st["tell"] = v & 0xFE if op in (0, 1, 2, 3, 4, 5, 0x1B) and 0x96 <= v < 0xC7 else v       # locks turned by the even id
+        x, y, z = O._by(rg, cpu, k)
         gates = [O.TABLE + O.STRIDE * k for k in working if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == TELEPORT_OP]
         if gates and rg.random() < 0.5:        # level 7's awake, as Ichrius' key leaves them, and in one
             for a in gates:
@@ -1060,6 +1077,9 @@ def _job(job, saves=None):
     first = seq = begins()
     base = _saved(cpu)
     (was, grid, said), shown, looked, lying = stands(), {}, None, None
+    if "tell" in st:                           # the lever pulled, on both sides, before the first frame
+        first["tell"] = st["tell"]
+        cpu.call(OBJECT_SIGNAL, st["tell"])
 
     sounds.clear()                             # the first pass over the objects sounded too, as the level came in
 
@@ -1167,7 +1187,7 @@ def _job(job, saves=None):
 def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=None):
     jobs = [(lv, n, seed, most, only) for lv in levels for n in range(count)]
     if only is None:                           # and a few with the menus run whole
-        jobs += [(lv, n, seed, most, "menu") for lv in levels for n in range(MENU_SEQUENCES)] + [(lv, 0, seed, most, m) for m in ("pace", "blade", "caster") for lv in levels]
+        jobs += [(lv, n, seed, most, "menu") for lv in levels for n in range(MENU_SEQUENCES)] + [(lv, 0, seed, most, m) for m in ("pace", "blade", "caster", "signal") for lv in levels]
     with ProcessPoolExecutor(12) as pool:
         made, grids = [s for s in pool.map(_job, jobs) if s["frames"]], {}
     for s in made:                             # a level's grid once, a sequence's what differs from it

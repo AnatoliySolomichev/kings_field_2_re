@@ -2006,6 +2006,14 @@ corner's own, which at that distance is all but the same. One oddity of the game
 no level shows: past eight times the fog's depth the cue runs over its halfword
 and a face comes back lit (class 63 alone could, and no cell has it).
 
+**Found later, and checked: what a lever sets going, wherever it stands (2026-12-26).**
+A lever, a key or a pad tells `object_signal` a number, and doors, gates,
+traps, trees and slabs answer. The whole frames seldom had one pulled, so
+`tools/worldframe.py --only signal` tells one to both sides before the first frame
+and stands the player by what it works: 20 810 of 20 810 frames over all 28 levels
+as the game's own. The leaves' partner that opcode 0's arm looks after stands
+nowhere on the disc: every gate of levels 12 and 22 has `0xffff` there.
+
 **Found later, and fixed: two of the weapons' spells were silent, and the charged ones came after the swing's sound (2026-12-26).**
 `spell_begin` sounds `0x63` as the excellector's charged spell is paid and `0x61`
 at every blow of triple fang's combination; the port played neither. And the
