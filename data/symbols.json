@@ -2076,7 +2076,7 @@
  "0x80043bb8": {
   "name": "load_wait_screen",
   "kind": "code",
-  "evidence": "(s2, step): frames of a shown entry -- the kept screen at 0x80 - s2/2, the page at (32, 32) added and one texel down subtracted at s2 -- s2 += step while it is 1..0x77, the pad read after each frame: up first, then a press returns s2; else it returns -1, or -2 if the pad went up. tools/readables.py wait_screen"
+  "evidence": "(s2, step): frames of a shown entry -- the kept screen at 0x80 - s2/2, the page at (32, 32) added and one texel down subtracted at s2 -- s2 += step while it is 1..0x77, the pad read after each frame: up first, then a press returns s2; else it returns -1, or -2 if the pad went up. USE goes into the player's buttons (0x801b265c) or out of them by the word that cut it short, or by one still down as it ends. tools/readables.py game"
  },
  "0x8004b984": {
   "name": "actor_behaviour",

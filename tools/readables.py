@@ -112,51 +112,59 @@ def page_entry(arc, entry):
     return out
 
 
-def wait_screen(s2, step, press):
-    """load_wait_screen (0x80043bb8): [s2 of each frame drawn] and what it
-    returns -- s2 after a press, else -1 or -2 by whether the pad went up.
-    `press(i)` is the pad on the i-th check: 0 up, else a button."""
-    frames, armed, i = [], -1, 0
-    while True:
-        frames.append(s2)
-        s2 += step
-        if not 0 <= s2 - 1 < 0x77:
-            return frames, armed
-        pad = press(i)
-        i += 1
-        if armed == -1:
-            if pad == 0:
-                armed = -2
-        elif pad != 0:
-            return frames, s2
+LOAD_ENTRY, FRAME_END_3D, BUTTONS, BIND_USE = 0x800441D4, 0x80035700, 0x801B265C, 0x80081876
+# read_entry_b, the picture into VRAM, ClearImage, StoreImage, LoadImage, DrawSync, MoveImage, frame_limit, resource_sweep
+STOOD = (0x8001A154, 0x80043B38, 0x80079D34, 0x80079E2C, 0x80079DC8, 0x80079BA0, 0x80079E90, 0x80019614, 0x80043940)
+DRAW_SLOTS, PACKETS = 0x80199158, (0x8014D000, 0x8014F000)
 
 
-def show(pad):
-    """load_entry's frames for a pad history: [s2 drawn], fade in to fade out.
-    `pad(i)` is the pad at the i-th look, across the whole of it."""
-    looks = [0]
+def game(words, before, cpu=None):
+    """load_entry whole, the game's own, over the pad words `words` (then a
+    button and none by turns), the player's buttons `before`: the words it
+    read, each frame's brightness, the frames' packets and the buttons left."""
+    import gpuframe
+    import mipsrun
+    cpu = cpu or mipsrun.level_cpu(0)
+    read, drew, quads, left = [], [], [], list(words)
 
-    def press(_i):
-        v = pad(looks[0])
-        looks[0] += 1
-        return v
-    frames, s0 = wait_screen(0, FADE_IN, press)
-    if s0 < 0:
-        while True:
-            v = press(0)
-            if s0 == -1:
-                if v == 0:
-                    s0 = -2
-            elif v != 0:
-                s0 = FADE_OUT_FROM
-                break
-    out, _ = wait_screen(s0, -FADE_IN, lambda _i: 0)
-    return frames, out
+    def pad(_c):
+        read.append(left.pop(0) if left else 0x8000 * (len(read) % 2))
+        return read[-1]
+
+    def end(c):
+        drew.append(mipsrun.s32(c.r[18] - c.rd(c.r[29] + 0x10, 4)))      # $s2 already stepped
+        quads.append([[p["pts"], p["uvs"], p["tpage"], p["rgb"], int(p["semi"])]
+                      for _d, p in gpuframe.frame(c.ram, c.ram[mipsrun.DRAW_BUFFER & 0x1FFFFF])])
+        return 0
+    cpu.hooks.update({a: lambda c: 0 for a in STOOD})
+    cpu.hooks.update({mipsrun.CLEAR_OTAG_R: mipsrun.clear_otag_r, mipsrun.PAD_READ: pad, FRAME_END_3D: end})
+    for i in range(2):
+        cpu.wr(DRAW_SLOTS + 12 * i, 4, PACKETS[0])
+        cpu.wr(DRAW_SLOTS + 12 * i + 4, 4, PACKETS[1])
+    cpu.wr(BUTTONS, 2, before)
+    cpu.call(LOAD_ENTRY, 7, 5)
+    return {"pad": read, "drew": drew, "quads": quads, "use": cpu.rd(BIND_USE, 2), "before": before, "after": cpu.rd(BUTTONS, 2)}
+
+
+def cases(n=60, seed=0x43B):
+    """Pad histories: the button that opened it down a while, up, another or
+    the same for a while, up, and perhaps pressed again."""
+    import random
+    import mipsrun
+    rg, cpu, out = random.Random(seed), mipsrun.level_cpu(0), []
+    use = cpu.rd(BIND_USE, 2)
+    for _ in range(n):
+        def by():
+            return rg.choice((use, use, 0x8000, 0x1000, use | 0x8000))
+        words = [use] * rg.choice((0, 1, 3, 12)) + [0] * rg.choice((1, 1, 4, 9, 12)) + [by()] * rg.choice((1, 2, 5, 10)) \
+            + [0] * rg.randrange(5) + [by()] * rg.randrange(3)
+        out.append(game(words, rg.choice((0, use, use | 0x1000)), cpu))
+    return out
 
 
 def export(out_dir, lv=0):
     """read/<n>.png for every page level `lv`'s readable objects show, and
-    readcheck.json: load_entry's frames for two pad histories, for selftest."""
+    readcheck.json: the game's own load_entry over pad histories, for selftest."""
     import json
     import objload
     import tim
@@ -168,17 +176,11 @@ def export(out_dir, lv=0):
         if n == 0xFFFF or TEXT_BASE + n >= 970:
             continue
         tim.write_png(os.path.join(out_dir, "read", f"{n}.png"), PAGE_W, PAGE_H, page(n))
-    cases = []
-    # USE still down at the start, up on the third look, a press on the
-    # twentieth; and a press during the fade in
-    for history in ([1, 1, 0] + [0] * 16 + [1], [1, 0, 0, 0, 1]):
-        def pad(i, h=history):
-            return h[i] if i < len(h) else h[-1]
-        a, b = show(pad)
-        cases.append({"pad": history, "in": a, "out": b})
     path = os.path.join(out_dir, "readcheck.json")
+    if lv and os.path.exists(path):
+        return path
     with open(path, "w") as fh:
-        json.dump({"cases": cases}, fh, separators=(",", ":"))
+        json.dump({"cases": cases()}, fh, separators=(",", ":"))
     return path
 
 

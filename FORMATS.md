@@ -9781,17 +9781,26 @@ the words sit at their place on a 4-bit page, under the CLUT the TIM brings to
 ```
 each frame   the kept screen at 0x80 - s2 / 2; the page's (0,0)-(255,208) at
              (32, 32) twice, subtracted one texel down and right, then added,
-             both at s2: the words and a shadow
+             both at s2: the words and a shadow. 256 pixels of 255 texels
 fade in      s2 = 0, 0xc .. 0x6c: ten frames; the pad read after each -- up
              first, then a press ends it, and the fade out starts from there
 wait         (load_entry, 0x800442c8) nothing drawn: the pad up, then any
 fade out     from 0x50 by 0xc: seven frames, a press ending it early too
+USE          0x801b265c: a word with USE in it puts USE there, another takes
+             it out -- the press that cut a fade short (0x800440cc), the one
+             the wait met (0x80044300), and a button still down as a fade
+             comes to its end (0x80044134); the last of them stands
 ```
+
+So a line hurried through with another button ends the talk
+(`script_interpreter` asks USE after it), whenever that button was pressed.
 
 The same call shows a conversation's lines (`script_interpreter`, archive 7,
 TALK.T) and `use_item`'s pictures. The port: `godot/document.gd`, started by
-`godot/loot.gd`'s walk; `tools/readables.py` composes the pages and models the
-frames, and the self-test holds the port to it (27 of 27).
+`godot/loot.gd`'s walk; `tools/readables.py` composes the pages and runs the
+game's own `load_entry` whole over pad words drawn at random, and the self-test
+holds the port to it: 60 of 60 pages, the words read, every frame's quads, the
+buttons left.
 
 `+0x38` belongs to the union each class reads its own way, so the index means
 something only for the classes that read. **Type 299 is the readable one**: 13

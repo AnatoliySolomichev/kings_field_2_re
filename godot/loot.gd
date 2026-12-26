@@ -1450,12 +1450,12 @@ func _process(dt: float) -> void:
 	_draw()
 
 
-# load_entry's word on what shut the page (0x80044300): USE put into the
-# player's buttons, or taken out of them, by the press the wait between the
-# fades met. A press that cuts a fade short leaves them as they were -- with
-# USE in them, that opened the page -- so a line hurried through like that is
-# one answered with USE. Until 2026-12-25 the port took any press, one in the
-# fade out among them, and told nobody but the conversation.
+# load_entry's word on what shut the page (0x80044300, and load_wait_screen's
+# at 0x800440cc and 0x80044134): USE put into the player's buttons, or taken
+# out of them, by the last word that counts -- the press the wait between the
+# fades met, one that cut a fade short, or a button still down as one ended.
+# So a line hurried through with another button ends the talk; until
+# 2026-12-26 a cut fade left the buttons as they were, and it went on.
 # @orig game:0x80044300 load_entry+0x12c  status:verified -- through the whole loop's frames with pages and talks in them, tools/worldframe.py; framecheck.gd
 func _page_shut(doc) -> void:
 	if int(doc.closed_by) == 0 or KFPad.binding.is_empty():

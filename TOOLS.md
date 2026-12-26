@@ -1109,7 +1109,8 @@ sound chip, `PadRead` and `model_ptr` (which gives the disc's models) are stood 
 for, so what one part hands another -- a volley's vertex and pitch, a blow's
 push, a drop out of the dead -- is under check here as nowhere else. A thing
 taken, a page, a fountain and a conversation hold the world and run whole inside
-their frame, a page shut by a button drawn at random and the port's by the same;
+their frame, a page on pad words of its own -- `load_entry` whole -- and the port's
+on the same, the frames it drew and the words it read compared;
 a menu -- the save, a shop, the sage, the inn, the smith -- is cancelled as it
 comes up, the port's by its own cancel, and no second sequence may be open after
 it. The nodes run in the scene's order while something holds. The story flags and the pack are
@@ -1926,8 +1927,9 @@ the gate's lock taking the mask; `godot/loot.gd` the same, with `find_object`
 over every object `lootNN.json`'s `find` rows place.
 
 `readables.py` also composes the page `load_entry` shows for a sign
-(`read/N.png`, ITEM.T 0x96 + N) and models its fade, for `godot/document.gd`,
-which `loot.gd`'s walk opens on USE.
+(`read/N.png`, ITEM.T 0x96 + N), and runs the game's own `load_entry` whole over
+pad words (`game`, `readcheck.json`) for `godot/document.gd`, which `loot.gd`'s
+walk opens on USE.
 
 **`talk.py`** -- a conversation as the player meets it: one call of
 `script_interpreter` a USE, with the pc, the retry flag and the speaker kept

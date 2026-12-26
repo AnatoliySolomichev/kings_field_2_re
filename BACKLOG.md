@@ -1897,6 +1897,23 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a page hurried through, and with what (2026-12-26).**
+`load_entry` marks in the player's buttons whether the page was shut by USE --
+what `script_interpreter` asks before the next line -- in three places, and the
+port had one: the press the wait between the fades meets. The press that cuts
+a fade short counts as well (`0x800440cc`), and a button still down as a fade
+comes to its end (`0x80044134`); the last of them stands. So a talk hurried
+with another button while the line was still fading in went on in the port and
+ends in the game, and one shut with another button but with USE pressed in the
+fade out goes on in the game. The whole-frame check had the opposite written
+into its own stand-in, and passed; `load_entry` runs whole there now, on pad
+words of its own: 31 427 of 31 427 frames, 778 pages in them. And
+`tools/readables.py` holds the port's page to the game's quads: 60 of 60 pages.
+The page takes 255 texels across 256 pixels, so its right half stands a pixel
+further right than the port had it.
+And the last frame of the fade out was never on the screen: the port shut the
+page as it drew it.
+
 **Found later, and fixed: every sound of a frame, call for call (2026-12-26).**
 The whole-frame check (`tools/worldframe.py`, `framecheck.gd _heard`) stood the
 sounds in for nothing until now. It runs the game's own `sound_play_3d` and

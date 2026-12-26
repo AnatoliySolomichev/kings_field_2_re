@@ -10229,8 +10229,12 @@ func _norm(v):
 	return v
 
 
-# load_entry's frames, document.gd against tools/readables.py: for two pad
-# histories, the brightness of every frame drawn, in and out.
+# load_entry, document.gd against the game's own run whole (tools/readables.py
+# game): over the same pad words, the words it read, the brightness of every
+# frame, the player's buttons after it, and each frame's four quads -- the
+# kept screen's two as the darkening over all of it, the page's two by place,
+# size, the texels they take, what they do and how bright.
+# @port check -- document.gd against readcheck.json
 func _inscriptions() -> bool:
 	if not FileAccess.file_exists("res://readcheck.json"):
 		print("inscriptions: no cases to check against")
@@ -10239,39 +10243,63 @@ func _inscriptions() -> bool:
 	var n := 0
 	var bad := 0
 	var first := ""
+	var img := Image.create(256, 208, false, Image.FORMAT_RGBA8)
 	for case in doc["cases"]:
 		var d = load("res://document.gd").new()
-		d.phase = 1
-		d.s2 = 0
-		d.armed = -1
-		var hist: Array = case["pad"]
-		var look := 0
-		var frames := []
-		var guard := 0
-		while d.phase != 0 and guard < 200:
-			guard += 1
-			var drew: bool = d.phase != 2
-			if d.phase == 3:
-				d.step(0)                # tools/readables.py fades out on an idle pad
-			elif d.step(int(hist[mini(look, hist.size() - 1)])):
-				look += 1
-			if drew:
-				frames.append(d.shown)
-		var want := []
-		for v in case["in"]:
-			want.append(int(v))
-		for v in case["out"]:
-			want.append(int(v))
-		n += want.size()
-		if frames != want:
-			bad += want.size()
+		d._ready()                           # no tree to make its nodes in
+		d.show_page(ImageTexture.create_from_image(img))
+		var used := 0
+		var drew := []
+		var why := ""
+		for i in 200:
+			if d.phase == 0:
+				break
+			var drawing: bool = d.draws()
+			if d.step(int(case["pad"][used]) if used < case["pad"].size() else 0):
+				used += 1
+			if drawing:
+				drew.append(d.shown)
+				if why == "" and drew.size() <= case["quads"].size():
+					why = _page_quads(d, case["quads"][drew.size() - 1])
+		var use := int(case["use"])
+		var after := int(case["before"])
+		if d.closed_by != 0:
+			after = after | use if d.closed_by & use else after & ~use
+		n += 1
+		if used != case["pad"].size() or str(drew) != str(_ints(case["drew"])) or after != int(case["after"]):
+			why = "read %d words, drew %s, buttons 0x%x; the game %d, %s, 0x%x" % [used, str(drew), after,
+				case["pad"].size(), str(_ints(case["drew"])), int(case["after"])]
+		if why != "":
+			bad += 1
 			if first == "":
-				first = "godot %s python %s" % [str(frames), str(want)]
+				first = "case %d: %s" % [n, why]
 		d.free()
-	print("inscriptions: %d of %d frames match tools/readables.py" % [n - bad, n])
+	print("inscriptions: %d of %d pages of the game's own load_entry, word for word and quad for quad" % [n - bad, n])
 	if bad > 0:
 		print("  first difference: " + first)
 	return bad == 0
+
+
+# @port check -- a frame of the page's quads against the nodes'
+func _page_quads(d, quads: Array) -> String:
+	d._lay(Vector2(854, 480))
+	var k := 2.0
+	var left := (854.0 - 320.0 * k) * 0.5
+	for q in quads:
+		var p: Array = q[0]
+		var uv: Array = q[1]
+		var c := int(q[3]) & 0xFF
+		if int(q[4]) == 0:               # the kept screen's
+			if absf(1.0 - d.dim.color.a - c / 128.0) > 0.001 or not d.dim.visible:
+				return "the screen at %f, the game %f" % [1.0 - d.dim.color.a, c / 128.0]
+			continue
+		var r: TextureRect = d.words[0 if (int(q[2]) >> 5) & 3 == 2 else 1]
+		var want := Rect2(left + float(p[0][0]) * k, float(p[0][1]) * k, float(p[3][0] - p[0][0]) * k, float(p[3][1] - p[0][1]) * k)
+		var cut: Rect2 = (r.texture as AtlasTexture).region
+		if not r.visible or not Rect2(r.position, r.size).is_equal_approx(want) or absf(r.modulate.r - c / 128.0) > 0.001 \
+				or cut != Rect2(float(uv[0][0]), float(uv[0][1]), float(uv[3][0] - uv[0][0]), float(uv[3][1] - uv[0][1])):
+			return "a page at %s of %s, bright %f; the game %s" % [str(Rect2(r.position, r.size)), str(cut), r.modulate.r, str(q)]
+	return ""
 
 
 # The hits emu/bp20.lua recorded, through the port's copy of the formula. What

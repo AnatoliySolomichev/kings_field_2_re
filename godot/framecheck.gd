@@ -254,11 +254,8 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 		KFPad.now = KFPad.binding[KFPad.USE] if reads % 60 == 58 else 0   # the flight reads it once before its first frame
 		if doc != null and doc.is_open():       # shut as the game's run shut it: in the wait by that button, or its fade in
 			KFPad.now = 0
-			var by := int(pages[at]) if at < pages.size() else 0x8000
-			if doc.armed == -2 and doc.phase == (1 if by == 0 else 2):
-				KFPad.now = by if by != 0 else 0x8000
-				at += 1
-			doc._process(1.0 / 15.0)
+			_page_whole(doc, pages[at] if at < pages.size() else [[], []])
+			at += 1
 		if menu != null and str(menu.state) != "" and not str(menu.state).begins_with("save") \
 				and not menus.is_empty() and menus[0] is Dictionary:
 			_menu_whole(menu, menus.pop_front())   # every screen of it on the game's own words
@@ -287,6 +284,26 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 				cr._movie_done()
 			else:
 				cr._fading(1.0 / 15.0)          # not _process: the new game's movie node is still there, never run
+
+
+# A page that came up in the game's run: the port's given the words the game's
+# read, one a look, until it is shut, and the frames each drew by their
+# brightness.
+# @port check -- one page, word for word
+func _page_whole(doc, m: Array) -> void:
+	var used := 0
+	var drew := []
+	for i in 200:
+		if not doc.is_open():
+			break
+		var drawing: bool = doc.draws()
+		if doc.step(int(m[0][used]) if used < m[0].size() else 0x8000 * (used % 2)):
+			used += 1
+		if drawing:
+			drew.append(doc.shown)
+	var want: Array = (m[1] as Array).map(func(v): return int(v))
+	if menu_why == "" and (used != m[0].size() or drew != want):
+		menu_why = "a page: the game read %d words and drew %s, the port %d and %s" % [m[0].size(), str(want), used, str(drew)]
 
 
 # A menu that came up in the game's run, tools/menuframe.py's: the port's

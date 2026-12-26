@@ -32,14 +32,16 @@ const SCREEN_W := 320.0
 const SCREEN_H := 240.0
 const TICK_HZ := 15.0
 
-var phase := 0                     # 0 shut, 1 fading in, 2 waiting, 3 fading out
+var phase := 0                     # 0 shut, 1 fading in, 2 waiting, 3 fading out, LAST its last frame on the screen
 var s2 := 0
 var armed := -1                    # load_wait_screen's local: -1, then -2 once the pad is up
 var shown := -1                    # the s2 of the frame on screen
-# The press that ended it: load_entry ORs its USE bit into `buttons`
-# (0x801b265c), or clears it, and script_interpreter asks it whether the next
-# line follows.
+# The word that last said how it was shut: with USE in it load_entry puts USE
+# into `buttons` (0x801b265c), else takes it out, and script_interpreter asks
+# there whether the next line follows. The press the wait meets says so, one
+# that cuts a fade short, and a button still down as a fade ends.
 var closed_by := 0
+var down := 0                      # the pad as the fade under way last read it
 var page: Texture2D
 var dim: ColorRect
 var words := []                    # [subtract, add]
@@ -49,6 +51,7 @@ var acc := 0.0
 var followed := false
 var followed_at := Vector2i(-1, -1)  # (archive, entry)
 
+const LAST := 5                    # phase: drawn, and up until the frame after takes its place
 const FOLLOWED := 4                # phase: the game's frames, laid in by follow
 
 
@@ -76,7 +79,7 @@ func _ready() -> void:
 
 # load_entry's start: the page, and load_wait_screen(0, 0xc). A sign's page is
 # ITEM.T 0x96 + n, read/N.png; a conversation's line TALK.T n, talk/N.png.
-# @orig game:0x800441d4 load_entry  status:transcribed -- whole: the page and its frames; the page comes ready-made from tools/readables.py (read/N.png, talk/N.png) rather than through VRAM, and load_wait_screen is the port's document node
+# @orig game:0x800441d4 load_entry  status:verified -- whole: the page's frames, the words read and the buttons left, tools/readables.py game, 60 of 60 pages of the game's own load_entry run whole over pad words, the self-test this to it, and inside the whole loop's frames (tools/worldframe.py); the page comes ready-made from tools/readables.py (read/N.png, talk/N.png) rather than through VRAM, and load_wait_screen is the port's document node
 func open(n: int) -> bool:
 	return open_path("res://read/%d.png" % n)
 
@@ -114,7 +117,7 @@ func follow(archive: int, entry: int, at: int) -> void:
 		var path := page_path(archive, entry)
 		page = load(path) if path != "" and ResourceLoader.exists(path) else null
 		for r in words:
-			(r as TextureRect).texture = page
+			(r as TextureRect).texture = _cut(page)
 		if page == null:
 			KFInfo.note("page: archive %d entry %d, which the port has no page for" % [archive, entry])
 	followed = true
@@ -127,15 +130,33 @@ func follow(archive: int, entry: int, at: int) -> void:
 func open_path(path: String) -> bool:
 	if not ResourceLoader.exists(path):
 		return false
-	page = load(path)
+	show_page(load(path))
+	return true
+
+
+# @port helper -- load_entry's start on the page itself
+func show_page(t: Texture2D) -> void:
+	page = t
 	for r in words:
-		(r as TextureRect).texture = page
+		(r as TextureRect).texture = _cut(page)
 	phase = 1
 	s2 = 0
 	armed = -1
 	shown = -1
 	closed_by = 0
-	return true
+	down = 0
+
+
+# The page as its quads take it: u 0 to 0xff across 256 pixels, a texel less
+# than there are, so one in the middle is twice as wide.
+# @port helper -- the page's texture less its last column
+static func _cut(t: Texture2D) -> Texture2D:
+	if t == null:
+		return null
+	var c := AtlasTexture.new()
+	c.atlas = t
+	c.region = Rect2(0, 0, t.get_width() - 1, t.get_height())
+	return c
 
 
 # @port helper -- still up
@@ -146,25 +167,30 @@ func is_open() -> bool:
 # One step of load_entry: a frame of load_wait_screen, drawn and then the pad
 # looked at, or a look of the wait between them. `pad` is the pad's word; true
 # when it was looked at.
-# @orig game:0x80043bb8 load_wait_screen  status:transcribed -- the fade and the pad; tools/readables.py, selftest
-# @orig game:0x800442c8 load_entry+0xf4  status:transcribed -- the wait between the fades
+# @orig game:0x80043bb8 load_wait_screen  status:verified -- the fade, the pad and what the last word leaves of USE: tools/readables.py game, 60 of 60 pages of the game's own load_entry run whole over pad words, the self-test this to it
+# @orig game:0x800442c8 load_entry+0xf4  status:verified -- the wait between the fades: the same 60 pages
 func step(pad: int) -> bool:
 	match phase:
 		1, 3:
 			shown = s2
 			s2 += FADE if phase == 1 else -FADE
 			if s2 - 1 < 0 or s2 - 1 >= 0x77:
-				phase = 0 if phase == 3 else 2
+				phase = LAST if phase == 3 else 2
+				if down != 0:           # 0x80044134: still down
+					closed_by = down
 				return false
+			down = pad
 			if armed == -1:
 				if pad == 0:
 					armed = -2
-			elif pad != 0:              # not closed_by: load_entry marks no button for a fade cut short
+			elif pad != 0:              # 0x800440cc: cut short
+				closed_by = pad
 				if phase == 1:          # a press while it fades in: out from here
 					phase = 3
 					armed = -1
+					down = 0
 				else:
-					phase = 0
+					phase = LAST
 			return true
 		2:
 			if armed == -1:
@@ -175,8 +201,16 @@ func step(pad: int) -> bool:
 				s2 = OUT_FROM
 				phase = 3
 				armed = -1
+				down = 0
 			return true
+		LAST:
+			phase = 0
 	return false
+
+
+# @port helper -- whether the next step draws a frame
+func draws() -> bool:
+	return phase == 1 or phase == 3
 
 
 # @port engine -- load_wait_screen's frames at 15 a second; the wait reads the pad every rendered frame
@@ -188,7 +222,7 @@ func _process(dt: float) -> void:
 		step(KFPad.now)
 	else:
 		acc = minf(acc + dt, 0.25)
-		while acc >= 1.0 / TICK_HZ and (phase == 1 or phase == 3):
+		while acc >= 1.0 / TICK_HZ and phase != 0 and phase != 2:
 			acc -= 1.0 / TICK_HZ
 			step(KFPad.now)
 	_show()
@@ -196,20 +230,24 @@ func _process(dt: float) -> void:
 
 # What one frame of load_wait_screen puts on the screen at s2: the scene at
 # 0x80 - s2 / 2, the shadow and the words at s2.
-# @orig game:0x80043bb8 load_wait_screen  status:transcribed -- the four primitives: two of the kept screen, the page subtracted at (33, 33) and added at (32, 32)
+# @orig game:0x80043bb8 load_wait_screen  status:verified -- the four primitives: two of the kept screen, the page subtracted at (33, 33) and added at (32, 32), its u 0 to 0xff; every frame's quads of tools/readables.py game, 60 of 60 pages of the game's own load_entry run whole over pad words, the self-test this to it
 func _show() -> void:
+	_lay(get_viewport_rect().size if is_inside_tree() else Vector2(SCREEN_W, SCREEN_H))
+
+
+# @port helper -- _show on a view of size `vs`
+func _lay(vs: Vector2) -> void:
 	var up := phase != 0 and shown >= 0
 	dim.visible = up
 	for r in words:
 		(r as TextureRect).visible = up and page != null
 	if not up:
 		return
-	var vs := get_viewport_rect().size
 	var k := vs.y / SCREEN_H
 	var left := (vs.x - SCREEN_W * k) * 0.5
 	dim.position = Vector2.ZERO
 	dim.size = vs
-	var s4 := 0x80 - (shown >> 1)
+	var s4 := 0x80 - (shown >> 1)       # of the kept screen, over all of it
 	dim.color = Color(0, 0, 0, 1.0 - float(s4) / 128.0)
 	var c := float(shown) / 128.0
 	if page == null:

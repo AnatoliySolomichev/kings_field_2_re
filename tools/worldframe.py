@@ -85,7 +85,7 @@ LEVEL_LOAD, IN_HAND = 0x80018358, 0x8018FAD8
 PACK = O.PACK
 MENU_INN = 0x8002200C
 MENUS = {0x8002008C: 0, 0x80021114: 0, 0x80021AAC: -1, 0x80021D94: -1}   # the save's, a shop's, the sage's, the smith's, and what each answers cancelled
-GIVE, LOAD_ENTRY = 0x8005DB30, 0x800441D4      # run whole; the page shut at once
+GIVE, LOAD_ENTRY = 0x8005DB30, 0x800441D4      # run whole
 HEARD, HEARD_SIZE, TALKERS, LINES = 0x801983A8, 0x5A0, 0x80198468, 0x80198588      # seq_index, the talkers' table and seq_state, a byte a line
 FLASH, RENDER_FRAME, POSE_CACHE_FLUSH, UPLOADS = 0x8005D948, 0x800422B8, 0x800438E0, (0x80018CD0, 0x80015A48, 0x80019538)
 EXP, EXP_NEXT = 0x801B24E4, 0x801B24E8
@@ -116,6 +116,7 @@ TELEPORT_OP = 0xE8
 SPELLS = 0x801B77EC                  # spell_table: 96 records of 24, +0 whether it is learned
 FROM = (0, 1, 3, 4, 6, 9, 13, 18, 22)      # levels a fight comes from
 WARPED = 7                           # player_state while a pad or a scene has the player
+PAGE_STANDS = (0x8001A154, 0x80043B38, 0x80079D34, 0x80079E2C, 0x80079DC8, 0x80079BA0, 0x80079E90) + (0x80035700, 0x80019614, 0x80043940)      # a page's read, its pictures into VRAM and out, and the frame's end
 CAMERA_POSE, DRAW_TILE, DRAW_HELD, DRAW_SLOTS = 0x8002B330, 0x8003BB04, 0x8003DF50, 0x80199158
 FRAME_END = (0x80035700, 0x80019614, 0x80043940)       # frame_end_3d, frame_limit and resource_sweep
 WEAPON, SWING, PHASE = 0x801B25AF, 0x801B25A4, 0x801B25AE
@@ -382,6 +383,10 @@ def _job(job):
     inside = [0]                                # the pad's reads since a thing's flight began, 0 outside one
 
     def pad(_c):
+        if st["reading"]:
+            words, read, _drawn = st["reading"]
+            read.append(words.pop(0) if words else 0x8000 * (len(read) % 2))
+            return read[-1]
         if not inside[0]:
             return st["pad"]
         inside[0] += 1
@@ -397,19 +402,36 @@ def _job(job):
         c.watch[ra] = done
     cpu.hooks[mipsrun.PAD_READ] = pad
     cpu.watch[GIVE] = give
+    st["reading"] = None                        # a page up: the words its pad gives, those read, the brightness of each frame
+
     for a in (RENDER_FRAME, POSE_CACHE_FLUSH) + UPLOADS:
         cpu.hooks[a] = lambda c: 0
 
     def page(c):
-        """load_entry's one mark: USE in or out of the player's buttons by
-        what shut it (0x80044300), or neither, a fade cut short."""
-        word, was = rg.choice((st["use"], st["use"], 0x8000, 0)), c.rd(BUTTONS, 2)
-        if word:
-            c.wr(BUTTONS, 2, was | st["use"] if word & st["use"] else was & ~st["use"])
+        """load_entry, whole but for the reads and the GPU: the button that
+        opened it still down for a while, up, and one that may be another,
+        now and then pressed again as it fades out."""
+        use, by = st["use"], lambda: rg.choice((st["use"], st["use"], 0x8000, 0x1000, st["use"] | 0x8000))
+        words = [use] * rg.choice((0, 1, 3, 12)) + [0] * rg.choice((1, 1, 4, 12)) + [by()] * rg.choice((1, 2, 5, 10)) \
+            + [0] * rg.randrange(5) + [by()] * rg.randrange(3)
         st["held"].append("page")
-        st["pages"].append(word)
-        return 0
-    cpu.hooks[LOAD_ENTRY] = page
+        st["reading"], ra = (words, [], []), c.r[31]
+        keep = {a: c.hooks.get(a) for a in PAGE_STANDS + (mipsrun.CLEAR_OTAG_R,)}
+        c.hooks.update({a: lambda c: 0 for a in PAGE_STANDS})
+        c.hooks[mipsrun.CLEAR_OTAG_R] = mipsrun.clear_otag_r
+        c.hooks[FRAME_END[0]] = lambda c: st["reading"][2].append(R.s32(c.r[18] - c.rd(c.r[29] + 0x10, 4))) or 0
+
+        def done(c2):
+            st["pages"].append(st["reading"][1:])
+            st["reading"] = None
+            for a, fn in keep.items():
+                if fn is None:
+                    del c2.hooks[a]
+                else:
+                    c2.hooks[a] = fn
+            del c2.watch[ra]
+        c.watch[ra] = done
+    cpu.watch[LOAD_ENTRY] = page
     for a, v in MENUS.items():
         cpu.hooks[a] = lambda c, v=v: st["held"].append("menu") or v
     cpu.watch[FLASH] = lambda c: st["held"].append("light")
