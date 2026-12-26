@@ -2544,6 +2544,7 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 				return [cl2.at_cell(sel, x, z, rr, h), cl2.scratch]
 			outmem.merge(_written(KFActorTable.BASE, KFActorTable.SIZE, inp, c, func(m: PackedByteArray) -> PackedByteArray:
 				var an = load("res://actors.gd").new()
+				an.coll = KFCollision.new()       # which keeps the mark each leaves
 				an.actors.resize(KFActorTable.COUNT)
 				for k in KFActorTable.COUNT:
 					var o := KFActorTable.STRIDE * k
@@ -2554,6 +2555,7 @@ func _against_static_call(name: String, c: Dictionary, inp: Dictionary, outmem: 
 					an.actors[k] = {"slot": k, "cat": int(m[o]), "st": int(m[o + 9]), "model": int(m[o + 1]),
 						"op": int(m[o + 0xE]), "phase": int(m[o + 0xF]),
 						"sub": KFActorTable._u16(m, o + 0x70), "clock": KFActorTable._u16(m, o + 0x18),
+						"radius": KFActorTable._u16(m, o + 0x1C),
 						"px": KFActorTable._s32(m, o + 0x2C), "py": KFActorTable._s32(m, o + 0x30),
 						"pz": KFActorTable._s32(m, o + 0x34), "x": KFActorTable._s32(home, 0x2C),
 						"y": KFActorTable._s32(home, 0x30), "z": KFActorTable._s32(home, 0x34)}

@@ -1897,6 +1897,17 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a creature a warp finishes off leaves its mark (2026-12-26).**
+`actors_retire_marked` (`0x8004b794`) puts away for good each creature of
+category 1 caught dying as the player warps or is revived: `+9` 3 and home.
+It does not call `grid_mark`, so the count the creature had added to the cells
+about it (`+2 >> 2`) stays until the level is loaded again, and
+`collide_query` goes on asking there after things that are not. The port works
+the creatures' marks out from where they stand and lost it with the
+creature; it goes into `coll.drift` now, with what the warps leave. Found by
+the whole-frame check with things used: a creature dying on levels 4 and 10 as a
+gate's stone took the player away.
+
 **Found later, and fixed: the ground the game changes as it goes (2026-12-26).**
 The port drew a level's tiles as one mesh, built off the grid the loader
 leaves and lit by the first frame's `tile_look`, all of it always. The

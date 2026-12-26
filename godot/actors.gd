@@ -1285,7 +1285,10 @@ func _dying(k: int) -> void:
 # pads' warp do it once their fade out is done, and player_controller as
 # the crystal revives (crossing.gd _fading, player.gd _dying): a creature
 # caught dying as the player goes is dead for good, its death's flags and
-# drops done, where it would have come back from a fall cut short.
+# drops done, where it would have come back from a fall cut short. Its mark
+# on the grid stays where it lay: nothing here calls grid_mark, which
+# actor_tick would have (0x8005010c), so those cells count one thing too many
+# until the level is loaded again.
 # @orig game:0x8004b794 actors_retire_marked  status:verified -- the game's own over every snapshot's creatures strewn, the level's entry 19 stood in, every byte of the table and the calls in order (tools/against.py); the home as the table was built, which actor_stand_at_home works out again -- the same unless the cell's collision changed since
 func retire_marked() -> void:
 	for k in SLOTS:
@@ -1297,6 +1300,7 @@ func retire_marked() -> void:
 		if int(a.get("sub", 0)) & 0xFFFF == 0 and int(a.get("clock", 0)) & 0xFFFF < 0x801:
 			continue
 		_dying(k)
+		coll.lay(int(a["px"]), int(a["pz"]), int(a["radius"]) + 0x800, 1)
 		_retire(k)
 
 
