@@ -1936,6 +1936,17 @@ in; the figures were held to the game's own, when they are up was not.
 pictures before each word are alike with them and without: 9322 of 9322 frames
 over all 28 levels, 469 menus, 11 250 pictures.
 
+**Found later, and checked: the game played by nobody (2026-12-26).**
+The frame checks call the parts; the port's own `_process`, its clocks and the
+passage from one to another ran only under a person's hands or USE pressed
+before a thing. `tools/usecheck.py --play SEED` plays the scene at random --
+the walk, the blows, the menus, the pads and deaths, level into level -- and
+counts script errors, worlds that stand and players out of the level: none in
+two seeds of ten minutes on each of the 28 levels. And the world's frames go on
+past a death on the level the crystal brings back to (`worldframe.py`, the
+weapon read again and the blanks waited for), alike: 73 796 of 73 796
+frames, 300 a sequence, of the kinds that change level and of all together.
+
 **Found later, and fixed: two more writers of the stack a tornado and a second flash read (2026-12-26).**
 Sequences of 300 frames, one of each kind on every level, where sixty had been
 the rule: 73 629 of 73 629 frames of eleven kinds alike, and what differed before

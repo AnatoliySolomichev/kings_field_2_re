@@ -1017,6 +1017,15 @@ python3 tools/usecheck.py --out out/godot_uc -j 6            # and --fight, --ta
 All three over the 28 levels, every one built afresh, took 422, 454 and
 123 seconds that way on 2026-12-24, and found no script error.
 
+`--play SEED` is the game played by nobody (`godot/playcheck.gd`): the scene as
+a player has it, a pad's word drawn at random and held a while, now and then
+the player set down by an object or a creature and the pack filled, the menus
+left before long, the levels and the deaths as they come, 36 000 frames at 60 a
+second. Nothing is compared; a script's error counts, and so do a world that
+stands still for a minute and a player out of the level. Two seeds over all 28
+levels on 2026-12-26, two million frames, found none; some twenty minutes with
+`-j 7`.
+
 Beside the table, `level3d.py` writes what the port's own loader
 (`godot/objplace.gd`) reads: `gridNN.bin`, the grid as `level_load` copies it
 off the disc (`objload.grid_of`), `placeNN.bin`, the level's 350 records

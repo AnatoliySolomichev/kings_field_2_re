@@ -639,6 +639,9 @@ def _job(job, saves=None):
         return 0
     cpu.hooks[LEVEL_LOAD] = load
 
+    cpu.hooks.setdefault(READ_ENTRY_B, lambda c: memcard.put(c, c.r[6], TArc(objload.FDAT).raw(c.r[5] & 0xFFFF)) or 0)      # the weapon again, of one the crystal brings back
+    cpu.hooks.setdefault(mipsrun.VSYNC, lambda c: 0)      # and the blanks waited for there
+
     def goes_on():
         """level_load itself, to the end of its machine: the grid, the level's
         code and its records off the disc at once, the look and the sound none."""
@@ -765,6 +768,9 @@ def _job(job, saves=None):
             cpu.wr(a, 1, rg.randrange(0x1F if only in ("menu", *CARDS) or saves is not None else 0x20))         # a menu names them, of a save read too: no 0x1f
         for a in (0x801B24FE, 0x801B2500):
             cpu.wr(a, 2, 900)
+    for a in (0x801B25AB, 0x801B25AC):         # and what _strew left there
+        if cpu.rd(a, 1) == 0x1F and (only in ("menu", *CARDS) or saves is not None):
+            cpu.wr(a, 1, 0xFF)
     if rg.random() < 0.5:
         cpu.wr(EXP, 4, max(cpu.rd(EXP_NEXT, 4) - rg.randrange(1, 12), 0))
     if rg.random() < 0.15:

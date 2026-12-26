@@ -1637,7 +1637,7 @@ func _tick_fang(s: int) -> void:
 # before it bursts; what the frame's walking left there when none did (`low`,
 # collision.gd), and then it bursts beside the first. Until 2026-12-26 it
 # never did here.
-# @orig game:0x80059ba8 effect_tick+0x32ec  status:verified -- tools/effects.py spell_hit_check against the game's own end to end, flash and triple fang's second; the second one's life through tools/worldframe.py, 2640 of 2640 frames of the game's own with 17 second ones made in them, 3 of which burst, every slot after each; its +0x48 and +0x4a, which nothing reads once it is out, are not the game's; the sounds held with it
+# @orig game:0x80059ba8 effect_tick+0x32ec  status:verified -- tools/effects.py spell_hit_check against the game's own end to end, flash and triple fang's second; the second one's life through tools/worldframe.py, 2640 of 2640 frames of the game's own with 17 second ones made in them, 3 of which burst, every slot after each; its +0x44 to +0x4b, the stack's, which nothing reads once it is out, are not the game's; the sounds held with it
 func _tick_flash(s: int) -> void:
 	var kind := u8(s + 1)
 	var ph := u8(s + 7)

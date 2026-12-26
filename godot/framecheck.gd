@@ -34,6 +34,8 @@ var menu_stood := []                # the last of them, and as they are the fram
 var menu_gone := []                 # a screen left, as its last word had it
 var menu_before := []               # the turning model before the last two frames: its words, whose it is, whether it was drawn
 var menu_turned := []               # and as the screen that stands turns it, two frames after two
+var menu_alt := []                  # the pictures after it, were its second pulse on the other way
+var menu_lost := false              # a card's box stood since OPTION 2 was looked at
 var menu_still := false             # and nothing in it pulsed
 var menus_shown := 0                # and their pictures looked at
 var menus_run := 0                  # how many were
@@ -528,6 +530,7 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	var was_mode := ""                          # and whether its question is up
 	menu_stood = []
 	menu_still = false
+	menu_lost = false
 	var lines := 0                              # of CONVERSATION's reads, those noted
 	var boxes := []
 	if m.has("card"):                           # what lies in the slot, and what the BIOS says of it
@@ -552,6 +555,7 @@ func _menu_whole(menu, m: Dictionary) -> void:
 			was = up
 			if m.has("shown"):
 				menu_stood = _menu_after(menu)
+				menu_lost = true
 			menu._step(0)
 			heard += menu.heard
 			menu.heard.clear()
@@ -645,9 +649,31 @@ func _menu_shown(menu, up: String, k: int, want, anew: bool) -> String:
 	var turned := menu_turned
 	menu_still = false
 	menus_shown += 1
+	var alt := menu_alt
+	menu_alt = []
 	if _same_lines(lines, want):
 		menu_stood = _menu_after(menu)
 		return ""
+	if menu_lost and up == "display":           # how long the card's boxes stood shows in the second pulse here alone
+		var was := int(menu.look["pulse2"])
+		for i in 0x60:
+			menu.look["pulse2"] = i
+			if _same_lines(_menu_lines(menu), want):
+				menu_lost = false
+				menu.look["pulse2"] = 0x5F - i   # or as bright on its way down: the next picture tells
+				menu_alt = _menu_after(menu)
+				menu.look["pulse2"] = i
+				menu_stood = _menu_after(menu)
+				return ""
+		menu.look["pulse2"] = was
+	for i in [1, 0, 2, 3, 4] if not alt.is_empty() else []:
+		if _same_lines(alt[i], want) and not _same_lines(menu_stood[i], want):
+			menu.look["pulse2"] = (0x5F - int(menu.look["pulse2"]) + 2 * i + 0x62) % 0x60
+			if anew:
+				_model_back(menu, i, turned)
+			else:
+				menu_stood = _menu_after(menu)
+			return ""
 	var on := _menu_after(menu, -2) if loose else []
 	for i in on.size():
 		if _same_lines(on[i], want):
@@ -1392,15 +1418,15 @@ func _effects(want: PackedByteArray, got: PackedByteArray) -> String:
 	for k in 128:
 		var o := 0x4C * k
 		if want[o] != 0xFF and want[o + 7] >= 0x65 and want[o + 1] in [0x47, 0x12, 0x14]:
-			loose[k] = true                   # a second flash: its +0x48 and +0x4a stay when the slot is another's
-		elif want.slice(o + 0x48, o + 0x4C) == got.slice(o + 0x48, o + 0x4C):
+			loose[k] = true                   # a second flash: its +0x44 to +0x4b, the stack's, stay when the slot is another's
+		elif want.slice(o + 0x44, o + 0x4C) == got.slice(o + 0x44, o + 0x4C):
 			loose.erase(k)
 		if want.slice(o, o + 0x4C) == got.slice(o, o + 0x4C):
 			continue
 		var out := []
 		for i in 0x4C:
 			if want[o + i] != got[o + i] and not _left_over(want[o + 1], i) \
-					and not (i >= 0x48 and loose.has(k)):
+					and not (i >= 0x44 and loose.has(k)):
 				out.append("+0x%x %x/%x" % [i, want[o + i], got[o + i]])
 		if not out.is_empty():
 			return "effect %d, kind 0x%x (the game/the port): %s" % [k, want[o + 1], " ".join(out.slice(0, 12))]
