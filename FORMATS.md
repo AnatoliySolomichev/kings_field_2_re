@@ -8437,7 +8437,7 @@ character's start.
 
 **In the port**: `tools/level3d.py N` writes `worldNN.tscn` for each level it
 builds, beside the per-level data it always wrote; `godot/crossing.gd` runs the
-arm over `crossNN.json` and, on a change, loads the other level's world on the
+arm over the object's own record and, on a change, loads the other level's world on the
 trigger's frame and puts the player down shifted, with what they carry. The
 comparison (C) follows the game into the other level's world when it is built.
 
@@ -8452,8 +8452,20 @@ refusal's `256c`, `2576` -- the curse, the dark and the light, the poison,
 the cast pending, the swing, the combination, the meters and the walk all go
 on as they were. The port carried only the pack, the figures, HP and MP, the
 meters, the poison and the floor until this was read; `player.gd`'s
-`carry_over` takes all sixty of the block's fields it keeps now (`CARRIED`;
-the self-test, 60 of 60 and the place).
+`carry_over` takes every one of the block's fields it keeps now (`CARRIED`;
+the self-test, each of them and the place) -- until 2026-12-26 not the clock
+(`0x801b2580`) the poison and the MP go by, nor the view's angles as last
+drawn and the surfaces last stood on.
+
+**And of the rest.** The creatures' table is built over what the last level
+left: `actor_table_build` writes a slot's record, its kind and its home, and
+its step (`+0x66`), its aim (`+0x64`), its clock and the rest of what its arms
+go by stay the last level's creature's of that slot until an arm sets them --
+level 12's creature 0 begins opcode 0x15 with the step level 5's had. The
+objects' records are shifted with the player before the loader, so an empty
+slot keeps the place of what lay there. The loader leaves every arm's state 0
+to the first frame. All of it is held to the game's own `level_load`, run whole
+between two levels: `tools/worldframe.py --only through`.
 
 ### What the level block's five bytes load
 

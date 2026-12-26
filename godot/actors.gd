@@ -129,6 +129,8 @@ func take_rows(rows: Array) -> void:
 		a["px"] = a["x"]                 # where actor_table_build stood it
 		a["py"] = a["y"]
 		a["pz"] = a["z"]
+		if KFActorTable.level == level and KFActorTable.bytes.size() == KFActorTable.SIZE:
+			KFActorTable.kept(int(a["slot"]), a)
 		actors[a["slot"]] = a
 
 
@@ -183,6 +185,7 @@ static func table_rows(c: KFCollision, lv: int) -> Array:
 # actor, which KFLevelState.encode writes as 3 or 0.
 # @orig game:0x8005f00c level_state_write+0x38  status:verified -- the walk over the 200 slots for category 1, the stream KFLevelState's: tools/objectframe.py, the level left and come back to over all 28 levels, a third of the locks and of the +0x39 strewn, keys on the pedestals, things taken and made, creatures killed: 215 of 215 returns, the stream byte for byte as the level is left (godot/objectcheck.gd)
 func _exit_tree() -> void:
+	KFActorTable.leave(actors)
 	if made_epoch != KFLevelState.epoch:
 		return
 	var keep := []

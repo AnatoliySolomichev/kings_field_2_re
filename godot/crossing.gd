@@ -11,7 +11,7 @@ extends Node
 # nor when the block is the one in hand (0xff bytes in it meaning "as it is").
 # Otherwise the change starts, and once level_load has the new grid the world
 # shifts by the object's cells -- target minus own, which
-# load_object_placement read off the placement record (crossNN.json has them)
+# load_object_placement read off the placement record (+0x40..+0x42)
 # -- so the player walks on where the new level puts the same ground.
 #
 # The game reads the disc for nine frames between the trigger and the shift,
@@ -76,7 +76,7 @@ var movie_layer: CanvasLayer
 var movie_then := ""
 
 
-# @port data -- crossNN.json: this level's crossing objects, tools/crossing.py export
+# @port data -- crossNN.json: this level's crossing objects, for its own block (tools/crossing.py export)
 func _ready() -> void:
 	player = get_node_or_null("../Player")
 	if player == null:
@@ -191,23 +191,22 @@ func _process(dt: float) -> void:
 # walk comes to it): the player in its cells and within its height,
 # object_trigger (KFLevelLoad.trigger) with the record's block and shift; a
 # change it begins is kept for _process.
-# @orig game:0x8004a7f8 object_interpreter+0x37e8  status:verified -- opcode 0xe0's arm, through object_trigger_args; tools/crossing.py fires on the two frames bp16 crossed on and nowhere else; the block's test is KFLevelLoad.trigger's, held to the game's own
+# @orig game:0x8004a7f8 object_interpreter+0x37e8  status:verified -- opcode 0xe0's arm, through object_trigger_args; tools/crossing.py fires on the two frames bp16 crossed on and nowhere else; the block's test is KFLevelLoad.trigger's, held to the game's own; and walked through, the level after with it: tools/worldframe.py --only through (framecheck.gd)
 func arm(k: int) -> void:
 	if not asked.is_empty() or player == null:
 		return
-	for t in trig:
-		if int(t["slot"]) != k:
-			continue
-		if not KFObjects.player_in_rect(player.gx, player.gz, int(t["cx"]), int(t["cz"]),
-				int(t["w"]), int(t["h"]), player.gy, int(t["y"])):
-			return
-		var c := change(t["block"], shift_bytes(t["shift"]))
-		if c.busy != 0:
-			_visited(c)                        # object_trigger's own, in the frame; the change is _process's
-			asked = {"trigger": t, "change": c}
-		elif not c.calls.is_empty():           # its byte 4 0xc8: the music again, no change
-			KFAudio.get_audio().music_start()
+	if not KFObjects.player_in_rect(player.gx, player.gz, KFObjTable.s32(k, 0x14) >> 11, KFObjTable.s32(k, 0x1C) >> 11,
+			KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39), player.gy, KFObjTable.s32(k, 0x18)):
 		return
+	var block := range(5).map(func(i): return KFObjTable.u8(k, 0x3A + i))
+	var by := range(3).map(func(i): return KFObjTable.u8(k, 0x40 + i))
+	var c := change(block, by)
+	if c.busy != 0:
+		_visited(c)                            # object_trigger's own, in the frame; the change is _process's
+		var shift = null if by[0] == KFLevelLoad.NO_SHIFT else by.map(func(v): return v - 0x100 if v & 0x80 else v)
+		asked = {"trigger": {"slot": k, "block": block, "shift": shift}, "change": c}
+	elif not c.calls.is_empty():               # its byte 4 0xc8: the music again, no change
+		KFAudio.get_audio().music_start()
 
 
 # object_trigger over the port's block in hand: the change it begins, busy 1,
@@ -285,7 +284,9 @@ func _cross(hit: Dictionary) -> void:
 	KFInfo.note("crossing: level %d's slot %d into level %d, block %s, shift %s" % [
 		player._level(), int(t["slot"]), lv, str(c.hand), str(t["shift"])])
 	player.carry_over(p)
-	_effects_over(get_node_or_null("../Effects"), p - Vector3i(player.gx, player.gy, player.gz))
+	var by := p - Vector3i(player.gx, player.gy, player.gz)
+	_effects_over(get_node_or_null("../Effects"), by)
+	KFObjTable.shift_by = by
 	_visited(c)
 	KFGame.block = c.hand
 	came_from = player._level()

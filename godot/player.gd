@@ -179,7 +179,7 @@ var buttons_prev := 0
 # 0x801b2652 and 0x801b2650: the bob's phase and the lift it produces
 var bob_phase := 0
 var bob := 0
-var acc := 0.0
+var acc := 1.0 / TICK_HZ             # a level's first frame is run before anything of it is drawn
 var last_surface := KFCollision.NO_SURFACE
 # What the panel shows (hud.gd): HP 0x801b24fc, MP 0x801b2500, and the weapon
 # and magic meters 0x801b2502 and 0x801b2506, full at 5000. A new character has
@@ -2564,7 +2564,7 @@ func _hit_slot(slot: int) -> bool:
 # (0x80031180), which the paralysis halves with the two speeds -- flashing
 # orange every fourth frame (0x80031364) -- and Seath's sword's guard halves
 # again (0x800313b4).
-# @orig game:0x80031364 player_controller+0x398  status:transcribed -- the paralysis's orange flash, every fourth frame, into status_tick's records
+# @orig game:0x80031364 player_controller+0x398  status:verified -- the paralysis's orange flash, every fourth frame, into status_tick's records: what the frame draws flat, packet for packet (tools/worldframe.py --only fight, 7753 of 7753 frames), and caught there when left out
 func _caps() -> void:
 	var held := _held_slot(KFPad.FORWARD) or _held_slot(KFPad.BACK)
 	var c := frame_caps(caps, held)
@@ -2734,7 +2734,7 @@ func _spin(on := false) -> void:
 # the player's place (radius 1, height 0x6a4, actor_skip_mask 0): a
 # creature there whose +0x28 has 8 spins the player from state 0
 # (sub_80030af8: state 5, the spin 0).
-# @orig game:0x80032028 player_controller+0x105c  status:transcribed -- the view's sums (_view, view_angles) and the spot test; grid_mark not called, the port's marks being worked out from where things stand
+# @orig game:0x80032028 player_controller+0x105c  status:verified -- the view's sums (_view, view_angles) and the spot test: the player set down among the creatures that spin, 8012 of 8012 frames (tools/worldframe.py --only spin), the test left out caught there; grid_mark not called, the port's marks being worked out from where things stand
 func _end_view() -> void:
 	seen = [coll._s16(pitch + int(tilt[0]) + int(scene_tilt[0]) + dip),
 		coll._s16(facing + int(tilt[1]) + int(scene_tilt[1])),
@@ -3026,7 +3026,7 @@ func _use() -> bool:
 # blow is actors.gd's to land. The swing's sound (sound_play_2d(the
 # record's +0, 0x50), 0x8002d938) and the bow's (0x60 at 0x6e, 0x8002d4a4)
 # are played here off the events KFWeapon hands back.
-# @orig game:0x8002d2a0 held_item_tick  status:transcribed -- which of its three paths runs, the bow, the swing or the refill, each held to the game's own in its stretch (weapon.gd, actors.gd strike), and the two sounds
+# @orig game:0x8002d2a0 held_item_tick  status:verified -- which of its three paths runs, the bow, the swing or the refill, each held to the game's own in its stretch (weapon.gd, actors.gd strike), and the two sounds: the world's fights with a weapon and with a bow, 7753 of 7753 and 8029 of 8029 frames (tools/worldframe.py --only fight, bow), either sound left out caught there
 func _weapon() -> void:
 	# held_item_tick's .L47: with no weapon (0xff), nothing at all; and
 	# following the emulator the swing and the meter are the game's
@@ -3622,7 +3622,9 @@ const CARRIED := ["facing", "pitch", "pitch_rate", "roll", "vstate", "vvel", "st
 	"spell_b", "item_b", "weapon_id", "wstate", "combo", "character", "strong_hits",
 	"death_frames", "inventory", "gold", "damage_k", "poison", "resist", "curse", "dark",
 	"light", "guard", "shielded", "bonus", "pending", "shots", "shot_gap", "shot_delay",
-	"cast_off", "casting", "practice", "mp_hold", "magic_pause", "caps", "warped"]
+	"cast_off", "casting", "practice", "mp_hold", "magic_pause", "caps", "warped", "clock",
+	"seen", "scene_tilt", "speed_cap", "turn_cap", "speed_mag", "buttons_now", "buttons_prev",
+	"planes", "depth18", "depth19", "eye_room", "fell"]
 
 
 # sub_80030e14, called by player_controller each frame before the pad
@@ -3926,7 +3928,7 @@ func _knock_end() -> void:
 # yaw + tilt.y + a scene's, roll + tilt.z + a scene's (player_controller's
 # sums, 0x8003202c), as Rx(pitch) Ry(yaw) Rz(roll) from the world to the eye.
 # The player node carries the facing, so the camera takes what is left of it.
-# @orig game:0x8002b330 camera_pose  status:transcribed -- whole: the eye's bob and crouch, and the three view angles with the tilts
+# @orig game:0x8002b330 camera_pose  status:verified -- whole: the eye's bob and crouch, and the three view angles with the tilts, which place the listener and the picture of every frame of tools/worldframe.py (39 000 and more over 28 levels), the crouch left out caught by the listener
 func _view() -> void:
 	var va: Array = view_angles()
 	var cam := get_node_or_null("Camera")

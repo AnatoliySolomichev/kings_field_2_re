@@ -335,12 +335,12 @@ func _ready() -> void:
 
 
 # The level in, as level_load ends it: the level's own entry 5 once every
-# node has its record (the creatures, the doors), then object_interpreter's
-# first pass.
-# @port engine -- entry 5, then the first frame, once the scene's nodes are ready
+# node has its record (the creatures, the doors). object_interpreter's first
+# pass is the first frame's, which player.gd runs at once; until 2026-12-26
+# the arms' state 0 ran here, a frame ahead of the game's.
+# @port engine -- entry 5, once the scene's nodes are ready
 func _come_in() -> void:
 	_level_in()
-	_first_frame()
 
 
 # The level's own entry 5 (KFLevelIn.entry5) as it comes in, over the
@@ -1111,36 +1111,6 @@ func _ended(m: Dictionary) -> void:
 		cr.leave(word, vsyncs, runs, scene)
 	else:
 		KFGame.leave(get_tree(), word)
-
-
-# What object_interpreter's first pass does before anything is drawn, after
-# the level's record is applied, slot by slot as its loop goes: opcode 9
-# hides what it names and turns itself off; a chest's lid and a big chest
-# hide what they hold unless the record says they were opened, and a seal
-# hides what it holds or, opened, turns itself off -- each arm's state 0.
-# The rest wait for the frames _process runs.
-# @port engine -- the arms' state 0 before the first frame is drawn, in slot order
-func _first_frame() -> void:
-	var dn := get_node_or_null("../Doors")
-	if dn:
-		dn.first_pass()
-	for k in KFObjTable.COUNT:
-		if KFObjTable.u8(k, 4) == 9:
-			KFObjects.hide_named(k)
-			continue
-		if not rows.has(k):
-			continue
-		var r = rows[k]
-		match int(r["op"]):
-			6:
-				lid_step(r, func(m: int, v: int) -> void: _mode(r, m, v))
-			7:
-				big_step(r, func(m: int, v: int) -> void: _mode(r, m, v),
-					func() -> void: _chest_present(k))
-			SEAL_OP:
-				var t: Array = r["tail"]
-				seal_step(r, _rec(int(t[2]) | int(t[3]) << 8), _rec(int(t[4]) | int(t[5]) << 8),
-					player.coll)
 
 
 # The game's rand, for the reader's 0xf2: actors.gd's, which is the game's
@@ -3380,6 +3350,7 @@ func teleport_arm(k: int) -> void:
 	if KFObjTable.u8(k, 0x40) != 1 and not KFObjects.player_in_rect(
 			player.gx, player.gz, KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39),
 			KFObjTable.u8(k, 0x3A), KFObjTable.u8(k, 0x3B)):
+		KFObjTable.put(k, 0xA, 2, (KFObjTable.u16(k, 0xA) + 0x40) & 0xFFF)      # its clock, the arm's last
 		return
 	var lv: int = player._level()
 	KFTalk.load_level(lv)

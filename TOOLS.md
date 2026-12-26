@@ -1095,7 +1095,7 @@ order, the game's own, against the port's scene run by `player.gd _tick`
 python3 tools/worldframe.py                          level 0's sequences, and what they went through
 python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
                             [--seed N] [--sequences N] [--frames N]
-                            [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin]
+                            [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin|through]
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
@@ -1118,7 +1118,7 @@ it. The nodes run in the scene's order while something holds. The story flags an
 compared too, and the level grid: its 64 000 bytes against the port's grid and
 the collision's copies of it, and each cell's count against the marks of the
 objects, the creatures and the player. A sequence ends where another level is asked for;
-`level_load` answers that a change of the same level is in. `--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin` makes every
+`level_load` answers that a change of the same level is in. `--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin|through` makes every
 sequence begin that way; `scene` is on one of the nine rectangles a scene begins
 on, on a pad of its own level, or before a talker whose inn's night is taken, `str_play` and the fades stood
 in for -- 130 frames see one to its end; `spell` is a fight with ACTION alone, `item` the pause menu every
@@ -1127,7 +1127,11 @@ thirteenth frame handing back a thing of the pack (`item_consume` first, as
 then, before an object the thing is for or a free pedestal with its key in the pack;
 `bow` is a fight with a bow in the hand, `spin` begins in a creature that spins who
 stands in it (+0x28 & 8, levels 3, 12, 14 and 15);
-`cross` begins with what a fight on another level left flying, shifted as a crossing shifts it. The words a frame's first
+`cross` begins with what a fight on another level left flying, shifted as a crossing shifts it;
+`through` begins at a crossing and walks into it: the game's own `level_load` is run to the
+end of its machine, the reads off the disc in at once, and the frames go on on the level it leads to
+(a sequence's `then`), the port having made its own crossing (`framecheck.gd _walked_in`) and nothing
+being put into it -- both levels have to be in DIR. The words a frame's first
 effect finds on the stack, which a fire wall strikes about (FORMATS.md, "Fire
 wall"), are compared while a creature is awake. The talkers' lines heard
 (`seq_state`) are compared as well.

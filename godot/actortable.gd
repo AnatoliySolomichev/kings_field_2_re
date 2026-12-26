@@ -28,10 +28,11 @@ extends RefCounted
 # kinds (link 0, block_copy'd into entity_table, entitiesNN.bin) through the
 # game's actor_table_build, the floors from the port's collision. The game
 # clears the table once, in game_main (actor_table_clear), and builds each
-# level over what the last one left; the port's table is made anew with each
-# level's scene, cleared first, so a slot the level leaves empty holds the
-# clear's bytes and not the last level's -- which nothing reads in a slot
-# whose +0 is 0xff.
+# level over what the last one left, and so does this: actors.gd puts its
+# creatures' fields back as a level is left (leave), and a creature that has
+# never been awake begins with what the last level's had in its slot -- a
+# step, an aim, a clock its arms go on from. Until 2026-12-26 it was cleared
+# with every level.
 #
 # tools/against.py holds the builder to the game's own over every level's
 # records and over them strewn at random ('actor_table_build'), and the
@@ -54,6 +55,17 @@ const SKIP_MASK := 0x8018FAA8         # actor_skip_mask
 const FREE := 0xFF
 const FOLLOWER := 0x10                # kind +0x34: stands on another actor
 const ON_BASE := 0x400                # kind +0x34: stands at the floor's base height
+
+# What the creatures' code keeps of a slot under actors.gd's names: [the key, offset, bytes]
+const FIELDS := [["cat", 0, 1], ["st", 9, 1], ["floor", 3, 1], ["px", 0x2C, 4], ["py", 0x30, 4],
+	["pz", 0x34, 4], ["ry", 0x42, 2], ["pitch", 0x40, 2], ["roll", 0x44, 2], ["op", 0xE, 1],
+	["phase", 0xF, 1], ["anim", 0xC, 1], ["clock", 0x18, 2], ["hp", 0x1A, 2], ["vst", 0xD, 1],
+	["vx", 0x50, 2], ["vy", 0x52, 2], ["vz", 0x54, 2], ["turn", 0x58, 2], ["prev", 0x10, 1],
+	["step", 0x66, 2], ["aim", 0x64, 2], ["sub", 0x70, 2], ["n72", 0x72, 2], ["radius", 0x1C, 2],
+	["height", 0x1E, 2], ["eflags", 0x28, 4], ["b13", 0x13, 1], ["b14", 0x14, 1], ["fade", 0x16, 2],
+	["c80", 0x80, 2], ["b84", 0x84, 1], ["c74", 0x74, 2], ["c76", 0x76, 2], ["c78", 0x78, 2],
+	["arc_y", 0x3C, 4], ["arc_h", 0x68, 2], ["arc_v", 0x6A, 2], ["arc_g", 0x6C, 2]]
+const BUILT := ["cat", "st", "floor", "px", "py", "pz", "ry", "radius", "height", "eflags"]   # those a level's coming in gives anew
 
 static var bytes := PackedByteArray()
 static var entities := PackedByteArray()   # entity_table as level_load copies it
@@ -217,9 +229,10 @@ static func stand_at_home(m: PackedByteArray, o: int, at_cell: Callable) -> void
 # @port engine -- level_load's part around the builder (0x80018744..0x80018774), its files out of the project
 static func level_in(c: KFCollision, lv: int) -> bool:
 	level = lv
-	bytes = PackedByteArray()
-	bytes.resize(SIZE)
-	clear(bytes)
+	if bytes.size() != SIZE:               # the first since the game began (loadscreen.gd)
+		bytes = PackedByteArray()
+		bytes.resize(SIZE)
+		clear(bytes)
 	var rp := "res://actorrecs%02d.bin" % lv
 	var ep := "res://entities%02d.bin" % lv
 	if c == null or not FileAccess.file_exists(rp) or not FileAccess.file_exists(ep):
@@ -231,6 +244,28 @@ static func level_in(c: KFCollision, lv: int) -> bool:
 		func(sel: int, x: int, z: int, r: int, h: int) -> Array:
 			return [c.at_cell(sel, x, z, r, h), c.scratch])
 	return true
+
+
+# The creatures' fields into the table as the level is left.
+# @port engine -- actors.gd's rows back into the game's layout, for the next level's builder to go over
+static func leave(rows: Array) -> void:
+	if bytes.size() != SIZE:
+		return
+	for k in mini(rows.size(), COUNT):
+		var a = rows[k]
+		if a != null:
+			for f in FIELDS:
+				if a.has(f[0]):
+					_put(bytes, STRIDE * k + int(f[1]), int(f[2]), int(a[f[0]]))
+
+
+# What of slot k's fields the builder leaves as it found them, into its row.
+# @port data -- the last level's bytes under actors.gd's names, signed as its arms have them
+static func kept(k: int, a: Dictionary) -> void:
+	for f in FIELDS:
+		if not f[0] in BUILT:
+			a[f[0]] = u8(k, int(f[1])) if int(f[2]) == 1 else (
+				s16(k, int(f[1])) if int(f[2]) == 2 else s32(k, int(f[1])))
 
 
 # @port helper -- an unsigned halfword of slot k at off

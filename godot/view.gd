@@ -14,10 +14,11 @@ extends RefCounted
 # actors.gd, effects.gd and props.gd ask of the frame's table (player.gd's
 # _see builds it once a frame).
 #
-# The port reads the grid by its cells: the game's shades read RAM beyond
-# the grid's rows near the edges -- the neighbouring row through a column
-# out of range, as the port does, but bytes outside the grid altogether
-# before its first row and after its last, which the port takes as 0.
+# Near the edges the game's shades read past the grid: the neighbouring row
+# through a column out of range, as the port does, and before its first row
+# and after its last what else lies there -- the weapons' table, the end of
+# the level's entry, its tile shapes -- which are the same whenever a level is
+# played (KFGrid.edges). Until 2026-12-26 the port took those as 0.
 #
 # @exe game
 
@@ -51,11 +52,13 @@ static func _edge(sn: int, k: int) -> int:
 	return s32(s32((sn << 4) + k + 0xC7FF) << 4) >> 16
 
 
-# @port helper -- the grid's byte +5 at (col, row) by the flat index, 0 outside the grid
+# @port helper -- the grid's byte +5 at (col, row) by the flat index, and what lies round the grid
 func _upper(col: int, row: int) -> int:
 	var i := row * 80 + col
-	if coll == null or i < 0 or i >= coll.upper.size():
+	if coll == null:
 		return 0
+	if i < 0 or i >= coll.upper.size():
+		return KFGrid.edge(i)
 	return coll.upper[i]
 
 
@@ -63,7 +66,7 @@ func _upper(col: int, row: int) -> int:
 # about the yaw + 0x400; the cone's two edges are lines through the window,
 # and each of the 625 cells is 0x1e, 0x1a, 8 or 0 by its square distance to
 # the eye's cell and the cone; two crosses of five laid over.
-# @orig game:0x80034bf4 view_table_build  status:verified 1120/1120 -- tools/view.py, against the game's own over every level; the self-test this to it; the grid outside its cells read as 0
+# @orig game:0x80034bf4 view_table_build  status:verified 1120/1120 -- tools/view.py, against the game's own over every level; the self-test this to it; what lies round the grid 21 of 21 snapshots' (edges_check)
 func build(pitch: int, yaw: int, ex: int, ez: int, zone: int, player_state: int) -> void:
 	eye_cx = ex
 	eye_cz = ez

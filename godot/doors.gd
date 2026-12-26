@@ -235,19 +235,6 @@ func _process(dt: float) -> void:
 		_draw_lift(d)
 
 
-# The doors' share of the pass object_interpreter makes as a level comes in:
-# the loader leaves a swinging door at state 2 and count 999, which that pass
-# brings to rest. What a gate's or a hidden wall's does waits for the frames.
-# @port helper -- each swinging door's arm once, for loot.gd _first_frame
-func first_pass() -> void:
-	for d in doors:
-		if int(d["state"]) != 0:
-			if int(d["op"]) == 1:
-				_step(d)
-			else:
-				_double(d)
-
-
 # The yaw the arms keep and ask about is the view's (0x801aec5e, as the last
 # picture was drawn, and 0x801b260a): the player's `seen`, tilts and all.
 # @port helper -- hands swing_step the player, the doorway test and the stamps

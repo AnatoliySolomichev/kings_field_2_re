@@ -18,8 +18,8 @@ extends RefCounted
 #
 # As a level comes in the port makes this table itself, as level_load does:
 # cleared, then the game's loader over the level's records (objplace.gd
-# level_in, held to the game's own on every level), the first pass after
-# (loot.gd _first_frame, opcode 9 among it). load_level -- the table
+# level_in, held to the game's own on every level); the first pass over it
+# is the first frame's. load_level -- the table
 # objload leaves after the first frame, objtableNN.bin -- is what it falls
 # back on when the project has not the records, and what the checks start
 # from.
@@ -93,6 +93,19 @@ static func objects_clear() -> void:
 			bytes[o + 0x3C + j] = 0
 
 
+# Where a crossing puts the last level's records: every one with a type moves
+# with the player, and a slot the new level leaves empty keeps the place.
+static var shift_by := Vector3i.ZERO   # what crossing.gd leaves for the next level's cleared
+
+
+# @orig game:0x80017b70 world_shift+0xcc  status:verified -- the 396 records' part: tools/worldframe.py --only through, the game's own level_load whole between two levels, every byte of the table as the next begins (framecheck.gd)
+static func shifted(by: Vector3i) -> void:
+	for k in COUNT:
+		if u16(k, 6) != 0xFF:
+			for i in 3:
+				put(k, 0x14 + 4 * i, 4, s32(k, 0x14 + 4 * i) + by[i])
+
+
 # What level_load leaves in the table before the loader (0x80018400): every
 # slot's opcode 0xff over what was there -- the last level's records, or the
 # cleared table the first time -- and, as the new level is stood up
@@ -102,6 +115,9 @@ static func objects_clear() -> void:
 static func cleared(lv: int) -> void:
 	if bytes.size() != SIZE:
 		objects_clear()
+	if shift_by != Vector3i.ZERO:
+		shifted(shift_by)
+		shift_by = Vector3i.ZERO
 	for k in COUNT:
 		bytes[STRIDE * k + 4] = 0xFF
 		bytes[STRIDE * k + 6] = 0xFF

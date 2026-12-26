@@ -1515,7 +1515,7 @@ static func blow_args(raw: Array, at := 0xE, flag := 0) -> Array:
 # The current actor's vertical state (+0xd) 0x60, a flier's, which
 # actor_move_vertical leaves alone: opcodes 0xf0, 0xa, 0xb, 0x1c, 0x1d and
 # 0x1e.
-# @orig game:0x8004e31c sub_8004e31c  status:transcribed -- tools/ai.py fly_state, which the game's own actor_tick holds (arm_check, 0xf0 and 0x1d)
+# @orig game:0x8004e31c sub_8004e31c  status:verified -- through the world's frames, 2520 of 2520 with the creatures of 14 levels awake (tools/worldframe.py --only creature), and caught there when taken out: level 3's 0xf0
 static func fly_state(a: Dictionary) -> void:
 	a["vst"] = 0x60
 
@@ -1885,7 +1885,7 @@ static func fly_anim(a: Dictionary, base: int, left: int, right: int, climb: int
 # +0x74 the yaw), +0x76 0, flying state 0x60. Then fly_to them at +0xc; a roll
 # of +0x13 or a knock picks a new yaw, one or a climb refused a new pitch;
 # kept within +0x10 of the cruising height by +0x12 on the vertical velocity.
-# @orig game:0x80050978 actor_tick+0x8d0  status:transcribed -- opcodes 0xc and 0x10's arm; tools/ai.py _hover, which the game's own holds (arm_check)
+# @orig game:0x80050978 actor_tick+0x8d0  status:verified -- opcodes 0xc and 0x10's arm: through the world's frames on the levels that have fliers, 9, 21, 22 and 23, 3700 of 3700 (tools/worldframe.py --only creature, fight and spell), a pitch off by 8 caught there; 0x10, which no level's creature has, by tools/ai.py's alone, which the game's own holds (arm_check)
 func _hover(a: Dictionary, kind: Dictionary, raw: Array, player: Vector3i, others: Array) -> void:
 	var got := 0
 	if int(a["phase"]) == 0:
@@ -1929,7 +1929,7 @@ func _hover(a: Dictionary, kind: Dictionary, raw: Array, player: Vector3i, other
 # level (0xe00 past 0xe00); farther than +0x16 it may be chosen out of (phase
 # 0xf1) and closes in, nearer than +0x14 it turns away (+0x70 1, phase 0xf0):
 # pitch -0x200, the yaw +0x800 off.
-# @orig game:0x80050cf4 actor_tick+0xc4c  status:transcribed -- opcodes 0xd and 0x11's arm; tools/ai.py _swoop, which the game's own holds (arm_check)
+# @orig game:0x80050cf4 actor_tick+0xc4c  status:verified -- opcodes 0xd and 0x11's arm: through the world's frames on levels 9, 21, 22 and 23, 3700 of 3700 (tools/worldframe.py --only creature, fight and spell), a yaw off by 8 and a speed off by 1 caught there; 0x11, which no level's creature has, by tools/ai.py's alone, which the game's own holds (arm_check)
 func _swoop(a: Dictionary, kind: Dictionary, raw: Array, player: Vector3i, others: Array) -> void:
 	if int(a["phase"]) == 0:
 		a["phase"] = 0xF0
@@ -2103,7 +2103,7 @@ func let_go_query(a: Dictionary, player: Vector3i) -> int:
 # comes to more than 0, and a thing: for categories 0 and 4 the dying
 # behaviour's +0xc if not 0xff and rand() >> 7 is under its +0xd, for
 # category 1 the one it was placed with (+0xb). tools/ai.py drops.
-# @orig game:0x800506c0 actor_tick+0x618  status:transcribed -- the gold (random_spread, spawn_gold) and the thing (spawn_thing), as drops for loot.gd to make; checked as tools/ai.py's, whose replay keeps 336 of 336 dying frames with the rolls in
+# @orig game:0x800506c0 actor_tick+0x618  status:verified -- the gold (random_spread, spawn_gold) and the thing (spawn_thing), as drops for loot.gd to make: through the world's fights, 6616 of 6616 frames over 12 levels (tools/worldframe.py --only fight and spell), either left out caught there by the object table; the dying behaviour's own thing (+0xc) by tools/ai.py's replay, 336 of 336 dying frames with the rolls in
 func drops(a: Dictionary, kind: Dictionary, raw: Array) -> Array:
 	var out := []
 	var g := int(kind.get("gold", 0))

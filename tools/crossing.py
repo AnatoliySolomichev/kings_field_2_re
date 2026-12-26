@@ -73,7 +73,10 @@ def triggers(lv):
     in on the other side**: it takes them back off the position, leaving the
     cell's corner and the floor's height, and keeps target minus own cell at
     +0x40 (x), +0x41 (z) and +0x42 (height in 128s) -- or 0x7f in all three
-    when p[+0xa] is 0xff, no shift."""
+    when p[+0xa] is 0xff, no shift. objload.py's record has it all as the
+    game's loader leaves it. Until 2026-12-26 the height's fine offset was
+    taken off here a second time: 6 of the 16 crossings with a height came
+    out a step of 128 off, and every one's height 6 to 255 too high up."""
     import objload
     ld = objload.Load(lv)
     out = []
@@ -81,15 +84,9 @@ def triggers(lv):
         if r["op"] != OPCODE or r["type"] == 0xFF:
             continue
         t, p = r["tail"], r["p"]
-        fine = struct.unpack_from("<h", p, 0xC)[0]
-        y = r["y"] - fine                            # the floor's own height
-        if struct.unpack_from("<h", p, 0xA)[0] == 0xFF:
-            shift = None
-        else:
-            shift = (s8((p[0xA] - p[2]) & 0xFF), s8((p[8] - p[1]) & 0xFF),
-                     s8((p[0xC] - ((-y) >> 7)) & 0xFF))
+        shift = None if t[8] == 0x7F else tuple(s8(v) for v in t[8:11])
         out.append({"slot": slot, "cx": p[2], "cz": p[1], "w": t[0], "h": t[1],
-                    "y": y, "block": list(t[2:7]), "shift": shift})
+                    "y": r["y"], "block": list(t[2:7]), "shift": shift})
     return out
 
 

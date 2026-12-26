@@ -107,6 +107,7 @@ func _init_game() -> void:
 	KFObjTable.objects_clear()            # sub_8004485c: object_table's 396 slots and the drop counters
 	LOOT.clear_drop_counts()
 	EFFECTS.crossed = {}                  # sub_8005bbf4: every effect's slot free
+	KFActorTable.bytes = PackedByteArray()   # actor_table_clear, with the next level's coming in
 	ACTORS.frame = 0                      # and what sub_80035394 and the executable begin at 0:
 	PROPS.clock = 0                       # the creatures' frames, the props' clock, the compass's ball
 	COMPASS.yaw = 0

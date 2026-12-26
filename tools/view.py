@@ -759,17 +759,71 @@ def ambient_s32(v):
     return v - (1 << 32) if v & 0x80000000 else v
 
 
+ABOVE, BELOW = 1200, 1100         # the cells round the grid the shades can reach: thirteen rows and a window's width
+
+
+def edges(lv):
+    """The bytes the shades take for +5 of the cells above the grid's first
+    row and past its last, ABOVE and BELOW of them, by the flat index: what
+    lies there never changes while a level is played -- before it the
+    weapons' table (0x801d37a4) up to the grid itself, zeros, and the end of
+    the level's own entry 3n as it was read; after it 0x600 zeros and the
+    level's tile shapes (0x801e4464)."""
+    import equip
+    import objload
+    from tarc import TArc
+    raw = bytes(TArc(objload.FDAT).raw(3 * lv))
+    buf, shapes = 0x801C17A4, 0x801E4464
+    at = 4 + struct.unpack_from("<I", raw, 0)[0] + 4
+    laid = ((buf, raw), (0x801D37A4, b"".join(bytes(w) for w in equip.tables()[0])), (shapes, raw[at:at + 0x2000]))
+
+    def byte(i):
+        a = LEVEL_GRID + 10 * i + 5
+        return next((b[a - o] for o, b in laid if o <= a < o + len(b)), 0)
+    return bytes(byte(i) for i in range(-ABOVE, 0)) + bytes(byte(6400 + i) for i in range(BELOW))
+
+
+def unread(lv):
+    """Which of edges()' cells the level's entry is too short to reach, below
+    the weapons' table: the first and the one after the last. A longer entry
+    read before leaves its own there."""
+    import objload
+    from tarc import TArc
+    end = 0x801C17A4 + len(TArc(objload.FDAT).raw(3 * lv))
+    return tuple(max(0, -((LEVEL_GRID + 5 - a) // 10) + ABOVE) for a in (end, 0x801D37A4))
+
+
+def edges_check(out=sys.stdout):
+    """edges against every snapshot's RAM."""
+    import glob
+    ok = n = 0
+    for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "out", "snap", "*.ram"))):
+        ram = open(f, "rb").read()
+        g = LEVEL_GRID & 0x1FFFFF
+        if not any(ram[g - 0x3C0:g - 0x300]):    # taken before the weapons' table was read
+            continue
+        want = edges(ram[0x18FADD])
+        got = bytes(ram[g + 10 * i + 5] for i in range(-ABOVE, 0)) + bytes(ram[g + 10 * (6400 + i) + 5] for i in range(BELOW))
+        far = ABOVE + (0x801E4464 + 0x2000 - LEVEL_GRID - 5) // 10 - 6400      # the collision's scratch past the shapes
+        n += 1
+        ok += got[:far] == want[:far]
+    print(f"  what the shades read round the grid: {ok} of {n} snapshots as edges() has it", file=out)
+    return ok == n
+
+
 def port_grid(lv):
     """The grid's byte +5 as the port reads it (godot/view.gd _upper): by the
-    flat cell index 80 * row + col, which is the game's address arithmetic
-    inside the grid, and 0 outside it, where the game reads other RAM."""
+    flat cell index 80 * row + col, which is the game's address arithmetic,
+    edges() outside the grid."""
     import collision
     lvl = collision.Level(lv)
     upper = bytes(lvl.cell(i % 80, i // 80)[5] for i in range(6400))
+    round_ = edges(lv)
 
     def byte(a):
         i = (a - LEVEL_GRID - 5) // 10
-        return upper[i] if 0 <= i < 6400 else 0
+        return upper[i] if 0 <= i < 6400 else round_[ABOVE + i] if -ABOVE <= i < 0 \
+            else round_[ABOVE + i - 6400] if 6400 <= i < 6400 + BELOW else 0
     return byte
 
 
@@ -820,7 +874,8 @@ def export(out_dir, n=160, seed=0x5EF, lv=0):
 def main():
     a = sys.argv[1:]
     if a and a[0] == "--check":
-        sys.exit(0 if check(verbose="-v" in a) else 1)
+        ok = check(verbose="-v" in a)
+        sys.exit(0 if edges_check() and ok else 1)
     if a and a[0] == "--walk":
         ok = walk_check()
         ok = object_check() and ok

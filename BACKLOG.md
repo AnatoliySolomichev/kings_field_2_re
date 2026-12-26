@@ -1897,6 +1897,34 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a crossing is held to the game's own load, frame after frame (2026-12-26).**
+Every check of whole frames stopped where the player walked into the next
+level. `tools/worldframe.py --only through` goes on: `level_load`'s own code to
+the end of its machine, the disc's reads in at once, then the loop on the level
+it leads to; the port makes its own crossing, and nothing of the game's is put
+into it. Two seeds, 21 levels, 368 sequences: every frame alike now. What it
+found:
+* **the height.** `tools/crossing.py` took a crossing's fine height off twice.
+  Six of the sixteen crossings that change the height set the player down 128
+  too low or high (6 to 10, 8 to 23, 11 to 10, 18 to 10, 23 to 24 and back),
+  and the height at which any of the crossings answers was up to 255 off. The
+  arm reads the object's record now, as the game's does;
+* **what the player keeps.** The clock at `0x801b2580`, which the poison, the
+  MP and the skills go by, began again on every level, and so did the view's
+  last angles and the speeds' caps;
+* **what the creatures keep.** The game builds a level's creatures over the
+  last one's; the port cleared the table, so that a creature's step or aim
+  that no arm had set yet was 0 (`KFActorTable.leave`, `kept`);
+* **the first frame.** The port ran the objects' state 0 as the level came in
+  and once more in its first frame, a frame ahead of the game's;
+* **round the grid.** The view's shades read past the grid's first and last
+  rows, where the port had 0: what lies there is the weapons' table, the
+  level's own entry and its tile shapes, the same whenever a level is played
+  (`tools/view.py edges`, 21 of 21 snapshots). A few cells by the level's edge
+  that the game hides were drawn.
+Nothing of an object's record is left out of these frames any more; level 7's
+teleports' clock (`+0xa`) runs.
+
 **Found later, and fixed: a level come back to is every record's (2026-12-26).**
 The port's objects wrote into the level's stream only what they kept a row of,
 each module its own, and took back the same way. The check that a level is left

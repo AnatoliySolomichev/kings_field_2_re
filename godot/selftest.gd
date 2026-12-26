@@ -356,6 +356,7 @@ func _view() -> bool:
 	if coll.upper.is_empty() or int(d["level"]) != 0:
 		print("the view: coll00.json has no upper tiles, or the cases are not level 0's")
 		return true
+	KFGrid.load_edges(0)
 	var v := KFView.new()
 	v.coll = coll
 	var ok := 0
@@ -1602,14 +1603,7 @@ func _hit(a: Array, effect: int, scale: int, pct: int, at: Vector3i, _has_at := 
 	hits.append([a[0], a[1], a[2], effect, a[3], a[4], a[5], a[6], a[7], scale, pct, at.x, at.y, at.z])
 """
 # A creature's fields by the game's offsets: [the key, offset, bytes]
-const ACTOR_FIELDS := [["cat", 0, 1], ["st", 9, 1], ["floor", 3, 1], ["px", 0x2C, 4], ["py", 0x30, 4],
-	["pz", 0x34, 4], ["ry", 0x42, 2], ["pitch", 0x40, 2], ["roll", 0x44, 2], ["op", 0xE, 1],
-	["phase", 0xF, 1], ["anim", 0xC, 1], ["clock", 0x18, 2], ["hp", 0x1A, 2], ["vst", 0xD, 1],
-	["vx", 0x50, 2], ["vy", 0x52, 2], ["vz", 0x54, 2], ["turn", 0x58, 2], ["prev", 0x10, 1],
-	["step", 0x66, 2], ["aim", 0x64, 2], ["sub", 0x70, 2], ["n72", 0x72, 2], ["radius", 0x1C, 2],
-	["height", 0x1E, 2], ["eflags", 0x28, 4], ["b13", 0x13, 1], ["b14", 0x14, 1], ["fade", 0x16, 2],
-	["c80", 0x80, 2], ["b84", 0x84, 1], ["c74", 0x74, 2], ["c76", 0x76, 2], ["c78", 0x78, 2],
-	["arc_y", 0x3C, 4], ["arc_h", 0x68, 2], ["arc_v", 0x6A, 2], ["arc_g", 0x6C, 2]]
+const ACTOR_FIELDS := KFActorTable.FIELDS
 
 
 # The creatures' whole frame, sequence after sequence (tools/actorframe.py):

@@ -44,6 +44,7 @@ import lighting                                                       # noqa: E4
 import rtim                                                           # noqa: E402
 import tim                                                            # noqa: E402
 import tmd                                                            # noqa: E402
+import view as views                                                  # noqa: E402
 
 W, CELLB = 80, 10
 CELL = 0x800
@@ -1316,6 +1317,8 @@ def build_objects_gltf(lv, out="out/godot"):
     # GAME.EXE's stamp tables
     with open(f"{out}/grid{lv:02d}.bin", "wb") as f:
         f.write(bytes(objload.grid_of(lv)))
+    with open(f"{out}/edges{lv:02d}.bin", "wb") as f:          # what view_table_build reads round it (godot/view.gd)
+        f.write(views.edges(lv) + struct.pack("<2H", *views.unread(lv)))
     with open(f"{out}/place{lv:02d}.bin", "wb") as f:
         f.write(objload.records_of(lv))
     with open(f"{out}/stamps.bin", "wb") as f:

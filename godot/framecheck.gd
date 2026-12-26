@@ -29,6 +29,8 @@ var tiles_of := -1                  # the level whose tiles _tiles_alike has bee
 var stood := {}                     # a drawn slot -> what _stands last found alike there
 var menu_why := ""                  # what a menu run whole did otherwise than the game's
 var menus_run := 0                  # how many were
+var then := {}                      # the frames on the level the port is on its way into
+var walked := false                 # those of a level walked into
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
 
 
@@ -72,6 +74,54 @@ func _menus_as(m: Dictionary) -> void:
 	KFGame.shop0 = str(m["shop"]).hex_decode()
 
 
+# A sequence that walks into another level goes on there (worldframe.py
+# --only through): the port's own crossing carried out, its next world come
+# in, and the frames after held as before.
+# @port check -- objectcheck.gd's step, but for a world a crossing brings
+func _process(dt: float) -> bool:
+	if then.is_empty():
+		return super._process(dt)
+	if world == null:
+		world = current_scene
+		if world != null:
+			world.process_mode = Node.PROCESS_MODE_DISABLED
+		return false
+	var s := then
+	then = {}
+	level = int(s["level"])
+	walked = true
+	_run(s)
+	walked = false
+	if world.get_parent() == root:           # one more crossing has it let go already
+		root.remove_child(world)
+		world.free()
+	world = null
+	return false
+
+
+# What a level walked into has to be as its frames begin, before anything of
+# the game's is put into it.
+# @port check -- what the frames after do not hold: rand, the things made, who is speaking, the flames, or "" when alike
+func _walked_in(s: Dictionary, pl, an) -> String:
+	if int(KFGame.level) != level or int(pl._level()) != level:
+		return "the level %d" % int(KFGame.level)
+	if KFRand.next != int(s["seed"]):
+		return "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(s["seed"]), KFRand.next]
+	var counts := [0x15E, 0x168, 0x172].map(func(k): return int(LOOT.counters[k]))
+	if counts != (s["drops"] as Array).map(func(v): return int(v)):
+		return "the things made so far: the game %s, the port %s" % [str(s["drops"]), str(counts)]
+	if (KFTalk.speaker & 0xFF) != int(s["speaker"]):
+		return "the speaker: the game %d, the port %d" % [int(s["speaker"]), KFTalk.speaker]
+	if an.spawn_anywhere != (int(s["anywhere"]) != 0):
+		return "spawn_anywhere: the game %d" % int(s["anywhere"])
+	var pr = world.get_node_or_null("Props")
+	var flames := [] if pr == null else [pr.clock] + (pr.table as Array).map(func(t): return int(t["frame"]))
+	var want := (s["props"] as Array).map(func(v): return int(v))
+	if pr != null and flames.slice(0, want.size()) != want.slice(0, flames.size()):
+		return "the flames: the game %s, the port %s" % [str(want), str(flames)]
+	return ""
+
+
 # @port check -- one sequence: the frames until the first that differs
 func _run(s: Dictionary) -> bool:
 	KFGame.modal = false
@@ -79,46 +129,37 @@ func _run(s: Dictionary) -> bool:
 	var pl = world.get_node("Player")
 	var an = world.get_node("Actors")
 	var fx = world.get_node("Effects")
-	loot.objects_frame()                    # the first pass whole, as objectcheck.gd's
+	var why := ""
+	if walked:
+		why = _walked_in(s, pl, an)
+	else:
+		loot.objects_frame()                # the first pass whole, as objectcheck.gd's
 	for k in KFObjTable.COUNT if bool(s.get("woken", false)) else 0:
 		if KFObjTable.u8(k, 4) == KFTeleports.OP:
 			KFObjTable.put(k, 1, 1, 0x81)
 			KFObjTable.put(k, 0x40, 1, 0)
 	var b: PackedByteArray = str(s["table"]).hex_decode()
-	var why := _differs(b)
+	if why == "":
+		why = _differs(b)
 	if why != "":
 		why = "as it comes in: " + why
 	var pack: PackedByteArray = str(s["pack"]).hex_decode()
-	pl.inventory = KFItems.new()
-	pl.inventory.a = pack.slice(0, 150)
-	pl.inventory.b = pack.slice(150, 300)
 	var base := KFPlayerBlock
 	var block: PackedByteArray = str(s["block"]).hex_decode()
 	var fields := []
 	for e in pl.MEM + ST.FRAME_FIELDS:
 		if int(e[0]) >= base and int(e[0]) + int(e[1]) <= base + block.size():
 			fields.append(e)
-	for e in pl.MEM_WORKED:
-		if int(e[0]) >= base and int(e[0]) + int(e[1]) <= base + block.size():
-			pl.mem_set(int(e[0]), ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2])))
-	for e in fields:
-		ST._set_field(pl, e, ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2])))
-	KFPad.binding = PackedInt32Array((s["bind"] as Array).map(func(v): return int(v)))
-	pl.character["spells"] = (s["spells"] as Array).map(func(v): return int(v))
-	KFRand.next = int(s["seed"])
-	_menus_as(s.get("kept", {}))
-	an.frame = 0
-	KFTicks.flicker = 1
-	KFTalk.states = {}                      # every conversation at its first line, and nobody's yet
-	KFTalk.speaker = int(s["speaker"])
-	loot.counters = {0x15E: int(s["drops"][0]), 0x168: int(s["drops"][1]), 0x172: int(s["drops"][2])}
-	an.spawn_anywhere = int(s["anywhere"]) != 0
+	if not walked:
+		_given(s, pl, an, fields, block, pack)
 	var ab := str(s["actors"]).hex_decode()
 	var eb: PackedByteArray = str(s["effects"]).hex_decode()
 	var flags: PackedByteArray = str(s["flags"]).hex_decode()
-	fx.m = eb.duplicate()
+	if not walked:
+		fx.m = eb.duplicate()
 	var said: PackedByteArray = str(s["said"]).hex_decode()
-	KFSeq.mem = said.duplicate()
+	if not walked:
+		KFSeq.mem = said.duplicate()
 	var grid := _grid_of(s)
 	floor_moved = true
 	if why == "":
@@ -127,16 +168,7 @@ func _run(s: Dictionary) -> bool:
 			why = "as it comes in: " + why
 	stood = {}
 	var wanted := {}                        # what the game draws: [whose, slot] -> draw_model_plain's words
-	_props_as(s["props"])
-	KFMessages.reset()
-	var ball = world.get_node("UI/Compass")
-	ball.yaw = 0
-	ball.vel = 0
-	world.get_node("Scroll").frames = 0
-	var ear: Array = (s["ear"] as Array).map(func(v): return int(v))
-	KFAudio.get_audio().listen(ear.slice(0, 3), ear.slice(4), int(ear[3]))
 	var lying := []                         # what the game drew flat
-	pl.flying = false                       # on foot: F1's flight draws the whole terrain
 	var f := 0
 	var scened := false                     # a scene keeps its number, its count and the view in player_velocity's halves
 	for fr in s["frames"]:
@@ -220,12 +252,57 @@ func _run(s: Dictionary) -> bool:
 			else:
 				why = "level %d, weapon %d, sequence %d frame %d: %s" % [level, int(s["weapon"]), seqs - queue.size(), f, why]
 		f += 1
+	if why == "" and s.has("then"):          # the crossing's own place, once the frame is over
+		var cr = world.get_node("Crossing")
+		if cr.asked.is_empty():
+			why = "level %d, sequence %d: the game goes to level %d, the port stays" % [level, seqs - queue.size(), int(s["then"]["level"])]
+		else:
+			cr._process(0.0)
+			then = s["then"]
+			return true
 	if why == "":
 		whole += 1
 		return true
+	while s.has("then"):                     # and the frames it never came to
+		s = s["then"]
+		n += (s["frames"] as Array).size()
 	if first == "" or OS.get_environment("KF_EACH") != "":
 		first += ("" if first == "" else "\n    ") + why
 	return false
+
+
+# @port check -- the player, the pack, the talks and the picture's clocks as the game's run began with them
+func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: PackedByteArray) -> void:
+	var base := KFPlayerBlock
+	var loot = world.get_node("Loot")
+	KFAudio.get_audio().set_process(false)  # its blanks are counted here
+	pl.inventory = KFItems.new()
+	pl.inventory.a = pack.slice(0, 150)
+	pl.inventory.b = pack.slice(150, 300)
+	for e in pl.MEM_WORKED:
+		if int(e[0]) >= base and int(e[0]) + int(e[1]) <= base + block.size():
+			pl.mem_set(int(e[0]), ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2])))
+	for e in fields:
+		ST._set_field(pl, e, ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2])))
+	KFPad.binding = PackedInt32Array((s["bind"] as Array).map(func(v): return int(v)))
+	pl.character["spells"] = (s["spells"] as Array).map(func(v): return int(v))
+	KFRand.next = int(s["seed"])
+	_menus_as(s.get("kept", {}))
+	an.frame = 0
+	KFTicks.flicker = 1
+	KFTalk.states = {}                      # every conversation at its first line, and nobody's yet
+	KFTalk.speaker = int(s["speaker"])
+	loot.counters = {0x15E: int(s["drops"][0]), 0x168: int(s["drops"][1]), 0x172: int(s["drops"][2])}
+	an.spawn_anywhere = int(s["anywhere"]) != 0
+	_props_as(s["props"])
+	KFMessages.reset()
+	var ball = world.get_node("UI/Compass")
+	ball.yaw = 0
+	ball.vel = 0
+	world.get_node("Scroll").frames = 0
+	var ear: Array = (s["ear"] as Array).map(func(v): return int(v))
+	KFAudio.get_audio().listen(ear.slice(0, 3), ear.slice(4), int(ear[3]))
+	pl.flying = false                       # on foot: F1's flight draws the whole terrain
 
 
 # A hold's own frames -- a thing's flight, a page, a fountain, a menu -- as the nodes

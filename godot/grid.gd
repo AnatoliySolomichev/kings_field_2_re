@@ -26,11 +26,16 @@ const SIZE := W * W * CELL            # 64000
 
 static var bytes := PackedByteArray()
 static var level := -1
+# The bytes the view's shades take for the +5 of a cell outside the grid,
+# ABOVE before its first and the rest after its last (tools/view.py edges).
+const ABOVE := 1200
+static var edges := PackedByteArray()
 
 
 # @port data -- gridNN.bin, the grid as level_load copies it off the disc (entry 3n), as tools/level3d.py writes it
 static func load_raw(lv: int) -> bool:
 	level = lv
+	load_edges(lv)
 	var path := "res://grid%02d.bin" % lv
 	if not FileAccess.file_exists(path):
 		bytes = PackedByteArray()
@@ -41,6 +46,22 @@ static func load_raw(lv: int) -> bool:
 		bytes.resize(SIZE)
 		return false
 	return true
+
+
+# @port data -- edgesNN.bin, as tools/level3d.py writes it
+static func load_edges(lv: int) -> void:
+	var path := "res://edges%02d.bin" % lv
+	var old := edges
+	edges = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+	if old.size() == edges.size() and edges.size() > ABOVE + 4:      # an entry shorter than the last leaves that one's end
+		for i in range(edges.decode_u16(edges.size() - 4), edges.decode_u16(edges.size() - 2)):
+			edges[i] = old[i]
+
+
+# @port helper -- the byte the game finds for +5 of the cell of flat index i outside the grid
+static func edge(i: int) -> int:
+	var at := ABOVE + (i if i < 0 else i - W * W)
+	return int(edges[at]) if at >= 0 and at < edges.size() else 0
 
 
 # @port helper -- the offset of cell (cx, cz) in the grid

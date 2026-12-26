@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin]
+                                [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin|through]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -60,6 +60,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import against                                                       # noqa: E402
 import ai                                                            # noqa: E402
 import anim                                                          # noqa: E402
+import crossing                                                      # noqa: E402
 import effects                                                       # noqa: E402
 import gpuframe                                                      # noqa: E402
 import menuframe                                                     # noqa: E402
@@ -93,7 +94,8 @@ BUTTONS = 0x801B265C
 EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and where in it a fire wall's offset is left
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
-ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9, "bow": 0, "spin": 0.7}   # _job's ways to begin
+ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9, "bow": 0, "spin": 0.7,
+        "through": 0.99}   # _job's ways to begin
 ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
 PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B, WISE = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD, 0x801B2530
 PAUSE_SCREEN, PAUSE = 0x8001A634, 13
@@ -113,6 +115,9 @@ PEDESTALS = {0x101: 0x8D, 0x102: 0x88, 0x13F: 0x86, 0x140: 0x85}      # their ty
 FACED = 0x140                        # the one that asks to be faced
 GRID, GRID_SIZE = 0x801D4464, 64000  # level_grid: 80 x 80 cells of ten bytes
 TELEPORT_OP = 0xE8
+READ_ENTRY, LEVELS_ARCHIVE = 0x80019D48, 4     # read_archive_entry, and FDAT.T's number
+LOAD_STANDS = (0x80043894, 0x80019518, 0x80018C60, 0x80019E48, 0x80015CE0, 0x8001947C, 0x80019474, 0x800677E8, 0x80071F9C,
+               0x80072CE8, 0x80015240)      # what level_load frees, sends to VRAM and asks of the sound
 SPELLS = 0x801B77EC                  # spell_table: 96 records of 24, +0 whether it is learned
 FROM = (0, 1, 3, 4, 6, 9, 13, 18, 22)      # levels a fight comes from
 WARPED = 7                           # player_state while a pad or a scene has the player
@@ -151,6 +156,7 @@ def _models(lv, cpu):
             at[0] = at[0] + len(raw) + 3 & ~3
         c.wr(c.r[5], 4, where[m] if m >= 0x80 else c.rd(MODEL_TABLE + 4 * m, 4))
         return 0
+    model_ptr.forget = lambda: (where.clear(), at.__setitem__(0, HEAP))      # another level's come
     return model_ptr
 
 
@@ -203,6 +209,15 @@ def _seen(cpu, k):
 
 def _grid(cpu):
     return bytes(cpu.ram[GRID & 0x1FFFFF:(GRID & 0x1FFFFF) + GRID_SIZE])
+
+
+def _entry_read(cpu, lv):
+    """The load buffer as the level's own reads leave it: the end of entry 3n
+    past entry 3n + 1, up to the weapons' table, which view_table_build takes
+    for cells above the grid's first row (tools/view.py edges)."""
+    arc, at = TArc(objload.FDAT), mipsrun.FDAT_BUFFER & 0x1FFFFF
+    raw, over, end = arc.raw(3 * lv), len(arc.raw(3 * lv + 1)), 0x1D37A4
+    cpu.ram[at + over:end] = bytes(raw[over:]) + bytes(end - at - len(raw))
 
 
 def _changed(was, now):
@@ -515,6 +530,33 @@ def _job(job):
         return 0
     cpu.hooks[LEVEL_LOAD] = load
 
+    def goes_on():
+        """level_load itself, to the end of its machine: the grid, the level's
+        code and its records off the disc at once, the look and the sound none."""
+        asked, keep = [], {a: cpu.hooks.pop(a, None) for a in (LEVEL_LOAD, READ_ENTRY, OBJECT_SOUND) + LOAD_STANDS}
+
+        def read(c):
+            archive, entry, to, then = (c.r[i] for i in (4, 5, 6, 7))
+            if archive & 0xFFFF == LEVELS_ARCHIVE:
+                raw = TArc(objload.FDAT).raw(entry & 0xFFFF)
+                c.ram[to & 0x1FFFFF:(to & 0x1FFFFF) + len(raw)] = raw
+            asked.append(then)
+            return 0
+        cpu.hooks.update({a: lambda c: 0 for a in LOAD_STANDS})
+        cpu.hooks[READ_ENTRY] = read
+        cpu.hooks[MODEL_PTR].forget()
+        for _ in range(400):
+            if not cpu.rd(BUSY, 2):
+                break
+            cpu.call(LEVEL_LOAD)
+            while asked:                       # each read's own word that it is in: the machine's next state
+                cpu.call(asked.pop(0), 0)
+        assert not cpu.rd(BUSY, 2), "the level does not come in"
+        for a, fn in keep.items():
+            cpu.hooks.pop(a, None)
+            if fn is not None:
+                cpu.hooks[a] = fn
+
     def first_effect(c):
         """The three halfwords the frame's first effect finds left on the stack."""
         if not st["left"] and any(c.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1) != 0xFF
@@ -671,6 +713,14 @@ def _job(job):
     else:
         x, y, z = rg.randrange(0x1000, 0x27000), -0x3000, rg.randrange(0x1000, 0x27000)
     x, z = min(max(x, 0x1000), 0x27000), min(max(z, 0x1000), 0x27000)
+    if only == "through":                      # in a crossing's cells or a few steps from them, and at them
+        ways = [t for t in crossing.triggers(lv) if t["block"][0] not in (0xFF, lv)]
+        if not ways:
+            return {"frames": []}
+        t, off = rg.choice(ways), rg.choice((0, 0x1000, 0x2000, 0x3000))
+        x, z = ((t[c] << 11) + rg.randrange(t[n] << 11) for c, n in (("cx", "w"), ("cz", "h")))
+        x, z = x - (movement.game_cos(face + 0x400) * off >> 12), z - (movement.game_sin(face + 0x400) * off >> 12)
+        y = t["y"] - 0x40
     for i, v in enumerate((x, y, z)):
         cpu.wr(R.PLAYER_POS + 4 * i, 4, v & 0xFFFFFFFF)
     for a, w, v in ((R.PLAYER_STATE, 1, 0), (R.PLAYER_LAYER, 2, rg.choice((0, 5))), (0x801B25E8, 1, 0),
@@ -689,6 +739,8 @@ def _job(job):
         words = [bind[P.USE] if f % 9 == 4 else 0 for f in range(most)]
     if before:                                 # stood still and USE pressed at once
         words[:5] = [0, bind[P.USE], bind[P.USE], 0, 0] if only != "item" else [0, 0, bind[MENU], 0, 0]
+    if only == "through":
+        words = [w | bind[P.FORWARD] * (rg.random() < 0.8) for w in words]
     st["next"] = rg.randrange(1 << 32)
     cpu.wr(ACTOR_FRAMES, 4, 0)
     for i in range(13):                        # no banner up, and the compass's ball at north
@@ -704,20 +756,30 @@ def _job(job):
             cpu.wr(a, 1, v)
     anywhere = int(fight or talk) or rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
     cpu.wr(SPAWN_ANYWHERE, 1, anywhere)
-    was, grid, said = {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu), _seen(cpu, "heard")
 
     def ear():
         """The listener: the eye, its cell layer and the view's angles."""
         return [R.s32(cpu.rd(HEARS + 4 * i, 4)) for i in range(3)] + [cpu.rd(HEARS + 0x10 + 2 * i, 2) for i in range(4)]
-    seq = {"level": lv, "weapon": weapon, "anywhere": anywhere, "seed": st["next"], "bind": bind, "block": was["player"].hex(),
-           "speaker": cpu.rd(against.SCRIPT_SPEAKER, 1),
-           "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
-           "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
-           "flags": was["flags"].hex(), "told": told.hex(),
-           "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": grid, "woken": woken, "kept": menuframe.kept(cpu), "said": said.hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": [],
-           "vblank": cpu.rd(VBLANK, 4), "ear": ear()}
-    draw, shown, looked, lying = _drawing(cpu), {}, None, None
-    seq["props"] = [cpu.rd(PROPS_CLOCK, 4)] + [cpu.rd(PROPS + PROP_STRIDE * k + 5, 1) for k in range(128) if cpu.rd(PROPS + PROP_STRIDE * k, 2) != 0xFFFF]
+    draw = _drawing(cpu)
+    _entry_read(cpu, lv)
+
+    def begins():
+        """What the port is given of the level as its frames begin."""
+        was = {k: _seen(cpu, k) for k in WATCHED}
+        return {"level": lv, "weapon": weapon, "anywhere": cpu.rd(SPAWN_ANYWHERE, 1), "seed": st["next"], "bind": bind, "block": was["player"].hex(),
+                "speaker": cpu.rd(against.SCRIPT_SPEAKER, 1),
+                "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
+                "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
+                "flags": was["flags"].hex(), "told": told.hex(),
+                "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": _grid(cpu), "woken": woken, "kept": menuframe.kept(cpu),
+                "said": _seen(cpu, "heard").hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": [],
+                "vblank": cpu.rd(VBLANK, 4), "ear": ear(),
+                "props": [cpu.rd(PROPS_CLOCK, 4)] + [cpu.rd(PROPS + PROP_STRIDE * k + 5, 1) for k in range(128) if cpu.rd(PROPS + PROP_STRIDE * k, 2) != 0xFFFF]}
+
+    def stands():
+        return {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu), _seen(cpu, "heard")
+    first = seq = begins()
+    (was, grid, said), shown, looked, lying = stands(), {}, None, None
 
     sounds.clear()                             # the first pass over the objects sounded too, as the level came in
 
@@ -736,9 +798,11 @@ def _job(job):
             if fight:
                 w = _at_them(cpu, bind, rg, only == "spell", only == "bow")
             frame(w)
-            if cpu.rd(R.PLAYER_STATE, 1) == WARPED and cpu.rd(CUT_NUMBER, 1) == 0xFF or cpu.rd(BUSY, 2) and cpu.rd(PENDING, 1) != 0xFF:
+            leaves = cpu.rd(BUSY, 2) and cpu.rd(PENDING, 1) != 0xFF
+            if cpu.rd(R.PLAYER_STATE, 1) == WARPED and cpu.rd(CUT_NUMBER, 1) == 0xFF or leaves and only != "through":
                 break                                     # a pad's, a scene's or a crossing's from here
-            load(cpu)
+            if not leaves:
+                load(cpu)
             now, floor = {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu)
             seq["held"] += st["held"]
             menu = "menu" in st["held"]                   # its own noises, stood in for, or menuframe.py's
@@ -752,12 +816,17 @@ def _job(job):
             sounds.clear()
             shown, looked, lying = now_shown, view, flat
             was, grid, said = now, floor, _seen(cpu, "heard")
+            if leaves:                                    # and the frames after are of the level it leads to
+                goes_on()
+                lv = cpu.rd(IN_HAND, 1)
+                seq["then"] = seq = begins()
+                (was, grid, said), shown, looked, lying = stands(), {}, None, None
     except Ends:
         cpu.r[29] = mipsrun.STACK
     except (mipsrun.Stop, AssertionError) as e:
         cpu.r[29] = mipsrun.STACK
         print(f"level {lv}: the sequence ends at frame {len(seq['frames'])}: {e}", file=sys.stderr)
-    return seq
+    return first
 
 
 def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=None):
@@ -767,8 +836,10 @@ def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=None)
     with ProcessPoolExecutor(12) as pool:
         made, grids = [s for s in pool.map(_job, jobs) if s["frames"]], {}
     for s in made:                             # a level's grid once, a sequence's what differs from it
-        first = grids.setdefault(s["level"], s["grid"])
-        s["grid"] = _changed(first, s["grid"])
+        while s:
+            first = grids.setdefault(s["level"], s["grid"])
+            s["grid"] = _changed(first, s["grid"])
+            s = s.get("then")
     return {"player": P.BLOCK, "grids": {lv: g.hex() for lv, g in grids.items()}, "sequences": made}
 
 

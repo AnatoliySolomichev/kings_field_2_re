@@ -81,6 +81,8 @@ func _process(_dt: float) -> bool:
 		KFGame.modal = false
 		KFObjTable.bytes.fill(0)             # a free slot keeps the level before's bytes, in the game as here
 		KFObjTable.objects_clear()
+		KFActorTable.bytes = PackedByteArray()
+		KFGrid.edges = PackedByteArray()
 		world = load("res://world%02d.tscn" % level).instantiate()
 		root.add_child(world)
 		world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -172,7 +174,7 @@ func _run(s: Dictionary) -> bool:
 				a["st"] = 0
 	pl.inventory = KFItems.new()
 	pl.shielded = 1                         # blows turned away: player_take_hit is stood in for in the game's runs
-	loot.objects_frame()                    # the first pass whole: _first_frame runs only its state 0s
+	loot.objects_frame()                    # the first pass, which the game.s run had
 	var b: PackedByteArray = str(s["table"]).hex_decode()
 	KFRand.next = int(s["seed"])
 	var why := _differs(b)
