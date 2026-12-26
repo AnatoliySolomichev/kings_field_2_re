@@ -4575,8 +4575,8 @@ func _draw_plain(k: int, s: int, node: Node3D, model: int, eye: Transform3D, pit
 
 
 var lit := {}                      # slot -> [its node, its meshes, [mesh, surface, world material, its own]..., the rate, the light's key, the palette row]
-static var fx_pages := {}          # a four-bit page -> its 256 rows of 128 bytes (fxpagesNN.json)
-static var fx_cluts := {}          # a CLUT word -> its sixteen colours
+static var fx_pages := {}          # a page -> its 256 rows of 128 bytes, one of eight bits a texel, + 0x80, of 256 (fxpagesNN.json)
+static var fx_cluts := {}          # a CLUT word -> its sixteen colours, or 256
 static var fx_level := -2          # the level they are of
 var rows_made := {}                # [own material, +0xe] -> the world's material under that row
 
@@ -4682,7 +4682,7 @@ func _row_material(scroll: Node, own: BaseMaterial3D, row: int, world: ShaderMat
 
 # fxpagesNN.json, tools/level3d.py write_effect_pages's: the effects' pages
 # and the palettes below their CLUTs, for page_image.
-# @port data -- the effects' four-bit pages and CLUT rows of the level
+# @port data -- the effects' pages and CLUT rows of the level
 static func load_pages(level: int, path := "") -> void:
 	if fx_level == level:
 		return
@@ -4701,21 +4701,22 @@ static func load_pages(level: int, path := "") -> void:
 		fx_cluts[c.hex_to_int()] = (d["cluts"][c] as Array).map(func(v): return int(v))
 
 
-# A four-bit page through a CLUT as the GPU reads it, and as tools/rtim.py
-# page4 bakes it: colour 0 clear; on a semi-transparent primitive a colour
+# A page of four or eight bits a texel (tpage bits 7-8) through a CLUT as the
+# GPU reads it, and as tools/rtim.py page bakes it: colour 0 clear; on a semi-transparent primitive a colour
 # with STP (bit 15) at the page rate's share (tpage bits 5-6: 128, 255, 255
 # or 64), any other solid; five bits a channel widened to eight. null for a
 # page or a CLUT the level's file has not.
 # @port engine -- the texels and the palette into the RGBA a material samples
 static func page_image(tpage: int, clut: int, semi: bool) -> Image:
-	var raw: PackedByteArray = fx_pages.get(tpage & 0x1F, PackedByteArray())
+	var raw: PackedByteArray = fx_pages.get(tpage & 0x9F, PackedByteArray())
 	var pal: Array = fx_cluts.get(clut, [])
-	if raw.size() != 256 * 128 or pal.size() != 16:
+	var many := 256 if tpage & 0x80 else 16
+	if raw.size() != 256 * (256 if tpage & 0x80 else 128) or pal.size() < many:
 		return null
 	var part: int = [128, 255, 255, 64][(tpage >> 5) & 3]
 	var lut := PackedByteArray()
-	lut.resize(64)
-	for i in 16:
+	lut.resize(4 * many)
+	for i in many:
 		var v: int = pal[i]
 		var r := (v & 31) << 3
 		var g := ((v >> 5) & 31) << 3
@@ -4727,6 +4728,12 @@ static func page_image(tpage: int, clut: int, semi: bool) -> Image:
 	var out := PackedByteArray()
 	out.resize(256 * 256 * 4)
 	var o := 0
+	if many == 256:
+		for byte in raw:
+			for i in 4:
+				out[o + i] = lut[4 * byte + i]
+			o += 4
+		return Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, out)
 	for byte in raw:
 		var lo := (byte & 15) * 4
 		var hi := (byte >> 4) * 4

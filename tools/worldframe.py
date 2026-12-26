@@ -201,29 +201,35 @@ def _changed(was, now):
 def _model(m):
     """Model m of model_table -- the resident bank's, or MO.T's and MOF.T's
     from 0x80 -- and, for each object of it, the vertices its faces have and
-    how many triangles they are."""
+    the triangles, each as its points go round."""
     mo = anim.load_bank(m) if m < 0x80 else anim.load(m - 0x80)
     data, used, tris = mo.raw[mo.tmd:], [], []
     for i in range(struct.unpack_from("<I", data, 8)[0]):
         o = tmd.Obj(data, struct.unpack_from("<7i", data, tmd.HDR + 28 * i))
         prims = [p for p in o.prims if p.tex and len(set(p.verts)) >= 3 and max(p.verts) < o.nv]      # the walkers take no other
-        faces = [f for p in prims for f in ((p.verts[:3], p.verts[1:4]) if p.quad else (p.verts[:3],))]
+        faces = [f for p in prims for f in ((p.verts[:3], [p.verts[i] for i in (1, 3, 2)]) if p.quad else (p.verts[:3],))]
         used.append(sorted({v for f in faces if len(set(f)) == 3 for v in f}))
-        tris.append(sum(1 + p.quad for p in prims))
+        tris.append(faces)
     return mo, used, anim.objects(mo), tris
 
 
 @functools.lru_cache(4096)
 def _extent(m, a, clock):
     """How far the model drawn at animation a and that clock goes along SPANS,
-    the least and the most of each, over the vertices its faces have, and how
-    many triangles it is."""
+    the least and the most of each, over the vertices its faces have, how
+    many triangles it is, and which way round they go: the sum of the three
+    parts of each one's cross product, and of its volume from the origin."""
     mo, used, objs, tris = _model(m)
     k = a & 0x7F if a >= 0x80 else 0
     v = anim.vertices(mo, a, clock) if a < 0x80 and mo.nanim else objs[k] if k < len(objs) else []
     at = [v[i] for i in used[k]] if v else []
     along = [[sx * x + sy * y + sz * z for x, y, z in at] for sx, sy, sz in SPANS]
-    return [f(n) for n in along for f in (min, max)] + [tris[k]] if at else []
+    way = [0, 0, 0, 0]
+    for a, b, c in ([v[i] for i in f] for f in tris[k]) if at else ():
+        p, q = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+        n = (p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0])
+        way = [way[i] + n[i] for i in range(3)] + [way[3] + sum(x * y for x, y in zip(a, n))]
+    return [f(n) for n in along for f in (min, max)] + [len(tris[k])] + way if at else []
 
 
 def _drawing(cpu):

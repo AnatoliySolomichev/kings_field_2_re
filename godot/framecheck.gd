@@ -430,7 +430,7 @@ func _pictured(wanted: Dictionary, looked, pl, an, fx) -> String:
 			lit = _object_and_rate(there[k], h, w)
 		if lit != "":
 			return "%s, model %d, %s; its words %s" % [k, int(h[1]), lit, str(h.slice(0, 19))]
-		if h.size() < 34 or is_zero_approx(t.basis.determinant()):
+		if h.size() < 38 or is_zero_approx(t.basis.determinant()):
 			continue
 		var why := _stands(k, there[k], t, h.slice(19))
 		if why != "":
@@ -506,6 +506,7 @@ func _stands(k: String, nodes: Array, t: Transform3D, want: Array) -> String:
 		return ""
 	var got := []
 	var tris := 0
+	var way := [0.0, 0.0, 0.0, 0.0]
 	var inv := t.affine_inverse()
 	for i in range(2, key.size(), 4):
 		var to: Transform3D = Transform3D(Basis(Vector3(1000, 0, 0), Vector3(0, -1000, 0), Vector3(0, 0, -1000)), Vector3.ZERO) * inv * (key[i + 1] as Transform3D)
@@ -514,7 +515,15 @@ func _stands(k: String, nodes: Array, t: Transform3D, want: Array) -> String:
 			var ar := mesh.surface_get_arrays(s)
 			var ix = ar[Mesh.ARRAY_INDEX]
 			tris += (ix.size() if ix != null and ix.size() > 0 else (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
-			for v in to * (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			if not _one_sided(key[i], s):
+				return "both sides of its faces drawn"
+			var at: PackedVector3Array = to * (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			var turn := PackedInt32Array(range(at.size())) if ix == null or ix.size() == 0 else ix as PackedInt32Array
+			for j in range(0, turn.size() - 2, 3):      # which way round, as Godot's front goes: clockwise, the game's
+				var a: Vector3 = at[turn[j]]
+				var cr: Vector3 = (at[turn[j + 1]] - a).cross(at[turn[j + 2]] - a)
+				way = [way[0] + cr.x, way[1] + cr.y, way[2] + cr.z, way[3] + a.dot(cr)]
+			for v in at:
 				var along := [v.x, v.y, v.z, v.x + v.y + v.z, v.x + v.y - v.z, v.x - v.y + v.z, -v.x + v.y + v.z]
 				if got.is_empty():
 					for a in along:
@@ -529,8 +538,20 @@ func _stands(k: String, nodes: Array, t: Transform3D, want: Array) -> String:
 			return "along %d the game goes to %d, the port to %.1f" % [j, int(want[j]), got[j]]
 	if tris != int(want[14]):
 		return "the game draws %d triangles, the port %d" % [int(want[14]), tris]
+	var most := maxf(absf(float(want[1]) - float(want[0])), maxf(float(want[3]) - float(want[2]), float(want[5]) - float(want[4]))) + 100.0
+	for j in 4:
+		if absf(way[j] - float(want[15 + j])) > most * (most if j == 3 else 1.0) * 4.0 * sqrt(float(tris)) + absf(float(want[15 + j])) * 0.02:
+			return "its faces go round otherwise, %d: the game %d, the port %.0f" % [j, int(want[15 + j]), way[j]]
 	stood[k] = key
 	return ""
+
+
+# @port check -- whether a surface is drawn from its front alone, as the game's NCLIP has it
+func _one_sided(mi: MeshInstance3D, s: int) -> bool:
+	var m = mi.get_active_material(s)
+	if m is BaseMaterial3D:
+		return (m as BaseMaterial3D).cull_mode == BaseMaterial3D.CULL_BACK
+	return m is ShaderMaterial and "cull_back" in (m as ShaderMaterial).shader.code
 
 
 # @port check -- what the port last posed a skin at, for _stands to know it moved

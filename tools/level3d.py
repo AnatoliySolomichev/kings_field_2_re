@@ -359,18 +359,7 @@ def build_gltf(lv, out="out/godot", limit=None):
                 pts = [place(obj.verts[i]) for i in pr.verts]
                 key = (pr.tpage, pr.clut, bool(pr.mode & 2))
                 bag = groups.setdefault(key, ([], [], [], [], []))
-                for a, b, cc in ([(0, 1, 2), (1, 3, 2)] if pr.quad
-                                 else [(0, 1, 2)]):
-                    order = (a, b, cc)
-                    f = [pts[i] for i in order]
-                    gx = ((f[1][1] - f[0][1]) * (f[2][2] - f[0][2])
-                          - (f[1][2] - f[0][2]) * (f[2][1] - f[0][1]))
-                    gy = ((f[1][2] - f[0][2]) * (f[2][0] - f[0][0])
-                          - (f[1][0] - f[0][0]) * (f[2][2] - f[0][2]))
-                    gz = ((f[1][0] - f[0][0]) * (f[2][1] - f[0][1])
-                          - (f[1][1] - f[0][1]) * (f[2][0] - f[0][0]))
-                    if gx * nrm[0] + gy * nrm[1] + gz * nrm[2] < 0:
-                        order = (cc, b, a)
+                for order in FRONT[:1 + pr.quad]:      # draw_tmd_object's NCLIP, as the models' (emit_object)
                     for i in order:
                         bag[0].append(pts[i])
                         bag[1].append(nrm)
@@ -385,7 +374,7 @@ def build_gltf(lv, out="out/godot", limit=None):
         nonlocal ntri
         prims = []
         for key, (pos, nrm, uv, col, fogs) in groups.items():
-            m = material_for(g, mats, out, lv, key, vram, double=False)
+            m = material_for(g, mats, out, lv, key, vram)
             p = g.primitive(pos, nrm, uv, col, fogs)
             p["material"] = m
             prims.append(p)
@@ -528,16 +517,19 @@ def page_texture(out, lv, tpage, clut, vram, semi=False):
     level 0's water sheet sampled a CLUT only the snapshot had, and was
     invisible.
 
-    Pages at 8 or 16 bits a pixel are not written -- `page4` reads four -- and
-    get None, for a plain material rather than one naming a missing file.
+    A page is 4 or 8 bits a texel (rtim.page). At 15, which nothing on the
+    disc is, None, for a plain material rather than one naming a missing file.
+    Until 2026-12-26 the 8-bit ones got None too, and what is drawn from them --
+    all of level 27's tiles, level 25's floor and sky, their two creatures, a
+    sheet of level 22's and the bank's model 43 -- was one plain colour.
     """
-    if (tpage >> 7) & 3:
+    if (tpage >> 7) & 3 > 1:
         return None
     rel = f"tex/lv{lv:02d}/tex_{tpage:04x}_{clut:04x}{'_semi' if semi else ''}.png"
     path = f"{out}/{rel}"
     if path not in _written:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tim.write_png(path, 256, 256, rtim.page4(vram, tpage, clut, semi))
+        tim.write_png(path, 256, 256, rtim.page(vram, tpage, clut, semi))
         _written.add(path)
     return rel
 
@@ -629,7 +621,7 @@ def retextures(lv, out="out/godot"):
             for n in masks if n.startswith("tex_")}
 
     def pics(v, n):
-        return rtim.page4(v, *keys[n])
+        return rtim.page(v, *keys[n])
 
     def differ(v, w, n):
         a, b, m = pics(v, n), pics(w, n), masks[n]
@@ -680,7 +672,7 @@ def retextures(lv, out="out/godot"):
 BLEND_SUFFIX = ("", "_add", "_sub", "_add")
 
 
-def material_for(g, mats, out, lv, key, vram, double=True, lit4=True):
+def material_for(g, mats, out, lv, key, vram, lit4=True):
     """The glTF material for one (tpage, clut, semi) group, made once a file.
 
     A primitive whose mode has ABE set (bit 1) is semi-transparent, and on the
@@ -691,6 +683,10 @@ def material_for(g, mats, out, lv, key, vram, double=True, lit4=True):
     screenshot shows the bank through it.
 
     `lit4`: the group's colours are shade()'s, past 1 and folded into a byte.
+
+    One side only: every walker of the game's, the tiles' and the models',
+    puts a face through NCLIP and drops it when it is turned away
+    (emit_object).
     """
     tpage, clut, semi = key
     name = f"tex_{tpage:04x}_{clut:04x}" + (LIT4 if lit4 else "")
@@ -698,21 +694,30 @@ def material_for(g, mats, out, lv, key, vram, double=True, lit4=True):
         name += "_semi" + BLEND_SUFFIX[(tpage >> 5) & 3]
     if name not in mats:
         rel = page_texture(out, lv, tpage, clut, vram, semi)
-        mats[name] = (g.material(name, rel, double=double, blend=semi) if rel
+        mats[name] = (g.material(name, rel, blend=semi) if rel
                       else g.plain(name + "_flat", (0.8, 0.75, 0.7, 1.0)))
     return mats[name]
+
+
+FRONT = ((0, 2, 1), (1, 2, 3))      # a primitive's triangles as glTF winds a face the game's NCLIP lets by
 
 
 def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0)):
     """Append one model's triangles into `groups`, keyed by (tpage, clut, semi).
 
+    **Which side a face has.** model_prims, model_prims_flag40,
+    model_prims_semi, model_prims_lit and sub_80039428 all put its first three
+    points through NCLIP and drop it when the answer is not positive (`blez`,
+    0x80035e2c and on): what is left goes round clockwise on the screen, and
+    the screen's y points down. glTF's front goes round the other way, so each
+    triangle is written the other way round, 0 2 1 and 1 2 3, and its material
+    has one side. The face's own normal has no say: on 1563 of MO.T's 119 742
+    lit faces it points to the other side. Until 2026-12-26 the order was the
+    disc's and both sides were drawn, after a try with that order and one side
+    had shown the models' insides, and one with the normals their gaps.
+
     **Shared deliberately.** The world build and the catalogue each had their own
-    copy of this loop and the copies drifted: the catalogue never turned a
-    triangle to agree with the model's own normal, so about half of every model
-    faced away from the camera and was culled. A player looking at the same
-    helmet in both said it was whole in the world and torn into layers in the
-    catalogue, with "some polygons transparent" -- which is exactly what a
-    back-facing triangle looks like against a single-sided material.
+    copy of this loop and the copies drifted.
 
     The other copy also had `if i >= len(pts): continue` inside the vertex loop,
     which can emit two vertices for a triangle and shift every triangle after it
@@ -738,13 +743,8 @@ def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0)):
                 continue
             bag = groups.setdefault((pr.tpage, pr.clut, bool(pr.mode & 2)),
                                     ([], [], [], [], []))
-            # No winding correction: the materials are double-sided, because the
-            # PlayStation does not cull and these models rely on it. Turning
-            # each triangle to agree with its own normal was tried and made
-            # things visibly worse -- the per-face normal is not a reliable
-            # guide here.
-            for a, b, c in ([(0, 1, 2), (1, 3, 2)] if pr.quad else [(0, 1, 2)]):
-                for i in (a, b, c):
+            for tri in FRONT[:1 + pr.quad]:
+                for i in tri:
                     bag[0].append(pts[i])
                     bag[1].append(nrm)
                     u, v = pr.uvs[i]
@@ -916,30 +916,33 @@ def write_effect_pages(lv, keys, vram, out="out/godot"):
     pages under another CLUT. render_walk puts an effect's +0xe at
     0x1f800084 and every primitive walker adds it to each primitive's CLUT
     word (0x80037ddc, ...): rows further down VRAM (0x40 a row), the spore's
-    0x40 and the marks' 0x80 and 0xc0 among them. So for each four-bit page
-    the effects' materials sample, its texels as VRAM holds them (256 rows of
-    128 bytes, two a byte, the low nibble first), and for each of their CLUTs
-    the sixteen colours of it and the FX_ROWS - 1 rows below -- the word plus
-    0x40 at a time, past bit 14 dropped as the GPU drops it."""
+    0x40 and the marks' 0x80 and 0xc0 among them. So for each page the
+    effects' materials sample, its texels as VRAM holds them (256 rows of
+    128 bytes, two a byte, the low nibble first, or for a page of eight bits a
+    texel, filed under its number + 0x80, of 256), and for each of their CLUTs
+    the sixteen colours of it, or the 256, and the FX_ROWS - 1 rows below --
+    the word plus 0x40 at a time, past bit 14 dropped as the GPU drops it."""
     import base64
     import json
     pages, cluts = {}, {}
     for tpage, clut, _semi in sorted(keys):
-        if (tpage >> 7) & 3:             # eight or sixteen bits: page_texture writes none
+        wide = (tpage >> 7) & 3
+        if wide > 1:                     # fifteen bits: page_texture writes none
             continue
-        pg = tpage & 0x1F
+        pg = tpage & 0x9F
         if pg not in pages:
             px0, py0 = (pg & 0xF) * 64, ((pg >> 4) & 1) * 256
             raw = bytearray()
             for row in range(256):
                 off = ((py0 + row) * rtim.VW + px0) * 2
-                raw += vram[off:off + 128]
+                raw += vram[off:off + (256 if wide else 128)]
             pages[pg] = bytes(raw)
         for r in range(FX_ROWS):
             c = (clut + 0x40 * r) & 0x7FFF
-            if c not in cluts:
+            many = 256 if wide else 16
+            if len(cluts.get(c, ())) < many:
                 cx, cy = (c & 0x3F) * 16, (c >> 6) & 0x1FF
-                cluts[c] = list(struct.unpack_from("<16H", vram, (cy * rtim.VW + cx) * 2))
+                cluts[c] = list(struct.unpack_from(f"<{many}H", vram, (cy * rtim.VW + cx) * 2))
     doc = {"pages": {f"{pg:02x}": base64.b64encode(raw).decode() for pg, raw in pages.items()},
            "cluts": {f"{c:04x}": v for c, v in sorted(cluts.items())}}
     with open(f"{out}/fxpages{lv:02d}.json", "w") as fh:

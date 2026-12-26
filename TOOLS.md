@@ -1137,7 +1137,8 @@ flags, the bias -- and how far that model, so posed, goes along seven ways of
 its own axes and how many triangles it is (`_extent`). `framecheck.gd _picture`
 puts the port's nodes as a rendered frame does and `_pictured` holds them to
 it: nothing missing, nothing more; the mesh's vertices taken back through the
-game's words fill the same reach with as many triangles (`_stands`); the
+game's words fill the same reach with as many triangles, going round the same
+way and drawn from one side (`_stands`, `_one_sided`); the
 light's parameters (`_lit`); the object shown and the blend (`_object_and_rate`).
 With it the view's angles, `sky_on`, `zone_view_byte`, `view_table` and the marks
 for the sound banks. A mistake put into the port on purpose -- a light's share,

@@ -429,17 +429,17 @@ names, but for what is lit at the draw. Still cut: the effects' own materials
 (`shade_opaque`), whose class is not theirs anyway once `light.gd` lights
 them; the flames' class 54 stays under 0.7.
 
-## 4c. The models are culled, and the port draws them double-sided
+## 4c. The models are culled — in, 2026-12-26
 
-`model_prims` (`0x80035ca4`) and `model_prims_lit` (`0x80038844`) both put each
-face through NCLIP and drop it when the result is not positive (`blez` after
-it, `0x80035e2c` and on), and the compass only reads right with that done
-(FORMATS.md, "The compass"). `tools/level3d.py` makes every material
-double-sided on the belief that the PlayStation does not cull -- which holds
-for the tiles if `draw_tile` has no NCLIP, and is worth checking there -- and
-turning triangles to their own normals was tried and made things worse. The
-winding the GTE sees is the screen's, y down; a port of the cull would test
-the same three points after projection.
+Every walker, the tiles' (`draw_tmd_object`) and the models' (`model_prims`,
+`model_prims_flag40`, `model_prims_semi`, `model_prims_lit`, `sub_80039428`),
+drops a face whose NCLIP over its first three points is not positive, and so
+does the port now: `tools/level3d.py emit_object` winds each triangle 0 2 1 and
+1 2 3 and its material has one side. What had been tried before was the disc's
+own order, which is the back to glTF, and the faces' normals, which lie on 1563
+of MO.T's 119 742. Left: the game asks a quad's first half and draws or drops
+it whole, the port asks each half, which differs where a quad is bent and seen
+edge on.
 
 ## 4b. What the level looks like — read
 
@@ -1896,6 +1896,27 @@ A freeze of the game's own came out of it too: `player_horizontal` never
 returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
+
+**Found later, and fixed: a face has one side (2026-12-26).**
+Every model of the port was drawn from both sides; the game drops a face turned
+away, by the order of its points on the screen (4c above, FORMATS.md, "The
+models are culled, by the order of their points"). The triangles are wound
+glTF's way now and the materials have one side, the sky's shader too. Leaves of
+two sheets no longer fight each other, and a semi-transparent model is blended
+once and not twice.
+
+**Found later, and fixed: the pages of eight bits a texel (2026-12-26).**
+`tools/level3d.py page_texture` wrote the texture pages of four bits a texel
+and gave everything drawn from any other one plain colour, (0.8, 0.75, 0.7),
+with a note on the console. Bits 7-8 of the TPAGE say 1 -- eight bits, 256
+colours along the CLUT's line -- on all of level 27's tiles, 12 800 triangles;
+on level 25's tiles and its sky, which is the Earth above the Moon's craters;
+on the two creatures that stand there, models 100 and 101; on a sheet of level
+22 at cell (66, 41), a face in the wall at rate 1; and on the bank's model 43,
+the sky of level 25 again. `tools/rtim.py page` reads both depths, and nothing
+on the disc's 28 levels is left with the plain colour. Found by the picture's
+check (framecheck.gd `_one_sided`), which met a material of two sides. No
+snapshot stands on those levels: a look in the emulator is PLAYTEST.md's.
 
 **Found later, and fixed: the picture beside the game's own, and what it showed (2026-12-26).**
 Up to here the whole-frame check held the *state* after every frame; what the

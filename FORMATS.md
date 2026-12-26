@@ -792,23 +792,30 @@ Caught the same way as everything else here that no check would have found: a
 player looked at the port beside the emulator and said a statue was missing and
 a chest was distorted. The distortion was the wrapper being read as geometry.
 
-### Object models are not culled, because the console does not cull
+### The models are culled, by the order of their points
 
-The PlayStation has **no backface culling in hardware**. What a game skips it
-skips in software, with the GTE, and the object models plainly rely on that:
-walk round a figure in the game and it is solid from every side.
+The PlayStation has no backface culling in hardware; the game does it with the
+GTE. Each of its walkers puts the first three points of a face through NCLIP,
+once they are on the screen, and drops the face when the answer is not positive
+(`blez`: `model_prims` 0x80035e2c, `model_prims_semi` 0x80037d9c,
+`model_prims_lit` 0x800389dc, `sub_80039428` 0x800395ac, the tiles'
+`draw_tmd_object` 0x8003ae0c; the two near walkers ask again of the pieces they
+cut). Positive is clockwise as the screen shows it, its y pointing down. So a
+face has one side, and the order of its points says which: written into glTF,
+whose front goes round the other way, 0 1 2 becomes 0 2 1 and a quad's other
+half 1 2 3.
 
-Culling them here made about half of every model vanish and left the rest as
-loose plates — which a player described as a boy who "splits into layers" from
-some angles, with "some polygons transparent". The obvious repair, turning each
-triangle to agree with its own normal, was tried and **made it worse**: the
-per-face normal is not a reliable guide for these models, so the correction
-flipped as many triangles as it fixed. Withdrawn.
-
-Not culling is both simpler and what the console does, and it costs nothing:
-the port's object materials are unlit and carry baked vertex colour, so which
-way a face points has no effect on what it looks like. The level tiles keep
-their culling — they were checked by eye and are right.
+**Withdrawn: "object models are not culled, because the console does not
+cull".** It came from two tries that failed: the disc's order as it is, which
+shows every model's inside, and the order turned to agree with the face's
+normal -- the normal points to the other side on 1563 of MO.T's 119 742 lit
+faces, and on two of the 66 186 tiles' (level 17). Checked through the picture
+(tools/worldframe.py `_extent`): the sum of the faces' cross products and the
+volume they close, of every model drawn, posed as it is, 22 775 of 22 775 frames
+over 28 levels; and beside the snapshots' own screenshots (tools/shots.py) not a
+hole anywhere. What it changes in the picture is where both sides used to be
+drawn: leaves and cloth of two sheets back to back, and what is
+semi-transparent, blended twice.
 
 Worth keeping separately: the catalogue had its own copy of this loop and the
 copies drifted, which is how the difference between the two windows appeared in
@@ -871,6 +878,12 @@ untextured gouraud, and with `ilen` 4 where the format wants 6. It draws nothing
 either way, since untextured primitives are skipped.
 
 ### Where the object textures are: `FDAT.T` entry 96
+
+**Bits 7-8 of the TPAGE are the depth**: 0, four bits a texel, a page 64
+halfwords wide under 16 colours; 1, eight, 128 wide under the 256 along the
+CLUT's line. Eight are level 25's and 27's tiles, sky and creatures and level
+22's face in the wall; nothing the levels draw is of fifteen (`tools/rtim.py
+page`).
 
 The placed objects name texture pages `0x0b` to `0x0f` — VRAM from x=704 across
 — on 57 119 of their primitives, and `RTIM.T[lv]` leaves that region entirely

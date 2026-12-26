@@ -233,7 +233,14 @@ SEMI_ALPHA = (128, 255, 255, 64)
 
 
 def page4(buf, tpage, clut, semi=False):
-    """A 4-bit texture page, expanded through its CLUT into RGBA pixels.
+    """A 4-bit texture page, expanded through its CLUT into RGBA pixels."""
+    return page(buf, tpage & ~0x180, clut, semi)
+
+
+def page(buf, tpage, clut, semi=False):
+    """A texture page of 256 by 256 texels, expanded through its CLUT into RGBA
+    pixels: `tpage` bits 7-8 say 4 bits a texel, a page 64 halfwords wide and
+    16 colours, or 8, 128 wide and 256 colours along the CLUT's line.
 
     `tpage` bits 0-3 are X in units of 64, bit 4 is Y in units of 256.
     `clut` is X in units of 16 and Y outright.
@@ -246,14 +253,23 @@ def page4(buf, tpage, clut, semi=False):
     px0, py0 = (tpage & 0xF) * 64, ((tpage >> 4) & 1) * 256
     cx, cy = (clut & 0x3F) * 16, (clut >> 6) & 0x1FF
     part = SEMI_ALPHA[(tpage >> 5) & 3]
+    wide = (tpage >> 7) & 3
+    if wide > 1:
+        raise ValueError(f"page {tpage:#06x} is 15 bits a texel")
     pal = []
-    for i in range(16):
+    for i in range(256 if wide else 16):
         off = (cy * VW + cx + i) * 2
         v = buf[off] | (buf[off + 1] << 8)
         r, g, b = (v & 31) << 3, ((v >> 5) & 31) << 3, ((v >> 10) & 31) << 3
         a = 0 if v == 0 else (part if semi and v & 0x8000 else 255)
         pal.append((r | r >> 5, g | g >> 5, b | b >> 5, a))
     out = []
+    if wide:
+        for row in range(256):                    # 8bpp: 128 halfwords wide, on past x 1023 from the line's start
+            for col in range(256):
+                off = ((py0 + row) * VW + ((px0 + (col >> 1)) & 0x3FF)) * 2 + (col & 1)
+                out.append(pal[buf[off]])
+        return out
     for row in range(256):
         for col in range(256):                    # 4bpp: 64 halfwords wide
             off = ((py0 + row) * VW + px0 + (col >> 2)) * 2

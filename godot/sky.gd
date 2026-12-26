@@ -34,7 +34,7 @@ const REACH := 390.0               # just inside the camera's far plane of 400
 
 const CODE := """
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
+render_mode unshaded, cull_back, depth_draw_never;
 uniform sampler2D page : source_color, filter_nearest;
 uniform float lift = 0.1;
 uniform float reach = 390.0;

@@ -3669,9 +3669,9 @@ func _fx_heard(fx, run: Dictionary) -> bool:
 	return str(fx.heard) == str(_ints(run["heard"]))
 
 
-# effects.gd page_image against tools/level3d.py's bake: every four-bit page
-# the effects' materials sample on level 0, through the material's own CLUT,
-# as the PNG the bake wrote it (rtim.page4) -- texel for texel, alpha and
+# effects.gd page_image against tools/level3d.py's bake: every page the
+# effects' materials sample on level 0, through the material's own CLUT,
+# as the PNG the bake wrote it (rtim.page) -- texel for texel, alpha and
 # all -- from fxpages00.json's texels and CLUT rows; the palette row an
 # effect's +0xe moves to is the same rows further down.
 # @port check -- the effects' pages as page_image makes them, against the bake's

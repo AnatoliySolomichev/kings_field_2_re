@@ -55,22 +55,9 @@ class Gltf:
         return len(self.accessors) - 1
 
     def material(self, name, png, double=False, blend=False):
-        """`double` draws both faces.
-
-        The PlayStation has **no backface culling in hardware** -- what a game
-        skips, it skips in software with the GTE -- and the object models rely
-        on that: walk round a figure in the game and it is solid from every
-        side. Culled here, about half of every model vanished and the rest read
-        as loose plates, which a player described as a boy who "splits into
-        layers" from some angles and has "transparent polygons".
-
-        Trying to fix that by turning each triangle to face the way its own
-        normal does made it *worse*, because the per-face normal is not a
-        reliable guide for these models. Not culling at all is both simpler and
-        what the console does. It costs nothing here: the port's materials are
-        unlit and carry baked vertex colour, so which way a face points has no
-        effect on what it looks like.
-        """
+        """A textured material; `double` draws both sides of a face. The game
+        draws one, by NCLIP over the order of its points (level3d.py
+        emit_object)."""
         self.images.append({"uri": png})
         self.textures.append({"sampler": 0, "source": len(self.images) - 1})
         self.materials.append({

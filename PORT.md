@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-1993 functions in 85 files: **881 reproduce
-code of the game** and 1112 are the port's own
-(313 check, 54 data, 275 engine, 470 helper). 979 markers, 2002 addresses cited in
+1994 functions in 85 files: **881 reproduce
+code of the game** and 1113 are the port's own
+(314 check, 54 data, 275 engine, 470 helper). 979 markers, 2002 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -202,12 +202,12 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x8003591c` sub_8003591c | 17 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
 | `game:0x80035954` tmd_prim_walk | 192 | drawing | done | tools/tmd.py reads each model as this leaves it -- the texture words times eight (0x80035ab4) |  |
 | `game:0x80035c44` sub_80035c44 | 16 | disc | done | tools/tmd.py and the glTF hold every model as the game prepares it; the weapon's (slot 0x20) is the held node (held.gd) |  |
-| `game:0x800366a8` model_prims_flag40 | 1361 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit in scroll.gd's shader as the GTE's NCDS lights them (light.gd) | NCLIP's culling -- the port draws both sides (BACKLOG 4c) -- and this walker's own doubled primitives: a near model is drawn as the plain one (BACKLOG 12) |
-| `game:0x80037bec` model_prims_semi | 790 | drawing | partial | scroll.gd's semi-transparent twin of a material, at the page's rate (light.gd semi_rate) | the few texels without STP stay solid on the console and blend in the port (BACKLOG 12); NCLIP's culling |
+| `game:0x800366a8` model_prims_flag40 | 1361 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit in scroll.gd's shader as the GTE's NCDS lights them (light.gd) | this walker's own doubled primitives: a near model is drawn as the plain one (BACKLOG 12) |
+| `game:0x80037bec` model_prims_semi | 790 | drawing | partial | scroll.gd's semi-transparent twin of a material, at the page's rate (light.gd semi_rate) | the few texels without STP stay solid on the console and blend in the port (BACKLOG 12) |
 | `game:0x80038844` model_prims_lit | 761 | drawing | unreached | nothing: draw_model_lit's own walker |  |
 | `game:0x80039428` sub_80039428 | 586 | drawing | partial | Godot draws the dome sky.gd keeps on the eye (draw_model_at_eye's marker) | the colours NCCS gives the dome, not checked against the game |
-| `game:0x80039d50` tile_prims | 877 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader | the depth cue per face; NCLIP's culling, if the tiles have it (BACKLOG 4c) |
-| `game:0x8003ab04` draw_tmd_object | 1024 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader | the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd); NCLIP's culling, if the tiles have it (BACKLOG 4c) |
+| `game:0x80039d50` tile_prims | 877 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader | the depth cue per face |
+| `game:0x8003ab04` draw_tmd_object | 1024 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader | the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd) |
 | `game:0x8003bb04` draw_tile | 204 | drawing | partial | tools/level3d.py builds each cell's model: the object cell +5 names in the level's RTMD, turned by +7 & 3, lit by the class at +9 | the near and the far way by the view's byte 4 (draw_tmd_object or tile_prims): the port draws every tile one way |
 | `game:0x8003be50` draw_cell_walk | 96 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds for the level | the view's choice of cells, as draw_terrain's |
 | `game:0x8003bfd0` draw_terrain | 227 | drawing | partial | Godot's renderer draws the faces tools/level3d.py builds for the level; a cell drawn while its tile is under 0xf0 is doors.gd's (its stretch at +0x1e8) | the view's choice of cells (view_table): the port draws every cell of the terrain |
@@ -994,10 +994,10 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`_light`](godot/effects.gd#L4595) | — port's own, *engine*: light_of's light into the effect's meshes, in the world's shader, at KFLight.semi_rate's rate (the flags +9, verified) | |
 | [`light_of`](godot/effects.gd#L4646) | `game:0x80041744` render_walk+0xc60 | verified |
 | [`_row_material`](godot/effects.gd#L4664) | `game:0x80037dd8` model_prims_semi+0x1ec | transcribed |
-| [`load_pages`](godot/effects.gd#L4686) | — port's own, *data*: the effects' four-bit pages and CLUT rows of the level | |
+| [`load_pages`](godot/effects.gd#L4686) | — port's own, *data*: the effects' pages and CLUT rows of the level | |
 | [`page_image`](godot/effects.gd#L4710) | — port's own, *engine*: the texels and the palette into the RGBA a material samples | |
-| [`draw_transform`](godot/effects.gd#L4758) | `game:0x800416d8` render_walk+0xbf4 | verified |
-| [`hand_basis`](godot/effects.gd#L4781) | `game:0x800358bc` view_pose_set+0xd4 | verified |
+| [`draw_transform`](godot/effects.gd#L4765) | `game:0x800416d8` render_walk+0xbf4 | verified |
+| [`hand_basis`](godot/effects.gd#L4788) | `game:0x800358bc` view_pose_set+0xd4 | verified |
 
 ### [`godot/ending.gd`](godot/ending.gd)
 
@@ -1065,17 +1065,18 @@ The whole file is the port's own: **check** — the world's frames against the g
 | [`_lit`](godot/framecheck.gd#L453) | — port's own, *check*: a drawn node's instance parameters, or "" when alike | |
 | [`_object_and_rate`](godot/framecheck.gd#L474) | — port's own, *check*: which of a model's objects the node shows, and the blend it is drawn at, or "" when alike | |
 | [`_stands`](godot/framecheck.gd#L498) | — port's own, *check*: a drawn node's meshes against the model where the game draws it, or "" when alike | |
-| [`_pose_of`](godot/framecheck.gd#L537) | — port's own, *check*: what the port last posed a skin at, for _stands to know it moved | |
-| [`_patch`](godot/framecheck.gd#L551) | — port's own, *check*: [index, byte, ...] into a block | |
-| [`_bytes_of`](godot/framecheck.gd#L557) | — port's own, *check*: the first byte that differs of two rows of them | |
-| [`_creatures_awake`](godot/framecheck.gd#L565) | — port's own, *check*: the category and the state of every slot, every field of one awake | |
-| [`_left_over`](godot/framecheck.gd#L590) | — port's own, *check*: whether byte i of a slot whose +1 is `kind` is left out | |
-| [`_unset`](godot/framecheck.gd#L599) | — port's own, *check*: whether a burst's life, +0x10, is not the port's | |
-| [`_stack_words`](godot/framecheck.gd#L610) | — port's own, *check*: effects.gd stack_left's words against the game's stack | |
-| [`_tornado`](godot/framecheck.gd#L622) | — port's own, *check*: whether a tornado is up | |
-| [`_effects`](godot/framecheck.gd#L631) | — port's own, *check*: the first of the 128 slots that differs, and its bytes that do | |
-| [`_grid_of`](godot/framecheck.gd#L646) | — port's own, *check*: the game's level_grid as a sequence begins: the level's, and what differs of it | |
-| [`_grid_differs`](godot/framecheck.gd#L660) | — port's own, *check*: the port's cells and marks against the 64 000 bytes, or "" when alike | |
+| [`_one_sided`](godot/framecheck.gd#L550) | — port's own, *check*: whether a surface is drawn from its front alone, as the game's NCLIP has it | |
+| [`_pose_of`](godot/framecheck.gd#L558) | — port's own, *check*: what the port last posed a skin at, for _stands to know it moved | |
+| [`_patch`](godot/framecheck.gd#L572) | — port's own, *check*: [index, byte, ...] into a block | |
+| [`_bytes_of`](godot/framecheck.gd#L578) | — port's own, *check*: the first byte that differs of two rows of them | |
+| [`_creatures_awake`](godot/framecheck.gd#L586) | — port's own, *check*: the category and the state of every slot, every field of one awake | |
+| [`_left_over`](godot/framecheck.gd#L611) | — port's own, *check*: whether byte i of a slot whose +1 is `kind` is left out | |
+| [`_unset`](godot/framecheck.gd#L620) | — port's own, *check*: whether a burst's life, +0x10, is not the port's | |
+| [`_stack_words`](godot/framecheck.gd#L631) | — port's own, *check*: effects.gd stack_left's words against the game's stack | |
+| [`_tornado`](godot/framecheck.gd#L643) | — port's own, *check*: whether a tornado is up | |
+| [`_effects`](godot/framecheck.gd#L652) | — port's own, *check*: the first of the 128 slots that differs, and its bytes that do | |
+| [`_grid_of`](godot/framecheck.gd#L667) | — port's own, *check*: the game's level_grid as a sequence begins: the level's, and what differs of it | |
+| [`_grid_differs`](godot/framecheck.gd#L681) | — port's own, *check*: the port's cells and marks against the 64 000 bytes, or "" when alike | |
 
 ### [`godot/game.gd`](godot/game.gd)
 
@@ -3221,7 +3222,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80035358` fog_range_set | [`godot/scroll.gd:199`](godot/scroll.gd#L199) | `func _swap` | transcribed |
 | `game:0x80035598` sub_80035394+0x204 | [`godot/messages.gd:68`](godot/messages.gd#L68) | `func reset` | verified |
 | `game:0x800357e8` view_pose_set | [`godot/player.gd:3930`](godot/player.gd#L3930) | `func eye_basis` | partial |
-| `game:0x800358bc` view_pose_set+0xd4 | [`godot/effects.gd:4780`](godot/effects.gd#L4780) | `func hand_basis` | verified |
+| `game:0x800358bc` view_pose_set+0xd4 | [`godot/effects.gd:4787`](godot/effects.gd#L4787) | `func hand_basis` | verified |
 | `game:0x80035ca4` model_prims | [`godot/compass.gd:162`](godot/compass.gd#L162) | `func _draw` | transcribed |
 | `game:0x80035ca4` model_prims | [`godot/menumodel.gd:362`](godot/menumodel.gd#L362) | `func draw` | verified |
 | `game:0x80037dd8` model_prims_semi+0x1ec | [`godot/effects.gd:4663`](godot/effects.gd#L4663) | `func _row_material` | transcribed |
@@ -3279,7 +3280,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800415b8` render_walk+0xad4 | [`godot/walk.gd:332`](godot/walk.gd#L332) | `func step` | verified |
 | `game:0x8004165c` render_walk+0xb78 | [`godot/effects.gd:4447`](godot/effects.gd#L4447) | `func _draw_all` | verified |
 | `game:0x8004167c` render_walk+0xb98 | [`godot/view.gd:276`](godot/view.gd#L276) | `func effect_seen` | verified |
-| `game:0x800416d8` render_walk+0xbf4 | [`godot/effects.gd:4757`](godot/effects.gd#L4757) | `func draw_transform` | verified |
+| `game:0x800416d8` render_walk+0xbf4 | [`godot/effects.gd:4764`](godot/effects.gd#L4764) | `func draw_transform` | verified |
 | `game:0x80041744` render_walk+0xc60 | [`godot/effects.gd:4645`](godot/effects.gd#L4645) | `func light_of` | verified |
 | `game:0x800418e4` render_walk+0xe00 | [`godot/props.gd:124`](godot/props.gd#L124) | `func tick` | verified |
 | `game:0x80041988` render_walk+0xea4 | [`godot/props.gd:160`](godot/props.gd#L160) | `func _draw_all` | verified |

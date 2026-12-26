@@ -403,14 +403,14 @@
    "kind": "drawing",
    "status": "partial",
    "port": "Godot's renderer draws the faces tools/level3d.py builds, lit in scroll.gd's shader as the GTE's NCDS lights them (light.gd)",
-   "missing": "NCLIP's culling -- the port draws both sides (BACKLOG 4c) -- and this walker's own doubled primitives: a near model is drawn as the plain one (BACKLOG 12)"
+   "missing": "this walker's own doubled primitives: a near model is drawn as the plain one (BACKLOG 12)"
   },
   "0x80037bec": {
    "name": "model_prims_semi",
    "kind": "drawing",
    "status": "partial",
    "port": "scroll.gd's semi-transparent twin of a material, at the page's rate (light.gd semi_rate)",
-   "missing": "the few texels without STP stay solid on the console and blend in the port (BACKLOG 12); NCLIP's culling"
+   "missing": "the few texels without STP stay solid on the console and blend in the port (BACKLOG 12)"
   },
   "0x80038844": {
    "name": "model_prims_lit",
@@ -430,14 +430,14 @@
    "kind": "drawing",
    "status": "partial",
    "port": "Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader",
-   "missing": "the depth cue per face; NCLIP's culling, if the tiles have it (BACKLOG 4c)"
+   "missing": "the depth cue per face"
   },
   "0x8003ab04": {
    "name": "draw_tmd_object",
    "kind": "drawing",
    "status": "partial",
    "port": "Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader",
-   "missing": "the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd); NCLIP's culling, if the tiles have it (BACKLOG 4c)"
+   "missing": "the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd)"
   },
   "0x8003bb04": {
    "name": "draw_tile",
