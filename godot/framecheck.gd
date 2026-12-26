@@ -30,6 +30,7 @@ var stood := {}                     # a drawn slot -> what _stands last found al
 var menu_why := ""                  # what a menu run whole did otherwise than the game's
 var menus_run := 0                  # how many were
 var then := {}                      # the frames on the level the port is on its way into
+var cut := []                       # the frame that led to that level, its word, pages and menus, when it ends there
 var walked := false                 # those of a level walked into
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
 
@@ -90,6 +91,10 @@ func _process(dt: float) -> bool:
 	then = {}
 	level = int(s["level"])
 	walked = true
+	if not cut.is_empty():                   # the frame that led here goes on
+		_pump(world.get_node("Player"), world.get_node("Loot"), world.get_node("Actors"), cut[1], cut[2], int(cut[0]))
+		_picture(world.get_node("Player"))   # its drawing, whose steps the frames after go on from
+		cut = []
 	_run(s)
 	walked = false
 	if world.get_parent() == root:           # one more crossing has it let go already
@@ -142,7 +147,7 @@ func _run(s: Dictionary) -> bool:
 	if why == "":
 		why = _differs(b)
 	if why != "":
-		why = "as it comes in: " + why
+		why = "level %d%s as it comes in: %s" % [level, " walked into," if walked else "", why]
 	var pack: PackedByteArray = str(s["pack"]).hex_decode()
 	var base := KFPlayerBlock
 	var block: PackedByteArray = str(s["block"]).hex_decode()
@@ -165,7 +170,7 @@ func _run(s: Dictionary) -> bool:
 	if why == "":
 		why = _grid_differs(grid, pl, an)
 		if why != "":
-			why = "as it comes in: " + why
+			why = "level %d%s as it comes in: %s" % [level, " walked into," if walked else "", why]
 	stood = {}
 	var wanted := {}                        # what the game draws: [whose, slot] -> draw_model_plain's words
 	var lying := []                         # what the game drew flat
@@ -217,6 +222,7 @@ func _run(s: Dictionary) -> bool:
 				why = _grid_differs(grid, pl, an)
 			if why == "" and _unset(eb, fx.m):
 				n -= 1
+				s = {}                       # and what it leads to is not looked at
 				break
 			if why == "" and fx.m != eb:
 				why = _effects(eb, fx.m)
@@ -246,14 +252,28 @@ func _run(s: Dictionary) -> bool:
 			if why != "" and (stormy or _tornado(eb)):
 				why = ""
 				n -= 1
+				s = {}                       # and what it leads to is not looked at
 				break
 			if why == "":
 				ok += 1
 			else:
 				why = "level %d, weapon %d, sequence %d frame %d: %s" % [level, int(s["weapon"]), seqs - queue.size(), f, why]
 		f += 1
+	var cr = world.get_node("Crossing")
+	if s.is_empty():
+		whole += 1
+		return true
+	if why == "" and s.has("leaving"):       # a frame begun here and ended on the level it leads to
+		KFPad.now = int(s["leaving"][0])
+		KFAudio.get_audio().blanks = int(s["vblank"]) + 4 * (f + 1)
+		pl._tick(Vector3.ZERO)
+		_pump(pl, loot, an, s["leaving"][1], s["leaving"][2], int(s["leaving"][0]))
+		if KFCrossing.leaving:
+			then = s["then"]
+			cut = s["leaving"]
+			return true
+		why = "level %d, sequence %d frame %d: the game goes to level %d, the port stays" % [level, seqs - queue.size(), f, int(s["then"]["level"])]
 	if why == "" and s.has("then"):          # the crossing's own place, once the frame is over
-		var cr = world.get_node("Crossing")
 		if cr.asked.is_empty():
 			why = "level %d, sequence %d: the game goes to level %d, the port stays" % [level, seqs - queue.size(), int(s["then"]["level"])]
 		else:
@@ -318,6 +338,10 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 	var reads := 0                              # the pad's since a thing's flight began
 	var flight := {}                            # the flight they are of: one may begin as another ends
 	for i in 3000:
+		if not KFCrossing.anew_due.is_empty():
+			cr._process(0.0)
+		if KFCrossing.leaving:                  # the next world's from here
+			return
 		if pl.held_at == 0 and not (KFGame.modal and pl._holds()):
 			return
 		if not KFGame.modal and not pl._holds():   # the scene's order: the player, the creatures, Loot, the crossing, the UI

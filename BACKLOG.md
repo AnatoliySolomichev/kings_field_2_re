@@ -1897,12 +1897,36 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the frame a warp cuts ends on the level it leads to (2026-12-26).**
+A pad, a thing that takes the player to a place, a death and a save loaded
+change the level inside a frame, and the game's routines return into that frame
+on the new level (FORMATS.md, "A level changed inside a frame"). The port ended
+it on the old one and began the new world with a frame of its own.
+`tools/worldframe.py --only away` runs such frames with the game's own
+`level_load` nested in them, and the port hands the frame over (`player.gd
+resume`): 414 sequences over 28 levels, 383 of them leaving theirs, 40 015
+frames all alike. Found by it besides:
+* a death frees every effect's slot (`0x80031d3c`); the port took what was
+  flying along to level 0;
+* the player's marks on the grid after a pad (none) and after a death (two);
+* the stats a new character begins with are worked out by the level died on and
+  the flags before they are cleared, and a warp's by the level come to;
+* `sky_on` and `zone_view_byte` are one each, whatever the level, and the
+  loader of a warp's level reads the zones where the player stood before it;
+* the creatures' frame counter stood still on a level with none (21);
+* a level whose code changes its light (4, 6 and 26) kept the first lights of
+  its objects when come to by a warp;
+* a level 24 pad turned once more as it carried the player off;
+* a thing or a key made in a slot whose last node was on its way out got
+  another name from Godot, and `walk.gd` then neither lit it nor left it out
+  of the picture.
+
 **Found later, and fixed: a crossing is held to the game's own load, frame after frame (2026-12-26).**
 Every check of whole frames stopped where the player walked into the next
 level. `tools/worldframe.py --only through` goes on: `level_load`'s own code to
 the end of its machine, the disc's reads in at once, then the loop on the level
 it leads to; the port makes its own crossing, and nothing of the game's is put
-into it. Two seeds, 21 levels, 368 sequences: every frame alike now. What it
+into it. Two seeds, 21 levels, 376 sequences, 36 626 frames: all alike now. What it
 found:
 * **the height.** `tools/crossing.py` took a crossing's fine height off twice.
   Six of the sixteen crossings that change the height set the player down 128

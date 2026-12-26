@@ -52,8 +52,10 @@ void fragment() {
 }
 """
 
-var on := true                     # sky_on, 0x801aeaea
-var view_byte := 13                # zone_view_byte, 0x801aeae9: game_main's 13 (0x80035604)
+# The two bytes are the game's own, one of each whatever level is in hand: a
+# level come into keeps the last one's till a zone of its own is stood in.
+static var on := true              # sky_on, 0x801aeaea
+static var view_byte := 13         # zone_view_byte, 0x801aeae9: game_main's 13 (0x80035604)
 var seen := true                   # its record's own test, object_in_view, as walk.gd _drawn found it this frame
 var player: Node3D
 var dome: Node3D

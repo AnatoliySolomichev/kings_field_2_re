@@ -2257,7 +2257,7 @@ func _answer(a: int, loaded := {}) -> void:
 				player.carry_over(Vector3i(player.gx, player.gy, player.gz))   # what the save has not stays as it is
 				KFInfo.note("menu: a save loaded, level %d" % KFGame.level)
 			"level_enter_anew":
-				KFCrossing.enter_anew(get_tree(), [int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5])])
+				KFCrossing.enter_anew([int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5])])
 			"clear_movement_state":
 				player.clear_movement()
 

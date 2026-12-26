@@ -23,6 +23,7 @@ const ACTORS := preload("res://actors.gd")
 const PROPS := preload("res://props.gd")
 const COMPASS := preload("res://compass.gd")
 const SCROLL := preload("res://scroll.gd")
+const SKY := preload("res://sky.gd")
 
 # The new game's scene still to play: game_main's branch sets it when
 # read_overlay_arg2 answers -1 ($s1 1, which story flag 9 waits on too), and
@@ -112,6 +113,8 @@ func _init_game() -> void:
 	PROPS.clock = 0                       # the creatures' frames, the props' clock, the compass's ball
 	COMPASS.yaw = 0
 	COMPASS.vel = 0
+	SKY.on = true                         # sub_80035394's two bytes (0x80035604)
+	SKY.view_byte = 13
 	SCROLL.frames = 0                     # texture_scroll_add's record, game_main's (0x80014e30)
 	KFGame.new_options()                  # sub_8002b64c, init_level_state's last call
 	KFLightTable.fresh()                  # init_level_state's copy of light_table_source (0x80017864)

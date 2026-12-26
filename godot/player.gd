@@ -582,7 +582,7 @@ var turn_cap := TURN_MAX_STILL
 var creatures: Array = []
 
 
-# @orig game:0x80031d60 checks_item_107  status:transcribed -- both branches: with item 107 the crystal's spot (0x2d5 facing, the place at 0x1c800, -0x3a80, 0xc000, pitch and roll 0, layer 5, map_mark_seen, level_state_write, player_restore and recalc in _dying and _ready), without it the new game and its level 0; loading the collision and the tables is _ready's
+# @orig game:0x80031d60 checks_item_107  status:verified -- both branches, with item 107 the crystal's spot, map_mark_seen, level_state_write, player_restore and recalc, without it the new character and the flags cleared, in _dying and here: the player dying in tools/worldframe.py --only away, the frame of the change and those after it on level 0 (framecheck.gd)
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	have_coll = coll.load_from("res://coll%02d.json" % _level())
@@ -598,6 +598,7 @@ func _ready() -> void:
 	# crystal and a save off the card bring their own, over a fresh one
 	if arrive is Dictionary and bool(arrive.get("anew", false)):
 		_arrive(arrive)             # new_character goes over the one who died: what it writes nothing of stays
+		stats_was = arrive.get("died", {})
 		arrive = null
 		new_character()
 	elif arrive == null and KFCard.loaded == null:
@@ -630,14 +631,36 @@ func _ready() -> void:
 		_arrive(arrive)
 		if bool(arrive.get("restore", false)):
 			_restore()                  # player_restore, then player_recalc_stats (0x80031dfc)
+			stats_was = arrive.get("died", {})
 			recalc_stats()
 		rotation.y = float(facing) * TAU / 4096.0
 		_to_godot()
 	arrive = null
+	stats_was = {}
+	if KFCrossing.leaving and not resume.is_empty():
+		held_at = int(resume[0])
+		held_controller = bool(resume[1])
+		thing_due = bool(resume[2])
+		menu_due = bool(resume[3])
+		KFInterpret.next_at = int(resume[4])
+	resume = []
 	if KFCard.loaded is Dictionary:  # a save off the card, picked in loadscreen.gd or, over the player as they stood, in the menu
 		take_save(KFCard.loaded, stood)
 		KFCard.loaded = null
 	_refresh()
+
+
+# Where the frame stands that a warp, a death or a save loaded cut short: the
+# next world's player ends it there, as the game's routines return into it on
+# the level they have loaded. Until 2026-12-26 the old world ended it.
+static var resume := []
+
+
+# @port engine -- the frame under way handed to the next world
+func _exit_tree() -> void:
+	if KFCrossing.leaving:
+		var lt := get_node_or_null("../Loot")
+		resume = [held_at, held_controller, thing_due, menu_due, lt.interp.at if lt != null and lt.interp != null else 0]
 
 
 # What a crossing takes over into the other level's world (crossing.gd):
@@ -869,14 +892,17 @@ func recalc_stats() -> void:
 	_take_recalc(equip.recalc(_recalc_state()))
 
 
+var stats_was := {}                  # flag 0x61 and the block's byte 0 where a death works the stats out: before the flags are cleared and level 0 is loaded
+
+
 # @port helper -- what player_recalc_stats reads, out of the player
 func _recalc_state() -> Dictionary:
 	return {"stat36": int(character.get("stat36", 20)),
 		"skills": character.get("grow", [0, 0, 0, 0, 10]), "curse": int(curse[0]),
 		"b56a": int(bonus[0]), "b56e": int(bonus[1]), "b578": int(bonus[2]),
 		"weapon": weapon_id, "worn": worn,
-		"story": int(KFTalk.flags[0x61]) if KFTalk.flags.size() > 0x61 else 0,
-		"level": int(KFGame.block[0]) if not KFGame.block.is_empty() else _level()}
+		"story": int(stats_was.get("story", KFTalk.flags[0x61] if KFTalk.flags.size() > 0x61 else 0)),
+		"level": int(stats_was["level"]) if stats_was.has("level") else int(KFGame.block[0]) if not KFGame.block.is_empty() else _level()}
 
 
 # @port helper -- what player_recalc_stats writes, into the player
@@ -1296,6 +1322,8 @@ func _tick(dir: Vector3, controller := true) -> void:
 		if _held(-1 if lt.interp != null and lt.interp.at > 0 else 1):
 			return
 	var an := get_node_or_null("../Actors")
+	if from >= 2 and an and an.has_method("solid"):
+		creatures = an.solid()      # those there now, another level's maybe
 	if from < 2 and controller:     # not in F1's flight, the port's own, where the world goes on
 		KFMap.walk(gx, gz)          # player_controller's first: the cell walked (map.gd)
 		creatures = an.solid() if an and an.has_method("solid") else []
@@ -1316,21 +1344,26 @@ func _tick(dir: Vector3, controller := true) -> void:
 		_use_and_menu(true)
 		if _held(5):
 			return
-	if controller:
-		_poison()
-		_timers()
-		_end_view()
-		_weapon()                   # held_item_tick, 0x80032150
-		_worn()
-	if an and an.has_method("game_frame"):
-		an.game_frame()             # actor_tick_driver, game_main's fifth
-	var fx := get_node_or_null("../Effects")
-	if fx and fx.has_method("game_frame"):
-		fx.game_frame()             # effect_driver, its sixth
-	if lt and lt.has_method("level_frame"):
-		lt.level_frame()            # level_overlay_tick, its eighth
-	if lt and lt.has_method("scene_main"):
+	if from < 6:
+		if controller:
+			_poison()
+			_timers()
+			_end_view()
+			_weapon()               # held_item_tick, 0x80032150
+			_worn()
+		if an and an.has_method("game_frame"):
+			an.game_frame()         # actor_tick_driver, game_main's fifth
+		var fx := get_node_or_null("../Effects")
+		if fx and fx.has_method("game_frame"):
+			fx.game_frame()         # effect_driver, its sixth
+		if lt and lt.has_method("level_frame"):
+			lt.level_frame()        # level_overlay_tick, its eighth
+		if _held(6):
+			return
+	if from < 7 and lt and lt.has_method("scene_main"):
 		lt.scene_main()             # cutscene_step, its tenth; after a fade this frame began too, as the game's blocking one
+		if _held(7):
+			return
 	_listen()                       # camera_pose and audio_listener_set, its eleventh and twelfth
 	# @orig game:0x80014f8c game_main+0x3b8  status:verified -- the thirteenth, light_table_step, after the scene's step
 	if not KFLightTable.source.is_empty():
@@ -1346,9 +1379,9 @@ func _tick(dir: Vector3, controller := true) -> void:
 # nothing holds. Until 2026-12-25 the rest ran at once, before the thing was
 # taken, and the level's code not at all that frame. A scene's movie and its
 # fades are among them, and the frames either side of a teleport (capture.gd,
-# until 2026-12-26 the rest of that frame was lost); a crossing's fade (crossing.gd) is not: the world it
-# leaves ends with it.
-var held_at := 0                     # where the frame cut short goes on: -1 the objects' walk, 1 the controller, 2 its caps and arm, 3 the turn past the button's thing, 4 the menu's test, 5 the end; 0 none
+# until 2026-12-26 the rest of that frame was lost); and a warp to another
+# level, whose world ends the frame (resume).
+var held_at := 0                     # where the frame cut short goes on: -1 the objects' walk, 1 the controller, 2 its caps and arm, 3 the turn past the button's thing, 4 the menu's test, 5 its end, 6 the scene's step, 7 the last; 0 none
 var held_controller := true
 var thing_due := false               # held in the button's thing, the rest of player_turn still to come
 var menu_due := false                # held in object_interact, the menu's own test still to come
@@ -1370,7 +1403,7 @@ func _holds() -> bool:
 	var m := get_node_or_null("../UI/Menu")
 	var an := get_node_or_null("../Actors")
 	var cr := get_node_or_null("../Crossing")
-	if cr != null and bool(cr.get("scene_held")):
+	if KFCrossing.leaving or cr != null and bool(cr.get("scene_held")):
 		return true
 	var cap := get_node_or_null("../Capture")
 	if cap != null and bool(cap.get("visible")):       # screen_capture's frames, inside a teleport's arm
@@ -3540,7 +3573,7 @@ func _throw(pv) -> void:
 # with item 107 the crystal revives -- a fixed spot on level 0, the item taken,
 # HP and MP full (0x8002b3a8) -- else a new character (0x8002b468) and the
 # story flags cleared, and level 0 entered anew either way (level_enter_anew).
-# @orig game:0x80031c54 player_controller+0xc88  status:transcribed -- its frames to the 0x40th verified (tools/routines.py state_arm_cases, 300 of 300 frames of the game's own arm to the 0x40th), and its two ways out: the inventory and the gold kept across the revive's reload are the port's way of keeping them; the level 0 it loads either way (it reloaded the level in hand until this was read)
+# @orig game:0x80031c54 player_controller+0xc88  status:verified -- its frames to the 0x40th (tools/routines.py state_arm_cases, 300 of 300 frames of the game's own arm), and its two ways out, every effect let go before either (0x80031d3c): tools/worldframe.py --only away, the player dying on every level, the frame that ends on level 0 and those after it (framecheck.gd)
 func _dying() -> void:
 	hp = 0
 	tilt_vel[0] = coll._s16(KFCreatureAI.spring_to(-0x400, coll._s16(int(tilt[0])), int(tilt_vel[0]), 8, 4))
@@ -3556,6 +3589,11 @@ func _dying() -> void:
 		fade = (0xFF * ((death_frames - 0x20) << 7)) >> 12
 		KFGame.screen_fade(0x82, fade, fade, fade)
 		return
+	var fx := get_node_or_null("../Effects")      # every effect's slot free (0x80031d3c): what flies goes with the dead
+	if fx != null and fx.has_method("free_all"):
+		fx.free_all()
+	var died := {"story": int(KFTalk.flags[0x61]) if KFTalk.flags.size() > 0x61 else 0,
+		"level": int(KFGame.block[0]) if not KFGame.block.is_empty() else _level()}
 	var revive: bool = inventory.has_item(REVIVE_ITEM)
 	if revive:
 		# the creatures caught dying finished off first (actors_retire_marked,
@@ -3596,10 +3634,11 @@ func _dying() -> void:
 		KFTalk.flags[9] = 1
 		KFSeq.reset()                     # build_seq_index (0x80031e40)
 		# new_character itself is the reloaded world's player's (_ready)
+	arrive["died"] = died
 	fade = 0
 	# either way level 0, entered anew (level_enter_anew(0, 0, 0, 0, 0, 0xff),
 	# 0x80031e70): on the ground, and the fade back
-	KFCrossing.enter_anew(get_tree(), [0, 0, 0, 0, 0])
+	KFCrossing.enter_anew([0, 0, 0, 0, 0])
 
 
 # Where _ready puts the player after a death reloads the level: the crystal's

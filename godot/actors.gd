@@ -224,7 +224,7 @@ func _process(dt: float) -> void:
 # creatures are the game's.
 # @port engine -- actor_tick_driver a frame of the game's, as player.gd's frame asks
 func game_frame() -> void:
-	if player == null or nodes.is_empty():
+	if player == null:
 		return
 	if KFGame.modal or not talk_frames.is_empty() or not statue.is_empty():
 		return

@@ -64,6 +64,7 @@ func op_at(k: int) -> int:
 
 
 var at := 0                          # the slot a walk an arm held goes on from
+static var next_at := 0              # the same handed over by the world before (player.gd resume)
 
 
 # The walk: every slot whose +4 is not 0xff as it is met, its arm run -- so

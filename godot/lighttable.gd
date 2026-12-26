@@ -32,6 +32,7 @@ const REC := 108
 static var source := PackedByteArray()  # light_table_source, 64 x 48
 static var pending := 0                 # the word at 0x801aeef8
 static var looks := {}                  # the levels' look records, {level: {address: bytes}}
+static var moved := false              # the source has changed since tile_look was last made of it
 static var gen := 0                     # one up whenever the source changes: the objects' lights go again
 
 
@@ -132,7 +133,7 @@ static func look_call(lv: int, call: Array) -> bool:
 	if a == null or b == null or source.is_empty():
 		return false
 	look(PackedByteArray(a), PackedByteArray(b), int(call[4]), int(call[5]))
-	gen += 1
+	moved = true
 	return true
 
 
@@ -150,6 +151,9 @@ static func reset(look: PackedByteArray) -> PackedByteArray:
 		for j in 0x1C:
 			look[d + 0x50 + j] = source[s + 0x14 + j]
 	pending = 1
+	if moved:
+		moved = false
+		gen += 1
 	return look
 
 

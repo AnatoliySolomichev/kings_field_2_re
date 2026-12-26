@@ -101,6 +101,12 @@ func _ready() -> void:
 	bank_late = false
 	block_asked = []
 	_vram_in(lv)
+	# the loaded grid has no marks: place_player_on_terrain lays the player's,
+	# and player_controller takes one off as it begins and lays one as it ends
+	if leaving:
+		var n := (1 if place_back else 0) - (0 if player.held_at in [0, 3, 4, 5] else 1)
+		if n != 0:
+			player.coll.lay(player.gx, player.gz, KFCollision.PLAYER_MARK + 0x800, n)
 	if place_back:
 		place_back = false
 		player.place_on_terrain()               # 0x800292e4, game_main's 0x80014e1c
@@ -114,11 +120,17 @@ func _ready() -> void:
 		fades_back = [[1, 0, 0, 0]]
 		clear_back = false
 		_movie(n, "back")
+		scene_held = true
+		leaving = false
 		return
 	if not fades_back.is_empty() or clear_back:
 		_fade(fades_back, "clear" if clear_back else "")
 		fades_back = []
 		clear_back = false
+		scene_held = true
+	elif leaving:
+		KFGame.modal = false
+	leaving = false
 
 
 # A level coming in: its retexNN.json, and what VRAM holds under its own
@@ -169,6 +181,11 @@ static func own_block(lv: int, ts: Array) -> Array:
 # finds it pending -- and the movies and the fades played.
 # @port engine -- the crossing the objects' frame asked for, once nothing else holds the world
 func _process(dt: float) -> void:
+	if not anew_due.is_empty():
+		var b := anew_due
+		anew_due = []
+		_anew(b)
+		return
 	if movie != null:
 		_movie_tick()
 		return
@@ -326,8 +343,18 @@ func _same_level(c: KFLevelLoad, block: Array) -> void:
 # KFLevelLoad.anew; here the next world comes in with what it asks for
 # (place_back, status_back, fades_back, bank_late), over the VRAM the level
 # in hand leaves (came_from).
+# Both its callers are inside player_controller, whose frame goes on on the
+# level it brings: it is held where it stands (player.gd _held), and _process
+# makes the change.
+# @port engine -- a level to be entered anew, once the frame that asks is held
+static func enter_anew(b: Array) -> void:
+	anew_due = b
+	leaving = true
+	KFGame.modal = true
+
+
 # @port engine -- KFLevelLoad.anew's calls acted: the flags it notes, the world changed
-static func enter_anew(tree: SceneTree, b: Array) -> void:
+func _anew(b: Array) -> void:
 	var c := KFLevelLoad.new()
 	c.hand = KFLevelLoad.block_of(KFGame.block)
 	c.playing = KFAudio.get_audio().music_playing
@@ -344,10 +371,10 @@ static func enter_anew(tree: SceneTree, b: Array) -> void:
 	status_back = true
 	fades_back = FADE_IN.duplicate(true)
 	clear_back = false
-	if tree.current_scene != null:
-		_effects_over(tree.current_scene.get_node_or_null("Effects"), Vector3i.ZERO)
+	_effects_over(get_node_or_null("../Effects"), Vector3i.ZERO)
+	leaving = true
 	KFInfo.note("the level entered anew: block %s" % str(KFGame.block))
-	tree.change_scene_to_file(KFGame.scene_of(int(b[0])))
+	get_tree().change_scene_to_file(KFGame.scene_of(int(b[0])))
 
 
 # @port helper -- effects.gd's table on to the next world, shifted with the player
@@ -389,13 +416,20 @@ func warp(plan: Dictionary) -> void:
 			KFInfo.note("warp: level %d is not built (python3 tools/level3d.py %d)" % [lv, lv])
 			return
 	var out: Array = plan.get("out", [])
-	scene_held = bool(plan["same"])       # warp_to returns into the frame it was called from
-	if out.is_empty():
+	scene_held = true                      # warp_to returns into the frame it was called from
+	if out.is_empty() and bool(plan["same"]):
 		_jump(plan)
-		scene_held = scene_held and fade_then != ""
+		scene_held = fade_then != ""
 		return
 	fade_plan = plan
-	_fade([out], "jump")
+	_fade([] if out.is_empty() else [out], "jump")
+
+
+# Whether a warp under way leads off this level: what follows its call in the
+# frame is run over the next one's.
+# @port helper -- warp's plan while its fade out runs
+func going() -> bool:
+	return fade_then == "jump" and not bool(fade_plan.get("same", true))
 
 
 # The game ended by a level's own code (KFDeaths, level 25's entry 19): the
@@ -417,8 +451,16 @@ func leave(word: int, vsyncs: int, runs: Array, scene := -1) -> void:
 
 # A scene's movie or its fades are up: frames inside the player's state 7 or 8
 # or cutscene_step, which the frame under way waits for (player.gd _holds); and so
-# are a warp's on the level in hand.
+# are a warp's.
 var scene_held := false
+# A world is on its way out: the frame under way waits, and the next world's
+# player goes on with it (player.gd resume).
+static var leaving := false
+# Where the player stood as a warp's level was loaded, which is where the last
+# one left them: warp_to puts them down after, and the loader has set the
+# view and the sky by the zone round the old place. null for the other ways.
+static var load_from = null
+static var anew_due := []              # the block enter_anew was asked for
 
 
 # A scene's walk ending in a fade (player.gd, state 7's +0xa): its frames,
@@ -557,7 +599,7 @@ func _fading(dt: float) -> void:
 				# actors_retire_marked, as warp_to and the pads' warp call it
 				# once their fade out is done (0x8005c958, 0x8004a384)
 				var an := get_node_or_null("../Actors")
-				if an and an.has_method("retire_marked"):
+				if an and an.has_method("retire_marked") and not (fade_plan.get("out", []) as Array).is_empty():
 					an.retire_marked()
 				_jump(fade_plan)
 			"leave":
@@ -585,7 +627,6 @@ func _jump(plan: Dictionary) -> void:
 	player.pstate = 0
 	if int(plan.get("answer", 0)):
 		player.warped = 1                # 0x801b25ee, below record 0xc
-		player.recalc_stats()            # 0x8005cba8
 	if bool(plan.get("tilt", true)):     # a pad leaves it (warps.gd)
 		player.tilt = [0, 0, 0]          # the angles alone (0x8005cbb4): what they turn by stays
 	player.scene_tilt = [0, 0, 0]         # 0x801b2620..24, warp_to's and the pads' alike
@@ -599,6 +640,8 @@ func _jump(plan: Dictionary) -> void:
 			shift_bytes(null)))
 	block_asked = sound_asked(sound)
 	KFGame.block = (plan["block"] as Array).map(func(v): return int(v))
+	if int(plan.get("answer", 0)):
+		player.recalc_stats()            # 0x8005cba8, by the level come to
 	KFInfo.note("warp: level %d, cell (%d, %d), facing 0x%x, block %s" % [lv, at.x >> 11,
 		at.z >> 11, int(plan["facing"]), str(KFGame.block)])
 	if bool(plan["same"]):
@@ -623,6 +666,7 @@ func _jump(plan: Dictionary) -> void:
 		if not back.is_empty() or clear:
 			_fade(back, "clear" if clear else "")
 		return
+	load_from = Vector3i(player.gx, player.gy, player.gz)
 	player.carry_over(at)
 	_effects_over(get_node_or_null("../Effects"), Vector3i.ZERO)       # its triggers have no shift (0x7f)
 	bank_late = true
@@ -631,5 +675,6 @@ func _jump(plan: Dictionary) -> void:
 	if not back.is_empty() or clear:
 		fades_back = back
 		clear_back = clear
-		KFGame.modal = true
+	leaving = true                        # the frame that called goes on there
+	KFGame.modal = true
 	get_tree().change_scene_to_file("res://world%02d.tscn" % lv)

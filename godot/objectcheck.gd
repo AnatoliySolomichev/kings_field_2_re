@@ -15,6 +15,7 @@ extends SceneTree
 # @exe game
 
 const STRIDE := 0x44
+const SKY := preload("res://sky.gd")
 # a creature's fields as a level comes in, before anything wakes it: [the key, offset, bytes]
 const CREATURE := [["cat", 0, 1], ["st", 9, 1], ["px", 0x2C, 4], ["py", 0x30, 4], ["pz", 0x34, 4],]
 
@@ -83,6 +84,8 @@ func _process(_dt: float) -> bool:
 		KFObjTable.objects_clear()
 		KFActorTable.bytes = PackedByteArray()
 		KFGrid.edges = PackedByteArray()
+		SKY.on = true
+		SKY.view_byte = 13
 		world = load("res://world%02d.tscn" % level).instantiate()
 		root.add_child(world)
 		world.process_mode = Node.PROCESS_MODE_DISABLED

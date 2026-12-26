@@ -8467,6 +8467,20 @@ slot keeps the place of what lay there. The loader leaves every arm's state 0
 to the first frame. All of it is held to the game's own `level_load`, run whole
 between two levels: `tools/worldframe.py --only through`.
 
+**A level changed inside a frame.** A crossing only asks; `warp_to`, a pad's arm
+and `level_enter_anew` load the level there and then and return into the
+routine that called them, so the frame they were called in ends on the level
+they led to: a pad's walk goes on from its next slot over the new level's
+records, a thing's use and a death through the rest of `player_controller`,
+and after it the new creatures (`spawn_anywhere` 1, every one looked at), the
+effects, the level's own code. The load leaves every cell's count 0, and what
+is laid on it after is the routines' own: `place_player_on_terrain` lays the
+player's mark, `player_controller` takes one off as it begins and lays one as
+it ends. So after a pad the player has no mark where they landed, and after a
+death or a save loaded two, for as long as the level is in hand. The port ends
+the frame there too (`player.gd resume`), and has the same marks:
+`tools/worldframe.py --only away`.
+
 ### What the level block's five bytes load
 
 `object_trigger` writes the five into the pending block (`0x8018fae4..e8`) as

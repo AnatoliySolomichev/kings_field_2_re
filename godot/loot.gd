@@ -219,8 +219,11 @@ func _ready() -> void:
 	# the first frame; a death reloads level 0 too
 	KFMap.level_in(player._level())     # level_map_rects in, the walked cells zeroed
 	var au := KFAudio.get_audio()
-	var came := KFObjPlace.level_in(player.coll, player._level(), au.blanks if au else 0,
-		Vector3i(int(player.gx), int(player.gy), int(player.gz)))
+	var stood := Vector3i(int(player.gx), int(player.gy), int(player.gz))
+	if KFCrossing.load_from != null:    # a warp's load comes before the player is put down
+		stood = KFCrossing.load_from
+		KFCrossing.load_from = null
+	var came := KFObjPlace.level_in(player.coll, player._level(), au.blanks if au else 0, stood)
 	if came.is_empty():
 		KFObjTable.load_level(player._level())
 	else:
@@ -1154,6 +1157,16 @@ func take_stream(d: Dictionary) -> void:
 			_made(s, made[s] if made.has(s) else KFLevelState.made(row, _rand_fn()))
 
 
+# A slot's node on its way out, its name given up at once: the one made in its
+# place has to have it (walk.gd _added), and Godot gives no two children one
+# name. Until 2026-12-26 a thing or a key made where another had lain was
+# called something else, and walk.gd neither lit it nor left it out.
+# @port engine -- a node freed at the frame's end, out of its slot's name now
+func _let_go(nd: Node) -> void:
+	nd.name = "gone"
+	nd.queue_free()
+
+
 # A thing the stream makes, in slot `s` (KFLevelState.made): its model off the
 # template a drop or a key is copied from; at rest (+8 0x63) and free to take
 # (+0x38 0xff), but for a key, whose +0x38 is the stream's, whose +8 stays as
@@ -1168,7 +1181,7 @@ func _made(s: int, t: Dictionary) -> void:
 	if rows.has(s):
 		var old = rows[s].get("node")
 		if old:
-			(old as Node).queue_free()
+			_let_go(old)
 		slots.erase(s)
 	var typ := int(t["type"])
 	var tp: Dictionary = templates.get(typ, key_templates.get(typ, {}))
@@ -1452,6 +1465,8 @@ func objects_frame() -> void:
 		return
 	if interp == null:
 		interp = KFInterpret.new(self)
+		interp.at = KFInterpret.next_at         # a walk a pad on another level cut short goes on here
+	KFInterpret.next_at = 0
 	interp.walk()
 
 
@@ -1552,7 +1567,7 @@ func spawn(d: Dictionary) -> void:
 	if rows.has(made):                  # a thing taken, or the oldest: gone now
 		var old = rows[made].get("node")
 		if old:
-			(old as Node).queue_free()
+			_let_go(old)
 		slots.erase(made)
 	var r := {"slot": made, "cls": 0x40, "type": typ, "kind": int(t["kind"]),
 		"count": count,
@@ -2432,6 +2447,9 @@ func _trap_world() -> void:
 			var a = an.actors[k] if an and k < an.actors.size() else null
 			return 0 if a == null else int(a.get("clock", 0)),
 		"level": func() -> int:
+			var cr := get_node_or_null("../Crossing")
+			if cr != null and cr.going():              # a pad's own warp has the next in hand already
+				return int(cr.fade_plan["level"])
 			return int(KFGame.block[0]) if not KFGame.block.is_empty() else player._level()}
 
 
@@ -2542,7 +2560,7 @@ func _follow_row(k: int, typ: int) -> void:
 func _unfollow(k: int) -> void:
 	var nd = rows[k].get("node")
 	if nd:
-		(nd as Node).queue_free()
+		_let_go(nd)
 	rows.erase(k)
 	slots.erase(k)
 
@@ -2910,7 +2928,7 @@ func _gift(t: int) -> void:
 	if rows.has(made):
 		var old = rows[made].get("node")
 		if old:
-			(old as Node).queue_free()
+			_let_go(old)
 		slots.erase(made)
 	var c: KFCollision = player.coll
 	var tr: Dictionary = templates[t]["row"] if templates.has(t) else {}
@@ -3196,7 +3214,7 @@ func _new_key(slot: int, item: int) -> void:
 	if rows.has(slot):
 		var old = rows[slot].get("node")
 		if old:
-			(old as Node).queue_free()
+			_let_go(old)
 		slots.erase(slot)
 	var tp: Dictionary = key_templates.get(item, templates.get(item, {}))
 	var r := {"slot": slot, "cls": KFObjTable.type_u8(item, 0), "type": item, "kind": KFObjTable.type_u8(item, 1),

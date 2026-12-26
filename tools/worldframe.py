@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin|through]
+                                [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin|through|away]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -95,7 +95,7 @@ EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and w
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
 ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9, "bow": 0, "spin": 0.7,
-        "through": 0.99}   # _job's ways to begin
+        "through": 0.99, "away": 0.99}   # _job's ways to begin
 ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
 PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B, WISE = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD, 0x801B2530
 PAUSE_SCREEN, PAUSE = 0x8001A634, 13
@@ -113,6 +113,7 @@ SCENERY = (0x80019AB4, 0x80079E90, 0x80079BA0, 0x800699D8, 0x8007311C, 0x80067AC
 HOME = {0x82: 4, 0x83: 17, 0x84: 5, **{PLACES + i: i for i in range(12)}}      # the things that take the player to a level, and which
 PEDESTALS = {0x101: 0x8D, 0x102: 0x88, 0x13F: 0x86, 0x140: 0x85}      # their types, and the key each holds
 FACED = 0x140                        # the one that asks to be faced
+NO_WEAPON = (18, 19, 25, 26)         # ids the disc has no model for, and no level a thing of
 GRID, GRID_SIZE = 0x801D4464, 64000  # level_grid: 80 x 80 cells of ten bytes
 TELEPORT_OP = 0xE8
 READ_ENTRY, LEVELS_ARCHIVE = 0x80019D48, 4     # read_archive_entry, and FDAT.T's number
@@ -120,6 +121,8 @@ LOAD_STANDS = (0x80043894, 0x80019518, 0x80018C60, 0x80019E48, 0x80015CE0, 0x800
                0x80072CE8, 0x80015240)      # what level_load frees, sends to VRAM and asks of the sound
 SPELLS = 0x801B77EC                  # spell_table: 96 records of 24, +0 whether it is learned
 FROM = (0, 1, 3, 4, 6, 9, 13, 18, 22)      # levels a fight comes from
+DYING, DEATH_FRAMES, CRYSTAL = 0x11, 0x801B261E, 107      # player_state, its clock, and the thing that brings the player back
+AWAY = ("through", "away")           # the ways to begin that go on on another level
 WARPED = 7                           # player_state while a pad or a scene has the player
 PAGE_STANDS = (0x8001A154, 0x80043B38, 0x80079D34, 0x80079E2C, 0x80079DC8, 0x80079BA0, 0x80079E90) + (0x80035700, 0x80019614, 0x80043940)      # a page's read, its pictures into VRAM and out, and the frame's end
 CAMERA_POSE, DRAW_TILE, DRAW_HELD, DRAW_SLOTS = 0x8002B330, 0x8003BB04, 0x8003DF50, 0x80199158
@@ -383,7 +386,7 @@ def _job(job):
     lv, n, seed, most, only = job
     rg = random.Random((seed * 100 + lv) * 100 + n)
     cpu = mipsrun.level_cpu(lv)
-    st = {"next": 1, "pad": 0, "held": [], "pages": [], "left": [], "menus": [], "wants": -1}
+    st = {"next": 1, "pad": 0, "held": [], "pages": [], "left": [], "menus": [], "wants": -1, "gone": False}
 
     def rand(_c):
         st["next"] = (st["next"] * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
@@ -494,7 +497,7 @@ def _job(job):
     def pause(c):
         """pause_menu's answer: nothing, a spell cast, or a thing of the pack
         -- eaten first as menu_use_item's end has it (0x8001adc0)."""
-        held = [i for i in THINGS if c.rd(PACK + i, 1)]
+        held = [i for i in THINGS if c.rd(PACK + i, 1)] + [st["wants"]] * (only == "away")
         cells = [R.s32(c.rd(R.PLAYER_POS + i, 4)) for i in (0, 8)]
         cx, cz = (int(v / 2048) for v in cells)
         thing, how = -1, rg.random()
@@ -515,6 +518,9 @@ def _job(job):
     cpu.hooks[PAUSE_MENU] = pause
     cpu.hooks[PAUSE_SCREEN] = lambda c: st["held"].append("menu")
 
+    if only == "away":                         # a level entered anew waits, and a new character's hand reads its model
+        cpu.hooks.update({a: lambda c: 0 for a in (mipsrun.VSYNC,) + tuple(P.WEAPON_STANDS) if a not in cpu.hooks})
+
     if only == "menu":                         # the menus' own code, whole
         menuframe.install(cpu, st, rg)
 
@@ -522,7 +528,11 @@ def _job(job):
         """level_load, its reads in at once: a change that names another level ends the sequence."""
         if c.rd(BUSY, 2):
             if c.rd(PENDING, 1) not in (0xFF, c.rd(IN_HAND, 1)):
-                raise Ends
+                if only not in AWAY:
+                    raise Ends
+                goes_on()
+                st["gone"] = True
+                return 0
             for i in range(5):
                 if c.rd(PENDING + i, 1) != 0xFF:
                     c.wr(IN_HAND + i, 1, c.rd(PENDING + i, 1))
@@ -548,9 +558,9 @@ def _job(job):
         for _ in range(400):
             if not cpu.rd(BUSY, 2):
                 break
-            cpu.call(LEVEL_LOAD)
+            run(cpu, LEVEL_LOAD)
             while asked:                       # each read's own word that it is in: the machine's next state
-                cpu.call(asked.pop(0), 0)
+                run(cpu, asked.pop(0), 0)
         assert not cpu.rd(BUSY, 2), "the level does not come in"
         for a, fn in keep.items():
             cpu.hooks.pop(a, None)
@@ -639,6 +649,9 @@ def _job(job):
         for i in range(150):
             if rg.random() < 0.3:
                 cpu.wr(PACK + 150 + i, 1, rg.choice((1, 2, 9, 98, 99)))
+    for i in NO_WEAPON:
+        cpu.wr(PACK + i, 1, 0)
+        cpu.wr(PACK + 150 + i, 1, 0)
     if only in ("scene", "menu"):
         cpu.wr(GOLD, 4, rg.randrange(1000))
     if only == "item":
@@ -721,6 +734,14 @@ def _job(job):
         x, z = ((t[c] << 11) + rg.randrange(t[n] << 11) for c, n in (("cx", "w"), ("cz", "h")))
         x, z = x - (movement.game_cos(face + 0x400) * off >> 12), z - (movement.game_sin(face + 0x400) * off >> 12)
         y = t["y"] - 0x40
+    pads = [O.TABLE + O.STRIDE * k for k in working if cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == PAD_OP
+            and cpu.rd(O.TABLE + O.STRIDE * k + 0x38, 1) != 0xFF] if only == "away" and rg.random() < 0.6 else []
+    dies = rg.random() < 0.5
+    if pads:
+        pad_at = rg.choice(pads)
+        off = rg.choice((0, 0x500, 0x900))
+        x, y, z = (R.s32(cpu.rd(pad_at + 0x14 + 4 * i, 4)) for i in range(3))
+        x, y, z = x - (movement.game_cos(face + 0x400) * off >> 12), y - 0x40, z - (movement.game_sin(face + 0x400) * off >> 12)
     for i, v in enumerate((x, y, z)):
         cpu.wr(R.PLAYER_POS + 4 * i, 4, v & 0xFFFFFFFF)
     for a, w, v in ((R.PLAYER_STATE, 1, 0), (R.PLAYER_LAYER, 2, rg.choice((0, 5))), (0x801B25E8, 1, 0),
@@ -739,6 +760,17 @@ def _job(job):
         words = [bind[P.USE] if f % 9 == 4 else 0 for f in range(most)]
     if before:                                 # stood still and USE pressed at once
         words[:5] = [0, bind[P.USE], bind[P.USE], 0, 0] if only != "item" else [0, 0, bind[MENU], 0, 0]
+    if only == "away":
+        if pads:                               # off it a while, and on it
+            words = [w | bind[P.FORWARD] for w in words]
+        elif dies:
+            cpu.wr(0x801B24FC, 2, 0)
+            cpu.wr(R.PLAYER_STATE, 1, DYING)
+            cpu.wr(DEATH_FRAMES, 2, rg.randrange(0x30, 0x41))
+            cpu.wr(PACK + CRYSTAL, 1, rg.randrange(2))
+        else:                                  # one of the twelve places of Ichrius' things
+            st["wants"] = PLACES + rg.randrange(12)
+            words = [w | bind[MENU] * (f % 13 == 2) for f, w in enumerate(words)]
     if only == "through":
         words = [w | bind[P.FORWARD] * (rg.random() < 0.8) for w in words]
     st["next"] = rg.randrange(1 << 32)
@@ -798,6 +830,16 @@ def _job(job):
             if fight:
                 w = _at_them(cpu, bind, rg, only == "spell", only == "bow")
             frame(w)
+            if st["gone"]:                                # warp_to or level_enter_anew: the frame ended on the level it led to
+                load(cpu)
+                st["gone"], lv = False, cpu.rd(IN_HAND, 1)
+                seq["leaving"] = [w, st["pages"], st["menus"]]
+                draw()                                    # the frame's last calls: the listener
+                st["pages"], st["held"], st["left"], st["menus"] = [], [], [], []
+                sounds.clear()
+                seq["then"] = seq = begins()
+                (was, grid, said), shown, looked, lying = stands(), {}, None, None
+                continue
             leaves = cpu.rd(BUSY, 2) and cpu.rd(PENDING, 1) != 0xFF
             if cpu.rd(R.PLAYER_STATE, 1) == WARPED and cpu.rd(CUT_NUMBER, 1) == 0xFF or leaves and only != "through":
                 break                                     # a pad's, a scene's or a crossing's from here
