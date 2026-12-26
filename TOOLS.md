@@ -2425,7 +2425,12 @@ stretch from `0x80031010`, `level_change_busy`, its phase and the place
 strewn, 600 of 600 against `map.gd walk`. And a flier's animation
 (`fly_anim_cases`): `sub_8004f008` over a creature's turn, climb,
 animation, clock and step and the five animations and the rate it is
-handed, 600 of 600 against `ai.gd fly_anim`. It found `actor_clock_passed`
+handed, 600 of 600 against `ai.gd fly_anim`. And a movie's name (`movie_name_cases`):
+`str_play`'s stretch from `0x80060fd4`, every first byte of a record and
+`rand` anywhere, 356 of 356 against `crossing.gd movie_path`. And the way
+out (`exit_cases`): `game_main`'s test of the word at `$gp+0x1e4` and its
+three arms, the shell's two bytes after, 40 of 40 against `game.gd
+exit_to`. It found `actor_clock_passed`
 reading the step as a signed halfword: after a rate of -0x8000 nothing
 passes. `clock_cases` now strews steps of 0x8000 and past, where the old
 unsigned reading fails 16 of 300. And `actor_switch` (`switch_cases`): a

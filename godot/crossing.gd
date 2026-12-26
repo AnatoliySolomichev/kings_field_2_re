@@ -496,7 +496,7 @@ func scene_movie(n: int, runs: Array, clear: bool) -> void:
 # The movie str_play names for a record's first byte `n`: under 0x10
 # \STR\Snn.S, else -- the inns' records, 0xff -- \DRM\Dnn.S with
 # rand() * 18 >> 15, held to 17: one of the eighteen dreams at random.
-# @orig game:0x80060fd4 str_play+0x2b4  status:transcribed -- the two names (build_str_name, build_drm_name); rand the game's one sequence (KFRand)
+# @orig game:0x80060fd4 str_play+0x2b4  status:verified -- the movie's name from the record's byte and rand, the game's own stretch run: tools/routines.py movie_name_cases, 356 of 356
 static func movie_path(n: int) -> String:
 	if n < 0x10:
 		return "res://opening/cutscene%02d.ogv" % n

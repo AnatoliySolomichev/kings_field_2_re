@@ -5828,6 +5828,23 @@ func _routines() -> bool:
 					got = 1 if fa_got == c.slice(11, 14) else 0
 					if got == 0 and first == "":
 						first = "fly_anim %s: godot %s, the game %s" % [str(c.slice(0, 11)), str(fa_got), str(c.slice(11, 14))]
+				"exit":
+					# game.gd exit_to: what of the shell's two bytes the word writes
+					var ex: Array = KFGame.exit_to(int(c[0]))
+					var ex_want: Array = [int(c[1]), int(c[2])] if int(c[3]) == 1 else []
+					got = 1 if ex == ex_want else 0
+					if got == 0 and first == "":
+						first = "exit %d: godot %s, the game %s" % [int(c[0]), ex, ex_want]
+				"movie_name":
+					# crossing.gd movie_path: \\STR\\Snn.S or a dream, \\DRM\\Dnn.S
+					var keep_next := KFRand.next
+					KFRand.next = int(c[1])
+					var mv: String = load("res://crossing.gd").movie_path(int(c[0]))
+					var mv_want := "res://opening/%s%02d.ogv" % ["dream" if int(c[2]) == 1 else "cutscene", int(c[3])]
+					got = 1 if mv == mv_want and KFRand.next == int(c[4]) else 0
+					KFRand.next = keep_next
+					if got == 0 and first == "":
+						first = "movie_name 0x%x: godot %s, the game %s" % [int(c[0]), mv, mv_want]
 				"map_walk":
 					# map.gd walk behind its gate, over walked bits cleared first
 					var keep_busy := KFGame.level_change_busy

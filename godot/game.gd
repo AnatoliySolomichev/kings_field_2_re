@@ -159,21 +159,39 @@ static var enhanced := false
 
 
 # game_main's test of the word at $gp+0x1e4, after render_frame, the frame's
-# last call: 3 hands the machine to END.EXE with overlay_arg 2 (all three
-# movies), 4 with 3 (M6 alone), by the shell's two bytes; 2, OPEN.EXE, is
-# QUIT GAME's (menu.gd _quit). sub_80015064 first -- the sound, PadStop,
-# ResetGraph(3) -- which is Godot's to do.
-# @orig game:0x80014fb0 game_main+0x3dc  status:transcribed -- the test of the word and its switch
-# @orig game:0x80014ff4 game_main+0x420  status:transcribed -- the arms of 3 and 4: next_exe 2, overlay_arg 2 or 3; not sub_80015064
+# last call: what it writes of the shell's two bytes, [next_exe, overlay_arg],
+# -1 for one it leaves, or nothing where the loop goes round. 3 hands the
+# machine to END.EXE with overlay_arg 2 (all three movies), 4 with 3 (M6
+# alone); 2 to OPEN.EXE with the overlay_arg QUIT GAME put there itself.
+# @orig game:0x80014fb0 game_main+0x3dc  status:verified -- the test of the word and its switch, the game's own stretch run: tools/routines.py exit_cases, 40 of 40 words
+# @orig game:0x80014ff4 game_main+0x420  status:verified -- the arms of 3 and 4: next_exe 2, overlay_arg 2 or 3 (exit_cases)
+# @orig game:0x80015034 game_main+0x460  status:verified -- the arm of 2: next_exe 0, overlay_arg as it stands (exit_cases)
+static func exit_to(word: int) -> Array:
+	match word:
+		Exit.TO_ENDING_A:
+			return [2, 2]
+		Exit.TO_ENDING_B:
+			return [2, 3]
+		Exit.TO_OPENING:
+			return [0, -1]
+	return []
+
+
+# The machine given away as that word has it: sub_80015064 first -- the
+# sound, PadStop, ResetGraph(3) -- which is Godot's to do, then the shell,
+# which runs the executable next_exe names.
+# @port engine -- acts what exit_to says: Godot's change of scene for game_main's return to the shell
 static func leave(tree: SceneTree, word: int) -> void:
-	if word != Exit.TO_ENDING_A and word != Exit.TO_ENDING_B:
+	var to := exit_to(word)
+	if to.is_empty():
 		return
-	shutdown()                        # 0x80014ff4, 0x80015014
+	shutdown()                        # 0x80014ff4, 0x80015014, 0x80015034
 	var shell = load("res://boot.gd")
-	shell.next_exe = shell.END
-	shell.overlay_arg = 2 if word == Exit.TO_ENDING_A else 3
-	KFInfo.note("game: the word at $gp+0x1e4 is %d -- END.EXE, overlay_arg %d" % [word,
-		int(shell.overlay_arg)])
+	shell.next_exe = int(to[0])
+	if int(to[1]) >= 0:
+		shell.overlay_arg = int(to[1])
+	KFInfo.note("game: the word at $gp+0x1e4 is %d -- next_exe %d, overlay_arg %d" % [word,
+		int(shell.next_exe), int(shell.overlay_arg)])
 	modal = false
 	tree.change_scene_to_file("res://boot.tscn")
 

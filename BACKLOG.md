@@ -1954,6 +1954,14 @@ entry too: 2496 pages in 65 390 of 65 390 frames of the talks, the things used, 
 menus and the objects over all 28 levels, and the sage's answers on level 1, the
 guide's table after each menu with them. Nothing of the port's was wrong.
 
+**Found later, and checked: which movie plays, and where the game goes when it is left (2026-12-26).**
+The name `str_play` makes of a record's byte, and of `rand` where the byte asks
+for a dream, is the game's own over every byte: 356 of 356. So is what
+`game_main` writes of the shell's two bytes for each word at `$gp+0x1e4` -- the
+title for QUIT GAME, END.EXE with all its movies or with the last alone: 40 of
+40. The three arms were written in two places of the port; now they are one
+function (`game.gd exit_to`), and the QUIT GAME of the menu goes out by it.
+
 **Found later, and fixed: QUIT GAME, run whole (2026-12-26).**
 The menus run whole answered QUIT GAME as if cancelled before it came up. Now
 its question, the "please wait", ninety times round, and the music's fade under

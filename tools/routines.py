@@ -415,6 +415,8 @@ def cases(n=300, snap=SNAP):
     out["give_point"] = give_point_cases(cpu, rg)
     out["key_test"] = key_test_cases(cpu, rg)
     out["map_walk"] = map_walk_cases(cpu, rg)
+    out["movie_name"] = movie_name_cases(cpu, rg)
+    out["exit"] = exit_cases(cpu, rg)
     out["fly_anim"] = fly_anim_cases(cpu, rg)
     out["actor_switch"] = switch_cases(cpu, rg)
     out["entrance"] = entrance_cases(cpu, rg)
@@ -1343,6 +1345,88 @@ def map_walk_cases(cpu, rg, n=600):
                 set_at, value = k, b
                 break
         rows.append([busy, phase, x, z, set_at, value, 1])
+    return rows
+
+
+MOVIE_NAME, MOVIE_NAMED, MOVIE_RECORD = 0x80060FD4, 0x80061108, 0x801E825C
+EXIT_TEST, EXIT_LEFT, EXIT_SHUT = 0x80014FB0, 0x80015044, 0x80015064
+
+
+def exit_cases(cpu, rg):
+    """game_main's test of the word at $gp+0x1e4 (0x80014fb0) and its three
+    arms, for the words -2..12 and some far ones: sub_80015064 stood in and
+    counted. Each row: the word, next_exe and overlay_arg after (-1: not
+    written), and whether the machine is let go of -- 1, or 0 where the loop
+    goes round."""
+    import mipsrun
+    rows, shut = [], [0]
+
+    def gone(_c):
+        shut[0] += 1
+        return 0
+    keep = cpu.hooks.get(EXIT_SHUT)
+    cpu.hooks[EXIT_SHUT] = gone
+    s2, s3 = cpu.r[18], cpu.r[19]
+    was = [cpu.rd(a, 1) for a in (0x800102F0, 0x800102F8)]
+    word_was = cpu.rd(mipsrun.GP + 0x1E4, 4)
+    for w in [*range(-2, 13)] + [rg.randrange(-1 << 31, 1 << 31) for _ in range(25)]:
+        cpu.wr(mipsrun.GP + 0x1E4, 4, w & 0xFFFFFFFF)
+        cpu.wr(0x800102F0, 1, 0x5A)
+        cpu.wr(0x800102F8, 1, 0x5B)
+        shut[0] = 0
+        cpu.r[29] = mipsrun.STACK
+        cpu.r[28] = mipsrun.GP
+        cpu.r[18], cpu.r[19] = 2, 3        # game_main keeps them there (0x80014efc, 0x80014f00)
+        cpu.pc = EXIT_TEST
+        for _ in range(100):
+            if cpu.pc == EXIT_LEFT or cpu.pc < EXIT_TEST:
+                break
+            cpu.step()
+        out = cpu.pc == EXIT_LEFT
+        assert shut[0] == int(out) and (out or cpu.pc < EXIT_TEST), (w, shut[0], hex(cpu.pc))
+        n, o = cpu.rd(0x800102F0, 1), cpu.rd(0x800102F8, 1)
+        rows.append([w, -1 if n == 0x5A else n, -1 if o == 0x5B else o, int(out), 1])
+    cpu.r[18], cpu.r[19] = s2, s3
+    for a, v in zip((0x800102F0, 0x800102F8), was):
+        cpu.wr(a, 1, v)
+    cpu.wr(mipsrun.GP + 0x1E4, 4, word_was)
+    cpu.hooks.pop(EXIT_SHUT, None)
+    if keep:
+        cpu.hooks[EXIT_SHUT] = keep
+    return rows
+
+
+def movie_name_cases(cpu, rg):
+    """str_play's name of the movie it opens (0x80060fd4..0x80061108), the
+    game's own stretch, for every first byte of a record and rand anywhere.
+    Each row: the byte, where rand stands, 0 for \\STR or 1 for \\DRM, the
+    number in the name, where rand stands after, and 1."""
+    import mipsrun
+    rows, st = [], [0]
+
+    def rand(_c):
+        st[0] = (st[0] * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
+        return st[0] >> 16 & 0x7FFF
+    keep = cpu.hooks.get(RAND)
+    cpu.hooks[RAND] = rand
+    at = 0x801F0000
+    cpu.wr(MOVIE_RECORD, 4, at)
+    for n in [*range(256)] + [0xFF] * 100:
+        cpu.wr(at, 1, n)
+        seed = st[0] = rg.randrange(1 << 32)
+        cpu.r[29] = mipsrun.STACK
+        cpu.r[2] = at                      # cutscene_record, just read
+        cpu.pc = MOVIE_NAME
+        for _ in range(500):
+            if cpu.pc == MOVIE_NAMED:
+                break
+            cpu.step()
+        name = bytes(cpu.rd(cpu.r[29] + 0x30 + i, 1) for i in range(13)).split(b"\0")[0].decode()
+        assert cpu.pc == MOVIE_NAMED and name[:6] in ("\\STR\\S", "\\DRM\\D") and name[8:] == ".S;1", name
+        rows.append([n, seed, int(name[1:4] == "DRM"), int(name[6:8]), st[0], 1])
+    cpu.hooks.pop(RAND, None)
+    if keep:
+        cpu.hooks[RAND] = keep
     return rows
 
 
