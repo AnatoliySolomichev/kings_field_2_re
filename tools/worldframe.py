@@ -39,7 +39,13 @@ A sequence carries what the port is given -- the player's block, the pack,
 the table as it comes in -- and after every frame the bytes that changed in
 the player's block, the object table, the creatures', the effects', the story
 flags and the pack.
+
+And after every frame the picture: camera_pose, view_pose_set,
+view_table_build and render_walk, the game's own, run too (_drawing), what
+they ask to be drawn, by whom and with what words, kept with how far each
+model reaches as it is posed (_extent).
 """
+import functools
 import json
 import os
 import random
@@ -52,7 +58,6 @@ import against                                                       # noqa: E40
 import ai                                                            # noqa: E402
 import anim                                                          # noqa: E402
 import effects                                                       # noqa: E402
-import level3d                                                       # noqa: E402
 import menuframe                                                     # noqa: E402
 import mipsrun                                                       # noqa: E402
 import movement                                                      # noqa: E402
@@ -60,6 +65,7 @@ import objectframe as O                                              # noqa: E40
 import playframe as P                                                # noqa: E402
 import objload                                                       # noqa: E402
 import routines as R                                                 # noqa: E402
+import tmd                                                           # noqa: E402
 from tarc import TArc                                                # noqa: E402
 
 LEVELS = (0,)
@@ -103,6 +109,13 @@ TELEPORT_OP = 0xE8
 SPELLS = 0x801B77EC                  # spell_table: 96 records of 24, +0 whether it is learned
 FROM = (0, 1, 3, 4, 6, 9, 13, 18, 22)      # levels a fight comes from
 WARPED = 7                           # player_state while a pad or a scene has the player
+CAMERA_POSE, VIEW_POSE_SET, VIEW_TABLE_BUILD, RENDER_WALK = 0x8002B330, 0x800357E8, 0x80034BF4, 0x80040AE4
+DRAWS = {0x8003E34C: 0, 0x8003F304: 1}      # draw_model_plain and draw_model_lit, which take the same words
+DRAW_AT_EYE, MODELS_KEEP, BANKS_KEEP, MARKS = 0x800400AC, 0x800409C8, 0x800408D0, 0x270      # the last the banks' marks, in the scratchpad
+AGAINST = {0x801AEB4C: 0, 0x8007E4C4: 1, 0x801AEC0C: 2, 0: 3}      # view_matrix, identity_matrix, hand_matrix, none
+SPANS = ((1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1), (1, 1, -1), (1, -1, 1), (-1, 1, 1))
+PROPS, PROP_STRIDE, PROPS_INIT, PROPS_CLOCK = 0x80182968, 24, 0x80043A08, 0x80182964
+VIEW_ANGLES, VIEW_TABLE, SKY_ON = 0x801AEC5C, 0x801AEC84, 0x801AEAEA      # zone_view_byte just before the last
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
            "flags": (O.FLAGS, 0x100), "things": (PACK, 300)}
@@ -118,7 +131,7 @@ def _models(lv, cpu):
     def model_ptr(c):
         m = c.r[4] & 0xFFFF
         if m >= 0x80 and m not in where:
-            raw = anim.load(m - 0x80 if m < 0x100 else level3d.lift_model(m - 0x100, lv)).raw
+            raw = anim.load(m - 0x80).raw         # model_of_type has the level's bank in it already
             assert at[0] + len(raw) < HEAP_END, "no room for the models"
             where[m] = at[0]
             c.ram[at[0] & 0x1FFFFF:(at[0] & 0x1FFFFF) + len(raw)] = raw
@@ -182,6 +195,89 @@ def _changed(was, now):
         return []
     return [v for o in range(0, len(now), 256) if now[o:o + 256] != was[o:o + 256]
             for i in range(o, min(o + 256, len(now))) if now[i] != was[i] for v in (i, now[i])]
+
+
+@functools.lru_cache(None)
+def _model(m):
+    """Model m of model_table -- the resident bank's, or MO.T's and MOF.T's
+    from 0x80 -- and, for each object of it, the vertices its faces have and
+    how many triangles they are."""
+    mo = anim.load_bank(m) if m < 0x80 else anim.load(m - 0x80)
+    data, used, tris = mo.raw[mo.tmd:], [], []
+    for i in range(struct.unpack_from("<I", data, 8)[0]):
+        o = tmd.Obj(data, struct.unpack_from("<7i", data, tmd.HDR + 28 * i))
+        prims = [p for p in o.prims if p.tex and len(set(p.verts)) >= 3 and max(p.verts) < o.nv]      # the walkers take no other
+        faces = [f for p in prims for f in ((p.verts[:3], p.verts[1:4]) if p.quad else (p.verts[:3],))]
+        used.append(sorted({v for f in faces if len(set(f)) == 3 for v in f}))
+        tris.append(sum(1 + p.quad for p in prims))
+    return mo, used, anim.objects(mo), tris
+
+
+@functools.lru_cache(4096)
+def _extent(m, a, clock):
+    """How far the model drawn at animation a and that clock goes along SPANS,
+    the least and the most of each, over the vertices its faces have, and how
+    many triangles it is."""
+    mo, used, objs, tris = _model(m)
+    k = a & 0x7F if a >= 0x80 else 0
+    v = anim.vertices(mo, a, clock) if a < 0x80 and mo.nanim else objs[k] if k < len(objs) else []
+    at = [v[i] for i in used[k]] if v else []
+    along = [[sx * x + sy * y + sz * z for x, y, z in at] for sx, sy, sz in SPANS]
+    return [f(n) for n in along for f in (min, max)] + [tris[k]] if at else []
+
+
+def _drawing(cpu):
+    """What game_main does after the frame's logic, the drawing itself stood
+    in for: camera_pose, view_pose_set, view_table_build and render_walk whole.
+    Returns a function that runs them and answers every model asked to be
+    drawn -- by [whose, the slot] the words draw_model_plain, draw_model_lit
+    or draw_model_at_eye was handed -- and the view, with the marks for the banks."""
+    drawn, marks = {}, []
+
+    def words(c, how):
+        at = [c.rd(c.r[29] + 0x10 + 4 * i, 4) for i in range(9)]
+        place = [R.s32(c.rd(c.r[6] + 4 * i, 4)) for i in range(3)]
+        turn = [c.rd(c.r[7] + 2 * i, 2) for i in range(3)]
+        scale = [R.s16(c.rd(at[0] + 2 * i, 2)) for i in range(3)] if at[0] else [0x1000] * 3
+        whose = next(((n, (at[1] - a) // k) for n, a, k in (("actor", R.ACTOR_TABLE, R.ACTOR_STRIDE), ("object", O.TABLE, O.STRIDE),
+                      ("effect", effects.SLOTS, effects.STRIDE)) if a <= at[1] < a + 400 * k and at[1] - a < 0x8000), None)
+        whose = whose or ("prop", (c.r[6] - PROPS) // PROP_STRIDE)
+        drawn[whose] = [how, c.r[5] & 0xFFFF, c.r[4] & 0xFF] + place + turn + scale + [
+            AGAINST[at[2]], at[3] & 0xFF, at[4] & 0xFFFF, at[5] & 0xFF, at[6] & 0xFFFF, at[7] & 0xFF, R.s32(at[8])] \
+            + _extent(c.r[5] & 0xFFFF, at[3] & 0xFF, at[4] & 0xFFFF if at[3] & 0xFF < 0x80 else 0)
+        return 0
+
+    def eye(c):
+        drawn["sky", (c.r[6] - O.TABLE) // O.STRIDE] = [2, c.r[4] & 0xFFFF]
+        return 0
+
+    def keep(c):
+        marks.append(bytes(c.scratch[MARKS:MARKS + c.r[7]]).hex())
+        return 0
+    stands = {MODEL_PTR: lambda c: c.wr(c.r[5], 4, HEAP) or 0, DRAW_AT_EYE: eye, MODELS_KEEP: lambda c: 0, BANKS_KEEP: keep,
+              **{a: (lambda c, how=how: words(c, how)) for a, how in DRAWS.items()}}
+
+    def draw():
+        keep = {a: cpu.hooks.get(a) for a in stands}
+        lo = (mipsrun.STACK - 0x1000) & 0x1FFFFF
+        stack = bytes(cpu.ram[lo:lo + 0x1000])                # what a frame leaves on it is the logic's own
+        cpu.hooks.update(stands)
+        drawn.clear()
+        marks.clear()
+        cpu.call(CAMERA_POSE, mipsrun.STACK - 0x800, mipsrun.STACK - 0x7F0)
+        cpu.call(VIEW_POSE_SET, mipsrun.STACK - 0x800, mipsrun.STACK - 0x7F0)
+        cpu.call(VIEW_TABLE_BUILD)
+        cpu.call(RENDER_WALK)
+        for a, fn in keep.items():
+            if fn is None:
+                del cpu.hooks[a]
+            else:
+                cpu.hooks[a] = fn
+        cpu.ram[lo:lo + 0x1000] = stack
+        at = VIEW_TABLE & 0x1FFFFF
+        return dict(drawn), [cpu.rd(VIEW_ANGLES + 2 * i, 2) for i in range(3)] + [cpu.rd(SKY_ON, 1), cpu.rd(SKY_ON - 1, 1),
+                                                                               bytes(cpu.ram[at:at + 624]).hex()] + marks
+    return draw
 
 
 def _brought(cpu, rg, lv, seed):
@@ -345,6 +441,12 @@ def _job(job):
     for k in range(effects.COUNT):
         cpu.ram[o + effects.STRIDE * k] = 0xFF
     O._creatures(cpu, lv)
+    at = mipsrun.FDAT_BUFFER                   # level_props_init over the level's block 4, and game_main's sky and reach
+    for _ in range(4):
+        at += cpu.rd(at, 4) + 4
+    cpu.call(PROPS_INIT, at + 4)
+    cpu.wr(SKY_ON - 1, 1, 13)
+    cpu.wr(SKY_ON, 1, 1)
     O._comes_in(cpu, lv)
     # the player: a weapon, what is worn, the skills and the meters, as playframe's
     weapon = rg.choice(P.WEAPONS)
@@ -498,6 +600,8 @@ def _job(job):
            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
            "flags": was["flags"].hex(), "told": told.hex(),
            "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": grid, "woken": woken, "kept": menuframe.kept(cpu), "said": said.hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": []}
+    draw, shown, looked = _drawing(cpu), {}, None
+    seq["props"] = [cpu.rd(PROPS_CLOCK, 4)] + [cpu.rd(PROPS + PROP_STRIDE * k + 5, 1) for k in range(128) if cpu.rd(PROPS + PROP_STRIDE * k, 2) != 0xFFFF]
 
     def frame(w):
         st["pad"] = w
@@ -521,6 +625,10 @@ def _job(job):
             pages, left, menus, st["pages"], st["held"], st["left"], st["menus"] = st["pages"], st["left"], st["menus"], [], [], [], []
             seq["frames"].append([w, st["next"]] + [_changed(was[k], now[k]) for k in WATCHED]
                                  + [pages, left, menus, _changed(grid, floor), _changed(said, _seen(cpu, "heard"))])
+            now_shown, view = draw()              # what is drawn otherwise than the frame before, null no more; and the view when it moved
+            seq["frames"][-1] += [[[*k, now_shown.get(k)] for k in {**shown, **now_shown} if now_shown.get(k) != shown.get(k)],
+                                  view if view != looked else None]
+            shown, looked = now_shown, view
             was, grid, said = now, floor, _seen(cpu, "heard")
     except Ends:
         cpu.r[29] = mipsrun.STACK

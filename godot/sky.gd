@@ -121,7 +121,7 @@ func zone(k: int, px: int, pz: int) -> void:
 		on = int(got[1]) != 0
 
 
-# @orig game:0x80040fac render_walk+0x4c8  status:transcribed -- class 0xf0: drawn only while sky_on
+# @orig game:0x80040fac render_walk+0x4c8  status:verified -- class 0xf0: drawn only while sky_on: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
 # @orig game:0x800400ac draw_model_at_eye  status:transcribed -- the dome on the eye; the shader in CODE is its view-space (0, 0x64, 0) and the far ordering table
 func _process(_dt: float) -> void:
 	if dome == null:

@@ -39,6 +39,8 @@ const FIRST_PAIR := 0xF1
 const FIRST_SLOT := 0x93
 const SLOTS := 0x20
 
+const EFFECTS := preload("res://effects.gd")   # object_of
+var split := {}                 # walkNN.json's: slot -> how many surfaces each object of its model has
 var types := []                 # type -> [its +0xc, its +2], the level's 332 rows
 var meshes := {}                # slot -> its node's meshes
 var shown := {}                 # slot -> whether it was drawn this frame
@@ -50,7 +52,11 @@ var made := {}                  # slot -> true for a node made as the game runs
 var rates := {}                 # slot -> the GPU's rate its meshes are drawn at, -1 opaque
 var bases := {}                 # slot -> [[mesh, surface, its own material]], kept once it goes semi
 
+var parts := {}                 # slot -> a mesh for each object of its model, when it has several
+var part := {}                  # slot -> which of them its node has
+
 const SKIPPED := [0xE9, 0xE5, 0x1F, 0xF0]   # not drawn here: never, a zone (ambient.gd), the sky (sky.gd)
+const SKY := 0xF0                    # the sky's class
 const BACKDROP := 0xF2               # drawn by its own test (object_in_view) and draw_model_lit
 
 
@@ -68,9 +74,12 @@ func _ready() -> void:
 		if typeof(d) == TYPE_DICTIONARY:
 			for t in d.get("types", []):
 				types.append([int(t[0]), int(t[1])])
+			split = d.get("parts", {})
 	objs = get_node_or_null("../Objects")
 	if objs != null:
 		_find(objs)
+		for k in split:
+			_part(int(k), split[k])
 	get_tree().node_added.connect(_added)
 
 
@@ -89,6 +98,46 @@ func _find(n: Node) -> void:
 			meshes[k] = found
 		else:
 			_find(c)
+
+
+# A node's surfaces parted into a mesh for each object of its model, by how
+# many surfaces each has (tools/level3d.py parts_of), each surface with the
+# material it has by now (scroll.gd's).
+# @port engine -- a model of several objects, one mesh each
+func _part(k: int, counts: Array) -> void:
+	if not meshes.has(k) or (meshes[k] as Array).size() != 1:
+		return
+	var mi := meshes[k][0] as MeshInstance3D
+	var out := []
+	var at := 0
+	for n in counts:
+		var own := ArrayMesh.new()
+		for i in range(at, mini(at + int(n), mi.mesh.get_surface_count())):
+			own.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh.surface_get_arrays(i))
+			own.surface_set_material(own.get_surface_count() - 1, mi.get_active_material(i))
+		at += int(n)
+		out.append(own)
+	parts[k] = out
+	part[k] = -1
+
+
+# The object of its model each record is drawn as: draw_model_plain and
+# draw_model_lit take its +1 from 0x80 up for the object's number (a door shut
+# 0x80, on the move 0x81, open 0x82; a gate of level 7's asleep and awake).
+# Until 2026-12-26 the port drew every object of such a model at once.
+# @orig game:0x8003ee30 draw_model_plain+0xae4  status:verified -- an object's own from its +1: tools/worldframe.py, every model the game's own render_walk draws against the triangles and the reach of the node's mesh, 60 830 of 60 830 frames over 28 levels; framecheck.gd
+func _parted() -> void:
+	for k in parts:
+		var now: int = EFFECTS.object_of(KFObjTable.u8(int(k), 1), (parts[k] as Array).size())
+		if int(part[k]) == now or not meshes.has(k):
+			continue
+		part[k] = now
+		var mi := meshes[k][0] as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			mi.set_surface_override_material(i, null)
+		mi.mesh = parts[k][now]
+		bases.erase(k)                     # its surfaces are others: semi-transparent again if it was
+		rates.erase(k)
 
 
 # A node made for a slot after the level came up -- loot.gd duplicates a
@@ -171,7 +220,7 @@ func seen(k: int, v) -> bool:
 
 
 # The test of each object against the frame's view, and its meshes in or out.
-# @orig game:0x800412ac render_walk+0x7c8  status:transcribed -- the loop's test for every object of no class of its own (view.gd object_seen, verified), over the record as the port's table holds it; the draw is the node's own
+# @orig game:0x800412ac render_walk+0x7c8  status:verified -- the loop's test for every object of no class of its own (view.gd object_seen), over the record as the port's table holds it, and nothing else drawn: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
 func cull() -> void:
 	var v := KFView.frame
 	for k in meshes:
@@ -181,6 +230,31 @@ func cull() -> void:
 		shown[k] = on
 		for m in meshes[k]:
 			(m as VisualInstance3D).layers = 1 if on else 0
+
+
+# The mark render_walk leaves on what it drew: every record with a type has
+# its +3 bit 0x80 taken off as the loop comes to it, and put on again once its
+# model has been handed to a draw -- what a door's arm looks at the frame
+# after (doors.gd swing_step and double_step: the depth, +0xe, by the side the
+# player is on). A free slot, its type 0xff, keeps the bit it had. Every model
+# is the port's to draw, so none is left without for want of it.
+# @orig game:0x80040e3c render_walk+0x358  status:verified -- the bit off and on: tools/worldframe.py, the object table after every frame of the game's own loop and its render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
+func _drawn() -> void:
+	var v := KFView.frame
+	var sky := get_node_or_null("../Sky")
+	for k in KFObjTable.COUNT:
+		if KFObjTable.u16(k, 6) == 0xFF:
+			continue
+		var b := KFObjTable.u8(k, 3)
+		var on := false
+		if KFObjTable.u8(k, 4) == SKY:
+			on = sky != null and bool(sky.get("on")) and (v == null or KFView.object_in_view(KFObjTable.s32(k, 0x14),
+				KFObjTable.s32(k, 0x1C), KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39), v.eye_cx, v.eye_cz))
+		else:
+			on = seen(k, v)
+		var now := b & 0x7F | (0x80 if on else 0)
+		if now != b:
+			KFObjTable.put(k, 3, 1, now)
 
 
 # render_walk's object loop's light, worked out at the draw as the game works
@@ -222,7 +296,7 @@ func light() -> void:
 # plain one); the meshes' materials their twins at that rate (scroll.gd
 # semi_of), or their own again. What a scene, a seal or a pedestal fades
 # out goes so (+2 5 with +5 0x32 and +0x10 climbing).
-# @orig game:0x800414a4 render_walk+0x9c0  status:transcribed -- an object's +2 as draw_model_lit's and draw_model_plain's draw flags, its walker by light.gd semi_rate (verified)
+# @orig game:0x800414a4 render_walk+0x9c0  status:verified -- an object's +2 as draw_model_lit's and draw_model_plain's draw flags, its walker by light.gd semi_rate, and its place, turn, scale and light: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
 func semi() -> void:
 	var scroll := get_node_or_null("../Scroll")
 	if scroll == null or not scroll.has_method("semi_of"):
@@ -250,9 +324,12 @@ func semi() -> void:
 			(b[0] as MeshInstance3D).set_surface_override_material(int(b[1]), bm)
 
 
+var marked := PackedByteArray()  # the marks of the last frame drawn
+
+
 # The marks after the loop: the drawn objects' banks and the zones', then
 # sound_banks_keep over the level models' pool.
-# @orig game:0x800415b8 render_walk+0xad4  status:transcribed -- sound_banks_keep(2, 0xf1, 0x93, 0x20) over the drawn objects' type +2 and the zones' marks (render_walk+0x84c, 0x80041330)
+# @orig game:0x800415b8 render_walk+0xad4  status:verified -- the marks, frame for frame: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd; sound_banks_keep(2, 0xf1, 0x93, 0x20) over the drawn objects' type +2 and the zones' marks (render_walk+0x84c, 0x80041330)
 func step() -> void:
 	var marks := PackedByteArray()
 	marks.resize(SLOTS)
@@ -264,6 +341,7 @@ func step() -> void:
 			marks[int(types[typ][1])] = 1
 	if ambient != null:
 		ambient.step(marks)
+	marked = marks
 	KFAudio.get_audio().keep_banks(marks, FIRST_PAIR, FIRST_SLOT, SLOTS)
 
 
@@ -279,8 +357,11 @@ func _process(_dt: float) -> void:
 # it -- in the frames a routine holds too, which draw through render_frame_bare
 # (a scene's fade shows in the light): each object's light and walker, then
 # the marks for the banks.
-# @port engine -- render_walk's objects' state a game frame (light, semi, step)
+# @port engine -- render_walk's objects' state a game frame (cull, _drawn, _parted, light, semi, step)
 func render_step() -> void:
+	cull()
+	_drawn()
+	_parted()
 	light()
 	semi()
 	step()

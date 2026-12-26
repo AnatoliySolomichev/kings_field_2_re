@@ -1141,7 +1141,9 @@ def build_objects_gltf(lv, out="out/godot"):
         # Class 0xf2 has its own path (0x80040e9c): object_in_view, then
         # draw_model_lit at backdrop_place's point -- level 4's thirteen.
         backdrop = o["op"] == 0xF2
-        if not backdrop and not load.drawn(o):
+        # One an opcode 9 hides on the first pass has its node all the same: the
+        # object that shows it again only writes its +0 (walk.gd goes by that).
+        if not backdrop and not load.drawn(o) and _k not in load.loaded:
             hidden += 1
             continue
         try:
@@ -1202,8 +1204,13 @@ def build_objects_gltf(lv, out="out/godot"):
         # Every object a node of its own -- sNNN for one that only stands --
         # so godot/walk.gd can leave it out as render_walk does when the view
         # does not reach its cell.
-        own = {}
-        emit_object(objs, place, colour, own, None, fog=fog)
+        # A model of several objects -- a door's shut, moving and open, level 7's
+        # gates asleep and awake -- is drawn one of them at a time, the one
+        # the record's +1 names (draw_model_plain, 0x8003ee30): each its own
+        # run of the node's surfaces, which godot/walk.gd parts.
+        own = [{} for _ in objs]
+        for obj, bag in zip(objs, own):
+            emit_object([obj], place, colour, bag, None, fog=fog)
         if door:
             doors.append((o, own))
         elif freed:
@@ -1223,6 +1230,15 @@ def build_objects_gltf(lv, out="out/godot"):
             out_prims.append(p)
             n += len(pos) // 3
         return out_prims, n
+
+    parts = {}                          # slot -> how many surfaces each of its model's objects has
+
+    def parts_of(o, bags):
+        """The surfaces of a node of several objects, one after another."""
+        each = [prims_of(b) for b in bags]
+        if len(bags) > 1:
+            parts[o["slot"]] = [len(p) for p, _n in each]
+        return [p for ps, _n in each for p in ps], sum(n for _p, n in each)
 
     prims, ntri = prims_of(groups)
     # none placed (levels 25, 27): the scene and its tables all the same, empty
@@ -1246,23 +1262,23 @@ def build_objects_gltf(lv, out="out/godot"):
                    "classes": [r[0] if r else 0 for r in load.rows[:332]]},
                   f, separators=(",", ":"))
     for o, bags in statics:
-        dp, dn = prims_of(bags)
+        dp, dn = parts_of(o, bags)
         ntri += dn
         if dp:
             items.append((f"s{o['slot']:03d}", dp, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
     for o, bags in apart:
-        dp, dn = prims_of(bags)
+        dp, dn = parts_of(o, bags)
         ntri += dn
         items.append((f"f{o['slot']:03d}", dp, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
     for o, bags in bills:
-        dp, dn = prims_of(bags)
+        dp, dn = parts_of(o, bags)
         ntri += dn
         if dp:
             items.append((f"b{o['slot']:03d}", dp,
                           (o["x"] / UNIT, -o["y"] / UNIT, -o["z"] / UNIT),
                           (0.0, 0.0, 0.0, 1.0)))
     for o, bags in doors:
-        dp, dn = prims_of(bags)
+        dp, dn = parts_of(o, bags)
         ntri += dn
         items.append((f"d{o['slot']:03d}", dp,
                       (o["x"] / UNIT, -o["y"] / UNIT, -o["z"] / UNIT),
@@ -1297,7 +1313,7 @@ def build_objects_gltf(lv, out="out/godot"):
     # +0xc and +2, for the 332 rows of the level (godot/walk.gd)
     types = [[r[0xC], r[2]] if r else [0, 0xFF] for r in load.rows]
     with open(f"{out}/walk{lv:02d}.json", "w") as f:
-        json.dump({"objects": walk, "types": types}, f, separators=(",", ":"))
+        json.dump({"objects": walk, "types": types, "parts": parts}, f, separators=(",", ":"))
     # The whole object table as the first frame leaves it, which the port's own
     # copy starts from (godot/objtable.gd); its loader part the game's own
     # holds byte for byte (tools/objload.py --table)

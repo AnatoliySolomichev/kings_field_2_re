@@ -208,7 +208,6 @@ func _process(dt: float) -> void:
 				_talk_tick()
 			else:
 				_statue_tick()
-			_banks()
 	else:
 		acc = 0.0
 	if changes != shown:
@@ -218,7 +217,7 @@ func _process(dt: float) -> void:
 
 # actor_tick_driver in its place in game_main's frame, after
 # player_controller (player.gd _tick calls it); following the emulator the
-# creatures are the game's. The banks they mark, render_walk's, with it.
+# creatures are the game's.
 # @port engine -- actor_tick_driver a frame of the game's, as player.gd's frame asks
 func game_frame() -> void:
 	if player == null or nodes.is_empty():
@@ -227,7 +226,16 @@ func game_frame() -> void:
 		return
 	if not KFGame.follow:
 		_pass(int(player.get("gx")), int(player.get("gz")))
-	_banks()
+
+
+# render_walk's creature loop's marks, a frame of the game's, by the view of
+# that frame (player.gd _render_walk calls it, in the frames a routine holds
+# too). Until 2026-12-26 they were made right after the creatures' logic, by
+# the view of the frame before.
+# @port engine -- _banks where render_walk makes the marks
+func render_step() -> void:
+	if player != null:
+		_banks()                   # none here lets go of the level before's
 
 
 # script_interpreter's actor_set_animation calls for a talker, as frames to
@@ -725,7 +733,7 @@ static func draw_transform_of(flag20: bool, ang: Vector3i, sc: Vector3i, place: 
 # 0x1400 for level 0's commonest monsters, a quarter larger; 0 while a
 # creature of opcode 0x1a waits in its chest (ai.gd scale3) -- against the
 # camera for the flag 0x20.
-# @orig game:0x80040c94 render_walk+0x1b0  status:transcribed -- the three angles into draw_model_plain, through draw_transform_of
+# @orig game:0x80040c94 render_walk+0x1b0  status:verified -- the three angles into draw_model_plain, through draw_transform_of, each creature's vertices where the game's words put them: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
 func _draw_basis(a: Dictionary) -> Basis:
 	var s := int(kinds[int(a["kind"])].get("scale", 0x1000)) if kinds.has(int(a["kind"])) else 0x1000
 	var sc := Vector3i(s, s, s)
@@ -1515,7 +1523,7 @@ func _nearest(px: int, pz: int, r: int) -> int:
 # view.gd's creature_seen -- so one beyond the view's reach, behind a wall
 # the shade clears, or standing on a floor the table never names is not.
 # show_all is the port's.
-# @orig game:0x80040b9c render_walk+0xb8  status:transcribed -- +9 is 1, then the view's test (KFView.creature_seen, verified); show_all is the port's
+# @orig game:0x80040b9c render_walk+0xb8  status:verified -- +9 is 1, then the view's test (KFView.creature_seen), and no other creature drawn: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd; show_all is the port's
 func _shown(a: Dictionary) -> bool:
 	if show_all:
 		return true
@@ -1635,6 +1643,9 @@ static func light_of(c: KFCollision, flag20: bool, ang: Vector3i, floor_bits: in
 	return KFLight.model_light(c.look, KFLight.cell_class(c, x, z, floor_bits), second, far, rot)
 
 
+var marked := PackedByteArray()  # the marks of the last frame drawn
+
+
 # render_walk's marks for the banks (0x80040d2c): every creature it draws
 # marks its kind's two sound bytes (+7 and +8, 0xff none) in 0x60 bytes,
 # which sound_banks_keep reads after the loop (audio.gd keep_banks).
@@ -1650,6 +1661,7 @@ func _banks() -> void:
 		for b in kd.get("banks", []):
 			if int(b) < 0x60:
 				marks[int(b)] = 1
+	marked = marks
 	KFAudio.get_audio().keep_banks(marks)
 
 

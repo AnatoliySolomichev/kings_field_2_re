@@ -744,8 +744,8 @@ func _act(calls: Array) -> void:
 			"light_step":
 				if not KFLightTable.source.is_empty():
 					player.coll.look = KFLightTable.step(player.coll.look)
-			"frame_e14":
-				pass                    # sub_80030e14's own work is player.gd's every frame
+			"frame_e14":                # sub_80030e14 once more, inside the call
+				player._status()
 			"sound_key_fits":
 				KFAudio.get_audio().play_2d(0x10, 0x64)
 			"light":
@@ -1485,7 +1485,7 @@ func _inside() -> bool:
 
 # object_interpreter's place in game_main's frame (player.gd _tick calls it,
 # before player_controller): every object's arm in slot order
-# (KFInterpret.walk), and the levers and the traps drawn as it left them.
+# (KFInterpret.walk).
 # @port engine -- the objects' frame, as player.gd's frame asks
 func objects_frame() -> void:
 	if KFGame.follow or KFGame.modal or _holding():
@@ -1493,6 +1493,14 @@ func objects_frame() -> void:
 	if interp == null:
 		interp = KFInterpret.new(self)
 	interp.walk()
+
+
+# The levers and the traps put as their records stand once the frame's logic
+# is over, for render_walk's objects (player.gd _render_walk). Until 2026-12-26
+# they were put right after the objects' arms, so that what the level's code
+# or a thing used did to one later in the frame showed a frame late.
+# @port engine -- the levers' and the traps' nodes, as render_walk's frame begins
+func render_step() -> void:
 	for k in levers:
 		_draw_lever(k)
 	for k in traps:

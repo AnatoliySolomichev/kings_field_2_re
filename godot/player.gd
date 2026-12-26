@@ -996,7 +996,7 @@ func _level() -> int:
 # in, sky.gd) and player_state. KFView.frame is the table render_walk's tests
 # read (actors.gd, effects.gd, props.gd); none without the grid, and then
 # everything is drawn.
-# @orig game:0x800422f0 render_frame+0x38  status:transcribed -- view_table_build each frame from view_pose_set's pose (0x800357e8: the eye's cell); the port's frame is the rendered one, not the game's 15 a second
+# @orig game:0x800422f0 render_frame+0x38  status:verified -- view_table_build each frame from view_pose_set's pose (0x800357e8: the eye's cell), the table and the three angles after every frame of the game's: tools/worldframe.py, 60 830 of 60 830 frames over 28 levels; framecheck.gd; the port builds it every rendered frame too
 func _see() -> void:
 	if not have_coll:
 		KFView.frame = null
@@ -1221,6 +1221,8 @@ func _render_frame() -> void:
 	if sc and sc.has_method("step"):
 		sc.step()
 	KFMessages.render_step()
+	_to_godot()
+	_see()
 	var cp := get_node_or_null("../UI/Compass")
 	if cp and cp.has_method("render_step"):
 		cp.render_step()
@@ -1236,8 +1238,14 @@ func _render_frame() -> void:
 # the sky and the zones (sky.gd, ambient.gd), the objects (walk.gd cull,
 # light.gd object_light, props.gd's trees), the effects (effects.gd
 # _draw_all, _draw_plain) and the props (props.gd _draw_all).
-# @orig game:0x80040ae4 render_walk  status:partial -- its five loops each a module's, under their own markers, the views' tests among them, and its steps that move state here in its order; not the sky it keeps and a crossing draws at the eye (0x800415cc), the port's crossing keeping the old world, sky and all, until the new one comes in
+# @orig game:0x80040ae4 render_walk  status:verified -- its five loops each a module's, under their own markers, what they draw and how held to the game's own run whole: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd; its steps that move state here in its order; other than the sky it keeps and a crossing draws at the eye (0x800415cc), the port's crossing keeping the old world, sky and all, until the new one comes in
 func _render_walk() -> void:
+	var lt := get_node_or_null("../Loot")
+	if lt and lt.has_method("render_step"):
+		lt.render_step()
+	var an := get_node_or_null("../Actors")
+	if an and an.has_method("render_step"):
+		an.render_step()
 	var wk := get_node_or_null("../Walk")
 	if wk and wk.has_method("render_step"):
 		wk.render_step()

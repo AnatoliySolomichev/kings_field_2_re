@@ -1897,6 +1897,45 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the picture beside the game's own, and what it showed (2026-12-26).**
+Up to here the whole-frame check held the *state* after every frame; what the
+nodes made of it nobody compared. Now the game's own `camera_pose`,
+`view_pose_set`, `view_table_build` and `render_walk` run after every frame of
+its loop with only the three draw routines stood in for, and
+godot/framecheck.gd holds the port's picture to each call they get: which
+creature, object, effect, flame and sky is drawn and which is not, and of each
+the place, turn, scale, pose and model (the reach of the node's vertices along
+seven axes of the model and the triangles there are), the light and colour
+matrices, the background and the fog, the blend, the object of the model; and
+the view's angles, `view_table` and the marks for the sound banks. 60 830 of 60 830
+frames over 28 levels, eleven ways to begin.
+What it found:
+
+* **The bodies in the coffins.** Seventeen objects of class 0xd ("Skeleton",
+  "Dead Body") lie in the coffins and chests of levels 4, 15, 18 and 23, their
+  `+0` taken off by the lid's arm until it opens. tools/level3d.py gave no node
+  to a record hidden on the first pass, so the lid opened on nothing.
+* **29 flames in the wrong place.** `level_props_init` asks `collide_at_cell`
+  with a radius and a height of 0; the port asked with the player's, and a
+  flame by a wall took the wall's top for its floor: 9 to 11 metres too high on
+  levels 8 (2), 19 (all but the first), 20 (3) and 24 (4), a quarter of a metre on
+  level 9 (4).
+* **Every object of a model at once.** 112 records are of a model of two or
+  three objects, of which `+1` from 0x80 up names the one to draw: a door shut,
+  on the move and open, level 7's gates asleep and awake. The builder ran them
+  all into one mesh. walk.gd parts them (`_part`, `_parted`).
+* **The drawn mark**, `+3` bit 0x80, which the doors' arms look at, was never set
+  (walk.gd `_drawn`); so a door's `+0xe` never moved.
+* **A frame late**: what the level's code did to a lever, a slab or a pad showed
+  a frame after; the marks for the creatures' banks were made by the view of the
+  frame before, and a level with no creatures let none of the last one's go.
+* **Level 26's hook** runs `sub_80030e14` once more in a hit that lights its
+  flames; the port left it out, and a darkness was a frame behind.
+
+Not compared: what `draw_model_at_eye` is handed for the sky beyond that it is
+drawn, a prop's light (baked, always class 54), and the cells of `view_table`
+off the grid, where the game's shades read whatever lies about it.
+
 **Found later, and fixed: the compass keeps its ball through a change of level (2026-12-26).**
 The ball's yaw (its record's `+0x1a`) and its speed (`gp+0xd8`) are one pair in
 the game's memory, as are `actor_tick_driver`'s frames (`0x8018fac8`) and the

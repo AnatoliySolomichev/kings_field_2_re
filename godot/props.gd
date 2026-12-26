@@ -112,7 +112,7 @@ static func init_record(r: Dictionary, coll: KFCollision, rnd: int) -> Dictionar
 	var z := int(r["z"])
 	var y := int(r["dy"])
 	if coll != null:
-		y += coll.at_cell(mask, x, z)
+		y += coll.at_cell(mask, x, z, 0, 0)      # no width and no height, as level_props_init asks
 	return {"id": int(r["id"]), "mask": mask, "frames": int(r["frames"]),
 		"period": int(r["period"]), "frame": (rnd * int(r["frames"])) >> 15,
 		"x": x, "y": y, "z": z}
@@ -156,7 +156,7 @@ func render_step() -> void:
 # A prop that is not lit is drawn only while the frame's view_table byte at
 # its place has a bit of its +2 (KFView.frame; everything without one).
 # @orig game:0x8003e34c draw_model_plain  status:partial -- a prop's frame object and a tree at their places, turned by hand_matrix (effects.gd hand_basis, verified); a tree's light walk.gd works out at the draw, a prop's is baked (class 54)
-# @orig game:0x800413c4 render_walk+0x8e0  status:transcribed -- a type with +3 bit 0x40: the angles zeroed and hand_matrix the matrix
+# @orig game:0x800413c4 render_walk+0x8e0  status:verified -- a type with +3 bit 0x40: the angles zeroed and hand_matrix the matrix: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
 # @orig game:0x80041988 render_walk+0xea4  status:verified -- the view's test, view_bits_at & +2: tools/props.py walk_check, the game's own loop with the view's answer at random; the table is view.gd's
 func _draw_all() -> void:
 	if KFGame.enhanced != see_through:

@@ -4444,7 +4444,7 @@ func volley_fire(arm: int, pct: int, point: Vector3i, angles: Array, w4 := 0, wh
 # (draw_transform).
 # A slot whose +8 & 3 is 1 or 3 is drawn only while the frame's view_table
 # byte at its +0x18 has a bit of its +0xa (KFView.effect_seen); 2 anywhere.
-# @orig game:0x8004165c render_walk+0xb78  status:transcribed -- whole: the slots drawn, the view's test (view.gd effect_seen, verified), +0xe into the scratchpad and each arm's arguments, and draw_model_plain for each (_draw_plain)
+# @orig game:0x8004165c render_walk+0xb78  status:verified -- whole: the slots drawn, the view's test (view.gd effect_seen), +0xe into the scratchpad and each arm's arguments, and draw_model_plain for each (_draw_plain): tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
 func _draw_all() -> void:
 	var live := {}
 	var v := KFView.frame
@@ -4518,7 +4518,7 @@ var skins := {}                    # slot -> [its node, the KFAnim skin of its f
 # the bank's models that have animations -- flame's head (0x51), walwind
 # (0x5a) and shudom (0x5b), whose arms turn +0x14 0x80 a frame. A skin made
 # anew takes the light again (_light), its surfaces being its own.
-# @orig game:0x8003ee44 draw_model_plain+0xaf8  status:transcribed -- model_animate of the first object by +4 and +0x14 for +4 under 0x80; the vertices KFAnim's (model_animate, verified)
+# @orig game:0x8003ee44 draw_model_plain+0xaf8  status:verified -- model_animate of the first object by +4 and +0x14 for +4 under 0x80; the vertices KFAnim's (model_animate): tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
 func _pose(k: int, s: int, node: Node3D, model: int) -> void:
 	var anim := m[s + 4]
 	var key := BANK_KEY + model

@@ -3,7 +3,9 @@ extends "res://objectcheck.gd"
 # up, its player given the block, the pack and the pad tools/worldframe.py's
 # had, player.gd's _tick -- game_main's order -- run once for each of its
 # frames, and after each the player's fields, the object table, the creatures,
-# the effects' 128 slots and where rand stands held to the game's.
+# the effects' 128 slots and where rand stands held to the game's -- and the
+# picture: what the port's nodes show against what the game's own render_walk
+# asks to be drawn (_pictured).
 #
 #   python3 tools/worldframe.py --export out/godot [LEVEL ...]
 #   godot-4 --headless --path out/godot --script res://framecheck.gd [-- LEVEL ...]
@@ -18,9 +20,11 @@ const TORNADO := 0x0F
 const SPEAKER := 0xA6
 const LOOT := preload("res://loot.gd")
 const MENU := preload("res://menu.gd")
+const FX := preload("res://effects.gd")
 var floor_moved := true            # a byte of the game's grid other than a count, this frame
 var held := []                     # the port's copies of the grid as last looked at
 var grids := {}                     # level -> the game's level_grid, as its first sequence has it
+var stood := {}                     # a drawn slot -> what _stands last found alike there
 var menu_why := ""                  # what a menu run whole did otherwise than the game's
 var menus_run := 0                  # how many were
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
@@ -118,6 +122,9 @@ func _run(s: Dictionary) -> bool:
 		why = _grid_differs(grid, pl, an)
 		if why != "":
 			why = "as it comes in: " + why
+	stood = {}
+	var wanted := {}                        # what the game draws: [whose, slot] -> draw_model_plain's words
+	_props_as(s["props"])
 	var f := 0
 	var scened := false                     # a scene keeps its number, its count and the view in player_velocity's halves
 	for fr in s["frames"]:
@@ -175,6 +182,14 @@ func _run(s: Dictionary) -> bool:
 				why = "the port holds the world, the game does not"
 			if why == "" and KFAudio.get_audio().lib.seq_mask & ~1 != 0:   # the game opens the music alone
 				why = "a second sequence open: the mask 0x%x" % KFAudio.get_audio().lib.seq_mask
+			for d in fr[13]:
+				if d[2] == null:
+					wanted.erase("%s %d" % [str(d[0]), int(d[1])])
+				else:
+					wanted["%s %d" % [str(d[0]), int(d[1])]] = [str(d[0]), int(d[1]), (d[2] as Array).map(func(v): return int(v))]
+			if why == "":
+				_picture(pl)
+				why = _pictured(wanted, fr[14], pl, an, fx)
 			if why != "" and (stormy or _tornado(eb)):
 				why = ""
 				n -= 1
@@ -315,6 +330,218 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	if not shut:
 		menu._close()
 	menus_run += 1
+
+
+# @port check -- the props' frames and clock as the game's run had them
+func _props_as(p: Array) -> void:
+	var pr = world.get_node_or_null("Props")
+	if pr == null:
+		return
+	pr.clock = int(p[0])
+	for i in mini(pr.table.size(), p.size() - 1):
+		pr.table[i]["frame"] = int(p[i + 1])
+
+
+# @port check -- the frame's picture: render_frame's steps, then the nodes as a rendered frame puts them
+func _picture(pl) -> void:
+	pl._aim()
+	pl._to_godot()
+	pl._see()
+	pl._render_frame()
+	for w in ["Actors", "Effects", "Props", "Doors", "Loot", "Sky", "Walk"]:
+		var nd = world.get_node_or_null(w)
+		if nd != null:
+			nd._process(0.0)
+
+
+# What the port's nodes show against what the game's render_walk drew: every
+# model it asked draw_model_plain, draw_model_lit or draw_model_at_eye for
+# standing in the picture where the words it handed put it, turned and scaled
+# by them, and lit as they say; and nothing else shown.
+# @port check -- the picture against the game's draw calls, or "" when alike
+func _pictured(wanted: Dictionary, looked, pl, an, fx) -> String:
+	var wk = world.get_node("Walk")
+	var pr = world.get_node_or_null("Props")
+	if looked is Array:
+		var va: Array = pl.view_angles().map(func(v): return int(v) & 0xFFF)
+		var sky = world.get_node("Sky")
+		var got: Array = va + [int(sky.on), int(sky.view_byte)]
+		var want: Array = (looked as Array).slice(0, 5).map(func(v): return int(v))
+		for i in 3:
+			want[i] &= 0xFFF
+		if got != want:
+			return "the view: the game %s, the port %s" % [str(want), str(got)]
+		if KFView.frame.table.slice(0, 624).hex_encode() != str(looked[5]):
+			var gt := str(looked[5]).hex_decode()
+			var df := []
+			for i in 624:
+				var cx: int = KFView.frame.ox + i % 25
+				var cz: int = KFView.frame.oz + i / 25
+				if gt[i] != KFView.frame.table[i] and cx >= 0 and cx < 80 and cz >= 0 and cz < 80:   # off the grid the game's shades read what lies about it
+					df.append("%d,%d %x/%x" % [i % 25, i / 25, gt[i], KFView.frame.table[i]])
+			if not df.is_empty():
+				return "the view's table, %d bytes: %s; state %d" % [df.size(), " ".join(df.slice(0, 20)), int(pl.pstate)]
+		for m in [["creatures'", 6, an.marked], ["objects'", 7, wk.marked]]:
+			if (m[2] as PackedByteArray).hex_encode() != str(looked[int(m[1])]):
+				return "the %s marks for the banks: the game %s, the port %s" % [m[0], str(looked[int(m[1])]), (m[2] as PackedByteArray).hex_encode()]
+	var cam: Node3D = pl.get_node("Camera")
+	var eye := cam.global_transform.orthonormalized()
+	var there := {}
+	for k in an.nodes:
+		if (an.nodes[k] as Node3D).is_visible_in_tree():
+			there["actor %d" % k] = [an.nodes[k]]
+	for k in wk.meshes:
+		var on := []
+		for m in wk.meshes[k]:
+			if is_instance_valid(m) and (m as VisualInstance3D).is_visible_in_tree() and (m as VisualInstance3D).layers != 0:
+				on.append(m)
+		if not on.is_empty():
+			there["object %d" % int(k)] = on
+	for k in fx.nodes:
+		if fx.nodes[k][0] != null and (fx.nodes[k][0] as Node3D).is_visible_in_tree():
+			there["effect %d" % int(k)] = [fx.nodes[k][0]]
+	for i in (pr.holders.size() if pr != null else 0):
+		if (pr.holders[i] as Node3D).visible:
+			there["prop %d" % i] = [pr.holders[i]]
+	for k in wanted:
+		var w: Array = wanted[k]
+		var h: Array = w[2]
+		if w[0] == "sky":
+			if world.get_node("Sky").dome == null or not world.get_node("Sky").dome.visible:
+				return "%s is not in the picture" % k
+			continue
+		if h.size() > 11 and (h.slice(9, 12) as Array).has(0) and not there.has(k):
+			continue                                # no size on an axis: nothing to see
+		if not there.has(k):
+			return "%s, model %d, is not in the picture: %s" % [k, int(h[1]), str(h)]
+		var b: Basis = LOOT.game_basis(int(h[6]) & 0xFFF, int(h[7]) & 0xFFF, int(h[8]) & 0xFFF).scaled_local(
+			Vector3(h[9], h[10], h[11]) / 4096.0)
+		var at := Vector3(h[3], -int(h[4]), -int(h[5])) / 1000.0
+		var t := Transform3D(b, at)
+		match int(h[12]):
+			1:
+				t.basis = eye.basis * b
+			2:
+				t.basis = FX.hand_basis(eye.basis, int(pl.view_angles()[0])) * b
+			3:
+				t = eye * t
+		var lit := "" if w[0] == "prop" else _lit(there[k], h, pl)
+		if lit == "":
+			lit = _object_and_rate(there[k], h, w)
+		if lit != "":
+			return "%s, model %d, %s; its words %s" % [k, int(h[1]), lit, str(h.slice(0, 19))]
+		if h.size() < 34 or is_zero_approx(t.basis.determinant()):
+			continue
+		var why := _stands(k, there[k], t, h.slice(19))
+		if why != "":
+			return "%s, model %d, stands otherwise: %s; its words %s" % [k, int(h[1]), why, str(h.slice(0, 19))]
+	var dome = world.get_node("Sky").dome
+	if dome != null and dome.visible and not wanted.values().any(func(w): return w[0] == "sky"):
+		return "the sky is in the picture, the game draws none"
+	for k in there:
+		if not wanted.has(k):
+			return "%s is in the picture, the game draws none" % k
+	return ""
+
+
+# The light and the blend a drawn node has against what the game's words make
+# of them: the cell's class at the floor handed on -- record 0's for
+# draw_model_lit, the eye's cell's where no matrix is handed -- blended
+# toward the second class, the light turned by the three angles as handed
+# (KFLight.model_light, verified).
+# @port check -- a drawn node's instance parameters, or "" when alike
+func _lit(nodes: Array, h: Array, pl) -> String:
+	var c: KFCollision = pl.coll
+	var cls := 0
+	if int(h[0]) == 0:
+		cls = KFLight.cell_class(c, pl.gx, pl.gz, 1 if int(pl.layer) == 0 else 2) if int(h[12]) == 3 \
+			else KFLight.cell_class(c, int(h[3]), int(h[5]), int(h[2]))
+	var l := KFLight.model_light(c.look, cls, int(h[15]), int(h[16]), KFLight.matrix_from_angles(c, int(h[6]), int(h[7]), int(h[8])))
+	var want := {"lm0": Vector3(l[0][0], l[0][1], l[0][2]), "lm1": Vector3(l[0][3], l[0][4], l[0][5]), "lm2": Vector3(l[0][6], l[0][7], l[0][8]),
+		"cm0": Vector3(l[1][0], l[1][1], l[1][2]), "cm1": Vector3(l[1][3], l[1][4], l[1][5]), "cm2": Vector3(l[1][6], l[1][7], l[1][8]),
+		"bkl": Vector3(l[2][0], l[2][1], l[2][2]), "fogl": Vector2(l[3][0], l[3][1])}
+	for nd in nodes:
+		for mi in [nd] + nd.find_children("*", "MeshInstance3D", true, false):
+			if mi is MeshInstance3D and (mi as MeshInstance3D).is_visible_in_tree():
+				for p in want:
+					var got = (mi as MeshInstance3D).get_instance_shader_parameter(p)
+					if got != want[p]:
+						return "lit otherwise, %s: the game %s, the port %s" % [p, str(want[p]), str(got)]
+	return ""
+
+
+# @port check -- which of a model's objects the node shows, and the blend it is drawn at, or "" when alike
+func _object_and_rate(nodes: Array, h: Array, w: Array) -> String:
+	if str(w[0]) in ["prop", "effect"]:         # their objects are a node each: a flame's frames, a spark's two
+		var n := (nodes[0] as Node).get_child_count()
+		for i in n:
+			if ((nodes[0] as Node).get_child(i) as Node3D).visible != (i == FX.object_of(int(h[13]), n)):
+				return "another object shown: the game's 0x%x, the port's child %d otherwise" % [int(h[13]), i]
+	var rate := KFLight.semi_rate(int(h[17]) & 0x7F)
+	var own := rate                             # a prop's is baked
+	match str(w[0]):
+		"actor":
+			own = int(world.get_node("Actors").lit[int(w[1])][3])
+		"object":
+			own = int(world.get_node("Walk").rates.get(int(w[1]), -1))
+		"effect":
+			own = int(world.get_node("Effects").lit[int(w[1])][3])
+	return "" if own == rate else "blended otherwise: the game at %d, the port at %d" % [rate, own]
+
+
+# How far the node's vertices go along seven ways of the model's own axes --
+# taken back out of the world by the transform the game's words make -- held
+# to the least and the most of the model's own there, posed as those words
+# have it (tools/worldframe.py _extent): a node out of its place, turned or
+# scaled otherwise, of another model or in another pose, does not fill them.
+# @port check -- a drawn node's meshes against the model where the game draws it, or "" when alike
+func _stands(k: String, nodes: Array, t: Transform3D, want: Array) -> String:
+	var key := [t, want]
+	for nd in nodes:
+		for mi in [nd] + nd.find_children("*", "MeshInstance3D", true, false):
+			if mi is MeshInstance3D and (mi as MeshInstance3D).is_visible_in_tree():
+				key.append_array([mi, (mi as MeshInstance3D).global_transform, (mi as MeshInstance3D).mesh,
+					_pose_of(k)])
+	if stood.get(k) == key:
+		return ""
+	var got := []
+	var tris := 0
+	var inv := t.affine_inverse()
+	for i in range(2, key.size(), 4):
+		var to: Transform3D = Transform3D(Basis(Vector3(1000, 0, 0), Vector3(0, -1000, 0), Vector3(0, 0, -1000)), Vector3.ZERO) * inv * (key[i + 1] as Transform3D)
+		var mesh: Mesh = key[i + 2]
+		for s in (mesh.get_surface_count() if mesh != null else 0):
+			var ar := mesh.surface_get_arrays(s)
+			var ix = ar[Mesh.ARRAY_INDEX]
+			tris += (ix.size() if ix != null and ix.size() > 0 else (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+			for v in to * (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				var along := [v.x, v.y, v.z, v.x + v.y + v.z, v.x + v.y - v.z, v.x - v.y + v.z, -v.x + v.y + v.z]
+				if got.is_empty():
+					for a in along:
+						got.append_array([a, a])
+				for j in 7:
+					got[2 * j] = minf(got[2 * j], along[j])
+					got[2 * j + 1] = maxf(got[2 * j + 1], along[j])
+	if got.is_empty():
+		return "no vertices"
+	for j in 14:
+		if absf(got[j] - float(want[j])) > 6.0:
+			return "along %d the game goes to %d, the port to %.1f" % [j, int(want[j]), got[j]]
+	if tris != int(want[14]):
+		return "the game draws %d triangles, the port %d" % [int(want[14]), tris]
+	stood[k] = key
+	return ""
+
+
+# @port check -- what the port last posed a skin at, for _stands to know it moved
+func _pose_of(k: String) -> String:
+	var sk = null
+	if k.begins_with("actor"):
+		sk = world.get_node("Actors").skins.get(int(k.substr(6)))
+	elif k.begins_with("effect"):
+		var e = world.get_node("Effects").skins.get(int(k.substr(7)))
+		sk = e[1] if e != null else null
+	return "" if sk == null else "%d %d" % [int(sk["anim"]), int(sk["clock"])]
 
 
 const KFPlayerBlock := 0x801B24E0

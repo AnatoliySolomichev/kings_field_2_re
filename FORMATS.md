@@ -2406,7 +2406,19 @@ the byte at `+0x14`, or the OR of the `(2n + 1)²` cells about it for `+3 &
 0xa` of 2 (n the type's `+0xc`), against `+0`, `+3` bit 8 regardless. A
 drawn one marks its type (`0x1f800124 + type`, for `models_keep`) and its
 type's `+2` (the level models' banks), and gains `+3` 0x80 once its model is
-resident and drawn.
+resident and drawn -- which nothing reads but the three arms of the doors, for
+the depth at `+0xe`. A free slot (type 0xff) is passed over before the bit is
+taken off, and keeps it. In the port, `walk.gd _drawn`.
+
+**Which object of its model.** `+1` from 0x80 up is the number of the object of
+the TMD to draw (`+1 & 0x7f`, `draw_model_plain` 0x8003ee30), one of them and
+never the rest. Most models have one; 112 placed records are of a model of two or
+three: the single doors `0xb1` and `0xb2` (shut, and on the move with the edges
+the frame hides), the double doors `0xa4`..`0xa7`, `0x12d`, `0x12f`, `0x130` and
+`0x134`..`0x137` (shut, on the move, open), and level 7's gates `0x13f` (asleep,
+and awake with 160 triangles more). The builder keeps each object's surfaces
+apart and `walk.gd` gives the node the one (`_part`, `_parted`); until 2026-12-26
+all of them were drawn at once.
 
 **The backdrop, class 0xf2** (`0x80040e9c`..`0x80041448`). Level 4 alone
 places it: thirteen records, slots 8 to 14 and 17 to 22, types 267 to 279,

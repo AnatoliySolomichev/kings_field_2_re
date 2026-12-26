@@ -1148,6 +1148,14 @@ Do not rediscover these.
   frame for frame -- and the game clears those slots a step earlier, in a pass
   the check never ran. Before a check stands in for a routine's result, run that
   routine whole once, from the state before it.
+* **State that agrees says nothing of the picture.** For weeks every byte of the
+  objects, the creatures and the effects agreed frame for frame while seventeen
+  bodies had no node at all, 25 flames hung ten metres up and every door showed
+  all its models at once. What the player sees is one step further: hold the
+  nodes themselves to what the game hands its draw routines
+  (`framecheck.gd _pictured`). And break the port on purpose before believing a
+  check that passes at once: the first form of this one could not see a door
+  drawn three times over, the outline being the same.
 
 ---
 

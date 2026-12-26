@@ -1128,6 +1128,21 @@ effect finds on the stack, which a fire wall strikes about (FORMATS.md, "Fire
 wall"), are compared while a creature is awake. The talkers' lines heard
 (`seq_state`) are compared as well.
 
+**And the picture.** After each frame the game's own `camera_pose`,
+`view_pose_set`, `view_table_build` and `render_walk` run too, `model_ptr` and
+the three draw routines stood in for, and what each draw was handed goes with
+the frame (`_drawing`): whose it is, the model, the floor, place, turn, scale,
+which matrix, the animation and its clock, the second class and how far, the
+flags, the bias -- and how far that model, so posed, goes along seven ways of
+its own axes and how many triangles it is (`_extent`). `framecheck.gd _picture`
+puts the port's nodes as a rendered frame does and `_pictured` holds them to
+it: nothing missing, nothing more; the mesh's vertices taken back through the
+game's words fill the same reach with as many triangles (`_stands`); the
+light's parameters (`_lit`); the object shown and the blend (`_object_and_rate`).
+With it the view's angles, `sky_on`, `zone_view_byte`, `view_table` and the marks
+for the sound banks. A mistake put into the port on purpose -- a light's share,
+a yaw, a flame's clock, a walker -- fails it.
+
 `menu`, and four sequences a level when nothing is asked for, stands no menu in:
 `pause_menu` and every screen under it, the shops, the inns, the sage and the
 smith run as the game's own code on words drawn at random, sixty and then the
