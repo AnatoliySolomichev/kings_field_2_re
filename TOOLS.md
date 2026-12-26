@@ -1149,8 +1149,8 @@ sum that does not hold, other games' files, up to all fifteen blocks, or not for
 BIOS's file calls as `memcard.py Bios` has them; the port gets the same card and the same words, and the
 card is compared byte for byte after. A save put back goes on on its level like a death. `start` leaves
 the game some frames in, puts `GAME.EXE`'s own bytes back and runs `game_main` from its entry to its
-loop, `read_overlay_arg2` answered with -1, a slot with a save or one that does not read; the port goes
-by `loadscreen.gd _enter`. And as a level comes in, by any of these five, what `save_serialise` would write of the game then is held to
+loop, `read_overlay_arg2` whole among it over a card and a pad as `load`'s (`menuframe.py title`); the port's
+title screen gets the same card and words (`framecheck.gd _title_as`) and goes on by `loadscreen.gd _enter`. And as a level comes in, by any of these five, what `save_serialise` would write of the game then is held to
 `KFCard.serialise` of the port: every level's stream, the map's seen bits, the options, the flags. The words a frame's first
 effect finds on the stack, which a fire wall strikes about (FORMATS.md, "Fire
 wall"), are compared while a creature is awake. The talkers' lines heard

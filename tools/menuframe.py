@@ -37,8 +37,8 @@ QUIET = (0x80027A40, 0x800279D8, 0x80026FE4, 0x800270F8, 0x800252F4, 0x800227EC,
          0x8001EB3C, 0x80027AC0, 0x80025BE8, 0x80027BB4, 0x80027C8C, 0x80027D88, 0x80027E60, 0x80043B38, 0x80019518,
          0x80079D34, 0x80027198, 0x80027310)
 BOXES = {0x8002090C: "probe", 0x8002098C: "no_card", 0x80020A84: "failed", 0x80020B7C: "unformatted", 0x80020C74: "full",
-         0x80020D6C: "saving", 0x80020DEC: "loading", 0x80020E6C: "load_failed"}      # who writes each of the card's boxes
-ANSWERS = ((0x8001E710, 0x8001EA34), (0x800203C8, 0x80020560))      # menu_load and save_to_slot, whose boxes stay until a button
+         0x80020D6C: "saving", 0x80020DEC: "loading", 0x80020E6C: "load_failed", 0x8001FE9C: "required", 0x8001FF94: "vacant"}      # who writes each of the card's boxes
+ANSWERS = ((0x8001E710, 0x8001EA34), (0x800203C8, 0x80020560), (0x8001FA60, 0x8001FE9C))      # menu_load, save_to_slot and the title's, whose boxes stay until a button
 PRIM, READING = GP + 0x160, GP + 0x1C              # the primitive in hand, and whether a read is under way
 SCRATCH, BUFFER = 0x801F7000, 0x801F0000
 SEQ_VOLUME, SOUND_PLAY = 0x800677E8, 0x80015790
@@ -46,6 +46,7 @@ MENU_LOAD, MENU_QUIT = 0x8001E710, 0x8001F8B4
 NAMES = {0x8001A774: "pause", 0x80021114: "shop", 0x80021AAC: "sage", 0x80021D94: "smith", 0x8002200C: "inn"}      # pause_menu, menu_shop, sage_choose, smith_choose, menu_inn
 MENU_SAVE, ANY_BUTTON, STORE_IMAGE = 0x8002008C, 0x80027A70, 0x80079E2C      # menu_save, the wait for a button, and the header's icon out of VRAM
 SET_ASIDE = 0x80027198
+TITLE_SCREEN, OVERLAY_ARG2, RES_WAIT = 0x8001FA60, 0x800102FA, 0x80019AB4      # read_overlay_arg2 and the byte it reads: the title menu's choice
 OPTIONS, OPTIONS_SIZE = 0x801B25DB, 10             # the two volumes, OPTION 2's, the brightness, the two schemes, the boxes
 CURSORS, SELL_CURSOR, SHOP0 = GP + 0x18, GP + 0x89, 0x80080718
 UP, DOWN, LEFT, RIGHT, TRIANGLE, SELECT, START, L1, R1 = 0x1000, 0x4000, 0x8000, 0x2000, 0x10, 0x100, 0x800, 4, 8
@@ -63,6 +64,18 @@ def kept(cpu):
 
 def packed(b):
     return base64.b64encode(zlib.compress(bytes(b), 9)).decode()
+
+
+def title(cpu, rg, card, choice, script):
+    """read_overlay_arg2 let run whole under `cpu`, as game_main calls it, over
+    the `card` (memcard.Bios) and the title's `choice`; what it left comes back
+    as `install` has it, once it has run, with "choice" and its "answer"."""
+    st = {"menus": [], "held": [], "script": script}
+    install(cpu, st, rg, card)
+    cpu.hooks[RES_WAIT] = lambda c: 0
+    cpu.watch[TITLE_SCREEN] = cpu.watch[MENU_SAVE]
+    cpu.wr(OVERLAY_ARG2, 1, choice)
+    return st["menus"]
 
 
 def install(cpu, st, rg, card=None):
@@ -86,7 +99,7 @@ def install(cpu, st, rg, card=None):
         if up:
             return                                 # menu_inn from inside itself: never
         ra = c.r[31]
-        up.append({"menu": NAMES[c.pc] if c.pc in NAMES else "save", "words": [], "heard": [], "pages": []})
+        up.append({"menu": NAMES[c.pc] if c.pc in NAMES else "title" if c.pc == TITLE_SCREEN else "save", "words": [], "heard": [], "pages": []})
         if card:
             up[-1].update(card=packed(card.image), event=card.event, boxes=[])
         c.wr(PRIM, 4, SCRATCH)
@@ -95,6 +108,8 @@ def install(cpu, st, rg, card=None):
             del c2.watch[ra]
             m = up.pop()
             m.update(kept(c2))
+            if m["menu"] == "title":
+                m.update(choice=c2.rd(OVERLAY_ARG2, 1), answer=mipsrun.s32(c2.r[2]))
             if card:
                 m["after"] = packed(card.image)
             st["menus"].append(m)

@@ -30,20 +30,24 @@ const SKY := preload("res://sky.gd")
 # the first world's cutscene.gd takes it. True as the port starts, for a
 # world opened on its own.
 static var opening_due := true
-const CARD := "res://opening/loading.png"
+const CARD := "res://opening/loading.png"       # LOAD.MSG under its first CLUT
+const STRIP := "res://opening/loading_c1.png"   # and under its second, the words'
+# load_data_screen's two quads on its 320 x 240: [x0, y0, x1, y1, u, v, w, h,
+# the CLUT, the colour], as it hands them to sub_8003c868
+const CARD_QUADS := [[0x64, 0x1E, 0xDC, 0x96, 0, 0, 0x78, 0x78, 0x723C, 0x58],
+	[0x60, 0xA0, 0xE0, 0xB8, 0, 0x78, 0x80, 0x18, 0x727C, 0x58]]
+static var card_pages := {}        # the two pictures, once read
 
 var shell: Node
 var menu: KFMenu
-var card: Texture2D
 
 
-# @port engine -- the title's screen put up: the menu's node over the "Data Loading" card, read_overlay_arg2's screen in it
+# @port engine -- game_main's order: its block, then the title's screen put up, the menu's node over the "Data Loading" card, read_overlay_arg2's screen in it
 func _ready() -> void:
+	_init_game()                      # the block comes first: the title's own list goes by a new game's options
 	if shell == null:
 		_enter(-1, {})
 		return
-	if ResourceLoader.exists(CARD):
-		card = load(CARD)
 	menu = KFMenu.new()
 	menu.anchor_right = 1.0
 	menu.anchor_bottom = 1.0
@@ -140,7 +144,6 @@ func _init_game() -> void:
 func _enter(slot: int, f: Dictionary) -> void:
 	set_process(false)
 	opening_due = slot == -1
-	_init_game()
 	# then place_player_on_terrain (0x80014e1c), the new game's scene, and
 	# the fade back (0x80014ef4, 0x80014f10): the world as it comes in
 	KFCrossing.place_back = true
@@ -173,5 +176,23 @@ func _enter(slot: int, f: Dictionary) -> void:
 # @port engine -- what read_overlay_arg2's screen stands over: the "Data Loading" card load_data_screen put up, or black
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 240), Color.BLACK)
-	if card != null:
-		draw_texture_rect(card, Rect2(0, 0, 640, 240), false)
+	draw_card(self, Vector2(640, 240))
+
+
+# load_data_screen's two quads (0x8003cacc, 0x8003cb18), each sub_8003c868's
+# POLY_FT4 off LOAD.MSG at VRAM (960, 256), opaque, coloured 0x58: the
+# picture under the first CLUT, the words' strip under the second. The rows
+# below the strip are never drawn. Until 2026-12-26 the title's list stood over
+# the whole TIM stretched to the window.
+# @orig game:0x8003cacc load_data_screen+0xf0  status:verified -- the two quads' corners, UVs, CLUTs and colour as the game's own hands them to sub_8003c868 (tools/cardq.py data_card, the self-test), whose drawing is the engine's (data/engine.json)
+static func draw_card(on: CanvasItem, size: Vector2) -> void:
+	var k := size / Vector2(320, 240)
+	for q in CARD_QUADS:
+		var path := STRIP if int(q[8]) == 0x727C and ResourceLoader.exists(STRIP) else CARD
+		if not card_pages.has(path):       # kept: a canvas does not hold what it draws
+			card_pages[path] = load(path) if ResourceLoader.exists(path) else null
+		if card_pages[path] == null:
+			continue
+		var f := float(int(q[9])) / 0x80
+		on.draw_texture_rect_region(card_pages[path], Rect2(Vector2(q[0], q[1]) * k, Vector2(q[2] - q[0], q[3] - q[1]) * k),
+			Rect2(q[4], q[5], q[6], q[7]), Color(f, f, f))

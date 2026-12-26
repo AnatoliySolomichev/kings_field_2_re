@@ -1893,6 +1893,23 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: the title's list of saves goes by a new game's options (2026-12-26).**
+`game_main` runs its block of initialisation, a new game's options among it,
+and only then `read_overlay_arg2`. The port ran the block after the answer, so
+after QUIT GAME the list on the title still went by the last game's buttons,
+brightness, boxes and volumes, and the sounds' bank was whatever that game had
+left. `loadscreen.gd` runs the block as it comes up. Behind the list it drew the
+whole `LOAD.MSG` stretched over the window; it draws the two quads of
+`load_data_screen` now, as the first scene does since 2026-12-23, both off one
+table the self-test holds to the game's own.
+Held whole: `tools/worldframe.py --only start` lets `read_overlay_arg2` run
+inside `game_main`, over cards with saves of the game's own, spoilt ones, other
+games' files, none or no format, the pad's words at random, and the port's
+screen gets the same card and words: over the 28 levels 84 screens and the 5040
+frames of the games they begin alike, the boxes, the sounds, the slot, the card
+after. With the block back where it was, 401 of 1754 fail. One frame in ten the
+player now wears the groundal shield, whose light no run had to show.
+
 **Found later, and fixed: the title runs at 30 frames a second, and its sequence is the game's (2026-12-26).**
 `frame_end` closes a frame with `VSync(2)` (`open:0x80013428`); the port ran
 the title at 60, so the entries pulsed twice too fast, a choice faded in 0.8

@@ -128,7 +128,7 @@ FROM = (0, 1, 3, 4, 6, 9, 13, 18, 22)      # levels a fight comes from
 SAVED_ON = tuple(k for k in range(28) if k not in (20, 21))
 MINUTES, GUIDE_TABLE, UNREAD = 0x801B2588, 0x80081780, ((0x801B2522, 2), (0x801B2514, 2), (0x801B24F1, 1))      # play_minutes, the guide's 150 bytes, and what a save carries for nobody
 MENU_SAVE, SERIALISE, SAVE, SAVE_SIZE = 0x8002008C, 0x8005F7BC, 0x801F0000, 0x5C00
-GAME_MAIN, GAME_LOOP, OVERLAY_ARG, RESTORE = 0x80014BD4, 0x80014F24, 0x8001FA60, 0x8005FFD0      # game_main, its loop, read_overlay_arg2 and save_restore
+GAME_MAIN, GAME_LOOP = 0x80014BD4, 0x80014F24      # game_main and its loop
 READ_ENTRY_B = 0x8001A154
 START_STANDS = (0x8001A438, 0x8003C9DC, 0x8001509C, 0x8001A34C, 0x80018C60, 0x80015CE0, 0x80073204, 0x800699D8, 0x80027F2C,
                 0x80079310, 0x800795C0, 0x8007311C, 0x8007910C, 0x80079B04, 0x80079700, 0x80079970, 0x80074C68, 0x8007E3C8, 0x8007E488,
@@ -420,12 +420,12 @@ def _elsewhere(rg, lv, seed):
 def _card(rg, lv, seed, real):
     """A memory card: some saves of this game -- `real` and what is left of
     the time spoilt, short or with a sum that does not hold; or, with none
-    real, any bytes -- their titles' numbers any, and other games' files, up
+    real, any bytes, or with None no save at all -- their titles' numbers any, and other games' files, up
     to all fifteen blocks; now and then one not formatted. And what
     _card_info answers."""
     card, bios = mipsrun.CPU(bytearray(0x200000)), None
     bios = memcard.Bios(card, memcard.blank())
-    kept, digits = [], rg.sample("123456789", rg.randrange(0 if not real else 1, 6))
+    kept, digits = [], [] if real is None else rg.sample("123456789", rg.randrange(0 if not real else 1, 6))
     title = bytes(mips.load("game").bytes(memcard.TITLE, 0x40)).split(b"\0")[0]
     for k, d in enumerate(digits):
         data = real[k % len(real)] if real else rg.randbytes(SAVE_SIZE)
@@ -668,31 +668,28 @@ def _job(job, saves=None):
                     c2.hooks[P.MODEL_INSTALL] = keep
         c.watch[ra] = done
 
-    def starts(slot, saved):
+    def starts(saved):
         """The executable loaded anew over all of this, and game_main run to
-        its loop: a new game, or a save's slot chosen on the title."""
+        its loop, its read_overlay_arg2 whole among it: the title's choice, a
+        card with `saved` on it or none, and what is pressed; a new game, or a
+        save's slot. What the title's screen left."""
         exe = mips.load("game")
         memcard.put(cpu, exe.base, bytes(exe.bytes(exe.base, exe.size)))
-        keep = {a: cpu.hooks.get(a) for a in START_STANDS + (READ_ENTRY_B, OVERLAY_ARG)}
+        hooks, watch = dict(cpu.hooks), dict(cpu.watch)
         cpu.hooks.update({a: lambda c: 0 for a in START_STANDS})
-
-        def chosen(c):
-            if saved:
-                memcard.put(c, SAVE, saved)
-                run(c, RESTORE, SAVE)
-            return slot
+        image, event = _card(rg, lv, seed, saved or None)
+        script = [rg.choice((UP, DOWN, DOWN)) for _ in range(rg.randrange(5))] + ["confirm"] * 2
+        shown = menuframe.title(cpu, rg, memcard.Bios(cpu, image, event), rg.choice((0, 1, 1, 1, 1)), script)
         cpu.hooks[START_STANDS[0]] = lambda c: c.wr(VBLANK, 4, 0) or 0
         cpu.hooks[READ_ENTRY_B] = lambda c: memcard.put(c, c.r[6], TArc(objload.FDAT).raw(c.r[5] & 0xFFFF)) or 0      # entry 97, and the new character's weapon
-        cpu.hooks[OVERLAY_ARG] = chosen
         cpu.watch[P.EQUIP_WEAPON] = armed
         cpu.r[29], cpu.r[31], cpu.pc = mipsrun.STACK, mipsrun.RETURN, GAME_MAIN
         cpu.until(frozenset((GAME_LOOP,)), 60_000_000)
         cpu.r[29] = mipsrun.STACK
-        del cpu.watch[P.EQUIP_WEAPON]
-        for a, fn in keep.items():
-            cpu.hooks.pop(a, None)
-            if fn is not None:
-                cpu.hooks[a] = fn
+        for now, was in (cpu.hooks, hooks), (cpu.watch, watch):
+            now.clear()
+            now.update(was)
+        return shown[0]
 
     def first_effect(c):
         """The three halfwords the frame's first effect finds left on the stack."""
@@ -745,6 +742,9 @@ def _job(job, saves=None):
         for i in range(2):
             cpu.wr(P.ARROWS + i, 1, rg.choice((0, 1, 2, 9)) if only != "bow" else rg.choice((1, 5, 30)))
     P._strew(rg, cpu)
+    if rg.random() < 0.1:                      # the groundal shield, whose light no other thing makes
+        cpu.call(P.EQUIP_ARMOUR, 0x3A, 2)
+        cpu.call(P.RECALC)
     # and now and then what a longer play has: a spell on each button and the MP
     # for it, a level an enemy away, or a blow away from death
     if only in ("spell", "menu") or rg.random() < 0.6:
@@ -961,14 +961,11 @@ def _job(job, saves=None):
                 cpu.call(a, limit=3_000_000)
     begin_at = rg.randrange(1, 15) if only == "start" else -1
     if only == "start":
-        slot, saved = rg.choice((-1, 1, 2)), None
-        if slot > 0 and rg.random() < 0.9:     # else what the slot holds does not read
-            saved = _elsewhere(rg, lv, seed * 1000 + n)
+        saved = [_elsewhere(rg, lv, (seed * 1000 + n) * 10 + k) for k in range(rg.choice((0, 1, 1, 1, 2)))]
     try:
         for f, w in enumerate(words):
             if f == begin_at:
-                seq["start"] = [slot, saved.hex() if saved else ""]
-                starts(slot, saved)
+                seq["start"] = starts(saved)
                 lv, draw = cpu.rd(IN_HAND, 1), _drawing(cpu)
                 st.update(gone=False, pages=[], held=[], left=[], menus=[])
                 sounds.clear()

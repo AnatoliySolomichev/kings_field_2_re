@@ -6380,7 +6380,9 @@ coloured 0x58: the picture's 120 x 120 at (100, 30) under the TIM's first
 CLUT (0x723c, VRAM row 456), and the words' strip, 128 x 24 from v 120, at
 (96, 160) under its second (0x727c), gold; the TIM's last 16 rows are never
 drawn. The port showed the whole TIM, under the first CLUT, stretched to the
-window, until 2026-12-23 (`cutscene.gd _draw_card` now). Then:
+window, until 2026-12-23, behind the title's list until 2026-12-26
+(`loadscreen.gd draw_card` now, held to what `load_data_screen` hands over:
+`tools/cardq.py data_card`). Then:
 
 1. "checking memory card" with no title (`sub_8002090c`, `sub_8001eb3c(9,
    ...)`), the card started, `card_state` up to ten times while it answers
@@ -6408,7 +6410,9 @@ starts a game that is neither new nor loaded. **Against the game's own**
 (`tools/cardq.py`, `read_overlay_arg2` run whole over menu1 with the card,
 the listing, the list and the pad stood in for): 120 of 120 runs, every box
 it hands `sub_8001eb3c` with its lines, the waits, the sound, whether the
-list ran and the answer -- `menu.gd title_way` and `title_box_args`.
+list ran and the answer -- `menu.gd title_way` and `title_box_args`. And whole
+inside `game_main`, the list, the words and the card among it
+(`tools/worldframe.py --only start`): 84 of 84 screens.
 
 **In the port** (2026-11-29): `loadscreen.gd` is `game_main`'s block as the
 port keeps it (`_init_game`, `KFGame.new_options` for `sub_8002b64c`) and

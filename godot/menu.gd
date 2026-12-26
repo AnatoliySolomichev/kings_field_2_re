@@ -2379,7 +2379,7 @@ func _open() -> void:
 # title (sub_8002090c, sub_8001eb3c(9, ...)), the card started (sub_80028034),
 # then _title_probe. With no world under it: the title's own node puts it
 # up (loadscreen.gd) and `on_title` takes the answer.
-# @orig game:0x8001fa60 read_overlay_arg2  status:transcribed -- the box, the card's state, the two boxes and the list for CONTINUE, and the answer; not sub_80027310(0) at its end, which puts the music and the draw buffers back
+# @orig game:0x8001fa60 read_overlay_arg2  status:verified -- whole, inside game_main: 84 of 84 screens of the game's own over the 28 levels, the boxes, the words read, the sounds, the slot and the card after (tools/worldframe.py --only start, godot/framecheck.gd); sub_80027310(0) at its end, the music put back, not run there
 func open_title(arg2: int, answer: Callable) -> void:
 	title = true
 	_set_aside()
@@ -2443,7 +2443,7 @@ static func title_box_args(which: String) -> Array:
 # title (ui_menu_label(3, 6)), five rows from y 0x73 in ui_panel mode 8 --
 # then the loop menu_load runs (_step's "load", "load_prompt"): the chrome,
 # ui_sound(0xc) on a row, ui_prompt(s, 6, 8), the cancel answering -1.
-# @orig game:0x8001fc5c sub_8001fc5c  status:transcribed -- the list and its loop, shared with menu_load's; the loading and its box are _title_load's
+# @orig game:0x8001fc5c sub_8001fc5c  status:verified -- as read_overlay_arg2, its lists among them; the loop shared with menu_load's, the loading and its box _title_load's
 static func title_list(found: Array) -> Dictionary:
 	var s := load_list(found)
 	s["title"] = data["labels"][3][6][2]
@@ -2455,7 +2455,7 @@ static func title_list(found: Array) -> Dictionary:
 # else puts up sub_80020e6c's box for it until a button, and answers the
 # slot all the same (0x8001fe70: nothing puts -1 back), so game_main goes on
 # as though the save had come in.
-# @orig game:0x8001fdcc sub_8001fc5c+0x170  status:transcribed -- the box, save_load_slot, the failure's box and the slot answered either way
+# @orig game:0x8001fdcc sub_8001fc5c+0x170  status:verified -- as read_overlay_arg2: 27 slots, 8 of them with the failure's box and the slot answered all the same
 func _title_load(slot: int) -> void:
 	var r := KFCard.load_slot(slot)
 	if int(r[0]) == 0:

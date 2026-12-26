@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-2050 functions in 86 files: **880 reproduce
-code of the game** and 1170 are the port's own
-(332 check, 57 data, 296 engine, 485 helper). 979 markers, 2044 addresses cited in
+2052 functions in 86 files: **880 reproduce
+code of the game** and 1172 are the port's own
+(333 check, 57 data, 297 engine, 485 helper). 979 markers, 2044 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -711,14 +711,14 @@ and to the markers -- a routine is the logic's or the engine's.
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/cutscene.gd#L54) | `game:0x80014ddc` game_main+0x208 | verified |
+| [`_ready`](godot/cutscene.gd#L51) | `game:0x80014ddc` game_main+0x208 | verified |
 |  | `game:0x80014e4c` game_main+0x278 | transcribed |
 |  | `game:0x8003c9dc` load_data_screen | transcribed |
 |  | `game:0x80060d20` str_play | transcribed |
-| [`_process`](godot/cutscene.gd#L116) | — port's own, *engine*: the card's 90 frames, then the movie to its end. GAME.EXE's | |
-| [`_draw_card`](godot/cutscene.gd#L150) | `game:0x8003cacc` load_data_screen+0xf0 | transcribed |
-| [`_music`](godot/cutscene.gd#L167) | — port's own, *engine*: pause_music's calls over the port's sequence | |
-| [`_finish`](godot/cutscene.gd#L178) | — port's own, *engine*: gives the player back its _process and goes | |
+| [`_process`](godot/cutscene.gd#L110) | — port's own, *engine*: the card's 90 frames, then the movie to its end. GAME.EXE's | |
+| [`_draw_card`](godot/cutscene.gd#L138) | — port's own, *engine*: the card load_data_screen puts up, over the whole window (loadscreen.gd draw_card) | |
+| [`_music`](godot/cutscene.gd#L147) | — port's own, *engine*: pause_music's calls over the port's sequence | |
+| [`_finish`](godot/cutscene.gd#L158) | — port's own, *engine*: gives the player back its _process and goes | |
 
 ### [`godot/damage.gd`](godot/damage.gd)
 
@@ -1057,47 +1057,48 @@ The whole file is the port's own: **check** — the world's frames against the g
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_file`](godot/framecheck.gd#L42) | — port's own, *check*: the sequences' file | |
-| [`_counted`](godot/framecheck.gd#L47) | — port's own, *check*: what the counts are of | |
-| [`_told`](godot/framecheck.gd#L55) | — port's own, *check*: the story's flags as the game's level came in with them | |
-| [`_menus_as`](godot/framecheck.gd#L66) | — port's own, *check*: the options, the cursors and shop 0's stock as the game's run had them | |
-| [`_process`](godot/framecheck.gd#L87) | — port's own, *check*: objectcheck.gd's step, but for a world a crossing brings | |
-| [`_walked_in`](godot/framecheck.gd#L130) | — port's own, *check*: what the frames after do not hold: rand, the things made, who is speaking, the flames, or "" when alike | |
-| [`_run`](godot/framecheck.gd#L155) | — port's own, *check*: one sequence: the frames until the first that differs | |
-| [`_given`](godot/framecheck.gd#L327) | — port's own, *check*: the player, the pack, the talks and the picture's clocks as the game's run began with them | |
-| [`_pump`](godot/framecheck.gd#L379) | — port's own, *check*: loot.gd's and the page's frames until nothing holds, then the frame's end | |
-| [`_save_as`](godot/framecheck.gd#L442) | — port's own, *check*: save_serialise's bytes against KFCard.serialise's over the port's state | |
-| [`_page_whole`](godot/framecheck.gd#L458) | — port's own, *check*: one page, word for word | |
-| [`_menu_whole`](godot/framecheck.gd#L480) | — port's own, *check*: one menu, word for word | |
-| [`_rounded`](godot/framecheck.gd#L567) | — port's own, *check*: such bytes of the levels' streams from `at` taken as the game's; true when there were any | |
-| [`_unpacked`](godot/framecheck.gd#L577) | — port's own, *check*: a card's image as tools/menuframe.py packed it | |
-| [`_cards_alike`](godot/framecheck.gd#L582) | — port's own, *check*: two cards byte for byte, but for what a save's header keeps of the game's stack | |
-| [`_heard`](godot/framecheck.gd#L601) | — port's own, *check*: what the frame asked to hear, call for call, and the listener's words after it | |
-| [`_spared`](godot/framecheck.gd#L617) | — port's own, *check*: whether byte i of a record of opcode op is left out | |
-| [`_props_as`](godot/framecheck.gd#L622) | — port's own, *check*: the props' frames and clock as the game's run had them | |
-| [`_picture`](godot/framecheck.gd#L632) | — port's own, *check*: the frame's picture: render_frame's steps, then the nodes as a rendered frame puts them | |
-| [`_pictured`](godot/framecheck.gd#L648) | — port's own, *check*: the picture against the game's draw calls, or "" when alike | |
-| [`_flat`](godot/framecheck.gd#L743) | — port's own, *check*: the flat packets, or "" when alike | |
-| [`_flat_nodes`](godot/framecheck.gd#L786) | — port's own, *check*: what _flat holds, out of the port's nodes | |
-| [`_sprite_of`](godot/framecheck.gd#L840) | — port's own, *check*: a rectangle of the port's as the sprite's packet it stands for | |
-| [`_terrain`](godot/framecheck.gd#L852) | — port's own, *check*: the cells drawn and the tiles in them, or "" when alike | |
-| [`_tiles_alike`](godot/framecheck.gd#L911) | — port's own, *check*: godot/terrain.gd's nodes against its mesh, or "" when alike | |
-| [`_lit_as_shader`](godot/framecheck.gd#L969) | — port's own, *check*: a face's light as godot/scroll.gd's shader makes it of a node's parameters | |
-| [`_lit`](godot/framecheck.gd#L987) | — port's own, *check*: a drawn node's instance parameters, or "" when alike | |
-| [`_object_and_rate`](godot/framecheck.gd#L1008) | — port's own, *check*: which of a model's objects the node shows, and the blend it is drawn at, or "" when alike | |
-| [`_stands`](godot/framecheck.gd#L1032) | — port's own, *check*: a drawn node's meshes against the model where the game draws it, or "" when alike | |
-| [`_one_sided`](godot/framecheck.gd#L1084) | — port's own, *check*: whether a surface is drawn from its front alone, as the game's NCLIP has it | |
-| [`_pose_of`](godot/framecheck.gd#L1092) | — port's own, *check*: what the port last posed a skin at, for _stands to know it moved | |
-| [`_patch`](godot/framecheck.gd#L1106) | — port's own, *check*: [index, byte, ...] into a block | |
-| [`_bytes_of`](godot/framecheck.gd#L1112) | — port's own, *check*: the first byte that differs of two rows of them | |
-| [`_creatures_awake`](godot/framecheck.gd#L1120) | — port's own, *check*: the category and the state of every slot, every field of one awake | |
-| [`_left_over`](godot/framecheck.gd#L1149) | — port's own, *check*: whether byte i of a slot whose +1 is `kind` is left out | |
-| [`_unset`](godot/framecheck.gd#L1158) | — port's own, *check*: whether a burst's life, +0x10, is not the port's | |
-| [`_stack_words`](godot/framecheck.gd#L1169) | — port's own, *check*: effects.gd stack_left's words against the game's stack | |
-| [`_tornado`](godot/framecheck.gd#L1181) | — port's own, *check*: whether a tornado is up | |
-| [`_effects`](godot/framecheck.gd#L1190) | — port's own, *check*: the first of the 128 slots that differs, and its bytes that do | |
-| [`_grid_of`](godot/framecheck.gd#L1205) | — port's own, *check*: the game's level_grid as a sequence begins: the level's, and what differs of it | |
-| [`_grid_differs`](godot/framecheck.gd#L1219) | — port's own, *check*: the port's cells and marks against the 64 000 bytes, or "" when alike | |
+| [`_file`](godot/framecheck.gd#L43) | — port's own, *check*: the sequences' file | |
+| [`_counted`](godot/framecheck.gd#L48) | — port's own, *check*: what the counts are of | |
+| [`_told`](godot/framecheck.gd#L56) | — port's own, *check*: the story's flags as the game's level came in with them | |
+| [`_menus_as`](godot/framecheck.gd#L67) | — port's own, *check*: the options, the cursors and shop 0's stock as the game's run had them | |
+| [`_process`](godot/framecheck.gd#L88) | — port's own, *check*: objectcheck.gd's step, but for a world a crossing brings | |
+| [`_title_as`](godot/framecheck.gd#L131) | — port's own, *check*: loadscreen.gd's block and menu, and what they answer | |
+| [`_walked_in`](godot/framecheck.gd#L150) | — port's own, *check*: what the frames after do not hold: rand, the things made, who is speaking, the flames, or "" when alike | |
+| [`_run`](godot/framecheck.gd#L179) | — port's own, *check*: one sequence: the frames until the first that differs | |
+| [`_given`](godot/framecheck.gd#L351) | — port's own, *check*: the player, the pack, the talks and the picture's clocks as the game's run began with them | |
+| [`_pump`](godot/framecheck.gd#L403) | — port's own, *check*: loot.gd's and the page's frames until nothing holds, then the frame's end | |
+| [`_save_as`](godot/framecheck.gd#L466) | — port's own, *check*: save_serialise's bytes against KFCard.serialise's over the port's state | |
+| [`_page_whole`](godot/framecheck.gd#L482) | — port's own, *check*: one page, word for word | |
+| [`_menu_whole`](godot/framecheck.gd#L504) | — port's own, *check*: one menu, word for word | |
+| [`_rounded`](godot/framecheck.gd#L592) | — port's own, *check*: such bytes of the levels' streams from `at` taken as the game's; true when there were any | |
+| [`_unpacked`](godot/framecheck.gd#L602) | — port's own, *check*: a card's image as tools/menuframe.py packed it | |
+| [`_cards_alike`](godot/framecheck.gd#L607) | — port's own, *check*: two cards byte for byte, but for what a save's header keeps of the game's stack | |
+| [`_heard`](godot/framecheck.gd#L626) | — port's own, *check*: what the frame asked to hear, call for call, and the listener's words after it | |
+| [`_spared`](godot/framecheck.gd#L642) | — port's own, *check*: whether byte i of a record of opcode op is left out | |
+| [`_props_as`](godot/framecheck.gd#L647) | — port's own, *check*: the props' frames and clock as the game's run had them | |
+| [`_picture`](godot/framecheck.gd#L657) | — port's own, *check*: the frame's picture: render_frame's steps, then the nodes as a rendered frame puts them | |
+| [`_pictured`](godot/framecheck.gd#L673) | — port's own, *check*: the picture against the game's draw calls, or "" when alike | |
+| [`_flat`](godot/framecheck.gd#L768) | — port's own, *check*: the flat packets, or "" when alike | |
+| [`_flat_nodes`](godot/framecheck.gd#L811) | — port's own, *check*: what _flat holds, out of the port's nodes | |
+| [`_sprite_of`](godot/framecheck.gd#L865) | — port's own, *check*: a rectangle of the port's as the sprite's packet it stands for | |
+| [`_terrain`](godot/framecheck.gd#L877) | — port's own, *check*: the cells drawn and the tiles in them, or "" when alike | |
+| [`_tiles_alike`](godot/framecheck.gd#L936) | — port's own, *check*: godot/terrain.gd's nodes against its mesh, or "" when alike | |
+| [`_lit_as_shader`](godot/framecheck.gd#L994) | — port's own, *check*: a face's light as godot/scroll.gd's shader makes it of a node's parameters | |
+| [`_lit`](godot/framecheck.gd#L1012) | — port's own, *check*: a drawn node's instance parameters, or "" when alike | |
+| [`_object_and_rate`](godot/framecheck.gd#L1033) | — port's own, *check*: which of a model's objects the node shows, and the blend it is drawn at, or "" when alike | |
+| [`_stands`](godot/framecheck.gd#L1057) | — port's own, *check*: a drawn node's meshes against the model where the game draws it, or "" when alike | |
+| [`_one_sided`](godot/framecheck.gd#L1109) | — port's own, *check*: whether a surface is drawn from its front alone, as the game's NCLIP has it | |
+| [`_pose_of`](godot/framecheck.gd#L1117) | — port's own, *check*: what the port last posed a skin at, for _stands to know it moved | |
+| [`_patch`](godot/framecheck.gd#L1131) | — port's own, *check*: [index, byte, ...] into a block | |
+| [`_bytes_of`](godot/framecheck.gd#L1137) | — port's own, *check*: the first byte that differs of two rows of them | |
+| [`_creatures_awake`](godot/framecheck.gd#L1145) | — port's own, *check*: the category and the state of every slot, every field of one awake | |
+| [`_left_over`](godot/framecheck.gd#L1174) | — port's own, *check*: whether byte i of a slot whose +1 is `kind` is left out | |
+| [`_unset`](godot/framecheck.gd#L1183) | — port's own, *check*: whether a burst's life, +0x10, is not the port's | |
+| [`_stack_words`](godot/framecheck.gd#L1194) | — port's own, *check*: effects.gd stack_left's words against the game's stack | |
+| [`_tornado`](godot/framecheck.gd#L1206) | — port's own, *check*: whether a tornado is up | |
+| [`_effects`](godot/framecheck.gd#L1215) | — port's own, *check*: the first of the 128 slots that differs, and its bytes that do | |
+| [`_grid_of`](godot/framecheck.gd#L1230) | — port's own, *check*: the game's level_grid as a sequence begins: the level's, and what differs of it | |
+| [`_grid_differs`](godot/framecheck.gd#L1244) | — port's own, *check*: the port's cells and marks against the 64 000 bytes, or "" when alike | |
 
 ### [`godot/game.gd`](godot/game.gd)
 
@@ -1489,14 +1490,15 @@ The whole file is the port's own: **check** — labels for comparing the two win
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/loadscreen.gd#L41) | — port's own, *engine*: the title's screen put up: the menu's node over the "Data Loading" card, read_overlay_arg2's screen in it | |
-| [`_open`](godot/loadscreen.gd#L59) | — port's own, *engine*: the menu's node up: read_overlay_arg2's screen opened in it | |
-| [`_process`](godot/loadscreen.gd#L68) | — port's own, *engine*: the pad read once a rendered frame, for the menu's latch | |
-| [`_init_game`](godot/loadscreen.gd#L83) | `game:0x80014bd4` game_main | verified |
+| [`_ready`](godot/loadscreen.gd#L46) | — port's own, *engine*: game_main's order: its block, then the title's screen put up, the menu's node over the "Data Loading" card, read_overlay_arg2's screen in it | |
+| [`_open`](godot/loadscreen.gd#L63) | — port's own, *engine*: the menu's node up: read_overlay_arg2's screen opened in it | |
+| [`_process`](godot/loadscreen.gd#L72) | — port's own, *engine*: the pad read once a rendered frame, for the menu's latch | |
+| [`_init_game`](godot/loadscreen.gd#L87) | `game:0x80014bd4` game_main | verified |
 |  | `game:0x80017664` init_level_state | verified |
 |  | `game:0x80014c24` game_main+0x50 | verified |
-| [`_enter`](godot/loadscreen.gd#L140) | `game:0x80014db4` game_main+0x1e0 | verified |
-| [`_draw`](godot/loadscreen.gd#L174) | — port's own, *engine*: what read_overlay_arg2's screen stands over: the "Data Loading" card load_data_screen put up, or black | |
+| [`_enter`](godot/loadscreen.gd#L144) | `game:0x80014db4` game_main+0x1e0 | verified |
+| [`_draw`](godot/loadscreen.gd#L177) | — port's own, *engine*: what read_overlay_arg2's screen stands over: the "Data Loading" card load_data_screen put up, or black | |
+| [`draw_card`](godot/loadscreen.gd#L188) | `game:0x8003cacc` load_data_screen+0xf0 | verified |
 
 ### [`godot/loot.gd`](godot/loot.gd)
 
@@ -1766,12 +1768,12 @@ The whole file is the port's own: **check** — labels for comparing the two win
 | [`readout_test`](godot/menu.gd#L2346) | `game:0x8001a8e8` pause_menu+0x174 | transcribed |
 | [`cell_readout`](godot/menu.gd#L2355) | `game:0x8001a9dc` sub_8001a9dc | verified |
 | [`_open`](godot/menu.gd#L2363) | `game:0x8001a774` pause_menu | verified |
-| [`open_title`](godot/menu.gd#L2383) | `game:0x8001fa60` read_overlay_arg2 | transcribed |
+| [`open_title`](godot/menu.gd#L2383) | `game:0x8001fa60` read_overlay_arg2 | verified |
 | [`_title_probe`](godot/menu.gd#L2402) | — port's own, *engine*: the card asked (KFCard), and title_way's way taken | |
 | [`title_way`](godot/menu.gd#L2422) | `game:0x8001fad8` read_overlay_arg2+0x78 | verified |
 | [`title_box_args`](godot/menu.gd#L2433) | `game:0x8001fac0` read_overlay_arg2+0x60 | verified |
-| [`title_list`](godot/menu.gd#L2447) | `game:0x8001fc5c` sub_8001fc5c | transcribed |
-| [`_title_load`](godot/menu.gd#L2459) | `game:0x8001fdcc` sub_8001fc5c+0x170 | transcribed |
+| [`title_list`](godot/menu.gd#L2447) | `game:0x8001fc5c` sub_8001fc5c | verified |
+| [`_title_load`](godot/menu.gd#L2459) | `game:0x8001fdcc` sub_8001fc5c+0x170 | verified |
 | [`_title_answer`](godot/menu.gd#L2472) | — port's own, *engine*: read_overlay_arg2's answer handed to loadscreen.gd, which game_main's branch is | |
 | [`smith_list`](godot/menu.gd#L2487) | `game:0x80021dc0` smith_choose+0x2c | verified |
 | [`smith_press`](godot/menu.gd#L2504) | `game:0x80021ea8` smith_choose+0x114 | verified |
@@ -2504,21 +2506,21 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 | [`_use_world`](godot/selftest.gd#L9672) | — port's own, *helper*: a case's world, as KFUseItem.run takes it | |
 | [`_map_view`](godot/selftest.gd#L9703) | — port's own, *check* | |
 | [`_card_question`](godot/selftest.gd#L9829) | — port's own, *check* | |
-| [`_sage`](godot/selftest.gd#L9979) | — port's own, *check* | |
-| [`_pause_screen`](godot/selftest.gd#L10054) | — port's own, *check*: the PAUSE screen against the game's own | |
-| [`_smith`](godot/selftest.gd#L10132) | — port's own, *check* | |
-| [`_records_run`](godot/selftest.gd#L10263) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
-| [`_records`](godot/selftest.gd#L10280) | — port's own, *check* | |
-| [`_norm`](godot/selftest.gd#L10351) | — port's own, *check* | |
-| [`_inscriptions`](godot/selftest.gd#L10375) | — port's own, *check*: document.gd against readcheck.json | |
-| [`_page_quads`](godot/selftest.gd#L10421) | — port's own, *check*: a frame of the page's quads against the nodes' | |
-| [`_damage`](godot/selftest.gd#L10444) | — port's own, *check* | |
-| [`_scripts`](godot/selftest.gd#L10487) | — port's own, *check* | |
-| [`_equip`](godot/selftest.gd#L10556) | — port's own, *check* | |
-| [`_objects`](godot/selftest.gd#L10589) | — port's own, *check* | |
-| [`_directions`](godot/selftest.gd#L10624) | — port's own, *check* | |
-| [`_angles`](godot/selftest.gd#L10655) | — port's own, *check* | |
-| [`_levels`](godot/selftest.gd#L10684) | — port's own, *check* | |
+| [`_sage`](godot/selftest.gd#L9987) | — port's own, *check* | |
+| [`_pause_screen`](godot/selftest.gd#L10062) | — port's own, *check*: the PAUSE screen against the game's own | |
+| [`_smith`](godot/selftest.gd#L10140) | — port's own, *check* | |
+| [`_records_run`](godot/selftest.gd#L10271) | — port's own, *check*: a case's table and seq_state laid out as KFSeq keeps them | |
+| [`_records`](godot/selftest.gd#L10288) | — port's own, *check* | |
+| [`_norm`](godot/selftest.gd#L10359) | — port's own, *check* | |
+| [`_inscriptions`](godot/selftest.gd#L10383) | — port's own, *check*: document.gd against readcheck.json | |
+| [`_page_quads`](godot/selftest.gd#L10429) | — port's own, *check*: a frame of the page's quads against the nodes' | |
+| [`_damage`](godot/selftest.gd#L10452) | — port's own, *check* | |
+| [`_scripts`](godot/selftest.gd#L10495) | — port's own, *check* | |
+| [`_equip`](godot/selftest.gd#L10564) | — port's own, *check* | |
+| [`_objects`](godot/selftest.gd#L10597) | — port's own, *check* | |
+| [`_directions`](godot/selftest.gd#L10632) | — port's own, *check* | |
+| [`_angles`](godot/selftest.gd#L10663) | — port's own, *check* | |
+| [`_levels`](godot/selftest.gd#L10692) | — port's own, *check* | |
 
 ### [`godot/seq.gd`](godot/seq.gd)
 
@@ -2867,13 +2869,13 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `end:0x80011d04` end_entry | [`godot/ending.gd:69`](godot/ending.gd#L69) | `func _ready` | verified |
 | `end:0x80011d14` end_play_movie | [`godot/ending.gd:112`](godot/ending.gd#L112) | `func _start` | verified |
 | `end:0x80011f64` end_movie_rect | [`godot/ending.gd:47`](godot/ending.gd#L47) | `func rect` | verified |
-| `game:0x80014bd4` game_main | [`godot/loadscreen.gd:80`](godot/loadscreen.gd#L80) | `func _init_game` | verified |
-| `game:0x80014c24` game_main+0x50 | [`godot/loadscreen.gd:82`](godot/loadscreen.gd#L82) | `func _init_game` | verified |
+| `game:0x80014bd4` game_main | [`godot/loadscreen.gd:84`](godot/loadscreen.gd#L84) | `func _init_game` | verified |
+| `game:0x80014c24` game_main+0x50 | [`godot/loadscreen.gd:86`](godot/loadscreen.gd#L86) | `func _init_game` | verified |
 | `game:0x80014cf8` game_main+0x124 | [`godot/map.gd:41`](godot/map.gd#L41) | `func clear` | verified |
 | `game:0x80014d70` game_main+0x19c | [`godot/seq.gd:126`](godot/seq.gd#L126) | `func reset` | verified |
-| `game:0x80014db4` game_main+0x1e0 | [`godot/loadscreen.gd:139`](godot/loadscreen.gd#L139) | `func _enter` | verified |
-| `game:0x80014ddc` game_main+0x208 | [`godot/cutscene.gd:50`](godot/cutscene.gd#L50) | `func _ready` | verified |
-| `game:0x80014e4c` game_main+0x278 | [`godot/cutscene.gd:51`](godot/cutscene.gd#L51) | `func _ready` | transcribed |
+| `game:0x80014db4` game_main+0x1e0 | [`godot/loadscreen.gd:143`](godot/loadscreen.gd#L143) | `func _enter` | verified |
+| `game:0x80014ddc` game_main+0x208 | [`godot/cutscene.gd:47`](godot/cutscene.gd#L47) | `func _ready` | verified |
+| `game:0x80014e4c` game_main+0x278 | [`godot/cutscene.gd:48`](godot/cutscene.gd#L48) | `func _ready` | transcribed |
 | `game:0x80014f24` game_main+0x350 | [`godot/game.gd:66`](godot/game.gd#L66) | `other static` | partial |
 | `game:0x80014f24` game_main+0x350 | [`godot/player.gd:1315`](godot/player.gd#L1315) | `func _tick, line 1315` | verified |
 | `game:0x80014f74` game_main+0x3a0 | [`godot/player.gd:3970`](godot/player.gd#L3970) | `func _listen` | verified |
@@ -2930,7 +2932,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80017210` lob_solve | [`godot/collision.gd:291`](godot/collision.gd#L291) | `func lob_solve` | verified |
 | `game:0x8001749c` sub_8001749c | [`godot/ai.gd:1561`](godot/ai.gd#L1561) | `func lob_to` | verified |
 | `game:0x800175a8` vec_madd_s16 | [`godot/ai.gd:87`](godot/ai.gd#L87) | `func vec_madd_s16` | verified |
-| `game:0x80017664` init_level_state | [`godot/loadscreen.gd:81`](godot/loadscreen.gd#L81) | `func _init_game` | verified |
+| `game:0x80017664` init_level_state | [`godot/loadscreen.gd:85`](godot/loadscreen.gd#L85) | `func _init_game` | verified |
 | `game:0x8001796c` enter_current_level | [`godot/levelload.gd:295`](godot/levelload.gd#L295) | `func enter` | verified |
 | `game:0x80017a74` enter_current_level+0x108 | [`godot/levelin.gd:204`](godot/levelin.gd#L204) | `func entry5` | verified |
 | `game:0x80017aa4` world_shift | [`godot/crossing.gd:267`](godot/crossing.gd#L267) | `func shifted` | verified |
@@ -3024,11 +3026,11 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8001f31c` menu_button_config | [`godot/menu.gd:1033`](godot/menu.gd#L1033) | `func button_config_press` | verified |
 | `game:0x8001f4c0` apply_control_scheme | [`godot/pad.gd:138`](godot/pad.gd#L138) | `func apply` | verified |
 | `game:0x8001f8b4` menu_quit | [`godot/menu.gd:1677`](godot/menu.gd#L1677) | `func quit_press` | verified |
-| `game:0x8001fa60` read_overlay_arg2 | [`godot/menu.gd:2382`](godot/menu.gd#L2382) | `func open_title` | transcribed |
+| `game:0x8001fa60` read_overlay_arg2 | [`godot/menu.gd:2382`](godot/menu.gd#L2382) | `func open_title` | verified |
 | `game:0x8001fac0` read_overlay_arg2+0x60 | [`godot/menu.gd:2432`](godot/menu.gd#L2432) | `func title_box_args` | verified |
 | `game:0x8001fad8` read_overlay_arg2+0x78 | [`godot/menu.gd:2421`](godot/menu.gd#L2421) | `func title_way` | verified |
-| `game:0x8001fc5c` sub_8001fc5c | [`godot/menu.gd:2446`](godot/menu.gd#L2446) | `func title_list` | transcribed |
-| `game:0x8001fdcc` sub_8001fc5c+0x170 | [`godot/menu.gd:2458`](godot/menu.gd#L2458) | `func _title_load` | transcribed |
+| `game:0x8001fc5c` sub_8001fc5c | [`godot/menu.gd:2446`](godot/menu.gd#L2446) | `func title_list` | verified |
+| `game:0x8001fdcc` sub_8001fc5c+0x170 | [`godot/menu.gd:2458`](godot/menu.gd#L2458) | `func _title_load` | verified |
 | `game:0x8001fe9c` sub_8001fe9c | [`godot/menu.gd:2820`](godot/menu.gd#L2820) | `func card_box` | verified |
 | `game:0x8001ff94` sub_8001ff94 | [`godot/menu.gd:2821`](godot/menu.gd#L2821) | `func card_box` | verified |
 | `game:0x8002008c` menu_save | [`godot/menu.gd:2908`](godot/menu.gd#L2908) | `func open_save` | verified |
@@ -3290,8 +3292,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003bb04` draw_tile | [`godot/terrain.gd:107`](godot/terrain.gd#L107) | `func _own` | partial |
 | `game:0x8003bfd0` draw_terrain | [`godot/terrain.gd:51`](godot/terrain.gd#L51) | `func draw` | verified |
 | `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:176`](godot/compass.gd#L176) | `func faces` | verified |
-| `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:52`](godot/cutscene.gd#L52) | `func _ready` | transcribed |
-| `game:0x8003cacc` load_data_screen+0xf0 | [`godot/cutscene.gd:149`](godot/cutscene.gd#L149) | `func _draw_card` | transcribed |
+| `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:49`](godot/cutscene.gd#L49) | `func _ready` | transcribed |
+| `game:0x8003cacc` load_data_screen+0xf0 | [`godot/loadscreen.gd:187`](godot/loadscreen.gd#L187) | `func draw_card` | verified |
 | `game:0x8003d280` overlay_plane_18 | [`godot/game.gd:285`](godot/game.gd#L285) | `func plane_quads` | verified |
 | `game:0x8003d38c` overlay_plane_19 | [`godot/game.gd:286`](godot/game.gd#L286) | `func plane_quads` | verified |
 | `game:0x8003d41c` overlay_plane_17 | [`godot/game.gd:287`](godot/game.gd#L287) | `func plane_quads` | verified |
@@ -3757,7 +3759,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80060b0c` records_talkers | [`godot/seq.gd:182`](godot/seq.gd#L182) | `func talkers` | verified |
 | `game:0x80060c54` records_talker | [`godot/seq.gd:204`](godot/seq.gd#L204) | `func talker` | verified |
 | `game:0x80060cd0` seq_record_of | [`godot/seq.gd:219`](godot/seq.gd#L219) | `func record_of` | verified |
-| `game:0x80060d20` str_play | [`godot/cutscene.gd:53`](godot/cutscene.gd#L53) | `func _ready` | transcribed |
+| `game:0x80060d20` str_play | [`godot/cutscene.gd:50`](godot/cutscene.gd#L50) | `func _ready` | transcribed |
 | `game:0x80060fd4` str_play+0x2b4 | [`godot/crossing.gd:499`](godot/crossing.gd#L499) | `func movie_path` | transcribed |
 | `game:0x80061918` cutscene_reset | [`godot/scenes.gd:61`](godot/scenes.gd#L61) | `func reset` | verified |
 | `game:0x80061940` cutscene_step | [`godot/scenes.gd:99`](godot/scenes.gd#L99) | `func step` | verified |

@@ -32,7 +32,8 @@ var saves_run := 0                  # saves held byte for byte
 var cards_run := 0                  # menus with a card in the slot
 var menus_run := 0                  # how many were
 var then := {}                      # the frames on the level the port is on its way into
-var start := []                    # the title's answer the next game begins on, a slot and what it holds
+var start := {}                    # the title's screen the next game begins on, as tools/menuframe.py title leaves it
+var start_why := ""                # and what of it the port did otherwise
 var cut := []                       # the frame that led to that level, its word, pages and menus, when it ends there
 var walked := false                 # those of a level walked into
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
@@ -91,9 +92,9 @@ func _process(dt: float) -> bool:
 		var ls := Node2D.new()
 		root.add_child(ls)
 		ls.set_script(LOADSCREEN)              # its _ready's title is not run, only what it answers
-		ls._enter(int(start[0]), {} if str(start[1]) == "" else KFCard.restore(str(start[1]).hex_decode()))
+		_title_as(ls)
 		ls.queue_free()
-		start = []
+		start = {}
 		return false
 	if world == null:
 		world = current_scene
@@ -124,10 +125,33 @@ func _process(dt: float) -> bool:
 	return false
 
 
+# The title's screen on the game's own words (read_overlay_arg2), over the same
+# card, and the game its answer begins.
+# @port check -- loadscreen.gd's block and menu, and what they answer
+func _title_as(ls) -> void:
+	ls._init_game()
+	var menu := KFMenu.new()
+	root.add_child(menu)
+	KFMenu.load_data()
+	var answer := []
+	menu.open_title(int(start["choice"]), func(slot, f): answer.append_array([slot, f]))
+	menu_why = ""
+	_menu_whole(menu, start)
+	start_why = menu_why
+	if start_why == "" and (answer.is_empty() or int(answer[0]) != int(start["answer"])):
+		start_why = "the title's answer: the game %d, the port %s" % [int(start["answer"]), str(answer.slice(0, 1))]
+	menu.queue_free()
+	ls._enter(int(start["answer"]), answer[1] if answer.size() > 1 else {})
+
+
 # What a level walked into has to be as its frames begin, before anything of
 # the game's is put into it.
 # @port check -- what the frames after do not hold: rand, the things made, who is speaking, the flames, or "" when alike
 func _walked_in(s: Dictionary, pl, an) -> String:
+	if start_why != "":
+		var why := start_why
+		start_why = ""
+		return why
 	if KFGame.current_level() != level or int(pl._level()) != level:
 		return "the level %d" % int(KFGame.level)
 	if KFRand.next != int(s["seed"]):
@@ -479,7 +503,7 @@ func _page_whole(doc, m: Array) -> void:
 # @port check -- one menu, word for word
 func _menu_whole(menu, m: Dictionary) -> void:
 	var words: Array = m["words"]
-	var heard := [] if str(m["menu"]) == "save" else [0xC]      # the opening's own, played as it came up; the save's comes after its card
+	var heard := [] if str(m["menu"]) in ["save", "title"] else [0xC]      # the opening's own, played as it came up; the save's comes after its card
 	var pages := []
 	var used := 0
 	var was := ""
@@ -493,10 +517,10 @@ func _menu_whole(menu, m: Dictionary) -> void:
 		out.close()
 	while str(menu.state) != "":
 		var up := str(menu.state)
-		if up != was and up in ["load_probe", "loading", "load_box", "save_probe", "saving", "save_box"]:
-			boxes.append("probe" if up.ends_with("probe") else str(menu.save_box) if up == "save_box"
+		if up != was and up in ["title_probe", "title_box", "load_probe", "loading", "load_box", "save_probe", "saving", "save_box"]:
+			boxes.append("probe" if up.ends_with("probe") else str(menu.save_box) if up == "save_box" else str(menu.title_box) if up == "title_box"
 				else "load_failed %d" % int(menu.load_answer) if up == "load_box" else up)
-		if m.has("card") and up in ["load_probe", "loading", "save_probe", "saving"]:      # the card's own time, no word read
+		if m.has("card") and up in ["title_probe", "load_probe", "loading", "save_probe", "saving"]:      # the card's own time, no word read
 			was = up
 			menu._step(0)
 			heard += menu.heard
@@ -539,11 +563,12 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	var o: Array = [int(KFGame.sound[0]), int(KFGame.sound[1])] + KFGame.display.slice(0, 4) \
 		+ [int(KFGame.sound[2]), KFPad.action_type, KFPad.move_type, int(KFGame.display[4])]
 	var shut := str(menu.state) == ""
+	var kept := 7 if str(m["menu"]) != "title" else 6 if int(m["answer"]) < 0 else 3      # a save read has gone over the rest by now: _walked_in has the whole of it
 	for e in [["the words read", words.size(), used if shut else -1], ["the sounds", ints.call(m["heard"]), heard],
 			["the pages read", ints.call(m["pages"]), pages], ["the options", ints.call(m["options"]), o.map(func(v): return int(v))],
 			["the bindings", ints.call(m["bind"]), Array(KFPad.binding)],
 			["the cursors", ints.call(m["cursors"]), Array(KFGame.cursors) + [int(KFGame.sell_cursor)]],
-			["shop 0's stock", str(m["shop"]), KFGame.shop0.hex_encode()]]:
+			["shop 0's stock", str(m["shop"]), KFGame.shop0.hex_encode()]].slice(0, kept):
 		if menu_why == "" and str(e[1]) != str(e[2]):
 			menu_why = "a menu of %d words, %s: the game %s, the port %s" % [words.size(), str(e[0]), str(e[1]), str(e[2])]
 	if m.has("card"):

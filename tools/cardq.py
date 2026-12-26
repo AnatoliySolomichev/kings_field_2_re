@@ -282,6 +282,31 @@ def held_runs(n=300, seed=0x9D8):
     return [held_run(ram, rng) for _ in range(n)]
 
 
+DATA_SCREEN, DATA_QUAD = 0x8003C9DC, 0x8003C868
+DATA_STANDS = (0x80061E00, 0x80062284, 0x80062264, 0x80043B38)      # the seek, the read, its end, the TIM's upload
+
+
+def data_card():
+    """load_data_screen run whole, the disc and the screen stood in for: what it
+    hands sub_8003c868 for each quad -- the corners, u, v, their extent, the
+    page, the CLUT and the three colours."""
+    with open(os.path.join(ROOT, "data", "symbols.json")) as fh:
+        named = {v["name"]: int(a, 16) for a, v in json.load(fh).items() if a.startswith("0x") and "name" in v}
+    import mips
+    exe = mips.load("game")
+    ram = bytearray(0x200000)
+    ram[exe.base & 0x1FFFFF:(exe.base & 0x1FFFFF) + exe.size] = exe.bytes(exe.base, exe.size)
+    cpu, quads = mipsrun.CPU(ram), []
+    cpu.r[28] = mipsrun.GP
+    cpu.hooks.update({a: lambda c: 0 for a in DATA_STANDS + tuple(
+        named[k] for k in ("PutDispEnv", "PutDrawEnv", "SetDispMask", "DrawSync")) + (mipsrun.VSYNC,)})
+    cpu.hooks[0x800648CC] = lambda c: 1                 # CdSearchFile: found
+    cpu.hooks[DATA_QUAD] = lambda c: quads.append(
+        list(c.r[4:8]) + [c.rd(c.r[29] + 0x10 + 4 * i, 4) for i in range(10)]) or 0
+    cpu.call(DATA_SCREEN)
+    return quads
+
+
 def export(out_dir):
     cs, rs, ts = cases()
     hs = held_runs()
@@ -290,7 +315,7 @@ def export(out_dir):
                             "over menu1, and its runs on scripted pads, and on a pad that changes a "
                             "blank at a time with the drain and the latch the game's own; "
                             "read_overlay_arg2 run whole with the card stood in",
-                   "cases": cs, "runs": rs, "titles": ts, "held": hs},
+                   "cases": cs, "runs": rs, "titles": ts, "held": hs, "data_card": data_card()},
                   fh, separators=(",", ":"))
     return len(cs), len(rs) + len(ts) + len(hs)
 
@@ -301,6 +326,7 @@ def main():
         n, r = export(a[1] if len(a) > 1 else os.path.join(ROOT, "out", "godot"))
         print(f"cardq.json: {n} frames, {r} runs")
         return 0
+    print(f"  the Data Loading card, load_data_screen's own: {len(data_card())} quads handed to sub_8003c868")
     cs, rs, ts = cases()
     if not cs:
         print("  no menu1 snapshot to run the card's question over")

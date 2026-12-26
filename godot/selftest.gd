@@ -9965,7 +9965,15 @@ func _card_question() -> bool:
 					int(t["answer"]), str(t["heard"])]
 	print("the title's screen: %d of %d runs of read_overlay_arg2 as the game's own takes them, the card stood in -- every box and its lines, the waits, the sound, the list and the answer" % [
 		titles - titles_bad, titles])
-	bad += titles_bad + held_bad
+	var quads: Array = _ints_deep(d.get("data_card", []))
+	var mine := []
+	for q in load("res://loadscreen.gd").CARD_QUADS:
+		mine.append((q as Array).slice(0, 8) + [0xFF, 0x1F, q[8], q[9], q[9], q[9]])
+	var card_bad := 0 if str(mine) == str(quads) else 1
+	print("the Data Loading card: its %d quads %s as load_data_screen hands them over" % [quads.size(), "are" if card_bad == 0 else "are NOT"])
+	if card_bad != 0 and first == "":
+		first = "the Data Loading card: godot %s, the game %s" % [str(mine), str(quads)]
+	bad += titles_bad + held_bad + card_bad
 	if first != "":
 		print("  first difference: " + first)
 	return bad == 0 and runs_bad == 0
