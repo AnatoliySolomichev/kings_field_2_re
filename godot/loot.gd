@@ -1066,7 +1066,10 @@ func _play_frames(m: Dictionary) -> void:
 	var frames: Array = m.get("frames", [])
 	if frames.is_empty():
 		return
-	for k in frames[0]:
+	var taken := {}                       # every record in them: a scene may take two away, one after the other
+	for fr in frames:
+		taken.merge(fr)
+	for k in taken:
 		var b := PackedByteArray()
 		b.resize(KFLevelIn.OSTRIDE)
 		for i in KFLevelIn.OSTRIDE:

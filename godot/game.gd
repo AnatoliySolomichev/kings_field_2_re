@@ -206,12 +206,24 @@ static func screen_fade(mode: int, r: int, g: int, b: int) -> void:
 	render_flags[0] = mode & 0xFF
 
 
+# The two records of the rectangles over the screen, at 0x801aeafe and
+# 0x801aeb06: what a frame's sub_8003d8ec and sub_8003da10 leave stands until
+# the reset, and a rectangle's colour is its record's over the count.
+static var tints := no_tints()
+
+
+# @port helper -- the two records as render_flags_reset leaves them
+static func no_tints() -> Array:
+	return [[0, 1, 0, 0, 0], [0, 1, 0, 0, 0]]
+
+
 # render_flags_reset (0x80034180): eleven flags at 0x801aeafa..0x801aeb0c back
 # to their defaults, second in game_main's frame -- the fade's mode 0xff,
 # 0x801aeafe 0, 0x801aeaff 1, 0x801aeb00..05 0, 0x801aeb06 0, 0x801aeb07 1,
 # 0x801aeb08..0d 0.
 # @orig game:0x80034180 render_flags_reset  status:verified -- tools/against.py, 21 of 21 cases of the game's own: the seventeen bytes it writes
 static func render_flags_reset() -> void:
+	tints = no_tints()
 	screen[0] = 0xFF
 	render_flags[0] = 0xFF
 	render_flags[4] = 0

@@ -1897,6 +1897,25 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: two flashes in a frame, and the second thing a scene takes (2026-12-26).**
+Sequences of two hundred frames (`tools/worldframe.py --frames 200`), where they
+had been of sixty:
+
+* **A flash after a light was twice as strong.** The two records of the screen's
+  rectangles stand from `render_flags_reset` to the next, and a rectangle's
+  colour is its record's over the count: the last of a light's frames leaves a
+  count of one and black, so the paralysis's orange after it in the same frame
+  is halved. The port made the records anew at every `status_tick`; they are
+  `KFGame.tints` now, and only the reset empties them.
+* **Of two things a scene takes away the second stayed.** On levels 4, 13 and 26
+  a scene's end fades two objects out, one after the other, over frames of its
+  own. `loot.gd _play_frames` kept the records as the code left them for what
+  its first frame showed, and put only those back at the end: the second was
+  left faded out and still there, its type never 0xff.
+
+And what a creature's earth wave takes from the stack is left out of the check
+as the spells' is: its volley hands it the velocity of whatever aimed before.
+
 **Found later, and fixed: the sounds were brighter than the chip's (2026-12-26).**
 The SPU plays a sample back through a Gaussian over four of its points,
 whatever the pitch, and Godot along the straight line between two: the port's

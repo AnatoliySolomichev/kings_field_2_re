@@ -106,6 +106,7 @@ func _ready() -> void:
 		player.place_on_terrain()               # 0x800292e4, game_main's 0x80014e1c
 	if status_back:
 		status_back = false
+		KFGame.render_flags_reset()             # 0x800292f4
 		player._status()                        # sub_80030e14, 0x80029304
 	if scene_back >= 0:
 		var n := scene_back

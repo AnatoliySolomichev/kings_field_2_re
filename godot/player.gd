@@ -231,7 +231,6 @@ var flash := 0
 # poison; sub_80030e14 takes `flash` off it every frame and adds red over the
 # screen by it.
 var flash_colour := 0
-var tints_now := []                  # this frame's two rectangles (status_tick)
 var flash_rgb := []                  # a light ramp's colour this frame (flash_frame), else []
 # What player_recalc_stats leaves (KFEquip.recalc, recalc_stats below): the
 # eight offense ratings a blow carries (0x801b2538), the eight defence ones a
@@ -2577,8 +2576,8 @@ func _caps() -> void:
 		# and every fourth frame flashes orange (0x800313ac), into this
 		# frame's records after sub_80030e14's
 		if (int(caps["paralysis"]) & 3) == 3:
-			_tint(tints_now, 1, [0x3C, 0x1E, 0], 0xC00, true)
-			_tints(tints_now)
+			_tint(KFGame.tints, 1, [0x3C, 0x1E, 0], 0xC00, true)
+			_tints(KFGame.tints)
 	# 0x800313b4: Seath's sword's guard (0x801b25b4) halves both caps
 	if guard != 0:
 		speed_cap >>= 1
@@ -3638,12 +3637,11 @@ const CARRIED := ["facing", "pitch", "pitch_rate", "roll", "vstate", "vvel", "st
 # 0x1000 at most; the curse (0x801b255e) adds (0x1e, 0x1e, 0xa), and its
 # level back at 0 runs player_recalc_stats. `st` holds the eight fields;
 # the answer is the two rectangles' records ([count, mode, r, g, b], mode 1
-# adding and 2 subtracting), the two lighting intensities (-1: none) and the
+# adding and 2 subtracting) with these on what `tints` had, the two lighting intensities (-1: none) and the
 # recalculations.
 # @orig game:0x80030e14 sub_80030e14  status:verified -- tools/status.py: 84 of 84 runs, the game's own over the snapshots frame for frame, fields, tints and the 48 lighting records; the self-test this to it
 # @orig game:0x80030b24 sub_80030b24  status:verified -- through status_tick
-static func status_tick(st: Dictionary) -> Dictionary:
-	var tints := [[0, 1, 0, 0, 0], [0, 1, 0, 0, 0]]
+static func status_tick(st: Dictionary, tints := KFGame.no_tints()) -> Dictionary:
 	var out := {"tints": tints, "dark": -1, "light": -1, "recalc": 0}
 	var r := _ramp_status(st, "dark_lv", "dark_t", 0x40, 0xC00)
 	if r != -1:
@@ -3727,17 +3725,16 @@ func _status() -> void:
 	var st := {"dark_lv": dark[0], "dark_t": dark[1], "light_lv": light[0],
 		"light_t": light[1], "curse_lv": curse[0], "curse_t": curse[1],
 		"flash": flash_colour, "flash_step": flash}
-	var out := status_tick(st)
+	var out := status_tick(st, KFGame.tints)
 	dark = [int(st["dark_lv"]), int(st["dark_t"])]
 	light = [int(st["light_lv"]), int(st["light_t"])]
 	curse = [int(st["curse_lv"]), int(st["curse_t"])]
 	flash_colour = int(st["flash"])
 	if int(out["recalc"]) > 0:
 		recalc_stats()
-	tints_now = out["tints"]
 	if not flash_rgb.is_empty():
-		_tint(tints_now, 1, flash_rgb, KFFountains.HALF, true)
-	_tints(tints_now)
+		_tint(KFGame.tints, 1, flash_rgb, KFFountains.HALF, true)
+	_tints(KFGame.tints)
 	var sc := get_node_or_null("../Scroll")
 	if sc and sc.has_method("set_lights"):
 		sc.call("set_lights", int(out["dark"]), int(out["light"]))
