@@ -137,23 +137,6 @@ finish, none of them blocking:
   and fine tune (`sound_play`'s key-on, `0x8006dce8`, read for its arguments),
   the ADSR words, and a sequencer for the 23 SEQs -- libsnd's own, which is
   in GAME.EXE and has not been read.
-* **The title runs twice too fast in the port** (read 2026-12-26, not fixed
-  yet). `frame_end` closes every frame of the title with `VSync(2)`
-  (`open:0x80013428`), so it runs at 30 frames a second and gives up after
-  12.5 seconds; `godot/opening.gd` runs it at 60. Read off `open_main` with it:
-  * after a timeout and L1.S an attract movie plays before the title comes
-    back, unless START ended L1.S (`0x800120a4`); the port goes to the title at
-    once. Which of the two movies is next turns with each one played, and START
-    during one does not change it (`0x80011f00..0x80011f24`);
-  * NEW waits 30 blanks before the story (`0x800120e4`);
-  * a movie cut short has the CD's volume brought down over 63 blanks with its
-    last picture standing (`0x80013a10`), and `play_movie` waits for the pad to
-    be let go (`0x80013a4c`), so a START held does not cut the title's fade-in;
-  * after the fade-in the pad is waited for with nothing drawn (`0x80012034`);
-    the port's entries pulse on and its clock counts.
-
-  To hold it whole: `open_main` run by mipsrun over a scripted pad, step by
-  step between its waits, against `opening.gd`'s `_tick`.
 
 Also worth doing and cheap: the port shows a still where the game plays a
 movie. `tools/str.py` decodes any frame correctly but is pure Python, so
@@ -1909,6 +1892,29 @@ A freeze of the game's own came out of it too: `player_horizontal` never
 returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
+
+**Found later, and fixed: the title runs at 30 frames a second, and its sequence is the game's (2026-12-26).**
+`frame_end` closes a frame with `VSync(2)` (`open:0x80013428`); the port ran
+the title at 60, so the entries pulsed twice too fast, a choice faded in 0.8
+of a second for 1.6 and the title gave up after 6 seconds for 12.5.
+`godot/opening.gd` is written again as `OPEN.EXE` has it, one routine down the
+page that waits where the game waits, and with that came:
+* after a title left alone and the FromSoftware logo an attract movie comes
+  before the title again, unless START ended the logo (`0x800120a4`); which of
+  the two is next turns with each one played, and START on the ASCII logo makes
+  it `M1.S` (`0x80011f00`);
+* a movie cut short, and `M0.S` at its end, keeps its last picture while the
+  sound goes down over 63 blanks (`0x800139f0`); then the pad is waited for
+  (`0x80013a4c`), so a START held does not cut the title's fade-in too;
+* the fade-in over, the screen stands until the pad is let go (`0x80012034`);
+* the card is asked for its saves each time the title is up (`0x80011fdc`), not
+  once at the start;
+* `NEW` waits 30 blanks before the story (`0x800120e0`), BOOT.md said 29.
+Held whole: `tools/title.py main_runs` runs `OPEN.EXE`'s own `open_main` from
+its entry to its return over 40 scripted pads and cards, the movies a few
+frames long, and the self-test the port beside it: 40 of 40 runs, 28 269 of
+28 269 waits. Of 22 ways to break the port all 22 are caught, two of them only
+since the scripts leave the title alone after a START and change the card.
 
 **Found later, and fixed: the darkness and the light go into the light table, not over the picture (2026-12-26).**
 The curse of darkness, the light, the groundal shield and the healing spells

@@ -698,6 +698,15 @@ from the game's own runs, which the self-test holds `godot/opening.gd`'s
 `layer_c`, `confirm_plan`, `title_menu`, `play_sound` and the bank's header
 to ("the title's menu").
 
+`main_runs` runs `open_main` **whole**, from its entry to its return: the pad a
+word for each wait, the card answering anew each time it is asked, the movies
+two to nine frames long, and what is the disc's, the card's and the chip's
+stood in for. A step is what the program does between two waits: the blanks it
+waits, the primitives of the frame it puts up, the CD's volume, the calls. One
+run in eight presses START on the first logo and then leaves the title alone.
+The self-test runs `opening.gd`'s `open_main` beside it ("open_main whole": 40
+of 40 runs, 28 269 waits).
+
 `ticks.py --check` also runs **level_overlay_tick whole**, GAME.EXE's own,
 over every level with the flag `0x65` branch both ways (`whole_check`):
 **1120 of 1120** runs; the self-test holds `ticks.gd overlay_tick` to it,

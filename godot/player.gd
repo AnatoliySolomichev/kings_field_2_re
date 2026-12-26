@@ -1555,9 +1555,9 @@ static func _period(c: int, period: int) -> bool:
 
 # worn_tick on the player, at the controller's end: what it leaves in the
 # HP, MP, the paralysis and the poison; a throw at 0 HP; the groundal
-# shield's blend to the world's shader, [] when it is not worn. F3's test,
+# shield's blend into the frame's tile_look, when it is worn. F3's test,
 # the port's, keeps the HP it would take, as it does the poison's.
-# @port helper -- worn_tick on the player, the shader and the throw
+# @port helper -- worn_tick on the player, the light table and the throw
 func _worn() -> void:
 	var sky := get_node_or_null("../Sky")
 	var st := {"clock": clock, "weapon": weapon_id, "worn": worn, "hp": hp,

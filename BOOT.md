@@ -177,7 +177,16 @@ into the back buffer, a `LoadImage`, `frame_end`, and then `PadRead(1)`:
 * otherwise it runs to the end of the file and returns 0.
 
 `open_main` treats 1 as "the player wants the title screen now" and anything
-else as "carry on down the chain", which is what makes the attract loop.
+else as "carry on down the chain", which is what makes the attract loop: after
+the title's timeout and `play_movie(4)` one of the two attract movies plays
+too, unless that answered 1. Which one is `$s4`, turned by each one played and
+set by a START on the ASCII logo.
+
+Round the frames `play_movie` brings the CD's volume up (0 to `0x7e`, a vertical
+blank every eighth step: 16) and, when the movie was cut short or is `M0.S`,
+down (`0x7f` to 1, a blank every second: 63), the last picture standing; any
+other that ran out has it put to 0. Then the disc paused, the pad let go, three
+blanks while the two screens are put back.
 
 `\OP\M2.S` is not in that table. `play_title_music` (`0x8001273c`) streams it
 separately behind the title screen, and its video track is 16×16 — so what that
@@ -296,7 +305,7 @@ which opens, writes and erases `bu00:BASLUS-00255TEMP`) followed by
 ### What choosing `NEW` does
 
 1. `*overlay_arg2 = 0`.
-2. Because it is zero, `open_main` waits 29 vertical blanks and plays
+2. Because it is zero, `open_main` waits 30 vertical blanks and plays
    `play_movie(2)` — `\OP\M3.S`, the opening story. Choosing `CONTINUE` skips
    it, which is the only place the two answers diverge inside `OPEN.EXE`.
 3. `*next_exe = 1`, `*overlay_arg = 0`.
@@ -304,7 +313,7 @@ which opens, writes and erases `bu00:BASLUS-00255TEMP`) followed by
    `ResetGraph(1)`, and `open_main` returns.
 5. The shell reads `next_exe`, loads `GAME.EXE` and `Exec`s it.
 
-**In the port:** [godot/opening.gd](godot/opening.gd) runs that state machine
+**In the port:** [godot/opening.gd](godot/opening.gd) runs that sequence
 over the images `tools/opening.py` extracts, at the coordinates above. The
 `Program Loading` screen is the two quads `open_main+0x3e4` files off the card
 at VRAM (960, 0), on a display of 320 x 240 (`SetDefDispEnv(..., 0x140,
@@ -363,7 +372,7 @@ numbers fall out of that which nothing here had settled: the movies run at
 the stream. `tools/str.py` is still this project's own reading of the format
 and is what checked it; ffmpeg is how the port gets the pixels without a fast
 decoder. If the transcodes are missing, `opening.gd` falls back to one decoded
-still per movie and the state machine runs the same.
+still per movie and the sequence runs the same.
 
 ---
 
@@ -574,11 +583,11 @@ now takes its input through the slots instead of reading keys directly.
 | `shell_main` (`SLUS_002.55` `0x80010038`) | `boot.gd`, `_exec` and `overlay_returned` |
 | `next_exe`, `overlay_arg`, `overlay_arg2` | `boot.gd`, the three static variables |
 | `init_graphics` (`OPEN` `0x80012500`) | `boot.gd`, `_fit` — the 640×240 screen and its 4:3 stretch |
-| `open_main` (`OPEN` `0x80011e14`) | `opening.gd`, `_tick` |
-| `play_movie` (`OPEN` `0x800136d8`) | `opening.gd`, `_movie_tick` — the same skip rules over a still |
+| `open_main` (`OPEN` `0x80011e14`) | `opening.gd`, `open_main`, `_attract` |
+| `play_movie` (`OPEN` `0x800136d8`) | `opening.gd`, `play_movie` |
 | `end_main`, `end_play_movie`, `end_movie_rect` (`END` `0x800119b8`, `0x80011d14`, `0x80011f64`) | `ending.gd`, `plan`, `_start`, `rect` |
-| `title_layer_a/b/c` (`0x8001279c`, `0x80012b0c`, `0x80012ea0`) | `opening.gd`, `_draw_title` |
-| `title_menu` (`OPEN` `0x800131ac`) | `opening.gd`, `_title_tick` |
+| `title_layer_a/b/c` (`0x8001279c`, `0x80012b0c`, `0x80012ea0`) | `opening.gd`, `layer_ab`, `layer_c` |
+| `title_menu` (`OPEN` `0x800131ac`) | `opening.gd`, `title_menu` |
 | `load_opening_data` (`OPEN` `0x80012494`) and `OP.D` | `tools/opening.py`, into `out/godot/opening/` |
 | `PadRead` (`GAME` `0x800785ac`) | `pad.gd`, `read` |
 | `buttons` / `buttons_prev` (`0x801b265c`, `0x801b265e`) | `pad.gd`, `now` and `prev`, filled by `poll` |
@@ -618,13 +627,13 @@ inversion, the fourteen binding slots and all eleven schemes.
 
 * `TURN_RATE` in `player.gd`. `player_look` (`0x8002f5c0`) and `player_turn`
   (`0x8002fe1c`) hold the real rate and neither is transcribed.
-* `FADE` and `STILL_FRAMES` in `opening.gd`. The first stands in for the fade
-  `title_layer_a` runs itself; the second only matters when a movie could not
-  be transcoded.
-* The **title screen's** frame rate. It counts 376 frames, and whether that is
-  six seconds or twelve depends on whether its loop runs at 60 or 30 — the same
-  open question `player.gd`'s `TICK_HZ` carries. The *movies* are settled at 15
-  a second, off the stream itself.
+* `STILL_FRAMES` in `opening.gd`, which only matters when a movie could not be
+  transcoded, and `CARD_STANDS`, how long the `Program Loading` card is up while
+  the console reads `GAME.EXE` off the disc.
+
+The title's frame rate was a question here until 2026-12-26: `frame_end`
+(`open:0x80013418`) ends in `VSync(2)`, so it is 30 a second and the 376 frames
+twelve and a half seconds. The movies are 15 a second, off the stream itself.
 
 **Not done:**
 

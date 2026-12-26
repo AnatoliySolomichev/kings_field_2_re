@@ -60,6 +60,11 @@ logged; its own `title_menu` over strewn pad words, words kept, choices and
 save counts, `play_sound` stood in for; its own `play_sound` over strewn
 arguments, SsUtKeyOn and the tick stood in for; and its own `init_sound`
 and `sub_800126ac` over the disc's OP.D, what is the console's stood in for.
+
+**`open_main` whole** (`main_runs`): from its entry to its return, a word of
+the pad for each wait, the card asked anew each time, the movies a few frames
+long. What the program does between two waits is a step; the self-test runs
+godot/opening.gd's beside it, step by step.
 """
 import json
 import os
@@ -641,7 +646,152 @@ def movie_rect_check(out=sys.stdout):
     return ok == len(runs)
 
 
+# --- the whole of open_main -----------------------------------------------------------
+OPEN_MAIN, PLAY_MOVIE, FROM_GAME, CHOSEN_AT = 0x80011E14, 0x800136D8, 0x800102F8, 0x800102FA
+TITLE_MUSIC, CARD_PROBE, CARD_LIST = 0x8001273C, 0x80014174, 0x80014264
+FRAME_AT, MOVIE_IMAGE = GP + 0x40, 0x80013F50
+ENV, ENV_B, PRIMS_AT = 0x800A6F00, 0x800A7374, 0x470
+START, CIRCLE, CROSS, UP, DOWN, SQUARE, TRIANGLE = 0x800, 0x20, 0x40, 0x1000, 0x4000, 0x80, 0x10
+HELD = (0x8001203C, 0x80013A54)         # where open_main and play_movie wait for the pad to be let go
+# what is the console's or the disc's: the interrupts, the heap, the CD, the pad, the card, the
+# sound and the graphics brought up, OP.D and its bank, the environments, the stream and its decoder
+STANDS = (0x800136C0, 0x8001F21C, 0x80014B70, INIT_SOUND, OPEN_BANK, 0x80013E28, 0x80013C94, 0x80013B6C, 0x80014D30, 0x80014DAC,
+          0x8001D880, 0x80026A64, 0x800140D4, DRAW_SYNC)
+STANDS_NAMED = ("heap_init", "CdInit", "PadInit", "card_init", "init_graphics", "PutDrawEnv", "PutDispEnv", "load_opening_data",
+                "card_start", "card_stop", "SetDefDrawEnv", "SetDefDispEnv", "PadStop", "ResetGraph", "ClearOTagR", "DrawOTag")
+
+
+def _script(rng, quiet):
+    """The pad, a word a step: nothing for a while, then a press held a few
+    steps; or, `quiet`, START while the first movie's volume comes up or in it,
+    and the title left alone a round or two."""
+    out = [0] * rng.randrange(17) + [START] * rng.randrange(18, 40) + [0] * rng.randrange(700, 1700) if quiet else []
+    while len(out) < 4000:
+        out += [0] * rng.choice((1, 3, 20, 60, 150, 420))
+        out += [rng.choice((START, CIRCLE, CROSS, UP, DOWN, SQUARE, TRIANGLE, 1, UP | START, DOWN | CIRCLE))] * rng.choice((1, 1, 2, 5))
+        if rng.random() < 0.3:
+            out += [rng.choice((UP, DOWN, CROSS, START))] * rng.choice((1, 2))
+    return out
+
+
+def main_runs(n=40, seed=0x7175, most=2600):
+    """OPEN.EXE's own open_main whole, from its entry to its return: which way
+    it was entered, what the card answers each time and the pad scripted, the
+    movies two to nine frames long. A step is what the program does between
+    two waits -- a frame (VSync(2)), a VSync(0), a read of the pad that is not
+    let go yet -- and carries [the blanks it waits, the primitives put up, the
+    CD's volume where it was set, and what else was called: a movie, the main
+    volume, the music, its pause, the menu's sounds]."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "symbols_open.json")) as fh:
+        named = {v["name"]: int(a, 16) for a, v in json.load(fh).items() if a.startswith("0x")}
+    out = []
+    for i in range(n):
+        rng = random.Random(seed * 100 + i)
+        cpu = _cpu()
+        back, cards = i % 2, [rng.choice((0, 0, 1, 3, -1)) for _ in range(8)]       # -1: no card in the slot
+        pads, lens = _script(rng, i % 8 == 2), [rng.randrange(2, 10) for _ in range(60)]
+        steps, cur, drawn, films, asked = [], {"cd": None, "did": []}, [], [], []
+        cpu.wr(FROM_GAME, 1, back)
+        cpu.wr(ENV + PRIMS_AT, 4, PRIM)
+        cpu.wr(ENV_B + PRIMS_AT, 4, PRIM + 0x8000)
+        cpu.wr(GP, 4, 0x800102FC)
+
+        def step(blanks, shown=None):
+            steps.append([blanks, shown, cur["cd"], cur["did"]])
+            cur.update(cd=None, did=[])
+            if len(steps) >= most:
+                raise StopIteration
+
+        def pad(c):
+            w = pads[len(steps)]
+            if w and c.r[31] in HELD:
+                step(1)
+            return w
+
+        def vsync(c):
+            step(1)
+            return 0
+
+        def caught(c):
+            a = c.r[5]
+            h, b = (lambda o: c.rd(a + o, 2)), (lambda o: c.rd(a + o, 1))
+            drawn.append([b(4), b(5), b(6), h(8), h(0xA), h(0x20), h(0x22), b(0xC), b(0xD), b(0x24), b(0x25), h(0xE), (b(7) >> 1) & 1])
+            return 0
+
+        def did(what, *regs):
+            return lambda c: cur["did"].append([what] + [c.r[r] if r < 32 else c.rd(c.r[29] + r - 32, 4) for r in regs]) or 0
+
+        def films_in(c):
+            cur["did"].append(["movie", c.r[4]])
+            films.append(c.r[4])
+            c.wr(FRAME_AT, 4, 0)
+            cur["left"] = lens[len(films)]
+
+        def image(c):                          # the stream's own frame number: its last, after so many
+            cur["left"] -= 1
+            c.wr(FRAME_AT, 4, 1 if cur["left"] > 0 else 0x7000)
+            return 0
+
+        cpu.hooks.update({a: lambda c: 0 for a in STANDS})
+        cpu.hooks.update({named[k]: lambda c: 0 for k in STANDS_NAMED})
+        cpu.hooks.update({
+            ADD_PRIM: caught, PAD_READ: pad, VSYNC: vsync, MOVIE_IMAGE: image,
+            named["CdSearchFile"]: lambda c: 1,
+            FRAME_END: lambda c: step(2, [list(d) for d in drawn] if not PLAY_MOVIE <= c.r[31] < PLAY_MOVIE + 0x494 else None) or 0,
+            named["spu_master_volume"]: did("main", 4), TITLE_MUSIC: lambda c: cur["did"].append(["music"]) or cur.update(cd=0x7F) or 0,
+            CD_VOLUME: lambda c: cur.update(cd=c.r[5]) or 0, CD_CONTROL: did("pause"),
+            PLAY_SOUND: did("sound", 5, 6, 7, 32 + 0x10, 32 + 0x14),
+            CARD_PROBE: lambda c: asked.append(1) or (0 if cards[len(asked) - 1] >= 0 else 0xFFFFFFFF),
+            CARD_LIST: lambda c: c.wr(c.r[5], 4, cards[len(asked) - 1]) or 0})
+        cpu.watch[PLAY_MOVIE] = films_in
+        cpu.watch[FRAME_BEGIN] = lambda c: drawn.clear()
+        try:
+            cpu.call(OPEN_MAIN)
+            ended = True
+        except StopIteration:
+            ended = False
+        if cur["did"]:
+            step(0)
+        out.append({"back": back, "cards": [max(c, 0) for c in cards], "pads": pads[:len(steps) + 2], "lens": lens, "ended": ended,
+                    "choice": cpu.rd(CHOSEN_AT, 1), "steps": steps, "films": films})
+    return out
+
+
+def main_export(n=40):
+    """main_runs for the self-test, the frames drawn once each: a step's is
+    its place in `shown`, or -1 when it put none up."""
+    shown, at = [], {}
+    runs = main_runs(n)
+    for r in runs:
+        for st in r["steps"]:
+            if st[1] is None:
+                st[1] = -1
+                continue
+            k = str(st[1])
+            if k not in at:
+                at[k] = len(shown)
+                shown.append([[p[0]] + p[3:] for p in st[1]])
+            st[1] = at[k]
+    return {"shown": shown, "runs": runs}
+
+
+def main_check(out=sys.stdout):
+    """What the runs reach: every movie, both ways in, both choices, a movie
+    of each kind cut short, a press held into the menu -- the port is held to
+    them by the self-test."""
+    runs = main_runs()
+    films = {f for r in runs for f in r["films"]}
+    whole = sum(r["ended"] for r in runs)
+    good = films == {0, 1, 2, 3, 4} and whole > len(runs) // 2 and {r["choice"] for r in runs if r["ended"]} == {0, 1} \
+        and all(p[0] == p[1] == p[2] for r in runs for st in r["steps"] for p in st[1] or [])
+    print(f"open_main whole: {len(runs)} runs, {whole} to their return, {sum(len(r['steps']) for r in runs)} waits, "
+          f"{sum(st[1] is not None for r in runs for st in r['steps'])} frames of the title and the loading card, "
+          f"{sum(len(r['films']) for r in runs)} movies, of all five: {'yes' if good else 'NO'}", file=out)
+    return good
+
+
 def check(out=sys.stdout):
+    h = main_check(out)
     a = layer_check(out)
     b = confirm_check(out)
     c = ab_check(out)
@@ -649,16 +799,17 @@ def check(out=sys.stdout):
     e = play_check(out)
     f = bank_check(out)
     g = movie_rect_check(out)
-    return a and b and c and d and e and f and g
+    return a and b and c and d and e and f and g and h
 
 
 def export(out_dir):
     """title.json: OPEN.EXE's own runs, for the self-test to hold
     godot/opening.gd to."""
     doc = {"_note": "tools/title.py: OPEN.EXE's own title_layer_c and title_confirm_fade, "
-                    "title_menu, play_sound and the menu's bank",
+                    "title_menu, play_sound, the menu's bank and open_main whole",
            "layer_runs": layer_runs(60), "confirm": confirm_runs(), "ab_runs": ab_runs(40),
-           "menu_runs": menu_runs(), "play_runs": play_runs(), "movie_rects": movie_rect_runs()}
+           "menu_runs": menu_runs(), "play_runs": play_runs(), "movie_rects": movie_rect_runs(),
+           "main": main_export()}
     try:
         b = bank_run()
         doc["bank"] = {"id": b["id"], "spu": SPU_FIRST, "head": b["head"]}

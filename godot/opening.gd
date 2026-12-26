@@ -27,26 +27,36 @@ extends Node2D
 # Every rectangle below is the one in OPEN.EXE, on its own 640x240 screen; the
 # layout came out of the POLY_FT4s the three layer routines fill in.
 #
+# It is written here as it is there, one routine run down the page: `open_main`,
+# `play_movie` and `title_confirm_fade` wait where the game waits -- a frame is
+# two vertical blanks (frame_end's VSync(2)), so the title goes at 30 a second --
+# and `_process` counts the blanks and reads the pad once for each. The
+# self-test runs the whole of it, its movies stood in for, beside OPEN.EXE's
+# own (tools/title.py main_runs).
+#
 # The movies really play. `tools/opening.py video` turns each of the five
 # `play_movie` names, and the title screen's music stream, into Ogg Theora that
 # a VideoStreamPlayer can take -- 15 frames a second and 37800 Hz stereo, both
-# off the stream itself. If those files are missing the state machine still
-# runs and shows one decoded frame instead, which is what it did before.
+# off the stream itself. If those files are missing the sequence still runs and
+# shows one decoded frame instead, which is what it did before.
 #
 # @exe open -- the shell's bytes say boot:
 
 var shell: Node
 
-enum {LOGO, ATTRACT, FADEIN, TITLE, CHOSEN, STORY, LOADING, DONE, TIMED_OUT}
+enum {MOVIE, FADEIN, TITLE, CHOSEN, LOADING}
 
 const TIMEOUT := 376              # 0x178, what open_main counts the title to
-const STILL_FRAMES := 210         # only used when a movie could not be
+const STILL_FRAMES := 105         # only used when a movie could not be
                                   # transcoded and a still stands in for it
+const CARD_STANDS := 86           # the Program Loading card's blanks while the shell reads GAME.EXE off the disc
 
-var state := LOGO
-var frames := 0
-var movie := 3                    # play_movie(3): L0.S, the ASCII logo
-var seen_attract := false         # open_main's $s4
+var state := MOVIE                # what the readout says; nothing is decided by it
+var due := 0                      # the blanks the program still waits
+signal blank                      # they are over
+var movie := 3                    # play_movie's argument
+var movie_at := 0                 # the frames of it the program has gone round
+var seen := 0                     # open_main's $s4: which attract movie is next
 var choice := 0                   # the byte that ends up in overlay_arg2
 var saves := 0                    # card_list_saves' count, off the emulator's cards (KFCard)
 var art: Texture2D
@@ -60,15 +70,12 @@ var hud: Label
 var video: VideoStreamPlayer
 var music: AudioStreamPlayer
 var playing := false
+var frozen: Texture2D = null       # the movie's picture as it was when it was cut short
 # title_layer_c's pulse (gp+0x14) and its direction (gp+0x18), the fade every
-# primitive is drawn less (gp+0xa4, title_confirm_fade's), the two entries'
-# colours this frame (0x80 the page as it is) and title_confirm_fade's frames.
+# primitive is drawn less (gp+0xa4, title_confirm_fade's; frame_begin's 0).
 var menu := {"pulse": 0, "falling": 0}
 var fade := 0
-var entries := [DIM, DIM]
-var plan := []
 var clock := 0                    # open_main's $s2: the title's frames, from its fade-in
-var held_off := false             # open_main's wait for the pad to be let go
 var menu_prev := 0                # gp+0x1c: the pad word title_menu saw last (nothing else writes it)
 # OPEN.EXE's sound. It links libsnd as GAME.EXE does -- its SsUtKeyOn and
 # snd_tick are GAME.EXE's instruction for instruction, its pitch table the
@@ -78,8 +85,6 @@ var menu_prev := 0                # gp+0x1c: the pad word title_menu saw last (n
 var snd_lib: KFLibSnd = null
 var snd_spu: KFSpu = null
 var snd_vab := -1                 # gp+0x94: the menu's bank, as SsVabOpenHead gave it
-var opd_loaded := false           # open_main's $s5: OP.D read and its bank opened, once
-var snd_acc := 0.0
 const SPU_FIRST := 0x1010         # SpuMalloc's first block, where SsVabOpenHead(-1) lays the bank (tools/title.py bank_check)
 const BANK_HEAD := 0x1F240        # the VAB's place in OP.D (sub_800126ac's gp+0x98)
 var lit: Node2D                   # the entries, added to the screen
@@ -87,14 +92,12 @@ const DIM := 0x38
 const TOP := 0x80
 const LOADING_COLOUR := 0x60      # sub_800132f4's colour for the loading card's two quads
 # title_layer_a's level and hold (gp+4, gp+8) and title_layer_b's (gp+0xc,
-# gp+0x10); the fade-in's phase (open_main's $s1: 0 layer a alone, 1 b and c
-# with it); the primitives each drew this frame, and whether c drew
+# gp+0x10); the primitives AddPrim has been given since frame_begin, and the
+# ones on the screen: [colour, x0, y0, x3, y3, u0, v0, u3, v3, clut, semi]
 var layer_a_st := {"level": 0, "hold": 0}
 var layer_b_st := {"level": 0, "hold": 0}
-var fade_phase := 0
-var drawn_a := []
-var drawn_b := []
-var entries_drawn := false
+var drawn := []
+var on_screen := []
 const LAYER_REST := 0x60
 const A_PEAK := 0x90
 const B_PEAK := 0x80
@@ -107,9 +110,16 @@ const A_PRIMS := [[-1, 0, 0, 0x280, 0xF0, 0, 0, 0xFF, 0xF0, 0x7800, 0],
 const B_PRIMS := [[0, 0x7C, 0x9A, 0x17B, 0xA6, 0, 0, 0xFF, 0x0C, 0x7D00, 1],
 	[0, 0x7C, 0xA8, 0x17B, 0xB4, 0, 0x18, 0xFF, 0x24, 0x7D00, 1],
 	[0, 0x17C, 0xA8, 0x20C, 0xB4, 0, 0x28, 0x90, 0x34, 0x7D00, 1]]
+# title_layer_c's NEW and CONTINUE, off the same page
+const C_PRIMS := [[0, 0x110, 0xBE, 0x170, 0xC6, 0, 0x10, 0x60, 0x18, 0x7D00, 1],
+	[0, 0x110, 0xCA, 0x170, 0xD2, 0x60, 0x10, 0xC0, 0x18, 0x7D00, 1]]
+# the Program Loading card's two, on a screen 320 wide: the card's top left
+# and its strip, each under a CLUT of its own
+const CARD_PRIMS := [[LOADING_COLOUR, 0x64, 0x1E, 0xDC, 0x96, 0, 0, 0x78, 0x78, 0x323C, 0],
+	[LOADING_COLOUR, 0x50, 0xA0, 0xF0, 0xB8, 0, 0x78, 0xA0, 0x90, 0x327C, 0]]
 
 
-# @orig open:0x80011ee0 open_main+0xcc  status:transcribed -- overlay_arg 1 goes straight to the title, else play_movie(3); the saves counted (card_list_saves, KFCard); the nodes are the port's
+# @port engine -- the pictures and the nodes, then open_main, which init_sound opens
 func _ready() -> void:
 	art = _tex("opd0")
 	kings = _tex("opd1")
@@ -136,7 +146,7 @@ func _ready() -> void:
 	var mat := CanvasItemMaterial.new()
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	lit.material = mat
-	lit.draw.connect(_draw_entries)
+	lit.draw.connect(_draw_added)
 	add_child(lit)
 	hud = Label.new()
 	hud.position = Vector2(6, 222)
@@ -144,14 +154,8 @@ func _ready() -> void:
 	hud.add_theme_font_size_override("font_size", 12)
 	add_child(hud)
 	_init_sound()                     # open_main: init_sound, before init_graphics
-	saves = KFCard.saves().size()     # open_main: card_probe, then card_list_saves
-	# open_main only shows the logos when it was not just handed back the
-	# machine by GAME.EXE.
-	if _arg() == 1:
-		_fade_in()
-	else:
-		_start_movie(3)               # play_movie(3): L0.S, the ASCII logo
 	set_process(true)
+	open_main()
 
 
 # The byte at boot:0x800102f8. GAME.EXE leaves 1 in it when it hands the machine
@@ -167,25 +171,35 @@ func _tex(name: String) -> Texture2D:
 	return load(p) if ResourceLoader.exists(p) else null
 
 
-# One frame of open_main. The game's loop is a frame of its own, so this counts
-# them at 60 a second rather than working in seconds.
-var acc := 0.0
-
-# @port engine -- runs _tick at the 60 frames a second open_main's loop runs at, and the chip's vertical blanks
+# @port engine -- a vertical blank at a time, 60 a second: the pad read, the program let on when what it waits is over, the chip's envelopes
 func _process(dt: float) -> void:
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / 60.0:
 		acc -= 1.0 / 60.0
 		KFPad.poll()
-		_tick()
-	# the chip runs on whatever the program does: its envelopes a vertical
-	# blank at a time (libsnd's tick is play_sound's alone)
-	snd_acc = minf(snd_acc + dt, 0.25)
-	while snd_acc >= 1.0 / 60.0:
-		snd_acc -= 1.0 / 60.0
+		tick_blank()
+		# the chip runs on whatever the program does (libsnd's tick is
+		# play_sound's alone)
 		if snd_spu != null:
 			snd_spu.vblank()
 	queue_redraw()
+	lit.queue_redraw()
+
+
+var acc := 0.0
+
+# @port engine -- one vertical blank for the program: it goes on when the last it waits for has come
+func tick_blank() -> void:
+	if due > 0:
+		due -= 1
+		if due == 0:
+			blank.emit()
+
+
+# @port engine -- VSync: the program stands still for n blanks
+func _wait(n: int) -> void:
+	due = n
+	await blank
 
 
 # init_sound (0x80012644): SsInit -- the chip GAME.EXE may have left
@@ -272,75 +286,254 @@ static func play_sound(lib: KFLibSnd, spu: KFSpu, vab: int, prog: int, tone: int
 	return a
 
 
-# @orig open:0x80011e14 open_main  status:partial -- the sequence it runs but for three things (BACKLOG.md, "the title runs twice too fast"): its frames are 30 a second (frame_end's VSync(2), 0x80013428), here 60; the 30 blanks before the story (0x800120e4); the pad waited for with the screen still (0x80012034), here the entries pulse on; else the title's layers frame by frame, the movies through VideoStreamPlayer (a decoded still when one is not transcoded), and the Program Loading card's two quads (transcribed)
-func _tick() -> void:
-	frames += 1
-	match state:
-		LOGO, ATTRACT, STORY:
-			_movie_tick()
-		FADEIN:
-			# The first title loop (0x80011f60): layer_a(0) alone until it
-			# answers 1, then layer_a(1), layer_b(0) and the entries both
-			# pulsing (title_layer_c(2)) -- from that same frame; it ends when
-			# b and c have answered 1 on one frame, or on any button at all
-			# (PadRead then bnez).
+# The title loops (0x80011f60, 0x80012044): the layers, frame by frame.
+# In a frame's own words: frame_begin clears what is drawn and the fade,
+# frame_end puts it on the screen and waits the frame out.
+# @port engine -- frame_begin (0x800133c8): the frame's primitives none and the fade 0; the ordering table and the two buffers are Godot's
+func frame_begin() -> void:
+	drawn = []
+	fade = 0
+
+
+# @port engine -- frame_end (0x80013418): the frame shown and two blanks waited, its VSync(2); DrawSync and the two environments are Godot's
+func frame_end() -> void:
+	on_screen = drawn
+	await _wait(2)
+
+
+# The three layers on their own state, their primitives added at their colours
+# less the fade (sub_8001333c); each answers 1 when it has settled.
+# @port helper -- layer_ab on title_layer_a's state
+func _layer_a(arg: int) -> int:
+	return _add(layer_ab(layer_a_st, A_PRIMS, A_PEAK, arg))
+
+
+# @port helper -- layer_ab on title_layer_b's state
+func _layer_b(arg: int) -> int:
+	return _add(layer_ab(layer_b_st, B_PRIMS, B_PEAK, arg))
+
+
+# @port helper -- layer_c on the title's own pulse, NEW and CONTINUE at its two colours
+func _layer_c(arg: int) -> int:
+	var r := layer_c(menu, arg)
+	var out := []
+	for i in (r[0] as Array).size():
+		var q: Array = (C_PRIMS[i] as Array).duplicate()
+		q[0] = int(r[0][i])
+		out.append(q)
+	return _add([out, r[1]])
+
+
+# @port helper -- a layer's primitives less the fade, among the frame's; its answer
+func _add(r: Array) -> int:
+	for p in r[0]:
+		p[0] = faded(int(p[0]), fade)
+		drawn.append(p)
+	return int(r[1])
+
+
+# The whole of OPEN.EXE. Three things of it are easily missed: after the
+# FromSoftware logo that a title left alone brings, an attract movie comes too
+# unless START ended the logo; which of the two is next ($s4) goes round only
+# when one is played, and START on the ASCII logo makes it M1.S; and the title's
+# clock counts its fade-in.
+# @orig open:0x80011e14 open_main  status:verified -- whole, from its entry to its return (tools/title.py main_runs): 40 of 40 runs, 28269 of 28269 waits, the movies stood in for (a few frames each), the disc, the card and the chip too; the self-test this to them
+func open_main() -> void:
+	_init_sound()                     # init_sound, before init_graphics
+	var loaded := false               # $s5: OP.D and its bank, once
+	if _arg() != 1:                   # 0x80011ee0: not just handed back the machine by GAME.EXE
+		if await play_movie(3) == 1:  # L0.S, the ASCII logo
+			seen = 1
+		else:
+			await _attract()
+	while true:                       # 0x80011f2c
+		if not loaded:
+			loaded = true
+			_open_bank()
+		choice = 0
+		_main_volume(0x7F)
+		play_title_music()
+		state = FADEIN
+		var phase := 0                # $s1: layer a alone, then b and the entries with it
+		while true:                   # 0x80011f60: the fade-in, any button at all ending it
+			frame_begin()
 			clock += 1
-			var done := false
-			if fade_phase == 0:
-				var ra := layer_ab(layer_a_st, A_PRIMS, A_PEAK, 0)
-				drawn_a = ra[0]
-				if int(ra[1]) == 1:
-					fade_phase = 1
+			if phase == 0:
+				phase = _layer_a(0)
 			else:
-				drawn_a = layer_ab(layer_a_st, A_PRIMS, A_PEAK, 1)[0]
-			entries_drawn = false
-			if fade_phase == 1:
-				var rb := layer_ab(layer_b_st, B_PRIMS, B_PEAK, 0)
-				drawn_b = rb[0]
-				var rc := _entries(2)
-				entries_drawn = true
-				done = int(rb[1]) == 1 and rc
-			if done or KFPad.now != 0:
-				# 0x80012040: the cursor on CONTINUE when there are saves;
-				# then the pad let go before the menu takes a press
-				choice = 1 if saves > 0 else 0
-				state = TITLE
-				frames = 0
-				held_off = true
-		TITLE:
+				_layer_a(1)
+			if phase == 1:
+				var rb := _layer_b(0)
+				var rc := _layer_c(2)     # both entries pulsing
+				if rb == 1 and rc == 1:
+					break
+			if KFPad.now != 0:
+				break
+			await frame_end()
+		saves = _saves()              # card_probe, then card_list_saves
+		if saves != 0:                # the cursor on CONTINUE
+			choice = 1
+		while KFPad.now != 0:         # 0x80012034: the pad let go, the screen as it was
+			await _wait(1)
+		state = TITLE
+		var chosen := false
+		while true:                   # 0x80012044: the title's menu
+			frame_begin()
 			clock += 1
-			_title_tick()
-		CHOSEN, TIMED_OUT:
-			_confirm_tick()
-		LOADING:
-			# open_main sets *next_exe = 1 before drawing this, then returns.
-			if frames >= 90:
-				state = DONE
-				if shell:
-					_main_volume(0)       # 0x8001237c
-					shell.next_exe = shell.GAME
-					shell.overlay_arg = 0
-					shell.overlay_returned()
+			_layer_a(1)
+			_layer_b(1)
+			var st := {"choice": choice, "prev": menu_prev}
+			var r := title_menu(st, KFPad.now, saves)
+			choice = int(st["choice"])
+			menu_prev = int(st["prev"])
+			for s in r[1]:
+				_sound(s)
+			if int(r[0]) == 1:
+				chosen = true
+				break
+			if clock >= TIMEOUT:
+				break
+			_layer_c(choice)
+			await frame_end()
+		if chosen:
+			break
+		await title_confirm_fade(choice)
+		clock = 0
+		_layer_a(2)                   # 0x80012084: all three as they were at the start
+		_layer_b(2)
+		_layer_c(3)
+		if await play_movie(4) != 1:  # L1.S, the FromSoftware logo
+			await _attract()
+	if shell:
+		shell.overlay_arg2 = choice
+	state = CHOSEN
+	await title_confirm_fade(choice)
+	if choice == 0:                   # 0x800120e0: half a second, then M3.S, the opening story
+		for i in 30:
+			await _wait(1)
+		await play_movie(2)
+	if shell:
+		shell.next_exe = shell.GAME
+		shell.overlay_arg = 0
+	state = LOADING
+	for i in 2:                       # 0x800121f8: the Program Loading card into both buffers
+		frame_begin()
+		for p in CARD_PRIMS:
+			drawn.append(p)
+		await frame_end()
+	_main_volume(0)                   # 0x8001237c
+	await _returned()
 
 
-# play_movie (0x800136d8): open the file, stream it, and watch the pad.
-# @orig open:0x800136d8 play_movie  status:transcribed -- whole: which file, its frames streamed by Godot's VideoStreamPlayer, the pad watched by _movie_tick (START 1, a face button 2)
-func _start_movie(idx: int) -> void:
-	movie = idx
-	frames = 0
-	playing = false
+# The attract's two movies, one a round (0x80011f08).
+# @orig open:0x80011f08 open_main+0xf4  status:verified -- M0.S and M1.S by turns, through open_main whole (tools/title.py main_runs)
+func _attract() -> void:
+	if seen == 0:
+		await play_movie(0)           # M0.S
+		seen = 1
+	else:
+		await play_movie(1)           # M1.S
+		seen = 0
+
+
+# open_main's return: the shell reads GAME.EXE off the disc with the loading
+# card on the screen, and starts it.
+# @port engine -- the disc's own time over the card, then the shell
+func _returned() -> void:
+	await _wait(CARD_STANDS)
+	if shell:
+		shell.overlay_returned()
+
+
+# play_movie (0x800136d8): the CD's volume brought up over 16 blanks, the movie
+# frame by frame with the pad looked at after each -- START answers 1 and ends
+# the whole chain, a face button 2 and this movie only; the buttons held, not
+# new presses -- and when it was cut short, or is M0.S, the volume brought down
+# over 63 blanks, the picture standing; else 0 at once. The stream stopped, the
+# pad let go, and three blanks for the two screens put back, blank.
+# @orig open:0x800136d8 play_movie  status:verified -- the volumes, the frames, the pad and the answer, through open_main whole (tools/title.py main_runs, 125 movies of two to nine frames); a movie's frames are Godot's VideoStreamPlayer, whose end is the movie's, where the game counts the stream's own and its rounds against a table (0x80011014)
+func play_movie(idx: int) -> int:
+	_movie_named(idx)
 	_main_volume(0x7F)                # 0x80013814
+	on_screen = []
+	for v in 0x7F:                    # 0x80013820
+		_cd_volume(v)
+		if v & 7 == 0:
+			await _wait(1)
+	_movie_starts(idx)
+	var answer := 0
+	var ended := false
+	while true:                       # 0x800138f0
+		movie_at += 1
+		ended = _movie_ended()
+		await _wait(2)
+		if KFPad.now & KFPad.START:
+			answer = 1
+			break
+		if KFPad.now & (KFPad.TRIANGLE | KFPad.SQUARE | KFPad.CIRCLE | KFPad.CROSS):
+			answer = 2
+			break
+		if ended:
+			break
+	if not ended or idx == 0:         # 0x800139f0
+		_movie_stands()
+		for v in range(0x7F, 0, -1):
+			_cd_volume(v)
+			if v & 1 == 0:
+				await _wait(1)
+	else:
+		_cd_volume(0)
+	_cd_pause()
+	while KFPad.now != 0:             # 0x80013a4c
+		await _wait(1)
+	for i in 3:
+		await _wait(1)
+	_movie_gone()
+	return answer
+
+
+# @port helper -- what the readout and the drawing know of a movie before it is on
+func _movie_named(idx: int) -> void:
+	movie = idx
+	movie_at = 0
+	state = MOVIE
+
+
+# @port engine -- the movie's stream begun, its picture in movie_rect's place
+func _movie_starts(idx: int) -> void:
 	var r := movie_rect(idx)          # 0x80013854: sub_80013b6c(idx)
 	video.position = Vector2(0, int(r[0]))
 	video.size = Vector2(640, int(r[1]))
 	var p := "res://opening/movie%d.ogv" % idx
-	if ResourceLoader.exists(p):
+	playing = ResourceLoader.exists(p)
+	if playing:
 		video.stream = load(p)
 		video.visible = true
 		video.play()
-		playing = true
-	else:
-		video.visible = false
+
+
+# @port engine -- whether the frame just gone round was the movie's last
+func _movie_ended() -> bool:
+	if playing:
+		return movie_at > 4 and not video.is_playing()
+	return movie_at >= STILL_FRAMES
+
+
+# @port engine -- the picture kept as it stands, the sound going on under it
+func _movie_stands() -> void:
+	var t := video.get_video_texture() if playing else null
+	var img := t.get_image() if t else null
+	if img != null and not img.is_empty():
+		frozen = ImageTexture.create_from_image(img)
+	video.visible = false
+
+
+# @port engine -- the movie off the screen
+func _movie_gone() -> void:
+	video.visible = false
+	playing = false
+	movie_at = 0
+	frozen = null
 
 
 # sub_80013b6c(idx), which play_movie calls before the stream: the decoder's
@@ -353,76 +546,55 @@ static func movie_rect(i: int) -> Array:
 	return [0, 0xF0] if i != 0 else [0x20, 0xB0]
 
 
-# @orig open:0x8001273c play_title_music  status:transcribed
-func _start_title_music() -> void:
+# SsSetSerialVol (0x8002607c): the CD's volume, the movie's sound or the
+# title's music, whichever is on the disc's one head.
+# @port engine -- the two players' volumes, v of 0x7f
+func _cd_volume(v: int) -> void:
+	var db := linear_to_db(maxf(float(v) / 0x7F, 0.0001))
+	video.volume_db = db
+	music.volume_db = db
+
+
+# @port engine -- CdControl(9), the disc's pause: both players stopped
+func _cd_pause() -> void:
+	video.stop()
+	music.stop()
+
+
+# @orig open:0x8001273c play_title_music  status:transcribed -- the CD's volume 0x7f, and the stream begun
+func play_title_music() -> void:
 	# 0x8001273c: CdSearchFile on \OP\M2.S;1 and a seek to it. The file's
 	# video track is 16x16 filler; the music is its XA audio.
-	if music.stream and not music.playing:
+	_cd_volume(0x7F)
+	if music.stream:
 		music.play()
 
 
-# START returns 1 and skips the whole chain; any of the four face buttons
-# returns 2 and skips this movie only. play_movie reads PadRead(1) every frame
-# and tests the bits held, not new presses.
-# @orig open:0x80013960 play_movie+0x288  status:partial -- not the CD's volume brought down over 63 blanks when a movie is cut short (0x80013a10) nor the pad waited for after it (0x80013a4c); START ends the chain (1), a face button the movie (2), tested held through PadRead (KFPad.now) as the game does; the movie's frames are Godot's
-# @orig open:0x80011ee0 open_main+0xcc  status:partial -- what open_main does with what play_movie returns, but an attract movie follows L1.S too unless START ended it (0x800120a4), here the title comes at once; and which of the two is next (its $s4) does not hang on START there
-func _movie_tick() -> void:
-	var skipped_all := (KFPad.now & KFPad.START) != 0
-	var skipped_one := (KFPad.now & (KFPad.TRIANGLE | KFPad.SQUARE
-		| KFPad.CIRCLE | KFPad.CROSS)) != 0
-	var ended := (frames > 8 and playing and not video.is_playing()) \
-		or (not playing and frames >= STILL_FRAMES)
-	if not (skipped_all or skipped_one or ended):
-		return
-	video.stop()
-	video.visible = false
-	playing = false
-	frames = 0
-	if state == STORY:
-		state = LOADING
-		return
-	if skipped_all:
-		seen_attract = true
-		_fade_in()
-		return
-	if state == LOGO and movie == 3:
-		# open_main falls straight from the ASCII logo into an attract movie.
-		state = ATTRACT
-		_start_movie(1 if seen_attract else 0)
-		seen_attract = not seen_attract
-		return
-	_fade_in()
+# @port helper -- the saves on the card (card_probe, card_list_saves; KFCard)
+func _saves() -> int:
+	return KFCard.saves().size()
 
 
-# The title: fading in, from a start or a round of the logos; its clock and
-# the fade from 0, the music at its full volume again.
-# @port engine -- into the title's fade-in, its clock and the music
-func _fade_in() -> void:
-	if not opd_loaded:                # 0x80011f2c: load_opening_data and its bank, once
-		opd_loaded = true
-		_open_bank()
-	state = FADEIN
-	frames = 0
-	clock = 0
-	fade = 0
-	fade_phase = 0
-	drawn_a = []
-	drawn_b = []
-	entries_drawn = false
-	_main_volume(0x7F)                # 0x80011f50
-	music.volume_db = 0.0
-	_start_title_music()
+# @port helper -- a sound of title_menu's, [program, tone, note, left, right], off the menu's bank
+func _sound(s: Array) -> void:
+	play_sound(snd_lib, snd_spu, snd_vab, int(s[0]), int(s[1]), int(s[2]), int(s[3]), int(s[4]))
 
 
-# title_layer_c's state for this frame, its two colours kept for the drawing;
-# true when a whole pulse is done.
-# @port helper -- layer_c on the title's own pulse, into `entries`
-func _entries(arg: int) -> bool:
-	entries_drawn = true
-	var r := layer_c(menu, arg)
-	if not (r[0] as Array).is_empty():
-		entries = r[0]
-	return int(r[1]) == 1
+# title_confirm_fade (0x800123cc) on the screen: confirm_plan's 48 frames, the
+# CD's volume after each, then 0 and the disc's pause.
+# @orig open:0x800123cc title_confirm_fade  status:verified -- its frames as they are drawn, the volumes and the pause, through open_main whole (tools/title.py main_runs)
+func title_confirm_fade(pick: int) -> void:
+	for row in confirm_plan(pick):
+		frame_begin()
+		fade = int(row[0])
+		_layer_a(1)
+		_layer_b(1)
+		_layer_c(int(row[1]))
+		await frame_end()
+		if int(row[2]) >= 0:
+			_cd_volume(int(row[2]))
+	_cd_volume(0)
+	_cd_pause()
 
 
 # title_layer_c (0x80012ea0): the two entries' colours (0x80 the page as it
@@ -456,7 +628,7 @@ static func layer_c(st: Dictionary, arg: int) -> Array:
 
 # sub_8001333c's fade: every primitive's colour less title_confirm_fade's
 # fade, held at 0 -- none at all while the fade is 0.
-# @orig open:0x8001333c sub_8001333c  status:transcribed -- the colour less the fade; the AddPrim is Godot's drawing
+# @orig open:0x8001333c sub_8001333c  status:verified -- the colour less the fade, every primitive of 200 runs of title_layer_c, 200 of the other two and of open_main whole (tools/title.py); the AddPrim is Godot's drawing
 static func faded(colour: int, by: int) -> int:
 	return colour if by == 0 else maxi(colour - by, 0)
 
@@ -478,78 +650,6 @@ static func confirm_plan(pick: int) -> Array:
 			at = 4
 		s1 += 6
 	return out
-
-
-# A frame of title_confirm_fade: the fade, the entries, the music's volume
-# after it; at its end the music paused (CdControl 9) and what open_main does
-# next -- the story or GAME.EXE for a choice, title_layer_c(3) and the
-# FromSoftware logo for a timeout.
-# @port engine -- title_confirm_fade's frames, one a tick, the music's volume Godot's
-func _confirm_tick() -> void:
-	if plan.is_empty():
-		plan = confirm_plan(choice)
-	var i := frames - 1
-	if i < plan.size():
-		var row: Array = plan[i]
-		fade = int(row[0])
-		drawn_a = layer_ab(layer_a_st, A_PRIMS, A_PEAK, 1)[0]
-		drawn_b = layer_ab(layer_b_st, B_PRIMS, B_PEAK, 1)[0]
-		_entries(int(row[1]))
-		if int(row[2]) >= 0:
-			music.volume_db = linear_to_db(float(int(row[2])) / 0x7F)
-		return
-	music.stop()
-	music.volume_db = 0.0
-	plan = []
-	fade = 0
-	if state == TIMED_OUT:
-		drawn_a = layer_ab(layer_a_st, A_PRIMS, A_PEAK, 2)[0]     # 0x80012084: all three reset
-		drawn_b = layer_ab(layer_b_st, B_PRIMS, B_PEAK, 2)[0]
-		layer_c(menu, 3)
-		state = LOGO
-		_start_movie(4)                          # L1.S, the FromSoftware logo
-	elif choice == 0:
-		state = STORY
-		_start_movie(2)                          # M3.S, the opening story
-	else:
-		state = LOADING
-		frames = 0
-
-
-# The title screen's own loop, a frame of it: the layers, title_menu, the
-# clock's end, the entries.
-# @orig open:0x80012044 open_main+0x230  status:transcribed -- the title's loop: layer_a(1), layer_b(1), title_menu's answer 1 the choice, 0x178 frames the timeout, else title_layer_c(choice)
-func _title_tick() -> void:
-	if not held_off:                  # 0x8001204c: layer_a(1), layer_b(1) each frame of the menu
-		drawn_a = layer_ab(layer_a_st, A_PRIMS, A_PEAK, 1)[0]
-		drawn_b = layer_ab(layer_b_st, B_PRIMS, B_PEAK, 1)[0]
-	if held_off:                      # 0x80012058: the pad let go first
-		if KFPad.now != 0:
-			_entries(choice)
-			return
-		held_off = false
-	var st := {"choice": choice, "prev": menu_prev}
-	var r := title_menu(st, KFPad.now, saves)
-	choice = int(st["choice"])
-	menu_prev = int(st["prev"])
-	for s in r[1]:
-		play_sound(snd_lib, snd_spu, snd_vab, int(s[0]), int(s[1]), int(s[2]), int(s[3]), int(s[4]))
-	if int(r[0]) == 1:                # 0x80012068: the choice made -- after a move on the same frame
-		state = CHOSEN
-		frames = 0
-		plan = []
-		if shell:
-			shell.overlay_arg2 = choice
-		return
-	if clock >= TIMEOUT:
-		# 0x178 frames of the title, its fade-in among them, without a
-		# decision: the same fade (title_confirm_fade), then title_layer_c(3),
-		# play_movie(4), the FromSoftware logo, and round the attract again.
-		state = TIMED_OUT
-		frames = 0
-		plan = []
-		return
-	_entries(choice)                  # 0x800120d0: title_layer_c(choice)
 
 
 # title_menu (0x800131ac), a frame of the menu: the pad (PadRead(1)) against
@@ -582,29 +682,29 @@ static func _fresh(now: int, prev: int, b: int) -> bool:
 	return (now & b) != 0 and (prev & b) == 0
 
 
-# @port engine -- draws what the state shows
+# @port engine -- the movie's own picture, or the primitives of the last frame: the opaque ones here, the added ones on `lit`
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 240), Color.BLACK)
-	match state:
-		LOGO, ATTRACT, STORY:
-			_draw_still()
-		FADEIN, TITLE, CHOSEN, TIMED_OUT:
-			_draw_title()
-		LOADING:
-			_draw_loading()
+	if state == MOVIE:
+		_draw_movie()
+	for p in on_screen:
+		if int(p[10]) == 0:
+			_prim(self, p)
 	hud.text = _caption()
 
 
-# @port engine -- one decoded frame, in place of a movie that has not been converted
-func _draw_still() -> void:
-	if playing:
-		return                      # the VideoStreamPlayer is drawing it
-	var t: Texture2D = stills.get(movie)
-	if t:
-		# The movies run on a 320-wide screen where the title runs on a
-		# 640-wide one, so a movie pixel is two of these.
-		draw_texture_rect(t, Rect2(0, (240 - t.get_height()) * 0.5,
-			640, t.get_height()), false)
+# @port engine -- the picture a movie was cut short on, or one decoded frame in place of a movie that has not been converted
+func _draw_movie() -> void:
+	var r := movie_rect(movie)
+	if frozen != null:
+		draw_texture_rect(frozen, Rect2(0, int(r[0]), 640, int(r[1])), false)
+	elif not playing and movie_at > 0:
+		var t: Texture2D = stills.get(movie)
+		if t:
+			# The movies run on a 320-wide screen where the title runs on a
+			# 640-wide one, so a movie pixel is two of these.
+			draw_texture_rect(t, Rect2(0, (240 - t.get_height()) * 0.5,
+				640, t.get_height()), false)
 
 
 # title_layer_a (0x8001279c) and title_layer_b (0x80012b0c), one machine on
@@ -644,83 +744,48 @@ static func layer_ab(st: Dictionary, prims: Array, peak: int, arg: int) -> Array
 	return [out, done]
 
 
-# The two layers as this frame left them: a's art (opaque) here, under
-# everything; their added primitives are _draw_entries' on `lit`. Each colour
-# less title_confirm_fade's fade, 0x80 the picture as it is.
-# @port engine -- title_layer_a's art drawn, at its colour less the fade
-func _draw_title() -> void:
-	for p in drawn_a:
-		if int(p[10]) == 0 and art:
-			draw_texture_rect(art, _prim_rect(p), false, _tint(int(p[0])))
-	lit.queue_redraw()
+# A primitive's picture by its CLUT: each of OP.D's TIMs has its own.
+# @port helper -- the texture a CLUT stands for
+func _picture(clut: int) -> Texture2D:
+	match clut:
+		0x7800: return art
+		0x7840: return kings
+		0x7880: return field
+		0x323C: return loading
+		0x327C: return loading_strip if loading_strip else loading
+	return text
 
 
-# @port helper -- a primitive's rectangle, x0, y0 to x3, y3
-static func _prim_rect(p: Array) -> Rect2:
-	return Rect2(int(p[1]), int(p[2]), int(p[3]) - int(p[1]), int(p[4]) - int(p[2]))
+# A primitive on the screen: its corner's UVs are the picture's own, but KING'S
+# and FIELD II are a picture each here, and the loading card's screen is 320
+# wide where this one is 640. The colour is the texture's at 0x80.
+# @port engine -- one POLY_FT4 as a rectangle of Godot's
+func _prim(on: CanvasItem, p: Array) -> void:
+	var clut := int(p[9])
+	var t := _picture(clut)
+	if t == null:
+		return
+	var wide := 2 if clut in [0x323C, 0x327C] else 1
+	var to := Rect2(int(p[1]) * wide, int(p[2]), (int(p[3]) - int(p[1])) * wide, int(p[4]) - int(p[2]))
+	var k := float(int(p[0])) / TOP
+	if clut in [0x7800, 0x7840, 0x7880]:
+		on.draw_texture_rect(t, to, false, Color(k, k, k))
+	else:
+		on.draw_texture_rect_region(t, to, Rect2(int(p[5]), int(p[6]),
+			int(p[7]) - int(p[5]), int(p[8]) - int(p[6])), Color(k, k, k))
 
 
-# @port helper -- a colour less the fade, as Godot's tint (0x80 is 1)
-func _tint(c: int) -> Color:
-	var k := float(faded(c, fade)) / TOP
-	return Color(k, k, k)
-
-
-# @port engine -- the layers' added primitives: KING'S and FIELD II out of their pictures, b's strips out of the text page
+# @port engine -- the added primitives (GetTPage's abr 1), on the node `lit`
 func _draw_added() -> void:
-	for i in drawn_a.size():
-		var p: Array = drawn_a[i]
-		var t: Texture2D = kings if i == 1 else field
-		if int(p[10]) == 1 and t:
-			lit.draw_texture_rect(t, _prim_rect(p), false, _tint(int(p[0])))
-	if text == null:
-		return
-	for p in drawn_b:
-		lit.draw_texture_rect_region(text, _prim_rect(p), Rect2(int(p[5]), int(p[6]),
-			int(p[7]) - int(p[5]), int(p[8]) - int(p[6])), _tint(int(p[0])))
-
-
-# title_layer_c's two primitives: NEW is u 0..96 of the text page's row at v
-# 16 and CONTINUE u 96..192 of it, each into 96x8 at x 0x110..0x170, y 0xbe
-# and 0xca, at this frame's colours less the fade, added to the screen.
-# With no saves the cursor stays on NEW and CONTINUE is the dim one.
-# @port engine -- title_layer_c's quads, drawn added (GetTPage's abr 1) on the node `lit`
-func _draw_entries() -> void:
-	if not state in [FADEIN, TITLE, CHOSEN, TIMED_OUT]:
-		return
-	_draw_added()
-	if text == null or not entries_drawn:
-		return
-	var c := []
-	for v in entries:
-		var f := float(faded(int(v), fade)) / TOP
-		c.append(Color(f, f, f))
-	lit.draw_texture_rect_region(text, Rect2(272, 190, 96, 8), Rect2(0, 16, 96, 8), c[0])
-	lit.draw_texture_rect_region(text, Rect2(272, 202, 96, 8), Rect2(96, 16, 96, 8), c[1])
-
-
-# open_main's last screen, once the display is 320 x 240 (SetDefDispEnv
-# 0x140, 0xf0): two POLY_FT4s off the 4-bit page at (960, 0), both coloured
-# 0x60 (sub_800132f4; sub_8001333c takes off a fade that frame_begin has
-# cleared) -- the card's top-left 120 x 120 at (100, 30) under its first
-# CLUT (0x323c), and its "Program Loading" strip, 160 x 24 from v 120, at
-# (80, 160) under its second (0x327c), which tools/opening.py writes as
-# opd4_c1. This canvas is 640 wide, so x is doubled.
-# @orig open:0x800121f8 open_main+0x3e4  status:transcribed -- the two POLY_FT4s, their places, UVs, CLUTs and colour off the listing; drawn into both buffers there, every frame here
-func _draw_loading() -> void:
-	var f := float(LOADING_COLOUR) / TOP
-	var dim := Color(f, f, f)
-	if loading:
-		draw_texture_rect_region(loading, Rect2(200, 30, 240, 120), Rect2(0, 0, 120, 120), dim)
-	var strip := loading_strip if loading_strip else loading
-	if strip:
-		draw_texture_rect_region(strip, Rect2(160, 160, 320, 24), Rect2(0, 120, 160, 24), dim)
+	for p in on_screen:
+		if int(p[10]) == 1:
+			_prim(lit, p)
 
 
 # @port check -- the readout line
 func _caption() -> String:
 	match state:
-		LOGO, ATTRACT, STORY:
+		MOVIE:
 			var what := {0: "M0.S, the attract movie", 1: "M1.S, the attract movie",
 				2: "M3.S, the opening story", 3: "L0.S, the ASCII logo",
 				4: "L1.S, the FromSoftware logo"}
@@ -733,7 +798,7 @@ func _caption() -> String:
 				else "no save on the card, so UP/DOWN does nothing — ")
 			return (how + "CIRCLE, CROSS or START confirms — %d frames of " +
 				"the %d left before the attract movies") \
-				% [TIMEOUT - frames, TIMEOUT]
+				% [TIMEOUT - clock, TIMEOUT]
 		CHOSEN:
 			return "chosen: %s" % ("NEW" if choice == 0 else "CONTINUE")
 		LOADING:

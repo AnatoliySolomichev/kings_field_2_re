@@ -3951,6 +3951,84 @@ func _effects() -> bool:
 # What the effects ask of the game, answered from a run tools/effects.py made:
 # collide_query's answer and the layer it leaves, in order, and the strikes
 # effect_hurt_player is handed, kept.
+# opening.gd with what is the disc's, the card's and the chip's stood in for,
+# as tools/title.py main_runs stands in for it: a movie so many frames long,
+# the volumes and the calls written down.
+class TitleRun extends "res://opening.gd":
+	var back := 0
+	var cards := []
+	var asked := 0
+	var lens := []
+	var films := 0
+	var cd := -1
+	var did := []
+	var over := false
+
+	# the way open_main is entered
+	func _arg() -> int:
+		return back
+
+	# the run's saves, a card for each time it is asked
+	func _saves() -> int:
+		asked += 1
+		return int(cards[asked - 1])
+
+	# no chip
+	func _init_sound() -> void:
+		pass
+
+	# no bank
+	func _open_bank() -> void:
+		pass
+
+	# the main volume written down
+	func _main_volume(v: int) -> void:
+		did.append(["main", v])
+
+	# the CD's volume written down
+	func _cd_volume(v: int) -> void:
+		cd = v
+
+	# the disc's pause written down
+	func _cd_pause() -> void:
+		did.append(["pause"])
+
+	# the music written down, the volume it sets with it
+	func play_title_music() -> void:
+		cd = 0x7F
+		did.append(["music"])
+
+	# a menu's sound written down
+	func _sound(s: Array) -> void:
+		did.append(["sound"] + s)
+
+	# a movie written down, its frames the run's
+	func _movie_named(idx: int) -> void:
+		super(idx)
+		films += 1
+		did.append(["movie", idx])
+
+	# no stream
+	func _movie_starts(_idx: int) -> void:
+		pass
+
+	# the movie as long as the run has it
+	func _movie_ended() -> bool:
+		return movie_at >= int(lens[films])
+
+	# no picture
+	func _movie_stands() -> void:
+		pass
+
+	# no picture
+	func _movie_gone() -> void:
+		movie_at = 0
+
+	# the return
+	func _returned() -> void:
+		over = true
+
+
 class FxReplay:
 	var calls: Array = []
 	var i := 0
@@ -8741,11 +8819,70 @@ func _title_menu() -> bool:
 			rok += 1
 		elif first == "":
 			first = "movie_rect %d: godot %s, OPEN.EXE %s" % [int(c[0]), str(op.movie_rect(int(c[0]))), str(c.slice(1, 5))]
+	var whole := _title_whole(d.get("main", {}))
 	print("the title's menu: %d of %d runs of OPEN.EXE's own title_layer_c, the colours less the fade, the answer and the pulse; %d of %d choices of its title_confirm_fade, frame for frame; %d of %d runs of its title_layer_a and _b, every primitive; %d of %d calls of its title_menu and %d of %d of its play_sound; the menu's bank %s; %d of %d of its movies' pictures" % [ok, n, cok, (d["confirm"] as Array).size(), abok, abn, mok, mn, pok, pn, bank_said, rok, rn])
 	if first != "":
 		print("  first difference: " + first)
 	return ok == n and cok == (d["confirm"] as Array).size() and abok == abn and mok == mn \
-		and pok == pn and bank_ok and rok == rn
+		and pok == pn and bank_ok and rok == rn and whole
+
+
+# open_main run beside OPEN.EXE's own, from its entry to its return, wait by
+# wait: the blanks each takes, the frame put up in it, the CD's volume where
+# it is set and the calls -- the pad's word for the next wait read after it.
+# @port check -- opening.gd's open_main against OPEN.EXE's own (tools/title.py main_runs)
+func _title_whole(m: Dictionary) -> bool:
+	var shown := []
+	for f in m.get("shown", []):
+		shown.append(str(_ints_deep(f)))
+	var pad_was := KFPad.now
+	var runs := 0
+	var good := 0
+	var waits := 0
+	var alike := 0
+	var movies := 0
+	var first := ""
+	for r in m.get("runs", []):
+		runs += 1
+		var t := TitleRun.new()
+		t.back = int(r["back"])
+		t.cards = r["cards"]
+		t.lens = r["lens"]
+		var pads: Array = r["pads"]
+		var steps: Array = r["steps"]
+		waits += steps.size()
+		KFPad.now = int(pads[0])
+		t.open_main()
+		var why := ""
+		for i in steps.size():
+			var w: Array = steps[i]
+			var frame := str(t.on_screen) if t.due == 2 and t.movie_at == 0 else ""
+			var want_frame: String = "" if int(w[1]) < 0 else shown[int(w[1])]
+			var mine := [t.due, frame, t.cd, t.did]
+			var want := [int(w[0]), want_frame, -1 if w[2] == null else int(w[2]), _ints_deep(w[3])]
+			if str(mine) != str(want):
+				why = "wait %d: godot %s, OPEN.EXE %s" % [i, str(mine).left(400), str(want).left(400)]
+				break
+			alike += 1
+			t.cd = -1
+			t.did = []
+			if i + 1 < steps.size():
+				KFPad.now = int(pads[i + 1])
+			for b in t.due:
+				t.tick_blank()
+		if why == "" and (t.over != bool(r["ended"]) or (t.over and t.choice != int(r["choice"]))):
+			why = "the end: godot %s with %d, OPEN.EXE %s with %d" % [t.over, t.choice, r["ended"], int(r["choice"])]
+		if why == "":
+			good += 1
+		elif first == "":
+			first = "run %d, %s" % [runs - 1, why]
+		movies += t.films
+		t.free()
+	KFPad.now = pad_was
+	print("open_main whole: %d of %d runs of OPEN.EXE's own, %d of %d waits -- the blanks, every frame's primitives, the CD's volume, the calls; %d movies" % [good, runs, alike, waits, movies])
+	if first != "":
+		print("  first difference: " + first)
+	return good == runs
 
 
 # The ending, godot/ending.gd against tools/ending.py's model, which END.EXE's
