@@ -2006,6 +2006,14 @@ corner's own, which at that distance is all but the same. One oddity of the game
 no level shows: past eight times the fog's depth the cue runs over its halfword
 and a face comes back lit (class 63 alone could, and no cell has it).
 
+**Found later, and fixed: a cell walked off the grid (2026-12-26).** The game marks
+the cell the player stands in without asking whether it is on the level's grid.
+Thrown past the west edge the mark lands before the table of walked cells, in the
+seen bits of maps no level has (30 and 31), and a save carries them; the port left
+such a mark out. Found by the frames after a crossing, 300 long (seed 393: what a
+save would be, three bytes); `map_walk_cases` strews places eight cells past the
+grid now, 600 of 600. Nothing on the screen changes by it.
+
 **Found later, and fixed: the creatures and the objects were drawn in facets (2026-12-26).**
 More than half of their faces are gouraud: a normal at every corner, and the
 game lights each corner by its own (`model_prims`, NCDT). `level3d.py

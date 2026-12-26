@@ -5879,14 +5879,19 @@ func _routines() -> bool:
 					KFGame.level_change_phase = KFCreatureAI.s16(c[1])
 					KFMap.walked = PackedByteArray()
 					KFMap.walked.resize(800)
+					var keep_seen: PackedByteArray = KFMap.seen.duplicate()
+					KFMap.seen = PackedByteArray()
+					KFMap.seen.resize(640)
 					KFMap.walk(c[2], c[3])
-					var mw_at := -1
+					var mw_at := 1000
 					var mw_v := 0
-					for k in 800:
-						if KFMap.walked[k] != 0:
+					for k in range(-640, 800):
+						var mw_b: int = KFMap.walked[k] if k >= 0 else KFMap.seen[640 + k]
+						if mw_b != 0:
 							mw_at = k
-							mw_v = KFMap.walked[k]
+							mw_v = mw_b
 							break
+					KFMap.seen = keep_seen
 					KFGame.level_change_busy = keep_busy
 					KFGame.level_change_phase = keep_phase
 					KFMap.walked = keep_walked

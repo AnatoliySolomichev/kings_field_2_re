@@ -9489,7 +9489,10 @@ world changes. `player_controller` sets, every frame, the bit of the cell
 the player stands in in an 80 by 80 table at `0x801b594c` -- a row of 10
 bytes for each x cell, a bit for each z cell, the first the top bit
 (`0x800310b0`) -- while `level_change_busy` is 0, or is 1 and `0x8018fad6`
-is none of 0, 1, 2, 3 and `0xf0`. `map_mark_seen` (`0x8001bea8`) walks the
+is none of 0, 1, 2, 3 and `0xf0`. It does not ask whether the place is on the
+grid: a player thrown past its west or south edge marks bytes before the
+table, which are the seen bits' own, of maps 28 to 31 that no level has, and a
+save carries them. `map_mark_seen` (`0x8001bea8`) walks the
 level's 160 rectangles from the last, and marks one not yet seen whose
 cells -- `+0 / 2` to `(+0 + +2) / 2` across, `+1 / 2` to `(+1 + +3) / 2`
 along -- hold a walked one, its bit at `map_seen_bits + 20 * level_loaded +

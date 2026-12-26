@@ -1368,16 +1368,18 @@ LEVEL_CHANGE_BUSY, LEVEL_CHANGE_PHASE = 0x8018FAD4, 0x8018FAD6
 def map_walk_cases(cpu, rg, n=600):
     """player_controller's mark of the cell walked (0x80031010..0x80031118),
     the game's own stretch: level_change_busy and its phase (0 and 1 and the
-    phases the gate names among them) and the player's place on the level's
-    grid strewn, the walked bits cleared first. Each row: busy, the phase,
-    x, z, the byte it set (-1 none), its value, and 1."""
+    phases the gate names among them) and the player's place strewn over the
+    level's grid and, one in three, up to eight cells past it west and south,
+    where the byte is map_seen_bits' that lie before the table; both cleared
+    first. Each row: busy, the phase, x, z, the byte it set off the table's
+    start (1000 none), its value, and 1."""
     import mipsrun
     rows = []
     for _ in range(n):
         busy = rg.choice((0, 0, 0, 1, 1, 2, rg.randrange(-4, 8)))
         phase = rg.choice((0, 1, 2, 3, 4, 0xF0, 5, rg.randrange(0x100)))
-        x, z = rg.randrange(0, 80 << 11), rg.randrange(0, 80 << 11)
-        for k in range(0, 800, 4):
+        x, z = (rg.randrange(rg.choice((0, 0, -8)) << 11, rg.choice((80, 80, 4)) << 11) for _ in range(2))
+        for k in range(-0x280, 800, 4):
             cpu.wr(MAP_WALKED + k, 4, 0)
         cpu.wr(LEVEL_CHANGE_BUSY, 2, busy & 0xFFFF)
         cpu.wr(LEVEL_CHANGE_PHASE, 2, phase & 0xFFFF)
@@ -1392,8 +1394,8 @@ def map_walk_cases(cpu, rg, n=600):
             steps += 1
             if steps > 500:
                 raise RuntimeError("the map's mark ran away")
-        set_at, value = -1, 0
-        for k in range(800):
+        set_at, value = 1000, 0
+        for k in range(-0x280, 800):
             b = cpu.rd(MAP_WALKED + k, 1)
             if b:
                 set_at, value = k, b

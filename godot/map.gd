@@ -73,8 +73,9 @@ static func _bit(b: PackedByteArray, o: int, k: int) -> bool:
 # level change is going on, or one is (level_change_busy 1) and its phase
 # (0x8018fad6) is past 0..3 and 0xf0; the port keeps both in KFGame
 # (level_change_busy, level_change_phase; 0 at rest, so play marks every
-# frame).
-# @orig game:0x800310b0 player_controller+0xe4  status:verified -- whole: the cell's bit behind the busy/phase gate (KFGame.level_change_busy and level_change_phase; 0 at rest, a change synchronous in the port); tools/routines.py map_walk_cases, 600 of 600 runs of the game's own stretch from 0x80031010 over strewn busy, phases and places; the self-test
+# frame). It asks nothing of the place: a player thrown west or south of the
+# grid marks before the table, and before the table are map_seen_bits.
+# @orig game:0x800310b0 player_controller+0xe4  status:verified -- whole: the cell's bit behind the busy/phase gate (KFGame.level_change_busy and level_change_phase; 0 at rest, a change synchronous in the port); tools/routines.py map_walk_cases, 600 of 600 runs of the game's own stretch from 0x80031010 over strewn busy, phases and places, eight cells past the grid west and south among them; the self-test. Past the grid east it writes behind the table, where nothing reads
 static func walk(px: int, pz: int) -> void:
 	if KFGame.level_change_busy != 0:
 		var busy := int(KFGame.level_change_busy)
@@ -83,12 +84,13 @@ static func walk(px: int, pz: int) -> void:
 			return
 	if walked.size() != 80 * 10:
 		walked.resize(80 * 10)
-	var cx := px >> 11
 	var cz := pz >> 11
-	var o := cx * 10 + (pz >> 14)
-	if o < 0 or o >= walked.size():
-		return
-	walked[o] = int(walked[o]) | (1 << (7 - (cz & 7)))
+	var o := (px >> 11) * 10 + (pz >> 14)
+	var mark := (1 << (7 - cz % 8)) & 0xFF      # a cell south of the grid is past the byte, but each eighth
+	if o >= 0 and o < walked.size():
+		walked[o] = int(walked[o]) | mark
+	elif o < 0 and o >= -seen.size():
+		seen[seen.size() + o] = int(seen[seen.size() + o]) | mark
 
 
 # map_mark_seen: each rectangle of the level in hand, from the last slot to
