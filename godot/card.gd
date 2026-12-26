@@ -496,6 +496,9 @@ static func put(f: Dictionary) -> void:
 		KFGame.shop0 = (f["items_80080718"] as PackedByteArray).duplicate()
 	if f.has("items_80081780"):
 		KFGame.guide_require = (f["items_80081780"] as PackedByteArray).duplicate()
+		if KFGame.guide_require.count(0) == 0x96:      # no save of the game's: one of the port's before 2026-12-26 (gathered), its tables never set
+			KFGame.guide_require = PackedByteArray()
+			KFGame.shop0 = PackedByteArray()
 	var flags: PackedByteArray = f["flags"]
 	KFTalk.flags = []
 	for v in flags:
@@ -682,6 +685,7 @@ static func gathered(p: Node) -> Dictionary:
 	f["seq_state"] = KFSeq.state()
 	if KFMap.seen.size() == 32 * 20:
 		f["map_seen"] = KFMap.seen.duplicate()
+	KFMenu.disc_tables()                   # until 2026-12-26 zeroes, when neither had been asked for yet
 	if KFGame.guide_require.size() == 0x96:
 		f["items_80081780"] = KFGame.guide_require.duplicate()
 	if KFGame.shop0.size() == 0x96:

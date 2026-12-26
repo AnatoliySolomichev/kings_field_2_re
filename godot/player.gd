@@ -261,8 +261,8 @@ const NO_WEAPON := 0xFF
 # character's level and experience (award_exp), and 0x801b2508, the strong
 # blows counted towards the stat.
 var weapon_id := 0
-var wstate := {"clock": -1, "meter": 5000, "pause": 0, "hit": 5000,
-	"sound": 5000, "strength": 0}
+var wstate := {"clock": -1, "meter": 5000, "pause": 0, "hit": 0,
+	"sound": 0, "strength": 0}
 # The combination (player_turn 0x80030298): 0x801b25aa, the frames left for
 # the next press, as time, and the pointer 0x801b258c as next.
 var combo := {"time": 0, "next": 0}
@@ -585,6 +585,7 @@ var creatures: Array = []
 # @orig game:0x80031d60 checks_item_107  status:verified -- both branches, with item 107 the crystal's spot, map_mark_seen, level_state_write, player_restore and recalc, without it the new character and the flags cleared, in _dying and here: the player dying in tools/worldframe.py --only away, the frame of the change and those after it on level 0 (framecheck.gd)
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	KFGame.level = _level()             # a new game's is the project's own (-1 till here), which the terrain, the retextures and the menu ask for after
 	have_coll = coll.load_from("res://coll%02d.json" % _level())
 	# game_main's reset and step before its loop: tile_look made out of
 	# light_table_source as the game makes it, when the project has the source
@@ -593,9 +594,9 @@ func _ready() -> void:
 	KFWeapon.load_from()
 	equip.load_tables()
 	# a new game, or a death without the crystal (over the one who died):
-	# new_character, the place
-	# then the world's node's (the death's respawn below); a crossing, the
-	# crystal and a save off the card bring their own, over a fresh one
+	# new_character and its place -- a world opened by itself, with no title
+	# before it, the world's node's; a crossing, the crystal and a save off
+	# the card bring their own, over a fresh one
 	if arrive is Dictionary and bool(arrive.get("anew", false)):
 		_arrive(arrive)             # new_character goes over the one who died: what it writes nothing of stays
 		stats_was = arrive.get("died", {})
@@ -605,10 +606,15 @@ func _ready() -> void:
 		new_character()
 	else:
 		character = KFLevels.fresh()
-	gx = int(position.x * UNIT)
-	gy = int(-position.y * UNIT)
-	gz = int(-position.z * UNIT)
-	facing = int(rotation.y / TAU * 4096.0) & 0xFFF
+	if arrive == null and KFCard.loaded == null and KFCrossing.place_back:
+		flying = false              # a game begun on the title: on foot, at new_character's place
+		rotation.y = 0.0
+		_to_godot()
+	else:
+		gx = int(position.x * UNIT)
+		gy = int(-position.y * UNIT)
+		gz = int(-position.z * UNIT)
+		facing = int(rotation.y / TAU * 4096.0) & 0xFFF
 	inventory.start()               # a new game's; a crossing's or the crystal's own come with `arrive`
 	recalc_stats()
 	var au := KFAudio.get_audio()       # the hand's banks, as equip_weapon and set_spell_a/b left them

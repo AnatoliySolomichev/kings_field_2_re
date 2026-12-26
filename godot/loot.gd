@@ -341,9 +341,16 @@ func _ready() -> void:
 # node has its record (the creatures, the doors). object_interpreter's first
 # pass is the first frame's, which player.gd runs at once; until 2026-12-26
 # the arms' state 0 ran here, a frame ahead of the game's.
-# @port engine -- entry 5, once the scene's nodes are ready
+# A game begun on the title runs it twice: enter_current_level (0x80017a7c)
+# clears the scenes and calls entry 5 again after the level_load that has
+# called it, and level 17's makes its thing at the portrait each time.
+# @port engine -- entry 5, once the scene's nodes are ready; twice as a game begins, as enter_current_level has it
 func _come_in() -> void:
 	_level_in()
+	if KFCrossing.begun:
+		KFCrossing.begun = false
+		KFScenes.reset()
+		_level_in()
 
 
 # The level's own entry 5 (KFLevelIn.entry5) as it comes in, over the

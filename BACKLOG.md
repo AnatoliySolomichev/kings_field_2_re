@@ -137,11 +137,23 @@ finish, none of them blocking:
   and fine tune (`sound_play`'s key-on, `0x8006dce8`, read for its arguments),
   the ADSR words, and a sequencer for the 23 SEQs -- libsnd's own, which is
   in GAME.EXE and has not been read.
-* **The title screen's frame rate.** It gives up after `0x178` frames, and
-  whether that is six seconds or twelve is OPEN.EXE's own loop, not read.
-  `GAME.EXE`'s is settled: `frame_limit` holds every frame to four vertical
-  blanks, 15 a second (FORMATS.md, "How long a frame lasts"), and the port's
-  `TICK_HZ` is that now.
+* **The title runs twice too fast in the port** (read 2026-12-26, not fixed
+  yet). `frame_end` closes every frame of the title with `VSync(2)`
+  (`open:0x80013428`), so it runs at 30 frames a second and gives up after
+  12.5 seconds; `godot/opening.gd` runs it at 60. Read off `open_main` with it:
+  * after a timeout and L1.S an attract movie plays before the title comes
+    back, unless START ended L1.S (`0x800120a4`); the port goes to the title at
+    once. Which of the two movies is next turns with each one played, and START
+    during one does not change it (`0x80011f00..0x80011f24`);
+  * NEW waits 30 blanks before the story (`0x800120e4`);
+  * a movie cut short has the CD's volume brought down over 63 blanks with its
+    last picture standing (`0x80013a10`), and `play_movie` waits for the pad to
+    be let go (`0x80013a4c`), so a START held does not cut the title's fade-in;
+  * after the fade-in the pad is waited for with nothing drawn (`0x80012034`);
+    the port's entries pulse on and its clock counts.
+
+  To hold it whole: `open_main` run by mipsrun over a scripted pad, step by
+  step between its waits, against `opening.gd`'s `_tick`.
 
 Also worth doing and cheap: the port shows a still where the game plays a
 movie. `tools/str.py` decodes any frame correctly but is pure Python, so
@@ -1332,10 +1344,11 @@ each one is also in its function's marker, as `partial` and what differs:
   against the game's own, 2026-12-11): the gold, the slots, the place, the
   spells and the rest. Where it runs differs: the game runs it in
   `sub_8002b64c` before any level and at a death without the crystal; the
-  port in the new world's `_ready` (a new game, or that death's reload),
-  and then puts a new game where the world's node stands rather than at
-  (`0x1f000`, `-0x3c00`, `0x4000`) -- the death's respawn has the game's
-  place. `sub_8002b64c` itself is still `KFGame.new_options` plus this.
+  port in the new world's `_ready` (a new game, or that death's reload).
+  Until 2026-12-26 it then put a new game where the world's node stands
+  rather than at (`0x1f000`, `-0x3c00`, `0x4000`); only a world opened by
+  itself, with no title before it, still does. `sub_8002b64c` itself is
+  still `KFGame.new_options` plus this.
 * **The title's layers a and b -- in, 2026-12-14** (BOOT.md, "The layers a
   and b"): their level and hold, the art at `0x40` opaque, the logos and
   the three copyright strips added, the fade-in as `open_main` runs it;
@@ -1896,6 +1909,34 @@ A freeze of the game's own came out of it too: `player_horizontal` never
 returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
+
+**Found later, and fixed: a game begins where the game begins it, on foot (2026-12-26).**
+`tools/worldframe.py --only start` leaves a game somewhere, loads the
+executable's data anew over it and runs `game_main` (`0x80014bd4`) whole to its
+loop, the title answered with a new game, with a save or with a slot that does
+not read; the port goes through `loadscreen.gd _enter`, and what a save would
+be, the object table and the frames after are compared: 16 523 of 16 523 frames alike.
+Found by it:
+* a new game stood where the level's node stands in the project, four and a half
+  cells from `new_character`'s place (`0x1f000`, `0x4000`), and in the port's own
+  flight (F1) until it was turned off;
+* its level was -1 to `scroll.gd`, so the terrain was drawn whole, not by the
+  cells the view takes, until the first crossing;
+* a save made before any shop or the sage had been asked held zeroes for shop
+  0's stock and the guide's table: loaded, the shop had nothing to sell. Such a
+  save of the port's is told by the guide's table all zeroes, which no game
+  has, and gets the disc's;
+* the object table was not cleared between two games, and the swing's two times
+  (`0x801b25a6`, `0x801b25a8`) began at 5000, not 0;
+* `enter_current_level` (`0x8001796c`) runs the level's entry 5 again after the
+  `level_load` that has run it, the scenes cleared between. The port ran it
+  once; level 17's makes a thing at the portrait each time, so a game loaded
+  there has two in the ring.
+
+The harness had two faults of its own, found by a new seed: `starts` answered
+every read with entry 97, so the new character's sword overwrote the resident
+models, and the menus' stand-in for `sub_80027198` did not keep the music's
+volume, by which OPTION 1's slider sounds.
 
 **Found later, and fixed: a save holds the level it is made on, and the second one of a visit too (2026-12-26).**
 The card's menus run whole in the world's frame -- `menu_save` at a save point,

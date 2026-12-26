@@ -45,6 +45,7 @@ SEQ_VOLUME, SOUND_PLAY = 0x800677E8, 0x80015790
 MENU_LOAD, MENU_QUIT = 0x8001E710, 0x8001F8B4
 NAMES = {0x8001A774: "pause", 0x80021114: "shop", 0x80021AAC: "sage", 0x80021D94: "smith", 0x8002200C: "inn"}      # pause_menu, menu_shop, sage_choose, smith_choose, menu_inn
 MENU_SAVE, ANY_BUTTON, STORE_IMAGE = 0x8002008C, 0x80027A70, 0x80079E2C      # menu_save, the wait for a button, and the header's icon out of VRAM
+SET_ASIDE = 0x80027198
 OPTIONS, OPTIONS_SIZE = 0x801B25DB, 10             # the two volumes, OPTION 2's, the brightness, the two schemes, the boxes
 CURSORS, SELL_CURSOR, SHOP0 = GP + 0x18, GP + 0x89, 0x80080718
 UP, DOWN, LEFT, RIGHT, TRIANGLE, SELECT, START, L1, R1 = 0x1000, 0x4000, 0x8000, 0x2000, 0x10, 0x100, 0x800, 4, 8
@@ -77,6 +78,7 @@ def install(cpu, st, rg, card=None):
         return 0
     for a in QUIET:
         cpu.hooks[a] = quiet
+    cpu.hooks[SET_ASIDE] = lambda c: c.wr(GP + 0x170, 1, c.rd(OPTIONS + 1, 1)) or 0      # the music's volume as the menu came up, for its slider and its end
     cpu.wr(PRIM, 4, SCRATCH)
     cpu.hooks[mipsrun.VSYNC] = lambda c: c.wr(READING, 4, 0) or 0            # and what is waited for is in
 

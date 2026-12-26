@@ -288,7 +288,7 @@
  "0x8001fe6c": {
   "name": "VSync",
   "kind": "code",
-  "evidence": "reads the vertical blank counters through the pointers at 0x8003fa34 and 0x8003fa38 and waits; frame_end calls it with 0"
+  "evidence": "reads the vertical blank counters through the pointers at 0x8003fa34 and 0x8003fa38 and waits; frame_end calls it with 2, so the title and its menu run at 30 frames a second"
  },
  "0x8001279c": {
   "name": "title_layer_a",

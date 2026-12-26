@@ -77,9 +77,9 @@ func _process(_dt: float) -> void:
 # build_seq_index; sub_8002b64c's new character and options; and what
 # GAME.EXE brings off the disc again with every start -- the lists' cursors,
 # shop 0's stock and the guide's table, which only a save changes.
-# @orig game:0x80014bd4 game_main  status:transcribed -- its stretches each under a marker of their own: this block (+0x50), the branch and the way in (+0x1e0, _enter), the music either side of the new game's scene and the scene (+0x208, +0x278, cutscene.gd), the loop (+0x350, player.gd _tick's order), its end and the arms (+0x3dc, +0x420, game.gd leave; +0x460, menu.gd _quit); the CD, the pad, the card's events and the buffers freed are the engine's
-# @orig game:0x80017664 init_level_state  status:transcribed -- the level block, the two pairs of calls (pair 0's bank, the options) and its tables off FDAT.T's entry 97: the light table and the object type rows, which the port keeps in the game's layout, byte for byte as the game's own run leaves them (tools/routines.py game_start_cases, the self-test); the weapons', the armour's, the levels', the spells', the conversations' and the sounds' as the build writes them to files, each with its own check; the archives, the resident textures (entry 96) and the resident models are Godot's
-# @orig game:0x80014c24 game_main+0x50  status:transcribed -- whole: the block_zeros, init_level_state's level and pair 0, sub_8001509c's sound, reset_story_flags and build_seq_index, sub_8004485c's object clear, sub_8002b64c's options and new character, as the port keeps them; the rest of the block (the timers, the CD, the actors' and effects' tables, the archives) is the engine's or set up by the world's nodes
+# @orig game:0x80014bd4 game_main  status:verified -- the game's own run whole from its entry to its loop over a game left, a new one, a save and a slot that does not read: tools/worldframe.py --only start, 16 523 of 16 523 frames after it (framecheck.gd; of 24 mutants of the way in 14 are caught, the other ten change what the game left had not moved: the minutes, the lists' cursors, shop 0, the light table); its stretches each under a marker of their own: this block (+0x50), the branch and the way in (+0x1e0, _enter), the music either side of the new game's scene and the scene (+0x208, +0x278, cutscene.gd), the loop (+0x350, player.gd _tick's order), its end and the arms (+0x3dc, +0x420, game.gd leave; +0x460, menu.gd _quit); the CD, the pad, the card's events and the buffers freed are the engine's
+# @orig game:0x80017664 init_level_state  status:verified -- as game_main, the bank's load stood in; the level block, the two pairs of calls (pair 0's bank, the options) and its tables off FDAT.T's entry 97: the light table and the object type rows, which the port keeps in the game's layout, byte for byte as the game's own run leaves them (tools/routines.py game_start_cases, the self-test); the weapons', the armour's, the levels', the spells', the conversations' and the sounds' as the build writes them to files, each with its own check; the archives, the resident textures (entry 96) and the resident models are Godot's
+# @orig game:0x80014c24 game_main+0x50  status:verified -- as game_main; whole: the block_zeros, init_level_state's level and pair 0, sub_8001509c's sound, reset_story_flags and build_seq_index, sub_8004485c's object clear, sub_8002b64c's options and new character, as the port keeps them; the rest of the block (the timers, the CD, the actors' and effects' tables, the archives) is the engine's or set up by the world's nodes
 func _init_game() -> void:
 	# block_zero(0x8018fad4, 0x1a) and init_level_state's level 0 -- in the
 	# port -1 and no block, as it starts: the project's own level, which is
@@ -105,6 +105,7 @@ func _init_game() -> void:
 	LOOT.key_end[1] = -0x500              # gp+0x10e, where a key rests on its pedestal
 	KFGame.shop0 = PackedByteArray()      # the disc's, when the menu next wants it
 	KFGame.guide_require = PackedByteArray()
+	KFObjTable.bytes.fill(0)              # among block_zero(0x8018fb3c, 0, 0x221a)
 	KFObjTable.objects_clear()            # sub_8004485c: object_table's 396 slots and the drop counters
 	LOOT.clear_drop_counts()
 	EFFECTS.crossed = {}                  # sub_8005bbf4: every effect's slot free
@@ -115,6 +116,7 @@ func _init_game() -> void:
 	COMPASS.vel = 0
 	SKY.on = true                         # sub_80035394's two bytes (0x80035604)
 	SKY.view_byte = 13
+	KFTicks.flicker = 1                   # 0x8009c21c, level 0's flicker, as GAME.EXE comes off the disc
 	SCROLL.frames = 0                     # texture_scroll_add's record, game_main's (0x80014e30)
 	KFGame.new_options()                  # sub_8002b64c, init_level_state's last call
 	KFLightTable.fresh()                  # init_level_state's copy of light_table_source (0x80017864)
@@ -134,7 +136,7 @@ func _init_game() -> void:
 # it put back nothing -- and either way enter_current_level loads the level
 # in hand; -1 a new game: the same level, then story flag 9 and the opening
 # scene (cutscene.gd, which takes `opening_due`).
-# @orig game:0x80014db4 game_main+0x1e0  status:transcribed -- whole: the branch on read_overlay_arg2's answer, enter_current_level, place_player_on_terrain and the fade back (KFCrossing's place_back and fades_back, held while the scene plays); the opening cutscene a new game plays is cutscene.gd's; the music's cue is audio.level_bank at the new world's ready; save_loaded_fixup over a state nothing was put back into is not run (the new character it would act on holds nothing it changes but the stats, which player.gd makes as a new game's)
+# @orig game:0x80014db4 game_main+0x1e0  status:verified -- as game_main; whole: the branch on read_overlay_arg2's answer, enter_current_level, place_player_on_terrain and the fade back (KFCrossing's place_back and fades_back, held while the scene plays); the opening cutscene a new game plays is cutscene.gd's; the music's cue is audio.level_bank at the new world's ready; save_loaded_fixup over a state nothing was put back into is not run (the new character it would act on holds nothing it changes but the stats, which player.gd makes as a new game's)
 func _enter(slot: int, f: Dictionary) -> void:
 	set_process(false)
 	opening_due = slot == -1
@@ -142,6 +144,7 @@ func _enter(slot: int, f: Dictionary) -> void:
 	# then place_player_on_terrain (0x80014e1c), the new game's scene, and
 	# the fade back (0x80014ef4, 0x80014f10): the world as it comes in
 	KFCrossing.place_back = true
+	KFCrossing.begun = true
 	KFCrossing.fades_back = KFCrossing.FADE_IN.duplicate(true)
 	KFCrossing.clear_back = false
 	if menu != null:

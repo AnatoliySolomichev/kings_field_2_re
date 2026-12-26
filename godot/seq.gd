@@ -123,7 +123,7 @@ static func lookup(m: PackedByteArray, id: int, line: int) -> PackedByteArray:
 # What game_main does at the start (0x80014d70), and player_controller's
 # new character after a death without the crystal (0x80031e40): the index
 # in, then build_seq_index over it.
-# @orig game:0x80014d70 game_main+0x19c  status:transcribed -- build_seq_index in game_main's chain of initialisation, after reset_story_flags; player_controller's at 0x80031e40 the same
+# @orig game:0x80014d70 game_main+0x19c  status:verified -- with game_main's start whole (loadscreen.gd _init_game); build_seq_index in game_main's chain of initialisation, after reset_story_flags; player_controller's at 0x80031e40 the same
 static func reset() -> void:
 	load_index()
 	build(mem)

@@ -51,6 +51,7 @@ const FADE_IN := [[0x82, 0x1000, 0x1000, 0], [0x82, 0x1000, 0, -0x80]]
 # and what comes first: the player put on the ground (place_player_on_terrain,
 # both of them) and sub_80030e14's frame (level_enter_anew's)
 static var place_back := false
+static var begun := false             # the game has just been begun on the title: enter_current_level runs entry 5 again (loot.gd _come_in)
 static var status_back := false
 # What VRAM holds under a level's own RTIM.T where it loads nothing: the
 # level the player came from (-1 for none known), and the texture set a

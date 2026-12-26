@@ -18,6 +18,7 @@ extends "res://objectcheck.gd"
 const ST := preload("res://selftest.gd")
 const TORNADO := 0x0F
 const LOOT := preload("res://loot.gd")
+const LOADSCREEN := preload("res://loadscreen.gd")
 const MENU := preload("res://menu.gd")
 const FX := preload("res://effects.gd")
 var floor_moved := true            # a byte of the game's grid other than a count, this frame
@@ -31,6 +32,7 @@ var saves_run := 0                  # saves held byte for byte
 var cards_run := 0                  # menus with a card in the slot
 var menus_run := 0                  # how many were
 var then := {}                      # the frames on the level the port is on its way into
+var start := []                    # the title's answer the next game begins on, a slot and what it holds
 var cut := []                       # the frame that led to that level, its word, pages and menus, when it ends there
 var walked := false                 # those of a level walked into
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
@@ -85,6 +87,14 @@ func _menus_as(m: Dictionary) -> void:
 func _process(dt: float) -> bool:
 	if then.is_empty():
 		return super._process(dt)
+	if world == null and not start.is_empty():      # the last world gone, as the shell comes up between two games
+		var ls := Node2D.new()
+		root.add_child(ls)
+		ls.set_script(LOADSCREEN)              # its _ready's title is not run, only what it answers
+		ls._enter(int(start[0]), {} if str(start[1]) == "" else KFCard.restore(str(start[1]).hex_decode()))
+		ls.queue_free()
+		start = []
+		return false
 	if world == null:
 		world = current_scene
 		if world != null:
@@ -94,6 +104,13 @@ func _process(dt: float) -> bool:
 	then = {}
 	level = int(s["level"])
 	walked = true
+	if s.has("begun"):                       # the new game's scene and the fades back, to their end
+		var scene := world.get_node_or_null("Cutscene")
+		if scene != null and not scene.is_queued_for_deletion():
+			scene._finish()
+		var cr = world.get_node("Crossing")
+		while cr.scene_held or not (cr.fades as Array).is_empty() or cr.fade_then != "":
+			cr._fading(1.0 / 15.0)
 	if not cut.is_empty():                   # the frame that led here goes on
 		_pump(world.get_node("Player"), world.get_node("Loot"), world.get_node("Actors"), cut[1], cut[2], int(cut[0]))
 		_picture(world.get_node("Player"))   # its drawing, whose steps the frames after go on from
@@ -111,7 +128,7 @@ func _process(dt: float) -> bool:
 # the game's is put into it.
 # @port check -- what the frames after do not hold: rand, the things made, who is speaking, the flames, or "" when alike
 func _walked_in(s: Dictionary, pl, an) -> String:
-	if int(KFGame.level) != level or int(pl._level()) != level:
+	if KFGame.current_level() != level or int(pl._level()) != level:
 		return "the level %d" % int(KFGame.level)
 	if KFRand.next != int(s["seed"]):
 		return "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(s["seed"]), KFRand.next]
@@ -269,6 +286,10 @@ func _run(s: Dictionary) -> bool:
 	var cr = world.get_node("Crossing")
 	if s.is_empty():
 		whole += 1
+		return true
+	if why == "" and s.has("start"):         # the game left there, and one begun on the title
+		start = s["start"]
+		then = s["then"]
 		return true
 	if why == "" and s.has("leaving"):       # a frame begun here and ended on the level it leads to
 		KFPad.now = int(s["leaving"][0])

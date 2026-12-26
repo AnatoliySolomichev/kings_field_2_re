@@ -157,6 +157,18 @@ var moved := false                  # gp+0x54: the choice moved this frame
 var model_drawn := false            # sub_80025be8 drew the turning model this frame (KFMenuModel)
 
 
+# The two tables a save carries as GAME.EXE comes off the disc with them, where
+# nothing has put others there: shop 0's stock and the guide's.
+# @port data -- 0x80080718 and 0x80081780 out of ui.json, 150 bytes each
+static func disc_tables() -> void:
+	if not load_data():
+		return
+	if KFGame.shop0.is_empty():
+		KFGame.shop0 = PackedByteArray(data["shops"]["stock"].slice(0, 150))
+	if KFGame.guide_require.is_empty():
+		KFGame.guide_require = PackedByteArray(data["guide_require"])
+
+
 # @port data -- ui.json and the pages under ui/, tools/ui.py export
 static func load_data() -> bool:
 	if not data.is_empty():
@@ -2707,8 +2719,7 @@ static func sage_page(ident: int, req: PackedByteArray) -> int:
 func open_sage(inv: PackedByteArray) -> void:
 	KFGame.modal = true
 	_set_aside()
-	if KFGame.guide_require.is_empty():
-		KFGame.guide_require = PackedByteArray(data["guide_require"])
+	disc_tables()
 	sage = sage_list(inv, KFGame.guide_require)
 	sage_answer = -1
 	if int(sage["count"]) > 0:
@@ -2868,8 +2879,7 @@ func open_shop(n: int) -> void:
 	acc = 0.0
 	hear(0xC)                           # 0x80021184, ui_sound(0xc) after the first frames
 	_heard()
-	if KFGame.shop0.is_empty():
-		KFGame.shop0 = PackedByteArray(data["shops"]["stock"].slice(0, 150))
+	disc_tables()
 	KFInfo.note("menu: shop %d" % n)
 
 
@@ -2964,8 +2974,7 @@ func _open_guide() -> bool:
 		ident = int(ids[int(s["sel"])])
 	if ident == 0xFF:
 		return false
-	if KFGame.guide_require.is_empty():
-		KFGame.guide_require = PackedByteArray(data["guide_require"])
+	disc_tables()
 	var wis := int(player.character.get("wis", 0))
 	guide = {"list": s, "entry": guide_open(kind, ident, wis, KFGame.guide_require), "back": state,
 		"kind": kind, "thing": ident}

@@ -272,7 +272,7 @@ static func play_sound(lib: KFLibSnd, spu: KFSpu, vab: int, prog: int, tone: int
 	return a
 
 
-# @orig open:0x80011e14 open_main  status:transcribed -- whole: the sequence it runs, the title's layers frame by frame, the movies through VideoStreamPlayer (a decoded still when one is not transcoded), and the Program Loading card's two quads (transcribed)
+# @orig open:0x80011e14 open_main  status:partial -- the sequence it runs but for three things (BACKLOG.md, "the title runs twice too fast"): its frames are 30 a second (frame_end's VSync(2), 0x80013428), here 60; the 30 blanks before the story (0x800120e4); the pad waited for with the screen still (0x80012034), here the entries pulse on; else the title's layers frame by frame, the movies through VideoStreamPlayer (a decoded still when one is not transcoded), and the Program Loading card's two quads (transcribed)
 func _tick() -> void:
 	frames += 1
 	match state:
@@ -364,8 +364,8 @@ func _start_title_music() -> void:
 # START returns 1 and skips the whole chain; any of the four face buttons
 # returns 2 and skips this movie only. play_movie reads PadRead(1) every frame
 # and tests the bits held, not new presses.
-# @orig open:0x80013960 play_movie+0x288  status:transcribed -- START ends the chain (1), a face button the movie (2), tested held through PadRead (KFPad.now) as the game does; the movie's frames are Godot's
-# @orig open:0x80011ee0 open_main+0xcc  status:transcribed -- what open_main does with what play_movie returns
+# @orig open:0x80013960 play_movie+0x288  status:partial -- not the CD's volume brought down over 63 blanks when a movie is cut short (0x80013a10) nor the pad waited for after it (0x80013a4c); START ends the chain (1), a face button the movie (2), tested held through PadRead (KFPad.now) as the game does; the movie's frames are Godot's
+# @orig open:0x80011ee0 open_main+0xcc  status:partial -- what open_main does with what play_movie returns, but an attract movie follows L1.S too unless START ended it (0x800120a4), here the title comes at once; and which of the two is next (its $s4) does not hang on START there
 func _movie_tick() -> void:
 	var skipped_all := (KFPad.now & KFPad.START) != 0
 	var skipped_one := (KFPad.now & (KFPad.TRIANGLE | KFPad.SQUARE
