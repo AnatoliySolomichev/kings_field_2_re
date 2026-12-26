@@ -5774,8 +5774,9 @@ through and around. LoadImage puts VRAM back, the pointers go to their
 place and `isbg` back to 1. Between the two calls nothing is drawn: the
 second keeps the first's last frame. The packets of every frame are held
 to the game's own (`tools/routines.py capture_cases`, 40 of 40, every
-field); `godot/capture.gd` draws them into two Images in turn (PLAYTEST
-108).
+field); `godot/capture.gd` draws them on the GPU into two buffers of the
+window's size in turn, never cleared (headless, into two Images of 320 by 240;
+PLAYTEST 108).
 
 **Opcode `0xe7`, the same teleport behind a fade** (`0x8004a120`), which no
 level places: the rectangle and the place are read as `0xe8` reads them, and

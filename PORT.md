@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-2082 functions in 87 files: **881 reproduce
-code of the game** and 1201 are the port's own
-(349 check, 57 data, 299 engine, 496 helper). 987 markers, 2055 addresses cited in
+2085 functions in 87 files: **881 reproduce
+code of the game** and 1204 are the port's own
+(349 check, 57 data, 302 engine, 496 helper). 987 markers, 2055 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -223,7 +223,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | `game:0x8003be50` draw_cell_walk | 96 | drawing | unreached | nothing: one cell of draw_terrain's walk by itself, which nothing on the disc's levels calls or keeps the address of |  |
 | `game:0x8003c868` sub_8003c868 | 64 | drawing | done | cutscene.gd _draw_card draws load_data_screen's two quads, each a POLY_FT4 from its corners, UVs, CLUT and colour |  |
 | `game:0x8003ccfc` prim_ft4_rect | 114 | drawing | done | game.gd draws the screen fade's quad (screen_fade_draw's marker); the plane overlays that also call it are their own gap, in the logic |  |
-| `game:0x8003daec` screen_capture | 281 | drawing | partial | capture.gd (KFCapture): the frame drawn last kept at 320 by 240 and its 32 frames drawn back into two buffers in turn, not cleared, a vertical blank each, the screen showing the one drawn the frame before and the world held; the packets of every frame held to the game's own (KFCapture.frames, tools/routines.py: 40 of 40 runs, every field); loot.gd _teleports plays opcode 0xe8's two calls | the console keeps a black texel with the STP bit (0x8000) solid where the port takes every texel that comes to 0 in 15 bits as see-through -- in the 20 snapshots' frame buffers 0x0000 is 0 to 12% of the screen and 0x8000 under 3% but in one; the buffer drawn first holds the frame before the kept one on the console and the kept one here; not yet seen on a screen (PLAYTEST) |
+| `game:0x8003daec` screen_capture | 281 | drawing | partial | capture.gd (KFCapture): the frame drawn last kept and its 32 frames drawn back into two buffers in turn, not cleared, a vertical blank each, the screen showing the one drawn the frame before and the world held; the packets of every frame held to the game's own (KFCapture.frames, tools/routines.py: 40 of 40 runs, every field); loot.gd _teleports plays opcode 0xe8's two calls | the console keeps a black texel with the STP bit (0x8000) solid where the port takes every texel that comes to 0 in 15 bits as see-through -- in the 20 snapshots' frame buffers 0x0000 is 0 to 12% of the screen and 0x8000 under 3% but in one; the buffer drawn first holds the frame before the kept one on the console and the kept one here; not yet seen on a screen (PLAYTEST) |
 | `game:0x8003f304` draw_model_lit | 874 | drawing | unreached | nothing: no type in the table has +3 & 8, so render_walk never calls it; its light is tools/lighting.py object_light, which --objects holds to it with the bit set |  |
 | `game:0x800405e8` model_ptr | 28 | disc | done | every model at hand; its 'not resident' is models_keep's note |  |
 | `game:0x80040830` sub_80040830 | 40 | disc | done | Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic |  |
@@ -575,19 +575,22 @@ and to the markers -- a routine is the logic's or the engine's.
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/capture.gd#L46) | — port's own, *engine*: the layer the frames are shown on, over the panel and everything else | |
-| [`play`](godot/capture.gd#L62) | — port's own, *engine*: screen_capture's calls (game:0x8003daec): the frame kept, the world held | |
-| [`frames`](godot/capture.gd#L84) | — port's own, *engine*: screen_capture's packets (game:0x8003daec .L1 to .L4), held to the game's own: tools/routines.py, 40 of 40 runs, every field of both packets of all 32 frames; the self-test this to it | |
-| [`_process`](godot/capture.gd#L110) | — port's own, *engine*: screen_capture's frames at the vertical blank's rate | |
-| [`_begin`](godot/capture.gd#L132) | — port's own, *engine*: StoreImage and MoveImage's kept frame, and the call's packets | |
-| [`_frame`](godot/capture.gd#L140) | — port's own, *engine*: frame_begin_3d to frame_end_3d of one of screen_capture's frames | |
-| [`_quad`](godot/capture.gd#L155) | — port's own, *engine*: the GPU's textured quad, as Image's resize, adjust_bcs and blit_rect_mask | |
-| [`_finish`](godot/capture.gd#L177) | — port's own, *engine*: screen_capture's end: the world let go | |
-| [`_exit_tree`](godot/capture.gd#L187) | — port's own, *engine*: the hold not left behind | |
-| [`_screen`](godot/capture.gd#L195) | — port's own, *engine*: the drawn buffer MoveImage copies, out of Godot's viewport | |
-| [`_keep`](godot/capture.gd#L210) | — port's own, *engine*: the GPU's transparent texel, on the kept frame | |
-| [`_s32`](godot/capture.gd#L218) | — port's own, *helper*: a word as the MIPS holds it | |
-| [`_s16`](godot/capture.gd#L224) | — port's own, *helper*: a halfword as sh leaves it, read back signed | |
+| [`_ready`](godot/capture.gd#L67) | — port's own, *engine*: the layer the frames are shown on, over the panel and everything else | |
+| [`play`](godot/capture.gd#L83) | — port's own, *engine*: screen_capture's calls (game:0x8003daec): the frame kept, the world held | |
+| [`frames`](godot/capture.gd#L109) | — port's own, *engine*: screen_capture's packets (game:0x8003daec .L1 to .L4), held to the game's own: tools/routines.py, 40 of 40 runs, every field of both packets of all 32 frames; the self-test this to it | |
+| [`_process`](godot/capture.gd#L135) | — port's own, *engine*: screen_capture's frames at the vertical blank's rate | |
+| [`_begin`](godot/capture.gd#L159) | — port's own, *engine*: StoreImage and MoveImage's kept frame, and the call's packets | |
+| [`_frame`](godot/capture.gd#L171) | — port's own, *engine*: frame_begin_3d to frame_end_3d of one of screen_capture's frames | |
+| [`_open`](godot/capture.gd#L186) | — port's own, *engine*: the two draw areas, their isbg 0, as SubViewports never cleared | |
+| [`_ink`](godot/capture.gd#L211) | — port's own, *engine*: a buffer drawn into with the next rendered frame | |
+| [`_draw_due`](godot/capture.gd#L220) | — port's own, *engine*: the GPU's textured quads into the buffer, as _quad's on an Image | |
+| [`_quad`](godot/capture.gd#L245) | — port's own, *engine*: the GPU's textured quad, as Image's resize, adjust_bcs and blit_rect_mask | |
+| [`_finish`](godot/capture.gd#L267) | — port's own, *engine*: screen_capture's end: the world let go | |
+| [`_exit_tree`](godot/capture.gd#L283) | — port's own, *engine*: the hold not left behind | |
+| [`_screen`](godot/capture.gd#L291) | — port's own, *engine*: the drawn buffer MoveImage copies, out of Godot's viewport | |
+| [`_keep`](godot/capture.gd#L306) | — port's own, *engine*: the GPU's transparent texel, on the kept frame | |
+| [`_s32`](godot/capture.gd#L314) | — port's own, *helper*: a word as the MIPS holds it | |
+| [`_s16`](godot/capture.gd#L320) | — port's own, *helper*: a halfword as sh leaves it, read back signed | |
 
 ### [`godot/card.gd`](godot/card.gd)
 

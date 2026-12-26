@@ -758,7 +758,8 @@ Eating heals. Left, roughly in order:
   frames of the game's own) but for grid_mark, the teleports' `+0xa` and
   `+1` (nothing drawn of them) and use_answer. The two screen_captures
   (`0x8003daec`) are capture.gd's since 2026-12-24: every frame's two
-  packets held to the game's own (40 of 40), drawn into two Images in turn;
+  packets held to the game's own (40 of 40), drawn into two buffers in turn,
+  since 2026-12-26 of the window's size;
   short of the console, a black texel with the STP bit (0x8000) goes
   see-through in the port, which takes every texel that comes to 0 in 15
   bits as the console's 0x0000, and nobody has seen it on a screen
@@ -2010,6 +2011,12 @@ traps, trees and slabs answer. The whole frames seldom had one pulled, so
 and stands the player by what it works: 20 810 of 20 810 frames over all 28 levels
 as the game's own. The leaves' partner that opcode 0's arm looks after stands
 nowhere on the disc: every gate of levels 12 and 22 has `0xffff` there.
+
+**Found later, and fixed: a teleport's half second was drawn at 320 by 240 (2026-12-26).**
+`screen_capture`'s swelling and shrinking picture was the one thing the port drew
+at the console's resolution, on the processor, 6 ms and more a frame. The same
+quads go into two buffers the size of the window on the GPU now
+(`capture.gd _open`, `_draw_due`); headless, `worldcheck.gd` reads the old ones.
 
 **Found later, and fixed: one who drowns right after a scene is thrown by what the scene left (2026-12-26).**
 A scene keeps its number, its count and the view it began with in the three

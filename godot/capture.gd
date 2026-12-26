@@ -20,7 +20,11 @@ extends CanvasLayer
 # Here the game's two buffers at VRAM (0, 0) and (0, 240) are two Images of
 # 320 by 240, drawn into in turn, the screen showing the one drawn the frame
 # before (disp_env[i] shows the buffer draw_env[i] does not draw); the kept
-# frame is the port's last rendered frame brought down to 320 by 240.
+# frame is the port's last rendered frame brought down to 320 by 240. That is
+# with nothing to draw on (headless, where worldcheck.gd reads them). On a
+# screen the two are SubViewports the size of the window, never cleared, and
+# the quads are drawn into them by the GPU: the same picture, as sharp as the
+# world was the frame before.
 #
 # @exe game
 
@@ -40,6 +44,23 @@ var drawn := 0                        # the buffer drawn last
 var acc := 0.0
 var last := false                     # the last frame on the screen, a frame to go
 var view: TextureRect
+var subs := []                        # the two buffers on a screen, and what each has still to draw
+var due := [[], []]
+var keep_tex: ImageTexture = null     # the frame kept, on a screen
+var began := false                    # a call has drawn: the next one keeps its last frame
+
+# A texel that comes to 0x0000 is not drawn, but for the frame the buffers begin
+# with (alpha 1).
+const INK := """
+shader_type canvas_item;
+varying vec4 tint;                      // the colour over 0x100, which twice the texel is
+void vertex() { tint = COLOR; }
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	if (tint.a < 0.9 && all(lessThan(c.rgb, vec3(8.0 / 255.0)))) { discard; }
+	COLOR = vec4(min(c.rgb * tint.rgb * 2.0, vec3(1.0)), 1.0);
+}
+"""
 
 
 # @port engine -- the layer the frames are shown on, over the panel and everything else
@@ -65,10 +86,14 @@ func play(calls: Array) -> void:
 	dirs.append_array(calls)
 	if visible:
 		return
-	var img := _screen(get_viewport())
-	bufs = [img, img.duplicate()]
-	texs = [ImageTexture.create_from_image(bufs[0]), ImageTexture.create_from_image(bufs[1])]
+	if DisplayServer.get_name() != "headless":
+		_open(get_viewport().get_texture().get_image())
+	else:
+		var img := _screen(get_viewport())
+		bufs = [img, img.duplicate()]
+		texs = [ImageTexture.create_from_image(bufs[0]), ImageTexture.create_from_image(bufs[1])]
 	drawn = 0
+	began = false
 	acc = 0.0
 	last = false
 	view.texture = texs[0]
@@ -121,6 +146,8 @@ func _process(dt: float) -> void:
 				view.texture = texs[drawn]
 				last = true
 				continue
+			if began and not (due[drawn] as Array).is_empty():
+				return                       # its last frame is not drawn yet
 			_begin(_s32(int(dirs.pop_front())))
 		_frame(packets.pop_front())
 
@@ -130,7 +157,11 @@ func _process(dt: float) -> void:
 # be drawn.
 # @port engine -- StoreImage and MoveImage's kept frame, and the call's packets
 func _begin(dir: int) -> void:
-	kept = _keep(bufs[drawn])
+	if subs.is_empty():
+		kept = _keep(bufs[drawn])
+	elif began:
+		keep_tex = ImageTexture.create_from_image((texs[drawn] as Texture2D).get_image())
+	began = true
 	packets = frames(GREY, SIZE.x, SIZE.y, dir)
 
 
@@ -139,11 +170,70 @@ func _begin(dir: int) -> void:
 # @port engine -- frame_begin_3d to frame_end_3d of one of screen_capture's frames
 func _frame(fr: Array) -> void:
 	drawn = 1 - drawn
+	view.texture = texs[1 - drawn]
+	if not subs.is_empty():
+		(due[drawn] as Array).append([keep_tex, fr])
+		_ink(drawn)
+		return
 	var buf: Image = bufs[drawn]
 	for q in fr:
 		_quad(buf, q)
 	(texs[drawn] as ImageTexture).update(buf)
-	view.texture = texs[1 - drawn]
+
+
+# The two buffers on a screen, both holding the frame kept.
+# @port engine -- the two draw areas, their isbg 0, as SubViewports never cleared
+func _open(img: Image) -> void:
+	keep_tex = ImageTexture.create_from_image(img)
+	var sh := Shader.new()
+	sh.code = INK
+	texs = []
+	for i in 2:
+		var v := SubViewport.new()
+		v.size = img.get_size()
+		v.disable_3d = true
+		v.transparent_bg = true                # its alpha is written too, which is 0 to begin with
+		v.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		var pen := Node2D.new()
+		pen.material = ShaderMaterial.new()
+		(pen.material as ShaderMaterial).shader = sh
+		pen.draw.connect(_draw_due.bind(i))
+		v.add_child(pen)
+		add_child(v)
+		subs.append(v)
+		texs.append(v.get_texture())
+		due[i] = [[keep_tex, []]]
+		_ink(i)
+
+
+# @port engine -- a buffer drawn into with the next rendered frame
+func _ink(i: int) -> void:
+	(subs[i] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+	((subs[i] as SubViewport).get_child(0) as Node2D).queue_redraw()
+
+
+# The POLY_FT4s a buffer has to draw, one frame of the call's after another:
+# the kept frame's columns from u0 to u1 and rows v0 to v2 over the corners,
+# under the colour, 320 by 240 stretched to the buffer.
+# @port engine -- the GPU's textured quads into the buffer, as _quad's on an Image
+func _draw_due(i: int) -> void:
+	var pen: Node2D = (subs[i] as SubViewport).get_child(0)
+	var k := Vector2((subs[i] as SubViewport).size) / Vector2(SIZE)
+	for d in due[i]:
+		if (d[1] as Array).is_empty():
+			pen.draw_texture_rect(d[0], Rect2(Vector2.ZERO, Vector2(SIZE) * k), false,
+				Color(0.5, 0.5, 0.5))
+		for q in d[1]:
+			var col := (int(q[21]) & 0xF) * 64 - 0x140 + int(q[12])
+			var to := Rect2(q[4], q[5], q[6] - q[4], q[9] - q[5])
+			if to.size.x <= 0.0 or to.size.y <= 0.0:
+				continue
+			var tint := int(q[0]) / 256.0
+			pen.draw_texture_rect_region(d[0], Rect2(to.position * k, to.size * k),
+				Rect2(Vector2(col, q[13]) * k, Vector2(q[14] - q[12], q[17] - q[13]) * k),
+				Color(tint, tint, tint, 0.5))
+	due[i] = []
 
 
 # A POLY_FT4 of the kept frame: its page's columns from u0 to u1 and rows
@@ -179,6 +269,12 @@ func _finish() -> void:
 	packets = []
 	dirs = []
 	kept = null
+	keep_tex = null
+	view.texture = null
+	for v in subs:
+		(v as Node).queue_free()
+	subs = []
+	due = [[], []]
 	KFGame.modal = false
 
 
