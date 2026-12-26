@@ -151,6 +151,43 @@ def vram(entry, path=RTIM, buf=None):
     return buf
 
 
+IMG = "emu/kf2.img"
+_booted = []
+
+
+def booted():
+    """What VRAM holds as GAME.EXE comes in: OPEN.EXE's leavings.
+
+    open_main sends OP.D's five TIMs, each picture and its CLUTs, and draws the
+    title 640 wide over (0, 0) and (0, 240), which its last fade leaves black
+    with STP, 0x8000. GAME.EXE draws 320 wide over the left half of that and
+    clears nothing, so what no stream writes -- a CLUT row, half a page -- is
+    still the title's under a level loaded from it. The rest, never written, is
+    0. In the snapshots: `check`.
+    """
+    if not _booted:
+        import psxiso
+        import str as strmod
+        buf = bytearray(VW * VH * 2)
+        for y in range(480):
+            buf[(y * VW + 320) * 2:(y * VW + 640) * 2] = b"\x00\x80" * 320
+        disc = psxiso.Disc(IMG)
+        lba, size = strmod.find(disc, "/OP/OP.D")
+        d = disc.read(lba, size)
+        at = 0
+        while struct.unpack_from("<I", d, at)[0] == 0x10:
+            flags = struct.unpack_from("<I", d, at + 4)[0]
+            at += 8
+            for _ in range(2 if flags & 8 else 1):
+                n, x, y, w, h = struct.unpack_from("<I4H", d, at)
+                for row in range(h):
+                    off = ((y + row) * VW + x) * 2
+                    buf[off:off + 2 * w] = d[at + 12 + 2 * w * row:at + 12 + 2 * w * (row + 1)]
+                at += n
+        _booted.append(bytes(buf))
+    return bytearray(_booted[0])
+
+
 FDAT = "extract/CD/COM/FDAT.T"
 RESIDENT = 96          # the FDAT.T entry init_level_state streams at game start
 
@@ -159,8 +196,9 @@ SCROLL = 0x8009C214     # the rect game_main hands texture_scroll_add
 
 
 def level_vram(lv, under=None):
-    """What the GPU holds once level `lv` is loaded: entry 96, then RTIM.T[lv]
-    -- or RTIM.T[lv] over `under`, the VRAM the level before left.
+    """What the GPU holds once level `lv` is loaded from the title: what that
+    left (`booted`), entry 96, then RTIM.T[lv] -- or RTIM.T[lv] over `under`,
+    the VRAM the level before left.
 
     And one MoveImage: `game_main` registers the water scroll with the rect at
     `SCROLL`, (1016, 96, 32, 32) in pixels, and `texture_scroll_add`
@@ -169,7 +207,7 @@ def level_vram(lv, under=None):
     square itself is left as the stream wrote it -- the scroll's offset 0.
     """
     import mips
-    buf = vram(lv, RTIM, vram(RESIDENT, FDAT) if under is None else bytearray(under))
+    buf = vram(lv, RTIM, vram(RESIDENT, FDAT, booted()) if under is None else bytearray(under))
     x, y, w, h = struct.unpack("<4h", mips.load("game").bytes(SCROLL, 8))
     w >>= 2                                   # kind 1: four pixels a halfword
     for row in range(y, y + h):
@@ -186,6 +224,7 @@ def check():
         for row in range(h):
             written[(y + row) * VW + x:(y + row) * VW + x + w] = b"\1" * w
     total = [0, 0, 0, 0]
+    left, title = [0, 0], booted()
     for path in sorted(glob.glob("out/snap/*.vram")):
         ram = path[:-5] + ".ram"
         if not os.path.exists(ram):
@@ -202,6 +241,11 @@ def check():
         model = level_vram(lv)
         idx = [i for i in range(VW * VH) if mine[i]]
         ok = sum(1 for i in idx if snap[2 * i:2 * i + 2] == model[2 * i:2 * i + 2])
+        if lv == 0:                       # what the title wrote and no stream since: another level's is on the way to any but this
+            un = [i for i in range(VW * VH) if not mine[i] and title[2 * i:2 * i + 2] != b"\0\0"
+                  and not (i % VW >= 960 and 256 <= i // VW < 496)]      # where the menus put the things' pictures
+            left[0] += sum(1 for i in un if snap[2 * i:2 * i + 2] == title[2 * i:2 * i + 2])
+            left[1] += len(un)
         obj = [i for i in idx if (i % VW) >= 704 and i // VW < 256]
         ok_obj = sum(1 for i in obj if snap[2 * i:2 * i + 2] == model[2 * i:2 * i + 2])
         print(f"{os.path.basename(path)}  level {lv}: {ok} of {len(idx)} halfwords "
@@ -210,6 +254,7 @@ def check():
                  total[3] + len(obj)]
     print(f"over every snapshot: {total[0]} of {total[1]} halfwords, the object "
           f"pages {total[2]} of {total[3]}")
+    print(f"and what only the title wrote, on level 0: {left[0]} of {left[1]}")
 
 
 def png(buf, path, x=0, y=0, w=VW, h=VH):

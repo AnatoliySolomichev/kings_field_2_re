@@ -582,13 +582,17 @@ def retextures(lv, out="out/godot"):
     ff, 41, ff, ff), keep the level and send RTIM.T 40 or 41, those two
     pictures, into VRAM on the way. Levels 4 (from 0 and 12, which leave
     different colours under CLUT 0x7840), 11 (from 10) and 26 (from 5) draw
-    from what their neighbours leave too; level 4's CLUT 0x7800 and an
-    object's of level 9 are what no level loads, and stay empty here.
+    from what their neighbours leave too; level 4's CLUT 0x7800 is the
+    title's, and an object's of level 9 (0x7d06) what nothing loads.
 
     So what VRAM holds is the pair (the level the player came from, the set
     a crossing of the level's own loaded since): RTIM.T[e] over RTIM.T[lv]
-    over that level's VRAM, -1 for none known -- the level's own VRAM over
-    nothing, which is what the rest of the build cuts. A texture whose
+    over that level's VRAM, -1 for the title's (rtim.booted) -- a save
+    loaded -- which is what the rest of the build cuts. Any level is one to
+    come from: Ichrius' things, the inns and a death take the player past the
+    crossings. Until 2026-12-26 the title's was taken for nothing, and so
+    were the ways no crossing makes: level 4's CLUT 0x7800 is the title's
+    artwork's in every snapshot, and walls were drawn empty. A texture whose
     sampled texels come out otherwise under some pair is written again
     under the pair's folder, one folder for each set of pictures. {textures:
     the files, sets: {"<from>,<entry>": folder, '' for the level's own}},
@@ -606,13 +610,26 @@ def retextures(lv, out="out/godot"):
     keys = {n: (int(n[4:8], 16), int(n[9:13], 16), n.endswith("_semi.png"))
             for n in masks if n.startswith("tex_")}
 
+    base = bytes(rtim.level_vram(lv))
+    held = {n: rtim.page(base, *keys[n], mark=True) for n in keys}
+
     def pics(v, n):
-        return rtim.page(v, *keys[n], mark=True)
+        return held[n] if v is base else rtim.page(v, *keys[n], mark=True)
+
+    def reach(v, n):
+        """The halfwords of `v` the texture is made of: the page's rows, the CLUT's."""
+        tpage, clut, _semi = keys[n]
+        x, y, wide = (tpage & 0xF) * 64, ((tpage >> 4) & 1) * 256, (tpage >> 7) & 3
+        w = min(128 if wide else 64, rtim.VW - x)
+        at = (((clut >> 6) & 0x1FF) * rtim.VW + (clut & 0x3F) * 16) * 2
+        return [v[(r * rtim.VW + x) * 2:(r * rtim.VW + x + w) * 2] for r in range(y, y + 256)] + \
+            [v[at:at + (512 if wide else 32)]]
 
     def differ(v, w, n):
+        if reach(v, n) == reach(w, n):
+            return False
         a, b, m = pics(v, n), pics(w, n), masks[n]
         return any(m[i] and a[i] != b[i] for i in range(65536))
-    base = bytes(rtim.level_vram(lv))
     filled = bytes(rtim.level_vram(lv, rtim.vram(rtim.RESIDENT, rtim.FDAT,
                                                  bytearray(b"\x55\x55" * rtim.VW * rtim.VH))))
     entries = sorted({t["block"][2] for t in crossing.triggers(lv)
@@ -621,11 +638,7 @@ def retextures(lv, out="out/godot"):
         return None
     starts = [(-1, base)]
     for other in range(28):
-        try:
-            into = other != lv and any(t["block"][1] == lv for t in crossing.triggers(other))
-        except Exception:                        # a level the disc does not have
-            continue
-        if into:
+        if other != lv:
             starts.append((other, bytes(rtim.level_vram(lv, rtim.level_vram(other)))))
     sets = []
     for came, v0 in starts:
@@ -641,7 +654,7 @@ def retextures(lv, out="out/godot"):
         if not any(differ(base, v, n) for n in changed):
             doc["sets"][k] = ""                  # the level's own
             continue
-        mine = tuple(bytes(b for px in pics(v, n) for b in px) for n in changed)
+        mine = tuple(bytes(b for i, px in enumerate(pics(v, n)) if masks[n][i] for b in px) for n in changed)
         if mine not in made:
             made[mine] = f"tex/lv{lv:02d}/set{len(made)}"
             os.makedirs(f"{out}/{made[mine]}", exist_ok=True)

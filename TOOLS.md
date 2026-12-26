@@ -1659,7 +1659,8 @@ same kind of stream, sent once at game start, and it holds the objects' pages;
 python3 tools/rtim.py 0               the blocks
 python3 tools/rtim.py 0 vram          rebuild VRAM (looks like noise, correctly)
 python3 tools/rtim.py 0 page 7 0x7a00 one page through a CLUT -- brick and clay
-python3 tools/rtim.py --check         the rebuilt VRAM against every snapshot
+python3 tools/rtim.py --check         the rebuilt VRAM against every snapshot,
+                                      and what the title left on level 0's
 ```
 
 **`level3d.py`** — the whole level as glTF, textures and a Godot project.
@@ -2273,13 +2274,13 @@ for lv in $(seq 1 27); do python3 tools/level3d.py $lv --level-only --no-check; 
 python3 tools/level3d.py 0
 ```
 
-A level whose faces sample VRAM its own `RTIM.T` leaves alone -- 4, 11, 12
+A level whose faces sample VRAM its own `RTIM.T` leaves alone -- 4, 9, 11, 12
 and 26, over the texels `sampled` reads off its glTFs -- also gets
 `retexNN.json` and `tex/lvNN/setK/` (`retextures`): those textures as they
-come out over each level that crosses into it and, on 12, each set its
+come out over each other level's and, on 12, each set its
 crossings load alone (slots 143 and 144, `RTIM.T` 40 and 41), for
 crossing.gd and scroll.gd to swap (FORMATS.md, "What the level block's five
-bytes load"). Some four seconds a level.
+bytes load"). Some ten seconds for each of these.
 `python3 tools/crossing.py` lists every level's crossings; `--check` holds the
 reading to the crossings bp16 recorded, and reads off the walk what a change
 of level writes into the player's block (`player_check`: the place and

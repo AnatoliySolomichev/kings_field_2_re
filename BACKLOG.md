@@ -1613,11 +1613,10 @@ each one is also in its function's marker, as `partial` and what differs:
   sample (`level3d.py sampled`, the triangles' UV boxes), levels 4, 11, 12
   and 26 draw from what their neighbours leave, and `retextures` gives each
   its sets by the level the player came from (FORMATS.md, "What the level
-  block's five bytes load"); levels 4 (CLUT 0x7800) and 9 (an object's,
-  CLUT 0x7d06) sample what no level loads, drawn empty. Left: a level come
-  into by a warp or a load from the title, which no crossing names, gets
-  the level's own (empty there) -- what the console shows then waits for
-  the emulator (PLAYTEST B.14).
+  block's five bytes load"). Since 2026-12-26 by any level, and over what
+  the title left for a save loaded from it (`rtim.py booted`). By that
+  reading a save made on 12 and loaded from the title draws its stone walls
+  empty until x = 47 or 53, on the console too: PLAYTEST B.14 asks for a look.
 * **`actor_start_anim`'s +2 -- settled, 2026-12-23: nothing turns it on.**
   It adds 2 to the animation while `0x80199150` is set for the actor at
   `0x80199148`, and so does `set_anim` (`0x8004c184`). No instruction of the
@@ -2011,6 +2010,16 @@ traps, trees and slabs answer. The whole frames seldom had one pulled, so
 and stands the player by what it works: 20 810 of 20 810 frames over all 28 levels
 as the game's own. The leaves' partner that opcode 0's arm looks after stands
 nowhere on the disc: every gate of levels 12 and 22 has `0xffff` there.
+
+**Found later, and fixed: levels come into past their crossings drew some walls and floors empty (2026-12-26).**
+Five levels draw partly from video memory their own textures leave alone. The port
+knew what lies there only for the levels a crossing leads from; come into by
+Ichrius' key or by a save loaded on another level, it took the place for empty,
+and so level 12's stone walls and doors (8600 square metres of them), level 4's
+floors and level 11's were see-through. Every level has its set now, and under them all lies
+what the title screen left: its five pictures and their palettes off the disc,
+684 256 of 685 728 halfwords as level 0's snapshots hold them (`tools/rtim.py
+--check`). Level 4's palette 0x7800, which no level loads, is the title's.
 
 **Found later, and fixed: what the console leaves solid of a creature drawn see-through (2026-12-26).**
 The GPU blends a semi-transparent primitive's texel only where its colour has STP;

@@ -8586,10 +8586,19 @@ UVs, `level3d.py sampled`), four levels draw from VRAM their own `RTIM.T`
 leaves alone, and each takes what its neighbour left: level 4 (from 0 and
 from 12, whose VRAM holds different colours under CLUT 0x7840; CLUT 0x7880
 the same from both), 11 (CLUT 0x7800, from 10), 12, and 26 (CLUT 0x7900,
-page 6, from 5). Two more sample what no level loads -- level 4's CLUT
-0x7800 and an object's page of level 9 (CLUT 0x7d06) -- built over two
-different fills of VRAM they come out otherwise even two levels back, and
-the port draws them empty. kf3-enhanced reads bytes 3 and 4 the same
+page 6, from 5); CLUT 0x794d on page 0x0f, which level 26 alone writes over,
+shows on 4, 9, 11 and 12 after it. Level 4's CLUT 0x7800 is what no level
+loads: the title does. OPEN.EXE sends OP.D's five TIMs -- pictures at
+(640, 0), (640, 256), (640, 384), (896, 0) and (960, 0), CLUTs at rows 480,
+481, 482, 500 and, at x 960, 200 -- and its last fade leaves x 320 to 639 of
+the 640 by 480 it draws in black with STP, `0x8000`; GAME.EXE clears nothing.
+So a level loaded from the title stands over that (`tools/rtim.py booted`),
+and over 0 where nothing ever wrote: on level 0's snapshots 684 256 of 685 728
+halfwords only the title wrote are as it left them, the rest 92 texels of its
+picture a snapshot. An object's page of level 9 (CLUT 0x7d06) is one of
+the places nothing loads, and is drawn empty. The way from any other level
+has its own set too: Ichrius' key goes to levels 4, 9 and 11 from
+everywhere, and a save made on 12 can be loaded from any. kf3-enhanced reads bytes 3 and 4 the same
 (`world.md`); its "map, placement and code" for bytes 0..2 holds for byte 0
 alone.
 
@@ -8602,7 +8611,7 @@ would name a bank's samples for every even n.
 byte 0 or 1 loads that level's world; on levels 4, 11, 12 and 26 the
 materials draw with the set the pair names (`crossing.gd came_from`,
 `vram_set`, `scroll.gd retexture`), held headless entering each from each
-neighbour and from none known, and on 12 over slots 144, 143 and 0 in turn. The other 31 blocks come out the
+neighbour and from the title, and on 12 over slots 144, 143 and 0 in turn. The other 31 blocks come out the
 same (`object_trigger` never asks for slot 0's block on level 12: withdrawn
 below). Level 12's two keep the world as it stands, as the game does, and
 record the block; the textures are swapped (`scroll.gd retexture`), and

@@ -469,8 +469,8 @@ def main(quick=False, only_check=False, since=None):
         "the lighting table, against every snapshot with a level",
         ["over every snapshot"]))
     steps.append((["tools/rtim.py", "--check"],
-        "the video memory, against every snapshot with a level",
-        ["over every snapshot"]))
+        "the video memory, against every snapshot with a level, and what the title left in it",
+        ["over every snapshot", "only the title wrote"]))
     steps.append((["tools/hud.py", "--check"],
         "the panel's sprite table, against every snapshot's RAM",
         ["fields of the live sprite table"]))
