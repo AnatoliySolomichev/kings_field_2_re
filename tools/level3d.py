@@ -515,7 +515,7 @@ def page_texture(out, lv, tpage, clut, vram, semi=False):
     path = f"{out}/{rel}"
     if path not in _written:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tim.write_png(path, 256, 256, rtim.page(vram, tpage, clut, semi))
+        tim.write_png(path, 256, 256, rtim.page(vram, tpage, clut, semi, mark=True))
         _written.add(path)
     return rel
 
@@ -607,7 +607,7 @@ def retextures(lv, out="out/godot"):
             for n in masks if n.startswith("tex_")}
 
     def pics(v, n):
-        return rtim.page(v, *keys[n])
+        return rtim.page(v, *keys[n], mark=True)
 
     def differ(v, w, n):
         a, b, m = pics(v, n), pics(w, n), masks[n]

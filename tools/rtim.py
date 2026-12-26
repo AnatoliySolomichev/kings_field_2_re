@@ -230,6 +230,7 @@ def png(buf, path, x=0, y=0, w=VW, h=VH):
 # 2 takes it away, 3 adds a quarter of it. The port mixes rate 0 by this alpha
 # and adds or subtracts the others (godot/scroll.gd sets those blend modes).
 SEMI_ALPHA = (128, 255, 255, 64)
+SOLID = 252                      # page's `mark`: a colour without STP, which nothing blends (Godot's import takes 253 and up for no alpha at all)
 
 
 def page4(buf, tpage, clut, semi=False):
@@ -237,7 +238,7 @@ def page4(buf, tpage, clut, semi=False):
     return page(buf, tpage & ~0x180, clut, semi)
 
 
-def page(buf, tpage, clut, semi=False):
+def page(buf, tpage, clut, semi=False, mark=False):
     """A texture page of 256 by 256 texels, expanded through its CLUT into RGBA
     pixels: `tpage` bits 7-8 say 4 bits a texel, a page 64 halfwords wide and
     16 colours, or 8, 128 wide and 256 colours along the CLUT's line.
@@ -248,7 +249,9 @@ def page(buf, tpage, clut, semi=False):
     Colour 0 is transparent. With `semi` -- a primitive whose mode has ABE set
     -- a colour whose bit 15 (STP) is set gets the page rate's alpha instead of
     255: on the PlayStation only those texels are blended, and the rest of a
-    semi-transparent primitive is drawn solid.
+    semi-transparent primitive is drawn solid. With `mark` a colour without STP
+    gets SOLID, 252, so that whoever draws the whole model semi-transparent, as
+    model_prims_semi does, still knows which texels stay solid.
     """
     px0, py0 = (tpage & 0xF) * 64, ((tpage >> 4) & 1) * 256
     cx, cy = (clut & 0x3F) * 16, (clut >> 6) & 0x1FF
@@ -261,7 +264,7 @@ def page(buf, tpage, clut, semi=False):
         off = (cy * VW + cx + i) * 2
         v = buf[off] | (buf[off + 1] << 8)
         r, g, b = (v & 31) << 3, ((v >> 5) & 31) << 3, ((v >> 10) & 31) << 3
-        a = 0 if v == 0 else (part if semi and v & 0x8000 else 255)
+        a = 0 if v == 0 else (part if semi and v & 0x8000 else SOLID if mark and not v & 0x8000 else 255)
         pal.append((r | r >> 5, g | g >> 5, b | b >> 5, a))
     out = []
     if wide:

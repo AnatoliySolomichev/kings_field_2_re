@@ -2305,9 +2305,10 @@ The port drew them all solid, so its water was a bright blue sheet where the
 game's is dark and shows the channel's bed through it. `tools/level3d.py` now
 keeps semi-transparent primitives in materials of their own, blended, with the
 texture's alpha carrying the rate for STP texels; rates 1 to 3 are named `_add`
-or `_sub` for `godot/scroll.gd` to set the blend the glTF cannot. One thing it
-approximates: in an adding material a texel without STP adds as well, where the
-console would draw it solid. `tools/shots.py b` shows the water beside the
+or `_sub` for `godot/scroll.gd` to set the blend the glTF cannot. A texel
+without STP carries alpha 252 (`rtim.py SOLID`), in the opaque pages too, and
+`scroll.gd _solids` draws those solid in a pass of their own after any
+semi-transparent one. `tools/shots.py b` shows the water beside the
 game's own screenshot.
 
 ### How far the game draws, and how it darkens
@@ -12299,7 +12300,9 @@ and 0x2e) and puts `flags & 3` in its page's rate (`tpage & 0xff9f | rate <<
 5`): 0 half and half, 1 added, 2 taken away, 3 a quarter added; else
 `model_prims`. Only a texel whose colour has STP blends -- and nearly every
 colour of the creatures' palettes has it, 12355 of 12383 on level 0's
-thirteen models -- so a creature drawn so blends whole: a death's fading
+thirteen models, but not the face and the hands of level 4's model 21, a fifth
+of it, nor a fiftieth of models 42 and 72 -- so a creature drawn so blends
+nearly whole: a death's fading
 (`+0x13` 5 and the class 0x32, added), 0x1f's melting, the 0x85 creature
 coming in. Checked with the light (`--light`): the flags the game's own fork
 reads in `$s6`, 475 of the 840 runs semi-transparent and 115 near. **In the

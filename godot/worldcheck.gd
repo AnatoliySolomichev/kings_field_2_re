@@ -551,7 +551,8 @@ func _semi_object() -> bool:
 		for i in (mi.mesh.get_surface_count() if mi != null and mi.mesh != null else 0):
 			var got = mi.get_active_material(i)
 			if got is ShaderMaterial and scroll.semis.get([own[j], 1]) == got \
-					and "blend_add" in (got as ShaderMaterial).shader.code:
+					and "blend_add" in (got as ShaderMaterial).shader.code \
+					and (got as ShaderMaterial).next_pass in scroll.every:      # what has no STP, solid
 				added += 1
 			j += 1
 	KFObjTable.put(k, 2, 1, was)

@@ -1685,10 +1685,8 @@ each one is also in its function's marker, as `partial` and what differs:
   pedestals' keys) walk.gd takes in as their nodes enter the tree, asks of
   the view and lights as it does the rest (`worldcheck.gd _made_node`).
   The traps are `lNNN` nodes and lit with the levers. Still baked: the
-  props (class 54). The draw flags (`+2`) do not reach an object's drawing. A
-  creature drawn semi-transparent blends whole, where the console leaves
-  the few colours without STP solid (28 of 12383 on level 0); the near
-  walker (`+0x13` 0x40) is drawn as the plain one.
+  props (class 54). The draw flags (`+2`) do not reach an object's drawing. The
+  near walker (`+0x13` 0x40) is drawn as the plain one.
 * **A thing falling into the water makes its splash, in, 2026-12-22.**
   Opcode 0x62's arm calls `sub_80056268` every frame it falls; `loot.gd
   fall_step` now takes the arm's splash callback (from `loot.gd _tick` into
@@ -2013,6 +2011,15 @@ traps, trees and slabs answer. The whole frames seldom had one pulled, so
 and stands the player by what it works: 20 810 of 20 810 frames over all 28 levels
 as the game's own. The leaves' partner that opcode 0's arm looks after stands
 nowhere on the disc: every gate of levels 12 and 22 has `0xffff` there.
+
+**Found later, and fixed: what the console leaves solid of a creature drawn see-through (2026-12-26).**
+The GPU blends a semi-transparent primitive's texel only where its colour has STP;
+the rest is drawn solid. The port blended all of them when a whole model is
+drawn so (a death's fading, `+0x13` 5) and in every added or taken material. Most
+palettes have STP throughout, but the face and the hands of level 4's model 21 have
+none, a fifth of what is drawn of it, and models 42 and 72 a fiftieth. The pages carry it now, in
+the alpha (252), and `scroll.gd _solids` draws those texels solid in a pass of
+their own.
 
 **Found later, and fixed: two of the weapons' spells were silent, and the charged ones came after the swing's sound (2026-12-26).**
 `spell_begin` sounds `0x63` as the excellector's charged spell is paid and `0x61`

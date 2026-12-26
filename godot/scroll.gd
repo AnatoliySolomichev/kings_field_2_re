@@ -130,14 +130,19 @@ void fragment() {
 }
 """
 const CUT := "ALPHA = c.a;\n\tALPHA_SCISSOR_THRESHOLD = 0.5;"
-const MIXED := "if (c.a < 0.01) { discard; }\n\tALPHA = c.a;"
+# A semi-transparent primitive blends only the texels whose colour has STP; the
+# others, which tools/rtim.py page leaves at 252, are drawn solid,
+# in a pass of their own (_solids).
+const IS_SOLID := "abs(c.a * 255.0 - 252.0) < 0.5"
+const RATED := "if (c.a < 0.01 || " + IS_SOLID + ") { discard; }\n\tALPHA = c.a;"
+const SOLIDS := "if (!(" + IS_SOLID + ")) { discard; }"
 
 # A model drawn semi-transparent as a whole (model_prims_semi, light.gd
 # semi_rate): each of its materials again with the GPU's rate as Godot's
 # blend -- 0 half and half, 1 added, 2 taken away, 3 a quarter added --
-# the texture's own transparent colour still left out. Nearly every colour
-# of the creatures' palettes carries STP (12355 of 12383 on level 0's
-# thirteen models), so the whole of one blends, as on the console.
+# the texture's own transparent colour still left out, and the texels
+# without STP solid as ever: few on most creatures, a fifth of level 4's
+# model 21.
 const RATES := [["blend_mix", 0.5], ["blend_add", 1.0], ["blend_sub", 1.0], ["blend_add", 0.25]]
 var semis := {}                 # [material, rate] -> its semi-transparent twin
 var codes := {}                 # a material -> the shader key it was made with
@@ -207,7 +212,8 @@ func world_of(m: BaseMaterial3D) -> ShaderMaterial:
 	if not _shaders.has(key):
 		var sh := Shader.new()
 		sh.code = CODE % [cull, blend, CUE_OFF, CUE_CAP, X0, Y0, Y0 + SIZE,
-			Y0, Y0, SIZE, FAR_COLOUR, MIXED if semi else CUT]
+			Y0, Y0, SIZE, FAR_COLOUR,
+			RATED if semi else CUT]
 		_shaders[key] = sh
 	var s := ShaderMaterial.new()
 	s.shader = _shaders[key]
@@ -220,9 +226,31 @@ func world_of(m: BaseMaterial3D) -> ShaderMaterial:
 	codes[s] = [cull, scrolls]
 	_world[m] = s
 	every.append(s)
+	if semi:
+		pages[_solids(s, cull)] = m.albedo_texture
 	if scrolls:
 		mats.append(s)
+		if s.next_pass:
+			mats.append(s.next_pass)
 	return s
+
+
+# The texels of `s` whose colour has no STP, in a pass of their own after it:
+# the console leaves them solid in a semi-transparent primitive.
+# @port engine -- what of a semi-transparent primitive the GPU does not blend
+func _solids(s: ShaderMaterial, cull: String) -> ShaderMaterial:
+	if not _semi_shaders.has(cull):
+		var sh := Shader.new()
+		sh.code = CODE % [cull, "blend_mix", CUE_OFF, CUE_CAP, X0, Y0, Y0 + SIZE,
+			Y0, Y0, SIZE, FAR_COLOUR, SOLIDS]
+		_semi_shaders[cull] = sh
+	var n := ShaderMaterial.new()
+	n.shader = _semi_shaders[cull]
+	for p in ["page", "scrolls", "cued", "lit4", "bright"]:
+		n.set_shader_parameter(p, s.get_shader_parameter(p))
+	s.next_pass = n
+	every.append(n)
+	return n
 
 
 # A page of the level's own as VRAM holds it: the level's own picture, or
@@ -254,6 +282,8 @@ func retexture() -> void:
 	for k in semis:
 		(semis[k] as ShaderMaterial).set_shader_parameter("page",
 			(k[0] as ShaderMaterial).get_shader_parameter("page"))
+		if semis[k].next_pass:
+			semis[k].next_pass.set_shader_parameter("page", semis[k].get_shader_parameter("page"))
 
 
 var _semi_shaders := {}
@@ -272,7 +302,7 @@ func semi_of(m: ShaderMaterial, rate: int) -> ShaderMaterial:
 		sh.code = CODE % [code[0], RATES[rate][0],
 			CUE_OFF, CUE_CAP, X0, Y0, Y0 + SIZE,
 			Y0, Y0, SIZE, FAR_COLOUR,
-			"if (c.a < 0.01) { discard; }\n\tALPHA = %.2f;" % RATES[rate][1]]
+			RATED.replace("c.a;", "%.2f;" % RATES[rate][1])]
 		_semi_shaders[sk] = sh
 	var s := ShaderMaterial.new()
 	s.shader = _semi_shaders[sk]
@@ -280,8 +310,10 @@ func semi_of(m: ShaderMaterial, rate: int) -> ShaderMaterial:
 	s.set_shader_parameter("scrolls", code[1])
 	s.set_shader_parameter("lit4", m.get_shader_parameter("lit4"))
 	s.set_shader_parameter("bright", bright)
+	s.set_shader_parameter("cued", cued)
 	semis[k] = s
 	every.append(s)
+	_solids(s, str(code[0]))
 	return s
 
 

@@ -4727,7 +4727,7 @@ static func load_pages(level: int, path := "") -> void:
 # A page of four or eight bits a texel (tpage bits 7-8) through a CLUT as the
 # GPU reads it, and as tools/rtim.py page bakes it: colour 0 clear; on a semi-transparent primitive a colour
 # with STP (bit 15) at the page rate's share (tpage bits 5-6: 128, 255, 255
-# or 64), any other solid; five bits a channel widened to eight. null for a
+# or 64), any other solid, 252; five bits a channel widened to eight. null for a
 # page or a CLUT the level's file has not.
 # @port engine -- the texels and the palette into the RGBA a material samples
 static func page_image(tpage: int, clut: int, semi: bool) -> Image:
@@ -4747,7 +4747,7 @@ static func page_image(tpage: int, clut: int, semi: bool) -> Image:
 		lut[4 * i] = r | (r >> 5)
 		lut[4 * i + 1] = g | (g >> 5)
 		lut[4 * i + 2] = b | (b >> 5)
-		lut[4 * i + 3] = 0 if v == 0 else (part if semi and (v & 0x8000) != 0 else 255)
+		lut[4 * i + 3] = 0 if v == 0 else (part if semi else 255) if (v & 0x8000) != 0 else 252
 	var out := PackedByteArray()
 	out.resize(256 * 256 * 4)
 	var o := 0

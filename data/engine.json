@@ -449,9 +449,8 @@
   "0x80037bec": {
    "name": "model_prims_semi",
    "kind": "drawing",
-   "status": "partial",
-   "port": "scroll.gd's semi-transparent twin of a material, at the page's rate (light.gd semi_rate)",
-   "missing": "the few texels without STP stay solid on the console and blend in the port (BACKLOG 12)"
+   "status": "done",
+   "port": "scroll.gd's semi-transparent twin of a material, at the page's rate (light.gd semi_rate), the texels without STP solid in a pass of their own (_solids; tools/rtim.py page marks them)"
   },
   "0x80038844": {
    "name": "model_prims_lit",

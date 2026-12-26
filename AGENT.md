@@ -1156,6 +1156,9 @@ Do not rediscover these.
   (`framecheck.gd _pictured`). And break the port on purpose before believing a
   check that passes at once: the first form of this one could not see a door
   drawn three times over, the outline being the same.
+* **Godot's import drops an alpha that is nearly 255.** A picture whose every
+  alpha is 253 or more comes in as RGB, and 254 reads back as 255; a mark in the
+  alpha has to be 252 or less (`rtim.py SOLID`).
 
 ---
 
