@@ -384,6 +384,7 @@ func _run(s: Dictionary) -> bool:
 
 # @port check -- the player, the pack, the talks and the picture's clocks as the game's run began with them
 func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: PackedByteArray) -> void:
+	KFGame.screen = [0xFF, 0, 0, 0]          # the last fade's colour, which a sequence before may have left
 	var base := KFPlayerBlock
 	var loot = world.get_node("Loot")
 	KFAudio.get_audio().set_process(false)  # its blanks are counted here

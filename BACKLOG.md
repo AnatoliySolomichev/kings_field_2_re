@@ -2017,6 +2017,12 @@ A part whose leader is gone asks `collide_query` with `0x81`, the tiles and the
 player, and nothing about a fence: `ai.gd let_go_query` answers as the game's own,
 600 of 600 (`tools/routines.py let_go_cases`), and was partial by its marker alone.
 
+**Found later, and checked: a minute and a half of the game at a time (2026-12-26).**
+`tools/worldframe.py --frames 1200`, the default run's kinds over all 28 levels: 178 872 of
+178 872 frames as the game's own, eighty seconds a sequence where the usual run
+has four. The one difference was the check's: the last fade's colour, left by the
+sequence before, under a fade that is off.
+
 **Found later, and fixed: a teleport's half second was drawn at 320 by 240 (2026-12-26).**
 `screen_capture`'s swelling and shrinking picture was the one thing the port drew
 at the console's resolution, on the processor, 6 ms and more a frame. The same
