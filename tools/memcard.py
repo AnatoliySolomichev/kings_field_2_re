@@ -155,6 +155,145 @@ def files(card):
     return out
 
 
+class Bios:
+    """The BIOS's file calls over a card's image, for the game's own code
+    under tools/mipsrun.py: open, close, read, write, erase, format, firstfile
+    and nextfile, _card_info's answer (`event`, card_event_wait's), and the
+    library's string routines beside them, which are the BIOS's too. A file
+    made takes the first free blocks in the directory's order, chained; that a
+    formatted card with no block free still makes card_state's TEMP is taken as
+    the port has it (PLAYTEST B18)."""
+
+    def __init__(self, cpu, image, event=0, buffer=0x801F0000):
+        self.image, self.event, self.at, self.fds = bytearray(image), event, 0, {}
+        self.buffer = buffer
+        for a, fn in ((0x80028034, self.start), (0x80028090, lambda c: 0), (0x80028C98, lambda c: self.event), (0x80028D0C, lambda c: 0), (0x80061BE4, lambda c: 0),
+                      (0x80079600, self.first), (0x80079570, self.next), (0x800795E0, self.open), (0x80079320, lambda c: 0),
+                      (0x80079590, self.read), (0x80079330, self.write), (0x80079350, lambda c: 1), (0x80079370, self.format),
+                      (0x80079650, self.memset), (0x80079660, self.strcat), (0x800796A0, self.strcpy),
+                      (0x800796B0, self.strncmp), (0x800796D0, self.atoi)):
+            cpu.hooks[a] = fn
+
+    def start(self, c):
+        c.wr(c.r[28] + 0x1B4, 4, self.buffer)
+        return 0
+
+    def formatted(self):
+        return self.image[:2] == b"MC"
+
+    def _heads(self):
+        return [d for d in directory(self.image) if d[1] == FIRST] if self.formatted() else []
+
+    def _chain(self, i):
+        out = []
+        while 1 <= i < 16 and i not in out:
+            out.append(i)
+            i = struct.unpack_from("<H", self.image, i * FRAME + 8)[0] + 1
+        return out
+
+    def first(self, c):
+        self.at = 0
+        return self.next(c, c.r[5])
+
+    def next(self, c, to=None):
+        to, heads = c.r[4] if to is None else to, self._heads()
+        if self.at >= len(heads):
+            return 0
+        i, _state, size, _next, name = heads[self.at]
+        self.at += 1
+        put(c, to, name[:20].ljust(20, b"\0") + struct.pack("<IIII", 0x50, size, 0, i) + bytes(4))
+        return to
+
+    def open(self, c):
+        name, mode = text(c, c.r[4]).removeprefix(b"bu00:"), c.r[5]
+        have = next((h for h in self._heads() if h[4] == name), None)
+        if mode & 0x200:
+            blocks = mode >> 16
+            free = [i for i in range(1, 16) if struct.unpack_from("<I", self.image, i * FRAME)[0] & 0xF0 == 0xA0]
+            if not self.formatted() or have or len(free) < blocks:
+                return 0xFFFFFFFF
+            for k, i in enumerate(free[:blocks]):
+                state = FIRST if k == 0 else LAST if k == blocks - 1 else MIDDLE
+                f = struct.pack("<IIH", state, blocks * BLOCK if k == 0 else 0, free[k + 1] - 1 if k < blocks - 1 else 0xFFFF)
+                self._frame(i, f + (name if k == 0 else b""))
+                self.image[i * BLOCK:(i + 1) * BLOCK] = bytes(BLOCK)
+            return 2
+        if have is None:
+            return 0xFFFFFFFF
+        self.fds[3] = have
+        return 3
+
+    def _frame(self, i, f):
+        f = f.ljust(FRAME - 1, b"\0")
+        x = 0
+        for b in f:
+            x ^= b
+        self.image[i * FRAME:(i + 1) * FRAME] = f + bytes([x])
+
+    def read(self, c):
+        i, _state, size, _next, _name = self.fds[c.r[4]]
+        data = b"".join(self.image[b * BLOCK:(b + 1) * BLOCK] for b in self._chain(i))[:size][:c.r[6]]
+        put(c, c.r[5], data)
+        return len(data)
+
+    def write(self, c):
+        n, blocks = c.r[6], self._chain(self.fds[c.r[4]][0])
+        if len(blocks) * BLOCK < n:
+            return 0xFFFFFFFF
+        a = c.r[5] & 0x1FFFFF
+        data = bytes(c.ram[a:a + n])
+        for k in range((n + BLOCK - 1) // BLOCK):
+            self.image[blocks[k] * BLOCK:(blocks[k] + 1) * BLOCK] = data[k * BLOCK:(k + 1) * BLOCK].ljust(BLOCK, b"\0")
+        return n
+
+    def format(self, _c):
+        self.image[:] = blank()
+        return 1
+
+    def memset(self, c):
+        put(c, c.r[4], bytes([c.r[5] & 0xFF]) * c.r[6])
+        return c.r[4]
+
+    def strcat(self, c):
+        put(c, c.r[4] + len(text(c, c.r[4])), text(c, c.r[5]) + b"\0")
+        return c.r[4]
+
+    def strcpy(self, c):
+        put(c, c.r[4], text(c, c.r[5]) + b"\0")
+        return c.r[4]
+
+    def strncmp(self, c):
+        return int(text(c, c.r[4])[:c.r[6]] != text(c, c.r[5])[:c.r[6]])
+
+    def atoi(self, c):
+        s = text(c, c.r[4])
+        return int(s) if s.isdigit() else 0
+
+
+def text(c, a):
+    s = bytearray()
+    while c.rd(a + len(s), 1):
+        s.append(c.rd(a + len(s), 1))
+    return bytes(s)
+
+
+def put(c, a, b):
+    a &= 0x1FFFFF
+    c.ram[a:a + len(b)] = b
+
+
+def blank():
+    """A card as the BIOS formats it (godot/card.gd blank)."""
+    c = bytearray(CARD_SIZE)
+    for f, head in [(0, b"MC"), (63, b"MC")] + [(f, struct.pack("<IIH", 0xA0, 0, 0xFFFF)) for f in range(1, 16)] \
+            + [(f, struct.pack("<IIH", 0xFFFFFFFF, 0, 0xFFFF)) for f in range(16, 36)]:
+        x = 0
+        for b in head:
+            x ^= b
+        c[f * FRAME:(f + 1) * FRAME] = head.ljust(FRAME - 1, b"\0") + bytes([x])
+    return c
+
+
 def saves(paths=None):
     """[(card path, slot, the file's 0x6000 bytes)], the slots as the game
     names them."""
@@ -353,15 +492,9 @@ HEAD_SLOTS = 16                  # the slots a digit after BASLUS-00255 can name
 ICON = 0x20 + 3 * 0x80           # a slot's palette and three frames
 
 
-def export_head(out_dir):
-    """savehead.bin -- the title as GAME.EXE has it, to its NUL and then
-    zeroes, 0x40 bytes; then for each slot 0..15 its palette and frames as
-    save_write_slot's StoreImage reads them, 0x1a0 bytes a slot -- for
-    godot/card.gd's header. Out of the disc, as the export finds it."""
-    import mips
+def head_rects():
+    """What StoreImage reads for a header out of VRAM: rect(x, y, w, h) -> bytes."""
     import rtim
-    t = bytes(mips.load("game").bytes(TITLE, HEAD_TITLE)).split(b"\0")[0][:HEAD_TITLE - 1]
-    out = bytearray(t + bytes(HEAD_TITLE - len(t)))
     v = rtim.vram(rtim.RESIDENT, rtim.FDAT)
 
     def rect(x, y, w, h):
@@ -370,6 +503,18 @@ def export_head(out_dir):
             o = (((y + r) % rtim.VH) * rtim.VW + x) * 2
             b += bytes(v[o:o + w * 2])
         return b
+    return rect
+
+
+def export_head(out_dir):
+    """savehead.bin -- the title as GAME.EXE has it, to its NUL and then
+    zeroes, 0x40 bytes; then for each slot 0..15 its palette and frames as
+    save_write_slot's StoreImage reads them, 0x1a0 bytes a slot -- for
+    godot/card.gd's header. Out of the disc, as the export finds it."""
+    import mips
+    t = bytes(mips.load("game").bytes(TITLE, HEAD_TITLE)).split(b"\0")[0][:HEAD_TITLE - 1]
+    out = bytearray(t + bytes(HEAD_TITLE - len(t)))
+    rect = head_rects()
     for s in range(HEAD_SLOTS):
         out += rect(0x50, 0x1EC + s, 0x10, 1)
         for k in range(3):

@@ -4638,7 +4638,7 @@ func _light(k: int, s: int, node: Node3D, eye_cell: Array) -> void:
 			if rate >= 0 and scroll != null and scroll.has_method("semi_of"):
 				bm = scroll.call("semi_of", bm, rate)
 			_put(k, b[0] as MeshInstance3D, int(b[1]), bm)
-	var key := [m[s + 8] & 0xC, u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C), m[s + 0xA], m[s + 0xC],
+	var key := [KFLightTable.gen, m[s + 8] & 0xC, u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C), m[s + 0xA], m[s + 0xC],
 		u16(s + 0x12), s32(s + 0x18) >> 11, s32(s + 0x20) >> 11, eye_cell]
 	if str(have[4]) == str(key):
 		return

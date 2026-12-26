@@ -137,6 +137,7 @@ static func reset_story_flags(pack: KFItems) -> void:
 	KFTalk.flags = []
 	KFTalk.flags.resize(KFTalk.FLAG_COUNT)
 	KFTalk.flags.fill(0)
+	KFTalk.speaker = 0
 	clear()
 	pack.start()
 
@@ -464,14 +465,15 @@ static func talks_of(lv: int) -> Array:
 	return out
 
 
-# A table left, written: its stream made as level_state_write makes it, and
-# the table and the actors' part done with.
+# A table left, written: its stream made as level_state_write makes it. The
+# table stays, for a level saved on is written again at the next save and as
+# it is left; until 2026-12-26 it went with the first, and neither the
+# second save of a visit nor the level left after one held anything newer.
 # @port helper -- encode over what the scene left
 static func write(lv: int) -> void:
 	_ready_mem()
 	store(mem, AREA, PTRS, lv, encode(actor_parts.get(lv, []), talks_of(lv), tables.get(lv, [])))
 	left.erase(lv)
-	tables.erase(lv)
 	actor_parts.erase(lv)
 
 

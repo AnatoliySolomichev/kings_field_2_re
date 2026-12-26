@@ -31,7 +31,8 @@ const LINE_OPS := [0xF1, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE]
 const FLAG_COUNT := 0x100
 
 static var flags := []             # story_flags, 0x801ba988
-static var speaker := -1           # script_speaker, 0x801baa2e
+static var speaker := 0            # script_speaker, 0x801baa2e, byte SPEAKER_AT of the story flags: cleared and saved with them
+const SPEAKER_AT := 0xA6
 static var states := {}            # "level/entity" -> {pc, retry}: each block's +0x10, +0x13
 static var scripts := {}           # level -> {entity: escript.json's script}
 

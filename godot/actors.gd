@@ -184,16 +184,23 @@ static func table_rows(c: KFCollision, lv: int) -> Array:
 # level_state_write's first section: the slot and +9 of each category-1
 # actor, which KFLevelState.encode writes as 3 or 0.
 # @orig game:0x8005f00c level_state_write+0x38  status:verified -- the walk over the 200 slots for category 1, the stream KFLevelState's: tools/objectframe.py, the level left and come back to over all 28 levels, a third of the locks and of the +0x39 strewn, keys on the pedestals, things taken and made, creatures killed: 215 of 215 returns, the stream byte for byte as the level is left (godot/objectcheck.gd)
-func _exit_tree() -> void:
-	KFActorTable.leave(actors)
-	if made_epoch != KFLevelState.epoch:
-		return
+func into_state() -> void:
 	var keep := []
 	for k in SLOTS:
 		var a = actors[k]
 		if a != null and int(a["cat"]) == 1:
 			keep.append([k, int(a["st"])])
 	KFLevelState.actor_parts[level] = keep
+
+
+var written := false                 # a crossing begun: the stream is of that moment
+
+
+# @port engine -- the level left: the table's bytes kept, and the creatures' part of its stream
+func _exit_tree() -> void:
+	KFActorTable.leave(actors)
+	if made_epoch == KFLevelState.epoch and not written:
+		into_state()
 
 
 # @port engine -- runs _pass at the game's 15 frames a second
@@ -1575,7 +1582,7 @@ func _light(k: int) -> void:
 	var fade := int(a.get("fade", 0x800))
 	var flag20 := int(a.get("eflags", 0)) & 0x20 != 0
 	var ang := Vector3i(int(a.get("pitch", 0)), int(a["ry"]), int(a.get("roll", 0)))
-	var key := [flag20, ang, int(a["px"]) >> 11, int(a["pz"]) >> 11, int(a.get("floor", 2)), tint & 0xFF,
+	var key := [KFLightTable.gen, flag20, ang, int(a["px"]) >> 11, int(a["pz"]) >> 11, int(a.get("floor", 2)), tint & 0xFF,
 		fade & 0xFFFF]
 	var have: Array = lit.get(k, [])
 	if have.is_empty():

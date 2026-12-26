@@ -17,7 +17,6 @@ extends "res://objectcheck.gd"
 
 const ST := preload("res://selftest.gd")
 const TORNADO := 0x0F
-const SPEAKER := 0xA6
 const LOOT := preload("res://loot.gd")
 const MENU := preload("res://menu.gd")
 const FX := preload("res://effects.gd")
@@ -28,6 +27,8 @@ const TEXELS := {"0 160": [31, 31, 31], "16 160": [16, 0, 0], "0 176": [0, 0, 16
 var tiles_of := -1                  # the level whose tiles _tiles_alike has been over
 var stood := {}                     # a drawn slot -> what _stands last found alike there
 var menu_why := ""                  # what a menu run whole did otherwise than the game's
+var saves_run := 0                  # saves held byte for byte
+var cards_run := 0                  # menus with a card in the slot
 var menus_run := 0                  # how many were
 var then := {}                      # the frames on the level the port is on its way into
 var cut := []                       # the frame that led to that level, its word, pages and menus, when it ends there
@@ -43,7 +44,9 @@ func _file() -> String:
 # @port check -- what the counts are of
 func _counted() -> String:
 	return "the world's frames: %d of %d frames of the game's own loop, %d of %d sequences whole, %d with the stack's words%s" % [ok, n, whole, seqs, lefts,
-		"" if menus_run == 0 else ", %d menus word for word" % menus_run]
+		("" if menus_run == 0 else ", %d menus word for word" % menus_run)
+		+ ("" if cards_run == 0 else ", %d of them with a card" % cards_run)
+		+ ("" if saves_run == 0 else ", %d saves byte for byte" % saves_run)]
 
 
 # @port check -- the story's flags as the game's level came in with them
@@ -124,6 +127,10 @@ func _walked_in(s: Dictionary, pl, an) -> String:
 	var want := (s["props"] as Array).map(func(v): return int(v))
 	if pr != null and flames.slice(0, want.size()) != want.slice(0, flames.size()):
 		return "the flames: the game %s, the port %s" % [str(want), str(flames)]
+	menu_why = ""
+	_save_as(pl, str(s["save"]).hex_decode())
+	if menu_why != "":
+		return "what a save would be: " + menu_why
 	return ""
 
 
@@ -210,7 +217,7 @@ func _run(s: Dictionary) -> bool:
 				why = _creatures_awake(ab, an)
 			if why == "":
 				var told := PackedByteArray(KFTalk.flags)
-				told[SPEAKER] = KFTalk.speaker & 0xFF      # script_speaker lies among them; the port keeps it apart
+				told[KFTalk.SPEAKER_AT] = KFTalk.speaker & 0xFF      # script_speaker lies among them; the port keeps it apart
 				why = _bytes_of("story flag", flags, told)
 			if why == "":
 				why = _bytes_of("the talkers' lines", said, KFSeq.mem)
@@ -306,6 +313,20 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 		ST._set_field(pl, e, ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2])))
 	KFPad.binding = PackedInt32Array((s["bind"] as Array).map(func(v): return int(v)))
 	pl.character["spells"] = (s["spells"] as Array).map(func(v): return int(v))
+	if s.has("base"):                       # the level states, the map's seen bits and what else a save holds
+		var of := [KFLevelState.tables, KFLevelState.left, KFLevelState.epoch, KFLevelState.actor_parts]      # the level's own table, made as it came in
+		KFLevelState.tables = {}
+		KFLevelState.left = {}
+		KFLevelState.actor_parts = {}
+		KFCard.put(KFCard.restore(str(s["base"]).hex_decode()))
+		KFLevelState.tables = of[0]
+		KFLevelState.left = of[1]
+		KFLevelState.epoch = of[2]
+		KFLevelState.actor_parts = of[3]
+		KFCard.loaded = null
+	KFGame.block = KFCrossing.own_block(level, world.get_node("Crossing").trig)      # a sequence before may have asked for other music
+	KFGame.level_change_busy = 0
+	KFMap.walked.fill(0)                    # the world's own first frames walked some
 	KFRand.next = int(s["seed"])
 	_menus_as(s.get("kept", {}))
 	an.frame = 0
@@ -357,8 +378,12 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 			KFPad.now = 0
 			_page_whole(doc, pages[at] if at < pages.size() else [[], []])
 			at += 1
-		if menu != null and str(menu.state) != "" and not str(menu.state).begins_with("save") \
-				and not menus.is_empty() and menus[0] is Dictionary:
+		var end: Dictionary = menus[0] if not menus.is_empty() and menus[0] is Dictionary else {}
+		if menu != null and str(menu.state).begins_with("save") and end.has("save"):   # what it would have written, and cancelled below
+			_save_as(pl, str(end["save"]).hex_decode())
+			menus.pop_front()
+		if menu != null and str(menu.state) != "" and end.has("words") \
+				and str(menu.state).begins_with("save") == (str(end["menu"]) == "save"):      # and not the pause menu's, opened behind the save's in one frame
 			_menu_whole(menu, menus.pop_front())   # every screen of it on the game's own words
 		elif menu != null and str(menu.state) == "main":   # the pause menu, answered as the game's was
 			var thing := int(menus.pop_front()) if not menus.is_empty() else -1
@@ -385,6 +410,20 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 				cr._movie_done()
 			else:
 				cr._fading(1.0 / 15.0)          # not _process: the new game's movie node is still there, never run
+
+
+# A save point's menu up: what the save would be, byte for byte.
+# @port check -- save_serialise's bytes against KFCard.serialise's over the port's state
+func _save_as(pl, want: PackedByteArray) -> void:
+	var got := PackedByteArray()
+	got.resize(want.size())
+	got = KFCard.serialise(KFCard.gathered(pl), got)
+	saves_run += 1
+	_rounded(want, got, AREA_AT)
+	if want != got and OS.get_environment("KF_SAVE") != "":
+		print("SAVE %d %s %s" % [level, want.hex_encode(), got.hex_encode()])
+	if menu_why == "":
+		menu_why = _bytes_of("save", want, got)
 
 
 # A page that came up in the game's run: the port's given the words the game's
@@ -415,13 +454,29 @@ func _page_whole(doc, m: Array) -> void:
 # @port check -- one menu, word for word
 func _menu_whole(menu, m: Dictionary) -> void:
 	var words: Array = m["words"]
-	var heard := [0xC]                          # the opening's own, played as it came up
+	var heard := [] if str(m["menu"]) == "save" else [0xC]      # the opening's own, played as it came up; the save's comes after its card
 	var pages := []
 	var used := 0
 	var was := ""
 	var lines := 0                              # of CONVERSATION's reads, those noted
+	var boxes := []
+	if m.has("card"):                           # what lies in the slot, and what the BIOS says of it
+		KFCard.port_card = "user://framecheck%d.mcd" % OS.get_process_id()
+		KFCard.event = int(m["event"])
+		var out := FileAccess.open(KFCard.port_card, FileAccess.WRITE)
+		out.store_buffer(_unpacked(str(m["card"])))
+		out.close()
 	while str(menu.state) != "":
 		var up := str(menu.state)
+		if up != was and up in ["load_probe", "loading", "load_box", "save_probe", "saving", "save_box"]:
+			boxes.append("probe" if up.ends_with("probe") else str(menu.save_box) if up == "save_box"
+				else "load_failed %d" % int(menu.load_answer) if up == "load_box" else up)
+		if m.has("card") and up in ["load_probe", "loading", "save_probe", "saving"]:      # the card's own time, no word read
+			was = up
+			menu._step(0)
+			heard += menu.heard
+			menu.heard.clear()
+			continue
 		if up == "load_probe" or up == "quit":
 			heard.append("load" if up == "load_probe" else "quit")
 			menu._set_music_pause(false)
@@ -466,9 +521,55 @@ func _menu_whole(menu, m: Dictionary) -> void:
 			["shop 0's stock", str(m["shop"]), KFGame.shop0.hex_encode()]]:
 		if menu_why == "" and str(e[1]) != str(e[2]):
 			menu_why = "a menu of %d words, %s: the game %s, the port %s" % [words.size(), str(e[0]), str(e[1]), str(e[2])]
+	if m.has("card"):
+		if menu_why == "" and m.get("boxes", boxes) != boxes:
+			menu_why = "the card's boxes: the game %s, the port %s" % [str(m.get("boxes")), str(boxes)]
+		if menu_why == "":
+			menu_why = _cards_alike(_unpacked(str(m["after"])), FileAccess.get_file_as_bytes(KFCard.port_card))
+		DirAccess.remove_absolute(KFCard.port_card)
+		cards_run += 1
 	if not shut:
 		menu._close()
 	menus_run += 1
+
+
+const AREA_AT := 0x108             # level_state in what save_serialise writes
+
+
+# level_state_write copies a level's stream out of its stack by whole words:
+# what the last holds past the stream is the stack's, where the port has 0.
+# @port check -- such bytes of the levels' streams from `at` taken as the game's; true when there were any
+static func _rounded(want: PackedByteArray, got: PackedByteArray, at: int) -> bool:
+	var any := false
+	for i in range(at, mini(at + KFLevelState.AREA_SIZE, mini(want.size(), got.size()))):
+		if want[i] != got[i] and (i - at) & 3 != 0 and got.slice(i, at + ((i - at + 4) & ~3)).count(0) == 4 - ((i - at) & 3):
+			got[i] = want[i]
+			any = true
+	return any
+
+
+# @port check -- a card's image as tools/menuframe.py packed it
+static func _unpacked(s: String) -> PackedByteArray:
+	return Marshalls.base64_to_raw(s).decompress(KFCard.CARD_SIZE, FileAccess.COMPRESSION_DEFLATE)
+
+
+# @port check -- two cards byte for byte, but for what a save's header keeps of the game's stack
+static func _cards_alike(want: PackedByteArray, got: PackedByteArray) -> String:
+	if want == got:
+		return ""
+	for b in range(1, 16):
+		if got.size() == want.size() and got.decode_u32(b * KFCard.FRAME) == KFCard.FIRST:
+			for r in KFCard.STACK_LEFT:
+				for i in range(int(r[0]), int(r[1])):
+					got[b * KFCard.BLOCK + i] = want[b * KFCard.BLOCK + i]
+			if _rounded(want, got, b * KFCard.BLOCK + KFCard.DATA_AT + AREA_AT):      # and the sum over them
+				for i in range(KFCard.SUM_AT, KFCard.SUM_AT + 4):
+					got[b * KFCard.BLOCK + i] = want[b * KFCard.BLOCK + i]
+	if OS.get_environment("KF_SAVE") != "":
+		for i in want.size():
+			if want[i] != got[i]:
+				print("CARD 0x%x (0x%x): %x %x" % [i, i % KFCard.BLOCK, want[i], got[i]])
+	return _bytes_of("the card", want, got)
 
 
 # @port check -- what the frame asked to hear, call for call, and the listener's words after it
@@ -998,6 +1099,8 @@ func _creatures_awake(b: PackedByteArray, an) -> String:
 			continue
 		var o := 0x88 * k
 		var up: bool = int(b[o]) != 0xFF and int(b[o + 9]) == 1
+		if int(b[o]) != int(a["cat"]) & 0xFF:
+			return "creature %d's category: the game %d, the port %d" % [k, int(b[o]), int(a["cat"])]
 		for j in (ST.ACTOR_FIELDS.size() if up else 2):
 			var e: Array = ST.ACTOR_FIELDS[j]
 			var want := ST._block_value(b, o + int(e[1]), int(e[2]), false)
@@ -1015,10 +1118,11 @@ func _creatures_awake(b: PackedByteArray, an) -> String:
 # (0x72, 0x7e, 0x80; 0x70; 0x16; 0x13, 0x29, 0x2d), which 0x8005932c on hands on
 # unset, of a creature's earth wave (0x07), which its volley hands the velocity
 # of whatever aimed before it (0x8004faf8), and of the six cast on oneself (0x17, 0x19 to 0x1c, 0x1e), player_action's
-# sp+0x40 (0x8002cd2c on).
+# sp+0x40 (0x8002cd2c on); and the fourth of the angles of a volley's 0x53
+# (0x8004ff40).
 # @port check -- whether byte i of a slot whose +1 is `kind` is left out
 static func _left_over(kind: int, i: int) -> bool:
-	return (i >= 0x24 and i <= 0x27) or i == 0x3E or i == 0x3F \
+	return (i >= 0x24 and i <= 0x27) or i == 0x3E or i == 0x3F or (kind == 0x53 and i >= 0x2E and i <= 0x2F) \
 		or ((i == 0xD or i >= 0x38 and i <= 0x3D) and kind in [0x07, 0x70, 0x72, 0x7E, 0x80, 0x16, 0x13, 0x29, 0x2D, 0x17, 0x19, 0x1A, 0x1B, 0x1C, 0x1E])
 
 

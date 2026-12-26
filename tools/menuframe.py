@@ -11,9 +11,14 @@ bindings, the lists' cursors and shop 0's stock. godot/framecheck.gd hands
 the port's menu the same words.
 
 Stood in for: the drawing, the reads off the disc, the pad's waits, the
-turning model; and LOAD, the save's menu and QUIT GAME, which answer as if
-cancelled as they come up -- the card and the way out are not a frame's.
+turning model; and QUIT GAME, which answers as if cancelled as it comes up,
+as LOAD does unless there is a card (`card`): then it and the save's menu run
+whole, over the BIOS as tools/memcard.py Bios has it.
 """
+import base64
+import zlib
+
+import memcard
 import mipsrun
 import playframe as P
 from tarc import TArc
@@ -31,11 +36,15 @@ QUIET = (0x80027A40, 0x800279D8, 0x80026FE4, 0x800270F8, 0x800252F4, 0x800227EC,
          0x80026570, 0x800269C0, 0x80026ACC, 0x80027414, 0x80027494, 0x80027530, 0x80027560, 0x80027610, 0x8001BD48,
          0x8001EB3C, 0x80027AC0, 0x80025BE8, 0x80027BB4, 0x80027C8C, 0x80027D88, 0x80027E60, 0x80043B38, 0x80019518,
          0x80079D34, 0x80027198, 0x80027310)
+BOXES = {0x8002090C: "probe", 0x8002098C: "no_card", 0x80020A84: "failed", 0x80020B7C: "unformatted", 0x80020C74: "full",
+         0x80020D6C: "saving", 0x80020DEC: "loading", 0x80020E6C: "load_failed"}      # who writes each of the card's boxes
+ANSWERS = ((0x8001E710, 0x8001EA34), (0x800203C8, 0x80020560))      # menu_load and save_to_slot, whose boxes stay until a button
 PRIM, READING = GP + 0x160, GP + 0x1C              # the primitive in hand, and whether a read is under way
 SCRATCH, BUFFER = 0x801F7000, 0x801F0000
 SEQ_VOLUME, SOUND_PLAY = 0x800677E8, 0x80015790
 MENU_LOAD, MENU_QUIT = 0x8001E710, 0x8001F8B4
 NAMES = {0x8001A774: "pause", 0x80021114: "shop", 0x80021AAC: "sage", 0x80021D94: "smith", 0x8002200C: "inn"}      # pause_menu, menu_shop, sage_choose, smith_choose, menu_inn
+MENU_SAVE, ANY_BUTTON, STORE_IMAGE = 0x8002008C, 0x80027A70, 0x80079E2C      # menu_save, the wait for a button, and the header's icon out of VRAM
 OPTIONS, OPTIONS_SIZE = 0x801B25DB, 10             # the two volumes, OPTION 2's, the brightness, the two schemes, the boxes
 CURSORS, SELL_CURSOR, SHOP0 = GP + 0x18, GP + 0x89, 0x80080718
 UP, DOWN, LEFT, RIGHT, TRIANGLE, SELECT, START, L1, R1 = 0x1000, 0x4000, 0x8000, 0x2000, 0x10, 0x100, 0x800, 4, 8
@@ -51,10 +60,16 @@ def kept(cpu):
             "shop": bytes(cpu.rd(SHOP0 + i, 1) for i in range(150)).hex()}
 
 
-def install(cpu, st, rg):
+def packed(b):
+    return base64.b64encode(zlib.compress(bytes(b), 9)).decode()
+
+
+def install(cpu, st, rg, card=None):
     """The menus' own code let run under `cpu`: each that comes up goes into
     st["menus"] as it ends, {"menu", "words", "heard",
-    "pages", **kept}."""
+    "pages", **kept}, and with a `card` (memcard.Bios) {"card", "event",
+    "after"}: its image before and after and what _card_info brings. The words
+    of st["script"] come first."""
     up = []                                        # the menu that is up: one at a time
     fdat = TArc(objload.FDAT)
 
@@ -69,24 +84,31 @@ def install(cpu, st, rg):
         if up:
             return                                 # menu_inn from inside itself: never
         ra = c.r[31]
-        up.append({"menu": NAMES[c.pc], "words": [], "heard": [], "pages": []})
+        up.append({"menu": NAMES[c.pc] if c.pc in NAMES else "save", "words": [], "heard": [], "pages": []})
+        if card:
+            up[-1].update(card=packed(card.image), event=card.event, boxes=[])
         c.wr(PRIM, 4, SCRATCH)
 
         def done(c2):
             del c2.watch[ra]
             m = up.pop()
             m.update(kept(c2))
+            if card:
+                m["after"] = packed(card.image)
             st["menus"].append(m)
             st["held"].append("menu")
         c.watch[ra] = done
-    for a in NAMES:
+    for a in (*NAMES, MENU_SAVE) if card else NAMES:
         cpu.hooks.pop(a, None)
         cpu.watch[a] = begin
 
     def latch(c):
         words = up[-1]["words"]
         confirm, cancel = c.rd(GP + 0x38, 4), c.rd(GP + 0x3C, 4)
-        if len(words) >= MOST:
+        if st.get("script"):
+            w = st["script"].pop(0)
+            w = {"confirm": confirm, "cancel": cancel}.get(w, w)
+        elif len(words) >= MOST:
             w = cancel
         else:
             w = rg.choice((UP, DOWN, DOWN, DOWN, confirm, confirm, confirm, confirm, cancel, LEFT, RIGHT, TRIANGLE,
@@ -115,7 +137,25 @@ def install(cpu, st, rg):
             heard(what)
             return 0xFFFFFFFF
         return run
-    cpu.hooks[MENU_LOAD], cpu.hooks[MENU_QUIT] = away("load"), away("quit")
+    cpu.hooks[MENU_QUIT] = away("quit")
+    if not card:
+        cpu.hooks[MENU_LOAD] = away("load")
+    else:
+        def says(name):
+            return lambda c: up[-1]["boxes"].append(name if name != "load_failed" else "load_failed %d" % c.r[5])
+        cpu.watch.update({a: says(name) for a, name in BOXES.items()})
+        rect = memcard.head_rects() if st.get("saving") else None
+
+        def button(c):
+            if not any(lo <= c.r[31] < hi for lo, hi in ANSWERS):      # a view's, whose latch has read that very press
+                return up[-1]["words"][-1]
+            up[-1]["words"].append(rg.choice((UP, DOWN, TRIANGLE, 0x20, 0x40, START)))
+            return up[-1]["words"][-1]
+
+        def store(c):
+            memcard.put(c, c.r[5], rect(*(c.rd(c.r[4] + 2 * i, 2) for i in range(4))))
+            return 0
+        cpu.hooks[ANY_BUTTON], cpu.hooks[STORE_IMAGE] = button, store
 
     def equipped(c):
         """equip_weapon's own reads: a bow's model where it is read to."""

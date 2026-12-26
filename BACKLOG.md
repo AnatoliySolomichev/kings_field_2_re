@@ -1897,6 +1897,33 @@ returns when the player is inside a diagonal wall and has no step left to try
 (0x8002ebc4..0x8002ebf8, a handful of some 400 sequences, a player put down
 anywhere). The port stays where it is.
 
+**Found later, and fixed: a save holds the level it is made on, and the second one of a visit too (2026-12-26).**
+The card's menus run whole in the world's frame -- `menu_save` at a save point,
+`menu_load` out of the pause menu, the game's own code over a card of any
+contents (`tools/worldframe.py --only save` and `--only load`) -- and the card
+the port leaves is the game's byte for byte: 16 440 frames of the one and
+15 785 of the other, the frames after a save put back among them, all alike.
+What a save would hold is compared at every change of level besides. Found by
+it:
+* a save did not hold which of the level's creatures were dead: the port wrote
+  that part of the level's stream only as the level was left, so a creature that
+  never comes back, killed before a save on the same level, was alive in it;
+* after one save on a level nothing newer of it was written, neither at the next
+  save of the same visit nor as the level was left: the port's table of it went
+  with the first. Doors opened, things taken and creatures killed after a save
+  were forgotten;
+* a crossing writes the level it leaves as it begins (`object_trigger`), before
+  the player's and the creatures' part of that frame; the port wrote it once the
+  frame was over;
+* `script_speaker` lies among the story flags and is saved and cleared with them;
+  the port kept its own through a load;
+* a creature or an effect that stands still kept its light when the level's was
+  changed under it (levels 4, 6 and 26);
+* a level begun by itself, with no game before it, had 0xff for its bank and its
+  music in the block in hand where its own crossings name them;
+* a hidden wall sets bit 0x80 of its cells' `+4` as it opens and clears it as it
+  shuts (`0x80048f80`, `0x80049060`); the port left it.
+
 **Found later, and fixed: the frame a warp cuts ends on the level it leads to (2026-12-26).**
 A pad, a thing that takes the player to a place, a death and a save loaded
 change the level inside a frame, and the game's routines return into that frame

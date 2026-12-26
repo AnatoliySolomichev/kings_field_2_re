@@ -171,9 +171,9 @@ static func texture_set() -> String:
 # @port helper -- a level's own block, off its crossings
 static func own_block(lv: int, ts: Array) -> Array:
 	for t in ts:
-		var b: Array = t["block"]
-		if int(b[1]) == lv and not (NO_LEVEL in b):
-			return b.map(func(v): return int(v))
+		var b: Array = (t["block"] as Array).map(func(v): return int(v))      # the file's numbers are floats, which 0xff is not `in`
+		if b[1] == lv and not (NO_LEVEL in b):
+			return b
 	return [lv, lv, lv, lv, lv]
 
 
@@ -220,6 +220,11 @@ func arm(k: int) -> void:
 	var c := change(block, by)
 	if c.busy != 0:
 		_visited(c)                            # object_trigger's own, in the frame; the change is _process's
+		KFGame.level_change_busy = 1           # and what the rest of it asks: no cell walked, no sound of some objects'
+		KFGame.level_change_phase = 0
+		var lt := get_node_or_null("../Loot")
+		if lt != null and ["map_mark_seen"] in c.calls:
+			lt.level_left()
 		var shift = null if by[0] == KFLevelLoad.NO_SHIFT else by.map(func(v): return v - 0x100 if v & 0x80 else v)
 		asked = {"trigger": {"slot": k, "block": block, "shift": shift}, "change": c}
 	elif not c.calls.is_empty():               # its byte 4 0xc8: the music again, no change
@@ -283,6 +288,7 @@ func _cross(hit: Dictionary) -> void:
 	var block: Array = t["block"]
 	var names := int(c.pending[0]) != KFLevelLoad.KEEP
 	c.run()
+	KFGame.level_change_busy = 0
 	if not names:
 		KFInfo.note("crossing: level %d's slot %d, block %s: the same level, kept" % [
 			player._level(), int(t["slot"]), str(c.hand)])
@@ -296,6 +302,9 @@ func _cross(hit: Dictionary) -> void:
 		if not refused.has(lv):
 			refused[lv] = true
 			KFInfo.note("crossing: level %d is not built (python3 tools/level3d.py %d)" % [lv, lv])
+		for n in ["../Loot", "../Actors"]:      # the level goes on being played
+			if get_node_or_null(n) != null:
+				get_node(n).written = false
 		return
 	var p := shifted(Vector3i(player.gx, player.gy, player.gz), t["shift"])
 	KFInfo.note("crossing: level %d's slot %d into level %d, block %s, shift %s" % [

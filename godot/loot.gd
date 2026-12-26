@@ -1229,10 +1229,28 @@ func _made(s: int, t: Dictionary) -> void:
 # player_controller call as the level is left).
 # @port engine -- the level left: the map's bits, and the port's objects into the writer's table
 func _exit_tree() -> void:
-	if player == null or made_epoch != KFLevelState.epoch:
+	if player == null or made_epoch != KFLevelState.epoch or written:
 		return
 	KFMap.leave()                          # map_mark_seen and the walked cells zeroed, before the level's table
 	_into_table()
+
+
+var written := false
+
+
+# A crossing begun (crossing.gd arm): object_trigger writes the level there and
+# then, and what the rest of the frame does to it -- a creature that dies, a
+# thing dropped, the cell walked -- the level does not remember. Until
+# 2026-12-26 the port wrote it once the frame was over.
+# @port engine -- the map's bits, the objects and the creatures written as the crossing begins
+func level_left() -> void:
+	KFMap.leave()
+	_into_table()
+	var an := get_node_or_null("../Actors")
+	if an != null:
+		an.into_state()
+		an.written = true
+	written = true
 
 
 # The level as it stands into its table, for KFLevelState to write into its
@@ -2149,8 +2167,10 @@ func _interact(from: int, talked := false) -> void:
 # level change is going on -- the port's never is while USE can be pressed --
 # res_wait, map_mark_seen and the walked cells zeroed (KFMap.leave), the
 # level as it stands written into its record (level_state_write of
-# current_level_block: _into_table, which KFLevelState writes when the save
-# gathers it), render_frame_bare and menu_save; after it the walk goes on from
+# current_level_block: _into_table and actors.gd into_state, which
+# KFLevelState writes when the save gathers it; until 2026-12-26 the
+# creatures' part was not taken here, and a save made on a level held none of
+# those killed on it), render_frame_bare and menu_save; after it the walk goes on from
 # the next slot (.L45).
 # @orig game:0x8005e9b4 object_interact+0x6e4  status:verified -- the arm, menu_save cancelled, and the frame after it: tools/worldframe.py --only use, 4432 of 4432 frames of the game's own loop over all 28 levels, 33 saves among them (framecheck.gd); res_wait and render_frame_bare are the engine's (nothing loading; the menu's KFGame.bare)
 func _save_point(k: int) -> bool:
@@ -2159,6 +2179,9 @@ func _save_point(k: int) -> bool:
 		return false
 	KFMap.leave()
 	_into_table()
+	var an := get_node_or_null("../Actors")
+	if an != null:
+		an.into_state()
 	menu.open_save()
 	after_save = k + 1
 	return true

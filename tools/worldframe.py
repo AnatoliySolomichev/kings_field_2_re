@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin|through|away]
+                                [--only fight|spell|talk|scene|use|item|creature|object|menu|cross|bow|spin|through|away|load|save]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -34,7 +34,8 @@ game's own.
 
 With --only menu, and in the last four sequences of a level when nothing is
 asked for by --only, the menus are not stood in for but run whole on words of
-their own (tools/menuframe.py).
+their own (tools/menuframe.py); with --only load and save the card's menus
+too, over a card of the sequence's own.
 
 A sequence carries what the port is given -- the player's block, the pack,
 the table as it comes in -- and after every frame the bytes that changed in
@@ -63,7 +64,9 @@ import anim                                                          # noqa: E40
 import crossing                                                      # noqa: E402
 import effects                                                       # noqa: E402
 import gpuframe                                                      # noqa: E402
+import memcard                                                       # noqa: E402
 import menuframe                                                     # noqa: E402
+import mips                                                          # noqa: E402
 import mipsrun                                                       # noqa: E402
 import movement                                                      # noqa: E402
 import objectframe as O                                              # noqa: E402
@@ -71,6 +74,7 @@ import playframe as P                                                # noqa: E40
 import objload                                                       # noqa: E402
 import routines as R                                                 # noqa: E402
 import tmd                                                           # noqa: E402
+from menuframe import DOWN, UP                                       # noqa: E402
 from tarc import TArc                                                # noqa: E402
 
 LEVELS = (0,)
@@ -85,7 +89,7 @@ HEARS, VBLANK = 0x801B0A10, 0x801C12E8            # the listener, and vblank_cou
 LEVEL_LOAD, IN_HAND = 0x80018358, 0x8018FAD8
 PACK = O.PACK
 MENU_INN = 0x8002200C
-MENUS = {0x8002008C: 0, 0x80021114: 0, 0x80021AAC: -1, 0x80021D94: -1}   # the save's, a shop's, the sage's, the smith's, and what each answers cancelled
+MENUS = {0x80021114: 0, 0x80021AAC: -1, 0x80021D94: -1}   # a shop's, the sage's, the smith's, and what each answers cancelled
 GIVE, LOAD_ENTRY = 0x8005DB30, 0x800441D4      # run whole
 HEARD, HEARD_SIZE, TALKERS, LINES = 0x801983A8, 0x5A0, 0x80198468, 0x80198588      # seq_index, the talkers' table and seq_state, a byte a line
 FLASH, RENDER_FRAME, POSE_CACHE_FLUSH, UPLOADS = 0x8005D948, 0x800422B8, 0x800438E0, (0x80018CD0, 0x80015A48, 0x80019538)
@@ -95,7 +99,7 @@ EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and w
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
 ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9, "bow": 0, "spin": 0.7,
-        "through": 0.99, "away": 0.99}   # _job's ways to begin
+        "through": 0.99, "away": 0.99, "load": 0.99, "save": 0.5}   # _job's ways to begin
 ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
 PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B, WISE = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD, 0x801B2530
 PAUSE_SCREEN, PAUSE = 0x8001A634, 13
@@ -121,8 +125,12 @@ LOAD_STANDS = (0x80043894, 0x80019518, 0x80018C60, 0x80019E48, 0x80015CE0, 0x800
                0x80072CE8, 0x80015240)      # what level_load frees, sends to VRAM and asks of the sound
 SPELLS = 0x801B77EC                  # spell_table: 96 records of 24, +0 whether it is learned
 FROM = (0, 1, 3, 4, 6, 9, 13, 18, 22)      # levels a fight comes from
+SAVED_ON = tuple(k for k in range(28) if k not in (20, 21))
+MENU_SAVE, SERIALISE, SAVE, SAVE_SIZE = 0x8002008C, 0x8005F7BC, 0x801F0000, 0x5C00
+CARDS, SAVE_POINT = ("load", "save"), 0x0E      # the ways that run the card's menus, and a save point's class
+MARK_SEEN, BLOCK_ZERO, WALKED, LEVEL_STATE_WRITE, HP, BOW_MODEL = 0x8001BEA8, 0x80018FBC, 0x801B594C, 0x8005EFD4, 0x801B24FC, 0x801B2598
 DYING, DEATH_FRAMES, CRYSTAL = 0x11, 0x801B261E, 107      # player_state, its clock, and the thing that brings the player back
-AWAY = ("through", "away")           # the ways to begin that go on on another level
+AWAY = ("through", "away", "load", "save")           # the ways to begin that go on on another level
 WARPED = 7                           # player_state while a pad or a scene has the player
 PAGE_STANDS = (0x8001A154, 0x80043B38, 0x80079D34, 0x80079E2C, 0x80079DC8, 0x80079BA0, 0x80079E90) + (0x80035700, 0x80019614, 0x80043940)      # a page's read, its pictures into VRAM and out, and the frame's end
 CAMERA_POSE, DRAW_TILE, DRAW_HELD, DRAW_SLOTS = 0x8002B330, 0x8003BB04, 0x8003DF50, 0x80199158
@@ -382,7 +390,65 @@ def _brought(cpu, rg, lv, seed):
     cpu.ram[at:at + len(slots)] = slots
 
 
-def _job(job):
+def _saved(cpu):
+    """What save_write_slot has save_serialise write of the game as it stands."""
+    keep, pc = list(cpu.r), cpu.pc
+    cpu.ram[SAVE & 0x1FFFFF:(SAVE & 0x1FFFFF) + SAVE_SIZE] = bytes(SAVE_SIZE)
+    cpu.r[29] -= 0x800
+    cpu.call(SERIALISE, SAVE)
+    cpu.r[:], cpu.pc = keep, pc
+    return bytes(cpu.ram[SAVE & 0x1FFFFF:(SAVE & 0x1FFFFF) + SAVE_SIZE])
+
+
+def _elsewhere(rg, lv, seed):
+    """A save made after some frames on another level, or on this one: what
+    object_interact's arm for a save point does before menu_save, and the save."""
+    for _ in range(20):
+        saved = []
+        _job((lv if rg.random() < 0.2 else rg.choice(SAVED_ON), seed, rg.randrange(1 << 16), rg.randrange(8, 40), rg.choice((None, "use", "spell"))), saved)
+        if saved:
+            return saved[0]
+
+
+def _card(rg, lv, seed, real):
+    """A memory card: some saves of this game -- `real` and what is left of
+    the time spoilt, short or with a sum that does not hold; or, with none
+    real, any bytes -- their titles' numbers any, and other games' files, up
+    to all fifteen blocks; now and then one not formatted. And what
+    _card_info answers."""
+    card, bios = mipsrun.CPU(bytearray(0x200000)), None
+    bios = memcard.Bios(card, memcard.blank())
+    kept, digits = [], rg.sample("123456789", rg.randrange(0 if not real else 1, 6))
+    title = bytes(mips.load("game").bytes(memcard.TITLE, 0x40)).split(b"\0")[0]
+    for k, d in enumerate(digits):
+        data = real[k % len(real)] if real else rg.randbytes(SAVE_SIZE)
+        head = bytearray(b"SC\x13\x03" + title.ljust(0x3C, b"\0")) + bytes(0x240)
+        for at, n in ((0x2C, 6), (0x3E, 2)):
+            digit = rg.randrange(n)
+            for j in range(n):
+                head[at + 2 * j:at + 2 * j + 2] = b"\x81\x40" if j < digit else bytes((0x82, 0x4F + rg.randrange(10)))
+        struct.pack_into("<I", head, memcard.SUM_AT, sum(data) + (rg.random() < 0.15) & 0xFFFFFFFF)
+        whole = bytes(head).ljust(memcard.DATA_AT, b"\0") + data
+        if rg.random() < 0.1:
+            whole = whole[:memcard.BLOCK * rg.randrange(1, 3)]
+        kept.append((memcard.NAME + d.encode(), whole))
+    for k in range(rg.choice((0, 0, 1, 2, 5) if digits else (0, 5, 5))):      # with none of its own a full one still offers "new"
+        kept.append((b"BISLPS-0%04d%d" % (rg.randrange(10000), k), rg.randbytes(memcard.BLOCK * rg.randrange(1, 5))))
+    rg.shuffle(kept)
+    for name, data in kept:                    # each made and written as a game makes its own
+        blocks = len(data) // memcard.BLOCK
+        memcard.put(card, 0x80100000, b"bu00:" + name + b"\0")
+        memcard.put(card, 0x80110000, data)
+        card.r[4], card.r[5] = 0x80100000, blocks << 16 | 0x200
+        if bios.open(card) != 0xFFFFFFFF:
+            card.r[5] = 2
+            card.r[4], card.r[5], card.r[6] = bios.open(card), 0x80110000, len(data)
+            bios.write(card)
+    event = rg.choice((0, 0, 0, 0, 0, 1, 2, 3))
+    return bytes(bios.image) if event not in (1, 3) and rg.random() < 0.85 else bytes(memcard.CARD_SIZE), event
+
+
+def _job(job, saves=None):
     lv, n, seed, most, only = job
     rg = random.Random((seed * 100 + lv) * 100 + n)
     cpu = mipsrun.level_cpu(lv)
@@ -455,6 +521,13 @@ def _job(job):
     cpu.watch[LOAD_ENTRY] = page
     for a, v in MENUS.items():
         cpu.hooks[a] = lambda c, v=v: st["held"].append("menu") or v
+
+    def save(c):
+        """menu_save, cancelled: but what it would have saved."""
+        st["held"].append("menu")
+        st["menus"].append({"save": _saved(c).hex()})
+        return 0
+    cpu.hooks[MENU_SAVE] = save
     cpu.watch[FLASH] = lambda c: st["held"].append("light")
 
     def run(c, a, *args):
@@ -518,9 +591,15 @@ def _job(job):
     cpu.hooks[PAUSE_MENU] = pause
     cpu.hooks[PAUSE_SCREEN] = lambda c: st["held"].append("menu")
 
-    if only == "away":                         # a level entered anew waits, and a new character's hand reads its model
+    if only in ("away", *CARDS):               # a level entered anew waits, and a new character's hand reads its model
         cpu.hooks.update({a: lambda c: 0 for a in (mipsrun.VSYNC,) + tuple(P.WEAPON_STANDS) if a not in cpu.hooks})
 
+    if only in CARDS:                          # as below, and the card's menus among them
+        image, event = _card(rg, lv, seed, [_elsewhere(rg, lv, (seed * 1000 + n) * 10 + k) for k in range(rg.choice((1, 1, 2)))] if only == "load" else [])
+        st["saving"] = only == "save"
+        menuframe.install(cpu, st, rg, memcard.Bios(cpu, image, event))
+        some = lambda: [rg.choice((UP, DOWN)) for _ in range(rg.randrange(6))]
+        st["script"] = ([DOWN] * 5 + ["confirm"] * 2 if only == "load" else []) + some() + ["confirm"] * 2
     if only == "menu":                         # the menus' own code, whole
         menuframe.install(cpu, st, rg)
 
@@ -584,6 +663,8 @@ def _job(job):
     cpu.wr(BUSY, 2, 0)
     cpu.call(CUTSCENE_RESET)
     O._in_hand(cpu, lv)
+    for i, v in enumerate(next((t["block"] for t in crossing.triggers(lv) if t["block"][1] == lv and 0xFF not in t["block"]), [lv] * 5)):
+        cpu.wr(IN_HAND + i, 1, v)              # as its own crossings ask for it, the bank and the music too (crossing.gd own_block)
     for i in range(3):
         cpu.wr(R.PLAYER_POS + 4 * i, 4, 0)
     o = effects.SLOTS & 0x1FFFFF
@@ -595,6 +676,8 @@ def _job(job):
     for _ in range(4):
         at += cpu.rd(at, 4) + 4
     cpu.call(PROPS_INIT, at + 4)
+    at += cpu.rd(at, 4) + 4                    # and block 5, the map's rectangles
+    cpu.ram[against.MAP_RECTS & 0x1FFFFF:(against.MAP_RECTS & 0x1FFFFF) + 640] = cpu.ram[at + 4 & 0x1FFFFF:(at + 4 & 0x1FFFFF) + 640]
     cpu.wr(SKY_ON - 1, 1, 13)
     cpu.wr(SKY_ON, 1, 1)
     O._comes_in(cpu, lv)
@@ -607,7 +690,7 @@ def _job(job):
         for a in loads:
             del cpu.hooks[a]
     if weapon in P.BOWS:                       # its model where equip_weapon reads it to, and a few arrows
-        buf = cpu.rd(0x801B2598, 4)
+        buf = cpu.rd(BOW_MODEL, 4)
         raw = TArc(objload.FDAT).raw(0x62 + weapon)
         cpu.ram[buf & 0x1FFFFF:(buf & 0x1FFFFF) + len(raw)] = raw
         cpu.call(P.MODEL_INSTALL, 0x20, buf)
@@ -618,7 +701,7 @@ def _job(job):
     # for it, a level an enemy away, or a blow away from death
     if only in ("spell", "menu") or rg.random() < 0.6:
         for a in (0x801B25AB, 0x801B25AC):
-            cpu.wr(a, 1, rg.randrange(0x1F if only == "menu" else 0x20))         # a menu names them: no 0x1f
+            cpu.wr(a, 1, rg.randrange(0x1F if only in ("menu", *CARDS) else 0x20))         # a menu names them: no 0x1f
         for a in (0x801B24FE, 0x801B2500):
             cpu.wr(a, 2, 900)
     if rg.random() < 0.5:
@@ -687,7 +770,7 @@ def _job(job):
         x, z = x - (movement.game_cos(face + 0x400) * far >> 12), z - (movement.game_sin(face + 0x400) * far >> 12)
         face, talk = movement.vec_angle(R.s32(R.s32(cpu.rd(a + 0x2C, 4)) - x), R.s32(R.s32(cpu.rd(a + 0x34, 4)) - z)) & 0xFFF, True
     elif answering and how < 0.6:
-        k = rg.choice(answering[rg.choice(sorted(answering))])
+        k = rg.choice(answering[SAVE_POINT if only == "save" and SAVE_POINT in answering else rg.choice(sorted(answering))])
         free = [k for k in range(O.COUNT) if cpu.rd(O.TABLE + O.STRIDE * k + 6, 2) in PEDESTALS]
         if only == "item" and lv in WANTED and rg.random() < 0.5:
             st["wants"], k = rg.choice(WANTED[lv])
@@ -771,6 +854,9 @@ def _job(job):
         else:                                  # one of the twelve places of Ichrius' things
             st["wants"] = PLACES + rg.randrange(12)
             words = [w | bind[MENU] * (f % 13 == 2) for f, w in enumerate(words)]
+    if only == "load":                         # the menu up, in time, and LOAD chosen
+        at = rg.randrange(2, 20)
+        words = [w & ~bind[MENU] | bind[MENU] * (f == at) for f, w in enumerate(words)]
     if only == "through":
         words = [w | bind[P.FORWARD] * (rg.random() < 0.8) for w in words]
     st["next"] = rg.randrange(1 << 32)
@@ -810,7 +896,9 @@ def _job(job):
 
     def stands():
         return {k: _seen(cpu, k) for k in WATCHED}, _grid(cpu), _seen(cpu, "heard")
+    cpu.call(BLOCK_ZERO, WALKED, 0, 0xC8)      # level_load's: no cell walked yet
     first = seq = begins()
+    base = _saved(cpu)
     (was, grid, said), shown, looked, lying = stands(), {}, None, None
 
     sounds.clear()                             # the first pass over the objects sounded too, as the level came in
@@ -837,7 +925,7 @@ def _job(job):
                 draw()                                    # the frame's last calls: the listener
                 st["pages"], st["held"], st["left"], st["menus"] = [], [], [], []
                 sounds.clear()
-                seq["then"] = seq = begins()
+                seq["then"] = seq = {**begins(), "save": _saved(cpu).hex()}
                 (was, grid, said), shown, looked, lying = stands(), {}, None, None
                 continue
             leaves = cpu.rd(BUSY, 2) and cpu.rd(PENDING, 1) != 0xFF
@@ -854,20 +942,29 @@ def _job(job):
             now_shown, view, flat = draw()        # what is drawn otherwise than the frame before, null no more; and the view when it moved
             seq["frames"][-1] += [[[*k, now_shown.get(k)] for k in {**shown, **now_shown} if now_shown.get(k) != shown.get(k)],
                                   view if view != looked else None, flat if flat != lying else None,
-                                  None if only == "menu" or menu else sounds[:], ear()]
+                                  None if only in ("menu", *CARDS) or menu else sounds[:], ear()]
             sounds.clear()
             shown, looked, lying = now_shown, view, flat
             was, grid, said = now, floor, _seen(cpu, "heard")
             if leaves:                                    # and the frames after are of the level it leads to
                 goes_on()
                 lv = cpu.rd(IN_HAND, 1)
-                seq["then"] = seq = begins()
+                seq["then"] = seq = {**begins(), "save": _saved(cpu).hex()}
                 (was, grid, said), shown, looked, lying = stands(), {}, None, None
     except Ends:
         cpu.r[29] = mipsrun.STACK
+        saves = None
     except (mipsrun.Stop, AssertionError) as e:
         cpu.r[29] = mipsrun.STACK
         print(f"level {lv}: the sequence ends at frame {len(seq['frames'])}: {e}", file=sys.stderr)
+        saves = None
+    if any(isinstance(m, dict) and ("save" in m or "card" in m) for f in seq["frames"] for m in f[10]) or "then" in first:
+        first["base"] = base.hex()                 # what a save of it as it began would have been
+    if saves is not None and cpu.rd(R.PLAYER_STATE, 1) == 0 and 0 < cpu.rd(HP, 2) < 0x8000:
+        cpu.call(MARK_SEEN)
+        cpu.call(BLOCK_ZERO, WALKED, 0, 0xC8)
+        cpu.call(LEVEL_STATE_WRITE, cpu.rd(IN_HAND, 1))
+        saves.append(_saved(cpu))
     return first
 
 
@@ -904,7 +1001,7 @@ def tally(made):
         for f in s["frames"]:
             n["frames"] += 1
             n["a flag moved"] += bool(f[6])
-            whole = [m for m in f[10] if isinstance(m, dict)]
+            whole = [m for m in f[10] if isinstance(m, dict) and "words" in m]
             n["menus whole"] += len(whole)
             n["words in them"] += sum(len(m["words"]) for m in whole)
             for i, v in zip(f[4][::2], f[4][1::2]):

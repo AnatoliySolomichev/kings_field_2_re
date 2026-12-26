@@ -591,7 +591,7 @@ func _wall(d) -> void:
 	var r: Array = d["rect"]
 	wall_step(d, func() -> bool: return KFObjects.player_in_rect(player.gx, player.gz,
 			int(r[0]), int(r[1]), int(r[2]), int(r[3]), player.gy, int(r[4])),
-		func(sel: int) -> void: _stamp_table(d, 1, sel))
+		func(sel: int) -> void: _stamp_table(d, 1, sel, 0x80 if sel == 1 else 0))
 
 
 # One frame of the hidden wall's arm (0x80048ecc) on d's state, counter,
@@ -669,9 +669,11 @@ func _draw_gate(d) -> void:
 # collision cells and its upper copy brought into step over the cells the
 # table names -- worked out at export as objplace.gd works them. The tiles
 # are drawn off the grid (terrain.gd). Without a grid in hand the cells take
-# the table's bytes as they are.
+# the table's bytes as they are. `flag` is stamp_table's last: 0xff leaves both
+# layers' bit 0x80 of +4, which a hidden wall alone moves, 0x80 as it opens and
+# 0 as it shuts (0x80048f80, 0x80049060; until 2026-12-26 the port gave 0xff).
 # @port engine -- KFObjPlace.stamp_table, then the collision's copies kept with the grid
-func _stamp_table(d, t: int, sel: int) -> void:
+func _stamp_table(d, t: int, sel: int, flag := 0xFF) -> void:
 	if t == 1:
 		d["tile_open"] = sel == 1
 	else:
@@ -685,7 +687,7 @@ func _stamp_table(d, t: int, sel: int) -> void:
 	var has_grid: bool = KFGrid.bytes.size() == KFGrid.SIZE and d.has("tables") and KFObjPlace.load_stamps()
 	if has_grid:
 		KFObjPlace.stamp_table(player.coll, int(d["stamp_b0"]), int(d["x"]), int(d["z"]),
-			int(d["yaw"]), int(d["tables"][t]), sel, 0xFF)
+			int(d["yaw"]), int(d["tables"][t]), sel, flag)
 	var g := KFGrid.bytes
 	var entries: Array = d["stamps"][t]
 	for i in entries.size():

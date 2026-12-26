@@ -215,7 +215,7 @@ static func put_file(c: PackedByteArray, name: String, data: PackedByteArray) ->
 # 2, the card full; else the first number from 1 that no BASLUS-00255 file
 # has, and its file made three blocks long. [the answer -- 0, or 1 when there
 # is no header to write or the BIOS refused -- the slot written, the card].
-# @orig game:0x80028750 save_write_slot  status:transcribed -- whole: the slot it settles on, the card full, the file made or written over (put_file), the file; the BIOS's own open, write and read are the port's card file's (write_slot)
+# @orig game:0x80028750 save_write_slot  status:verified -- whole: the slot it settles on, the card full, the file made or written over (put_file), the file; the BIOS's own open, write and read are the port's card file's (write_slot); the game's own run whole over cards of any contents, the card byte for byte after it: tools/worldframe.py --only save, 16 440 frames and 403 menus (framecheck.gd)
 static func write_card(c: PackedByteArray, slot: int, f: Dictionary) -> Array:
 	var used := {}
 	var total := used_bytes(c)
@@ -304,13 +304,16 @@ static func answer(event: int, fd: int) -> int:
 # question that would format a full card.
 # @port engine -- the BIOS's _card_info and FileOpen(FCREAT) over the port's card file
 static func check() -> int:
-	return answer(0, 3 if formatted(card_image()) else -1)
+	return answer(event, 3 if formatted(card_image()) else -1)
+
+
+static var event := 0              # what _card_info brings: always the card there; the checks' others too
 
 
 # card_format: the card formatted -- the BIOS's format of bu00: -- 0 when it
 # was, 1 when not. The port's card made blank and written as its own card
 # file; the emulator's it never writes.
-# @orig game:0x800285dc card_format  status:transcribed -- the answer; the BIOS's format is blank() written to port_card
+# @orig game:0x800285dc card_format  status:verified -- the answer; the BIOS's format is blank() written to port_card; as save_write_slot
 static func format() -> int:
 	var out := FileAccess.open(port_card, FileAccess.WRITE)
 	if out == null:
@@ -379,7 +382,7 @@ static func checksum(f: PackedByteArray) -> int:
 
 
 # The file is believed when the sum is the word at +0x200.
-# @orig game:0x800286ec save_load_slot+0xe0  status:transcribed -- the 0x6000 bytes read and the sum held to the word at +0x200
+# @orig game:0x800286ec save_load_slot+0xe0  status:verified -- the 0x6000 bytes read and the sum held to the word at +0x200; as save_load_slot, files with a sum that does not hold among them
 static func valid(f: PackedByteArray) -> bool:
 	return f.size() >= FILE_SIZE and checksum(f) == f.decode_u32(SUM_AT)
 
@@ -438,7 +441,7 @@ static func restore(buf: PackedByteArray) -> Dictionary:
 # [2] when the sum is wrong -- what menu_load's box says (sub_80020e6c). The
 # port's card is a file, which answers alike every time, so one try is the
 # three; gp+0xac, the slot read, which nothing reads, is not kept.
-# @orig game:0x8002860c save_load_slot  status:transcribed -- the name, the read, the sum and the answer; the BIOS's open and read are the port's card file's (saves)
+# @orig game:0x8002860c save_load_slot  status:verified -- the name, the read, the sum and the answer; the BIOS's open and read are the port's card file's (saves); the game's own run whole over cards of any contents, out of the pause menu, the frames on the save's level after it: tools/worldframe.py --only load, 15 785 frames and 136 menus (framecheck.gd)
 static func load_slot(slot: int, paths := []) -> Array:
 	for s in saves(paths):
 		if int(s["slot"]) != slot:
@@ -484,7 +487,7 @@ static func halves(f: Dictionary, name: String) -> Array:
 # (its first byte, which save_restore copies to current_level and 0x8018fada),
 # the story flags, every level's stream (KFLevelState) and from them each
 # conversation's place (KFTalk); the player's own fields wait in `loaded`.
-# @orig game:0x8005ffd0 save_restore  status:transcribed -- whole: into the port's own state the block and the level, the flags, the level states and the conversations, the map's seen bits (KFMap), seq_state (KFSeq), the minutes, the panel's styles, volumes and control scheme (KFGame, KFPad) and the four lists' cursors (KFGame); the player's fields are player.gd's (take_save); what nothing in the port reads -- 0x801b25fc, 0x801b2616, 0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present -- is kept in KFCard.kept as it came, for a save written to carry again
+# @orig game:0x8005ffd0 save_restore  status:verified -- as save_load_slot, what a save would hold byte for byte once the level is in and the frames after; whole: into the port's own state the block and the level, the flags, the level states and the conversations, the map's seen bits (KFMap), seq_state (KFSeq), the minutes, the panel's styles, volumes and control scheme (KFGame, KFPad) and the four lists' cursors (KFGame); the player's fields are player.gd's (take_save); what nothing in the port reads -- 0x801b25fc, 0x801b2616, 0x801b2522, 0x801b2514, 0x801b24f1, objects_forced_present -- is kept in KFCard.kept as it came, for a save written to carry again
 static func put(f: Dictionary) -> void:
 	var blk: PackedByteArray = f["block"]
 	KFGame.block = [int(blk[0]), int(blk[0]), int(blk[0]), int(blk[3]), int(blk[4])]
@@ -497,6 +500,7 @@ static func put(f: Dictionary) -> void:
 	KFTalk.flags = []
 	for v in flags:
 		KFTalk.flags.append(int(v))
+	KFTalk.speaker = int(flags[KFTalk.SPEAKER_AT])
 	KFLevelState.put(f["area"], f["index"])
 	if f.has("map_seen") and (f["map_seen"] as PackedByteArray).size() == 32 * 20:
 		KFMap.seen = (f["map_seen"] as PackedByteArray).duplicate()
@@ -619,7 +623,7 @@ static func header(slot: int, exp: int, level: int, sum: int) -> PackedByteArray
 # fields `f`: 0x6000 bytes zeroed, save_serialise into +0x400, save_checksum
 # of that into the header's +0x200, the header over the front. Empty when
 # there is no header to write it with.
-# @orig game:0x80028750 save_write_slot  status:transcribed -- whole: the file zeroed, serialised, summed, the header over it; the card (write_slot) and the slot it settles on are put_file's
+# @orig game:0x80028750 save_write_slot  status:verified -- whole: the file zeroed, serialised, summed, the header over it; the card (write_slot) and the slot it settles on are put_file's; the file on the card byte for byte but the header's STACK_LEFT, as write_card
 static func file(f: Dictionary, slot: int) -> PackedByteArray:
 	var buf := PackedByteArray()
 	buf.resize(SUMMED)
@@ -670,6 +674,7 @@ static func gathered(p: Node) -> Dictionary:
 	fl.resize(0x100)
 	for i in mini(KFTalk.flags.size(), 0x100):
 		fl[i] = int(KFTalk.flags[i])
+	fl[KFTalk.SPEAKER_AT] = KFTalk.speaker & 0xFF
 	f["flags"] = fl
 	KFLevelState.flush()
 	f["area"] = KFLevelState.area()

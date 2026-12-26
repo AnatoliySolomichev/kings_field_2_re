@@ -1395,7 +1395,7 @@ static func save_numbers(head: PackedByteArray) -> Array:
 # save -- "data" and the slot's digit, the EXP behind the seven-digit column,
 # the LV behind the three-digit one, ui_panel mode 8. `saves` is KFCard.saves'
 # (by slot here; the game goes down the card's directory).
-# @orig game:0x8001ea34 load_rows  status:transcribed -- the rows; the order the directory gives them is the BIOS's
+# @orig game:0x8001ea34 load_rows  status:verified -- the rows: which slots and in what order, as menu_load and menu_save choose out of them (tools/worldframe.py --only load and save); the numbers in them save_numbers'
 static func load_list(saves: Array) -> Dictionary:
 	var names := []
 	var levels := []
@@ -1425,7 +1425,7 @@ const NEW_SLOT := 0xFF             # the row's slot: save_write_slot's first fre
 # title (ui_menu_label(3, 5)), and a last row "new" for slot 0xff -- no EXP
 # (-1), no LV (0xff) -- unless the card is full and has saves on it
 # (sub_800281c4's answer and its count, 0x800201ac..0x800201bc).
-# @orig game:0x800201ac menu_save+0x120  status:transcribed -- the "new" row and when it is there; the rows are load_rows'
+# @orig game:0x800201ac menu_save+0x120  status:verified -- the "new" row and when it is there, as menu_save; the rows are load_rows'
 static func save_list(saves: Array, room: bool) -> Dictionary:
 	var s := load_list(saves)
 	s["title"] = data["labels"][3][5][2]
@@ -2727,7 +2727,7 @@ func open_sage(inv: PackedByteArray) -> void:
 # goes (loadscreen.gd): the save put back, its level loaded. Anything else
 # puts up sub_80020e6c's box for the answer until a button, and menu_load's
 # -1 has menu_system back on its page (0x8001e978..0x8001e9c4).
-# @orig game:0x8001e710 menu_load  status:transcribed -- the "checking" box, the list, the choice, the prompt, the "loading" box, the load and the failure's box until a button, and the music's pause and return through pause_music over gp+0x170 (KFGame.music_kept, sub_80027198's copy of the music byte as the pause menu came up), KFAudio.music_playing and music_seq (_set_music_pause); the card's probe (sub_80028034, sub_800281c4 up to five times while it lists nothing) is answered at once by the port's card file
+# @orig game:0x8001e710 menu_load  status:verified -- the game's own run whole over cards of any contents, out of the pause menu, the frames on the save's level after it: tools/worldframe.py --only load, 15 785 frames and 136 menus (framecheck.gd); the "checking" box, the list, the choice, the prompt, the "loading" box, the load and the failure's box until a button, and the music's pause and return through pause_music over gp+0x170 (KFGame.music_kept, sub_80027198's copy of the music byte as the pause menu came up), KFAudio.music_playing and music_seq (_set_music_pause); the card's probe (sub_80028034, sub_800281c4 up to five times while it lists nothing) is answered at once by the port's card file
 func _load(slot: int) -> void:
 	var r := KFCard.load_slot(slot)
 	if int(r[0]) != 0:
@@ -2754,7 +2754,7 @@ func _load(slot: int) -> void:
 # question, whose "yes" formats it (card_format, its answer not looked at)
 # and goes on to the write, and whose "no" puts up sub_80020b7c's box; any
 # other answer puts up sub_80020a84's. Each box stays until a button.
-# @orig game:0x800203c8 save_to_slot  status:transcribed -- the card's answer and the way each goes, the question, the format, the "saving" box, the write, its answers' boxes and the button that ends them
+# @orig game:0x800203c8 save_to_slot  status:verified -- the game's own run whole over cards of any contents, the card byte for byte after it: tools/worldframe.py --only save, 16 440 frames and 403 menus (framecheck.gd); the card's answer and the way each goes, the question, the format, the "saving" box, the write, its answers' boxes and the button that ends them
 func _save_check(slot: int) -> void:
 	save_slot = slot
 	var card := KFCard.check()
@@ -2772,7 +2772,7 @@ func _save_check(slot: int) -> void:
 # The write under the "saving" box (save_to_slot's .L5): save_write_slot
 # over the port's state gathered -- 0 ends it, 1 puts up the "failed" box
 # and 2 the "full" one, each until a button.
-# @orig game:0x800204c0 save_to_slot+0xf8  status:transcribed -- save_write_slot and its answers' boxes
+# @orig game:0x800204c0 save_to_slot+0xf8  status:verified -- save_write_slot and its answers' boxes, as save_to_slot; that the write fails is not met
 func _save(slot: int) -> void:
 	var r := KFCard.write_slot(slot, KFCard.gathered(player))
 	KFInfo.note("menu: saved into slot %d as %d: %d" % [slot, KFCard.wrote, r])
@@ -2895,7 +2895,7 @@ func open_inn(n: int) -> void:
 # ends it. The music's pause around it (cue_sound, 0x80067acc) and the
 # menu's own setting aside (0x80027198, 0x80027310) are _set_aside and
 # _music_back; nothing clears the movement.
-# @orig game:0x8002008c menu_save  status:transcribed -- the box, the card's wait (card_state while it answers otherwise, at once for the port's card), the list, the choice, the prompt and the save, and the music's pause and return through pause_music (_set_music_pause); the menu's setting aside (0x80027198, 0x80027310) is KFGame.modal's held frame, its music _set_aside's and _music_back's
+# @orig game:0x8002008c menu_save  status:verified -- the game's own run whole over cards of any contents, the card byte for byte after it: tools/worldframe.py --only save, 16 440 frames and 403 menus (framecheck.gd); the box, the card's wait (card_state while it answers otherwise, at once for the port's card), the list, the choice, the prompt and the save, and the music's pause and return through pause_music (_set_music_pause); the menu's setting aside (0x80027198, 0x80027310) is KFGame.modal's held frame, its music _set_aside's and _music_back's
 func open_save() -> void:
 	KFGame.modal = true
 	_set_aside()
