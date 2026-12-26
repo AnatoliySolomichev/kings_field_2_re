@@ -1730,7 +1730,16 @@ python3 tools/lighting.py --light   model_light against the game's own draw_mode
                                     and draw_held_item
 python3 tools/lighting.py --objects object_light against the game's own render_walk
                                     object loop, draw_model_plain and draw_model_lit
+python3 tools/lighting.py --faces   the colour of every corner of a model's faces against
+                                    the game's own draw_model_plain and model_prims
 ```
+
+`--faces` draws every third creature, object and prop of the disc with the
+game's own routine, turned at random, and holds each packet it files to the
+triangles `level3d.py emit_object` makes of the model, corner by corner:
+30 560 of 30 560 over 195 models, 13 784 of them of more than one colour.
+Models past 8000 units are left out: they reach into the fog, which has a
+check of its own.
 
 **Doors in the port.** The nine swinging doors of level 0 open with USE --
 CROSS in the scheme the port starts with, **X** on the keyboard as in the

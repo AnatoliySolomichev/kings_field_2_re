@@ -709,6 +709,13 @@ def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0)):
     which can emit two vertices for a triangle and shift every triangle after it
     in that group. One skipped vertex corrupted the rest of the model.
 
+    **A corner has a colour of its own.** The walkers light a flat face by its
+    one normal (NCDS) and a gouraud one -- 0x34 and 0x3c, more than half of
+    the faces of the models the levels place -- by its three (NCDT), a quad's
+    fourth after them; the shader asks each vertex its own. Until 2026-12-26
+    every corner had the first one's normal, and every creature and object
+    was drawn in facets.
+
     `place` maps a model vertex to world space, `colour` gives a primitive its
     rgb, and `normal_of` maps a model normal the same way `place` maps a vertex.
     """
@@ -718,12 +725,14 @@ def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0)):
                 continue
             if len(set(pr.verts)) < 3:
                 continue
-            ni = pr.norms[0] if pr.norms and pr.norms[0] < obj.nn else None
-            raw = obj.normals[ni] if ni is not None else (0, -4096, 0)
-            nrm = normal_of(raw) if normal_of else (raw[0] / 4096.0,
-                                                    -raw[1] / 4096.0,
-                                                    -raw[2] / 4096.0)
-            rgb = colour(raw)
+            # a gouraud face has a normal a corner, a flat one the one for all
+            raws = [obj.normals[i] if i < obj.nn else (0, -4096, 0)
+                    for i in (pr.norms if len(pr.norms) >= len(pr.verts) else pr.norms[:1] or [obj.nn])]
+            if len(raws) == 1:
+                raws *= len(pr.verts)
+            nrms = [normal_of(raw) if normal_of else (raw[0] / 4096.0, -raw[1] / 4096.0, -raw[2] / 4096.0)
+                    for raw in raws]
+            rgbs = [colour(raw) for raw in raws]
             pts = [place(obj.verts[i]) for i in pr.verts]
             if len(pts) < (4 if pr.quad else 3):
                 continue
@@ -731,8 +740,9 @@ def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0)):
                                     ([], [], [], [], []))
             for tri in FRONT[:1 + pr.quad]:
                 for i in tri:
+                    rgb = rgbs[i]
                     bag[0].append(pts[i])
-                    bag[1].append(nrm)
+                    bag[1].append(nrms[i])
                     u, v = pr.uvs[i]
                     bag[2].append((u / 256.0, v / 256.0))
                     bag[3].append((rgb[0], rgb[1], rgb[2], rgb[3] if len(rgb) > 3 else 1.0))

@@ -1988,6 +1988,15 @@ for any button, `str_play`'s bare caller -- and nineteen are the console's
 Left of the logic: a creature a volley makes (arm 0x76, which none on the disc
 fires) and the parts that wait for the disc.
 
+**Found later, and fixed: the creatures and the objects were drawn in facets (2026-12-26).**
+More than half of their faces are gouraud: a normal at every corner, and the
+game lights each corner by its own (`model_prims`, NCDT). `level3d.py
+emit_object` gave all of a face's corners its first normal, so whatever the
+game shows round stood in flat facets in the port. Each corner has its own now;
+the shader already lit vertex by vertex. A new check draws 195 models of the
+disc with the game's own routine and compares every corner's colour: 30 560 of
+30 560 triangles (`tools/lighting.py --faces`). The tiles are flat in the game too.
+
 **Found later, and fixed: the menus stand still where the game's do (2026-12-26).**
 The pad's three routines -- `pad_wait_release`, `pad_drain_press`,
 `pad_read_latch` -- were stood in for when the menus were run whole, so when a

@@ -864,6 +864,13 @@ vertices, which is geometry from three different corners of the model. And a
 **textured** primitive carries colour words only when it is *unlit*; reading one
 for every gouraud primitive shifts every reference after it by a word.
 
+**The walkers light each corner by its own normal.** `model_prims`
+(`0x80035ca4`) gives a gouraud triangle NCDT over its three normals, and a
+quad's fourth corner an NCDS after; a flat face has one NCDS. More than half of
+the faces of the creatures, objects and props are gouraud (modes `0x34` and
+`0x3c`); the tiles are all flat. `tools/lighting.py --faces` holds
+`level3d.py emit_object` to it.
+
 Both together hit mode `0x34`, which is 58 000 of the game's object primitives.
 The result was models that parsed, placed and lit without complaint and came out
 as tangles. Fixing the two took level 0's objects from **44 of 82 types above

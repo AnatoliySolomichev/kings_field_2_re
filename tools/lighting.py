@@ -298,6 +298,100 @@ def light_check(out=sys.stdout, per=40, seed=0x6C):
     return ok == n
 
 
+MODEL_TABLE, VIEW_POSE_SET, OT_POINTER = 0x801A92B0, 0x800357E8, 0x801A9174
+TMD_INDICES = 0x8003591C         # the walk over a file's primitives as it is loaded
+
+
+def faces_check(out=sys.stdout, models=None, seed=0x6F, turns=2):
+    """The colour of every corner of a model's faces: draw_model_plain, the
+    game's own with its walker, over models of the disc in still poses,
+    turned at random before the eye -- each packet it files against the
+    triangles tools/level3d.py emit_object makes of the model, coloured by
+    the light left in the GTE and each corner's own normal. The fog is out of
+    it (tools/routines.py and FORMATS.md, "The depth cue")."""
+    import collections
+    import random
+    import anim
+    import gpuframe
+    import level3d
+    import mipsrun
+    import tmd
+    rng = random.Random(seed)
+    ram0 = open(os.path.join(ROOT, "out", "snap", "a1.ram"), "rb").read()
+    models = models or list(range(3, 420, 3)) + list(range(556, 1420, 11))
+    S, HEAP = 0x801FF000, 0x80100000                      # the packets are built from 0x80130000
+    n = ok = seen = smooth = 0
+    first = None
+    for m in models:
+        try:
+            raw = anim.load(m).raw
+            objs = (tmd.load("MO", m) if m < tmd.MO_COUNT else tmd.load("MOF", m - tmd.MO_COUNT))[1]
+        except (ValueError, IndexError, struct.error):
+            continue
+        if max((max(map(abs, v)) for v in objs[0].verts), default=0) > 8000 or len(raw) > 0x30000:
+            continue                              # reaches into the fog, or into the packets
+        for _ in range(turns):
+            cpu = mipsrun.menu_cpu(ram0)
+            mipsrun.geom(cpu)
+            cpu.call(0x80035630)                  # frame_begin_3d
+            cpu.ram[HEAP & 0x1FFFFF:(HEAP & 0x1FFFFF) + len(raw)] = raw
+            cpu.wr(MODEL_TABLE + 4 * (0x80 + m), 4, HEAP)
+            cpu.call(TMD_INDICES, HEAP + struct.unpack_from("<I", raw, 8)[0])      # plain indices to byte offsets
+            cpu.call(FOG_RANGE_SET, 18000, 22000)
+            cpu.hooks[FOG_RANGE_SET] = lambda c: 0
+            for i, v in enumerate((0, 0, 0, 0)):
+                cpu.wr(S + 4 * i, 4, v)
+            for i in range(3):
+                cpu.wr(S + 0x10 + 2 * i, 2, 0)
+            cpu.call(VIEW_POSE_SET, S, S + 0x10)
+            for i, v in enumerate((rng.randrange(-0x200, 0x200), rng.randrange(-0x200, 0x600), rng.randrange(0x1000, 0x2000))):
+                cpu.wr(S + 4 * i, 4, v & 0xFFFFFFFF)
+            for i in range(3):
+                cpu.wr(S + 0x10 + 2 * i, 2, rng.randrange(0x1000))
+                cpu.wr(S + 0x20 + 2 * i, 2, 0x1000)
+            sp = mipsrun.STACK - 0x400
+            for i, v in enumerate((S + 0x20, 0, VIEW_MATRIX, 0x80, 0, rng.choice((NONE, NONE, rng.randrange(64))), 0x800, 0, 0)):
+                cpu.wr(sp + 0x10 + 4 * i, 4, v)
+            cpu.wr(0x1F800008, 4, cpu.rd(OT_POINTER, 4))      # render_walk's, where the walkers file
+            cpu.r[29], cpu.r[31], cpu.pc = sp, mipsrun.RETURN, DRAW_PLAIN
+            cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7] = 2, 0x80 + m, S, S + 0x10
+            cpu.until(frozenset((mipsrun.RETURN,)), 20_000_000)
+            llm, lcm = _gte_matrix(cpu, 8), _gte_matrix(cpu, 16)
+            bk = [cpu.gc[13 + i] & 0xFFFFFFFF for i in range(3)]
+
+            def colour(v, llm=llm, lcm=lcm, bk=bk):
+                ir = [max(0, min(0x7FFF, sum(llm[3 * r + k] * v[k] for k in range(3)) >> 12)) for r in range(3)]
+                lit = [max(0, min(0x7FFF, (bk[r] * 4096 + sum(lcm[3 * r + k] * ir[k] for k in range(3))) >> 12)) for r in range(3)]
+                return tuple(min(255, (0x800 * c >> 12) >> 4) for c in lit)
+            groups = {}
+            level3d.emit_object(objs[:1], lambda v: v, colour, groups)
+            have = collections.defaultdict(set)
+            for (page, clut, _semi), bag in groups.items():
+                for t in range(0, len(bag[0]), 3):
+                    uv = tuple((round(u * 256), round(v * 256)) for u, v in bag[2][t:t + 3])
+                    have[page & 0x1F, clut, uv].add(tuple(c[:3] for c in bag[3][t:t + 3]))
+            for _d, p in gpuframe.frame(cpu.ram, cpu.ram[mipsrun.DRAW_BUFFER & 0x1FFFFF]):
+                if p["kind"] == "sprite" or "uvs" not in p:
+                    continue
+                words = p.get("rgbs") or [p["rgb"]]
+                words = words if len(words) == len(p["uvs"]) else words[:1] * len(p["uvs"])
+                cs = [(w & 255, w >> 8 & 255, w >> 16 & 255) for w in words]
+                for tri in level3d.FRONT[:1 + (len(p["uvs"]) == 4)]:
+                    n += 1
+                    want = have.get((p["tpage"] & 0x1F, p["clut"], tuple(tuple(p["uvs"][i]) for i in tri)), set())
+                    got = tuple(cs[i] for i in tri)
+                    smooth += len(set(got)) > 1
+                    ok += got in want
+                    if got not in want and first is None:
+                        first = f"model {m}: the game {got}, the port {sorted(want)[:3]}"
+        seen += 1
+    print(f"  the colour of every corner a model is drawn with, against the game's own walker over "
+          f"{seen} models of the disc: {ok} of {n} triangles, {smooth} of them of more than one colour", file=out)
+    if first:
+        print(f"  first difference: {first}", file=out)
+    return n > 0 and ok == n
+
+
 DRAW_HELD = 0x8003DF50
 HELD_LIGHT_SET = 0x8003E0A8      # draw_held_item past BBK, its last light register
 SWING_CLOCK, PLAYER_POS, PLAYER_Z, PLAYER_LAYER = 0x801B25A4, 0x801B25F0, 0x801B25F8, 0x801B2644
@@ -579,4 +673,6 @@ if __name__ == "__main__":
         sys.exit(0 if light_check() & held_light_check() else 1)
     if "--objects" in sys.argv:
         sys.exit(0 if object_check() else 1)
+    if "--faces" in sys.argv:
+        sys.exit(0 if faces_check() else 1)
     check()
