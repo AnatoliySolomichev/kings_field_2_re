@@ -21,6 +21,7 @@ const LOOT := preload("res://loot.gd")
 const LOADSCREEN := preload("res://loadscreen.gd")
 const MENU := preload("res://menu.gd")
 const FX := preload("res://effects.gd")
+const CROSSING := preload("res://crossing.gd")
 var floor_moved := true            # a byte of the game's grid other than a count, this frame
 var held := []                     # the port's copies of the grid as last looked at
 var grids := {}                     # level -> the game's level_grid, as its first sequence has it
@@ -122,7 +123,12 @@ func _process(dt: float) -> bool:
 	walked = true
 	if s.has("begun"):                       # the new game's scene and the fades back, to their end
 		var scene := world.get_node_or_null("Cutscene")
-		if scene != null and not scene.is_queued_for_deletion():
+		var plays := scene != null and not scene.is_queued_for_deletion()
+		var shows := str(scene.video.stream.resource_path) if plays and scene.video.stream != null else ""
+		var asked: String = CROSSING.movie_path(int(s["begun"])) if int(s["begun"]) >= 0 else ""
+		if start_why == "" and shows != asked:      # which scene game_main plays, or none
+			start_why = "the scene before the first frame: the game \"%s\", the port \"%s\"" % [asked, shows]
+		if plays:
 			scene._finish()
 		var cr = world.get_node("Crossing")
 		while cr.scene_held or not (cr.fades as Array).is_empty() or cr.fade_then != "":

@@ -719,7 +719,7 @@ and to the markers -- a routine is the logic's or the engine's.
 | function | in the game | status |
 | --- | --- | --- |
 | [`_ready`](godot/cutscene.gd#L51) | `game:0x80014ddc` game_main+0x208 | verified |
-|  | `game:0x80014e4c` game_main+0x278 | transcribed |
+|  | `game:0x80014e4c` game_main+0x278 | verified |
 |  | `game:0x8003c9dc` load_data_screen | transcribed |
 |  | `game:0x80060d20` str_play | transcribed |
 | [`_process`](godot/cutscene.gd#L110) | — port's own, *engine*: the card's 90 frames, then the movie to its end. GAME.EXE's | |
@@ -1064,56 +1064,56 @@ The whole file is the port's own: **check** — the world's frames against the g
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_file`](godot/framecheck.gd#L57) | — port's own, *check*: the sequences' file | |
-| [`_counted`](godot/framecheck.gd#L62) | — port's own, *check*: what the counts are of | |
-| [`_told`](godot/framecheck.gd#L71) | — port's own, *check*: the story's flags as the game's level came in with them | |
-| [`_menus_as`](godot/framecheck.gd#L82) | — port's own, *check*: the options, the cursors and shop 0's stock as the game's run had them | |
-| [`_process`](godot/framecheck.gd#L103) | — port's own, *check*: objectcheck.gd's step, but for a world a crossing brings | |
-| [`_title_as`](godot/framecheck.gd#L146) | — port's own, *check*: loadscreen.gd's block and menu, and what they answer | |
-| [`_walked_in`](godot/framecheck.gd#L165) | — port's own, *check*: what the frames after do not hold: rand, the things made, who is speaking, the flames, or "" when alike | |
-| [`_run`](godot/framecheck.gd#L195) | — port's own, *check*: one sequence: the frames until the first that differs | |
-| [`_given`](godot/framecheck.gd#L375) | — port's own, *check*: the player, the pack, the talks and the picture's clocks as the game's run began with them | |
-| [`_pump`](godot/framecheck.gd#L429) | — port's own, *check*: loot.gd's and the page's frames until nothing holds, then the frame's end | |
-| [`_save_as`](godot/framecheck.gd#L492) | — port's own, *check*: save_serialise's bytes against KFCard.serialise's over the port's state | |
-| [`_page_whole`](godot/framecheck.gd#L508) | — port's own, *check*: one page, word for word | |
-| [`_menu_whole`](godot/framecheck.gd#L534) | — port's own, *check*: one menu, word for word | |
-| [`_menu_paced`](godot/framecheck.gd#L674) | — port's own, *check*: one menu's looks at the pad, blank for blank | |
-| [`_menu_shown`](godot/framecheck.gd#L732) | — port's own, *check*: a menu's picture at one word read | |
-| [`_model_back`](godot/framecheck.gd#L793) | — port's own, *check*: the turning model as the screen before left it, 2i frames of its own on, unless the word itself touched it | |
-| [`_menu_on`](godot/framecheck.gd#L804) | — port's own, *check*: the pulses `n` frames further | |
-| [`_menu_after`](godot/framecheck.gd#L813) | — port's own, *check*: the screen two, four, six and eight frames on, the turning model with it | |
-| [`_same_lines`](godot/framecheck.gd#L836) | — port's own, *check*: lines against the game's, its lines or their sum | |
-| [`_menu_lines`](godot/framecheck.gd#L841) | — port's own, *check*: the menu's sprites and quads as tools/menuframe.py picture writes them | |
-| [`_model_yaw`](godot/framecheck.gd#L866) | — port's own, *check*: the turning model's yaw `n` frames on | |
-| [`_rounded`](godot/framecheck.gd#L876) | — port's own, *check*: such bytes of the levels' streams from `at` taken as the game's; true when there were any | |
-| [`_unpacked`](godot/framecheck.gd#L886) | — port's own, *check*: a card's image as tools/menuframe.py packed it | |
-| [`_cards_alike`](godot/framecheck.gd#L891) | — port's own, *check*: two cards byte for byte, but for what a save's header keeps of the game's stack | |
-| [`_heard`](godot/framecheck.gd#L910) | — port's own, *check*: what the frame asked to hear, call for call, and the listener's words after it | |
-| [`_spared`](godot/framecheck.gd#L926) | — port's own, *check*: whether byte i of a record of opcode op is left out | |
-| [`_props_as`](godot/framecheck.gd#L931) | — port's own, *check*: the props' frames and clock as the game's run had them | |
-| [`_picture`](godot/framecheck.gd#L941) | — port's own, *check*: the frame's picture: render_frame's steps, then the nodes as a rendered frame puts them | |
-| [`_pictured`](godot/framecheck.gd#L957) | — port's own, *check*: the picture against the game's draw calls, or "" when alike | |
-| [`_flat`](godot/framecheck.gd#L1052) | — port's own, *check*: the flat packets, or "" when alike | |
-| [`_flat_nodes`](godot/framecheck.gd#L1095) | — port's own, *check*: what _flat holds, out of the port's nodes | |
-| [`_sprite_of`](godot/framecheck.gd#L1149) | — port's own, *check*: a rectangle of the port's as the sprite's packet it stands for | |
-| [`_terrain`](godot/framecheck.gd#L1161) | — port's own, *check*: the cells drawn and the tiles in them, or "" when alike | |
-| [`_tiles_alike`](godot/framecheck.gd#L1220) | — port's own, *check*: godot/terrain.gd's nodes against its mesh, or "" when alike | |
-| [`_lit_as_shader`](godot/framecheck.gd#L1278) | — port's own, *check*: a face's light as godot/scroll.gd's shader makes it of a node's parameters | |
-| [`_lit`](godot/framecheck.gd#L1296) | — port's own, *check*: a drawn node's instance parameters, or "" when alike | |
-| [`_object_and_rate`](godot/framecheck.gd#L1317) | — port's own, *check*: which of a model's objects the node shows, and the blend it is drawn at, or "" when alike | |
-| [`_stands`](godot/framecheck.gd#L1341) | — port's own, *check*: a drawn node's meshes against the model where the game draws it, or "" when alike | |
-| [`_one_sided`](godot/framecheck.gd#L1393) | — port's own, *check*: whether a surface is drawn from its front alone, as the game's NCLIP has it | |
-| [`_pose_of`](godot/framecheck.gd#L1401) | — port's own, *check*: what the port last posed a skin at, for _stands to know it moved | |
-| [`_patch`](godot/framecheck.gd#L1415) | — port's own, *check*: [index, byte, ...] into a block | |
-| [`_bytes_of`](godot/framecheck.gd#L1421) | — port's own, *check*: the first byte that differs of two rows of them | |
-| [`_creatures_awake`](godot/framecheck.gd#L1429) | — port's own, *check*: the category and the state of every slot, every field of one awake | |
-| [`_left_over`](godot/framecheck.gd#L1459) | — port's own, *check*: whether byte i of a slot whose +1 is `kind` is left out | |
-| [`_stack_words`](godot/framecheck.gd#L1467) | — port's own, *check*: effects.gd stack_left's words against the game's stack | |
-| [`_tornado`](godot/framecheck.gd#L1480) | — port's own, *check*: whether a tornado is up | |
-| [`_second_flash`](godot/framecheck.gd#L1489) | — port's own, *check*: whether a flash's second one was made in this frame, its life the word at sp+0x28 | |
-| [`_effects`](godot/framecheck.gd#L1498) | — port's own, *check*: the first of the 128 slots that differs, and its bytes that do | |
-| [`_grid_of`](godot/framecheck.gd#L1518) | — port's own, *check*: the game's level_grid as a sequence begins: the level's, and what differs of it | |
-| [`_grid_differs`](godot/framecheck.gd#L1532) | — port's own, *check*: the port's cells and marks against the 64 000 bytes, or "" when alike | |
+| [`_file`](godot/framecheck.gd#L58) | — port's own, *check*: the sequences' file | |
+| [`_counted`](godot/framecheck.gd#L63) | — port's own, *check*: what the counts are of | |
+| [`_told`](godot/framecheck.gd#L72) | — port's own, *check*: the story's flags as the game's level came in with them | |
+| [`_menus_as`](godot/framecheck.gd#L83) | — port's own, *check*: the options, the cursors and shop 0's stock as the game's run had them | |
+| [`_process`](godot/framecheck.gd#L104) | — port's own, *check*: objectcheck.gd's step, but for a world a crossing brings | |
+| [`_title_as`](godot/framecheck.gd#L152) | — port's own, *check*: loadscreen.gd's block and menu, and what they answer | |
+| [`_walked_in`](godot/framecheck.gd#L171) | — port's own, *check*: what the frames after do not hold: rand, the things made, who is speaking, the flames, or "" when alike | |
+| [`_run`](godot/framecheck.gd#L201) | — port's own, *check*: one sequence: the frames until the first that differs | |
+| [`_given`](godot/framecheck.gd#L381) | — port's own, *check*: the player, the pack, the talks and the picture's clocks as the game's run began with them | |
+| [`_pump`](godot/framecheck.gd#L435) | — port's own, *check*: loot.gd's and the page's frames until nothing holds, then the frame's end | |
+| [`_save_as`](godot/framecheck.gd#L498) | — port's own, *check*: save_serialise's bytes against KFCard.serialise's over the port's state | |
+| [`_page_whole`](godot/framecheck.gd#L514) | — port's own, *check*: one page, word for word | |
+| [`_menu_whole`](godot/framecheck.gd#L540) | — port's own, *check*: one menu, word for word | |
+| [`_menu_paced`](godot/framecheck.gd#L680) | — port's own, *check*: one menu's looks at the pad, blank for blank | |
+| [`_menu_shown`](godot/framecheck.gd#L738) | — port's own, *check*: a menu's picture at one word read | |
+| [`_model_back`](godot/framecheck.gd#L799) | — port's own, *check*: the turning model as the screen before left it, 2i frames of its own on, unless the word itself touched it | |
+| [`_menu_on`](godot/framecheck.gd#L810) | — port's own, *check*: the pulses `n` frames further | |
+| [`_menu_after`](godot/framecheck.gd#L819) | — port's own, *check*: the screen two, four, six and eight frames on, the turning model with it | |
+| [`_same_lines`](godot/framecheck.gd#L842) | — port's own, *check*: lines against the game's, its lines or their sum | |
+| [`_menu_lines`](godot/framecheck.gd#L847) | — port's own, *check*: the menu's sprites and quads as tools/menuframe.py picture writes them | |
+| [`_model_yaw`](godot/framecheck.gd#L872) | — port's own, *check*: the turning model's yaw `n` frames on | |
+| [`_rounded`](godot/framecheck.gd#L882) | — port's own, *check*: such bytes of the levels' streams from `at` taken as the game's; true when there were any | |
+| [`_unpacked`](godot/framecheck.gd#L892) | — port's own, *check*: a card's image as tools/menuframe.py packed it | |
+| [`_cards_alike`](godot/framecheck.gd#L897) | — port's own, *check*: two cards byte for byte, but for what a save's header keeps of the game's stack | |
+| [`_heard`](godot/framecheck.gd#L916) | — port's own, *check*: what the frame asked to hear, call for call, and the listener's words after it | |
+| [`_spared`](godot/framecheck.gd#L932) | — port's own, *check*: whether byte i of a record of opcode op is left out | |
+| [`_props_as`](godot/framecheck.gd#L937) | — port's own, *check*: the props' frames and clock as the game's run had them | |
+| [`_picture`](godot/framecheck.gd#L947) | — port's own, *check*: the frame's picture: render_frame's steps, then the nodes as a rendered frame puts them | |
+| [`_pictured`](godot/framecheck.gd#L963) | — port's own, *check*: the picture against the game's draw calls, or "" when alike | |
+| [`_flat`](godot/framecheck.gd#L1058) | — port's own, *check*: the flat packets, or "" when alike | |
+| [`_flat_nodes`](godot/framecheck.gd#L1101) | — port's own, *check*: what _flat holds, out of the port's nodes | |
+| [`_sprite_of`](godot/framecheck.gd#L1155) | — port's own, *check*: a rectangle of the port's as the sprite's packet it stands for | |
+| [`_terrain`](godot/framecheck.gd#L1167) | — port's own, *check*: the cells drawn and the tiles in them, or "" when alike | |
+| [`_tiles_alike`](godot/framecheck.gd#L1226) | — port's own, *check*: godot/terrain.gd's nodes against its mesh, or "" when alike | |
+| [`_lit_as_shader`](godot/framecheck.gd#L1284) | — port's own, *check*: a face's light as godot/scroll.gd's shader makes it of a node's parameters | |
+| [`_lit`](godot/framecheck.gd#L1302) | — port's own, *check*: a drawn node's instance parameters, or "" when alike | |
+| [`_object_and_rate`](godot/framecheck.gd#L1323) | — port's own, *check*: which of a model's objects the node shows, and the blend it is drawn at, or "" when alike | |
+| [`_stands`](godot/framecheck.gd#L1347) | — port's own, *check*: a drawn node's meshes against the model where the game draws it, or "" when alike | |
+| [`_one_sided`](godot/framecheck.gd#L1399) | — port's own, *check*: whether a surface is drawn from its front alone, as the game's NCLIP has it | |
+| [`_pose_of`](godot/framecheck.gd#L1407) | — port's own, *check*: what the port last posed a skin at, for _stands to know it moved | |
+| [`_patch`](godot/framecheck.gd#L1421) | — port's own, *check*: [index, byte, ...] into a block | |
+| [`_bytes_of`](godot/framecheck.gd#L1427) | — port's own, *check*: the first byte that differs of two rows of them | |
+| [`_creatures_awake`](godot/framecheck.gd#L1435) | — port's own, *check*: the category and the state of every slot, every field of one awake | |
+| [`_left_over`](godot/framecheck.gd#L1465) | — port's own, *check*: whether byte i of a slot whose +1 is `kind` is left out | |
+| [`_stack_words`](godot/framecheck.gd#L1473) | — port's own, *check*: effects.gd stack_left's words against the game's stack | |
+| [`_tornado`](godot/framecheck.gd#L1486) | — port's own, *check*: whether a tornado is up | |
+| [`_second_flash`](godot/framecheck.gd#L1495) | — port's own, *check*: whether a flash's second one was made in this frame, its life the word at sp+0x28 | |
+| [`_effects`](godot/framecheck.gd#L1504) | — port's own, *check*: the first of the 128 slots that differs, and its bytes that do | |
+| [`_grid_of`](godot/framecheck.gd#L1524) | — port's own, *check*: the game's level_grid as a sequence begins: the level's, and what differs of it | |
+| [`_grid_differs`](godot/framecheck.gd#L1538) | — port's own, *check*: the port's cells and marks against the 64 000 bytes, or "" when alike | |
 
 ### [`godot/game.gd`](godot/game.gd)
 
@@ -2907,7 +2907,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80014d70` game_main+0x19c | [`godot/seq.gd:126`](godot/seq.gd#L126) | `func reset` | verified |
 | `game:0x80014db4` game_main+0x1e0 | [`godot/loadscreen.gd:143`](godot/loadscreen.gd#L143) | `func _enter` | verified |
 | `game:0x80014ddc` game_main+0x208 | [`godot/cutscene.gd:47`](godot/cutscene.gd#L47) | `func _ready` | verified |
-| `game:0x80014e4c` game_main+0x278 | [`godot/cutscene.gd:48`](godot/cutscene.gd#L48) | `func _ready` | transcribed |
+| `game:0x80014e4c` game_main+0x278 | [`godot/cutscene.gd:48`](godot/cutscene.gd#L48) | `func _ready` | verified |
 | `game:0x80014f24` game_main+0x350 | [`godot/game.gd:66`](godot/game.gd#L66) | `other static` | partial |
 | `game:0x80014f24` game_main+0x350 | [`godot/player.gd:1315`](godot/player.gd#L1315) | `func _tick, line 1315` | verified |
 | `game:0x80014f74` game_main+0x3a0 | [`godot/player.gd:3991`](godot/player.gd#L3991) | `func _listen` | verified |

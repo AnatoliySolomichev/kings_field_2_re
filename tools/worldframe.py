@@ -705,13 +705,15 @@ def _job(job, saves=None):
         cpu.hooks[START_STANDS[0]] = lambda c: c.wr(VBLANK, 4, 0) or 0
         cpu.hooks[READ_ENTRY_B] = lambda c: memcard.put(c, c.r[6], TArc(objload.FDAT).raw(c.r[5] & 0xFFFF)) or 0      # entry 97, and the new character's weapon
         cpu.watch[P.EQUIP_WEAPON] = armed
+        plays = []
+        cpu.watch[STR_PLAY] = lambda c: plays.append(c.rd(c.rd(CUT_RECORD, 4), 1))      # a new game's scene, by its record's first byte
         cpu.r[29], cpu.r[31], cpu.pc = mipsrun.STACK, mipsrun.RETURN, GAME_MAIN
         cpu.until(frozenset((GAME_LOOP,)), 60_000_000)
         cpu.r[29] = mipsrun.STACK
         for now, was in (cpu.hooks, hooks), (cpu.watch, watch):
             now.clear()
             now.update(was)
-        return shown[0]
+        return {**shown[0], "movie": (plays + [-1])[0]}
 
     def first_effect(c):
         """The three halfwords the frame's first effect finds left on the stack."""
@@ -1014,7 +1016,7 @@ def _job(job, saves=None):
                 lv, draw = cpu.rd(IN_HAND, 1), _drawing(cpu)
                 st.update(gone=False, pages=[], held=[], left=[], menus=[])
                 sounds.clear()
-                seq["then"] = seq = {**begins(), "save": _saved(cpu).hex(), "begun": True}
+                seq["then"] = seq = {**begins(), "save": _saved(cpu).hex(), "begun": seq["start"]["movie"]}
                 (was, grid, said), shown, looked, lying = stands(), {}, None, None
             if only == "menu" and len(seq["frames"]) % 13 == 2 and not talk:      # the menu's button as the options have it now
                 w |= cpu.rd(P.BINDINGS + 2 * MENU, 2)

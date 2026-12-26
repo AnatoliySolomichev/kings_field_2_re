@@ -1962,6 +1962,12 @@ title for QUIT GAME, END.EXE with all its movies or with the last alone: 40 of
 40. The three arms were written in two places of the port; now they are one
 function (`game.gd exit_to`), and the QUIT GAME of the menu goes out by it.
 
+**Found later, and checked: the scene a new game begins with (2026-12-26).**
+`game_main` plays `\STR\S03.S` after a new game's first level is in, and nothing
+after a save's. The game's own run whole now says which movie `str_play` was asked
+for, by the record it is handed, and the port's is held to it: 84 of 84 games begun
+over all 28 levels, 50 new and 34 off a card, 5038 of 5038 frames after them.
+
 **Found later, and fixed: the menus stand still where the game's do (2026-12-26).**
 The pad's three routines -- `pad_wait_release`, `pad_drain_press`,
 `pad_read_latch` -- were stood in for when the menus were run whole, so when a

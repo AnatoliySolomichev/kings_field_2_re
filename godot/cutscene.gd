@@ -45,7 +45,7 @@ const CARD_FRAMES := 90
 
 
 # @orig game:0x80014ddc game_main+0x208  status:verified -- a new game's music paused before its scene (cue_sound), as the PAUSE screen's: tools/routines.py opening_music_cases, 100 of 100 runs of the game's own stretch over the music byte, the word and the branch strewn; the self-test
-# @orig game:0x80014e4c game_main+0x278  status:transcribed -- the guard bne $s1, 1, so on a new game only: cutscene_number 3, cutscene_record, then 0x80061bc4 -> str_play
+# @orig game:0x80014e4c game_main+0x278  status:verified -- the guard bne $s1, 1, so on a new game only: cutscene_number 3, cutscene_record, then 0x80061bc4 -> str_play: which movie by the record it leaves, or none, in the game's own run whole, tools/worldframe.py --only start, 84 of 84 games begun (50 new, 34 off a card)
 # @orig game:0x8003c9dc load_data_screen  status:transcribed -- LOAD.MSG read and drawn as its two quads (loadscreen.gd draw_card, verified); the read itself is Godot's, and how long the card stands -- in the game as long as the CD takes -- the port's CARD_FRAMES
 # @orig game:0x80060d20 str_play  status:transcribed -- which movie (build_str_name is a label inside it), streamed to its end by Godot's VideoStreamPlayer, no button read; the skip only with F4 (IMPROVEMENTS.md 2)
 func _ready() -> void:
