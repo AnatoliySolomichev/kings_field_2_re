@@ -432,6 +432,7 @@ func _pass(px: int, pz: int) -> void:
 		ai.vertex_point = Callable(self, "vertex_offset")
 		ai.launch = Callable(self, "_launch")
 		ai.deal_blow = Callable(self, "_blow")
+		ai.bury = Callable(self, "_bury")
 		ai.spot_at = Callable(self, "_spot_for_ai")
 		ai.marked_at = Callable(self, "_marked_for_ai")
 	var awake := []
@@ -466,17 +467,9 @@ func _pass(px: int, pz: int) -> void:
 				for d in a["drop"]:
 					lt.spawn(d)
 			a.erase("drop")
-		if a.get("retire", false):
+		if a.get("retire", false):      # the self-test's stand-in for the tick
 			a.erase("retire")
-			_dying(k)
-			_kill(k)
-			refresh()
-			continue
-		if a.get("vanish", false):  # 0x1f's: the death branch without entry 19
-			a.erase("vanish")
-			_kill(k)
-			refresh()
-			continue
+			_bury(a, true)
 		if a.get("dormant", false):  # a part whose leader is not awake (the tail's +9 0)
 			a.erase("dormant")
 			_state(k, DORMANT, "its leader is not awake")
@@ -1328,6 +1321,19 @@ func retire_marked() -> void:
 func _retire(k: int) -> void:
 	_state(k, GONE, "retired: dying as the player went")
 	_home(actors[k])
+
+
+# The end of a creature inside its own tick: the level's entry 19, unless its
+# arm is 0x1f, and the death branch. The tick goes on after it -- the brake
+# and the vertical move, from its home now, with the velocity it died with --
+# so a flier shot down lies one step off its home, and a fire storm that was
+# after it turns there. Until 2026-12-26 the port put it home at the tick's end.
+# @port helper -- _dying and _kill in their order, as the arms of 3 and 0x1f call them
+func _bury(_a: Dictionary, hook: bool) -> void:
+	if hook:
+		_dying(ai.index)
+	_kill(ai.index)
+	refresh()
 
 
 # the death branch of actor_tick, 0x80052b7c

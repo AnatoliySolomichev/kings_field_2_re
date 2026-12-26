@@ -1077,7 +1077,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 				if n1f > 0 and n1f < 0x26:
 					_fade_out(a, n1f == 1)
 				elif n1f >= 0x26:       # 0x80052b7c: gone by its category, entry 19 not asked
-					a["vanish"] = true
+					_gone(a, "vanish")
 			brake(a, int(kind["accel"]) << 1, 0xA, others, player)
 		0xC, 0x10:                      # 0x80050978, a flier about its home
 			_hover(a, kind, raw, player, others)
@@ -1551,7 +1551,7 @@ func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> A
 			else:
 				a["sub"] = (s3 + 1) & 0xFFFF
 				if s3 >= 0x26:          # 0x80050868: gone -- the level's entry 19 (deaths.gd), then by its category -- and on through the brake
-					a["retire"] = true
+					_gone(a, "retire")
 				elif s3 >= 0x14:        # from 0x14, fading
 					_fade_out(a, s3 == 0x14)
 			brake(a, int(kind["accel"]) << 1, 0xA, others, player)
@@ -2104,8 +2104,22 @@ var vertex_point: Callable
 # and moves on: launch(a, kind, the volley's entries) actor_animation_effects,
 # deal_blow(a, its arguments) actor_blow -- actors.gd's. Unset, the tick hands
 # them back ("fired", its answer) for whoever asked.
+# bury(a, whether the level's entry 19 is asked) the death branch, which puts
+# a body home before the brake and the tail move it on.
 var launch: Callable
 var deal_blow: Callable
+var bury: Callable
+
+
+# A creature gone in its arm: the death branch where the game has it, before
+# the brake -- actors.gd's `bury` -- or, unset, "retire" or "vanish" for
+# whoever asked.
+# @port helper -- calls bury where actor_tick's arms reach 0x80052b7c
+func _gone(a: Dictionary, how: String) -> void:
+	if bury.is_valid():
+		bury.call(a, how == "retire")
+	else:
+		a[how] = true
 
 
 # actor_tick's tail for a part (0x80052c28). Category 3: its floor 0, so it

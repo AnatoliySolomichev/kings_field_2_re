@@ -1962,6 +1962,15 @@ title for QUIT GAME, END.EXE with all its movies or with the last alone: 40 of
 40. The three arms were written in two places of the port; now they are one
 function (`game.gd exit_to`), and the QUIT GAME of the menu goes out by it.
 
+**Found later, and fixed: a creature shot down in flight lies a step off its home (2026-12-26).**
+A dead creature's body gone, `actor_tick` puts it home inside its arm -- and goes
+on: the brake and the vertical move take it one more step, from its home, with the
+velocity it died with. The port put it home at the end of the tick. Only a flier
+still moving shows it: a fire storm after it, still in the air, turned for a point
+52 units off. Found by a sequence of 300 frames (level 6, seed 391, spells), 77 of
+272 frames before and 272 of 272 now. The arms call the death where the game has
+it (`ai.gd _gone`, `actors.gd _bury`), as they do a volley and a blow.
+
 **Found later, and fixed: QUIT GAME, run whole (2026-12-26).**
 The menus run whole answered QUIT GAME as if cancelled before it came up. Now
 its question, the "please wait", ninety times round, and the music's fade under
