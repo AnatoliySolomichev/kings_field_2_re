@@ -602,7 +602,7 @@ func _place(k: int) -> void:
 	if flat:
 		nd.visible = false
 		return
-	nd.visible = _shown(a)
+	nd.visible = _shown(a) and KFModels.here(0x80 + int(a["model"]))
 	nd.basis = _draw_basis(a)
 	_animate(k)
 
@@ -791,7 +791,7 @@ func vertex_offset(a: Dictionary, vertex: int) -> Array:
 	var kind: Dictionary = kinds.get(int(a["kind"]), {})
 	var ang := [int(a.get("pitch", 0)) & 0xFFFF, (int(a["ry"]) + 0x800) & 0xFFFF,
 		int(a.get("roll", 0)) & 0xFFFF]
-	if not KFAnim.models.has(m):
+	if not KFAnim.models.has(m) or not KFModels.here(0x80 + m):
 		return KFWeapon.vec_rotate(coll, ang[0], ang[1], ang[2],
 			[0, KFCreatureAI.s16((-int(a["height"])) >> 1), KFCreatureAI.s16(-int(a["radius"]))])
 	var v := Vector3i.ZERO
@@ -1662,7 +1662,7 @@ func _cull() -> void:
 		var a = actors[k]
 		if a == null or (a.has("scale3") and (a["scale3"] as Array).has(0)):
 			continue
-		var on := _shown(a)
+		var on := _shown(a) and KFModels.here(0x80 + int(a["model"]))
 		(nodes[k] as Node3D).visible = on
 		if on:
 			if int(a.get("eflags", 0)) & 0x20:
@@ -1768,20 +1768,26 @@ var marked := PackedByteArray()  # the marks of the last frame drawn
 
 # render_walk's marks for the banks (0x80040d2c): every creature it draws
 # marks its kind's two sound bytes (+7 and +8, 0xff none) in 0x60 bytes,
-# which sound_banks_keep reads after the loop (audio.gd keep_banks).
-# @orig game:0x80040d2c render_walk+0x248  status:verified -- the marks, through tools/view.py walk_check (the game's own creature loop: 280 of 280 runs, the scratchpad's marks among them); the models' marks (+1 at 0x1f800124) are the port's glTF's, which has every model
+# which sound_banks_keep reads after the loop (audio.gd keep_banks), and its
+# model, for models_keep (models.gd): it is drawn once that is in.
+# @orig game:0x80040d2c render_walk+0x248  status:verified -- the marks, through tools/view.py walk_check (the game's own creature loop: 280 of 280 runs, the scratchpad's marks among them); the models' marks (+1 at 0x1f800124) for models_keep by the same loop
 func _banks() -> void:
 	var marks := PackedByteArray()
 	marks.resize(0x60)
+	var seen := PackedByteArray()
+	seen.resize(0x80)
 	for k in SLOTS:
 		var a = actors[k]
 		if a == null or not _shown(a):
 			continue
+		seen[int(a["model"]) & 0x7F] = 1
 		var kd: Dictionary = kinds.get(int(a["kind"]), {})
 		for b in kd.get("banks", []):
 			if int(b) < 0x60:
 				marks[int(b)] = 1
 	marked = marks
+	if KFModels.on:
+		KFModels.keep(0, 0, 0x80, seen, 0x80)
 	KFAudio.get_audio().keep_banks(marks)
 
 
@@ -1790,7 +1796,7 @@ func refresh() -> void:
 	for k in nodes:
 		var a: Dictionary = actors[k]
 		var n: Node3D = nodes[k]
-		n.visible = _shown(a)
+		n.visible = _shown(a) and KFModels.here(0x80 + int(a["model"]))
 		if a.has("scale3") and (a["scale3"] as Array).has(0):
 			n.visible = false       # a scale of 0 draws nothing (opcode 0x1a in its chest)
 			continue

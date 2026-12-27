@@ -257,7 +257,7 @@ static func render_flags_reset() -> void:
 # `from` by `step` to `to`, both ends in, and v = (s * s) >> 16 held to 0xff
 # for all three colours. Its frames are the game's with nothing but the
 # drawing going on -- the caller holds the world while they run (KFGame.modal).
-# @orig game:0x80046c00 fade_frames  status:verified -- whole: the screen's bytes, 40 of 40 runs of the game's own (tools/fade.py), with the frames the caller's and the world held; res_upload_spu and res_upload_vram have nothing to wait for in the port, whose resources are whole at load
+# @orig game:0x80046c00 fade_frames  status:verified -- whole: the screen's bytes, 40 of 40 runs of the game's own (tools/fade.py), with the frames the caller's and the world held; what is asked of the disc goes on coming in through them (audio.gd _blank)
 static func fade_frames(mode: int, from: int, to: int, step: int) -> Array:
 	var out := []
 	var s := from

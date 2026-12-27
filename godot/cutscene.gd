@@ -67,6 +67,7 @@ func _ready() -> void:
 		queue_free()
 		return
 	_music(false)
+	KFModels.film(0, true)
 	layer = 10
 	var back := ColorRect.new()
 	back.color = Color.BLACK
@@ -162,4 +163,5 @@ func _finish() -> void:
 	var p := get_node_or_null("/root/World/Player")
 	if p:
 		p.set_process(true)
+	KFModels.film(0, false)
 	queue_free()

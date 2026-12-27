@@ -37,6 +37,7 @@ var fades: Array = []
 var fade_then := ""
 var fade_plan := {}
 var fade_acc := 0.0
+var fade_black := false              # the last frame of a fade was black through
 # what a warp to another level leaves for the next scene's crossing to run:
 # the fades back and whether the screen is cleared after them
 static var fades_back: Array = []
@@ -100,6 +101,7 @@ func _ready() -> void:
 		c.hand = KFLevelLoad.block_of(KFGame.block)
 		c.enter()
 		KFAudio.get_audio().level_bank(c.hand)
+		KFAudio.get_audio().level_wait()       # enter_current_level waits the whole change out
 	bank_late = false
 	block_asked = []
 	_vram_in(lv)
@@ -324,6 +326,8 @@ func _cross(hit: Dictionary) -> void:
 	_effects_over(get_node_or_null("../Effects"), by)
 	KFObjTable.shift_by = by
 	_visited(c)
+	if int(KFGame.block[0]) != int(c.hand[0]):
+		KFModels.leave(int(KFGame.block[0]))    # level_load, as the new level stands up
 	KFGame.block = c.hand
 	gone_through(player._level())
 	block_asked = block.duplicate()
@@ -382,6 +386,7 @@ func _anew(b: Array) -> void:
 	_visited(c)
 	block_asked = c.pending
 	bank_late = true
+	KFModels.leave(int(c.hand[0]) if c.hand[0] != KFLevelLoad.NOTHING else int(KFGame.block[0]))    # sub_800290d8
 	KFGame.block = KFLevelLoad.block_of(b)
 	if int(b[0]) != KFGame.level:
 		gone_through(KFGame.level)
@@ -527,6 +532,7 @@ func _movie(n: int, then: String) -> void:
 	KFGame.modal = true
 	if player != null:
 		player.clear_movement()             # str_play's second call (0x80060d40)
+	KFModels.film(int(KFGame.block[0]) if not KFGame.block.is_empty() else 0, true)
 	KFInfo.note("scene %d: %s" % [n, path.get_file()])
 	if not ResourceLoader.exists(path):
 		KFInfo.note("%s is not transcoded (python3 tools/opening.py video)" % path.get_file())
@@ -576,6 +582,7 @@ func _movie_done() -> void:
 	movie_layer = null
 	KFGame.modal = false
 	movie_volume(-1)
+	KFModels.film(0, false)
 	var then := movie_then
 	movie_then = ""
 	match then:
@@ -608,6 +615,9 @@ func _fading(dt: float) -> void:
 		fade_acc -= 1.0 / TICK_HZ
 		if not fades.is_empty():
 			var f: Array = fades.pop_front()
+			if fade_black and int(f[1]) < 0xFF:
+				_settled()
+			fade_black = int(f[1]) == 0xFF
 			KFGame.screen_fade(int(f[0]), int(f[1]), int(f[2]), int(f[3]))
 			continue
 		var then := fade_then
@@ -631,6 +641,21 @@ func _fading(dt: float) -> void:
 		if movie == null and fade_then == "":
 			scene_held = false
 		return
+
+
+# What the black frame's own render_frame asked of the disc, waited for before
+# the world is faded back: game_main's start, level_enter_anew and warp_to
+# each call res_wait there, so the models in view are in and drawn.
+# @port engine -- render_walk's marks for the view stood in, then res_wait
+func _settled() -> void:
+	var an := get_node_or_null("../Actors")
+	if an != null:
+		an.render_step()
+	var wk := get_node_or_null("../Walk")
+	if wk != null:
+		wk.cull()
+		wk.keep_models()
+	KFAudio.get_audio().disc.wait()
 
 
 # @port engine -- the player put down where warp_to's plan says, and its fades back

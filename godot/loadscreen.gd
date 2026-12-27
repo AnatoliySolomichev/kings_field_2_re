@@ -92,6 +92,7 @@ func _init_game() -> void:
 	KFGame.block = []
 	var au := KFAudio.get_audio()
 	au.fade_vol = 0                       # 0x8018faf0, in the level block too
+	KFModels.start()                      # the models' heap, sub_8001937c (0x80014e44)
 	au.sound_init()                       # block_zero(0x801b09fc, 0x6ba) and sub_8001509c (0x80014d20)
 	au.blanks = 0                         # and timers_init's three counters (0x8001a438), which the zones' clocks and the minutes go by
 	KFGame.frame_vblanks = 0

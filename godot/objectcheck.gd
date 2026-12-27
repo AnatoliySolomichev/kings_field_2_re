@@ -51,6 +51,7 @@ func _told(_s: Dictionary) -> void:
 
 # @port check -- the level's sequences
 func _initialize() -> void:
+	KFModels.given = true                      # the game's side has every model given to it
 	var args := OS.get_cmdline_user_args()
 	var d = JSON.parse_string(FileAccess.get_file_as_string(_file()))
 	doc_grids = d.get("grids", {})

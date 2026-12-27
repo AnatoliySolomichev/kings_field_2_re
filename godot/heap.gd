@@ -31,6 +31,8 @@ const WALK := 0x10000         # the most blocks a walk goes through: a torn heap
 
 static var side := PackedByteArray()
 static var side_at := 0
+static var bare := false              # the blocks' headers alone are kept (models.gd): a block moved is its header
+static var waiter := Callable()       # what waits for the disc when a block is on its way (res_wait)
 
 
 # @port helper -- a byte of the window or the side one, 0 outside both
@@ -153,11 +155,25 @@ static func find(m: PackedByteArray, at: int, heap: int, want: int) -> int:
 	return 0
 
 
+# The blocks on their way waited for: while one of the heap's is, res_wait.
+# @orig game:0x800191f8 sub_800191f8  status:verified -- tools/models.py: the heap compacted with reads under way among the 200 runs of the game's own
+static func _settle(m: PackedByteArray, at: int, heap: int) -> void:
+	var b := heap
+	for _i in WALK:
+		if r8(m, at, b) == END:
+			return
+		if r8(m, at, b) == LOADING:
+			waiter.call()
+		b = after(m, at, b)
+
+
 # Compaction: the blocks to be given back given back, every block in use
 # moved down over the free ones in order -- its owner told where it went --
 # and all that is left one free block at the end.
 # @orig game:0x80019294 sub_80019294  status:verified -- the game's own over strewn heaps, through sub_8001939c (tools/against.py)
 static func compact(m: PackedByteArray, at: int, heap: int) -> void:
+	if waiter.is_valid():
+		_settle(m, at, heap)
 	var dst := heap
 	var cur := heap
 	if r8(m, at, heap) != END:
@@ -172,6 +188,9 @@ static func compact(m: PackedByteArray, at: int, heap: int) -> void:
 					dst = nxt
 				else:
 					var n := ((r32(m, at, cur + 4) + HEADER) & 0xFFFFFFFF) >> 2
+					var whole := 4 * n
+					if bare:
+						n = HEADER / 4
 					var s := cur
 					var d := dst
 					for _w in n:
@@ -179,7 +198,7 @@ static func compact(m: PackedByteArray, at: int, heap: int) -> void:
 						s += 4
 						d += 4
 					w32(m, at, r32(m, at, dst + 8), dst + HEADER)
-					dst = d
+					dst = (dst + whole) & 0xFFFFFFFF
 			cur = nxt
 			if r8(m, at, cur) == END:
 				break

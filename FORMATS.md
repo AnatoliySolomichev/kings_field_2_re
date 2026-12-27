@@ -10392,6 +10392,45 @@ was taken, `0xf0`–`0xf3` put things where they were not before, and section 2
 restarts an entity's script wherever it left off — which is an NPC standing
 somewhere else.
 
+### Which models are in memory
+
+`model_table` (`0x801a92b0`, a word a model) names three kinds that are not
+always there: a creature's (`0x80 + n`, `MO.T` entry n), an object's (`0x100 +
+type` below 300, `MO.T` entry `0x80 + type`) and the level's own (`0x22c + 32
+block + n`, `MOF.T` entry `32 block + n`). `render_walk` marks the model of
+everything the view has -- before it asks for the model, so what cannot be
+drawn yet is marked too -- and after its creatures and after its objects
+gives the marks to **`models_keep`** (`0x800409c8`: `(0, 0, 0x80, 0x80)`, `(0,
+0x80, 0x100, 0x118)`, `(1, 32 block, 32 block + 0x22c, 0x20)`; types 280 to
+299 are asked by no call, and the one of them with a model, 281, is placed
+nowhere):
+
+```
+marked, no block        0x80040830: a block of the entry's size (the
+                        allocator below, over 0x4d800 bytes at 0x800c8954),
+                        its state 3, the read queued; no room, nothing
+marked, state 1         2: wanted again
+not marked, not 3       1: let go -- the block may be taken by another
+```
+
+The read's callback (`0x80040658`) makes the model ready and its block 2.
+**`model_ptr`** (`0x800405e8`) answers a model from `0x68` up only while its
+block is 1 or 2, and what has no answer is not drawn: a thing first seen is
+missing until its model has come, a creature with none has no vertex to fire
+from (`actor_vertex_point`'s own arm), and an object not drawn has its +3 bit
+`0x80` off. A level left lets its 32 go (`0x800290d8`, `level_load`), and a
+film lets everything go and takes 0x10000, 0x10000 and 0x3c00 bytes of the
+same heap for itself (`str_play`; `model_table[0x629..0x62b]`). Where the
+screen is black -- a game begun, a level entered anew, a warp -- `res_wait`
+stands between the first frame and the fade back, so all in view is there;
+walking from level to level it is not waited for.
+
+**In the port** `godot/models.gd` keeps the heap and the table by `heap.gd`
+and says which models the game would have (`here`); the pictures are Godot's
+own. `tools/models.py` runs the game's `models_keep` as render_walk calls it,
+its heap, compaction and queue its own, over marks that come and go: 200 of
+200 runs, every block's place, state, size and owner after every frame.
+
 ### Where the streams live: the game's own allocator
 
 `level_state` is not a packed run of streams but a **heap**, the same block

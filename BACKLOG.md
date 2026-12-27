@@ -1701,6 +1701,13 @@ each one is also in its function's marker, as `partial` and what differs:
   (`player.gd MEM_WORKED`). A field where the game keeps it is the cure, and
   the step after the two-figure progress (the port's state in the game's
   layout) is where it belongs.
+* **The models come in as they are seen**, since 2026-12-27 (`models.gd`;
+  FORMATS.md, "Which models are in memory"): 200 of 200 runs of the game's own
+  `models_keep`, block by block. A scene run by itself, not from the title,
+  has every model at hand, and so have the checks, whose game side is given
+  them; with F4 on nothing waits (IMPROVEMENTS.md 6). object_give, which draws
+  frames until the thing's model is in before it lets USE take it, does not
+  wait here: the thing is there a few frames after its flight begins.
 * **The sound banks come in off the disc in pieces**, since 2026-12-27:
   `audio.gd vab_load`, `_vab_step` and `vab_upload` over `disc.gd`'s ring of
   requests (FORMATS.md, "A bank on its way"), 160 of 160 loads as the game's

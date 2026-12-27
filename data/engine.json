@@ -85,12 +85,6 @@
    "status": "done",
    "port": "the port's own arrays"
   },
-  "0x800191f8": {
-   "name": "sub_800191f8",
-   "kind": "console",
-   "status": "done",
-   "port": "Godot's memory: before a heap is packed, the wait for every block still being read into; heap.gd compact, which it comes before, has none on its way"
-  },
   "0x80019474": {
    "name": "sub_80019474",
    "kind": "console",
@@ -367,12 +361,6 @@
    "status": "done",
    "port": "the card is the port's own file (card.gd, KFCard), read and written at once: no BIOS events to clear"
   },
-  "0x800290d8": {
-   "name": "sub_800290d8",
-   "kind": "console",
-   "status": "done",
-   "port": "Godot frees the models with the world's scene when level_enter_anew changes it (KFCrossing.enter_anew); with the pause menu up the port lets go of nothing, nothing in it wanting the room: the 32 model_table slots of the level in hand from 0x22c + 32 * level, each block of the heap marked for giving back (sub_80019474) unless it is already"
-  },
   "0x800350c0": {
    "name": "sub_800350c0",
    "kind": "drawing",
@@ -494,25 +482,6 @@
    "kind": "drawing",
    "status": "done",
    "port": "what is drawn beyond the cells' reach -- on the disc's levels the backdrop of level 4, its castle, and nothing else: walk.gd places it, light.gd unfogged lights it as draw_model_lit does (0x8003ff6c) and scroll.gd's shader leaves the depth cue off it; the light is tools/lighting.py object_light, which --objects holds to the game's own"
-  },
-  "0x800405e8": {
-   "name": "model_ptr",
-   "kind": "disc",
-   "status": "done",
-   "port": "every model at hand; its 'not resident' is models_keep's note"
-  },
-  "0x80040830": {
-   "name": "sub_80040830",
-   "kind": "disc",
-   "status": "done",
-   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
-  },
-  "0x800409c8": {
-   "name": "models_keep",
-   "kind": "disc",
-   "status": "partial",
-   "port": "Godot keeps every model at hand (the glTF)",
-   "missing": "a level model the game has not read yet, or has let go, is not drawn (model_ptr's answer); the port's always are"
   },
   "0x8004290c": {
    "name": "sub_8004290c",

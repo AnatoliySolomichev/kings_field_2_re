@@ -44,6 +44,7 @@ var split := {}                 # walkNN.json's: slot -> how many surfaces each 
 var types := []                 # type -> [its +0xc, its +2], the level's 332 rows
 var meshes := {}                # slot -> its node's meshes
 var shown := {}                 # slot -> whether it was drawn this frame
+var wanted := {}                # slot -> whether the view has it, its model in memory or not
 var ambient: KFAmbient
 var coll: KFCollision           # the player's: the grid's classes and tile_look
 var lit := {}                   # slot -> what its meshes were last lit by
@@ -194,6 +195,7 @@ func _prune() -> void:
 				rates.erase(k)
 	for k in gone:
 		meshes.erase(k)
+		wanted.erase(k)
 		shown.erase(k)
 		lit.erase(k)
 		made.erase(k)
@@ -219,12 +221,30 @@ func seen(k: int, v) -> bool:
 		KFObjTable.u8(k, 3), int(types[typ][0]))
 
 
+# The number of the level in hand, the first byte of its block, by which its
+# own models stand in model_table.
+# @port helper -- current_level_block
+static func level_block() -> int:
+	return int(KFGame.block[0]) if not KFGame.block.is_empty() else maxi(KFGame.level, 0)
+
+
+# Whether the model of record k's type is in memory: model_ptr(model_of_type).
+# @port helper -- models.gd here, by the type
+func model_here(k: int) -> bool:
+	if not KFModels.on:
+		return true
+	var typ := KFObjTable.u16(k, 6)
+	return KFModels.here(typ + 0x100 if typ < 300 else typ + 0x20 * level_block() + 0x100)
+
+
 # The test of each object against the frame's view, and its meshes in or out.
 # @orig game:0x800412ac render_walk+0x7c8  status:verified -- the loop's test for every object of no class of its own (view.gd object_seen), over the record as the port's table holds it, and nothing else drawn: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
 func cull() -> void:
 	var v := KFView.frame
 	for k in meshes:
 		var on := seen(int(k), v)
+		wanted[k] = on
+		on = on and model_here(int(k))
 		if shown.get(k, null) == on:
 			continue
 		shown[k] = on
@@ -236,8 +256,8 @@ func cull() -> void:
 # its +3 bit 0x80 taken off as the loop comes to it, and put on again once its
 # model has been handed to a draw -- what a door's arm looks at the frame
 # after (doors.gd swing_step and double_step: the depth, +0xe, by the side the
-# player is on). A free slot, its type 0xff, keeps the bit it had. Every model
-# is the port's to draw, so none is left without for want of it.
+# player is on). A free slot, its type 0xff, keeps the bit it had; so does not
+# one whose model is not in memory (models.gd), which is not drawn.
 # @orig game:0x80040e3c render_walk+0x358  status:verified -- the bit off and on: tools/worldframe.py, the object table after every frame of the game's own loop and its render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
 func _drawn() -> void:
 	var v := KFView.frame
@@ -253,7 +273,7 @@ func _drawn() -> void:
 			if sky != null:
 				sky.set("seen", on)
 		else:
-			on = seen(k, v)
+			on = seen(k, v) and model_here(k)
 		var now := b & 0x7F | (0x80 if on else 0)
 		if now != b:
 			KFObjTable.put(k, 3, 1, now)
@@ -336,7 +356,7 @@ func step() -> void:
 	var marks := PackedByteArray()
 	marks.resize(SLOTS)
 	for k in meshes:
-		if not shown.get(k, false):
+		if not wanted.get(k, false):
 			continue
 		var typ := KFObjTable.u16(int(k), 6)
 		if typ < types.size() and int(types[typ][1]) < SLOTS:
@@ -344,7 +364,31 @@ func step() -> void:
 	if ambient != null:
 		ambient.step(marks)
 	marked = marks
+	keep_models()
 	KFAudio.get_audio().keep_banks(marks, FIRST_PAIR, FIRST_SLOT, SLOTS)
+
+
+# The models of what the view has: the objects' by their type, and the
+# level's own 32 (models.gd keep).
+# @orig game:0x80041544 render_walk+0xa60  status:verified -- models_keep's two calls after the object loop with the marks render_walk makes (0x80041320), a type from 300 up the level's own: the marks those of the banks, frame for frame (render_walk+0xad4), the routine tools/models.py's
+func keep_models() -> void:
+	if not KFModels.on:
+		return
+	var flat := PackedByteArray()
+	flat.resize(0x118)
+	var own := PackedByteArray()
+	own.resize(0x20)
+	for k in meshes:
+		if not wanted.get(k, false):
+			continue
+		var typ := KFObjTable.u16(int(k), 6)
+		if typ < flat.size():
+			flat[typ] = 1
+		elif typ >= 300 and typ < 300 + own.size():
+			own[typ - 300] = 1
+	KFModels.keep(0, 0x80, 0x100, flat, flat.size())
+	var block := level_block()
+	KFModels.keep(1, 0x20 * block, KFModels.LEVEL + 0x20 * block, own, own.size())
 
 
 # @port engine -- the view every rendered frame; the light, the walkers and the marks are render_step's

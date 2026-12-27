@@ -403,6 +403,60 @@ func _view() -> bool:
 	return ok == n and passed == tests
 
 
+# The models read into the heap as they are seen: models.gd's keep, its blocks
+# and its reads against the game's own runs (tools/models.py) -- every block of
+# the heap, its place, state, size and owner, after every frame.
+# @port check -- KFModels.keep and leave against modelcheck.json
+func _models_kept() -> bool:
+	var f := FileAccess.open("res://modelcheck.json", FileAccess.READ)
+	if f == null:
+		print("models kept: no modelcheck.json")
+		return true
+	var ok := 0
+	var frames := 0
+	var first := ""
+	var runs: Array = JSON.parse_string(f.get_as_text())["runs"]
+	var disc := KFAudio.get_audio().disc
+	for r in runs:
+		disc.ring.clear()
+		KFModels.start()
+		var lv := int(r["level"])
+		var why := ""
+		for i in (r["steps"] as Array).size():
+			var s: Dictionary = r["steps"][i]
+			var marks := []
+			for of in s["marks"]:
+				var b := PackedByteArray()
+				b.resize(0x118)
+				for k in of:
+					b[int(k)] = 1
+				marks.append(b)
+			KFModels.keep(0, 0, 0x80, marks[0], 0x80)
+			KFModels.keep(0, 0x80, 0x100, marks[1], 0x118)
+			KFModels.keep(1, 32 * lv, 32 * lv + KFModels.LEVEL, marks[2], 0x20)
+			for _e in int(s["ends"]):
+				disc.wait_head()
+			if s["left"]:
+				KFModels.leave(lv)
+			frames += 1
+			var want := str((s["blocks"] as Array).map(func(b): return _ints(b)))
+			var got := str(KFModels.blocks())
+			if got != want:
+				why = "frame %d: godot %s, the game %s" % [i, got.left(400), want.left(400)]
+				break
+		if why == "":
+			ok += 1
+		elif first == "":
+			first = "level %d, %s" % [lv, why]
+	disc.ring.clear()
+	KFModels.on = false
+	KFModels.given = true
+	print("models kept: %d of %d runs of the game's own models_keep, %d frames, every block of the heap" % [ok, runs.size(), frames])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == runs.size()
+
+
 # A bank read off the disc in pieces and sent a piece a frame: audio.gd's
 # vab_load, _vab_step and vab_upload against the game's own runs
 # (tools/banks.py load_runs) -- the slots, the chunks and the library's ids
@@ -1090,6 +1144,8 @@ func _init() -> void:
 	if not _view():
 		quit(1)
 		return
+	if not _models_kept():
+		quit(1)
 	if not _banks():
 		quit(1)
 		return

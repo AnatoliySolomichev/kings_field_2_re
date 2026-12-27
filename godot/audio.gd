@@ -103,6 +103,7 @@ static func release() -> void:
 func _init() -> void:
 	chunk_status.resize(CHUNKS)
 	chunk_status.fill(0)
+	disc.upload = vab_upload
 	spu = KFSpu.new()
 	spu.name = "KFSpu"
 	add_child(spu)
@@ -232,11 +233,21 @@ func level_bank(block: Array, asked := []) -> void:
 	# first, as object_trigger waits for it
 	while changing != null and ((int(b[3]) & 0xFF == KFLevelLoad.KEEP and int(changing.pending[3]) != KFLevelLoad.KEEP)
 			or (int(b[4]) & 0xFF == KFLevelLoad.KEEP and int(changing.pending[4]) != KFLevelLoad.KEEP)):
-		disc.wait(vab_upload)
+		disc.wait()
 		_change_step()
 	changing = KFLevelLoad.sound_change(int(b[3]), int(b[4]))
 	music_loaded = false                       # 0x80018a8c, as the phase turns 5
 	if music_playing == 0:
+		_change_step()
+
+
+# The change run to its end, its reads waited for.
+# @port helper -- enter_current_level's loop of res_upload_wait and level_load, for the bank and the music
+func level_wait() -> void:
+	for _i in 0x200:
+		if changing == null:
+			return
+		disc.wait()
 		_change_step()
 
 
@@ -481,7 +492,7 @@ func _place(r: Dictionary) -> void:
 # @port helper -- vab_load and res_wait, as a game's start has them (init_level_state's pair 0)
 func load_pair(slot: int, pair: int) -> void:
 	vab_load(pair, slot)
-	disc.wait(vab_upload)
+	disc.wait()
 
 
 # The weapon's bank, as equip_weapon loads it: its sound byte b (0xff none),

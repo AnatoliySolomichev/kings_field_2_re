@@ -20,15 +20,22 @@ extends RefCounted
 const A_SECTOR := 2
 const A_BLANK := 5
 const SECTOR := 0x800
-const WAIT := 4096                   # a bound for wait's loop, which the game has not
+const RING := 0x18
+const WAIT := 4096                   # a bound for wait's loops, which the game has not
 
 var ring: Array = []
+var upload := Callable()             # the frame's sending of what is in and waits (audio.gd vab_upload)
 
 
 # A read asked for: `sectors` of it, then `done` with the request. `kept`, it
-# stays the head when they are in, until `over`.
+# stays the head when they are in, until `over`. With the ring full the one
+# under way is waited for first (request_wait, 0x80019b1c).
 # @port engine -- res_queue (0x80019bbc): a request at the ring's end, begun when it is alone; the place on the disc is the file the port reads
 func ask(sectors: int, done: Callable, kept := false) -> Dictionary:
+	for _i in WAIT:
+		if ring.size() < RING:
+			break
+		_turn()
 	var r := {"left": sectors * A_SECTOR, "sectors": sectors, "in": false, "done": done, "kept": kept}
 	ring.append(r)
 	return r
@@ -74,12 +81,19 @@ func blank() -> void:
 		_in(ring[0])
 
 
-# Everything asked for read in, `upload` the frame's sending of what waits.
+# A turn of a wait: the head read in, what waits sent.
+# @port engine -- res_upload_wait (0x80019538)
+func _turn() -> void:
+	if not ring[0]["in"]:
+		_in(ring[0])
+	if upload.is_valid():
+		upload.call()
+
+
+# Everything asked for read in.
 # @port engine -- res_wait (0x80019ab4), until the ring is empty; the blanks it waits are the caller's
-func wait(upload: Callable) -> void:
+func wait() -> void:
 	for _i in WAIT:
 		if ring.is_empty():
 			return
-		if not ring[0]["in"]:
-			_in(ring[0])
-		upload.call()
+		_turn()

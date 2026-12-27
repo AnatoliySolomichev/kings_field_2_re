@@ -2727,6 +2727,21 @@ python3 tools/view.py --walk        render_walk's tests, against its own loops
 python3 tools/view.py --export [D]  viewcheck.json for the self-test
 ```
 
+### The models in memory (`tools/models.py`)
+
+`models_keep` and what it asks of the heap and the disc (FORMATS.md, "Which
+models are in memory"). `--check` runs the game's own over strewn marks,
+frame after frame, the drive alone stood in for, and sees every run whole;
+`--export` (and `tools/level3d.py`) writes the entries' sizes the port asks by
+(`models.json`) and 200 runs for the self-test (`models kept:`), which holds
+`godot/models.gd` to them block by block.
+
+```
+python3 tools/models.py              each level's own models and their bytes
+python3 tools/models.py --check      the game's own runs, whole
+python3 tools/models.py --export D   models.json and modelcheck.json
+```
+
 ### The creatures' sound banks (`tools/banks.py`)
 
 `sound_banks_keep`, `sound_pool_take` and `vab_load`'s arm for the slots
