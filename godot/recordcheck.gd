@@ -16,6 +16,7 @@ extends "res://framecheck.gd"
 
 const DT := 1.0 / 15.0
 const RINGS := 0x15E                # the first of the slots things are made in
+const KEYS := 0x17C                 # and past the last of spawn_thing's, a pedestal's key's
 const SPARE := 6                    # passes running that may differ before the rest of a sequence is given up
 const COMPASS := preload("res://compass.gd")
 const SCROLL := preload("res://scroll.gd")
@@ -27,6 +28,7 @@ var flights := []                   # its things' flights: the frames each waits
 var walks := []                     # the blanks as each of its frames came to render_walk
 var inner := 0                      # those drawn inside a hold so far
 var late := []                      # the zones each put forward, and how many blanks later
+var present := []                   # the models in memory: by the logic's end, after the drawing, and as each hold's frame began, null for those of the one before
 var ran := 0                        # the frames of the recording it is
 var total := 0                      # those of every pass
 var asked := 0                      # of the passes come to
@@ -46,6 +48,7 @@ func _counted() -> String:
 # @port check -- the sequences of the file named, one of them if a number follows
 func _initialize() -> void:
 	KFModels.given = true
+	KFDisc.timed = false
 	lows_held = false                       # sound_play runs whole there, and leaves its own on the stack
 	var args := OS.get_cmdline_user_args()
 	path = args[0]
@@ -80,10 +83,12 @@ func _first_pass(s: Dictionary) -> void:
 	for k in range(RINGS, KFObjTable.COUNT):
 		var o := STRIDE * k
 		var typ := b.decode_u16(o + 6)
-		if typ != LOOT.GONE and (not loot.rows.has(k) or KFObjTable.u16(k, 6) != typ):
+		if (typ != LOOT.GONE or b[o + 4] != 0xFF) and (not loot.rows.has(k) or KFObjTable.u16(k, 6) != typ):      # one taken as it fell goes on falling
 			loot._made(k, {"type": typ, "kind": int(b[o + 4]), "lock": int(b[o + 0x38]), "state": b.decode_u16(o + 8), "rest": b.decode_u16(o + 0x3A),
 				"angles": [b.decode_u16(o + 0x24), b.decode_u16(o + 0x26), b.decode_u16(o + 0x28)],
 				"pos": Vector3i(b.decode_s32(o + 0x14), b.decode_s32(o + 0x18), b.decode_s32(o + 0x1C))})
+		if loot.rows.has(k) and k < KEYS:   # spawn_thing doubles some, a save read does not
+			loot.rows[k]["size"] = b.decode_u16(o + 0x2C) / 4096.0 / (2.0 if int(KFObjTable.types[24 * typ + 3]) & 0x10 != 0 else 1.0)
 	_table_as(b)
 
 
@@ -142,7 +147,11 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 	var fx = world.get_node("Effects")
 	fx.trails = str(w["trails"]).hex_decode()
 	fx.trail_next = int(w["trail"])
-	world.get_node("Doors").saved = {0x1B: int(w["faced"][0]), 0: int(w["faced"][1])}
+	var drs = world.get_node("Doors")       # the way each kind of door is taken through
+	drs.saved = {0x1B: int(w["faced"][0]), 0: int(w["faced"][1])}
+	for d in drs.doors:
+		if int(d["op"]) == 1:
+			d["push"] = int(w["faced"][2])
 	var found: Array = whole_.call(w["found"])      # what the last question of the floor left
 	pl.coll.scratch = found[0]
 	fx.collision_surface = found[1]
@@ -238,16 +247,24 @@ func _blanks(_s: Dictionary, fr: Array, _f: int) -> int:
 	inner = 0
 	late = fr[22][4]
 	asked += ran
-	KFModels.told = {}
-	for m in fr[23][0]:
-		KFModels.told[int(m)] = true
+	present = fr[23]
+	_models_told(present[0])
 	return int(fr[22][0])
+
+
+# @port check -- the models KFModels answers for
+func _models_told(here: Array) -> void:
+	KFModels.told = {}
+	for m in here:
+		KFModels.told[int(m)] = true
 
 
 # @port check -- a frame inside a hold, at the blank the game drew it
 func _hold_asked() -> bool:
 	_put_late(inner - 1)
 	KFAudio.get_audio().blanks = int(walks[mini(inner, walks.size() - 1)]) + _least(inner)
+	if inner < present[2].size() and present[2][inner] != null:
+		_models_told(present[2][inner])
 	inner += 1
 	return true
 
@@ -299,7 +316,7 @@ func _picture(pl) -> void:
 # page's -- and the thing whose model the game waited for not in memory for as
 # many frames.
 # @port check -- the nodes' own frames until nothing holds, then the frame's end
-func _pump(pl, loot, an, pages: Array, _menus: Array, word: int) -> void:
+func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 	var give := {}
 	var words := []
 	var step := 0
@@ -312,9 +329,12 @@ func _pump(pl, loot, an, pages: Array, _menus: Array, word: int) -> void:
 			return
 		if not KFGame.modal and not pl._holds():
 			_put_late(inner - 1)
+			_models_told(present[0])
 		if pl.held_at == 0 and not (KFGame.modal and pl._holds()):
 			if menu_why == "" and inner != walks.size() - 1:
 				menu_why = "the frames drawn inside it: the game %d, the port %d" % [walks.size() - 1, inner]
+			if menu_why == "" and not menus.is_empty():
+				menu_why = "a menu the port has not: \"%s\"" % str(menus[0]["menu"])
 			return
 		if not KFGame.modal and not pl._holds():
 			if pl.held_at < 2:
@@ -324,6 +344,17 @@ func _pump(pl, loot, an, pages: Array, _menus: Array, word: int) -> void:
 			continue
 		KFPad.now = 0
 		KFPad.live_word = 0
+		var menu = world.get_node("UI/Menu")
+		if str(menu.state) != "":
+			if menus.is_empty():
+				menu_why = "a menu the game has not: \"%s\"" % str(menu.state)
+				return
+			if not KFSound.asked.is_empty() and KFSound.asked[-1] == ["ui", 0xC]:      # its opening's, which is among the menu's there
+				KFSound.asked.pop_back()
+			_menu_whole(menu, menus.pop_front())
+			continue
+		if world.get_node("Crossing").movie != null:      # to its end at once
+			world.get_node("Crossing")._movie_done()
 		if not loot.give.is_empty():
 			if not is_same(loot.give, give):
 				give = loot.give
@@ -359,6 +390,44 @@ func _pump(pl, loot, an, pages: Array, _menus: Array, word: int) -> void:
 				_flash_as(pl)
 
 
+var turning := false                # the menus' model has been seen in since its thing was chosen
+
+
+# The sprites and the quads; and the model that turns beside a list apart from
+# them, for its read takes the drive's own time there. A button held on until
+# pad_drain_press gives up has the pulse put back before its word is read.
+# @port check -- a menu's picture at one word read
+func _menu_shown(menu, up: String, k: int, want, anew: bool) -> String:
+	var why := super._menu_shown(menu, up, k, want[0], anew)
+	if why == "":
+		why = _turned_as(menu, str(want[1]))
+	if bool(want[2]):
+		menu.look["pulse"] = 0
+		menu_stood = _menu_after(menu)
+	return why
+
+
+# @port check -- the menu's sprites and quads, the model's line aside
+func _menu_lines(menu) -> PackedStringArray:
+	var lines := super._menu_lines(menu)
+	return lines.slice(0, -1) if menu.model_drawn else lines
+
+
+# @port check -- the turning model against the game's line of it: none while it is read there, its yaw taken over as it comes in and held from then on
+func _turned_as(menu, want: String) -> String:
+	if not menu.model_drawn:
+		turning = false
+		return "" if want == "" else "the menu's model: the game %s, the port none" % want
+	if want == "":
+		turning = false
+		return ""
+	if not turning:
+		KFMenuModel.m.encode_s16(KFMenuModel.ANGLES + 2, int(want.split(" ")[6]))
+	turning = true
+	var own := super._menu_lines(menu)[-1]
+	return "" if own == want else "the menu's model: the game %s, the port %s" % [want, own]
+
+
 var pages_at := 0                   # the pass's pages gone by
 var reading := false                # one is up
 var page_words := 0                 # the words it has read
@@ -381,7 +450,7 @@ func _page_frame(doc, pages: Array) -> void:
 	var draws: bool = doc.draws()
 	if doc.phase == 2 or draws and doc.s2 + (doc.FADE if doc.phase == 1 else -doc.FADE) in range(1, 0x78):
 		page_words += 1
-	doc._process(DT)
+	doc._process(1.0 / doc.FRAME_HZ)
 	if draws:
 		page_drew.append(doc.shown)
 	if doc.is_open():

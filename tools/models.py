@@ -42,13 +42,15 @@ VSYNC = 0x8007910C
 
 
 def sizes():
-    """MO.T's entries' bytes and MOF.T's, as entry_extent reads them."""
+    """MO.T's entries' bytes and MOF.T's, as entry_extent reads them; and the
+    sectors of the entries the game stops to read, by the archives' numbers:
+    ITEM.T's, TALK.T's and STALK.T's (godot/disc.gd takes)."""
     import vab
     out = []
-    for name in ("MO.T", "MOF.T"):
+    for name in ("MO.T", "MOF.T", "ITEM.T", "TALK.T", "STALK.T"):
         a = vab._arc(os.path.join(COM, name))
-        out.append([len(a.raw(i)) for i in range(a.count)])
-    return {"objects": out[0], "level": out[1]}
+        out.append([a.off[i + 1] - a.off[i] if len(out) > 1 else len(a.raw(i)) for i in range(a.count)])
+    return {"objects": out[0], "level": out[1], "sectors": {str(6 + k): n for k, n in enumerate(out[2:])}}
 
 
 def blocks(ram):

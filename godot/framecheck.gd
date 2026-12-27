@@ -619,7 +619,6 @@ func _page_whole(doc, m: Array) -> void:
 # map's or a paper's one after its first.
 # @port check -- one menu, word for word
 func _menu_whole(menu, m: Dictionary) -> void:
-	menu._bare()
 	if m.has("styles") and menu_why == "":
 		var ui = world.get_node("UI")
 		for i in 2:
@@ -1193,7 +1192,6 @@ func _flat(want: Array, pl) -> String:
 # @port check -- what _flat holds, out of the port's nodes
 func _flat_nodes(pl) -> Array:
 	var ui = world.get_node("UI")
-	ui.get_node("Menu")._bare()             # as its own frame does
 	for nd in ["Panel", "Compass", "Messages"]:
 		ui.get_node(nd)._process(0.0)
 	pl._plane_tints()

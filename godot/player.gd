@@ -1258,7 +1258,7 @@ enum { KEPT, TURNED, POSED }         # what a hold's frame is drawn from: that e
 # before that frame's own. A flight's are handed view_angles, whose pitch it moves,
 # and which hold what the frame before left until player_controller's end.
 # @port engine -- render_frame where a hold's code calls it
-func hold_frame(how := KEPT) -> void:
+func hold_frame(how := KEPT, bare := false) -> void:
 	if how == POSED or posed.is_empty():
 		eye_kept = false
 		posed = _pose()
@@ -1266,8 +1266,19 @@ func hold_frame(how := KEPT) -> void:
 		posed[3] = [view_pitch if view_pitch >= 0 else int(seen[0]), int(seen[1]), int(seen[2])]
 	eye_kept = true
 	_view()
+	KFGame.bare = bare
 	if not hold_asked.is_valid() or hold_asked.call():
-		_render_frame()
+		_render_frame(bare)
+
+
+# render_frame_bare (0x80030568), which sub_800305d8 calls before pause_menu,
+# object_interact before a save point's menu and script_interpreter before a
+# service: hud_style and compass_style 0 for one frame and put back after, so
+# that the menu stands over a world with no panel and no compass, and the
+# compass's ball, which render_frame swings by that style, waits.
+# @orig game:0x80030568 render_frame_bare  status:verified -- whole: the styles' zeroing, as KFGame.bare, which hud.gd and compass.gd read: the styles the game's own render_frame finds in the frame behind a menu against what the port's panel and compass show there, 470 of 470 menus (tools/worldframe.py --only menu and save), and the ball after it (tools/recorded.py)
+func bare_frame() -> void:
+	hold_frame(KEPT, true)
 
 
 # @port helper -- what camera_pose makes of the player as they stand
@@ -1286,7 +1297,8 @@ func _pose() -> Array:
 # frame (frame_begin_3d, frame_end_3d, frame_limit) and the caches
 # (pose_cache_age, resource_sweep) are Godot's.
 # @orig game:0x800422b8 render_frame  status:verified -- run whole by tools/worldframe.py after every frame of the loop: what it draws flat packet for packet, the terrain's cells, the models' words, the view and what it moves (framecheck.gd _flat, _terrain, _pictured: 32384 of 32384 frames over 28 levels); here its steps that move state, in its order, each a module's, the drawing the nodes' each rendered frame
-func _render_frame() -> void:
+func _render_frame(bare := false) -> void:
+	KFGame.bare = bare
 	var sc := get_node_or_null("../Scroll")
 	if sc and sc.has_method("step"):
 		sc.step()

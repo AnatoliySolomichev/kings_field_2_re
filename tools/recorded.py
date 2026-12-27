@@ -37,10 +37,13 @@ machine has not, and how it is stood in for:
 A sequence is a run of the loop's passes in the form of worldframe.py's, with
 what the port needs to stand in the middle of a level: every table as it is,
 and the save the game would write of that moment. godot/recordcheck.gd puts the
-port there and holds it to every pass after. A pass that a menu, a movie, a
-save or a change of level is inside ends one sequence, and the next begins
-after it. The game's side of a keyframe is kept in out/recorded under a digest
-of the code that made it.
+port there and holds it to every pass after. A menu that comes up in one -- a
+shop's, a save's over the keyframe's own card -- is left as tools/menuframe.py
+leaves its own: every word its latch gave, the picture that stood as it was
+read, what it sounded, and the card after. A pass that a change of level or a
+save read is inside ends one sequence, and the next begins after it. The game's
+side of a keyframe is kept in out/recorded under a digest of the code that made
+it.
 """
 import argparse
 import glob
@@ -75,6 +78,7 @@ PROJECT = os.path.join(ROOT, "out", "godot")
 GP = mipsrun.GP
 PER = 282_500                        # instructions a vertical blank
 SEEK, SECTORS = 16.5, 2.5            # blanks from a read asked to its first sector, and the sectors a blank after it
+STRAIGHT = 12.5                      # and from one sub_80019f60 asks, which sends the drive nowhere first
 SECTOR = 2048
 FRAMES = 300                         # the passes of a sequence
 LOOP, LOGIC_DONE = W.GAME_LOOP, 0x80014F94       # game_main's loop, and where it is through with the frame's logic
@@ -99,8 +103,10 @@ PLAYED = ("seed", "x", "y", "z", "facing", "hp", "level", "pstate", "player", "s
 LEVEL_STATE, LEVEL_STATE_SIZE = 0x801BAA88, 0x5040      # every level's stream and the index after them
 COLLIDED = 0x801E6470, 0x801E6474, 0x801E647C, 0x801E6480, 0x801E6484, 0x801E6488, 0x801E648C      # what the last question of the floor left
 MESSAGES, TRAILS = (0x801AEAD8, 0x22), (0x801E7594, 4 * 576)
-ENDS = {W.PAUSE_MENU: "menu", W.PAUSE_SCREEN: "menu", W.MENU_SAVE: "save", W.STR_PLAY: "movie", W.MENU_INN: "menu",
-        **{a: "menu" for a in W.MENUS}, 0x8003DAEC: "capture"}
+ENDS = {0x8003DAEC: "capture", 0x80029188: "a level entered anew"}      # screen_capture, and level_enter_anew
+MENUS = {**menuframe.NAMES, W.MENU_SAVE: "save", W.PAUSE_SCREEN: "still"}
+GIVEN_UP = 0x80027A28                # pad_drain_press on its ninth look, the button still held: the pulse put back
+LOADED, QUIT = -3, -2                # what pause_menu answers for LOAD and for QUIT GAME
 WAITED = "a blank"
 
 
@@ -226,7 +232,7 @@ class Play:
 
     def _pad(self, c):
         self.calls += 1
-        c.steps += 130                               # its own, stood in for
+        c.steps += 86                                # its own, stood in for: a page's wait comes out as long as the recording's
         if self.pi >= len(self.pads):
             raise Over
         w = self.pads[self.pi][0]
@@ -245,7 +251,7 @@ class Play:
         c.wr(SEED, 4, v)
         return (v >> 16) & 0x7FFF
 
-    # the blanks
+    # the vertical blanks
     def blank(self):
         """vblank_tick (0x80019570), and the drive's turn."""
         c = self.cpu
@@ -343,7 +349,7 @@ class Play:
     def _wait_read(self, c):
         """The read that is waited for (0x80019f60): its place, where to, the sectors."""
         memcard.put(c, c.r[5], sectors(_msf(c, c.r[4]), c.r[6]))
-        for _ in range(int(SEEK + c.r[6] / SECTORS + 0.5)):
+        for _ in range(int(STRAIGHT + c.r[6] / SECTORS + 0.5)):
             self.blank()
         self.last, self.tick = c.rd(BLANKS, 4), c.steps + PER
         return 0
@@ -446,7 +452,7 @@ class Passes(Play):
     def __init__(self, s, key):
         super().__init__(s, key)
         c = self.cpu
-        self.word, self.inside = None, []            # the controller's word, and the routines under way that take the pad for themselves
+        self.word, self.inside, self.whose = None, [], None      # the controller's word, the routines under way that take the pad for themselves, and whose model the menus have
         self.shown, self.looked, self.lying, self.lows, self.was, self.began = {}, None, None, [], self.stands(), 0
         c.watch.update({LOGIC_DONE: self._logic, W.GIVE: self._flight, W.LOAD_ENTRY: self._page, W.FLASH: lambda c: self.held.append("light"),
                         W.RENDER_FRAME: self._renders, W.FRAME_END[0]: self._drawn, W.EFFECT_TICK: self._first_effect,
@@ -454,7 +460,14 @@ class Passes(Play):
                         W.SOUND_PLAY_3D: self._cue, W.SOUND_PLAY: lambda c: self._sound("play", 4), W.UI_SOUND: self._ui,
                         W.DRAW_HELD: lambda c: self.hand.append(W.in_hand(c)) if self.drawing else None,
                         W.BANKS_KEEP: lambda c: self.marks.append(bytes(c.scratch[W.MARKS:W.MARKS + c.r[7]]).hex()) if self.drawing else None,
+                        menuframe.MODEL_LOAD: self._model, menuframe.READ_A: self._entry, menuframe.SEQ_VOLUME: self._music, menuframe.ANY_BUTTON: self._any_button,
+                        menuframe.FRAME_END: self._menu_drawn, GIVEN_UP: lambda c: setattr(self, "held_on", True),
+                        menuframe.MENU_LOAD: lambda c: self._card_in(), **{a: self._menu for a in MENUS},
+                        **{a: (lambda c, name=name: self._box(c, name)) for a, name in menuframe.BOXES.items()},
                         **{a: (lambda c, how=how: self._asked(c, how)) for a, how in W.DRAWS.items()}})
+        c.hooks[menuframe.MODEL_DRAW] = self._turned
+        rect = memcard.head_rects()                  # a save's icon, out of what VRAM holds
+        c.hooks[menuframe.STORE_IMAGE] = lambda c: self.up and memcard.put(c, c.r[5], rect(*(c.rd(c.r[4] + 2 * i, 2) for i in range(4)))) or 0
         for a, what in ENDS.items():
             if a not in c.hooks:
                 c.watch[a] = lambda c, what=what: self.held.append(what)
@@ -475,7 +488,8 @@ class Passes(Play):
     def _fresh(self):
         self.held, self.pages, self.flights, self.flashes, self.sounds, self.stack, self.low = [], [], [], [], [], [], [None] * 3
         self.models, self.marks, self.tiles, self.hand, self.drawing, self.frame, self.quiet = {}, [], [], [], False, None, False
-        self.word, self.missed, self.inner, self.walks, self.late = None, [], 0, [], []
+        self.word, self.missed, self.inner, self.walks, self.late, self.before = None, [], 0, [], [], []
+        self.menus, self.up, self.picture, self.turned, self.held_on = [], None, ["", ""], "", False      # those gone by, the one that is up, its last frame's picture, the model turning in the next, and a button held on
 
     def _movie(self, c):
         self.held.append("movie")
@@ -512,6 +526,9 @@ class Passes(Play):
     def read(self, ra, word):
         if ra == CONTROLLER_READ:
             self.word = word
+        elif self.up is not None:
+            if menuframe.PAD_LATCH <= ra < menuframe.DRAIN:
+                self._told(word)
         elif self.inside:
             what, words = self.inside[-1][:2]
             if not (what == "page" and ra == PAGE_WAIT and self.waits and words[-1] == word):      # the wait asks without end: what it is told anew
@@ -529,9 +546,80 @@ class Passes(Play):
         self.pages.append([[], [], [c.r[4] & 0xFFFF, c.r[5] & 0xFFFF]])
         self._while(c, ("page", *self.pages[-1]))
 
+    # a menu: every word its latch gave, the picture that stood as it was read, what it
+    # sounded, the pages it had and the card, as tools/menuframe.py leaves its own
+    def _menu(self, c):
+        what, self.up = MENUS[c.pc], {"menu": MENUS[c.pc], "words": [], "heard": [], "pages": [], "shown": [], "looks": [],
+                                      "pulse": [R.s32(c.rd(menuframe.PULSES + 4 * i, 4)) for i in range(3)],
+                                      "model": [self.whose, bytes(c.ram[menuframe.MODEL & 0x1FFFFF:][:0x178]).hex()],
+                                      "styles": self.styles}
+        if what == "save":
+            self._card_in()
+        ra, was = c.r[31], c.watch.get(c.r[31])
+
+        def done(c2):
+            c2.watch.pop(ra)
+            if was:
+                c2.watch[ra] = was
+            m, self.up = self.up, None
+            m.update(menuframe.kept(c2))
+            if "card" in m:
+                m["after"] = menuframe.packed(self.card.image)
+            if what == "pause" and R.s32(c2.r[2]) in (LOADED, QUIT):
+                self.held.append("a save read" if R.s32(c2.r[2]) == LOADED else "the title")
+            self.menus.append(m)
+            if was:
+                was(c2)
+        c.watch[ra] = done
+
+    def _card_in(self):
+        if self.up is not None and "card" not in self.up:
+            self.up.update(card=menuframe.packed(self.card.image), event=self.card.event, lost=self.card.lost, boxes=[])
+
+    def _box(self, c, name):
+        if self.up is not None:
+            self.up["boxes"].append(name if name != "load_failed" else f"load_failed {c.r[5]}")
+
+    def _told(self, word):
+        self.up["words"].append(word & 0xFFFF)
+        self.up["shown"].append([*self.picture, self.held_on])
+        self.held_on = False
+
+    def _any_button(self, c):
+        """The wait for a button under the card's boxes; a view's own, whose latch has read that very press, is none."""
+        ra = c.r[31]
+        if self.up is not None and any(lo <= ra < hi for lo, hi in menuframe.ANSWERS):
+            def done(c2):
+                c2.watch.pop(ra)
+                self._told(c2.r[2])
+            c.watch[ra] = done
+
+    def _menu_drawn(self, c):
+        if self.up is not None:
+            lines = menuframe.picture(c)
+            self.picture, self.turned = [lines if os.environ.get("WF_SHOWN") else menuframe.summed(lines), self.turned], ""
+
+    def _model(self, c):
+        self.whose = c.rd(GP + 0x28, 1)
+
+    def _turned(self, c):
+        """The menus' turning model drawn: whose, where, and its angles as they stand."""
+        self.turned = "model %d %s" % (self.whose, " ".join(str(R.s16(c.rd(GP + o, 2))) for o in (0x180, 0x182, 0x184, 0x188, 0x18A, 0x18C)))
+        return 0
+
+    def _entry(self, c):
+        if self.up is not None and c.r[4] in (6, 8) and c.r[31] != menuframe.MODEL_LOAD + 0x20:
+            self.up["pages"].append([c.r[4], c.r[5]])
+
+    def _music(self, c):
+        if self.up is not None:
+            self.up["heard"].append(["music", R.s32(c.r[5]), R.s32(c.r[6])])
+
     # what is heard
     def _sound(self, what, n):
-        if not self.quiet:
+        if self.up is not None and not self.quiet and what == "play":
+            self.up["heard"].append(["play", *self.cpu.r[4:8], self.cpu.rd(menuframe.OPTIONS, 1)])
+        elif not self.quiet:
             self.sounds.append([what] + [R.s32(self.cpu.r[4 + i]) for i in range(n)])
 
     def _cue(self, c):
@@ -539,7 +627,10 @@ class Passes(Play):
                            + [R.s32(v) for v in (c.r[7], c.rd(c.r[29] + 0x10, 4), c.rd(c.r[29] + 0x14, 4))])
 
     def _ui(self, c):
-        self.sounds.append(["ui", c.r[4]])
+        if self.up is None or c.r[4] == menuframe.EATEN:
+            self.sounds.append(["ui", c.r[4]])
+        else:
+            self.up["heard"].append(c.r[4])
         ra, self.quiet = c.r[31], True               # its own sound_play with it
 
         def done(c2, was=c.watch.get(ra)):
@@ -576,18 +667,21 @@ class Passes(Play):
     def _logic(self, c):
         now, floor, said = self.stands()
         was, grid, had = self.was
-        self.leaves = c.rd(W.BUSY, 2) != 0
+        self.leaves = c.rd(W.BUSY, 2) != 0 and c.rd(W.PENDING, 1) != 0xFF      # and not the textures, the bank or the music of a crossing that keeps the level
         self.frame = [self.word or 0, c.rd(SEED, 4)] + [W._changed(was[k], now[k]) for k in W.WATCHED] \
-            + [self.pages, self.stack, [], W._changed(grid, floor), W._changed(had, said)]
+            + [self.pages, self.stack, self.menus, W._changed(grid, floor), W._changed(had, said)]
         self.looks = W._changed(was["look"], now["look"])
         self.was = now, floor, said
         self.models_then = self.present()
 
     def _renders(self, c):
+        self.styles = [c.rd(a, 1) for a in W.LOOKS[:2]]              # the panel's and the compass's, which render_frame_bare has none of
         if c.r[31] == MAIN_RENDER:
             self.drawing = True
             return
         self.inner += 1
+        here = self.present()
+        self.before.append(here if not self.before or here != next(b for b in reversed(self.before) if b is not None) else None)
         if self.inside and self.inside[-1][0] == "thing" and len(self.inside[-1][1]) == 2:
             self.inside[-1][1][0] += 1
         if W.FLASH <= c.r[31] < W.FLASH + 0x140:
@@ -608,7 +702,7 @@ class Passes(Play):
         flat = self.hand + [[c.rd(W.COMPASS[1], 2), R.s32(c.rd(W.BALL_SPEED, 4)), c.rd(W.SCROLLED, 2)]] + W._flat(c)
         self.frame += [[[*k, self.models.get(k)] for k in {**self.shown, **self.models} if self.models.get(k) != self.shown.get(k)],
                        view if view != self.looked else None, flat if flat != self.lying else None,
-                       self.sounds, W.ear(c), self.looks, self.low, self.flashes, [f for f in self.flights if len(f) > 1], [self.began, self.walked_at, self.inner], [self.models_then, self.present()]]
+                       self.sounds, W.ear(c), self.looks, self.low, self.flashes, [f for f in self.flights if len(f) > 1], [self.began, self.walked_at, self.inner], [self.models_then, self.present(), self.before]]
         self.shown, self.looked, self.lying = self.models, view, flat
 
     def present(self):
@@ -638,7 +732,7 @@ class Passes(Play):
             "screen": [c.rd(W.SCREEN + i, 1) for i in range(4)], "trails": raw(*TRAILS), "trail": c.rd(GP + 0x124, 4),
             "walked": raw(W.WALKED, 0x320), "hand": [c.rd(W.IN_HAND + i, 1) for i in range(5)],
             "found": [R.s32(c.rd(a, 4)) for a in COLLIDED] + [c.rd(effects.LAYER_OFFSET, 2)],
-            "faced": [c.rd(GP + 0x1C0, 4), c.rd(GP + 0x1C4, 4)], "flicker": R.s32(c.rd(0x8009C21C, 4)),
+            "faced": [c.rd(GP + 0x1C0 + 4 * i, 4) for i in range(3)], "flicker": R.s32(c.rd(0x8009C21C, 4)),
             "minutes": c.rd(MINUTES, 4), "streams": menuframe.packed(c.ram[LEVEL_STATE & 0x1FFFFF:][:LEVEL_STATE_SIZE])})
         return s
 
@@ -648,7 +742,7 @@ class Passes(Play):
         self.began, self.leaves = self.cpu.rd(BLANKS, 4), False
         f, lv = self.f, self.cpu.rd(W.IN_HAND, 1)
         super().one()
-        why = next((h for h in self.held if h in ENDS.values()), None)
+        why = next((h for h in self.held if h in (*ENDS.values(), "a save read", "the title")), None)
         if why is None and self.leaves:
             why = "a level on its way"
         if why is None and self.cpu.rd(W.IN_HAND, 1) != lv:
@@ -772,6 +866,7 @@ def port(jobs, project, procs, each):
                 good, given, whole = good + counts[4], given + counts[5], whole + counts[2]
                 if each or errors:
                     print(f"{s}:{key} from {skip}: {counts[4]} of {counts[5]} frames, {len(diffs)} passes differ")
+                    print(*("    " + d[:700] for d in diffs), sep="\n", end="\n" * bool(diffs), flush=True)
             for d in diffs:
                 kinds.setdefault(re.sub(r"0x[0-9a-f]+|-?\d+(\.\d+)?", "#", d.split(": ", 1)[1])[:90], []).append(d)
     for k, ds in sorted(kinds.items(), key=lambda e: -len(e[1])):

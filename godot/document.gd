@@ -17,6 +17,10 @@ extends Control
 #                nothing; and fade out from 0x50, or from where the press
 #                caught it, by 0xc a frame: seven frames from 0x50
 #
+# A frame is a vertical blank (frame_end_3d's VSync(0), and no frame_limit): a
+# page is up in a sixth of a second and gone in an eighth. Until 2026-12-27 the
+# port took render_frame's four blanks to each.
+#
 # The world stands still meanwhile (KFGame.modal); godot/loot.gd starts it.
 # tools/readables.py is the same in Python, and writes the pages, read/N.png.
 # Beside the emulator godot/ghost.gd lays the game's own page in instead
@@ -30,7 +34,7 @@ const OUT_FROM := 0x50
 const AT := Vector2(32, 32)
 const SCREEN_W := 320.0
 const SCREEN_H := 240.0
-const TICK_HZ := 15.0
+const FRAME_HZ := 60.0
 
 var phase := 0                     # 0 shut, 1 fading in, 2 waiting, 3 fading out, LAST its last frame on the screen
 var s2 := 0
@@ -46,6 +50,7 @@ var page: Texture2D
 var dim: ColorRect
 var words := []                    # [subtract, add]
 var acc := 0.0
+var reading := 0                   # the vertical blanks its read still takes, nothing drawn yet
 # Beside the emulator (follow): the game's page, as load_entry was handed it,
 # and nothing of this file's own frames running.
 var followed := false
@@ -81,7 +86,7 @@ func _ready() -> void:
 # ITEM.T 0x96 + n, read/N.png; a conversation's line TALK.T n, talk/N.png.
 # @orig game:0x800441d4 load_entry  status:verified -- whole: the page's frames, the words read and the buttons left, tools/readables.py game, 60 of 60 pages of the game's own load_entry run whole over pad words, the self-test this to it, and inside the whole loop's frames (tools/worldframe.py); the page comes ready-made from tools/readables.py (read/N.png, talk/N.png) rather than through VRAM, and load_wait_screen is the port's document node
 func open(n: int) -> bool:
-	return open_path("res://read/%d.png" % n)
+	return open_entry(6, 0x96 + n)
 
 
 # The page tools/readables.py or tools/talk.py wrote for what load_entry is
@@ -126,11 +131,16 @@ func follow(archive: int, entry: int, at: int) -> void:
 	_show()
 
 
+# The entry is read first, the picture standing (disc.gd takes); `after` is the
+# four blanks a render_frame just drawn stands before the call.
 # @port helper -- load_entry on a page tools/readables.py or tools/talk.py wrote
-func open_path(path: String) -> bool:
-	if not ResourceLoader.exists(path):
+func open_entry(archive: int, entry: int, after := 0) -> bool:
+	var path := page_path(archive, entry)
+	if path == "" or not ResourceLoader.exists(path):
 		return false
 	show_page(load(path))
+	var n := KFDisc.takes(archive, entry)
+	reading = n + after if n > 0 else 0
 	return true
 
 
@@ -145,6 +155,7 @@ func show_page(t: Texture2D) -> void:
 	shown = -1
 	closed_by = 0
 	down = 0
+	reading = 0
 
 
 # The page as its quads take it: u 0 to 0xff across 256 pixels, a texel less
@@ -213,7 +224,7 @@ func draws() -> bool:
 	return phase == 1 or phase == 3
 
 
-# @port engine -- load_wait_screen's frames at 15 a second; the wait reads the pad every rendered frame
+# @port engine -- load_wait_screen's frames, one a vertical blank; the wait reads the pad every rendered frame
 func _process(dt: float) -> void:
 	if phase == 0 or followed:
 		_show()
@@ -222,9 +233,12 @@ func _process(dt: float) -> void:
 		step(KFPad.now)
 	else:
 		acc = minf(acc + dt, 0.25)
-		while acc >= 1.0 / TICK_HZ and phase != 0 and phase != 2:
-			acc -= 1.0 / TICK_HZ
-			step(KFPad.now)
+		while acc >= 1.0 / FRAME_HZ and phase != 0 and phase != 2:
+			acc -= 1.0 / FRAME_HZ
+			if reading > 0:
+				reading -= 1
+			else:
+				step(KFPad.now)
 	_show()
 
 

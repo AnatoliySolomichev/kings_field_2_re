@@ -16,11 +16,27 @@ const MOST := 0.25                 # seconds caught up with, as player.gd's own
 
 var acc := 0.0
 var fresh := true                  # the next frame is a hold's first
+var stands := false                # a hold's last frame is on the screen, and its time not out
 
 
 # @port engine -- nothing holds: what comes next is a hold's first frame
 func rest() -> void:
 	fresh = true
+
+
+# @port engine -- the frame just drawn was a hold's last: it stands its four blanks before anything goes on
+func last() -> void:
+	stands = true
+
+
+# @port engine -- whether it still does after dt more seconds; what comes after it is due at once
+func standing(dt: float) -> bool:
+	if not stands:
+		return false
+	acc += dt
+	stands = acc < FRAME
+	fresh = not stands
+	return stands
 
 
 # @port engine -- how many of the hold's frames are due after dt more seconds

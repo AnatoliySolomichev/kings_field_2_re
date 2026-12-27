@@ -69,7 +69,7 @@ func _pick(to: int) -> void:
 
 # @port engine -- redraws every rendered frame, the record again when OPTION 2 has changed the style; the spring is render_step's
 func _process(_dt: float) -> void:
-	visible = not KFGame.bare           # a menu over render_frame_bare's frame
+	visible = not KFGame.bare
 	if not doc.is_empty() and int(KFGame.display[1]) != style:
 		_pick(int(KFGame.display[1]))
 	if rec.is_empty() or player == null:
@@ -78,12 +78,13 @@ func _process(_dt: float) -> void:
 
 
 # The spring a game frame, as player.gd's render_frame calls it, behind
-# the view's yaw (view_angles: the facing with the tilts).
+# the view's yaw (view_angles: the facing with the tilts); none with the
+# style 0 (0x80042448), which render_frame_bare's frame has.
 # @port engine -- _swing a game frame
 func render_step() -> void:
 	if not doc.is_empty() and int(KFGame.display[1]) != style:
 		_pick(int(KFGame.display[1]))
-	if rec.is_empty() or player == null:
+	if rec.is_empty() or player == null or KFGame.bare:
 		return
 	_swing(int(player.call("view_angles")[1]) & 0xFFF if player.has_method("view_angles")
 		else int(player.get("facing")) & 0xFFF)

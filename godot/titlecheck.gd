@@ -25,6 +25,7 @@ var first: Node
 # @port check -- a card of the check's own, the shell, its screen, and the title's screen under it
 func _initialize() -> void:
 	KFModels.given = true
+	KFDisc.timed = false
 	# the emulator's first save that reads, moved to level 0's start --
 	# where a new character stands -- onto a card of this check's own, slot 3
 	KFCard.port_card = "user://titlecheck_none.mcd"

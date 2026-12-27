@@ -1229,9 +1229,13 @@ once. In order:
    (FORMATS.md, "The frames drawn inside a frame"), one too many of them for
    every page and thing taken; and a press met twice (`loot.gd pad_was`): with the
    button that took a thing first seen in the very rendered frame the game's frame fell in,
-   one time in four at 60 a second, the flight was over as it began. **Left:** the passes
-   with a menu, a save, a movie or a change of level inside, which are not given
-   to the port yet.
+   one time in four at 60 a second, the flight was over as it began. Since, the menus
+   are in it too, word for word with the picture at each, the saves with the
+   keyframe's own card, and the movies; with them came the compass's ball, which
+   swung once in `render_frame_bare`'s frame, and a page's frames, a vertical blank
+   each in the recordings (a sign read: 43 blanks, seventeen frames, the read and the
+   wait among them) and four in the port. **Left:** the passes a change of level is under
+   way in, a hundred frames each, and those a save is read or a death ends in.
 6. **The walkthrough.** Across a level change the two part: the game loads in the
    background for about a hundred frames while the player walks on (which is why
    nobody sees a seam), and the port does it on the trigger's frame; so the port
@@ -1716,7 +1720,7 @@ each one is also in its function's marker, as `partial` and what differs:
   has every model at hand, and so have the checks, whose game side is given
   them; with F4 on nothing waits (IMPROVEMENTS.md 6).
 * **What the two figures at 100 % still leave out**, 2026-12-27, all of it
-  small: the drive's arm (below); the 77 KB the poses' vertices share
+  small: the 77 KB the poses' vertices share
   (`posecache.gd`); a gouraud face drawn by `model_prims_flag40`, whose cue goes
   corner by corner where the port has the first corner's (what is drawn with
   +2's 0x40); and `draw_tile` turning to the far walker for a near tile when the
@@ -1726,9 +1730,11 @@ each one is also in its function's marker, as `partial` and what differs:
 * **The sound banks come in off the disc in pieces**, since 2026-12-27:
   `audio.gd vab_load`, `_vab_step` and `vab_upload` over `disc.gd`'s ring of
   requests (FORMATS.md, "A bank on its way"), 160 of 160 loads as the game's
-  own to the last piece. What the port's drive has not is its arm: a seek takes
-  no time, for the game's code says nothing of how long it is, and on a console
-  it is a tenth of a second and more -- so a bank is ready somewhat sooner here.
+  own to the last piece. The drive's arm, which the game's code says nothing of,
+  takes what it takes in the recorded sessions, 16.5 vertical blanks from a request
+  to its first sector (`disc.gd SEEK`, since 2026-12-27): that figure has a thing taken wait
+  for its model as many frames as there. A console's own drive is slower on a long
+  way and faster on a short one.
 * **The "Program Loading" card -- read off the listing, 2026-12-23.**
   `opening.gd` draws the two POLY_FT4s `open_main+0x3e4` files: the card's
   top-left 120 x 120 at (100, 30) under its first CLUT and the words' strip,

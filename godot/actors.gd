@@ -211,12 +211,16 @@ func _exit_tree() -> void:
 func _process(dt: float) -> void:
 	if player == null or nodes.is_empty():
 		return
-	if KFGame.modal and statue.is_empty() and talk_frames.is_empty():   # object_give's frames: they stand still
+	if pace.standing(dt) or KFGame.modal and statue.is_empty() and talk_frames.is_empty():   # object_give's frames: they stand still
 		return
+	if bool(statue.get("over", false)):
+		_statue_over()
 	# a talker's animation or a statue's scene: their frames, the world held
 	# (the frame does not turn, so they keep a clock of their own)
 	if not talk_frames.is_empty() or not statue.is_empty():
 		for _i in pace.due(dt):
+			if pace.stands:
+				break
 			if not talk_frames.is_empty():
 				_talk_tick()
 			elif not statue.is_empty():
@@ -263,7 +267,7 @@ func play_talk(a: Dictionary, frames: Array, restore := -1) -> void:
 
 # @port helper -- whether a talker's frames are still to be drawn
 func talk_playing() -> bool:
-	return not talk_frames.is_empty()
+	return pace.stands or not talk_frames.is_empty()
 
 
 # One of them: the creature posed at it; after the last, its +0xc put back.
@@ -277,8 +281,10 @@ func _talk_tick() -> void:
 	if k >= 0 and nodes.has(k):
 		_animate(k)
 	player.hold_frame()
-	if talk_frames.is_empty() and talk_restore >= 0:
-		a["anim"] = talk_restore
+	if talk_frames.is_empty():
+		pace.last()
+		if talk_restore >= 0:
+			a["anim"] = talk_restore
 
 
 # use_item's scene for the statue in slot `obj` (KFUseItem.STATUES), which
@@ -320,14 +326,20 @@ func _statue_tick() -> void:
 	if int(a["st"]) != was:
 		changes += 1
 	if done:
-		var lt := get_node_or_null("../Loot")
-		if lt != null and lt.has_method("object_gone"):
-			lt.object_gone(int(statue["obj"]))
-		KFInfo.note("statue %d: the scene over in %d frames, creature %d up" % [
-			int(statue["obj"]), int(statue["draws"]), k])
-		statue = {}
-		changes += 1
-		KFGame.modal = false
+		statue["over"] = true
+		pace.last()
+
+
+# @port engine -- the scene over, its last frame's time out: the statue gone, and the world let go
+func _statue_over() -> void:
+	var lt := get_node_or_null("../Loot")
+	if lt != null and lt.has_method("object_gone"):
+		lt.object_gone(int(statue["obj"]))
+	KFInfo.note("statue %d: the scene over in %d frames, creature %d up" % [
+		int(statue["obj"]), int(statue["draws"]), int(statue["k"])])
+	statue = {}
+	changes += 1
+	KFGame.modal = false
 
 
 # The scene's start: the creature category 2 and state 0 -- the statue in

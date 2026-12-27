@@ -1319,6 +1319,8 @@ func _process(dt: float) -> void:
 	# scene's, level 9's bridge, level 15's dissolve): each frame's record as
 	# it stood, at the game's 15 a second with the world held, then the record
 	# as the code left it
+	if pace.standing(dt):              # the last of the frames below, for its time
+		return
 	if not _inside():
 		pace.rest()
 	if not obj_frames.is_empty():
@@ -1330,13 +1332,14 @@ func _process(dt: float) -> void:
 				_put_record(int(k), fr[k])
 			player.hold_frame()
 		if obj_frames.is_empty():
-			for k in obj_final:
-				_put_record(int(k), obj_final[k])
-			obj_final = {}
-			if frames_hold:
-				frames_hold = false
-				KFGame.modal = false
+			pace.last()
 		return
+	for k in obj_final:
+		_put_record(int(k), obj_final[k])
+	obj_final = {}
+	if frames_hold:
+		frames_hold = false
+		KFGame.modal = false
 	# a light the levels' code asked for plays before anything goes on, as
 	# sub_8005d948's frames do inside the call that asks for it
 	if not light.is_empty():
@@ -1347,10 +1350,12 @@ func _process(dt: float) -> void:
 			player.hold_frame()
 			while not light.is_empty() and light[0] is Dictionary:      # the picture's tint put out after it, no frame of its own
 				player.tint_set(light.pop_front()["tint"])
-		if light.is_empty() and light_holds:
-			light_holds = false
-			KFGame.modal = false
+		if light.is_empty():
+			pace.last()
 		return
+	if light_holds:
+		light_holds = false
+		KFGame.modal = false
 	# the talker's animation (actors.gd play_talk), then the line it held
 	# back, or the call's end
 	if talk_held >= 0 or talk_ending:
@@ -1497,7 +1502,7 @@ func _holding() -> bool:
 
 # @port engine -- _holding's states themselves, a level with nothing to open aside
 func _inside() -> bool:
-	return not obj_frames.is_empty() or not light.is_empty() or talk_held >= 0 or talk_ending \
+	return pace.stands or not obj_frames.is_empty() or not light.is_empty() or talk_held >= 0 or talk_ending \
 		or after_save >= 0 or not choosing.is_empty() \
 		or after_service or not talking.is_empty() or reading != null or not fountain.is_empty() \
 		or not give.is_empty() or not gifts.is_empty()
@@ -2201,7 +2206,7 @@ func _interact(from: int, talked := false) -> void:
 # creatures' part was not taken here, and a save made on a level held none of
 # those killed on it), render_frame_bare and menu_save; after it the walk goes on from
 # the next slot (.L45).
-# @orig game:0x8005e9b4 object_interact+0x6e4  status:verified -- the arm, menu_save cancelled, and the frame after it: tools/worldframe.py --only use, 4432 of 4432 frames of the game's own loop over all 28 levels, 33 saves among them (framecheck.gd); res_wait and render_frame_bare are the engine's (nothing loading; the menu's KFGame.bare)
+# @orig game:0x8005e9b4 object_interact+0x6e4  status:verified -- the arm, menu_save cancelled, and the frame after it: tools/worldframe.py --only use, 4432 of 4432 frames of the game's own loop over all 28 levels, 33 saves among them (framecheck.gd); res_wait is the engine's (nothing loading), render_frame_bare the player's bare_frame
 func _save_point(k: int) -> bool:
 	var menu = get_node_or_null("../UI/Menu")
 	if menu == null or not menu.has_method("open_save"):
@@ -2211,7 +2216,7 @@ func _save_point(k: int) -> bool:
 	var an := get_node_or_null("../Actors")
 	if an != null:
 		an.into_state()
-	player.hold_frame()                     # render_frame_bare, 0x8005e9fc
+	player.bare_frame()                     # 0x8005e9fc
 	menu.open_save()
 	after_save = k + 1
 	return true
@@ -2744,7 +2749,7 @@ func _talk_next() -> void:
 		if entry == -2:
 			var menu = get_node_or_null("../UI/Menu")
 			if menu != null:
-				player.hold_frame()          # the hook's own render_frame_bare
+				player.bare_frame()          # the hook's own
 				menu.open_smith(player.inventory.a, player.inventory.b)
 				return
 			_choose_back(-1)                 # no menu: nothing chosen
@@ -2754,7 +2759,7 @@ func _talk_next() -> void:
 		if _talk_begin_anim(entry):
 			return
 		player.hold_frame()                 # 0x8005c5e4
-		if doc != null and doc.open_path("res://talk/%d.png" % entry):
+		if doc != null and doc.open_entry(7, entry, 4):
 			KFInfo.note("talk: TALK.T %d, pc %d" % [entry, int(talking["pc"])])
 			return
 		KFTalk.closed(talking, false)       # no page: as if closed without USE
@@ -2763,7 +2768,7 @@ func _talk_next() -> void:
 	talking = {}
 	var opens := KFTalk.service(svc, int(player.character.get("wis", 0)))
 	if svc & 0xF0 in [0x10, 0x20] or not opens.is_empty():
-		player.hold_frame()                 # render_frame_bare, 0x8005c6a8 and three more; 0x1n and 0x2n have that frame and no more
+		player.bare_frame()                 # 0x8005c6a8 and three more; 0x1n and 0x2n have that frame and no more
 	if not opens.is_empty():
 		var menu = get_node_or_null("../UI/Menu")
 		if menu != null:
@@ -2843,7 +2848,7 @@ static func _anim_frames(a: Dictionary, anim: int, clock: int, target: int, step
 func _talk_line(entry: int) -> void:
 	var doc = get_node_or_null("../UI/Document")
 	player.hold_frame()                     # 0x8005c5e4
-	if doc != null and doc.open_path("res://talk/%d.png" % entry):
+	if doc != null and doc.open_entry(7, entry, 4):
 		KFInfo.note("talk: TALK.T %d, pc %d" % [entry, int(talking["pc"])])
 		return
 	KFTalk.closed(talking, false)
@@ -2876,11 +2881,10 @@ func _choose_back(answer: int) -> void:
 # load_entry(6, 0x1e8 + the page) -- ITEM.T, the thing's full description.
 # @orig game:0x8005c6f8 script_interpreter+0x3f0  status:verified -- the answer's -1 test and load_entry(6, 0x1e8 + it), the page the game's own opens after it: tools/worldframe.py --only menu, 240 sequences of level 1's, 8 sages in them; the entry one off fails it; render_frame is the world's own next frame
 func _sage_page(doc: Node, page: int) -> void:
-	var path: String = doc.page_path(6, 0x1E8 + page)
 	KFInfo.note("talk: the sage's page, ITEM.T %d" % (0x1E8 + page))
 	player.hold_frame()
-	if not doc.open_path(path):
-		KFInfo.note("no page %s (python3 tools/sage.py --export)" % path)
+	if not doc.open_entry(6, 0x1E8 + page, 4):
+		KFInfo.note("no page %s (python3 tools/sage.py --export)" % doc.page_path(6, 0x1E8 + page))
 
 
 # What 0xf4 calls, the level's own entry 4 (KFTalk.hook), for the call in

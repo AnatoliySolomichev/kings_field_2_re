@@ -3882,7 +3882,12 @@ the game would write just then (its own `save_serialise` over a copy), the banne
 the compass, the scene under way. `godot/recordcheck.gd` has the level come in out
 of that save, puts the tables over it, gives the port's frame the same words, and
 holds it to the game's as `framecheck.gd` does: the fields, the tables, the sounds
-and the picture. After a pass that differs it puts the port where the game stands
+and the picture. A menu inside a frame is gone through on the words its latch gave
+there, its picture held at each, and what it sounded, the options, the bindings,
+the shop's stock and the card after; the model that turns beside a list comes in
+after the drive's own time, so its yaw is taken over as it does. A movie is over at
+once. Left out are the frames a change of level is under way in, and those a save is
+read in. After a pass that differs it puts the port where the game stands
 and goes on, so each counts for itself. `--sample 5` takes every fifth keyframe.
 The game's side is kept in `out/recorded/`, under a digest of the code that made
 it: it is the same every time until that changes. `tools/build.py` runs a sample before a

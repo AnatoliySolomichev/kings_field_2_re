@@ -1146,6 +1146,7 @@ func _one_run(d: Dictionary, run: Dictionary) -> bool:
 
 
 func _init() -> void:
+	KFDisc.timed = false                   # its runs of the game's have every read in at once
 	coll = KFCollision.new()
 	if not coll.load_from("res://coll00.json"):
 		print("FAIL: no collision data")

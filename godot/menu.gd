@@ -2052,9 +2052,17 @@ func _stands() -> bool:
 	return false
 
 
+# A view's page or the guide's, off ITEM.T by read_entry_c and waited for two
+# blanks at a time (0x8001bb14): two at the least, and the drive's own time.
+# @port engine -- the VSync(2)s while gp+0x1c is 1
+func _read_wait() -> int:
+	var entry: int = {"guide": guide.get("entry", -1), "map": 0x2D1 + int(map_st.get("level", 0)),
+		"paper": paper_entry(int(paper_st.get("thing", 0))), "key": 0x2F1}.get(state, -1)
+	return maxi(2, (KFDisc.takes(6, entry) + 1) / 2 * 2)
+
+
 # @port engine -- the menu button opens it; its own frames at 60 a second while it is up, a blank each
 func _process(dt: float) -> void:
-	_bare()
 	if data.is_empty() or (player == null and not title):
 		return
 	if state == "follow" or (state == "" and KFGame.follow):
@@ -2065,6 +2073,7 @@ func _process(dt: float) -> void:
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / FRAME_HZ and state != "":
 		acc -= 1.0 / FRAME_HZ
+		KFMenuModel.left -= 1
 		var screen := _screen()
 		if screen != pad_screen:
 			# a screen come up: the game has every one wait for every button
@@ -2079,11 +2088,11 @@ func _process(dt: float) -> void:
 			if pad_screen == "":           # two frames as it comes up, and a shop's or the sage's model
 				plan = ["w"] if state in UNDRAINED else ["f", "f", "w"] + ([4, 4] if owner != 0 else [])
 			elif state in VIEWS:
-				plan = [2, "w", "f", "f"]
+				plan = [_read_wait(), "w", "f", "f"]
 			elif from_view:                 # back from one of them
 				plan = ["w", "f", "f"]
 			elif state == "guide":
-				plan = ["f", 2, "w"]
+				plan = ["f", _read_wait(), "w"]
 			elif owner != model_owner:
 				plan += ([4, 4] if model_owner != 0 else []) + ([4, 4] if owner != 0 else [])
 			pad_st["plan"] = plan
@@ -2130,15 +2139,6 @@ func _heard() -> void:
 		else:
 			a.ui(int(c))
 	heard.clear()
-
-
-# render_frame_bare (0x80030568), which sub_800305d8 calls before pause_menu and
-# script_interpreter before a shop or an inn: a frame with both styles zeroed
-# and put back after, so the menu stands over a world with no panel and no
-# compass -- the item menu's snapshot has none.
-# @orig game:0x80030568 render_frame_bare  status:verified -- whole: the styles' zeroing, as KFGame.bare, which hud.gd and compass.gd read: the styles the game's own render_frame finds in the frame behind a menu against what the port's panel and compass show there, 470 of 470 menus (tools/worldframe.py --only menu and save); the frame itself is the port's world, held
-func _bare() -> void:
-	KFGame.bare = state != "" and state != "pause"   # sub_8001a634 draws over the frame as it stood
 
 
 # The game's menu frame while the port follows the emulator (ghost.gd), one
@@ -2312,7 +2312,7 @@ static func model_pick(id: int) -> int:
 
 
 # sub_800305d8's way into the menu, player.gd's pause_calls acted out:
-# render_frame_bare (KFGame.bare, which _bare sets while a screen is up),
+# render_frame_bare (bare_frame),
 # the level's load waited out (nothing to wait for: the port's level is whole
 # before its world runs), map_mark_seen, sub_800290d8 (Godot's -- the port
 # lets go of nothing), pause_menu (_open). Not while the port follows the
@@ -2325,7 +2325,7 @@ func pause() -> void:
 	for c in player.pause_calls(b0):
 		match str(c[0]):
 			"render_frame_bare":
-				player.hold_frame()
+				player.bare_frame()
 			"map_mark_seen":
 				if KFMap.rects.size() == KFMap.SLOTS * 4:
 					KFMap.mark_seen()

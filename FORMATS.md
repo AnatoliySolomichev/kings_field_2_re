@@ -2065,6 +2065,10 @@ last it was given):
 | `sub_800305d8` (`0x800306f4`) | one, when the menu hands a thing back to use | 0, 0 |
 | `fade_frames` (`0x80046c7c`) | one a step of the fade | `camera_pose`'s, asked anew |
 
+`render_frame_bare`'s has neither the panel nor the compass, whose styles it puts
+to 0 for that frame, and the compass's ball, which `render_frame` swings by the
+style (`0x80042448`), waits with them.
+
 So the step and the turn of the frame under way are not in any of them but a
 fade's: they are drawn from the eye of the frame before, and that frame's own
 drawing is the first with the new one. `view_angles` holds what the frame before
@@ -9032,7 +9036,8 @@ is silent for a moment.
 
 **In the port**: `audio.gd keep_banks`, `pool_take`, `vab_load`, `_vab_step`
 and `vab_upload` over `disc.gd` (`KFDisc`), the ring read at 150 sectors a
-second; `actors.gd` hands the marks of the creatures it shows every frame, and
+second, each request 16.5 vertical blanks after it is asked (the emulator's
+drive, by the recorded sessions); `actors.gd` hands the marks of the creatures it shows every frame, and
 `walk.gd` the level models'. Held to the game's own (`tools/banks.py
 load_runs`, 160 of 160 loads into every kind of slot, its queue its own and
 the drive, the chip and the freeing stood in for): the slots, the chunks and
@@ -10036,7 +10041,10 @@ read from any side. Classes `0x0d` and `0x14` both come here.
 (960, 256, 64, 240) to 0 and loads each of the entry's TIMs where it says --
 the words sit at their place on a 4-bit page, under the CLUT the TIM brings to
 (96, 480), the banners' palette -- keeps the screen, and runs
-`load_wait_screen` (`0x80043bb8`), frames of its own:
+`load_wait_screen` (`0x80043bb8`), frames of its own, each of one vertical blank
+(`frame_end_3d`'s `VSync(0)`; `frame_limit` is not called). The recordings have it
+so: a frame of the game's with a sign's page in it is 43 blanks long, its read, its
+seventeen frames and the wait for a button together (`tools/recorded.py`):
 
 ```
 each frame   the kept screen at 0x80 - s2 / 2; the page's (0,0)-(255,208) at

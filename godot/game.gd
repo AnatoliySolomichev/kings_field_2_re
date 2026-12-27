@@ -119,9 +119,9 @@ static var guide_require := PackedByteArray()
 # live.txt): the creatures, the doors and the swing are the game's, laid over
 # the port's every frame, and their own machines stand still.
 static var follow := false
-# A menu is up over a frame render_frame_bare drew -- both styles zeroed, so
-# neither the panel nor the compass is in it (menu.gd's _bare; hud.gd and
-# compass.gd stand down).
+# The frame on the screen is one render_frame_bare drew (player.gd bare_frame),
+# both styles zeroed: neither the panel nor the compass is in it, and hud.gd and
+# compass.gd stand down until the next.
 static var bare := false
 # The level the world scene is of: set by whoever loads one (a crossing, the
 # comparison following the game); -1 until then, and the level the project was

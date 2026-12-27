@@ -60,6 +60,7 @@ static var m := fresh()
 # The thing whose model the last read was of -- which of Godot's models
 # draw() takes; the game's buffer is the model itself
 static var shown := -1
+static var left := 0                 # the vertical blanks its read still takes (disc.gd takes)
 
 
 # @port data -- the window as GAME.EXE's own data holds it at the start: gp+0x28 -1, every other word 0
@@ -100,6 +101,7 @@ static func start_read(w: PackedByteArray) -> void:
 	w.encode_s32(LOADED, 1)
 	var id := w.decode_s32(PENDING)
 	shown = id & 0xFF
+	left = KFDisc.takes(6, shown)
 	w.encode_s32(PENDING, -1)
 	w.encode_s16(PLACE + 4, AHEAD)
 	w.encode_s16(PLACE, 0)
@@ -111,11 +113,12 @@ static func start_read(w: PackedByteArray) -> void:
 
 
 # The CD's callback (0x80027ea8), which the game installs for the lists
-# (sub_80027bb4): a read under way is done once its last sector is in. The
-# port's read is at once, so the next frame finds it in.
-# @port engine -- the read under way taken as done: Godot's resources are at hand
+# (sub_80027bb4): a read under way is done once its last sector is in. Godot's
+# resources are at hand, so it is the drive's time alone that is waited for,
+# `left`, which menu.gd counts down a vertical blank at a time.
+# @port engine -- the read under way taken as done once its time is out
 static func read_done(w: PackedByteArray) -> void:
-	if w.decode_s32(LOADED) == 1:
+	if w.decode_s32(LOADED) == 1 and left <= 0:
 		w.encode_s32(LOADED, 2)
 
 
