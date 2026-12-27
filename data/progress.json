@@ -1,6 +1,6 @@
 {
  "_note": "tools/portmap.py --doc: of each executable's own code (below the Sony library), the share with a copy in the port -- `logic` the game's own decisions, by the markers in godot/, partial at half; `engine` what Godot does instead, by data/engine.json; `all` and each executable's name the whole own code by the markers alone, as first counted; `history` gains a line whenever a figure moves",
- "date": "2026-12-26",
+ "date": "2026-12-27",
  "history": [
   {
    "all": 46.0,
@@ -1923,6 +1923,20 @@
    "logic_game": 99.9,
    "logic_open": 97.1,
    "open": 66.2
+  },
+  {
+   "all": 85.0,
+   "boot": 43.5,
+   "date": "2026-12-27",
+   "end": 57.1,
+   "engine": 93.7,
+   "game": 85.9,
+   "logic": 99.9,
+   "logic_boot": 100.0,
+   "logic_end": 100.0,
+   "logic_game": 99.9,
+   "logic_open": 100.0,
+   "open": 68.2
   }
  ],
  "instructions": {
@@ -1931,11 +1945,11 @@
    "engine_done": 11391.0,
    "library": 46359,
    "logic": 69185,
-   "logic_done": 69067.5,
+   "logic_done": 69145.0,
    "own": 81346,
-   "partial": 205,
+   "partial": 80,
    "transcribed": 2419,
-   "verified": 66546
+   "verified": 66686
   },
   "boot": {
    "engine": 65,
@@ -1953,46 +1967,46 @@
    "engine_done": 292.0,
    "library": 9286,
    "logic": 388,
-   "logic_done": 380.5,
+   "logic_done": 388.0,
    "own": 680,
-   "partial": 15,
+   "partial": 0,
    "transcribed": 81,
-   "verified": 292
+   "verified": 307
   },
   "game": {
    "engine": 10933,
    "engine_done": 10163.0,
    "library": 19807,
    "logic": 66882,
-   "logic_done": 66827.0,
+   "logic_done": 66842.0,
    "own": 77815,
    "partial": 80,
    "transcribed": 2157,
-   "verified": 64630
+   "verified": 64645
   },
   "open": {
    "engine": 871,
    "engine_done": 871.0,
    "library": 17266,
    "logic": 1865,
-   "logic_done": 1810.0,
+   "logic_done": 1865.0,
    "own": 2736,
-   "partial": 110,
+   "partial": 0,
    "transcribed": 131,
-   "verified": 1624
+   "verified": 1734
   }
  },
  "now": {
-  "all": 84.9,
+  "all": 85.0,
   "boot": 43.5,
-  "end": 56.0,
+  "end": 57.1,
   "engine": 93.7,
   "game": 85.9,
-  "logic": 99.8,
+  "logic": 99.9,
   "logic_boot": 100.0,
-  "logic_end": 98.1,
+  "logic_end": 100.0,
   "logic_game": 99.9,
-  "logic_open": 97.1,
-  "open": 66.2
+  "logic_open": 100.0,
+  "open": 68.2
  }
 }

@@ -264,6 +264,7 @@ static var lob := -1
 var ratio := KEEP
 var asked := [0, 0, 0, false, false]
 var rect := KEEP                      # the same of object_collide's last rectangle
+static var limb_turn := 0             # and the last element of that one's matrix, matrix_from_angles' (actor_vertex_point)
 static var limbed := false            # a creature asked at a vertex of its model since this was cleared (actors.gd first_at)
 static var tested := -1               # the last creature actor_spot_taken put to in_range since then, its slot
 

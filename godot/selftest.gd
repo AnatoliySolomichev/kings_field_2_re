@@ -6066,7 +6066,7 @@ func _routines() -> bool:
 						spot_an.actors[f[0]] = {"slot": f[0], "st": f[1], "op": f[2], "model": f[3], "kind": f[4],
 							"eflags": f[6] & 0xFFFFFFFF, "leader": KFCreatureAI.s16(f[7]),
 							"h": KFCreatureAI.s16(f[8]), "px": f[9], "py": f[10], "pz": f[11],
-							"radius": f[12], "height": f[13]}
+							"radius": f[12], "height": f[13], "ry": 0}
 						spot_an.kinds[f[4]] = {"model_byte": f[5]}
 						offs[f[0]] = [f[14], f[15], f[16]]
 					var asked_v := []
@@ -8909,16 +8909,16 @@ func _title_menu() -> bool:
 			"as OPEN.EXE's own leaves it" if left == head else "NOT as OPEN.EXE's own leaves it"]
 		if not bank_ok and first == "":
 			first = "the menu's bank: " + bank_said
-	# the movies' picture: sub_80013b6c's first rectangle, x 0 and 320 wide
+	# the movies' decoder set up: sub_80013b6c's every byte
 	var rn := 0
 	var rok := 0
 	for r in d.get("movie_rects", []):
 		rn += 1
-		var c: Array = _ints_deep(r)
-		if int(c[1]) == 0 and int(c[3]) == 0x140 and op.movie_rect(int(c[0])) == [int(c[2]), int(c[4])]:
+		var left_: String = (op.movie_env(int(r[0]), str(r[1]).hex_decode()) as PackedByteArray).hex_encode()
+		if left_ == str(r[2]):
 			rok += 1
 		elif first == "":
-			first = "movie_rect %d: godot %s, OPEN.EXE %s" % [int(c[0]), str(op.movie_rect(int(c[0]))), str(c.slice(1, 5))]
+			first = "movie_env %d: godot %s, OPEN.EXE %s" % [int(r[0]), left_, str(r[2])]
 	var whole := _title_whole(d.get("main", {})) and _title_cards(d.get("cards", []))
 	print("the title's menu: %d of %d runs of OPEN.EXE's own title_layer_c, the colours less the fade, the answer and the pulse; %d of %d choices of its title_confirm_fade, frame for frame; %d of %d runs of its title_layer_a and _b, every primitive; %d of %d calls of its title_menu and %d of %d of its play_sound; the menu's bank %s; %d of %d of its movies' pictures" % [ok, n, cok, (d["confirm"] as Array).size(), abok, abn, mok, mn, pok, pn, bank_said, rok, rn])
 	if first != "":
@@ -9044,6 +9044,12 @@ func _ending() -> bool:
 			ok += 1
 		elif first == "":
 			first = "rect %d: %s" % [int(r[0]), str(en.rect(int(r[0])))]
+	if c.has("sound"):
+		n += 1
+		if str(en.sound_writes()) == str(_ints_deep(c["sound"])):
+			ok += 1
+		elif first == "":
+			first = "the sound's start: %s, END.EXE %s" % [str(en.sound_writes()), str(c["sound"])]
 	for f in c["frames"]:
 		n += 1
 		if en.frames_decoded(int(f[0]), int(f[1])) == int(f[2]):

@@ -12038,9 +12038,21 @@ arm                    speed  a1    spawns                     after
 0x44 0x45              0x226, 0x2bc 0x83 dark slayer's 0x7c and 0x7b
 0x50 0x53              0x320  0x83  an arrow lobbed where the player will be (below)
 0x55                   --     0x83  a fire ball charged in the creature's hand (below)
-0x76                   makes a creature of the kind the list's word names
-                       (sub_8004b524, actor_wake) -- not read further
+0x76                   makes a creature of the kind the list's word names (below)
 ```
+
+**The arm that makes a creature** (0x76, `0x8004fd24`; no record on the disc has
+it). `sub_8004b524` looks for a slot with +0 `0xff` among the last ten, 190 to
+199, where no level places anything; with none, nothing happens. The aim is the
+bolts' (`effect_aim`, 0x190, one pass). The slot becomes category **5**, whose
+death frees it (`0x80052b7c`); of the kind the list's word names; on the floor of
+the one that threw, its flags +5 0, at the point and 0x1000 under it; awake
+through `actor_wake`, whose turn off `rand` the thrower's three angles then go
+over; its velocity the aim's; and its behaviour 0x1d switched in, or none
+(+0xe `0xff`, +0x60 0) if its kind has none. Its home is whatever the slot held.
+A creature with no record ticks all the same, off the zeroes at the bottom of
+memory: it falls, a flash goes on. In the port: `actors.gd _make`,
+`KFActorTable.spare` and `make`.
 
 So a creature's fire ball, wind cutter, haze, lightning, flash, fire storm
 or tornado is the player's own effect with the player as its target. The

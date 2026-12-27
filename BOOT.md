@@ -168,7 +168,9 @@ are 320 by 176, letterboxed -- 176 lines from y 32 (the second buffer's from
 movie_rect_check`, OPEN.EXE's own for every index; END.EXE's
 `end_movie_rect` does the same for its own movie 0). The port had stretched
 `M0.S` over the whole screen; `godot/opening.gd movie_rect` places it as the
-game does since 2026-12-24. Its frame loop is `frame_begin`, an MDEC decode
+game does since 2026-12-24, and `movie_env` lays out the whole of the
+record at `0x800a40a0` -- the two buffers, the halves of the picture and the
+counters, 0x30 bytes -- as the game's own does, byte for byte (8 of 8). Its frame loop is `frame_begin`, an MDEC decode
 into the back buffer, a `LoadImage`, `frame_end`, and then `PadRead(1)`:
 
 * **START** (`0x0800`) returns **1** — skip everything and go to the title;

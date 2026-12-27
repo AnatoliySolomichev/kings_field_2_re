@@ -252,11 +252,46 @@ static func leave(rows: Array) -> void:
 	if bytes.size() != SIZE:
 		return
 	for k in mini(rows.size(), COUNT):
-		var a = rows[k]
-		if a != null:
-			for f in FIELDS:
-				if a.has(f[0]):
-					_put(bytes, STRIDE * k + int(f[1]), int(f[2]), int(a[f[0]]))
+		if rows[k] != null:
+			keep(k, rows[k])
+
+
+# @port data -- one creature's fields back into its slot of the table
+static func keep(k: int, a: Dictionary) -> void:
+	for f in FIELDS:
+		if a.has(f[0]):
+			_put(bytes, STRIDE * k + int(f[1]), int(f[2]), int(a[f[0]]))
+
+
+# The first of the last ten slots with no creature in it (+0 0xff), or -1:
+# where a creature a volley makes goes (0x8018c298 is slot 190's place). No
+# record of the disc's levels stands there.
+# @orig game:0x8004b524 sub_8004b524  status:verified -- through arm 0x76 of actor_animation_effects: tools/worldframe.py --only maker, 2400 of 2400 frames over 9 levels, 28 creatures made and 3 asked with no slot free
+static func spare(rows: Array) -> int:
+	for k in range(COUNT - 10, COUNT):
+		if (int(rows[k]["cat"]) if k < rows.size() and rows[k] != null else u8(k, 0)) == FREE:
+			return k
+	return -1
+
+
+# The slot k as arm 0x76 leaves it before actor_wake: a creature of category 5,
+# whose death frees the slot, of kind e, awake at `at` with no home of its
+# own -- the home's fields are whatever stood there -- on the floor given, its
+# flags 0, its kind's +0x34 and +9.
+# @orig game:0x8004fd74 actor_animation_effects+0x960  status:verified -- the slot's bytes, and actor_wake's actor_copy_kind: tools/worldframe.py --only maker, 2400 of 2400 frames over 9 levels, 28 creatures made and 3 asked with no slot free
+static func make(k: int, e: int, floor_: int, at: Vector3i) -> void:
+	var o := STRIDE * k
+	bytes[o] = 5
+	bytes[o + 2] = e & 0xFF
+	bytes[o + 3] = floor_ & 0xFF
+	bytes[o + 4] = 0
+	bytes[o + 5] = 0
+	bytes[o + 9] = 1
+	bytes[o + 0x15] = kind_u8(e, 9)
+	_put(bytes, o + 0x2C, 4, at.x)
+	_put(bytes, o + 0x30, 4, at.y)
+	_put(bytes, o + 0x34, 4, at.z)
+	copy_kind(bytes, o, entities)
 
 
 # What of slot k's fields the builder leaves as it found them, into its row.

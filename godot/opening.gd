@@ -121,12 +121,6 @@ const CARD_PRIMS := [[LOADING_COLOUR, 0x64, 0x1E, 0xDC, 0x96, 0, 0, 0x78, 0x78, 
 
 # @port engine -- the pictures and the nodes, then open_main, which init_sound opens
 func _ready() -> void:
-	art = _tex("opd0")
-	kings = _tex("opd1")
-	field = _tex("opd2")
-	text = _tex("opd3")
-	loading = _tex("opd4")
-	loading_strip = _tex("opd4_c1")
 	for i in range(5):
 		stills[i] = _tex("movie%d" % i)
 	video = VideoStreamPlayer.new()
@@ -239,13 +233,25 @@ func _main_volume(v: int) -> void:
 		snd_spu.write(int(x[0]), int(x[1]))
 
 
+# The TIMs of OP.D put up, each its CLUT and its picture (LoadImage).
+# @port engine -- 0x800135bc's uploads (data/engine.json): the pictures tools/opening.py cuts out of OP.D
+func _tims() -> void:
+	art = _tex("opd0")
+	kings = _tex("opd1")
+	field = _tex("opd2")
+	text = _tex("opd3")
+	loading = _tex("opd4")
+	loading_strip = _tex("opd4_c1")
+
+
 # sub_800126ac, once, after load_opening_data: the TIMs into video memory
-# (0x800135bc -- _ready's textures), then OP.D's VAB at +0x1f240 opened,
-# SsVabOpenHead(header, -1) -- the first id free and SpuMalloc's first
-# block -- its body sent and waited for (SsVabTransBody,
-# SsVabTransCompleted(1)); the id in gp+0x94, -1 when the open fails.
-# @orig open:0x800126ac sub_800126ac  status:partial -- the bank opened at SpuMalloc's first block and its samples in the chip at once, KFLibSnd.open_bank, held to OPEN.EXE's own (tools/title.py bank_check; the self-test the header it leaves); the TIMs are _ready's textures
+# (0x800135bc), then OP.D's VAB at +0x1f240 opened, SsVabOpenHead(header, -1)
+# -- the first id free and SpuMalloc's first block -- its body sent and
+# waited for (SsVabTransBody, SsVabTransCompleted(1)); the id in gp+0x94, -1
+# when the open fails, and then no body.
+# @orig open:0x800126ac sub_800126ac  status:verified -- the pictures, the open, the body, in that order (tools/title.py bank_check, OPEN.EXE's own run; the self-test the header it leaves); once, where open_main calls it (main_runs, 40 of 40)
 func _open_bank() -> void:
+	_tims()
 	snd_vab = -1
 	var vh := "res://opening/title_sound.vh"
 	var rows_path := "res://opening/title_sound.json"
@@ -536,14 +542,36 @@ func _movie_gone() -> void:
 	frozen = null
 
 
-# sub_80013b6c(idx), which play_movie calls before the stream: the decoder's
-# buffers and slices, and the picture's rectangle on the 240-line screen --
-# movie 0 (M0.S, 320 by 176) letterboxed, 176 lines from y 32 (and the
-# second buffer's from 272), any other the whole 240, as END.EXE's
-# end_movie_rect does for its own movie 0. [y, height].
-# @orig open:0x80013b6c sub_80013b6c  status:partial -- the picture's rectangle, held to OPEN.EXE's own (tools/title.py movie_rect_check, every index); the decoder's buffers, the second buffer's place and the slices are Godot's VideoStreamPlayer
+# sub_80013b6c(idx), which play_movie calls before the stream: what the
+# decoder works by, 0x30 bytes at 0x800a40a0 -- the two run-length buffers
+# and which is next, the pixel buffer; the picture's rectangle on each of the
+# two 240-line screens and which is next; the slice of 16 columns, and the
+# flag a whole picture sets. Movie 0 (M0.S, 320 by 176) is letterboxed, 176
+# lines from y 32 (the second's from 272), any other the whole 240.
+# @orig open:0x80013b6c sub_80013b6c  status:verified -- every byte it writes and none besides, OPEN.EXE's own over every index and past them (tools/title.py movie_rect_check; the self-test this to it); of it the port's player asks the first rectangle (movie_rect)
+static func movie_env(i: int, was: PackedByteArray) -> PackedByteArray:
+	var m := was.duplicate()
+	for w in [[0x00, 0x800404A0], [0x04, 0x800684A0], [0x08, 0], [0x0C, 0x800904A0], [0x20, 0], [0x2C, 0]]:
+		m.encode_u32(int(w[0]), int(w[1]))
+	var y := 0 if i != 0 else 0x20
+	var h := 0xF0 if i != 0 else 0xB0
+	var at := 0x10
+	for v in [0, y, 0x140, h, 0, 0xF0 + y, 0x140, h]:      # x, y, w, h of the first screen's, and of the second's
+		m.encode_u16(at, v)
+		at += 2
+	at = 0x24
+	for v in [0, y, 0x10, h]:           # the slice
+		m.encode_u16(at, v)
+		at += 2
+	return m
+
+
+# @port helper -- the first screen's picture out of movie_env: [y, height]
 static func movie_rect(i: int) -> Array:
-	return [0, 0xF0] if i != 0 else [0x20, 0xB0]
+	var blank := PackedByteArray()
+	blank.resize(0x30)
+	var m := movie_env(i, blank)
+	return [m.decode_u16(0x12), m.decode_u16(0x16)]
 
 
 # SsSetSerialVol (0x8002607c): the CD's volume, the movie's sound or the

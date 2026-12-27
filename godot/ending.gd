@@ -85,12 +85,21 @@ func _ready() -> void:
 
 
 # sub_80011c24, end_main's sound: SsInit (0x8001c510, whose body is
-# GAME.EXE's 0x80067894), the main volume 0 (SsSetMVol) and the CD's mixing
-# on (SsSetSerialAttr(0, 0, 1)). The port's movies play their own sound; what
-# is here is the SsInit, which silences the chip GAME.EXE left sounding.
-# @orig end:0x80011c24 sub_80011c24  status:partial -- SsInit's silence (KFAudio.chip_reset); the main volume and the CD's mixing are the movie player's
+# GAME.EXE's 0x80067894), which silences the chip GAME.EXE left sounding, the
+# main volume 0 (SsSetMVol) and the CD mixed in (SsSetSerialAttr(0, 0, 1)).
+# The movies raise the volume themselves (end_play_movie), and the port's
+# play through Godot's player.
+# @orig end:0x80011c24 sub_80011c24  status:verified -- SsInit's silence, then the writes to the chip (tools/ending.py sound_check, END.EXE's own run whole; the self-test this to them)
 func _init_sound() -> void:
 	KFAudio.chip_reset()
+	KFAudio.chip_write(sound_writes())
+
+
+# What it writes to the chip after SsInit: SsSetMVol's two and the control's
+# bit 0, the CD in the mix.
+# @port helper -- sub_80011c24's writes, [register off 0x1f801c00, value]
+static func sound_writes() -> Array:
+	return KFLibSnd.main_volume(0, 0) + [[0x1AA, 1]]
 
 
 # @port data -- ending.json: the three movies' names, counts and letterboxes, off END.EXE

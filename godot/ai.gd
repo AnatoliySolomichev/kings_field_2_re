@@ -552,12 +552,13 @@ func _tile_word(off: int, a: Dictionary) -> int:
 # And what actor_spot_taken's walk over the creatures leaves after it, when the
 # cell was marked: in_range's return and the creature it asked last, a walk's;
 # of the frames the others have, nothing worked out. With a creature asked at a
-# vertex of its model the turn of that vertex is there: 0 at the first word
-# under actor_drive and actor_brake.
+# vertex of its model the turn of that vertex is there: its matrix's last
+# element, 0 for one square to the grid, at the first word under actor_drive
+# and actor_brake.
 # @port helper -- actor_spot_taken's frame (0x8004d644) and in_range's, seen from effect_tick's
 func _spot_leaves(at: int) -> void:
 	if KFCollision.limbed:
-		KFCollision.low = [0 if at >= 0x20 else KFCollision.low[0], KFCollision.UNSAID, KFCollision.UNSAID]
+		KFCollision.low = [KFCollision.limb_turn if at >= 0x20 else KFCollision.low[0], KFCollision.UNSAID, KFCollision.UNSAID]
 	elif KFCollision.tested != -1 and at == -8:
 		KFCollision.low[1] = 0x80185DC6 + 0x88 * KFCollision.tested
 		KFCollision.low[2] = 0x8004D7E4
@@ -948,6 +949,13 @@ var left := []                     # what the last creature moved leaves on the 
 const FALL_HURTS := 0x29           # a fall onto the player hurts from this velocity on
 
 
+# What a creature with no behaviour reads for its record, +0x60 being 0: the
+# bytes at the bottom of memory, which are 0 in every snapshot. It ticks all
+# the same -- a flash goes on, it falls -- though only one a volley has just
+# made (actors.gd _make) comes to its tick so.
+static var NOTHING := range(0x80).map(func(_i): return 0)
+
+
 # -- one frame --------------------------------------------------------------------
 
 # One frame of actor_tick: the head (_head), the arm of the running opcode --
@@ -965,9 +973,7 @@ const FALL_HURTS := 0x29           # a fall onto the player hurts from this velo
 # @orig game:0x800500a8 actor_tick  status:verified -- every arm of the switch, the fourteen no record reaches among them; tools/ai.py tick, which the game's own holds a frame at a time on every level (arm_check, 52 861 of 52 861 frames over 2240 runs, a record changed to each opcode in turn); the self-test this to it. 0xe reads the leader's turn through leader_of, where the game reads actor_leader as the last part's actor_select left it; 0x84's list read on past the bytes a record keeps is 0 here, the next records' in the game
 func tick(a: Dictionary, kind: Dictionary, player: Vector3i, others: Array) -> Array:
 	var blow := []
-	if a["rec"] == null:
-		return blow
-	var raw: Array = a["rec"]
+	var raw: Array = a["rec"] if a["rec"] != null else NOTHING
 	_head(a, kind, raw)
 	var dist := dist_to(a, player)
 	match int(a["op"]):

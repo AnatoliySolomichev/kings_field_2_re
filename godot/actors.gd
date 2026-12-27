@@ -60,6 +60,8 @@ var changes := 0
 # use_item's scene for one of block 6's statues while it runs (statue_begin),
 # else {}: the world held, this file's frames go on
 var statue := {}
+const MAKES := 0x76                  # the volley's arm that makes a creature
+var awake_now := []                  # the creatures awake in the pass that runs, one just made among them
 var shown := -1
 var last := PackedStringArray()
 var player: Node3D
@@ -436,6 +438,7 @@ func _pass(px: int, pz: int) -> void:
 		ai.spot_at = Callable(self, "_spot_for_ai")
 		ai.marked_at = Callable(self, "_marked_for_ai")
 	var awake := []
+	awake_now = awake
 	for k in SLOTS:
 		var a = actors[k]
 		if a != null and a["st"] == ACTIVE:
@@ -659,6 +662,9 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 		elif f.size() == 5 and int(f[0]) == 0x8004:
 			var pt: Array = limb_point(a, int(f[1]), int(f[2]), int(f[3]),
 				Vector3i(int(player.get("gx")), int(player.get("gy")), int(player.get("gz"))))
+			if arm == MAKES:
+				_make(a, int(f[4]), pt[0], fx, pt[1])
+				continue
 			if not bool(fx.call("volley_fire", arm, pct, pt[0], angles, 0, who, -2,
 					int(f[4]), pt[1])):
 				KFInfo.note("volley: arm 0x%x is not in the port" % arm)
@@ -667,12 +673,90 @@ func _launch(a: Dictionary, kind: Dictionary, fired: Array) -> void:
 			continue
 		var point := Vector3i(int(a["px"]) + int(w[0]), int(a["py"]) + int(w[1]),
 			int(a["pz"]) + int(w[2]))
+		if arm == MAKES:
+			_make(a, int(f[f.size() - 1]), point, fx)
+			continue
 		if arm == 0x27 and int(fx.call("field", "paralysis")) != 0:
 			a["eflags"] = int(a.get("eflags", 0)) | 0x100     # 0x8004f6bc
 		if not bool(fx.call("volley_fire", arm, pct, point, angles, 0, who, vertex,
 				int(f[f.size() - 1]))):
 			KFInfo.note("volley: arm 0x%x is not in the port" % arm)
 	fx.set("volleying", false)
+
+
+# The volley's arm that makes a creature: of the kind the list's word names,
+# in a slot of the last ten, 0x1000 under the point, thrown at the player's
+# eye at 0x190 and turned as the one that threw it, its behaviour 0x1d
+# switched in if its kind has one. With no slot free, nothing. No record on
+# the disc has the arm; its creature is of category 5, which only here is
+# made, and whose death frees the slot (_kill).
+# @orig game:0x8004fd24 actor_animation_effects+0x910  status:verified -- the creature, its throw and rand's turn: tools/worldframe.py --only maker, a kind's volley given the arm on both sides, 2400 of 2400 frames over 9 levels, 28 creatures made and 3 asked with no slot free
+func _make(a: Dictionary, word: int, point: Vector3i, fx: Node, aim_at = null) -> void:
+	var k := KFActorTable.spare(actors)
+	if k < 0 or not kinds.has(word & 0xFF):
+		return
+	var at: Vector3i = aim_at if aim_at != null else Vector3i(int(player.get("gx")), int(player.get("gy")), int(player.get("gz")))
+	var ang := [int(a.get("pitch", 0)), int(a["ry"]), int(a.get("roll", 0))]
+	var v: Array = fx.call("aim", ang[0], ang[1], at, 0x190, point)
+	var left: PackedByteArray = fx.get("volley_left")
+	for i in 3:
+		left.encode_s16(2 * i, int(v[i]))
+	fx.set("volley_left", left)
+	if actors[k] != null:
+		KFActorTable.keep(k, actors[k])
+	KFActorTable.make(k, word, int(a.get("floor", 0)), Vector3i(point.x, KFTicks.s32((point.y + 0x1000) & 0xFFFFFFFF), point.z))
+	var had = actors[k]
+	take_rows([KFActorTable.row(k)])
+	var b: Dictionary = actors[k]
+	b["st"] = ACTIVE
+	b["floor"] = int(a.get("floor", 0))
+	_rand()                              # actor_wake's turn, which the thrower's goes over
+	var kind: Dictionary = kinds[word & 0xFF]
+	KFCreatureAI.wake(b, kind, false)
+	b["hp"] = int(kind["hp"])
+	b["vx"] = int(v[0])
+	b["vy"] = int(v[1])
+	b["vz"] = int(v[2])
+	b["pitch"] = ang[0]
+	b["ry"] = ang[1]
+	b["roll"] = ang[2]
+	ai.switch_op(b, kind, 0x1D)
+	awake_now.append(b)
+	if had == null or int(had["model"]) != int(b["model"]) or not nodes.has(k):
+		_body(k)
+	_place(k)
+	changes += 1
+
+
+# A node for a made creature: another's of its model, off the level's glTF.
+# @port engine -- the model a creature in a slot no record filled is drawn with
+func _body(k: int) -> void:
+	if nodes.has(k):
+		(nodes[k] as Node).queue_free()
+		nodes.erase(k)
+		skins.erase(k)
+		lit.erase(k)
+	var root := get_node_or_null("../Creatures")
+	var path := "res://actors%02d.gltf" % level
+	if root == null or not ResourceLoader.exists(path):
+		return
+	var all: Node = (load(path) as PackedScene).instantiate()
+	for j in SLOTS:
+		if actors[j] == null or j == k or int(actors[j]["model"]) != int(actors[k]["model"]):
+			continue
+		var n := all.find_child("a%03d" % j, true, false) as Node3D
+		if n != null:
+			n.get_parent().remove_child(n)
+			n.owner = null
+			n.name = "a%03d" % k
+			root.add_child(n)
+			nodes[k] = n
+			var scroll := get_node_or_null("../Scroll")
+			if scroll != null and scroll.has_method("dress"):
+				scroll.call("dress", n)
+			_skin(k)
+			break
+	all.free()
 
 
 # An 0x8004 entry's point and aim (0x8004f49c, a2 -2): vertices `va` and
@@ -1428,6 +1512,7 @@ func asked_at(a: Dictionary) -> Vector3i:
 		at.y = KFTicks.s32((at.y + int(a.get("h", 0))) & 0xFFFFFFFF)
 	elif f & 0x400000:
 		KFCollision.limbed = true
+		KFCollision.limb_turn = int(KFLight.matrix_from_angles(coll, int(a.get("pitch", 0)), int(a["ry"]) + 0x800, int(a.get("roll", 0)))[8]) & 0xFFFF
 		var kind: Dictionary = kinds.get(int(a["kind"]), {})
 		var vx := 0x46 if int(kind.get("model_byte", -1)) == 0x6A else 0
 		var v: Array = vertex_hook.call(a, vx) if vertex_hook.is_valid() else vertex_offset(a, vx)

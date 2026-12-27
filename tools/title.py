@@ -616,34 +616,47 @@ def bank_check(out=sys.stdout):
     return good
 
 
-MOVIE_RECT, MOVIE_ENV = 0x80013B6C, 0x800A40B0
+MOVIE_RECT, MOVIE_ENV, MOVIE_ENV_SIZE = 0x80013B6C, 0x800A40A0, 0x30
 
 
 def movie_rect_runs():
     """OPEN.EXE's own sub_80013b6c, play_movie's set-up of the decoder, for
-    each movie index and a few past them: [the index, the first buffer's
-    rectangle (x, y, w, h), the second's, the slice's width and height]."""
+    each movie index and a few past them: [the index, the 0x30 bytes at
+    0x800a40a0 before it, strewn, and after it]; None for one that writes
+    anywhere else."""
+    import random
+    rng = random.Random(0xB6C)
     out = []
-    for i in (0, 1, 2, 3, 4, 5, 0xFF):
+    for i in (0, 1, 2, 3, 4, 5, 0xFF, 0x100):
         cpu = _cpu()
+        o = MOVIE_ENV & 0x1FFFFF
+        cpu.ram[o:o + MOVIE_ENV_SIZE] = was = rng.randbytes(MOVIE_ENV_SIZE)
+        rest = bytes(cpu.ram)
         cpu.call(MOVIE_RECT, i)
-        out.append([i] + [cpu.rd(MOVIE_ENV + 2 * k, 2) for k in range(8)]
-                   + [cpu.rd(MOVIE_ENV + 0x18, 2), cpu.rd(MOVIE_ENV + 0x1A, 2)])
+        now = bytes(cpu.ram[o:o + MOVIE_ENV_SIZE])
+        out.append([i, was.hex(), now.hex()] if rest[:o] + now + rest[o + MOVIE_ENV_SIZE:] == bytes(cpu.ram) else None)
     return out
 
 
-def movie_rect(i):
-    """The picture's [y, height]: movie 0 letterboxed, the others whole."""
-    return [0, 0xF0] if i != 0 else [0x20, 0xB0]
+def movie_env(i, was):
+    """The 0x30 bytes at 0x800a40a0 as sub_80013b6c leaves them: the two
+    run-length buffers and which is next, the pixels', the picture on each of
+    two screens and which is next, the slice, the flag of a whole picture."""
+    import struct
+    y, h = (0, 0xF0) if i else (0x20, 0xB0)
+    m = bytearray(was)
+    struct.pack_into("<4I8HI4H", m, 0, 0x800404A0, 0x800684A0, 0, 0x800904A0, 0, y, 0x140, h, 0, 0xF0 + y, 0x140, h, 0, 0, y, 0x10, h)
+    struct.pack_into("<I", m, 0x2C, 0)
+    return bytes(m)
 
 
 def movie_rect_check(out=sys.stdout):
     runs = movie_rect_runs()
-    ok = sum(1 for r in runs if r[1] == 0 and r[3] == 0x140 and [r[2], r[4]] == movie_rect(r[0]))
-    print(f"  the movies' picture, OPEN.EXE's own sub_80013b6c: {ok} of {len(runs)} indices -- "
-          f"x 0 and 320 wide, the y and the height (movie 0 176 lines from 32)", file=out)
+    ok = sum(1 for r in runs if r and movie_env(r[0], bytes.fromhex(r[1])).hex() == r[2])
+    print(f"  the movies' decoder set up, OPEN.EXE's own sub_80013b6c: {ok} of {len(runs)} indices, "
+          f"every byte it writes (movie 0 176 lines from 32)", file=out)
     if ok != len(runs):
-        print(f"    first difference: {next(r for r in runs if [r[2], r[4]] != movie_rect(r[0]))}", file=out)
+        print(f"    first difference: {next(r for r in runs if not r or movie_env(r[0], bytes.fromhex(r[1])).hex() != r[2])}", file=out)
     return ok == len(runs)
 
 

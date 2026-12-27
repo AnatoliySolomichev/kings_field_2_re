@@ -235,6 +235,11 @@ func _swap(n: Node, shaders: Dictionary) -> void:
 		_swap(c, shaders)
 
 
+# @port engine -- a node come after _ready in the world's shader
+func dress(n: Node) -> void:
+	_swap(n, _shaders)
+
+
 var _shaders := {}
 var _world := {}                # an imported material -> the world's twin of it
 var pages := {}                 # the world's material -> the page the glTF gave it

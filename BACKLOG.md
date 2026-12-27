@@ -1769,13 +1769,12 @@ each one is also in its function's marker, as `partial` and what differs:
   become views of the table. `rand` is one since 2026-12-24 (`KFRand`): every
   module had kept its own generator, where the game has one sequence.
 
-* **What creatures throw: in, but for one arm.** `actor_animation_effects`'
+* **What creatures throw: in** (the last arm, 0x76, a creature made, since 2026-12-27:
+  FORMATS.md, "The arm that makes a creature"). `actor_animation_effects`'
   arms and the kinds only creatures throw are read and in the port
   (`effects.gd volley_fire`, FORMATS.md "What a creature's volley
   throws"), against the game's own, the lob and its arrows (0x50..0x53)
-  and the charge (0x55, levels 17 and 26) among them; 0x76 (a creature
-  made, `sub_8004b524`, `actor_wake`) is not read, and no creature's record
-  names it. And the 0x8004 entry, a point along a limb pulled towards the
+  and the charge (0x55, levels 17 and 26) among them. And the 0x8004 entry, a point along a limb pulled towards the
   player. The charge's loose ends: the branch for a creature that left its
   volley while it held one (gone) is read, never run; an 0x8002 entry's
   vertex is -1, which `model_vertex` reads before the table (no list does

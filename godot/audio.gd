@@ -202,6 +202,13 @@ static func chip_reset() -> void:
 		_one.spu.reset()
 
 
+# @port engine -- the next executable's writes to the one chip after that, the control's bits set over what it has
+static func chip_write(rows: Array) -> void:
+	if _one != null and is_instance_valid(_one) and _one.spu != null:
+		for x in rows:
+			_one.spu.write(int(x[0]), int(x[1]))
+
+
 # The level's bank and music, as level_load takes the block's bytes 3 and 4
 # -- `asked`, the block as the crossing asked it with its 0xff, or the
 # block's own: both 0xff, nothing; else level_load's machine from phase 4 on

@@ -5,7 +5,7 @@ game's own, against the port's.
     python3 tools/worldframe.py                              level 0's sequences, and what they went through
     python3 tools/worldframe.py --export DIR [LEVEL ...]     worldframes.json, for godot/framecheck.gd
                                 [--seed N] [--sequences N] [--frames N]
-                                [--only fight|caster|blade|spell|talk|scene|use|item|creature|object|signal|menu|pace|cross|bow|spin|through|away|load|save|start]
+                                [--only fight|caster|maker|blade|spell|talk|scene|use|item|creature|object|signal|menu|pace|cross|bow|spin|through|away|load|save|start]
 
 tools/playframe.py runs the player's frame with no creature awake,
 tools/actorframe.py the creatures' about a player on a path, and
@@ -104,7 +104,7 @@ EFFECT_TICK, TICK_STACK, WALL = 0x800568BC, 0x2B8, 0x170      # its frame, and w
 DROP_COUNTS = 0x8019839A             # how many the three rings of made things have had
 ENTITY_TABLE = 0x8018C7E8
 ONLY = {"cross": 0.7, "menu": 0.4, "fight": 0, "spell": 0, "talk": 0.4, "scene": 0.4, "use": 0.5, "item": 0.5, "creature": 0.7, "object": 0.9, "signal": 0.9, "bow": 0, "spin": 0.7,
-        "caster": 0, "blade": 0, "through": 0.99, "away": 0.99, "load": 0.99, "save": 0.5, "start": 0.5}   # _job's ways to begin
+        "caster": 0, "maker": 0, "blade": 0, "through": 0.99, "away": 0.99, "load": 0.99, "save": 0.5, "start": 0.5}   # _job's ways to begin
 ANSWER = O.CLASSES + (0x0D, 0x0E, 0x12, 0x16)      # objectframe's, a sign, a save point, the fountains
 PAUSE_MENU, MENU, ITEM_CONSUME, CAST_SPELL, ITEM_B, WISE = 0x8001A774, 5, 0x8001B254, 0x8002DEEC, 0x801B25AD, 0x801B2530
 SIGNALLED = {**dict.fromkeys((0, 1, 2, 3, 4, 5, 0x1B, 0x54, 0x5F, 0x17, 0x53, 0x6, 0x7, 0x18, 0x1A), 0x38), 0x58: 0x39, 0x56: 0x3A, 0x51: 0x3D,
@@ -246,6 +246,29 @@ def _throws(cpu, kind):
         if cpu.rd(at, 1) == 0x19:
             return True
     return False
+
+
+def _makers(cpu, lv, kind, rg):
+    """The volleys of `kind` given arm 0x76 of actor_animation_effects, which
+    no record on the disc has: a creature made of the kind the list's fourth
+    word names, one of the level's that hangs on no other. What the port is
+    to lay in its own: [the kind, the behaviour, its bytes]."""
+    import ai
+    doc = ai.kinds_doc(lv)["kinds"]
+    placed = {cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 1, 1) for k in range(190) if cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k, 1) != 0xFF}
+    made = [int(k) for k in doc if not cpu.rd(ENTITY_TABLE + 120 * int(k) + 0x34, 4) & 0x10
+            and cpu.rd(ENTITY_TABLE + 120 * int(k), 1) in placed]              # the port has the models of those the level places
+    out, at = [], ENTITY_TABLE + 0x32C0         # what level_load copies, whose end no level's records reach
+    for i, raw in enumerate(doc[str(kind)]["behaviours"]):
+        if raw[0] == 0x19 and made:            # a record of its own: the lists stand one against the next
+            raw, at = list(raw[:0x22]), at - 0x40
+            raw[0xC] = 0x76
+            raw[0x1A:0x22] = struct.pack("<4H", raw[0x1A] | raw[0x1B] << 8 if raw[0x1B] < 0x80 else 0, 0x8000, 0, rg.choice(made))
+            for j, v in enumerate(raw):
+                cpu.wr(at + j, 1, v)
+            cpu.wr(ENTITY_TABLE + 120 * kind + 0x38 + 4 * i, 4, at)
+            out.append([kind, i, raw])
+    return out
 
 
 def _with_blade(cpu, bind, rg):
@@ -892,7 +915,7 @@ def _job(job, saves=None):
               or cpu.rd(O.TABLE + O.STRIDE * k + 4, 1) == PAD_OP and cpu.rd(O.TABLE + O.STRIDE * k + 0x38, 1) == lv]
     how, face = rg.random() if only is None else ONLY[only], rg.randrange(0x1000)
     before = fight = talk = woken = False
-    if only == "caster":                       # those with a volley to throw, a kind as likely as another
+    if only in ("caster", "maker"):            # those with a volley to throw, a kind as likely as another
         kinds = {}
         for k in creatures:
             kinds.setdefault(cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * k + 2, 1), []).append(k)
@@ -900,12 +923,14 @@ def _job(job, saves=None):
         if not kinds:
             return {"frames": []}
         creatures = rg.choice(kinds)
+        if only == "maker":
+            st["arms"] = _makers(cpu, lv, cpu.rd(R.ACTOR_TABLE + R.ACTOR_STRIDE * creatures[0] + 2, 1), rg)
         cpu.wr(HP, 2, 999)                     # and a player who stands it
         cpu.wr(HP - 2, 2, 999)
     if creatures and how < 0.4:                # face to face with one, and at it
         a = R.ACTOR_TABLE + R.ACTOR_STRIDE * rg.choice(creatures)
         x, y, z = (R.s32(cpu.rd(a + 0x2C + 4 * i, 4)) for i in range(3))
-        far = cpu.rd(a + 0x1C, 2) + (rg.randrange(0x340, 0x900) if only != "caster" else rg.randrange(0x600, 0x2800))
+        far = cpu.rd(a + 0x1C, 2) + (rg.randrange(0x340, 0x900) if only not in ("caster", "maker") else rg.randrange(0x600, 0x2800))
         x, y, z = x - (movement.game_cos(face + 0x400) * far >> 12), y - 0x40, z - (movement.game_sin(face + 0x400) * far >> 12)
         face, fight = movement.vec_angle(R.s32(R.s32(cpu.rd(a + 0x2C, 4)) - x), R.s32(R.s32(cpu.rd(a + 0x34, 4)) - z)) & 0xFFF, True
     elif scenes and only == "scene":           # where a scene begins
@@ -1058,7 +1083,7 @@ def _job(job, saves=None):
     def begins():
         """What the port is given of the level as its frames begin."""
         was = {k: _seen(cpu, k) for k in WATCHED}
-        return {"level": lv, "weapon": weapon, "anywhere": cpu.rd(SPAWN_ANYWHERE, 1), "seed": st["next"], "bind": bind, "block": was["player"].hex(),
+        return {**({"arms": st["arms"]} if "arms" in st else {}), "level": lv, "weapon": weapon, "anywhere": cpu.rd(SPAWN_ANYWHERE, 1), "seed": st["next"], "bind": bind, "block": was["player"].hex(),
                 "speaker": cpu.rd(against.SCRIPT_SPEAKER, 1),
                 "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
                 "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
@@ -1115,7 +1140,7 @@ def _job(job, saves=None):
             if only == "menu" and len(seq["frames"]) % 13 == 2 and not talk:      # the menu's button as the options have it now
                 w |= cpu.rd(P.BINDINGS + 2 * MENU, 2)
             if fight:
-                w = _before_them(w, bind, rg) if only == "caster" else next(blade) if only == "blade" \
+                w = _before_them(w, bind, rg) if only in ("caster", "maker") else next(blade) if only == "blade" \
                     else _at_them(cpu, bind, rg, only == "spell", only == "bow")
             frame(w)
             if st["gone"]:                                # warp_to or level_enter_anew: the frame ended on the level it led to
@@ -1187,7 +1212,7 @@ def _job(job, saves=None):
 def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=None):
     jobs = [(lv, n, seed, most, only) for lv in levels for n in range(count)]
     if only is None:                           # and a few with the menus run whole
-        jobs += [(lv, n, seed, most, "menu") for lv in levels for n in range(MENU_SEQUENCES)] + [(lv, 0, seed, most, m) for m in ("pace", "blade", "caster", "signal") for lv in levels]
+        jobs += [(lv, n, seed, most, "menu") for lv in levels for n in range(MENU_SEQUENCES)] + [(lv, 0, seed, most, m) for m in ("pace", "blade", "caster", "signal", "maker") for lv in levels]
     with ProcessPoolExecutor(12) as pool:
         return together([s for s in pool.map(_job, jobs) if s["frames"]])
 

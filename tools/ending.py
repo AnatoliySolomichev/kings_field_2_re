@@ -247,10 +247,42 @@ def play_check(out=sys.stdout, seed=97):
     return ok == n
 
 
+INIT_SOUND, SS_INIT = 0x80011C24, 0x8001C510
+
+
+def sound_writes(e=None):
+    """END.EXE's own sub_80011c24 whole, the library under it: what it writes
+    to the sound chip once SsInit is over, [register off 0x1f801c00, value]."""
+    cpu = _cpu(e or exe())
+    for a in range(0x80011000, 0x80011000 + (e or exe()).size, 4):     # EnterCriticalSection, ExitCriticalSection
+        if cpu.rd(a, 4) == 0x0000000C:
+            cpu.wr(a, 4, 0)
+    for v in (0xA0, 0xB0, 0xC0, VSYNC):
+        cpu.hooks[v] = lambda c: 0
+    out, keep = [], cpu.wr
+
+    def wr(a, n, v):
+        p = a & 0x1FFFFFFF
+        if 0x1F801C00 <= p < 0x1F801E00:
+            out.append([p - 0x1F801C00, v & 0xFFFF])
+        keep(a, n, v)
+    cpu.wr = wr
+    cpu.watch[0x80011C34] = lambda c: out.clear()      # SsInit is over
+    cpu.call(INIT_SOUND, limit=5_000_000)
+    return out
+
+
+def sound_check(out=sys.stdout):
+    got, want = sound_writes(), [[0x180, 0], [0x182, 0], [0x1AA, 1]]
+    print(f"  sub_80011c24, the chip after SsInit: {got} -- {'as' if got == want else 'NOT as'} the main volume 0 "
+          "and the CD in the mix", file=out)
+    return got == want
+
+
 def check(out=sys.stdout):
     a = main_check(out)
     b = rect_check(out)
-    c = play_check(out)
+    c = play_check(out) and sound_check(out)
     print(f"END.EXE, against its own code: {'all agree' if a and b and c else 'NOT ALL AGREE'}",
           file=out)
     return a and b and c
@@ -292,6 +324,7 @@ def export(out_dir):
                        for arg in list(range(6)) + [rng.randrange(0x100) for _ in range(4)]],
              "rects": [[i, movie_rect(i)[0x8009B0EE][1], movie_rect(i)[0x8009B0F2][1]]
                        for i in range(3)],
+             "sound": sound_writes(),
              "frames": [[c, s, frames_decoded(c, s)] for c in (0, 1, 2, 942, 1841, 3380)
                         for s in (1, 2, 3)]}
     path = os.path.join(out_dir, "ending.json")

@@ -505,8 +505,8 @@
   "0x8003f304": {
    "name": "draw_model_lit",
    "kind": "drawing",
-   "status": "unreached",
-   "port": "nothing: no type in the table has +3 & 8, so render_walk never calls it; its light is tools/lighting.py object_light, which --objects holds to it with the bit set"
+   "status": "done",
+   "port": "what is drawn beyond the cells' reach -- on the disc's levels the backdrop of level 4, its castle, and nothing else: walk.gd places it, light.gd unfogged lights it as draw_model_lit does (0x8003ff6c) and scroll.gd's shader leaves the depth cue off it; the light is tools/lighting.py object_light, which --objects holds to the game's own"
   },
   "0x800405e8": {
    "name": "model_ptr",

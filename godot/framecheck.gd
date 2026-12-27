@@ -423,6 +423,8 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 	loot.counters = {0x15E: int(s["drops"][0]), 0x168: int(s["drops"][1]), 0x172: int(s["drops"][2])}
 	an.spawn_anywhere = int(s["anywhere"]) != 0
 	_props_as(s["props"])
+	for h in s.get("arms", []):             # a kind's behaviours as the tool laid them (--only maker)
+		an.kinds[int(h[0])]["behaviours"][int(h[1])] = (h[2] as Array).map(func(v): return int(v))
 	KFMessages.reset()
 	var ball = world.get_node("UI/Compass")
 	ball.yaw = 0
@@ -1490,9 +1492,11 @@ static func _bytes_of(what: String, want: PackedByteArray, got: PackedByteArray)
 func _creatures_awake(b: PackedByteArray, an) -> String:
 	for k in 200:
 		var a = an.actors[k]
-		if a == null:
-			continue
 		var o := 0x88 * k
+		if a == null:
+			if int(b[o]) == 5:              # made by a volley
+				return "creature %d: the game has made one of kind %d, the port none" % [k, int(b[o + 2])]
+			continue
 		var up: bool = int(b[o]) != 0xFF and int(b[o + 9]) == 1
 		if int(b[o]) != int(a["cat"]) & 0xFF:
 			return "creature %d's category: the game %d, the port %d" % [k, int(b[o]), int(a["cat"])]

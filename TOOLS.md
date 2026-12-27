@@ -665,7 +665,9 @@ python3 tools/ending.py video        transcode M4, M5 and M6 into out/godot/open
 with the image laid in: `end_main` from the entry for every `overlay_arg`
 (12 of 12), `end_movie_rect` (6 of 6) and `end_play_movie` (9 of 9, the
 frame counter run up by 1, 2 or 3 a frame). `export` writes `ending.json`
-for the port, whose self-test holds `godot/ending.gd` to the model (31 of 31).
+for the port, whose self-test holds `godot/ending.gd` to the model (31 of 31). `sound_check`
+runs `sub_80011c24` and lists what it writes to the chip -- the main volume's two
+sides 0 and the control word 1 -- which `ending.gd sound_writes` gives alike.
 
 **`title.py`** — the title's menu, OPEN.EXE's: `title_layer_c`, the entries'
 pulse, `title_confirm_fade`, the fade a choice ends in (BOOT.md, "The
@@ -693,7 +695,8 @@ SPU `0x1010`). Put back, the buttons tested as one mask fails `title_menu`,
 and so does the choice flipped with no save. And the movies' picture
 (`movie_rect_check`): OPEN.EXE's own `sub_80013b6c` for the five indices and
 two past them, 7 of 7 -- movie 0 letterboxed, 176 lines from y 32, the rest
-whole; every movie given the whole screen fails 1. `export` writes `title.json`
+whole; every movie given the whole screen fails 1. All 0x30
+bytes the routine writes are held, over a record strewn before (8 of 8). `export` writes `title.json`
 from the game's own runs, which the self-test holds `godot/opening.gd`'s
 `layer_c`, `confirm_plan`, `title_menu`, `play_sound` and the bank's header
 to ("the title's menu").
@@ -1115,7 +1118,7 @@ order, the game's own, against the port's scene run by `player.gd _tick`
 python3 tools/worldframe.py                          level 0's sequences, and what they went through
 python3 tools/worldframe.py --export DIR [LEVEL ...] worldframes.json, for godot/framecheck.gd
                             [--seed N] [--sequences N] [--frames N]
-                            [--only fight|caster|blade|signal|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
+                            [--only fight|caster|maker|blade|signal|spell|talk|scene|use|item|creature|object|menu|pace|cross|bow|spin|through|away|load|save|start]
 godot-4 --headless --path DIR --script res://framecheck.gd [-- LEVEL ...]
 ```
 
@@ -1200,6 +1203,8 @@ after the frame. `vblank_count` goes on by four a frame on both sides, so the
 clocks of the zones (`+0x40`) are compared with the rest of the table. A frame a
 menu came up in is left out: its noises are `menuframe.py`'s.
 
+`maker` gives such a creature's volleys arm 0x76, which no record on the disc has,
+on both sides, so that it makes creatures instead;
 `caster` puts a player who stands it (HP 999) before a creature that throws
 volleys (opcode `0x19`), a kind as likely as another, and keeps in its reach:
 the bosses' own among them. `blade` puts a weapon with a spell of its own, or
