@@ -94,7 +94,9 @@ class Gltf:
         game fades it with, written as TEXCOORD_1 for godot/scroll.gd's shader;
         `cell` and `lit`, for the tiles, the (x, z) of the grid's cell each is
         of and its (lighting class, turn), as TEXCOORD_2 and 3, which Godot
-        hands a shader as CUSTOM0 (godot/terrain.gd).
+        hands a shader as CUSTOM0 (godot/terrain.gd); for the effects, the
+        corner of its quad a triangle lacks and which its own is
+        (godot/effects.gd faced).
         """
         n = len(pos)
         xs = [p[0] for p in pos]

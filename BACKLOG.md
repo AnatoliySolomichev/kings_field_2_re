@@ -1977,6 +1977,10 @@ came out alike to a few of 255. What did not, and is now:
   the console does where a corner of it is behind the eye or within H / 2 of it, and
   as deep as the table has it, the mean of its corners less 240 units, or 720
   more for an effect level with the eye or above it: a ring's foot shows through the floor it stands in;
+* **smoke and fire went one over the other in Godot's order**, by the middles of the
+  models, where the console has each face's own depth: closer now (`effects.gd _nearer`),
+  229 cells apart to 91 in the thickest of them. What is left is one model's faces
+  going between another's;
 * **a wall lit past white fogs from white** (`tile_prims`: NCCS, whose colour is held to
   a byte, then DPCS), where the port fogged the light as it stood and then held it:
   with the brightness turned up the walls stayed too light into the distance.
@@ -2004,7 +2008,10 @@ whole: the shader's rule for trees had
 drawn every wall that goes behind the eye toward the middle of the map, for two
 commits, and nothing that holds the state alone could see it.
 Left as it is: a large face of a wall or a creature that the console drops
-for the same reason, or for a corner behind the eye, is drawn here, clipped.
+for the same reason, or for a corner behind the eye, is drawn here, clipped
+(sat at a table, the console shows no table). And a tint of the whole screen, filed at depth
+0x30, leaves alone what is filed nearer: an arrow on the string, some 350 units
+from the eye, keeps its own colours while all else goes orange; here it is tinted.
 
 **Found later, and checked: which movie plays, and where the game goes when it is left (2026-12-26).**
 The name `str_play` makes of a record's byte, and of `rand` where the byte asks

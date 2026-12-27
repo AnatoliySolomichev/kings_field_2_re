@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-2092 functions in 89 files: **883 reproduce
-code of the game** and 1209 are the port's own
-(351 check, 57 data, 304 engine, 497 helper). 989 markers, 2058 addresses cited in
+2093 functions in 89 files: **883 reproduce
+code of the game** and 1210 are the port's own
+(351 check, 57 data, 305 engine, 497 helper). 989 markers, 2060 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -584,13 +584,13 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`_open`](godot/capture.gd#L186) | — port's own, *engine*: the two draw areas, their isbg 0, as SubViewports never cleared | |
 | [`_ink`](godot/capture.gd#L211) | — port's own, *engine*: a buffer drawn into with the next rendered frame | |
 | [`_draw_due`](godot/capture.gd#L220) | — port's own, *engine*: the GPU's textured quads into the buffer, as _quad's on an Image | |
-| [`_quad`](godot/capture.gd#L245) | — port's own, *engine*: the GPU's textured quad, as Image's resize, adjust_bcs and blit_rect_mask | |
-| [`_finish`](godot/capture.gd#L267) | — port's own, *engine*: screen_capture's end: the world let go | |
-| [`_exit_tree`](godot/capture.gd#L283) | — port's own, *engine*: the hold not left behind | |
-| [`_screen`](godot/capture.gd#L291) | — port's own, *engine*: the drawn buffer MoveImage copies, out of Godot's viewport | |
-| [`_keep`](godot/capture.gd#L306) | — port's own, *engine*: the GPU's transparent texel, on the kept frame | |
-| [`_s32`](godot/capture.gd#L314) | — port's own, *helper*: a word as the MIPS holds it | |
-| [`_s16`](godot/capture.gd#L320) | — port's own, *helper*: a halfword as sh leaves it, read back signed | |
+| [`_quad`](godot/capture.gd#L247) | — port's own, *engine*: the GPU's textured quad, as Image's resize, adjust_bcs and blit_rect_mask | |
+| [`_finish`](godot/capture.gd#L269) | — port's own, *engine*: screen_capture's end: the world let go | |
+| [`_exit_tree`](godot/capture.gd#L285) | — port's own, *engine*: the hold not left behind | |
+| [`_screen`](godot/capture.gd#L293) | — port's own, *engine*: the drawn buffer MoveImage copies, out of Godot's viewport | |
+| [`_keep`](godot/capture.gd#L308) | — port's own, *engine*: the GPU's transparent texel, on the kept frame | |
+| [`_s32`](godot/capture.gd#L316) | — port's own, *helper*: a word as the MIPS holds it | |
+| [`_s16`](godot/capture.gd#L322) | — port's own, *helper*: a halfword as sh leaves it, read back signed | |
 
 ### [`godot/card.gd`](godot/card.gd)
 
@@ -1029,15 +1029,16 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`_pose`](godot/effects.gd#L4550) | `game:0x8003ee44` draw_model_plain+0xaf8 | verified |
 | [`_put`](godot/effects.gd#L4570) | — port's own, *engine*: a material onto an effect's surface, skinned or not | |
 | [`_draw_plain`](godot/effects.gd#L4595) | `game:0x8003e34c` draw_model_plain | transcribed |
-| [`faced`](godot/effects.gd#L4627) | — port's own, *engine*: a mesh whose shader knows a corner's face | |
-| [`_light`](godot/effects.gd#L4678) | — port's own, *engine*: light_of's light into the effect's meshes, in the world's shader, at KFLight.semi_rate's rate (the flags +9, verified) | |
-| [`light_of`](godot/effects.gd#L4729) | `game:0x80041744` render_walk+0xc60 | verified |
-| [`_row_material`](godot/effects.gd#L4747) | `game:0x80037dd8` model_prims_semi+0x1ec | transcribed |
-| [`load_pages`](godot/effects.gd#L4769) | — port's own, *data*: the effects' pages and CLUT rows of the level | |
-| [`page_image`](godot/effects.gd#L4793) | — port's own, *engine*: the texels and the palette into the RGBA a material samples | |
-| [`draw_transform`](godot/effects.gd#L4849) | `game:0x800416d8` render_walk+0xbf4 | verified |
-| [`on_pane`](godot/effects.gd#L4876) | `game:0x8003f240` draw_model_plain+0xef4 | transcribed |
-| [`hand_basis`](godot/effects.gd#L4890) | `game:0x800358bc` view_pose_set+0xd4 | verified |
+| [`faced`](godot/effects.gd#L4633) | — port's own, *engine*: a mesh whose shader knows a corner's face | |
+| [`_nearer`](godot/effects.gd#L4675) | — port's own, *engine*: what Godot's order of the blending ones lacks of the ordering table's, which has each face by its own depth | |
+| [`_light`](godot/effects.gd#L4712) | — port's own, *engine*: light_of's light into the effect's meshes, in the world's shader, at KFLight.semi_rate's rate (the flags +9, verified) | |
+| [`light_of`](godot/effects.gd#L4763) | `game:0x80041744` render_walk+0xc60 | verified |
+| [`_row_material`](godot/effects.gd#L4781) | `game:0x80037dd8` model_prims_semi+0x1ec | transcribed |
+| [`load_pages`](godot/effects.gd#L4803) | — port's own, *data*: the effects' pages and CLUT rows of the level | |
+| [`page_image`](godot/effects.gd#L4827) | — port's own, *engine*: the texels and the palette into the RGBA a material samples | |
+| [`draw_transform`](godot/effects.gd#L4883) | `game:0x800416d8` render_walk+0xbf4 | verified |
+| [`on_pane`](godot/effects.gd#L4910) | `game:0x8003f240` draw_model_plain+0xef4 | transcribed |
+| [`hand_basis`](godot/effects.gd#L4924) | `game:0x800358bc` view_pose_set+0xd4 | verified |
 
 ### [`godot/ending.gd`](godot/ending.gd)
 
@@ -2396,18 +2397,18 @@ The whole file is the port's own: **check** — the running game, played at rand
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/scroll.gd#L201) | — port's own, *engine*: puts the shader in CODE on every material of the world | |
-| [`_swap`](godot/scroll.gd#L215) | `game:0x80035358` fog_range_set | transcribed |
+| [`_ready`](godot/scroll.gd#L212) | — port's own, *engine*: puts the shader in CODE on every material of the world | |
+| [`_swap`](godot/scroll.gd#L226) | `game:0x80035358` fog_range_set | transcribed |
 |  | `game:0x8003abfc` draw_tmd_object+0xf8 | transcribed |
-| [`world_of`](godot/scroll.gd#L238) | — port's own, *engine*: an imported material as the world's shader draws it | |
-| [`_solids`](godot/scroll.gd#L283) | — port's own, *engine*: what of a semi-transparent primitive the GPU does not blend | |
-| [`_page`](godot/scroll.gd#L303) | — port's own, *engine*: the pixels level_load's RTIM.T and the level before left at a page, as one texture or another | |
-| [`retexture`](godot/scroll.gd#L321) | — port's own, *engine*: the pages after object_trigger's RTIM.T alone, on every material already made | |
-| [`semi_of`](godot/scroll.gd#L336) | — port's own, *engine*: model_prims_semi's rate as one of Godot's blend modes, for the creatures light.gd's semi_rate draws so | |
-| [`_unhandled_input`](godot/scroll.gd#L363) | — port's own, *check*: F2: the darkening off and on, the port's own switch | |
-| [`set_bright`](godot/scroll.gd#L375) | `game:0x800422bc` render_frame+0x4 | verified |
-| [`_process`](godot/scroll.gd#L388) | — port's own, *engine*: the brightness every rendered frame (render_frame's first, 0x800422bc) and the terrain (terrain.gd); the scroll is step's | |
-| [`step`](godot/scroll.gd#L398) | `game:0x800351fc` texture_scroll_step | verified |
+| [`world_of`](godot/scroll.gd#L249) | — port's own, *engine*: an imported material as the world's shader draws it | |
+| [`_solids`](godot/scroll.gd#L294) | — port's own, *engine*: what of a semi-transparent primitive the GPU does not blend | |
+| [`_page`](godot/scroll.gd#L314) | — port's own, *engine*: the pixels level_load's RTIM.T and the level before left at a page, as one texture or another | |
+| [`retexture`](godot/scroll.gd#L332) | — port's own, *engine*: the pages after object_trigger's RTIM.T alone, on every material already made | |
+| [`semi_of`](godot/scroll.gd#L347) | — port's own, *engine*: model_prims_semi's rate as one of Godot's blend modes, for the creatures light.gd's semi_rate draws so | |
+| [`_unhandled_input`](godot/scroll.gd#L374) | — port's own, *check*: F2: the darkening off and on, the port's own switch | |
+| [`set_bright`](godot/scroll.gd#L386) | `game:0x800422bc` render_frame+0x4 | verified |
+| [`_process`](godot/scroll.gd#L399) | — port's own, *engine*: the brightness every rendered frame (render_frame's first, 0x800422bc) and the terrain (terrain.gd); the scroll is step's | |
+| [`step`](godot/scroll.gd#L409) | `game:0x800351fc` texture_scroll_step | verified |
 
 ### [`godot/selftest.gd`](godot/selftest.gd)
 
@@ -3362,15 +3363,15 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80034704` view_shade_forward+0x110 | [`godot/view.gd:197`](godot/view.gd#L197) | `func _run` | verified |
 | `game:0x800348f4` view_shade_back | [`godot/view.gd:171`](godot/view.gd#L171) | `func _shade` | verified |
 | `game:0x80034bf4` view_table_build | [`godot/view.gd:69`](godot/view.gd#L69) | `func build` | verified |
-| `game:0x800351fc` texture_scroll_step | [`godot/scroll.gd:397`](godot/scroll.gd#L397) | `func step` | verified |
-| `game:0x80035358` fog_range_set | [`godot/scroll.gd:213`](godot/scroll.gd#L213) | `func _swap` | transcribed |
+| `game:0x800351fc` texture_scroll_step | [`godot/scroll.gd:408`](godot/scroll.gd#L408) | `func step` | verified |
+| `game:0x80035358` fog_range_set | [`godot/scroll.gd:224`](godot/scroll.gd#L224) | `func _swap` | transcribed |
 | `game:0x80035598` sub_80035394+0x204 | [`godot/messages.gd:68`](godot/messages.gd#L68) | `func reset` | verified |
 | `game:0x800357e8` view_pose_set | [`godot/player.gd:4041`](godot/player.gd#L4041) | `func eye_basis` | verified |
-| `game:0x800358bc` view_pose_set+0xd4 | [`godot/effects.gd:4889`](godot/effects.gd#L4889) | `func hand_basis` | verified |
+| `game:0x800358bc` view_pose_set+0xd4 | [`godot/effects.gd:4923`](godot/effects.gd#L4923) | `func hand_basis` | verified |
 | `game:0x80035ca4` model_prims | [`godot/compass.gd:177`](godot/compass.gd#L177) | `func faces` | verified |
 | `game:0x80035ca4` model_prims | [`godot/menumodel.gd:362`](godot/menumodel.gd#L362) | `func draw` | verified |
-| `game:0x80037dd8` model_prims_semi+0x1ec | [`godot/effects.gd:4746`](godot/effects.gd#L4746) | `func _row_material` | transcribed |
-| `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:214`](godot/scroll.gd#L214) | `func _swap` | transcribed |
+| `game:0x80037dd8` model_prims_semi+0x1ec | [`godot/effects.gd:4780`](godot/effects.gd#L4780) | `func _row_material` | transcribed |
+| `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:225`](godot/scroll.gd#L225) | `func _swap` | transcribed |
 | `game:0x8003bb04` draw_tile | [`godot/terrain.gd:107`](godot/terrain.gd#L107) | `func _own` | verified |
 | `game:0x8003bfd0` draw_terrain | [`godot/terrain.gd:51`](godot/terrain.gd#L51) | `func draw` | verified |
 | `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:176`](godot/compass.gd#L176) | `func faces` | verified |
@@ -3400,7 +3401,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003ee30` draw_model_plain+0xae4 | [`godot/walk.gd:128`](godot/walk.gd#L128) | `func _parted` | verified |
 | `game:0x8003ee44` draw_model_plain+0xaf8 | [`godot/effects.gd:4549`](godot/effects.gd#L4549) | `func _pose` | verified |
 | `game:0x8003eec4` draw_model_plain+0xb78 | [`godot/light.gd:169`](godot/light.gd#L169) | `func semi_rate` | verified |
-| `game:0x8003f240` draw_model_plain+0xef4 | [`godot/effects.gd:4875`](godot/effects.gd#L4875) | `func on_pane` | transcribed |
+| `game:0x8003f240` draw_model_plain+0xef4 | [`godot/effects.gd:4909`](godot/effects.gd#L4909) | `func on_pane` | transcribed |
 | `game:0x8003ff6c` draw_model_lit+0xc68 | [`godot/light.gd:85`](godot/light.gd#L85) | `func unfogged` | transcribed |
 | `game:0x800400ac` draw_model_at_eye | [`godot/sky.gd:135`](godot/sky.gd#L135) | `func _process` | transcribed |
 | `game:0x80040568` model_of_type | [`godot/loot.gd:1190`](godot/loot.gd#L1190) | `func _made` | verified |
@@ -3428,8 +3429,8 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x800415b8` render_walk+0xad4 | [`godot/walk.gd:334`](godot/walk.gd#L334) | `func step` | verified |
 | `game:0x8004165c` render_walk+0xb78 | [`godot/effects.gd:4475`](godot/effects.gd#L4475) | `func _draw_all` | verified |
 | `game:0x8004167c` render_walk+0xb98 | [`godot/view.gd:279`](godot/view.gd#L279) | `func effect_seen` | verified |
-| `game:0x800416d8` render_walk+0xbf4 | [`godot/effects.gd:4848`](godot/effects.gd#L4848) | `func draw_transform` | verified |
-| `game:0x80041744` render_walk+0xc60 | [`godot/effects.gd:4728`](godot/effects.gd#L4728) | `func light_of` | verified |
+| `game:0x800416d8` render_walk+0xbf4 | [`godot/effects.gd:4882`](godot/effects.gd#L4882) | `func draw_transform` | verified |
+| `game:0x80041744` render_walk+0xc60 | [`godot/effects.gd:4762`](godot/effects.gd#L4762) | `func light_of` | verified |
 | `game:0x800418e4` render_walk+0xe00 | [`godot/props.gd:125`](godot/props.gd#L125) | `func tick` | verified |
 | `game:0x80041988` render_walk+0xea4 | [`godot/props.gd:161`](godot/props.gd#L161) | `func _draw_all` | verified |
 | `game:0x80041ad4` hud_sprite | [`godot/hud.gd:62`](godot/hud.gd#L62) | `func _switch` | verified |
@@ -3440,7 +3441,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80041f8c` sprite_digit | [`godot/messages.gd:93`](godot/messages.gd#L93) | `func sprite_digit` | verified |
 | `game:0x80041f9c` message_tick | [`godot/messages.gd:98`](godot/messages.gd#L98) | `func tick` | verified |
 | `game:0x800422b8` render_frame | [`godot/player.gd:1256`](godot/player.gd#L1256) | `func _render_frame` | verified |
-| `game:0x800422bc` render_frame+0x4 | [`godot/scroll.gd:374`](godot/scroll.gd#L374) | `func set_bright` | verified |
+| `game:0x800422bc` render_frame+0x4 | [`godot/scroll.gd:385`](godot/scroll.gd#L385) | `func set_bright` | verified |
 | `game:0x800422f0` render_frame+0x38 | [`godot/player.gd:1037`](godot/player.gd#L1037) | `func _see` | verified |
 | `game:0x80042330` render_frame+0x78 | [`godot/hud.gd:60`](godot/hud.gd#L60) | `func _switch` | verified |
 | `game:0x8004233c` render_frame+0x84 | [`godot/compass.gd:60`](godot/compass.gd#L60) | `func _pick` | verified |

@@ -4608,7 +4608,11 @@ func _draw_plain(k: int, s: int, node: Node3D, model: int, eye: Transform3D, pit
 	elif m[s + 9] & 0x80 == 0 and s32(s + 0x1C) <= roundi(-eye.origin.y * 1000.0):
 		bias += 0xF0
 	for mi in (lit[k][1] if lit.has(k) else []):
-		(mi as GeometryInstance3D).set_instance_shader_parameter("bias", float(bias))
+		var g := mi as GeometryInstance3D
+		g.set_instance_shader_parameter("bias", float(bias))
+		# what blends goes one over another as deep as its faces are filed, where Godot goes by its middle
+		var near: float = (g as MeshInstance3D).mesh.get_meta("near", 0.0) if g is MeshInstance3D and (g as MeshInstance3D).mesh else 0.0
+		g.sorting_offset = 100.0 if bias == NO_BIAS else near * g.global_transform.basis.get_scale().x - bias * 0.004
 
 
 const POSED := [0x51, 0x5A, 0x5B]   # the bank's three with animations (tools/anim.py BANK_ANIMATED)
@@ -4618,9 +4622,11 @@ const NO_BIAS := 1000000             # laid on the screen: no face asked how nea
 # The faces of an effect's model apart, each corner with the other two beside
 # it (CUSTOM1, its w 2, and CUSTOM2), so that scroll.gd's shader can leave out
 # the ones the console does: a face wider than 1023 dots or taller than 511,
-# which its GPU does not draw, one that NCLIP finds turned away by corners held to
+# which its GPU does not draw a triangle of, one that NCLIP finds turned away by corners held to
 # the GTE's 1024 dots (a corner behind the eye turns it), and one whose depth, a quarter of its corners'
-# mean and the bias, falls out of the ordering table (0x80037f50). It is what
+# mean and the bias, falls out of the ordering table (0x80037f50). A quad is
+# tried whole, by its first three corners (0x80037ff8) and by the depth of all
+# four (0x800387a4), so each corner has the fourth of its quad (CUSTOM0). It is what
 # keeps a fire ball that bursts about the eye from filling the screen: of the
 # sixty-four faces of each of its eight spheres three or five are left.
 # @port engine -- a mesh whose shader knows a corner's face
@@ -4644,17 +4650,45 @@ static func faced(mesh: Mesh) -> ArrayMesh:
 			made[kind] = to
 		var one := PackedFloat32Array()
 		var two := PackedFloat32Array()
+		var quad := PackedFloat32Array()        # tools/level3d.py's: the corner of its quad a triangle lacks, and which its own is
+		var has = ar[Mesh.ARRAY_CUSTOM0]
 		for j in order.size():
 			var b := had[order[j - j % 3 + (j + 1) % 3]]
 			var c := had[order[j - j % 3 + (j + 2) % 3]]
 			one.append_array([b.x, b.y, b.z, 2.0])
 			two.append_array([c.x, c.y, c.z, 0.0])
+			quad.append_array((has as PackedFloat32Array).slice(4 * order[j], 4 * order[j] + 4) if has is PackedFloat32Array else [0.0, 0.0, 0.0, 0.0])
+		made[Mesh.ARRAY_CUSTOM0] = quad
 		made[Mesh.ARRAY_CUSTOM1] = one
 		made[Mesh.ARRAY_CUSTOM2] = two
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made, [], {},
-			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 		out.surface_set_material(i, mesh.surface_get_material(i))
+	out.set_meta("near", _nearer(out))
 	return out
+
+
+# How much nearer than a model's middle the faces turned to the eye are, on
+# the mean, looked at from its six sides: two thirds of the radius for a
+# sphere, nothing for a flat flame.
+# @port engine -- what Godot's order of the blending ones lacks of the ordering table's, which has each face by its own depth
+static func _nearer(mesh: ArrayMesh) -> float:
+	var middle := mesh.get_aabb().get_center()
+	var sum := 0.0
+	var sides := 0
+	for side in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+		var far := 0.0
+		var n := 0
+		for i in mesh.get_surface_count():
+			var v: PackedVector3Array = mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			for j in range(0, v.size(), 3):
+				if (v[j + 2] - v[j]).cross(v[j + 1] - v[j]).dot(side) > 1e-9:
+					far += ((v[j] + v[j + 1] + v[j + 2]) / 3.0 - middle).dot(side)
+					n += 1
+		if n > 0:
+			sum += far / n
+			sides += 1
+	return sum / sides if sides > 0 else 0.0
 
 
 var lit := {}                      # slot -> [its node, its meshes, [mesh, surface, world material, its own]..., the rate, the light's key, the palette row]

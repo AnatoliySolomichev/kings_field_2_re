@@ -7708,9 +7708,15 @@ bias: -0x3c for an effect, 0xf0 more for a place level with the eye or above it
 (`0x8003e6b8`; not with the flags' 0x80), 0x14 for `+8` 0xc. No depth, or a sum outside 0..0x1fff,
 and it is not filed (`0x80037f50`). And the GPU leaves out a triangle with two corners
 more than 1023 dots apart across or 511 down. So a spell that bursts about the eye
-loses nearly all its faces, and one that stands in the floor shows over it. The port
+loses nearly all its faces, and one that stands in the floor shows over it. A quad
+is tried whole, by its first three corners (`0x80037ff8`), and filed at the mean of all four
+(`0x800387a4`). The port
 does all of it in `scroll.gd`'s shader, for the bank's models that are not
-posed (`effects.gd faced`).
+posed (`effects.gd faced`; a quad's fourth corner comes with the mesh, `tools/level3d.py
+build_effects_gltf`). Which of two effects goes over the other -- smoke, which takes away, and
+fire, which adds, do not come out alike both ways -- is the filed depth's too, face
+by face; Godot orders whole models by their middles, so each is put nearer by what the
+faces turned to the eye are nearer than that, and by the bias (`effects.gd _nearer`).
 
 **The light and the rate.** Each of the four arms hands `draw_model_plain`
 the same five more (`0x80041744` the first): the floor `+0xa` as `a0`, the

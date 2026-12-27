@@ -218,6 +218,8 @@ func _ink(i: int) -> void:
 # under the colour, 320 by 240 stretched to the buffer.
 # @port engine -- the GPU's textured quads into the buffer, as _quad's on an Image
 func _draw_due(i: int) -> void:
+	if i >= subs.size():                 # the calls over before it was drawn (_finish)
+		return
 	var pen: Node2D = (subs[i] as SubViewport).get_child(0)
 	var k := Vector2((subs[i] as SubViewport).size) / Vector2(SIZE)
 	for d in due[i]:

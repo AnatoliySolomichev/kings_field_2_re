@@ -136,7 +136,18 @@ void vertex() {
 		vec3 c = dot_of((MODELVIEW_MATRIX * vec4(CUSTOM2.xyz, 1.0)).xyz);
 		vec3 size = max(a, max(b, c)) - min(a, min(b, c));
 		float depth = floor((a.z + b.z + c.z) / 12.0);
-		float turned = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);      // NCLIP
+		vec3 p = a; vec3 q = b; vec3 r = c;
+		float part = CUSTOM0.w;
+		if (part > 0.5) {          // a quad's: tried by its first three corners, and as deep as its four
+			vec3 d = dot_of((MODELVIEW_MATRIX * vec4(CUSTOM0.xyz, 1.0)).xyz);
+			depth = floor(floor((a.z + b.z + c.z + d.z) / 4.0) / 4.0);
+			if (part > 1.5) {
+				p = d;             // Godot's order is glTF's the other way round
+				q = part < 2.5 ? a : part < 3.5 ? b : c;
+				r = part < 2.5 ? c : part < 3.5 ? a : b;
+			}
+		}
+		float turned = (q.x - p.x) * (r.y - p.y) - (r.x - p.x) * (q.y - p.y);      // NCLIP
 		if (turned <= 0.0 || size.x > 1023.0 || size.y > 511.0 || depth < 1.0 || depth + bias < 0.0 || depth + bias > 8191.0) {
 			VERTEX = vec3(0.0);
 		} else {

@@ -710,7 +710,7 @@ def material_for(g, mats, out, lv, key, vram, lit4=True):
 FRONT = ((0, 2, 1), (1, 2, 3))      # a primitive's triangles as glTF winds a face the game's NCLIP lets by
 
 
-def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0)):
+def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0), quads=None):
     """Append one model's triangles into `groups`, keyed by (tpage, clut, semi).
 
     **Which side a face has.** model_prims, model_prims_flag40,
@@ -740,6 +740,9 @@ def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0)):
 
     `place` maps a model vertex to world space, `colour` gives a primitive its
     rgb, and `normal_of` maps a model normal the same way `place` maps a vertex.
+    `quads`, a dict, takes for each corner in `groups` the one its triangle
+    lacks of the primitive's four, and which it is itself: 0 of a triangle, 1
+    of a quad's first half, 2 to 4 the corners of the second, in their order.
     """
     for obj in objs:
         for pr in obj.prims:
@@ -760,9 +763,12 @@ def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0)):
                 continue
             bag = groups.setdefault((pr.tpage, pr.clut, bool(pr.mode & 2)),
                                     ([], [], [], [], []))
-            for tri in FRONT[:1 + pr.quad]:
-                for i in tri:
+            for half, tri in enumerate(FRONT[:1 + pr.quad]):
+                for at, i in enumerate(tri):
                     rgb = rgbs[i]
+                    if quads is not None:
+                        quads.setdefault((pr.tpage, pr.clut, bool(pr.mode & 2)), []).append(
+                            (*pts[3 - 3 * half], 2 + at if half else 1) if pr.quad else (0.0, 0.0, 0.0, 0))
                     bag[0].append(pts[i])
                     bag[1].append(nrms[i])
                     u, v = pr.uvs[i]
@@ -894,7 +900,11 @@ def build_effects_gltf(lv, out="out/godot"):
     effects.gd lights the rest at the draw through the world's shader, by
     what render_walk hands draw_model_plain -- the cell's class, the second
     class +0xc and how far +0x12 -- and draws them at the rate the flags +9
-    ask (5, nearly every effect's: all of it added)."""
+    ask (5, nearly every effect's: all of it added). Each corner carries the
+    fourth of its quad besides (emit_object's `quads`): the walkers try a
+    quad whole, by its first three corners and by the depth of all four; not
+    the three whose faces move, which KFAnim's skin rebuilds."""
+    import anim
     import modelbank
     vram = object_vram(lv)
     look = lighting.table()
@@ -907,13 +917,14 @@ def build_effects_gltf(lv, out="out/godot"):
         except ValueError:
             continue                        # holds no TMD: not resident
         for k, obj in enumerate(objs):      # +4 from 0x80 draws object +4 & 0x7f
-            groups = {}
+            groups, quads = {}, {}
             emit_object([obj], lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
                         lambda raw: shade_opaque(raw, llm, lcm, bk), groups,
-                        fog=fog_of(look, 0))
+                        fog=fog_of(look, 0), quads=quads)
             prims = []
             for key, (pos, nrm, uv, col, fogs) in groups.items():
-                pr = g.primitive(pos, nrm, uv, col, fogs)
+                four = [None if m in anim.BANK_ANIMATED else [q[i:i + 2] for q in quads[key]] for i in (0, 2)]
+                pr = g.primitive(pos, nrm, uv, col, fogs, *four)
                 pr["material"] = material_for(g, mats, out, lv, key, vram, lit4=False)
                 prims.append(pr)
                 keys.add(key)
