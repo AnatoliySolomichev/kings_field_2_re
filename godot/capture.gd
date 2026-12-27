@@ -46,20 +46,33 @@ var last := false                     # the last frame on the screen, a frame to
 var view: TextureRect
 var subs := []                        # the two buffers on a screen, and what each has still to draw
 var due := [[], []]
+var first := [null, null]             # and what each holds as the calls begin
+var laid := [false, false]            # which is in it
 var keep_tex: ImageTexture = null     # the frame kept, on a screen
+var bit_tex: ImageTexture = null      # and its pixels' bit 15, until a buffer of its own holds both
+static var eyes := [null, null]       # where the camera stood for the last two frames of the game's
 var began := false                    # a call has drawn: the next one keeps its last frame
 
 # A texel that comes to 0x0000 is not drawn, but for the frame the buffers begin
-# with (alpha 1).
+# with (alpha 1); one of 0x8000 is, black. A pixel's bit 15 goes with it, as
+# the GPU copies it: a buffer's alpha.
 const INK := """
 shader_type canvas_item;
+render_mode blend_disabled;
+uniform sampler2D bits : filter_nearest;
+uniform bool apart = false;             // bit 15 is `bits`', not the texture's alpha
 varying vec4 tint;                      // the colour over 0x100, which twice the texel is
 void vertex() { tint = COLOR; }
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
-	if (tint.a < 0.9 && all(lessThan(c.rgb, vec3(8.0 / 255.0)))) { discard; }
-	COLOR = vec4(min(c.rgb * tint.rgb * 2.0, vec3(1.0)), 1.0);
+	float bit = (apart ? texture(bits, UV).r : c.a) > 0.5 ? 1.0 : 0.0;
+	if (tint.a < 0.9 && bit < 0.5 && all(lessThan(c.rgb, vec3(8.0 / 255.0)))) { discard; }
+	COLOR = vec4(min(c.rgb * tint.rgb * 2.0, vec3(1.0)), bit);
 }
+"""
+const SHOW := """
+shader_type canvas_item;
+void fragment() { COLOR = vec4(texture(TEXTURE, UV).rgb, 1.0); }
 """
 
 
@@ -72,8 +85,18 @@ func _ready() -> void:
 	view.stretch_mode = TextureRect.STRETCH_SCALE
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = SHOW
+	view.material = ShaderMaterial.new()
+	(view.material as ShaderMaterial).shader = sh
 	add_child(view)
 	visible = false
+
+
+# Where the camera stood for a frame of the game's.
+# @port engine -- what the buffer not drawn last holds: the frame before
+static func saw(eye: Transform3D) -> void:
+	eyes = [eyes[1], eye]
 
 
 # The calls one frame of object_interpreter's makes, by their dir, played in
@@ -87,7 +110,7 @@ func play(calls: Array) -> void:
 	if visible:
 		return
 	if DisplayServer.get_name() != "headless":
-		_open(get_viewport().get_texture().get_image())
+		_open()
 	else:
 		var img := _screen(get_viewport())
 		bufs = [img, img.duplicate()]
@@ -161,6 +184,8 @@ func _begin(dir: int) -> void:
 		kept = _keep(bufs[drawn])
 	elif began:
 		keep_tex = ImageTexture.create_from_image((texs[drawn] as Texture2D).get_image())
+		for v in subs:
+			((v.get_child(1) as Node2D).material as ShaderMaterial).set_shader_parameter("apart", false)
 	began = true
 	packets = frames(GREY, SIZE.x, SIZE.y, dir)
 
@@ -181,10 +206,42 @@ func _frame(fr: Array) -> void:
 	(texs[drawn] as ImageTexture).update(buf)
 
 
-# The two buffers on a screen, both holding the frame kept.
+# The window's picture of the world as it stood, with the camera at `eye`:
+# its colours, or the bit 15 of what they are. The player has not been moved
+# yet, and nothing of it reaches the screen.
+# @port engine -- the drawing buffer's own bits, made again by Godot's renderer
+func _again(eye: Transform3D, bit: bool) -> Image:
+	var cam := get_viewport().get_camera_3d()
+	var scroll := get_node_or_null("../Scroll")
+	var was := cam.global_transform
+	cam.global_transform = eye
+	cam.force_update_transform()
+	if bit and scroll != null:
+		scroll.stp(true)
+	RenderingServer.force_draw(false)
+	var img := get_viewport().get_texture().get_image()
+	if bit and scroll != null:
+		scroll.stp(false)
+	cam.global_transform = was
+	cam.force_update_transform()
+	return img
+
+
+# The two buffers on a screen: the one drawn last the frame kept, the other
+# the frame before it, made again with the eye where it was then.
 # @port engine -- the two draw areas, their isbg 0, as SubViewports never cleared
-func _open(img: Image) -> void:
+func _open() -> void:
+	var img := get_viewport().get_texture().get_image()
+	var held := [img, img]
+	var bits := [img, img]
+	if get_viewport().get_camera_3d() != null and eyes[1] != null:
+		bits[0] = _again(eyes[1], true)
+		bits[1] = bits[0]
+		if eyes[0] != null:
+			held[1] = _again(eyes[0], false)
+			bits[1] = _again(eyes[0], true)
 	keep_tex = ImageTexture.create_from_image(img)
+	bit_tex = ImageTexture.create_from_image(bits[0])
 	var sh := Shader.new()
 	sh.code = INK
 	texs = []
@@ -195,22 +252,41 @@ func _open(img: Image) -> void:
 		v.transparent_bg = true                # its alpha is written too, which is 0 to begin with
 		v.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
 		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		var pen := Node2D.new()
-		pen.material = ShaderMaterial.new()
-		(pen.material as ShaderMaterial).shader = sh
-		pen.draw.connect(_draw_due.bind(i))
-		v.add_child(pen)
+		for j in 2:                            # what it holds to begin with, then the calls' quads
+			var pen := Node2D.new()
+			var ink := ShaderMaterial.new()
+			ink.shader = sh
+			ink.set_shader_parameter("apart", true)
+			ink.set_shader_parameter("bits", ImageTexture.create_from_image(bits[i]) if j == 0 else bit_tex)
+			pen.material = ink
+			pen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST    # as the GPU samples it
+			v.add_child(pen)
+			pen.draw.connect(_draw_first.bind(i) if j == 0 else _draw_due.bind(i))
 		add_child(v)
 		subs.append(v)
 		texs.append(v.get_texture())
-		due[i] = [[keep_tex, []]]
+		first[i] = ImageTexture.create_from_image(held[i])
+		laid[i] = false
+		due[i] = []
 		_ink(i)
 
 
 # @port engine -- a buffer drawn into with the next rendered frame
 func _ink(i: int) -> void:
 	(subs[i] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
-	((subs[i] as SubViewport).get_child(0) as Node2D).queue_redraw()
+	for j in 2:
+		((subs[i] as SubViewport).get_child(j) as Node2D).queue_redraw()
+
+
+# What a buffer holds as the calls begin.
+# @port engine -- the world's frame already in the draw area
+func _draw_first(i: int) -> void:
+	if i >= subs.size() or laid[i]:
+		return
+	var v := subs[i] as SubViewport
+	(v.get_child(0) as Node2D).draw_texture_rect(first[i], Rect2(Vector2.ZERO, Vector2(v.size)), false,
+		Color(0.5, 0.5, 0.5))
+	laid[i] = true                          # the texture itself is kept: the drawing only names it
 
 
 # The POLY_FT4s a buffer has to draw, one frame of the call's after another:
@@ -220,12 +296,9 @@ func _ink(i: int) -> void:
 func _draw_due(i: int) -> void:
 	if i >= subs.size():                 # the calls over before it was drawn (_finish)
 		return
-	var pen: Node2D = (subs[i] as SubViewport).get_child(0)
+	var pen: Node2D = (subs[i] as SubViewport).get_child(1)
 	var k := Vector2((subs[i] as SubViewport).size) / Vector2(SIZE)
 	for d in due[i]:
-		if (d[1] as Array).is_empty():
-			pen.draw_texture_rect(d[0], Rect2(Vector2.ZERO, Vector2(SIZE) * k), false,
-				Color(0.5, 0.5, 0.5))
 		for q in d[1]:
 			var col := (int(q[21]) & 0xF) * 64 - 0x140 + int(q[12])
 			var to := Rect2(q[4], q[5], q[6] - q[4], q[9] - q[5])
@@ -272,6 +345,8 @@ func _finish() -> void:
 	dirs = []
 	kept = null
 	keep_tex = null
+	bit_tex = null
+	first = [null, null]
 	view.texture = null
 	for v in subs:
 		(v as Node).queue_free()

@@ -473,9 +473,8 @@
   "0x8003daec": {
    "name": "screen_capture",
    "kind": "drawing",
-   "status": "partial",
-   "port": "capture.gd (KFCapture): the frame drawn last kept and its 32 frames drawn back into two buffers in turn, not cleared, a vertical blank each, the screen showing the one drawn the frame before and the world held; the packets of every frame held to the game's own (KFCapture.frames, tools/routines.py: 40 of 40 runs, every field); loot.gd _teleports plays opcode 0xe8's two calls",
-   "missing": "the console keeps a black texel with the STP bit (0x8000) solid where the port takes every texel that comes to 0 in 15 bits as see-through -- in the 20 snapshots' frame buffers 0x0000 is 0 to 12% of the screen and 0x8000 under 3% but in one; the buffer drawn first holds the frame before the kept one on the console and the kept one here; not yet seen on a screen (PLAYTEST)"
+   "status": "done",
+   "port": "capture.gd (KFCapture): the frame drawn last kept and its 32 frames drawn back into two buffers in turn, not cleared, a vertical blank each, the screen showing the one drawn the frame before and the world held; the buffer drawn first begins with the frame before the kept one, made again with the eye where it was (_again), and every pixel has its bit 15 beside it, by which a black one is solid or not drawn (scroll.gd stp); the packets of every frame held to the game's own (KFCapture.frames, tools/routines.py: 40 of 40 runs, every field); loot.gd _teleports plays opcode 0xe8's two calls"
   },
   "0x8003f304": {
    "name": "draw_model_lit",

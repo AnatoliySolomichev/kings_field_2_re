@@ -1262,6 +1262,9 @@ func _render_frame() -> void:
 	KFMessages.render_step()
 	_to_godot()
 	_see()
+	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if eye != null:
+		KFCapture.saw(eye.global_transform)
 	var cp := get_node_or_null("../UI/Compass")
 	if cp and cp.has_method("render_step"):
 		cp.render_step()

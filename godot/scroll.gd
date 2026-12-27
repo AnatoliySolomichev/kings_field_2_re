@@ -70,6 +70,7 @@ uniform bool scrolls = false;
 uniform bool cued = true;
 uniform bool lit4 = false;
 uniform float bright = 1.0;
+uniform bool stp = false;      // not the picture but its texels' bit 15 (capture.gd)
 uniform bool viewed = false;
 uniform sampler2D drawn : filter_nearest;
 uniform bool looked = false;
@@ -180,6 +181,9 @@ void fragment() {
 	}
 	ALBEDO = screen(c.rgb * clamp(lit + cue * (vec3(%.6f) - lit), vec3(0.0), vec3(255.0 / 128.0)));
 	%s
+	if (stp) {
+		ALBEDO = vec3(abs(c.a * 255.0 - 252.0) < 0.5 ? 0.0 : 1.0);
+	}
 }
 """
 const CUT := "ALPHA = c.a;\n\tALPHA_SCISSOR_THRESHOLD = 0.5;"
@@ -187,7 +191,7 @@ const CUT := "ALPHA = c.a;\n\tALPHA_SCISSOR_THRESHOLD = 0.5;"
 # others, which tools/rtim.py page leaves at 252, are drawn solid,
 # in a pass of their own (_solids).
 const IS_SOLID := "abs(c.a * 255.0 - 252.0) < 0.5"
-const RATED := "if (c.a < 0.01 || " + IS_SOLID + ") { discard; }\n\tALPHA = c.a;"
+const RATED := "if (c.a < 0.01 || " + IS_SOLID + ") { discard; }\n\tALPHA = c.a;\n\tif (stp) { ALPHA = 1.0; }"
 const SOLIDS := "if (!(" + IS_SOLID + ")) { discard; }"
 
 # A model drawn semi-transparent as a whole (model_prims_semi, light.gd
@@ -373,6 +377,15 @@ func semi_of(m: ShaderMaterial, rate: int) -> ShaderMaterial:
 	every.append(s)
 	_solids(s, str(code[0]))
 	return s
+
+
+# The world drawn white where what it draws has the STP bit and black where not,
+# for one picture nobody sees: the bit the GPU writes beside a pixel's colour,
+# by which a black one of a kept frame is solid or not drawn (capture.gd).
+# @port engine -- bit 15 of the frame buffer, as a picture of its own
+func stp(on: bool) -> void:
+	for s in every:
+		s.set_shader_parameter("stp", on)
 
 
 # @port check -- F2: the darkening off and on, the port's own switch

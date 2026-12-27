@@ -5808,7 +5808,15 @@ second keeps the first's last frame. The packets of every frame are held
 to the game's own (`tools/routines.py capture_cases`, 40 of 40, every
 field); `godot/capture.gd` draws them on the GPU into two buffers of the
 window's size in turn, never cleared (headless, into two Images of 320 by 240;
-PLAYTEST 108).
+PLAYTEST 108). Since 2026-12-27 the two begin as the console's do: the one
+drawn last with the kept frame, the other with the frame before it, which the
+port draws again with the eye where it was then; and beside every pixel goes
+its bit 15 (the texel's STP bit, which the GPU writes with the colour and a
+textured face copies on), by which a black pixel of the kept frame is solid
+or not drawn: 17 thousand of 77 at the teleport of cell (28, 29), a thousand
+of them solid. Beside the same quads worked out pixel by pixel on those four
+pictures, 64 frames of a window of 320 by 240 are within 2% of the pixels on
+the whole, the rest texels rounded the other way.
 
 **Opcode `0xe7`, the same teleport behind a fade** (`0x8004a120`), which no
 level places: the rectangle and the place are read as `0xe8` reads them, and
