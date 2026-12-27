@@ -1043,8 +1043,8 @@ def build_held_gltf(lv, out="out/godot", weapons=HELD_WEAPONS):
         o = tmd.find_tmd(raw)
         data = raw[o:]
         _idv, _flags, nobj = struct.unpack_from("<3I", data, 0)
-        objs = [tmd.Obj(data, struct.unpack_from("<7i", data, tmd.HDR + 28 * k))
-                for k in range(nobj)]
+        objs = tmd.prepared([tmd.Obj(data, struct.unpack_from("<7i", data, tmd.HDR + 28 * k))
+                             for k in range(nobj)])
         groups = {}
         emit_object(objs, lambda v: (v[0] / UNIT, -v[1] / UNIT, -v[2] / UNIT),
                     lambda raw: shade_opaque(raw, llm, lcm, bk), groups,
@@ -1800,6 +1800,7 @@ SKY_CLASS = 0xF0
 SKY_MODEL_BASE = 0xDD        # model_table[type - 0xdd], at 0x80040fe0
 SKY_LIFT = 0x64              # the view-space translation, 0x800400e8
 ZONE_CLASS = 0xE3
+SKY_MODES = (0x30, 0x34, 0x38, 0x3C)      # the faces draw_model_at_eye's walker has an arm for (0x80039428), & 0xfd
 
 
 def build_sky_gltf(lv, out="out/godot"):
@@ -1825,6 +1826,12 @@ def build_sky_gltf(lv, out="out/godot"):
     o = skies[0]
     index = o["type"] - SKY_MODEL_BASE
     _flags, objs = modelbank.load(index)
+    # Level 25's, an earth among stars, is all of unlit flat faces, which the
+    # walker passes over: the game draws nothing there, the port with F4 only.
+    if not any(pr.mode & 0xFD in SKY_MODES for ob in objs for pr in ob.prims):
+        doc["drawn"] = False
+        with open(f"{out}/sky{lv:02d}.json", "w") as f:
+            json.dump(doc, f, separators=(",", ":"))
     look = lighting.table()
     llm, lcm, bk = light_class(look, o["tail"][3] & 0x7F, 0)
     rx, ry, rz = o["angles"]

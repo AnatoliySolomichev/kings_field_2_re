@@ -2298,7 +2298,18 @@ blended with what is behind it at the texture page's rate -- tpage bits 5 and 6:
 0 half and half, 1 adds, 2 subtracts, 3 adds a quarter -- any other colour is
 drawn solid, and colour 0 is not drawn at all. Across the game 11 318 textured
 primitives carry ABE: 7916 at rate 0, 3045 at rate 1, 356 at rate 3 and one at
-rate 2. On level 0 the tiles have sixteen, and all sixteen are the water, whose
+rate 2 -- on the disc. **A model loses its rate as the game makes it ready**:
+`model_install` and the bank's `0x80042ba8` call `0x8003591c`, whose arms (a
+jump table at `0x80011be0`, one for each lit kind of face) take every reference
+times eight and put `& 0xff9f` on the page of a textured face. So a model's
+blending faces go half and half, whatever the disc says, but where it is drawn
+semi-transparent whole and `model_prims_semi` puts the flags' rate in. The
+339 models in the snapshots' memory are as that leaves them, and
+`tools/tmd.py prepared` is it: 1428 of 1428 models, 3721 of their faces losing a
+rate (`tools/picture.py --ready`). The level's tiles are not made ready and keep
+theirs (levels 1, 2, 6, 17, 20 and 22 have 196 that add). Until 2026-12-27 the port
+added where the disc says so: level 17's crystals and the last boss's wings
+and sword stood solid white. On level 0 the tiles have sixteen, and all sixteen are the water, whose
 CLUT has STP on every colour but 0.
 
 The port drew them all solid, so its water was a bright blue sheet where the
@@ -2560,6 +2571,13 @@ vertex out along its own direction to just inside the far plane and writes no
 depth, so it shows only where nothing nearer was drawn -- the back of the
 ordering table by other means. `tools/shots.py inv1` puts the port's clouds
 where the game's are.
+
+**Level 25's is never seen.** Its dome is model 43, an earth among stars, of
+sixty-four faces that carry no light (0x25, 0x2d), and the walker
+`draw_model_at_eye` hands its model to, `0x80039428`, has arms for 0x30, 0x34,
+0x38 and 0x3c alone: every face is passed over, and the last level's sky is the
+black behind it. (`MO.T` 392 is the same model again, and no other on the disc has
+an unlit textured face.) The port draws it with F4 only (IMPROVEMENTS.md 4).
 
 **The sky a crossing keeps.** Each time `render_walk` passes the sky's
 record, drawn or not (`0x8004104c`), it copies its 0x44 bytes to
@@ -7640,13 +7658,18 @@ whatever the eye's: the particles (`+8` 5) face the eye; **8** `hand_matrix`
 props are (no effect on the disc takes it); **0xc** none, and with none
 `draw_model_plain` takes the place `+0x18` as it stands for the translation
 (`0x8003e600`) where the others have the view's turn of its offset from the
-eye (`0x8003e558`), and its light from the player's own cell: a place in the
-eye's own space, x right, y down, z ahead. The view's translation is 0 in
-every snapshot, so the eye is that space's origin. A mark is model `0x40`, an
-eight-sided band 4096 across and 1024 high, at a sixteenth: a band 512
-across, level with the eye, 160 to its right and 120 below it, turning about
-its upright by 0x40, -0x100 or -0x40 a frame (`0x8005b5e4`), and the half of
-it ahead of the eye shows low on the screen. The sparkles are 0x400 ahead.
+eye (`0x8003e558`), its light from the player's own cell -- **and what comes out
+of the matrix for the screen**: each corner goes through MVMVA alone, MAC1 and
+MAC2 are its x and y in dots, and every face is filed at the depth the caller
+names, 0x14 for an effect (`0x8003f0a0`, `0x8003f240`), before all of the world.
+So (0xa0, 0x78), where the marks and the sparkles stand, is the middle of the
+screen; a sparkle's dots lie over the whole of it, and a mark, model `0x40`, an
+eight-sided band 4096 across and 1024 high at a sixteenth, is 256 dots across
+its middle and 64 high, turning about its upright by 0x40, -0x100 or -0x40 a
+frame (`0x8005b5e4`). *Withdrawn 2026-12-27:* this said a place in the eye's own
+space, 160 to its right and 120 below. The matrix in the GTE was held to the
+game's, 400 of 400, and what is done with it was not read; a whole frame drawn
+by the game's own code showed it (`tools/picture.py`; `effects.gd on_pane`).
 **Against the game's own** (`tools/routines.py draw_matrix_cases`): the loop
 over one slot, run until `draw_model_plain` has its matrix in the GTE
 (`0x8003ee00`), over random views (`view_pose_set` lays the view matrix),

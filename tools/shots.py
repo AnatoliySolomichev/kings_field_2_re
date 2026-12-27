@@ -134,11 +134,10 @@ def poses(only=()):
     return out
 
 
-def _virtual():
+def _virtual(name="wayland-9"):
     """A kwin of its own drawing into memory, on a bus of its own; [the
     process, the socket's name]."""
     import time
-    name = "wayland-9"
     kwin = subprocess.Popen(
         ["dbus-run-session", "--", "kwin_wayland", "--virtual", "--width", "1400", "--height", "900",
          "--socket", name, "--no-lockscreen", "--no-global-shortcuts"],

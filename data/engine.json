@@ -426,7 +426,7 @@
    "name": "tmd_prim_walk",
    "kind": "drawing",
    "status": "done",
-   "port": "tools/tmd.py reads each model as this leaves it -- the texture words times eight (0x80035ab4)"
+   "port": "tools/tmd.py prepared: each model as this leaves it, the references times eight and the rate out of a textured face's page (& 0xff9f), 1428 of 1428 (tools/picture.py --ready)"
   },
   "0x80035c44": {
    "name": "sub_80035c44",

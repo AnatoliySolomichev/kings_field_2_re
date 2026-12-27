@@ -250,6 +250,21 @@ def model_of(type_id, level=0):
     return ("MO", n) if n < MO_COUNT else ("MOF", n - MO_COUNT)
 
 
+def prepared(objs):
+    """A model as the game makes it ready (0x8003591c, which model_install and
+    the bank's 0x80042ba8 call on it): its references taken times eight, which
+    Prim has undone, and the rate out of every textured face's page (`& 0xff9f`).
+    So of the 4000 faces the disc asks to add or take away all come out half and
+    half, but for a model drawn semi-transparent whole, whose rate is its
+    flags'. The 339 models in the snapshots' memory are so, byte for byte
+    (tools/picture.py --ready). A level's tiles are not made ready: they keep theirs."""
+    for o in objs:
+        for p in o.prims:
+            if p.tex and not p.mode & 1:      # an unlit face has no arm there, nor in any walker
+                p.tpage &= ~0x60
+    return objs
+
+
 def load(name, entry, path=None):
     data = TArc(path or ARCHIVES[name]).raw(entry)
     off = find_tmd(data)
@@ -261,7 +276,7 @@ def load(name, entry, path=None):
         raise ValueError(f"{name}[{entry}] is not a TMD (id {idv:#x})")
     objs = [Obj(data, struct.unpack_from("<7i", data, HDR + 28 * i))
             for i in range(nobj)]
-    return flags, objs
+    return flags, objs if name == "RTMD" else prepared(objs)
 
 
 def render(objs, path, size=256, yaw=0.6, pitch=0.35, only=None):

@@ -125,6 +125,9 @@ void fragment() {
 	}
 	vec4 c = texture(page, px / 256.0);
 	vec3 lit = max(base, 0.0) * bright;
+	if (looked) {                  // tile_prims lights a corner first (NCCS), which holds it to a byte, and then fogs that (DPCS); a model's NCDS does both at once
+		lit = min(lit, vec3(255.0 / 128.0));
+	}
 	ALBEDO = c.rgb * clamp(lit + cue * (vec3(%.6f) - lit), vec3(0.0), vec3(255.0 / 128.0));
 	%s
 }

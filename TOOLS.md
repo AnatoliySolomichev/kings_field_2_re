@@ -2153,6 +2153,24 @@ python3 tools/menumodel.py          10 of 10 buffers packet for packet, 1759 pac
 python3 tools/menumodel.py --godot DIR
 ```
 
+**`picture.py`** — a frame the game's own code draws, faces and all, beside the
+port's window of the same frame, on any level, with no snapshot and no emulator.
+
+```
+python3 tools/picture.py 4 17 --count 2           two frames each of levels 4 and 17
+python3 tools/picture.py 4 --only spell --seed 5  worldframe.py's kinds and seeds
+python3 tools/picture.py 4 --project out/x -j 6   another build, six windows side by side
+python3 tools/picture.py --game 4                 the game's alone
+python3 tools/picture.py --ready                  the disc's models as 0x8003591c leaves them, a step of --check
+```
+
+A sequence of `worldframe.py`'s puts both sides in the same state; the game's
+`render_frame` then runs whole and `paint` is the GPU. It needs `kwin_wayland`, whose
+screen nobody sees, about a second a frame, and writes `out/pictures/KIND_SEED_LEVEL_N.png`:
+the game, the port, and how far each cell of 8 by 8 dots is from the other's. A line
+a frame, the furthest first; past 24 of 255 a cell looks otherwise. What
+is left there now is mostly faces close to the eye, which the console drops.
+
 **`shots.py`** — the port rendered from where each snapshot's screenshot was
 taken, beside the screenshot.
 

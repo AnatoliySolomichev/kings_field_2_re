@@ -101,8 +101,8 @@ def load(index, path=FDAT):
             raise ValueError(f"model {index} holds no TMD")
         data = data[o:]
         _idv, flags, nobj = struct.unpack_from("<3I", data, 0)
-        return flags, [tmd.Obj(data, struct.unpack_from("<7i", data, tmd.HDR + 28 * k))
-                       for k in range(nobj)]
+        return flags, tmd.prepared([tmd.Obj(data, struct.unpack_from("<7i", data, tmd.HDR + 28 * k))
+                                    for k in range(nobj)])
     raise ValueError(f"model {index} is not in the bank")
 
 

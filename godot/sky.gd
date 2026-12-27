@@ -16,7 +16,9 @@ extends Node3D
 # camera, and its shader pushes each vertex out along its own direction to just
 # inside the camera's far plane and writes no depth, so it shows only where
 # nothing nearer was drawn -- which is what the back of the ordering table
-# means. The direction is all a projection keeps, so the dome looks the size
+# means. What blends is drawn over it: its materials come first of those Godot
+# sorts by distance, where until 2026-12-27 it came last, being about the eye,
+# and cut a spell's rays and a creature's wings off at the horizon. The direction is all a projection keeps, so the dome looks the size
 # it does in the game.
 #
 # Class 0xe3 objects switch it. Every frame the interpreter (0x8004a954) asks
@@ -57,6 +59,7 @@ void fragment() {
 static var on := true              # sky_on, 0x801aeaea
 static var view_byte := 13         # zone_view_byte, 0x801aeae9: game_main's 13 (0x80035604)
 var seen := true                   # its record's own test, object_in_view, as walk.gd _drawn found it this frame
+var drawn := true                  # whether the game's walker has an arm for its faces: not level 25's, F4's alone (IMPROVEMENTS.md 4)
 var player: Node3D
 var dome: Node3D
 var mats: Array[ShaderMaterial] = []   # the dome's, for the brightness
@@ -76,6 +79,7 @@ func _ready() -> void:
 	var scene_path := "res://sky%02d.gltf" % lv
 	if not d.get("sky", false) or not ResourceLoader.exists(scene_path):
 		return
+	drawn = bool(d.get("drawn", true))
 	dome = (load(scene_path) as PackedScene).instantiate()
 	add_child(dome)
 	var sh := Shader.new()
@@ -98,6 +102,7 @@ func _swap(n: Node, sh: Shader) -> void:
 			s.set_shader_parameter("reach", REACH)
 			s.set_shader_parameter("lit4", "_lit4" in m.resource_name)
 			s.set_shader_parameter("bright", bright)
+			s.render_priority = Material.RENDER_PRIORITY_MIN      # it writes no depth, so Godot draws it with what blends: before all of that
 			n.set_surface_override_material(i, s)
 			mats.append(s)
 	for c in n.get_children():
@@ -133,7 +138,7 @@ func _process(_dt: float) -> void:
 		bright = KFGame.bright()
 		for s in mats:
 			s.set_shader_parameter("bright", bright)
-	dome.visible = on and seen
+	dome.visible = on and seen and (drawn or KFGame.enhanced)
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		global_transform = Transform3D(Basis(), cam.global_position)

@@ -4594,7 +4594,43 @@ func _draw_plain(k: int, s: int, node: Node3D, model: int, eye: Transform3D, pit
 	node.transform = draw_transform(m[s + 8], Vector3i(u16(s + 0x28), u16(s + 0x2A), u16(s + 0x2C)),
 		Vector3i(s16(s + 0x30), s16(s + 0x32), s16(s + 0x34)),
 		Vector3i(s32(s + 0x18), s32(s + 0x1C), s32(s + 0x20)), eye, pitch)
+	if m[s + 8] & 0xC == 0xC:
+		node.transform = on_pane(node.transform, eye)
 	_light(k, s, node, eye_cell)
+	for mi in (lit[k][1] if lit.has(k) else []):
+		(mi as VisualInstance3D).layers = 0 if past_gpu(_quad((mi as MeshInstance3D).mesh), eye.affine_inverse() * (mi as Node3D).global_transform) else 1
+
+
+# The console's GPU draws no face wider than 1023 dots or taller than 511
+# from one corner to another, so a spark that flies into the eye is gone where
+# it would cover the screen. The port asks it of a model that is one quad, as
+# the sparks are; `at` its corners by threes, `t` what puts them in the eye's
+# space. A corner's place on the screen is held within 1024 dots, as the GTE
+# holds it.
+# @port engine -- the GPU's largest face, for an effect of a single quad
+static func past_gpu(at: PackedVector3Array, t: Transform3D) -> bool:
+	for i in range(0, at.size(), 3):
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for j in 3:
+			var v := t * at[i + j]
+			var on := (Vector2(v.x, v.y) * 200.0 / maxf(-v.z, 0.001)).clamp(Vector2(-1024, -1024), Vector2(1023, 1023))
+			lo = lo.min(on)
+			hi = hi.max(on)
+		if hi.x - lo.x <= 1023.0 and hi.y - lo.y <= 511.0:
+			return false
+	return not at.is_empty()
+
+
+static var quads := {}                # a mesh -> its corners by threes when it is one quad, else none
+
+
+# @port helper -- a mesh's one quad for past_gpu
+static func _quad(mesh: Mesh) -> PackedVector3Array:
+	if not quads.has(mesh):
+		var faces := mesh.get_faces() if mesh != null else PackedVector3Array()
+		quads[mesh] = faces if faces.size() == 6 else PackedVector3Array()
+	return quads[mesh]
 
 
 var lit := {}                      # slot -> [its node, its meshes, [mesh, surface, world material, its own]..., the rate, the light's key, the palette row]
@@ -4780,8 +4816,9 @@ static func page_image(tpage: int, clut: int, semi: bool) -> Image:
 #   4    identity_matrix -- turned against the screen, whatever the eye's turn
 #        (the particles, +8 5)
 #   8    hand_matrix, the view's pitch alone -- upright, turned to the eye's yaw
-#   0xc  none -- the place and the turn both the eye's own, in front of it
-#        (the protecting spells' marks and the sparkles, +8 0xe)
+#   0xc  none -- the place and the turn as they are, which draw_model_plain
+#        takes for the screen's (on_pane: the protecting spells' marks and
+#        the sparkles, +8 0xe)
 # `eye` is the camera, `pitch` the view's (view_angles). The node's transform
 # in the world.
 # @orig game:0x800416d8 render_walk+0xbf4  status:verified -- the four arms and draw_model_plain's matrix after them (0x8003e34c..0x8003ee00, the GTE's rotation and translation); tools/routines.py draw_matrix_cases, 400 of 400 runs of the game's own over random views, places, turns and scales, through player.gd eye_basis; the self-test
@@ -4800,6 +4837,24 @@ static func draw_transform(mode: int, ang: Vector3i, sc: Vector3i, p: Vector3i, 
 		8:
 			return Transform3D(hand_basis(eye.basis, pitch) * turn, at)
 	return eye * Transform3D(turn, at)
+
+
+# With no matrix what comes out of the GTE's rotation and translation is the
+# picture itself: draw_model_plain puts each corner's x and y on the screen as
+# they are, a unit a dot, with no perspective, and files every face at the
+# depth its caller names, 0x14 here -- before all of the world. So the place
+# (0xa0, 0x78) is the middle of the screen; the sparkles' dots lie all over it
+# and a mark is a band 256 dots across its middle. The port lays what `t` puts in
+# the eye's space on a pane just past the camera's near plane, where a dot is
+# PANE / 200 (H, 0xc8). Until 2026-12-27 it took the place for one in the eye's own
+# space: the sparkles stood in a heap low on the right, and the marks under the eye.
+# @orig game:0x8003f240 draw_model_plain+0xef4  status:transcribed -- each corner's MAC1 and MAC2 as its place on the screen (.L33 and .L45, a place with no matrix); the picture held to the game's own by tools/picture.py
+static func on_pane(t: Transform3D, eye: Transform3D) -> Transform3D:
+	var pane := Transform3D(Basis.from_scale(Vector3(5.0, 5.0, 0.001) * PANE), Vector3(-0.8, 0.6, -1.0) * PANE)
+	return eye * pane * (eye.affine_inverse() * t)
+
+
+const PANE := 0.06                   # past the camera's near, 0.05, and before the hand
 
 
 # hand_matrix as the world sees it: view_pose_set makes it rot_matrix_x of

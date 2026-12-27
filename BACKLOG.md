@@ -1952,6 +1952,31 @@ entry too: 2496 pages in 65 390 of 65 390 frames of the talks, the things used, 
 menus and the objects over all 28 levels, and the sage's answers on level 1, the
 guide's table after each menu with them. Nothing of the port's was wrong.
 
+**Found later, and fixed: the picture itself, set beside the game's (2026-12-27).**
+Every check so far stops where the console's own drawing begins. `tools/picture.py`
+goes on: a sequence of `worldframe.py`'s is run, its last frame drawn whole by the
+game's own `render_frame`, faces and all, the packets painted by a GPU of its
+own over the level's video memory, and the port's window of the same frame put
+beside it, on any of the 28 levels. The walls, the floors, the creatures, the panel
+came out alike to a few of 255. What did not, and is now:
+* **nothing that blends was seen against the sky.** The dome writes no depth, so
+  Godot draws it among what blends, by its distance, and it stands about the eye: last.
+  Spells were cut off at the horizon, and so were wings;
+* **a model's blending faces all go half and half**, where the port added those the
+  disc says to add (FORMATS.md, "Semi-transparency, texel by texel"): 3721 faces,
+  level 17's crystals and the last boss's wings and sword solid white among them;
+* **the sparkles and the protecting marks lie on the screen**, not in the space
+  before the eye (FORMATS.md, "The four matrices"): the first stood in a heap low on
+  the right, the second were a band under the eye and are one across the middle;
+* **level 25 has no sky** (FORMATS.md, "The sky"): the earth is F4's now;
+* **a spark that flies into the eye is gone** where it would cover the screen: the
+  GPU draws no face wider than 1023 dots or taller than 511 (`effects.gd past_gpu`).
+* **a wall lit past white fogs from white** (`tile_prims`: NCCS, whose colour is held to
+  a byte, then DPCS), where the port fogged the light as it stood and then held it:
+  with the brightness turned up the walls stayed too light into the distance.
+Left as it is: a large face of a wall, a creature or a big spell that the console drops
+for the same reason, or for a corner behind the eye, is drawn here, clipped.
+
 **Found later, and checked: which movie plays, and where the game goes when it is left (2026-12-26).**
 The name `str_play` makes of a record's byte, and of `rand` where the byte asks
 for a dream, is the game's own over every byte: 356 of 356. So is what

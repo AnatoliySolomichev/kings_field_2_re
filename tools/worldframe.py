@@ -1189,7 +1189,12 @@ def sequences(levels=LEVELS, seed=SEED, count=SEQUENCES, most=FRAMES, only=None)
     if only is None:                           # and a few with the menus run whole
         jobs += [(lv, n, seed, most, "menu") for lv in levels for n in range(MENU_SEQUENCES)] + [(lv, 0, seed, most, m) for m in ("pace", "blade", "caster", "signal") for lv in levels]
     with ProcessPoolExecutor(12) as pool:
-        made, grids = [s for s in pool.map(_job, jobs) if s["frames"]], {}
+        return together([s for s in pool.map(_job, jobs) if s["frames"]])
+
+
+def together(made):
+    """The sequences as godot/framecheck.gd reads them."""
+    grids = {}
     for s in made:                             # a level's grid once, a sequence's what differs from it
         while s:
             first = grids.setdefault(s["level"], s["grid"])

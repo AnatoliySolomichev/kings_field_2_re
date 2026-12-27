@@ -1064,7 +1064,7 @@ func _pictured(wanted: Dictionary, looked, pl, an, fx) -> String:
 		var w: Array = wanted[k]
 		var h: Array = w[2]
 		if w[0] == "sky":
-			if world.get_node("Sky").dome == null or not world.get_node("Sky").dome.visible:
+			if world.get_node("Sky").dome == null or world.get_node("Sky").dome.visible != world.get_node("Sky").drawn:      # level 25's is asked for and has no face the game draws
 				return "%s is not in the picture" % k
 			continue
 		if h.size() > 11 and (h.slice(9, 12) as Array).has(0) and not there.has(k):
@@ -1081,7 +1081,7 @@ func _pictured(wanted: Dictionary, looked, pl, an, fx) -> String:
 			2:
 				t.basis = FX.hand_basis(eye.basis, int(pl.view_angles()[0])) * b
 			3:
-				t = eye * t
+				t = FX.on_pane(eye * t, eye)
 		var lit := "" if w[0] == "prop" else _lit(there[k], h, pl)
 		if lit == "":
 			lit = _object_and_rate(there[k], h, w)
@@ -1089,7 +1089,7 @@ func _pictured(wanted: Dictionary, looked, pl, an, fx) -> String:
 			return "%s, model %d, %s; its words %s" % [k, int(h[1]), lit, str(h.slice(0, 19))]
 		if h.size() < 38 or is_zero_approx(t.basis.determinant()):
 			continue
-		var why := _stands(k, there[k], t, h.slice(19))
+		var why := _stands(k, there[k], t, h.slice(19), int(h[12]) == 3)
 		if why != "":
 			return "%s, model %d, stands otherwise: %s; its words %s" % [k, int(h[1]), why, str(h.slice(0, 19))]
 	var dome = world.get_node("Sky").dome
@@ -1397,7 +1397,7 @@ func _object_and_rate(nodes: Array, h: Array, w: Array) -> String:
 # have it (tools/worldframe.py _extent): a node out of its place, turned or
 # scaled otherwise, of another model or in another pose, does not fill them.
 # @port check -- a drawn node's meshes against the model where the game draws it, or "" when alike
-func _stands(k: String, nodes: Array, t: Transform3D, want: Array) -> String:
+func _stands(k: String, nodes: Array, t: Transform3D, want: Array, flat := false) -> String:
 	var key := [t, want]
 	for nd in nodes:
 		for mi in [nd] + nd.find_children("*", "MeshInstance3D", true, false):
@@ -1435,13 +1435,13 @@ func _stands(k: String, nodes: Array, t: Transform3D, want: Array) -> String:
 					got[2 * j + 1] = maxf(got[2 * j + 1], along[j])
 	if got.is_empty():
 		return "no vertices"
-	for j in 14:
+	for j in 4 if flat else 14:              # laid on the screen it has no depth
 		if absf(got[j] - float(want[j])) > 6.0:
 			return "along %d the game goes to %d, the port to %.1f" % [j, int(want[j]), got[j]]
 	if tris != int(want[14]):
 		return "the game draws %d triangles, the port %d" % [int(want[14]), tris]
 	var most := maxf(absf(float(want[1]) - float(want[0])), maxf(float(want[3]) - float(want[2]), float(want[5]) - float(want[4]))) + 100.0
-	for j in 4:
+	for j in [2] if flat else range(4):
 		if absf(way[j] - float(want[15 + j])) > most * (most if j == 3 else 1.0) * 4.0 * sqrt(float(tris)) + absf(float(want[15 + j])) * 0.02:
 			return "its faces go round otherwise, %d: the game %d, the port %.0f" % [j, int(want[15 + j]), way[j]]
 	stood[k] = key
