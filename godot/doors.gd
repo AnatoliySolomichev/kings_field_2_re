@@ -656,7 +656,7 @@ func _draw_gate(d) -> void:
 	if (d["skin"] as Dictionary).is_empty():
 		if not KFAnim.models.has(int(d["model"])):
 			KFAnim.load_from("res://anim%02d.json" % player._level())
-		d["skin"] = KFAnim.skin(nd, int(d["model"]))
+		d["skin"] = KFAnim.skin(nd, int(d["model"]), KFPoseCache.object(nd))
 	if not (d["skin"] as Dictionary).is_empty():
 		KFAnim.animate(d["skin"], int(d["anim"]), int(d["counter"]))
 
@@ -726,7 +726,7 @@ func _draw_lift(d) -> void:
 	if (d["skin"] as Dictionary).is_empty():
 		if not KFAnim.models.has(int(d["model"])):
 			KFAnim.load_from("res://anim%02d.json" % player._level())
-		d["skin"] = KFAnim.skin(nd, int(d["model"]))
+		d["skin"] = KFAnim.skin(nd, int(d["model"]), KFPoseCache.object(nd))
 	if not (d["skin"] as Dictionary).is_empty():
 		KFAnim.animate(d["skin"], int(d["anim"]), int(d["counter"]))
 

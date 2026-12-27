@@ -403,6 +403,49 @@ func _view() -> bool:
 	return ok == n and passed == tests
 
 
+# The twelve poses: posecache.gd against the game's own model_animate and its
+# slots (tools/posecache.py) -- every answer, and every slot after every frame.
+# @port check -- KFPoseCache.begin, ask and sweep against posecheck.json
+func _poses_kept() -> bool:
+	var f := FileAccess.open("res://posecheck.json", FileAccess.READ)
+	if f == null:
+		print("poses kept: no posecheck.json")
+		return true
+	var ok := 0
+	var asks := 0
+	var first := ""
+	var runs: Array = JSON.parse_string(f.get_as_text())["runs"]
+	for r in runs:
+		KFPoseCache.flush()
+		var why := ""
+		for i in (r as Array).size():
+			KFPoseCache.begin()
+			for a in r[i]["asks"]:
+				asks += 1
+				var got := KFPoseCache.ask(int(a[0]), int(a[1]), int(a[2]) != 0)
+				if got != int(a[3]) and why == "":
+					why = "frame %d, owner %d: %d, the game %d" % [i, int(a[0]), got, int(a[3])]
+			KFPoseCache.sweep()
+			var slots := []
+			for s in KFPoseCache.SLOTS:
+				slots.append([KFPoseCache.age[s], KFPoseCache.model[s], KFPoseCache.owner[s]]
+					if KFPoseCache.age[s] != 0 else [0, 0, 0])
+			var want := (r[i]["slots"] as Array).map(func(b): return _ints(b))
+			if why == "" and str(slots) != str(want):
+				why = "frame %d: the slots %s, the game's %s" % [i, str(slots), str(want)]
+			if why != "":
+				break
+		if why == "":
+			ok += 1
+		elif first == "":
+			first = why
+	KFPoseCache.flush()
+	print("poses kept: %d of %d runs of the game's own twelve slots, %d models asked for" % [ok, runs.size(), asks])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == runs.size()
+
+
 # The models read into the heap as they are seen: models.gd's keep, its blocks
 # and its reads against the game's own runs (tools/models.py) -- every block of
 # the heap, its place, state, size and owner, after every frame.
@@ -1142,6 +1185,9 @@ func _init() -> void:
 		quit(1)
 		return
 	if not _view():
+		quit(1)
+		return
+	if not _poses_kept():
 		quit(1)
 		return
 	if not _models_kept():

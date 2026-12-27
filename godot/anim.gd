@@ -123,13 +123,20 @@ static func vertices(model: int, anim: int, clock: int) -> Array:
 	return v
 
 
+# Whether a model has animations (its word +4).
+# @port helper -- the models anim.py exports, each with its list
+static func moves(model: int) -> bool:
+	return models.has(model) and not (models[model]["anims"] as Array).is_empty()
+
+
 # A node's meshes made so their vertices can be moved: each imported vertex is
 # matched back to the model vertex it came from by its position -- the
 # creatures' first objects have no two vertices in the same place but for one
 # pair in model 32 -- and the surfaces copied into meshes of the node's own.
-# {} when the model has no animation.
+# {} when the model has no animation. `who` is what asks for one of the
+# game's twelve poses for it (posecache.gd).
 # @port engine -- makes a node's meshes movable, each vertex matched to the model's
-static func skin(node: Node3D, model: int) -> Dictionary:
+static func skin(node: Node3D, model: int, who := KFPoseCache.NOBODY) -> Dictionary:
 	if not models.has(model) or (models[model]["anims"] as Array).is_empty():
 		return {}
 	var base: Array = models[model]["base"]
@@ -163,13 +170,25 @@ static func skin(node: Node3D, model: int) -> Dictionary:
 				"material": (mi as MeshInstance3D).get_active_material(s)})
 		(mi as MeshInstance3D).mesh = own
 		parts.append({"mesh": own, "surfaces": surfaces})
-	return {"model": model, "parts": parts, "anim": -1, "clock": -1}
+	var sk := {"model": model, "parts": parts, "anim": -1, "clock": -1, "who": who, "want": [0x80, 0]}
+	KFPoseCache.skins[who] = sk
+	return sk
 
 
-# A skin at this animation and clock: the vertices moved, the surfaces made
-# again, when either has changed.
-# @port engine -- moves a skin's vertices to vertices() and rebuilds its surfaces
+# A skin at this animation and clock -- or, if the frame had no pose left for
+# what it is of, as the model's own vertices stand (draw_model_plain, 0x8003ee60).
+# @port engine -- what draw_model_plain and draw_model_lit do with model_animate's answer
 static func animate(sk: Dictionary, anim: int, clock: int) -> void:
+	sk["want"] = [anim, clock]
+	if KFPoseCache.unposed(int(sk["who"])):
+		_move(sk, 0x80, 0)
+	else:
+		_move(sk, anim, clock)
+
+
+# The vertices moved, the surfaces made again, when either has changed.
+# @port engine -- moves a skin's vertices to vertices() and rebuilds its surfaces
+static func _move(sk: Dictionary, anim: int, clock: int) -> void:
 	if anim == int(sk["anim"]) and clock == int(sk["clock"]):
 		return
 	sk["anim"] = anim

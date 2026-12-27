@@ -57,6 +57,7 @@ var parts := {}                 # slot -> a mesh for each object of its model, w
 var part := {}                  # slot -> which of them its node has
 
 const SKIPPED := [0xE9, 0xE5, 0x1F, 0xF0]   # not drawn here: never, a zone (ambient.gd), the sky (sky.gd)
+const MO_COUNT := 428                 # MO.T's entries, after which anim.py numbers MOF.T's
 const SKY := 0xF0                    # the sky's class
 const BACKDROP := 0xF2               # drawn by its own test (object_in_view) and draw_model_lit
 
@@ -219,6 +220,18 @@ func seen(k: int, v) -> bool:
 			KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39), v.eye_cx, v.eye_cz)
 	return v.object_seen(KFObjTable.s32(k, 0x14), KFObjTable.s32(k, 0x1C), KFObjTable.u8(k, 0),
 		KFObjTable.u8(k, 3), int(types[typ][0]))
+
+
+# The objects drawn, in their order, each asking for a pose as draw_model_plain
+# and draw_model_lit have it ask: its +1 under 0x80 is an animation.
+# @orig game:0x8003ee44 draw_model_plain+0xaf8  status:transcribed -- model_animate asked for a record's word +0x20; which are drawn cull's, the slots posecache.gd's
+func ask_poses() -> void:
+	for k in KFObjTable.COUNT:
+		if not shown.get(k, false) or KFObjTable.u8(k, 1) >= 0x80:
+			continue
+		var typ := KFObjTable.u16(k, 6)
+		KFPoseCache.ask(KFPoseCache.OBJECT + k, typ + 0x100,
+			KFAnim.moves(typ + 0x80 if typ < 300 else MO_COUNT + 0x20 * level_block() + typ - 300))
 
 
 # The number of the level in hand, the first byte of its block, by which its

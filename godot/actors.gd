@@ -106,6 +106,7 @@ func _ready() -> void:
 		var ad = JSON.parse_string(af.get_as_text())
 		if typeof(ad) == TYPE_DICTIONARY:
 			kinds = kinds_of(ad["kinds"])
+	KFPoseCache.flush()                        # the slots of the level left (level_load, 0x800186b4)
 	if KFAnim.load_from("res://anim%02d.json" % level):
 		for k in nodes:
 			_skin(k)
@@ -610,7 +611,7 @@ func _place(k: int) -> void:
 # An animated creature's mesh, made so its vertices can be moved (KFAnim.skin).
 # @port engine -- an animated creature's mesh, made movable
 func _skin(k: int) -> void:
-	var sk := KFAnim.skin(nodes[k], int(actors[k]["model"]))
+	var sk := KFAnim.skin(nodes[k], int(actors[k]["model"]), k)
 	if not sk.is_empty():
 		skins[k] = sk
 
@@ -1764,6 +1765,19 @@ static func light_of(c: KFCollision, flag20: bool, ang: Vector3i, floor_bits: in
 
 
 var marked := PackedByteArray()  # the marks of the last frame drawn
+
+
+# The creatures drawn, in their order, each asking for a pose as
+# draw_model_plain has it ask: under 0x80 +0xc is an animation, its model's
+# or none.
+# @orig game:0x8003ee44 draw_model_plain+0xaf8  status:transcribed -- model_animate asked for a creature's word +0x5c; which are drawn _shown's and models.gd's, the slots posecache.gd's
+func ask_poses() -> void:
+	for k in SLOTS:
+		var a = actors[k]
+		if a == null or int(a.get("anim", 0x80)) & 0xFF >= 0x80 or not _shown(a) \
+				or not KFModels.here(0x80 + int(a["model"])):
+			continue
+		KFPoseCache.ask(k, 0x80 + int(a["model"]), KFAnim.moves(int(a["model"])))
 
 
 # render_walk's marks for the banks (0x80040d2c): every creature it draws

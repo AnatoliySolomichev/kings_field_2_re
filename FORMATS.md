@@ -12513,8 +12513,15 @@ and `draw_model_lit` (`0x8003ee60`, `0x8003fea0`) draw the creature or the
 object unposed, off the model's own vertices. More than twelve animated
 models in view, or a quick turn bringing new ones in while the last frame's
 still hold theirs, leave some frozen in their rest pose for a frame or
-more. The port poses every one (`anim.gd`, no cache); `data/engine.json`
-keeps it as `pose_cache_take`'s missing.
+more.
+
+`godot/posecache.gd` keeps the twelve slots (`tools/posecache.py`: 120 of 120
+runs of the game's own `model_animate`, `pose_cache_age` and `resource_sweep`,
+13 796 models asked for, 1 791 in vain, slot by slot after every frame), and
+the port's skins stand unposed where the game's would (`anim.gd animate`).
+What it leaves out is the memory of the vertices: 77 KB of malloc's, which the
+twelve largest animated models would overrun (94 KB) and which then has all
+twelve slots freed at once (`pose_cache_flush`).
 
 ### The weapon in the hand
 

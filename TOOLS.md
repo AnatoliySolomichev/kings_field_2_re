@@ -2727,6 +2727,14 @@ python3 tools/view.py --walk        render_walk's tests, against its own loops
 python3 tools/view.py --export [D]  viewcheck.json for the self-test
 ```
 
+### The twelve poses (`tools/posecache.py`)
+
+The slots `model_animate` keeps posed vertices in (FORMATS.md, "The cache is
+twelve slots"). `--check` runs the game's own four routines over snapshots,
+frame after frame, up to 20 owners that come and go; `--export` (and
+`tools/level3d.py`) writes the runs for the self-test (`poses kept:`), which
+holds `godot/posecache.gd` to every answer and every slot.
+
 ### The models in memory (`tools/models.py`)
 
 `models_keep` and what it asks of the heap and the disc (FORMATS.md, "Which

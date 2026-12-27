@@ -4554,13 +4554,28 @@ func _pose(k: int, s: int, node: Node3D, model: int) -> void:
 		return
 	var sk = skins.get(k)
 	if sk == null or sk[0] != node:
-		var made := KFAnim.skin(node.get_child(0) as Node3D, key)
+		var made := KFAnim.skin(node.get_child(0) as Node3D, key, KFPoseCache.EFFECT + k)
 		if made.is_empty():
 			return
 		sk = [node, made]
 		skins[k] = sk
 		lit.erase(k)
 	KFAnim.animate(sk[1], anim, u16(s + 0x14))
+
+
+# The effects drawn, in their order, each asking for a pose as
+# draw_model_plain has it ask.
+# @orig game:0x8003ee44 draw_model_plain+0xaf8  status:transcribed -- model_animate asked for an effect's word, +4 under 0x80 its animation; the slots posecache.gd's
+func ask_poses() -> void:
+	var ks := nodes.keys()
+	ks.sort()
+	for k in ks:
+		var n = nodes[k]
+		if n[0] == null or not (n[0] as Node3D).visible:
+			continue
+		var anim := m[int(k) * STRIDE + 4]
+		if anim < 0x80:
+			KFPoseCache.ask(KFPoseCache.EFFECT + int(k), int(n[1]), KFAnim.moves(BANK_KEY + int(n[1])))
 
 
 # A surface's material, where KFAnim's skin keeps it when the surface is a

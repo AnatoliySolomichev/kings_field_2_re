@@ -1636,15 +1636,13 @@ each one is also in its function's marker, as `partial` and what differs:
   the game's own: an against.py Spec of `actor_activate` wants the kinds
   with their behaviours built from a case's bytes, which the port takes
   from aiNN.json.
-* **Twelve posed models a frame -- read, 2026-12-24, not in the port.**
-  `model_animate` keeps posed vertices in twelve slots (FORMATS.md, "The
-  cache is twelve slots"), aged before the draws and swept after, so past
-  twelve animated models in a frame -- or new ones while the last frame's
-  hold theirs -- the rest are drawn unposed and the weapon in hand not at
-  all. The port poses every one. Copying it wants the draw order
-  (`draw_held_item`, then `render_walk`'s creatures, objects and effects)
-  and which models are animated; a look in the emulator first (PLAYTEST.md
-  B.20).
+* **Twelve posed models a frame**, since 2026-12-27 (`posecache.gd`;
+  FORMATS.md, "The cache is twelve slots"): past twelve animated models in a
+  frame -- or new ones while the last frame's hold theirs -- the rest are
+  drawn unposed and the weapon in hand not at all. The slots are held to the
+  game's own (120 of 120 runs); a crowd is still to be looked at beside the
+  emulator (PLAYTEST.md B.20). Not kept: the 77 KB the vertices share, which
+  could free all twelve at once.
 * **The creature machine: what is left of `actor_tick`.** Every arm a record
   on the disc reaches is in and held to the game's own (`tools/ai.py
   --arms`, FORMATS.md "The rest of the arms"), the fliers' among them, and

@@ -2458,6 +2458,11 @@ def project(lv, out="out/godot", start=(57, 4), cases=True):
     except Exception as e:
         print(f"the models' sizes skipped: {e}")
     try:
+        import posecache
+        posecache.export(out)
+    except Exception as e:
+        print(f"the poses' cases skipped: {e}")
+    try:
         import vab
         vab.godot(out)
     except Exception as e:

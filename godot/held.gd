@@ -52,7 +52,7 @@ func _process(_dt: float) -> void:
 		return
 	var nd: Node3D = nodes[w]
 	if not skins.has(w):
-		var sk := KFAnim.skin(nd, WEAPON_KEY + w)
+		var sk := KFAnim.skin(nd, WEAPON_KEY + w, KFPoseCache.HELD)
 		if sk.is_empty():
 			return
 		skins[w] = sk
@@ -66,7 +66,7 @@ func _process(_dt: float) -> void:
 		bright = KFGame.bright()
 		for n in nodes.values():
 			_brighten(n as Node3D)
-	nd.visible = true
+	nd.visible = not KFPoseCache.unposed(KFPoseCache.HELD)
 
 
 # The hand in the camera's space as draw_held_item puts it (0x8003e0a8):

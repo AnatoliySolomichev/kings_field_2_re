@@ -1291,6 +1291,23 @@ func _render_walk() -> void:
 	var pr := get_node_or_null("../Props")
 	if pr and pr.has_method("render_step"):
 		pr.render_step()
+	if KFModels.on:
+		_ask_poses(an, wk)
+
+
+# Which of what this frame draws is posed, in the order it is drawn: the
+# weapon in the hand while it swings, the creatures, the objects, the effects.
+# @orig game:0x80042300 render_frame+0x48  status:transcribed -- pose_cache_age before the draws and resource_sweep after them (posecache.gd), what asks in between the loops' own order; the arrow and the level's props have no animation
+func _ask_poses(an: Node, wk: Node) -> void:
+	var before := KFPoseCache.vain
+	KFPoseCache.begin()
+	if int(wstate["clock"]) != -1:
+		KFPoseCache.ask(KFPoseCache.HELD, 0x20, true)
+	for n in [an, wk, get_node_or_null("../Effects")]:
+		if n != null and n.has_method("ask_poses"):
+			n.ask_poses()
+	KFPoseCache.sweep()
+	KFPoseCache.shown(before)
 
 
 # 0x8002f9bc: accelerate by max/4 while held, decay when not, clamping at zero by

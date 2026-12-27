@@ -2426,7 +2426,7 @@ func _draw_lever(k: int) -> void:
 	if (r["skin"] as Dictionary).is_empty():
 		if not KFAnim.models.has(int(r["model"])):
 			KFAnim.load_from("res://anim%02d.json" % player._level())
-		r["skin"] = KFAnim.skin(nd, int(r["model"]))
+		r["skin"] = KFAnim.skin(nd, int(r["model"]), KFPoseCache.object(nd))
 	if not (r["skin"] as Dictionary).is_empty():
 		KFAnim.animate(r["skin"], int(r["anim"]), int(h["ha"]))
 
@@ -2666,7 +2666,7 @@ func _draw_trap(k: int, d) -> void:
 			or absi(player.gz - int(d["z"])) > KFTraps.NEAR:
 		return
 	if (r["skin"] as Dictionary).is_empty():
-		r["skin"] = KFAnim.skin(nd, int(r["model"]))
+		r["skin"] = KFAnim.skin(nd, int(r["model"]), KFPoseCache.object(nd))
 	if not (r["skin"] as Dictionary).is_empty():
 		KFAnim.animate(r["skin"], int(d["b1"]), int(d["ha"]))
 
@@ -3737,7 +3737,7 @@ func _draw() -> void:
 			if (r["skin"] as Dictionary).is_empty():
 				if not KFAnim.models.has(int(r["model"])):
 					KFAnim.load_from("res://anim%02d.json" % player._level())
-				r["skin"] = KFAnim.skin(nd, int(r["model"]))
+				r["skin"] = KFAnim.skin(nd, int(r["model"]), KFPoseCache.object(nd))
 			if not (r["skin"] as Dictionary).is_empty():
 				KFAnim.animate(r["skin"], int(r["b1"]), int(r["counter"]))
 	if not give.is_empty():

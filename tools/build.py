@@ -458,6 +458,9 @@ def main(quick=False, only_check=False, since=None):
     steps.append((["tools/ambient.py", "--check"],
         "the sounds of a place, against the game's own stretch of render_walk",
         ["the zones' sounds, against", "first difference"]))
+    steps.append((["tools/posecache.py", "--check"],
+        "which models are posed, the game's own twelve slots",
+        ["the twelve poses", "first difference"]))
     steps.append((["tools/models.py", "--check"],
         "which models are in memory, the game's own models_keep over its own heap",
         ["models_keep over a heap", "first difference"]))
