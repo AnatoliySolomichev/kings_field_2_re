@@ -113,10 +113,15 @@ func wait() -> void:
 static func takes(archive: int, entry: int) -> int:
 	if not timed or KFGame.enhanced:
 		return 0
+	var n := length(archive, entry)
+	return 0 if n == 0 else (STRAIGHT + n * A_SECTOR + A_BLANK - 1) / A_BLANK
+
+
+# @port data -- an entry's sectors, off models.json (tools/models.py sizes); 0 for one it has not
+static func length(archive: int, entry: int) -> int:
 	if sectors.is_empty():
 		var d = JSON.parse_string(FileAccess.get_file_as_string("res://models.json")) \
 			if FileAccess.file_exists("res://models.json") else null
 		sectors = d.get("sectors", {"6": []}) if typeof(d) == TYPE_DICTIONARY else {"6": []}
 	var of: Array = sectors.get(str(archive), [])
-	var n := int(of[entry]) if entry >= 0 and entry < of.size() else 0
-	return 0 if n == 0 else (STRAIGHT + n * A_SECTOR + A_BLANK - 1) / A_BLANK
+	return int(of[entry]) if entry >= 0 and entry < of.size() else 0

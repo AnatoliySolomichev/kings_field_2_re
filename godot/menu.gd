@@ -99,7 +99,7 @@ static var data := {}
 # (OPTION 1's sliders), or ["music", left, right]; the menu plays and empties
 # it after each pad word (_heard)
 static var heard: Array = []
-var tex := {}                       # "tpage_clut" -> [solid, semi]
+static var tex := {}                # "tpage_clut" -> [solid, semi], the same on every level
 var ot := {}                        # the screen being drawn: depth -> [prim]
 var look := {"box": 0x78, "text": 0x80, "shadow": 0x30, "pulse": 0,
 	"confirm": 3, "cancel": 1, "semi": 1, "bright": 0x80, "pulse2": 0}
@@ -189,6 +189,9 @@ func _ready() -> void:
 	player = get_node_or_null("../../Player")
 	if not load_data():
 		return
+	visible = false
+	if not tex.is_empty():
+		return
 	var keys: Array = (data["pages"] as Dictionary).keys()
 	if KFMenuModel.load_models():
 		keys.append_array(KFMenuModel.doc["pages"])
@@ -198,7 +201,6 @@ func _ready() -> void:
 			var path := "res://ui/%s%s.png" % [key, part]
 			pair.append(load(path) if ResourceLoader.exists(path) else null)
 		tex[key] = pair
-	visible = false
 
 
 # -- the drawing, as tools/ui.py has it ---------------------------------------

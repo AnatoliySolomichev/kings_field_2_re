@@ -1151,8 +1151,9 @@ then, before an object the thing is for or a free pedestal with its key in the p
 `bow` is a fight with a bow in the hand, `spin` begins in a creature that spins who
 stands in it (+0x28 & 8, levels 3, 12, 14 and 15);
 `cross` begins with what a fight on another level left flying, shifted as a crossing shifts it;
-`through` begins at a crossing and walks into it: the game's own `level_load` is run to the
-end of its machine, the reads off the disc in at once, and the frames go on on the level it leads to
+`through` begins at a crossing and walks into it: the game's own `level_load` begins the change in the
+trigger's frame, the old world goes on for the seven the read of the grid took in the recordings, and then
+the routine is run to the end of its machine, the reads in at once, and the frames go on on the level it leads to
 (a sequence's `then`), the port having made its own crossing (`framecheck.gd _walked_in`) and nothing
 being put into it -- both levels have to be in DIR; `away` leaves inside a frame:
 at a pad to another level, with one of the things that take the player to a place, or

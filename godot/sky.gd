@@ -60,6 +60,12 @@ void fragment() {
 # level come into keeps the last one's till a zone of its own is stood in.
 static var on := true              # sky_on, 0x801aeaea
 static var view_byte := 13         # zone_view_byte, 0x801aeae9: game_main's 13 (0x80035604)
+# The sky a change of level is made under. The record render_walk's loop comes
+# by, in view and the sky on, is copied to 0x8018faf8 and the word at 0x8018faf4
+# points there (0x8004104c); a loop begun with the sky off clears the word
+# (0x80040e20). level_load leaves no object its class, the sky's among them, and
+# while its change is under way the copy is what is drawn.
+static var kept := -1              # the level whose sky's that record is, -1 for none
 var seen := true                   # its record's own test, object_in_view, as walk.gd _drawn found it this frame
 var drawn := true                  # whether the game's walker has an arm for its faces: not level 25's, F4's alone (IMPROVEMENTS.md 4)
 var player: Node3D
@@ -72,6 +78,11 @@ var bright := 1.0                      # draw_model_at_eye's colour code over 0x
 func _ready() -> void:
 	player = get_node_or_null("../Player")
 	var lv: int = player._level() if player else 0
+	_made(lv)
+
+
+# @port engine -- level `lv`'s dome, on the shader in CODE
+func _made(lv: int) -> void:
 	var path := "res://sky%02d.json" % lv
 	if not FileAccess.file_exists(path):
 		return
@@ -132,15 +143,19 @@ func zone(k: int, px: int, pz: int) -> void:
 
 
 # @orig game:0x80040fac render_walk+0x4c8  status:verified -- class 0xf0: drawn only while sky_on and its record's +0x38 by +0x39 cells are in view (walk.gd _drawn), which until 2026-12-26 only the table's mark knew: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
+# @orig game:0x800415cc render_walk+0xae8  status:verified -- the copy kept, drawn while level_change_busy is 1 and the phase past 0: tools/worldframe.py --only through, the picture of 160 frames of a change under way, 28 of them with it
 # @orig game:0x800400ac draw_model_at_eye  status:transcribed -- the dome on the eye; the shader in CODE is its view-space (0, 0x64, 0) and the far ordering table
 func _process(_dt: float) -> void:
+	var over := KFGame.level_change_busy == 1 and KFGame.level_change_phase > 0
+	if over and dome == null and kept >= 0:
+		_made(kept)
 	if dome == null:
 		return
 	if KFGame.bright() != bright:      # the colour word draw_model_at_eye hands the GTE
 		bright = KFGame.bright()
 		for s in mats:
 			s.set_shader_parameter("bright", bright)
-	dome.visible = on and seen and (drawn or KFGame.enhanced)
+	dome.visible = (kept >= 0 if over else on and seen) and (drawn or KFGame.enhanced)
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		global_transform = Transform3D(Basis(), cam.global_position)

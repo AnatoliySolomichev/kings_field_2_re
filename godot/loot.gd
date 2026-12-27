@@ -3002,7 +3002,7 @@ func _gift(t: int) -> void:
 	var r := {"slot": made, "cls": 0x40, "type": t, "kind": int(tr.get("kind", 0)),
 		"reach": int(tr.get("reach", 0)), "top": int(tr.get("top", 0)),
 		"c": int(tr.get("c", 0)), "e": int(tr.get("e", 0)), "lock": FREE, "b0": 2, "b1": 0x80,
-		"bias": 0, "inside": 0, "op": 0xFF, "state": 0, "vel": 0, "rest": 0, "angles": [0, 0, 0],
+		"bias": 0, "op": 0xFF, "angles": [0, 0, 0],      # its +8, +0x2a, +0x3a and +0x3e stay the slot's
 		"skin": {}, "model": 0,
 		"pos": gift_place(c, Vector3i(player.gx, player.gy, player.gz), int(player.seen[1]))}
 	r["node"] = null

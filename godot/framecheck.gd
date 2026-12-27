@@ -449,6 +449,7 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 		KFCard.loaded = null
 	KFGame.block = KFCrossing.own_block(level, world.get_node("Crossing").trig)      # a sequence before may have asked for other music
 	KFGame.level_change_busy = 0
+	world.get_node("Sky").kept = -1
 	KFMap.walked.fill(0)                    # the world's own first frames walked some
 	KFGame.guide_require = str(s["guide"]).hex_decode()
 	KFMap.seen = str(s["seen"]).hex_decode()      # and a sequence before may have opened the map

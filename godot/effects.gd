@@ -120,7 +120,7 @@ const LOOT := preload("res://loot.gd")   # game_basis, the game's turn in Godot'
 
 var m := PackedByteArray()         # effect_slots, as the game keeps them
 var current := -1                  # 0x801ba6f0: the slot being run, an offset into m
-var records := {}                  # kind -> its spell_table record (24 bytes)
+static var records := {}           # kind -> its spell_table record (24 bytes), read once
 var layer_offset: int:             # collision_layer_offset after the last tile query, anyone's
 	get:
 		return coll.layer_offset if coll != null else 0
@@ -220,12 +220,6 @@ func _ready() -> void:
 				var ob: Node3D = e[1]
 				models.remove_child(ob)
 				holder.add_child(ob)
-				KFProps.blend_modes(ob)      # the rates, as the GPU blends them
-				if mk in POSED:              # their faces move: KFAnim's skin
-					continue
-				for mi in [ob] + ob.find_children("*", "MeshInstance3D", true, false):
-					if mi is MeshInstance3D and (mi as MeshInstance3D).mesh != null:
-						(mi as MeshInstance3D).mesh = faced((mi as MeshInstance3D).mesh)
 			templates[mk] = holder
 
 
@@ -239,7 +233,7 @@ func free_all() -> void:
 
 # @port data -- fxrecords.json: spell_table's records, by kind
 func load_records(path := "res://fxrecords.json") -> void:
-	if not FileAccess.file_exists(path):
+	if not records.is_empty() or not FileAccess.file_exists(path):
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(d) != TYPE_DICTIONARY:
@@ -4493,7 +4487,7 @@ func _draw_all() -> void:
 		if n == null or int(n[1]) != model:
 			if n != null and n[0] != null:
 				(n[0] as Node).queue_free()
-			var tn: Node3D = templates.get(model)
+			var tn := _template(model)
 			var made: Node3D = (tn.duplicate() as Node3D) if tn else null
 			if made:
 				made.visible = true
@@ -4515,6 +4509,24 @@ func _draw_all() -> void:
 			nodes.erase(k)
 			lit.erase(k)
 			skins.erase(k)
+
+
+# A model's node for the effects to be made of, its materials and faces put as
+# the draw wants them when the first of it comes up.
+# @port engine -- a template of effectsNN.gltf, made ready once
+func _template(model: int) -> Node3D:
+	var holder: Node3D = templates.get(model)
+	if holder == null or holder.has_meta("ready"):
+		return holder
+	holder.set_meta("ready", true)
+	for ob in holder.get_children():
+		KFProps.blend_modes(ob)              # the rates, as the GPU blends them
+		if model in POSED:                   # their faces move: KFAnim's skin
+			continue
+		for mi in [ob] + ob.find_children("*", "MeshInstance3D", true, false):
+			if mi is MeshInstance3D and (mi as MeshInstance3D).mesh != null:
+				(mi as MeshInstance3D).mesh = faced((mi as MeshInstance3D).mesh)
+	return holder
 
 
 # The object of the model an effect is drawn as (draw_model_plain,

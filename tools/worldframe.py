@@ -27,8 +27,9 @@ cancelled as they come up (MENUS), the pause menu answered with a thing or a
 spell (pause), where a thing taken, a page, a fountain or a conversation runs
 whole inside its own frame, and a scene's movie and fades are nothing; and a
 sequence ends where the
-level's code asks for a warp or another level. level_load is not called:
-nothing is asked of it. The models are the disc's, given to model_ptr as they
+level's code asks for a warp or another level. level_load is not called,
+nothing being asked of it but by a crossing walked through (--only through),
+whose reads are in as many frames later as they were in the recordings. The models are the disc's, given to model_ptr as they
 are asked for (_models), so the strikes' and the volleys' vertices are the
 game's own.
 
@@ -90,6 +91,7 @@ FLAT, FLAT_END = HEAP_END, 0x8014F000          # and past the models the packets
 SOUND_PLAY, SOUND_PLAY_3D, OBJECT_SOUND, UI_SOUND, LISTENER = 0x80015790, 0x80015410, 0x8004482C, 0x8002792C, 0x800156BC
 HEARS, VBLANK = 0x801B0A10, 0x801C12E8            # the listener, and vblank_count
 LEVEL_LOAD, IN_HAND = 0x80018358, 0x8018FAD8
+CUTSCENE_STEP, GRID_READ = 0x80061940, 7       # game_main's call after level_load's; and the frames between the trigger's and the grid's, as recorded
 PACK = O.PACK
 MENU_INN = 0x8002200C
 MENUS = {0x80021114: 0, 0x80021AAC: -1, 0x80021D94: -1}   # a shop's, the sage's, the smith's, and what each answers cancelled
@@ -162,6 +164,7 @@ AGAINST = {0x801AEB4C: 0, 0x8007E4C4: 1, 0x801AEC0C: 2, 0: 3}      # view_matrix
 SPANS = ((1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1), (1, 1, -1), (1, -1, 1), (-1, 1, 1))
 PROPS, PROP_STRIDE, PROPS_INIT, PROPS_CLOCK = 0x80182968, 24, 0x80043A08, 0x80182964
 VIEW_ANGLES, VIEW_TABLE, SKY_ON = 0x801AEC5C, 0x801AEC84, 0x801AEAEA      # zone_view_byte just before the last
+SKY_KEPT = 0x8018FAF4                          # where the last sky drawn lies kept, 0 for none
 WATCHED = {"player": (P.BLOCK, P.BLOCK_END - P.BLOCK), "objects": (O.TABLE, O.STRIDE * O.COUNT),
            "actors": (R.ACTOR_TABLE, R.ACTOR_STRIDE * 200), "effects": (effects.SLOTS, effects.STRIDE * effects.COUNT),
            "flags": (O.FLAGS, 0x100), "things": (PACK, 300)}
@@ -581,7 +584,7 @@ def _job(job, saves=None):
     pace, only = only == "pace", "menu" if only == "pace" else only      # the menus' pad by its blanks, menuframe.py's
     rg = random.Random((seed * 100 + lv) * 100 + n)
     cpu = mipsrun.level_cpu(lv)
-    st = {"next": 1, "pad": 0, "held": [], "pages": [], "left": [], "menus": [], "wants": -1, "gone": False}
+    st = {"next": 1, "pad": 0, "held": [], "pages": [], "left": [], "menus": [], "wants": -1, "gone": False, "asked": [], "due": 0}
 
     def rand(_c):
         st["next"] = (st["next"] * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
@@ -765,28 +768,29 @@ def _job(job, saves=None):
     cpu.hooks.setdefault(READ_ENTRY_B, lambda c: memcard.put(c, c.r[6], TArc(objload.FDAT).raw(c.r[5] & 0xFFFF)) or 0)      # the weapon again, of one the crystal brings back
     cpu.hooks.setdefault(mipsrun.VSYNC, lambda c: 0)      # and the blanks waited for there
 
-    def goes_on():
-        """level_load itself, to the end of its machine: the grid, the level's
-        code and its records off the disc at once, the look and the sound none."""
-        asked, keep = [], {a: cpu.hooks.pop(a, None) for a in (LEVEL_LOAD, READ_ENTRY, OBJECT_SOUND) + LOAD_STANDS}
+    def goes_on(steps=400):
+        """level_load itself, to the end of its machine or for so many steps:
+        the grid, the level's code and its records off the disc by the next one,
+        the look and the sound none."""
+        asked, keep = st["asked"], {a: cpu.hooks.pop(a, None) for a in (LEVEL_LOAD, READ_ENTRY, OBJECT_SOUND) + LOAD_STANDS}
 
         def read(c):
             archive, entry, to, then = (c.r[i] for i in (4, 5, 6, 7))
-            if archive & 0xFFFF == LEVELS_ARCHIVE:
-                raw = TArc(objload.FDAT).raw(entry & 0xFFFF)
-                c.ram[to & 0x1FFFFF:(to & 0x1FFFFF) + len(raw)] = raw
-            asked.append(then)
+            asked.append((to, TArc(objload.FDAT).raw(entry & 0xFFFF) if archive & 0xFFFF == LEVELS_ARCHIVE else b"", then))
             return 0
         cpu.hooks.update({a: lambda c: 0 for a in LOAD_STANDS})
         cpu.hooks[READ_ENTRY] = read
-        cpu.hooks[MODEL_PTR].forget()
-        for _ in range(400):
+        if steps > 1:
+            cpu.hooks[MODEL_PTR].forget()
+        for _ in range(steps):
             if not cpu.rd(BUSY, 2):
                 break
-            run(cpu, LEVEL_LOAD)
             while asked:                       # each read's own word that it is in: the machine's next state
-                run(cpu, asked.pop(0), 0)
-        assert not cpu.rd(BUSY, 2), "the level does not come in"
+                to, raw, then = asked.pop(0)
+                memcard.put(cpu, to, raw)
+                run(cpu, then, 0)
+            run(cpu, LEVEL_LOAD)
+        assert steps == 1 or not cpu.rd(BUSY, 2), "the level does not come in"
         for a, fn in keep.items():
             cpu.hooks.pop(a, None)
             if fn is not None:
@@ -849,6 +853,7 @@ def _job(job, saves=None):
         cpu.wr(a, 1, 1)
     told = _seen(cpu, "flags")
     cpu.wr(BUSY, 2, 0)
+    cpu.wr(SKY_KEPT, 4, 0)
     cpu.call(CUTSCENE_RESET)
     O._in_hand(cpu, lv)
     for i, v in enumerate(next((t["block"] for t in crossing.triggers(lv) if t["block"][1] == lv and 0xFF not in t["block"]), [lv] * 5)):
@@ -1131,6 +1136,9 @@ def _job(job, saves=None):
 
     sounds.clear()                             # the first pass over the objects sounded too, as the level came in
 
+    def coming():
+        return cpu.rd(BUSY, 2) and cpu.rd(PENDING, 1) != 0xFF
+
     def frame(w):
         st["pad"] = w
         cpu.wr(VBLANK, 4, cpu.rd(VBLANK, 4) + 4)
@@ -1147,6 +1155,9 @@ def _job(job, saves=None):
                     for at, w, v in zip(LOW_WORDS, were, st["low"]):
                         if v is None:
                             cpu.wr(at, 4, w)
+                if a == CUTSCENE_STEP and only == "through" and coming() and not st["asked"]:      # level_load's phase 0, in its place
+                    goes_on(1)
+                    st["due"] = GRID_READ
                 cpu.call(a, limit=3_000_000 if only not in ("menu", *CARDS) else 60_000_000)      # a menu's frames are drawn
     begin_at = rg.randrange(1, 15) if only == "start" else -1
     if only == "start":
@@ -1176,10 +1187,9 @@ def _job(job, saves=None):
                 seq["then"] = seq = {**begins(), "save": _saved(cpu).hex()}
                 (was, grid, said), shown, looked, lying = stands(), {}, None, None
                 continue
-            leaves = cpu.rd(BUSY, 2) and cpu.rd(PENDING, 1) != 0xFF
-            if cpu.rd(R.PLAYER_STATE, 1) == WARPED and cpu.rd(CUT_NUMBER, 1) == 0xFF or leaves and only != "through":
+            if cpu.rd(R.PLAYER_STATE, 1) == WARPED and cpu.rd(CUT_NUMBER, 1) == 0xFF or coming() and only != "through":
                 break                                     # a pad's, a scene's or a crossing's from here
-            if not leaves:
+            if not coming():
                 load(cpu)
             now, floor = {k: _seen(cpu, k) for k in (*WATCHED, *LOOK)}, _grid(cpu)
             seq["held"] += st["held"]
@@ -1195,7 +1205,9 @@ def _job(job, saves=None):
             sounds.clear()
             shown, looked, lying = now_shown, view, flat
             was, grid, said = now, floor, _seen(cpu, "heard")
-            if leaves:                                    # and the frames after are of the level it leads to
+            if coming() and st["due"]:
+                st["due"] -= 1
+            elif coming():                                # and the frames after are of the level it leads to
                 goes_on()
                 lv = cpu.rd(IN_HAND, 1)
                 seq["then"] = seq = {**begins(), "save": _saved(cpu).hex()}

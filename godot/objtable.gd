@@ -106,6 +106,13 @@ static func shifted(by: Vector3i) -> void:
 				put(k, 0x14 + 4 * i, 4, s32(k, 0x14 + 4 * i) + by[i])
 
 
+# level_load's phase 0 over the table: none of the objects acts from there on.
+# @orig game:0x80018400 level_load+0xa8  status:verified -- every slot's +4 0xff: tools/worldframe.py --only through, 5473 of 5473 frames of the game's own over the levels with a way out, the table after each
+static func frozen() -> void:
+	for k in COUNT:
+		put(k, 4, 1, 0xFF)
+
+
 # What level_load leaves in the table before the loader (0x80018400): every
 # slot's opcode 0xff over what was there -- the last level's records, or the
 # cleared table the first time -- and, as the new level is stood up

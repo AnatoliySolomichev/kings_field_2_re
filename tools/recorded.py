@@ -107,6 +107,7 @@ ENDS = {0x8003DAEC: "capture", 0x80029188: "a level entered anew"}      # screen
 MENUS = {**menuframe.NAMES, W.MENU_SAVE: "save", W.PAUSE_SCREEN: "still"}
 GIVEN_UP = 0x80027A28                # pad_drain_press on its ninth look, the button still held: the pulse put back
 LOADED, QUIT = -3, -2                # what pause_menu answers for LOAD and for QUIT GAME
+GRID_IN = 0x80018458                 # level_load's phase 1: the other level's grid, and the player shifted onto it
 WAITED = "a blank"
 
 
@@ -454,7 +455,8 @@ class Passes(Play):
         c = self.cpu
         self.word, self.inside, self.whose = None, [], None      # the controller's word, the routines under way that take the pad for themselves, and whose model the menus have
         self.shown, self.looked, self.lying, self.lows, self.was, self.began = {}, None, None, [], self.stands(), 0
-        c.watch.update({LOGIC_DONE: self._logic, W.GIVE: self._flight, W.LOAD_ENTRY: self._page, W.FLASH: lambda c: self.held.append("light"),
+        self.other = False                           # the grid is another level's, and its change not done
+        c.watch.update({LOGIC_DONE: self._logic, GRID_IN: lambda c: setattr(self, "other", True), W.GIVE: self._flight, W.LOAD_ENTRY: self._page, W.FLASH: lambda c: self.held.append("light"),
                         W.RENDER_FRAME: self._renders, W.FRAME_END[0]: self._drawn, W.EFFECT_TICK: self._first_effect,
                         P.PLAYER_CONTROLLER: self._walks, W.DRIVER: self._walked,
                         W.SOUND_PLAY_3D: self._cue, W.SOUND_PLAY: lambda c: self._sound("play", 4), W.UI_SOUND: self._ui,
@@ -667,7 +669,8 @@ class Passes(Play):
     def _logic(self, c):
         now, floor, said = self.stands()
         was, grid, had = self.was
-        self.leaves = c.rd(W.BUSY, 2) != 0 and c.rd(W.PENDING, 1) != 0xFF      # and not the textures, the bank or the music of a crossing that keeps the level
+        self.other = self.other and c.rd(W.BUSY, 2) != 0
+        self.leaves = self.other                     # not the frames the read of the grid takes, nor a crossing that keeps the level
         self.frame = [self.word or 0, c.rd(SEED, 4)] + [W._changed(was[k], now[k]) for k in W.WATCHED] \
             + [self.pages, self.stack, self.menus, W._changed(grid, floor), W._changed(had, said)]
         self.looks = W._changed(was["look"], now["look"])
@@ -727,7 +730,7 @@ class Passes(Play):
         s.update(told=s["flags"], woken=False, base=W._saved(copy).hex(), session=self.s, at=self.f, midway={
             "ticks": c.rd(W.ACTOR_FRAMES, 4), "messages": raw(*MESSAGES), "sprites": raw(W.BANNERS, 120),
             "compass": [c.rd(a, 2) for a in W.COMPASS] + [R.s32(c.rd(W.BALL_SPEED, 4))], "scrolled": c.rd(W.SCROLLED, 2),
-            "sky": [c.rd(W.SKY_ON, 1), c.rd(W.SKY_ON - 1, 1)],
+            "sky": [c.rd(W.SKY_ON, 1), c.rd(W.SKY_ON - 1, 1), c.rd(W.SKY_KEPT, 4)],
             "scene": [c.rd(W.CUT_NUMBER, 1), R.s16(c.rd(0x801E824C, 2)), R.s16(c.rd(0x801E824E, 2)), c.rd(W.CUT_RECORD, 4)],
             "screen": [c.rd(W.SCREEN + i, 1) for i in range(4)], "trails": raw(*TRAILS), "trail": c.rd(GP + 0x124, 4),
             "walked": raw(W.WALKED, 0x320), "hand": [c.rd(W.IN_HAND + i, 1) for i in range(5)],

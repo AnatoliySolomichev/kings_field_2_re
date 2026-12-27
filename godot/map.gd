@@ -75,7 +75,7 @@ static func _bit(b: PackedByteArray, o: int, k: int) -> bool:
 # (level_change_busy, level_change_phase; 0 at rest, so play marks every
 # frame). It asks nothing of the place: a player thrown west or south of the
 # grid marks before the table, and before the table are map_seen_bits.
-# @orig game:0x800310b0 player_controller+0xe4  status:verified -- whole: the cell's bit behind the busy/phase gate (KFGame.level_change_busy and level_change_phase; 0 at rest, a change synchronous in the port); tools/routines.py map_walk_cases, 600 of 600 runs of the game's own stretch from 0x80031010 over strewn busy, phases and places, eight cells past the grid west and south among them; the self-test. Past the grid east it writes behind the table, where nothing reads
+# @orig game:0x800310b0 player_controller+0xe4  status:verified -- whole: the cell's bit behind the busy/phase gate (KFGame.level_change_busy and level_change_phase; 0 at rest, and once the shift is made); tools/routines.py map_walk_cases, 600 of 600 runs of the game's own stretch from 0x80031010 over strewn busy, phases and places, eight cells past the grid west and south among them; the self-test. Past the grid east it writes behind the table, where nothing reads
 static func walk(px: int, pz: int) -> void:
 	if KFGame.level_change_busy != 0:
 		var busy := int(KFGame.level_change_busy)

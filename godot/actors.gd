@@ -108,9 +108,7 @@ func _ready() -> void:
 		if typeof(ad) == TYPE_DICTIONARY:
 			kinds = kinds_of(ad["kinds"])
 	KFPoseCache.flush()                        # the slots of the level left (level_load, 0x800186b4)
-	if KFAnim.load_from("res://anim%02d.json" % level):
-		for k in nodes:
-			_skin(k)
+	KFAnim.load_from("res://anim%02d.json" % level)      # each takes its skin as it is first posed
 	made_epoch = KFLevelState.epoch
 	var st := KFLevelState.decoded(level)     # the level's stream, if it was left or saved
 	for pair in st.get("actors", []):
@@ -633,7 +631,9 @@ func _skin(k: int) -> void:
 # @port engine -- hands the skin +0xc and +0x18; the frame is anim.gd's model_animate
 func _animate(k: int) -> void:
 	if not skins.has(k):
-		return
+		_skin(k)
+		if not skins.has(k):
+			return
 	var a: Dictionary = actors[k]
 	if player != null and player.get("gx") != null:       # no class a cell names fogs under 6000 units
 		skins[k]["dim"] = maxi(absi(int(a["px"]) - int(player.gx)), absi(int(a["pz"]) - int(player.gz))) > 4000

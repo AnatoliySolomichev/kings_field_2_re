@@ -14,15 +14,46 @@ class_name KFAnim
 const SKIP := -0x8000
 
 static var models := {}          # model -> {base, anims, poses}
+static var read := {}            # the files they came out of so far
+static var ahead := -1           # one being read on another thread, and what it is to bring
+static var coming := {}
+static var cuts := {}            # a mesh -> its surfaces and whose vertices their corners are, while its level lasts
+
+
+# @port data -- animNN.json's models among the rest, once for all: a model is the same on every level that has it
+static func load_from(path: String) -> bool:
+	if ahead >= 0:
+		WorkerThreadPool.wait_for_task_completion(ahead)
+		ahead = -1
+		models.merge(coming["models"], true)
+		read[coming["path"]] = true
+	if read.has(path):
+		return true
+	if not FileAccess.file_exists(path):
+		return false
+	var d := parsed(path)
+	if d.is_empty():
+		return false
+	models.merge(d, true)
+	read[path] = true
+	return true
+
+
+# @port engine -- the same begun on another thread, for the level about to come in; load_from takes it up
+static func load_ahead(path: String) -> void:
+	if ahead >= 0 or read.has(path) or not FileAccess.file_exists(path):
+		return
+	coming = {"path": path, "models": {}}
+	var to: Dictionary = coming
+	ahead = WorkerThreadPool.add_task(func(): to["models"] = parsed(path))
 
 
 # @port data -- reads animNN.json: each model's base vertices, animations and poses, as tools/anim.py takes them
-static func load_from(path: String) -> bool:
-	if not FileAccess.file_exists(path):
-		return false
+static func parsed(path: String) -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(d) != TYPE_DICTIONARY:
-		return false
+		return {}
+	var out := {}
 	for key in d["models"]:
 		var md: Dictionary = d["models"][key]
 		var base := []
@@ -43,8 +74,8 @@ static func load_from(path: String) -> bool:
 			for v in o:
 				vs.append(Vector3i(int(v[0]), int(v[1]), int(v[2])))
 			objs.append(vs)
-		models[int(key)] = {"base": base, "anims": md["anims"], "poses": poses, "objects": objs}
-	return true
+		out[int(key)] = {"base": base, "anims": md["anims"], "poses": poses, "objects": objs}
+	return out
 
 
 # @port helper -- a halfword, sign-extended: the game's vertices are s16
@@ -139,11 +170,6 @@ static func moves(model: int) -> bool:
 static func skin(node: Node3D, model: int, who := KFPoseCache.NOBODY) -> Dictionary:
 	if not models.has(model) or (models[model]["anims"] as Array).is_empty():
 		return {}
-	var base: Array = models[model]["base"]
-	var where := {}
-	for i in base.size():
-		if not where.has(base[i]):
-			where[base[i]] = i
 	var parts := []
 	var found: Array = node.find_children("*", "MeshInstance3D", true, false)
 	if node is MeshInstance3D:
@@ -154,25 +180,41 @@ static func skin(node: Node3D, model: int, who := KFPoseCache.NOBODY) -> Diction
 			continue
 		var own := ArrayMesh.new()
 		var surfaces := []
+		if not cuts.has(mesh):
+			cuts[mesh] = _cut(mesh, models[model]["base"])
 		for s in mesh.get_surface_count():
-			var arrays := mesh.surface_get_arrays(s)
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var idx := PackedInt32Array()
-			idx.resize(verts.size())
-			for i in verts.size():
-				var v := verts[i]
-				var key := Vector3i(roundi(v.x * 1000.0), roundi(-v.y * 1000.0),
-					roundi(-v.z * 1000.0))
-				idx[i] = where.get(key, -1)
 			# the active material: scroll.gd may have put its shader over the
 			# imported one, and a new mesh on the node drops the override
-			surfaces.append({"arrays": arrays, "idx": idx, "beside": _beside(arrays, where), "custom": custom_of(mesh, s),
-				"material": (mi as MeshInstance3D).get_active_material(s)})
+			var sf: Dictionary = (cuts[mesh][s] as Dictionary).duplicate()
+			sf["arrays"] = (sf["arrays"] as Array).duplicate()
+			sf["material"] = (mi as MeshInstance3D).get_active_material(s)
+			surfaces.append(sf)
 		(mi as MeshInstance3D).mesh = own
 		parts.append({"mesh": own, "surfaces": surfaces})
 	var sk := {"model": model, "parts": parts, "anim": -1, "clock": -1, "who": who, "want": [0x80, 0]}
 	KFPoseCache.skins[who] = sk
 	return sk
+
+
+# A mesh's surfaces and which of the model's vertices each corner is: the same
+# for all who have the mesh, a level's creatures of a kind.
+# @port engine -- skin's work on a mesh, done once (cuts)
+static func _cut(mesh: Mesh, base: Array) -> Array:
+	var where := {}
+	for i in base.size():
+		if not where.has(base[i]):
+			where[base[i]] = i
+	var out := []
+	for s in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var idx := PackedInt32Array()
+		idx.resize(verts.size())
+		for i in verts.size():
+			var v := verts[i]
+			idx[i] = where.get(Vector3i(roundi(v.x * 1000.0), roundi(-v.y * 1000.0), roundi(-v.z * 1000.0)), -1)
+		out.append({"arrays": arrays, "idx": idx, "beside": _beside(arrays, where), "custom": custom_of(mesh, s)})
+	return out
 
 
 # How a surface's custom arrays are packed, which add_surface_from_arrays has

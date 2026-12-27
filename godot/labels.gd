@@ -31,10 +31,6 @@ func _ready() -> void:
 	gallery = get_node_or_null("../Gallery")
 	if gallery:
 		gallery.visible = false
-	world_labels = _make("WorldLabels", "res://objlabels00.json", false)
-	gallery_labels = _make("GalleryLabels", "res://gallery.json", true)
-	if world_labels:
-		world_labels.visible = false
 
 
 func _label(text: String, pos: Vector3, colour: Color, size: float) -> Label3D:
@@ -103,8 +99,11 @@ func _make(name: String, path: String, is_gallery: bool) -> Node3D:
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
-	if e.keycode == KEY_N and world_labels:
-		world_labels.visible = not world_labels.visible
+	if e.keycode == KEY_N:
+		if world_labels == null:
+			world_labels = _make("WorldLabels", "res://objlabels%02d.json" % KFGame.current_level(), false)
+		else:
+			world_labels.visible = not world_labels.visible
 	elif e.keycode == KEY_K:
 		_toggle_gallery()
 
@@ -114,6 +113,10 @@ func _toggle_gallery() -> void:
 		return
 	in_gallery = not in_gallery
 	gallery.visible = in_gallery
+	if gallery_labels == null:
+		gallery_labels = _make("GalleryLabels", "res://gallery.json", true)
+		if get_node_or_null("../Scroll") != null:
+			get_node("../Scroll").dress(gallery)
 	if gallery_labels:
 		gallery_labels.visible = in_gallery
 	if in_gallery:

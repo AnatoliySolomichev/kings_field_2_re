@@ -1323,7 +1323,7 @@ func _render_frame(bare := false) -> void:
 # the sky and the zones (sky.gd, ambient.gd), the objects (walk.gd cull,
 # light.gd object_light, props.gd's trees), the effects (effects.gd
 # _draw_all, _draw_plain) and the props (props.gd _draw_all).
-# @orig game:0x80040ae4 render_walk  status:verified -- its five loops each a module's, under their own markers, what they draw and how held to the game's own run whole: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd; its steps that move state here in its order; other than the sky it keeps and a crossing draws at the eye (0x800415cc), the port's crossing keeping the old world, sky and all, until the new one comes in
+# @orig game:0x80040ae4 render_walk  status:verified -- its five loops each a module's, under their own markers, what they draw and how held to the game's own run whole: tools/worldframe.py, the picture after every frame against the game's own render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd; its steps that move state here in its order
 func _render_walk() -> void:
 	var lt := get_node_or_null("../Loot")
 	if lt and lt.has_method("render_step"):
@@ -1443,6 +1443,9 @@ func _tick(dir: Vector3, controller := true) -> void:
 			lt.level_frame()        # level_overlay_tick, its eighth
 		if _held(6):
 			return
+	var cr := get_node_or_null("../Crossing")
+	if from < 7 and cr and cr.has_method("level_load"):
+		cr.level_load()             # its ninth: a change of level begun
 	if from < 7 and lt and lt.has_method("scene_main"):
 		lt.scene_main()             # cutscene_step, its tenth; after a fade this frame began too, as the game's blocking one
 		if _held(7):

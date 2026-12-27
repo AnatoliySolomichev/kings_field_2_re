@@ -59,6 +59,7 @@ var part := {}                  # slot -> which of them its node has
 const SKIPPED := [0xE9, 0xE5, 0x1F, 0xF0]   # not drawn here: never, a zone (ambient.gd), the sky (sky.gd)
 const MO_COUNT := 428                 # MO.T's entries, after which anim.py numbers MOF.T's
 const SKY := 0xF0                    # the sky's class
+const SKY_NODE := preload("res://sky.gd")
 const BACKDROP := 0xF2               # drawn by its own test (object_in_view) and draw_model_lit
 
 
@@ -264,9 +265,12 @@ func cull() -> void:
 # player is on). A free slot, its type 0xff, keeps the bit it had; so does not
 # one whose model is not in memory (models.gd), which is not drawn.
 # @orig game:0x80040e3c render_walk+0x358  status:verified -- the bit off and on: tools/worldframe.py, the object table after every frame of the game's own loop and its render_walk, 60 830 of 60 830 frames over 28 levels; framecheck.gd
+# @orig game:0x8004104c render_walk+0x568  status:verified -- the sky's record kept as the loop comes by it, and let go of (0x80040e08) by one that begins with the sky off: the same check's --only through, 28 frames of a change under way that draw it and 132 that do not
 func _drawn() -> void:
 	var v := KFView.frame
 	var sky := get_node_or_null("../Sky")
+	if not SKY_NODE.on:
+		SKY_NODE.kept = -1
 	for k in KFObjTable.COUNT:
 		if KFObjTable.u16(k, 6) == 0xFF:
 			continue
@@ -277,6 +281,8 @@ func _drawn() -> void:
 				KFObjTable.s32(k, 0x1C), KFObjTable.u8(k, 0x38), KFObjTable.u8(k, 0x39), v.eye_cx, v.eye_cz))
 			if sky != null:
 				sky.set("seen", on)
+			if on:
+				SKY_NODE.kept = KFObjTable.level
 		else:
 			on = seen(k, v) and model_here(k)
 		var now := b & 0x7F | (0x80 if on else 0)

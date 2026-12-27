@@ -15,9 +15,10 @@ extends Node
 # -- so the player walks on where the new level puts the same ground.
 #
 # The game reads the disc for nine frames between the trigger and the shift,
-# and another hundred before the level is current; the port loads the other
-# level's world at once, on the trigger's frame, and puts the player down
-# shifted, carrying what they had (player.gd, arrive).
+# and another hundred before the level is current. The port's old world goes on
+# for those nine too, its objects standing as the game's do (level_load), while
+# the other level's is loaded on another thread; then it takes its place, the
+# player put down shifted with what they had (player.gd, arrive).
 #
 # @exe game
 
@@ -105,6 +106,7 @@ func _ready() -> void:
 	bank_late = false
 	block_asked = []
 	_vram_in(lv)
+	KFGame.level_change_busy = 0           # one under way as the last world went is over
 	# the loaded grid has no marks: place_player_on_terrain lays the player's,
 	# and player_controller takes one off as it begins and lays one as it ends
 	if leaving:
@@ -209,7 +211,7 @@ func _process(dt: float) -> void:
 	if not bank_due.is_empty():
 		KFAudio.get_audio().level_bank(KFGame.block, bank_due)
 		bank_due = []
-	if player == null or asked.is_empty() or KFGame.modal or KFGame.follow:
+	if player == null or asked.is_empty() or KFGame.modal or KFGame.follow or not _come():
 		return
 	var hit := asked
 	asked = {}
@@ -241,6 +243,56 @@ func arm(k: int) -> void:
 		asked = {"trigger": {"slot": k, "block": block, "shift": shift}, "change": c}
 	elif not c.calls.is_empty():               # its byte 4 0xc8: the music again, no change
 		KFAudio.get_audio().music_start()
+
+
+# level_load's place in game_main's loop, after the level's code and before the
+# scene's step (player.gd _tick): a change the walk has just asked for is begun,
+# phase 0, every object's +4 made 0xff in the trigger's own frame, so that none
+# acts any more, and the grid's entry, FDAT.T 3n, asked of the disc. The world
+# goes on as it was until that is in. A change that names no level, or one that
+# is not built, waits for nothing. The other world's scene and its creatures'
+# models are read meanwhile (_ahead); the checks (disc.gd timed) say themselves
+# when the read is in.
+# @orig game:0x800183dc level_load+0x84  status:verified -- phase 0: tools/worldframe.py --only through, 5473 of 5473 frames of the game's own over the levels with a way out, twenty crossings among them with the seven frames after each; and tools/recorded.py --port over the crossings recorded. The read's time is disc.gd's, the phases after it _cross's
+func level_load() -> void:
+	if asked.is_empty() or asked.has("in") or KFGame.follow:
+		return
+	var c: KFLevelLoad = asked["change"]
+	if int(c.pending[0]) == KFLevelLoad.KEEP or not ResourceLoader.exists(_scene_of(c)):
+		return
+	KFGame.level_change_phase = KFLevelLoad.READING
+	KFObjTable.frozen()
+	asked["in"] = not KFDisc.timed
+	if KFDisc.timed:
+		var of := asked
+		KFAudio.get_audio().disc.ask(KFDisc.length(KFLevelLoad.FDAT, 3 * int(c.pending[0])), func(_r): of["in"] = true)
+		_ahead(_scene_of(c))
+
+
+# @port helper -- the scene of the level a change leads to
+static func _scene_of(c: KFLevelLoad) -> String:
+	return "res://world%02d.tscn" % int(c.pending[1] if int(c.pending[1]) != KFLevelLoad.KEEP else c.hand[1])
+
+
+# @port engine -- whether the change asked for may be carried out: its read in, and the next world with it
+func _come() -> bool:
+	return not asked.has("in") or bool(asked["in"]) \
+		and ResourceLoader.load_threaded_get_status(_scene_of(asked["change"])) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
+# @port engine -- a world's scene and its creatures' models read on other threads, for _go to find
+static func _ahead(scene: String) -> void:
+	if ResourceLoader.exists(scene):
+		ResourceLoader.load_threaded_request(scene)
+		KFAnim.load_ahead(scene.replace("world", "anim").replace(".tscn", ".json"))
+
+
+# @port engine -- the scene changed, for the one read ahead if it was
+func _go(scene: String) -> void:
+	if ResourceLoader.load_threaded_get_status(scene) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED]:
+		get_tree().change_scene_to_packed(ResourceLoader.load_threaded_get(scene))
+	else:
+		get_tree().change_scene_to_file(scene)
 
 
 # object_trigger over the port's block in hand: the change it begins, busy 1,
@@ -332,7 +384,7 @@ func _cross(hit: Dictionary) -> void:
 	gone_through(player._level())
 	block_asked = block.duplicate()
 	KFGame.level = lv
-	get_tree().change_scene_to_file(scene)
+	_go(scene)
 
 
 # What a change that names no level brings in: RTIM.T's entry into VRAM, one
@@ -388,8 +440,9 @@ func _anew(b: Array) -> void:
 	bank_late = true
 	KFModels.leave(int(c.hand[0]) if c.hand[0] != KFLevelLoad.NOTHING else int(KFGame.block[0]))    # sub_800290d8
 	KFGame.block = KFLevelLoad.block_of(b)
-	if int(b[0]) != KFGame.level:
+	if int(b[0]) != KFGame.level or asked.has("in"):
 		gone_through(KFGame.level)
+	_waited_out()
 	KFGame.level = int(b[0])
 	place_back = true
 	status_back = true
@@ -399,6 +452,15 @@ func _anew(b: Array) -> void:
 	leaving = true
 	KFInfo.note("the level entered anew: block %s" % str(KFGame.block))
 	get_tree().change_scene_to_file(KFGame.scene_of(int(b[0])))
+
+
+# warp_to and level_enter_anew wait out a change under way before they load a
+# level themselves (0x8005c960): its own stays in VRAM, and no frame is on it.
+# @port helper -- a change asked for and not carried out, let go
+func _waited_out() -> void:
+	if asked.has("in"):
+		gone_through(int((asked["change"] as KFLevelLoad).pending[1]))
+	asked = {}
 
 
 # @port helper -- effects.gd's table on to the next world, shifted with the player
@@ -446,6 +508,8 @@ func warp(plan: Dictionary) -> void:
 		scene_held = fade_then != ""
 		return
 	fade_plan = plan
+	if not bool(plan["same"]) and KFDisc.timed:
+		_ahead("res://world%02d.tscn" % lv)      # while the picture fades
 	_fade([] if out.is_empty() else [out], "jump")
 
 
@@ -661,6 +725,7 @@ func _settled() -> void:
 # @port engine -- the player put down where warp_to's plan says, and its fades back
 func _jump(plan: Dictionary) -> void:
 	var lv := int(plan["level"])
+	var same := bool(plan["same"]) and not asked.has("in")
 	var p: Array = plan["pos"]
 	var at := Vector3i(int(p[0]), int(p[1]), int(p[2]))
 	var back: Array = plan.get("back", [])
@@ -676,10 +741,10 @@ func _jump(plan: Dictionary) -> void:
 	player.scene_tilt = [0, 0, 0]         # 0x801b2620..24, warp_to's and the pads' alike
 	# its first object_trigger, which notes the level as visited: the
 	# level's three, or on its own level the textures again
-	_visited(change([KFLevelLoad.KEEP, KFLevelLoad.KEEP, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP] if bool(plan["same"])
+	_visited(change([KFLevelLoad.KEEP, KFLevelLoad.KEEP, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP] if same
 		else [lv, lv, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP], shift_bytes(null)))
 	var sound: Array = plan.get("sound", [0xFF, 0xFF])
-	if bool(plan["same"]):               # its second, for the bank and the music, notes it too (0x8005cb80)
+	if same:               # its second, for the bank and the music, notes it too (0x8005cb80)
 		_visited(change([KFLevelLoad.KEEP, KFLevelLoad.KEEP, KFLevelLoad.KEEP, int(sound[0]), int(sound[1])],
 			shift_bytes(null)))
 	block_asked = sound_asked(sound)
@@ -688,7 +753,7 @@ func _jump(plan: Dictionary) -> void:
 		player.recalc_stats()            # 0x8005cba8, by the level come to
 	KFInfo.note("warp: level %d, cell (%d, %d), facing 0x%x, block %s" % [lv, at.x >> 11,
 		at.z >> 11, int(plan["facing"]), str(KFGame.block)])
-	if bool(plan["same"]):
+	if same:
 		if player.held_at < 2:            # out of player_controller, whose own marks go with the player
 			player.coll.moved(player.gx, player.gz, at.x, at.z)
 		player.gx = at.x
@@ -715,10 +780,11 @@ func _jump(plan: Dictionary) -> void:
 	_effects_over(get_node_or_null("../Effects"), Vector3i.ZERO)       # its triggers have no shift (0x7f)
 	bank_late = true
 	gone_through(player._level())
+	_waited_out()
 	KFGame.level = lv
 	if not back.is_empty() or clear:
 		fades_back = back
 		clear_back = clear
 	leaving = true                        # the frame that called goes on there
 	KFGame.modal = true
-	get_tree().change_scene_to_file("res://world%02d.tscn" % lv)
+	_go("res://world%02d.tscn" % lv)

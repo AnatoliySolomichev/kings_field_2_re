@@ -121,6 +121,7 @@ func _init_game() -> void:
 	COMPASS.vel = 0
 	SKY.on = true                         # sub_80035394's two bytes (0x80035604)
 	SKY.view_byte = 13
+	SKY.kept = -1
 	KFTicks.flicker = 1                   # 0x8009c21c, level 0's flicker, as GAME.EXE comes off the disc
 	SCROLL.frames = 0                     # texture_scroll_add's record, game_main's (0x80014e30)
 	KFGame.new_options()                  # sub_8002b64c, init_level_state's last call

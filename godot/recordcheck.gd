@@ -134,6 +134,7 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 	SCROLL.frames = int(w["scrolled"])
 	SKY.on = int(w["sky"][0]) != 0
 	SKY.view_byte = int(w["sky"][1])
+	SKY.kept = -1 if int(w["sky"][2]) == 0 else level if world.get_node("Sky").dome != null else 0
 	var sc: Array = whole_.call(w["scene"])
 	KFScenes.number = sc[0]
 	KFScenes.phase = sc[1] & 0xFFFF

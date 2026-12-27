@@ -253,7 +253,7 @@ static var frames := 0
 # @port engine -- puts the shader in CODE on every material of the world
 func _ready() -> void:
 	var shaders := {}
-	for root_name in ["../Level", "../Objects", "../Creatures", "../Gallery"]:
+	for root_name in ["../Level", "../Objects", "../Creatures"]:      # and the gallery as labels.gd shows it
 		var root := get_node_or_null(root_name)
 		if root:
 			_swap(root, shaders)

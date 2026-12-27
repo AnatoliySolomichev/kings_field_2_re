@@ -1211,8 +1211,9 @@ once. In order:
    slots over five frames of level 0 in the order the game's own walk has):
    before, each module's group ran in turn, the doors first, so a lock a
    lever or a pedestal turned was met by its gate a frame late wherever the
-   gate's slot comes after. Left: level_load's pending change, which
-   crossing.gd makes on its own clock once the walk has asked for it.
+   gate's slot comes after. And since 2026-12-27 level_load's place in the loop
+   (`crossing.gd level_load`): a change is begun there, in the trigger's own
+   frame; carried out it is by the node, once its read is in.
 4. **One generator -- in, 2026-12-24.** actors.gd and audio.gd had their own,
    effects.gd, player.gd, levelup.gd, crossing.gd, loot.gd and props.gd asked
    Godot's; every one asks `KFRand.rand` now (`godot/rand.gd`, the BIOS's
@@ -1234,12 +1235,15 @@ once. In order:
    keyframe's own card, and the movies; with them came the compass's ball, which
    swung once in `render_frame_bare`'s frame, and a page's frames, a vertical blank
    each in the recordings (a sign read: 43 blanks, seventeen frames, the read and the
-   wait among them) and four in the port. **Left:** the passes a change of level is under
-   way in, a hundred frames each, and those a save is read or a death ends in.
-6. **The walkthrough.** Across a level change the two part: the game loads in the
-   background for about a hundred frames while the player walks on (which is why
-   nobody sees a seam), and the port does it on the trigger's frame; so the port
-   is put back in step at each crossing. The events of a session (`playlog.py
+   wait among them) and four in the port. And the change of level: the port made it on
+   the trigger's frame and stood still for a second while it loaded, where the
+   game's world goes on for eight frames more and has no seam (FORMATS.md, "Walking from one
+   level into the next"). **Left:** the passes from the shift to where the level is
+   current, twenty-odd frames each or a hundred, and those a save is read or a death ends in.
+6. **The walkthrough.** Across a level change the two part: the game's objects
+   and creatures come in ten frames after the shift and the level is current twenty
+   or a hundred after it, the player walking on meanwhile, where the port's is
+   whole at the shift; so the port is put back in step at each crossing. The events of a session (`playlog.py
    events`) are the script: walk the route, finish a creature the session killed
    with the test key (by its slot, so never an NPC), take what was taken, and set
    the flags, the pack and the levels side by side.

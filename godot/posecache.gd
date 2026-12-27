@@ -84,6 +84,7 @@ static func flush() -> void:
 			let_go(i)
 	vain = {}
 	skins = {}
+	KFAnim.cuts = {}
 
 
 # Whether `who` was left without a slot this frame -- with F4 on none is

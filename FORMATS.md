@@ -2639,15 +2639,16 @@ black behind it. (`MO.T` 392 is the same model again, and no other on the disc h
 an unlit textured face.) The port draws it with F4 only (IMPROVEMENTS.md 4).
 
 **The sky a crossing keeps.** Each time `render_walk` passes the sky's
-record, drawn or not (`0x8004104c`), it copies its 0x44 bytes to
-`0x8018faf8` and sets `0x8018faf4` to point there; the object loop clears
-the pointer while no crossing is under way (`0x80040e20`). And while
-`level_change_busy` is 1 with the phase at `0x8018fad6` past 0, after the
-objects and before the effects (`0x800415cc`), it draws that copy at the
-eye the way the object loop does -- so through a crossing, while the
-objects are the new level's half read, the old level's sky goes on. The
-port's crossing keeps the old world, sky and all, until the new one comes
-in, and draws no copy.
+record while `sky_on` is set and the record in view, its model in memory or not
+(`0x8004104c`), it copies its 0x44 bytes to `0x8018faf8` and sets `0x8018faf4` to
+point there; an object loop that begins with `sky_on` 0 clears the pointer
+(`0x80040e20`). And while `level_change_busy` is 1 with the phase at `0x8018fad6`
+past 0, after the objects and before the effects (`0x800415cc`), it draws that
+copy at the eye the way the object loop does: a change leaves no object its
+class, the sky's no more than another's, so without it the sky would go out in
+the trigger's own frame. The port has the same (`sky.gd kept`): the level left is
+seen under it until the next one stands, and a level with no sky of its own under
+the last one's, if nothing has switched it off since.
 
 The same records at `0x80081c20` that looked like a sky candidate are not: they
 are `draw_model_cell_lit`'s, two 0x24-byte entries switched by the bits of
@@ -8581,7 +8582,8 @@ When `level_load` has the new grid it calls `world_shift(+0x40 * 2048,
 the effects (`+0x18` of each slot in use whose `+8` has not both bits 0xc),
 the objects, the creatures and the props, so the player walks on where the
 new level has the same ground; the objects, creatures and props are the old
-level's, gone two steps later, and the effects stay; the level is current a hundred frames later.
+level's, gone two steps later, and the effects stay; the level is current some
+twenty-five frames after the shift, or a hundred when its music is another.
 
 **"Not the one in hand" is the first byte alone, when the block names it.**
 `object_trigger` lays the five asked over the five in hand only for a block
@@ -8616,8 +8618,19 @@ character's start.
 
 **In the port**: `tools/level3d.py N` writes `worldNN.tscn` for each level it
 builds, beside the per-level data it always wrote; `godot/crossing.gd` runs the
-arm over the object's own record and, on a change, loads the other level's world on the
-trigger's frame and puts the player down shifted, with what they carry. The
+arm over the object's own record. A change it begins goes as the game's does, up
+to the shift: in the trigger's own frame, between the level's code and the
+scene's step, every object's `+4` is made `0xff` (phase 0, `0x80018400`) and the
+grid's entry asked of the disc, thirty-odd sectors, and for the seven frames
+until it is in the old world goes on, its creatures and effects with it and none
+of its objects. Recorded: the trigger at frame 4716 and the shift at 4724, 9137
+and 9145 (`20261108-203500`, `20261112-143912`), the level current at 9168, or
+some eighty frames later still when the music changes with it. The other level's
+scene and models are read on other threads meanwhile, and at the shift it is
+there whole, where the game's objects and creatures come in ten frames after the
+grid and its textures another ten. Held to the game's own over the frames
+between: `tools/recorded.py --port`, and `tools/worldframe.py --only through` on
+every level with a way out. The
 comparison (C) follows the game into the other level's world when it is built.
 
 **What a change of level keeps of the player: everything but the place.** Of
