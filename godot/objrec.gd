@@ -17,8 +17,9 @@ extends RefCounted
 #   comes to rest at, opcode 0x62's state 2)   lock +0x38   ring +0x39
 #   vel +0x3e (s16, a fall's speed, opcodes 0x60 and 0x62)   n +0x40 (a seal's
 #   count, its low byte)   base +0x40 (s32, the height a thing bobs about,
-#   opcode 0x10)   spring +0x40 (s16, a lid's angular speed, opcode 6) --
-#   one place, three arms: a record has one opcode at a time   trap +0x3c (a
+#   opcode 0x10)   spring +0x40 (s16, a lid's angular speed, opcode 6)   link
+#   +0x40 (u16, the pedestal a key stands on, opcode 0x70) -- one place, four
+#   arms: a record has one opcode at a time   trap +0x3c (a
 #   chest's: not 0xff, it shoots)   count +0x3c (a thing's, the ring's count
 #   find_free_slot writes)   inside +0x3a (u16, the slot a chest holds)
 #   bias +0xe (u16, what draw_model_plain adds to the faces' depth)
@@ -44,7 +45,7 @@ const FIELDS := {
 	"state": [0x8, 2, false], "counter": [0xA, 2, false], "fade": [0x10, 2, false],
 	"rest": [0x2A, 2, true], "lock": [0x38, 1, false], "ring": [0x39, 1, false],
 	"vel": [0x3E, 2, true], "n": [0x40, 1, false], "base": [0x40, 4, true],
-	"spring": [0x40, 2, true], "trap": [0x3C, 1, false], "count": [0x3C, 1, false],
+	"spring": [0x40, 2, true], "link": [0x40, 2, false], "trap": [0x3C, 1, false], "count": [0x3C, 1, false],
 	"inside": [0x3A, 2, false], "bias": [0xE, 2, false],
 	"b3": [0x3, 1, false], "sx": [0x2C, 2, false], "sy": [0x2E, 2, false], "sz": [0x30, 2, false],
 }

@@ -52,6 +52,7 @@ var start_why := ""                # and what of it the port did otherwise
 var cut := []                       # the frame that led to that level, its word, pages and menus, when it ends there
 var walked := false                 # those of a level walked into
 var loose := {}                     # the slots whose +0x48..+0x4b are a second flash's
+var lows_held := true               # those words are held at all (recordcheck.gd: a sound's own frames write them there)
 var lows := 0                       # and those where the frame's walking left the second flash's life
 var lefts := 0                      # the frames whose first effect found a creature's words on the stack
 
@@ -118,6 +119,7 @@ func _process(dt: float) -> bool:
 		world = current_scene
 		if world != null:
 			world.process_mode = Node.PROCESS_MODE_DISABLED
+			world.get_node("Player").hold_asked = _hold_asked
 		return false
 	var s := then
 	then = {}
@@ -206,11 +208,12 @@ func _run(s: Dictionary) -> bool:
 	var pl = world.get_node("Player")
 	var an = world.get_node("Actors")
 	var fx = world.get_node("Effects")
+	pl.hold_asked = _hold_asked
 	var why := ""
 	if walked:
 		why = _walked_in(s, pl, an)
 	else:
-		loot.objects_frame()                # the first pass whole, as objectcheck.gd's
+		_first_pass(s)
 	for k in KFObjTable.COUNT if bool(s.get("woken", false)) else 0:
 		if KFObjTable.u8(k, 4) == KFTeleports.OP:
 			KFObjTable.put(k, 1, 1, 0x81)
@@ -272,7 +275,7 @@ func _run(s: Dictionary) -> bool:
 				floor_moved = floor_moved or int(fr[11][i]) % 10 != 2
 			KFPad.now = int(fr[0])
 			var au := KFAudio.get_audio()
-			au.blanks = int(s["vblank"]) + 4 * (f + 1)
+			au.blanks = _blanks(s, fr, f)
 			KFSound.asked = []
 			pl._tick(Vector3.ZERO)
 			flashes = fr[20] if fr.size() > 20 else []
@@ -311,7 +314,7 @@ func _run(s: Dictionary) -> bool:
 				var game = (fr[19] as Array)[k]
 				if had == KFCollision.UNSAID:
 					unsure = unsure or (stormy or _tornado(eb) if k > 0 else _second_flash(eb))
-				elif why == "" and (game != null or had != KFCollision.KEEP):
+				elif why == "" and lows_held and (game != null or had != KFCollision.KEEP):
 					lows += 1
 					if game == null or had & 0xFFFFFFFF != int(game):
 						why = "the stack at +0x%x: the game %s, the port %s" % [KFCollision.WORDS[k],
@@ -327,7 +330,9 @@ func _run(s: Dictionary) -> bool:
 					wanted.erase("%s %d" % [str(d[0]), int(d[1])])
 				else:
 					wanted["%s %d" % [str(d[0]), int(d[1])]] = [str(d[0]), int(d[1]), (d[2] as Array).map(func(v): return int(v))]
-			if why == "":
+			var drew := why == ""
+			if drew:
+				_draws_as(fr)
 				_picture(pl)
 				why = _pictured(wanted, fr[14], pl, an, fx)
 			lying = fr[15] if fr[15] is Array else lying
@@ -344,7 +349,10 @@ func _run(s: Dictionary) -> bool:
 			if why == "":
 				ok += 1
 			else:
-				why = "level %d, weapon %d, sequence %d frame %d: %s" % [level, int(s["weapon"]), seqs - queue.size(), f, why]
+				why = "%s: %s" % [_where(s, f), why]
+				if _goes_on(why, fr, drew, {"block": block, "fields": fields, "table": b, "actors": ab, "effects": eb, "flags": flags,
+						"pack": pack, "grid": grid, "said": said}):
+					why = ""
 		f += 1
 	var cr = world.get_node("Crossing")
 	if s.is_empty():
@@ -379,6 +387,36 @@ func _run(s: Dictionary) -> bool:
 		n += (s["frames"] as Array).size()
 	if first == "" or OS.get_environment("KF_EACH") != "":
 		first += ("" if first == "" else "\n    ") + why
+	return false
+
+
+# @port check -- the objects' first pass whole, as objectcheck.gd's: the table before it is the loader's
+func _first_pass(_s: Dictionary) -> void:
+	world.get_node("Loot").objects_frame()
+
+
+# @port check -- whether a frame drawn inside a hold is the port's too: worldframe.py stands in for the game's render_frame there
+func _hold_asked() -> bool:
+	return false
+
+
+# @port check -- the vertical blanks so far as frame f's logic has them
+func _blanks(s: Dictionary, _fr: Array, f: int) -> int:
+	return int(s["vblank"]) + 4 * (f + 1)
+
+
+# @port check -- what the picture of a frame goes by besides, for a check whose drawing has a clock of its own (recordcheck.gd)
+func _draws_as(_fr: Array) -> void:
+	pass
+
+
+# @port check -- a frame's name in what is printed
+func _where(s: Dictionary, f: int) -> String:
+	return "level %d, weapon %d, sequence %d frame %d" % [level, int(s["weapon"]), seqs - queue.size(), f]
+
+
+# @port check -- whether a sequence goes on past a difference, the port put where the game stands (recordcheck.gd)
+func _goes_on(_why: String, _fr: Array, _drew: bool, _now: Dictionary) -> bool:
 	return false
 
 

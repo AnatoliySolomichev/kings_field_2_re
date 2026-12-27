@@ -3851,6 +3851,45 @@ note under the buttons, with NanoVG from the emulator's own Noto Sans, which has
 the letters (tried in a window: the line in Cyrillic, at ImGui's size). The
 three notes typed blind on 2026-11-02 were whole in `notes.txt` all along.
 
+**`recorded.py`** — the port beside a session. The sessions are somebody's play:
+hours of it, with the pack, the flags and the half-dead creatures of a game under
+way, which none of the checks that make their own moment has
+(`worldframe.py`).
+
+```
+python3 tools/recorded.py                            the sessions, and how much of each level they are
+python3 tools/recorded.py --game SESSION KEY [N]     the game's own code from a keyframe on, held to the recording
+python3 tools/recorded.py --port [SESSION[:KEY] ...] the port beside it, `--frames N` from every keyframe (300)
+                          [--skip N] [--sample N] [--project DIR] [-j N] [--each]
+```
+
+The emulator is not in it. A keyframe's state is the emulator's own, a protobuf
+message: RAM, the scratchpad, the registers and the GTE's; `tools/mipsrun.py` goes
+on from there with the program itself, `game_main`'s loop with its drawing, its
+menus and its reads off the disc's image, 25 to 45 ms a frame, and gives every
+call of `PadRead` the word the recording has for it. What has to be made up is
+time: a vertical blank every 282 500 instructions (at 280 000 and at 290 000 the
+zones' clocks part from the recording's) and the drive, 16.5 blanks from a read
+asked to its first sector and 2.5 sectors a blank from there. With those two
+figures the frames after a keyframe are the recording's own to the last bit of
+its record: the calls of the pad, `rand`, the place, the HP and the hashes of the
+objects, the creatures, the effects, the player, the state block and the grid.
+`--game` counts them.
+
+`--port` writes those frames down as `worldframe.py` writes its own, with what a
+moment in the middle of a level needs besides: every table as it stands, the save
+the game would write just then (its own `save_serialise` over a copy), the banner,
+the compass, the scene under way. `godot/recordcheck.gd` has the level come in out
+of that save, puts the tables over it, gives the port's frame the same words, and
+holds it to the game's as `framecheck.gd` does: the fields, the tables, the sounds
+and the picture. After a pass that differs it puts the port where the game stands
+and goes on, so each counts for itself. `--sample 5` takes every fifth keyframe.
+The game's side is kept in `out/recorded/`, under a digest of the code that made
+it: it is the same every time until that changes. `tools/build.py` runs a sample before a
+commit and all of it in the whole check; the levels the sessions are on have to
+be built (`python3 tools/level3d.py 1` and so on), and one that is not is left
+out and said.
+
 Two things to know. A game frame is a pass of game_main's loop, and **a menu has
 none**: the frames stop while it is open and PadRead goes on being called,
 thousands of times, so a scripted run that wanders into the menu sits there

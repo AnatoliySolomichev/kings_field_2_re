@@ -84,7 +84,7 @@ LEVELS = (0,)
 SEED, SEQUENCES, FRAMES, MENU_SEQUENCES = 0x3F1, 8, 60, 4
 LOOP = (0x800341E8, 0x80034180, O.INTERPRETER, P.PLAYER_CONTROLLER, 0x80052E5C, 0x8005BC50, None,
         0x8005EB20, 0x80061940, 0x80034300)
-SPAWN_ANYWHERE, ACTOR_FRAMES = 0x801B24F2, 0x8018FAC8
+SPAWN_ANYWHERE, ACTOR_FRAMES = 0x801B24F2, 0x8018FACC
 MODEL_TABLE, MODEL_PTR, HEAP, HEAP_END = 0x801A92B0, 0x800405E8, 0x80120000, 0x8014D000
 FLAT, FLAT_END = HEAP_END, 0x8014F000          # and past the models the packets of what render_frame draws flat
 SOUND_PLAY, SOUND_PLAY_3D, OBJECT_SOUND, UI_SOUND, LISTENER = 0x80015790, 0x80015410, 0x8004482C, 0x8002792C, 0x800156BC
@@ -364,6 +364,34 @@ def _extent(m, a, clock):
     return [f(n) for n in along for f in (min, max)] + [len(tris[k])] + way if at else []
 
 
+def asked(c, how):
+    """What draw_model_plain or draw_model_lit is called for, at its entry:
+    [whose, the slot] and the words, with how far the model reaches."""
+    at = [c.rd(c.r[29] + 0x10 + 4 * i, 4) for i in range(9)]
+    place = [R.s32(c.rd(c.r[6] + 4 * i, 4)) for i in range(3)]
+    turn = [c.rd(c.r[7] + 2 * i, 2) for i in range(3)]
+    scale = [R.s16(c.rd(at[0] + 2 * i, 2)) for i in range(3)] if at[0] else [0x1000] * 3
+    whose = next(((n, (at[1] - a) // k) for n, a, k in (("actor", R.ACTOR_TABLE, R.ACTOR_STRIDE), ("object", O.TABLE, O.STRIDE),
+                  ("effect", effects.SLOTS, effects.STRIDE)) if a <= at[1] < a + 400 * k and at[1] - a < 0x8000), None)
+    return whose or ("prop", (c.r[6] - PROPS) // PROP_STRIDE), [how, c.r[5] & 0xFFFF, c.r[4] & 0xFF] + place + turn + scale + [
+        AGAINST[at[2]], at[3] & 0xFF, at[4] & 0xFFFF, at[5] & 0xFF, at[6] & 0xFFFF, at[7] & 0xFF, R.s32(at[8])] \
+        + _extent(c.r[5] & 0xFFFF, at[3] & 0xFF, at[4] & 0xFFFF if at[3] & 0xFF < 0x80 else 0)
+
+
+def seen_so(cpu, tiles, marks):
+    """The view of the frame just drawn: its angles, the sky's switch and the
+    zone's byte, view_table, the marks for the banks and the tiles."""
+    at = VIEW_TABLE & 0x1FFFFF
+    return [cpu.rd(VIEW_ANGLES + 2 * i, 2) for i in range(3)] + [cpu.rd(SKY_ON, 1), cpu.rd(SKY_ON - 1, 1), bytes(cpu.ram[at:at + 624]).hex()] + marks \
+        + [[len(tiles), sum((t + 1) * (t % 977 + 1) for t in tiles) & 0x7FFFFFFF]]
+
+
+def in_hand(cpu):
+    """What draw_held_item draws, at its entry: the weapon, the swing's clock and the phase, or nothing."""
+    clock = R.s16(cpu.rd(SWING, 2))
+    return [] if clock == -1 else [cpu.rd(WEAPON, 1), clock, cpu.rd(PHASE, 1)]
+
+
 def _drawing(cpu):
     """What game_main does after the frame's logic, the drawing itself stood
     in for: camera_pose and render_frame whole, but for the walkers of the
@@ -380,16 +408,8 @@ def _drawing(cpu):
         return 0
 
     def words(c, how):
-        at = [c.rd(c.r[29] + 0x10 + 4 * i, 4) for i in range(9)]
-        place = [R.s32(c.rd(c.r[6] + 4 * i, 4)) for i in range(3)]
-        turn = [c.rd(c.r[7] + 2 * i, 2) for i in range(3)]
-        scale = [R.s16(c.rd(at[0] + 2 * i, 2)) for i in range(3)] if at[0] else [0x1000] * 3
-        whose = next(((n, (at[1] - a) // k) for n, a, k in (("actor", R.ACTOR_TABLE, R.ACTOR_STRIDE), ("object", O.TABLE, O.STRIDE),
-                      ("effect", effects.SLOTS, effects.STRIDE)) if a <= at[1] < a + 400 * k and at[1] - a < 0x8000), None)
-        whose = whose or ("prop", (c.r[6] - PROPS) // PROP_STRIDE)
-        drawn[whose] = [how, c.r[5] & 0xFFFF, c.r[4] & 0xFF] + place + turn + scale + [
-            AGAINST[at[2]], at[3] & 0xFF, at[4] & 0xFFFF, at[5] & 0xFF, at[6] & 0xFFFF, at[7] & 0xFF, R.s32(at[8])] \
-            + _extent(c.r[5] & 0xFFFF, at[3] & 0xFF, at[4] & 0xFFFF if at[3] & 0xFF < 0x80 else 0)
+        whose, drawn_as = asked(c, how)
+        drawn[whose] = drawn_as
         return 0
 
     def eye(c):
@@ -400,8 +420,7 @@ def _drawing(cpu):
         marks.append(bytes(c.scratch[MARKS:MARKS + c.r[7]]).hex())
         return 0
     def held(c):
-        clock = R.s16(c.rd(SWING, 2))
-        hand.append([] if clock == -1 else [c.rd(WEAPON, 1), clock, c.rd(PHASE, 1)])
+        hand.append(in_hand(c))
         return 0
 
     def model(c):
@@ -437,10 +456,7 @@ def _drawing(cpu):
             else:
                 cpu.hooks[a] = fn
         cpu.ram[lo:lo + 0x1000] = stack
-        at = VIEW_TABLE & 0x1FFFFF
-        return dict(drawn), [cpu.rd(VIEW_ANGLES + 2 * i, 2) for i in range(3)] + [cpu.rd(SKY_ON, 1), cpu.rd(SKY_ON - 1, 1),
-                                                                               bytes(cpu.ram[at:at + 624]).hex()] + marks \
-            + [[len(tiles), sum((t + 1) * (t % 977 + 1) for t in tiles) & 0x7FFFFFFF]], hand + [[cpu.rd(COMPASS[1], 2), R.s32(cpu.rd(BALL_SPEED, 4)), cpu.rd(SCROLLED, 2)]] + _flat(cpu)
+        return dict(drawn), seen_so(cpu, tiles, marks), hand + [[cpu.rd(COMPASS[1], 2), R.s32(cpu.rd(BALL_SPEED, 4)), cpu.rd(SCROLLED, 2)]] + _flat(cpu)
     return draw
 
 
@@ -456,6 +472,28 @@ def _flat(cpu):
             out.append([depth, [v for t in p["pts"] for v in t], [v for t in p["uvs"] for v in t], p["clut"], p["tpage"],
                         int(p["semi"]), p.get("rgbs") or [p["rgb"]]])
     return out
+
+
+def ear(cpu):
+    """The listener: the eye, its cell layer and the view's angles."""
+    return [R.s32(cpu.rd(HEARS + 4 * i, 4)) for i in range(3)] + [cpu.rd(HEARS + 0x10 + 2 * i, 2) for i in range(4)]
+
+
+def given(cpu, lv, seed):
+    """What the port is given of level `lv` as the machine has it, rand at `seed`."""
+    was = {k: _seen(cpu, k) for k in WATCHED}
+    return {"level": lv, "weapon": cpu.rd(EQUIPPED, 1), "anywhere": cpu.rd(SPAWN_ANYWHERE, 1), "seed": seed,
+            "bind": [cpu.rd(P.BINDINGS + 2 * i, 2) for i in range(14)], "block": was["player"].hex(),
+            "speaker": cpu.rd(against.SCRIPT_SPEAKER, 1),
+            "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
+            "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(), "flags": was["flags"].hex(),
+            "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": _grid(cpu), "kept": menuframe.kept(cpu), "look": _seen(cpu, "look").hex(),
+            "guide": bytes(cpu.ram[GUIDE_TABLE & 0x1FFFFF:][:150]).hex(),
+            "seen": bytes(cpu.ram[MAP_SEEN & 0x1FFFFF:][:0x280]).hex(),
+            "source": bytes(cpu.ram[LIT_FROM[0] & 0x1FFFFF:][:LIT_FROM[1]]).hex(),
+            "said": _seen(cpu, "heard").hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": [],
+            "vblank": cpu.rd(VBLANK, 4), "ear": ear(cpu),
+            "props": [cpu.rd(PROPS_CLOCK, 4)] + [cpu.rd(PROPS + PROP_STRIDE * k + 5, 1) for k in range(128) if cpu.rd(PROPS + PROP_STRIDE * k, 2) != 0xFFFF]}
 
 
 def _brought(cpu, rg, lv, seed):
@@ -1074,27 +1112,12 @@ def _job(job, saves=None):
     anywhere = int(fight or talk) or rg.randrange(2)                 # 1 as a level has just come in, its every creature looked at
     cpu.wr(SPAWN_ANYWHERE, 1, anywhere)
 
-    def ear():
-        """The listener: the eye, its cell layer and the view's angles."""
-        return [R.s32(cpu.rd(HEARS + 4 * i, 4)) for i in range(3)] + [cpu.rd(HEARS + 0x10 + 2 * i, 2) for i in range(4)]
     draw = _drawing(cpu)
     _entry_read(cpu, lv)
 
     def begins():
         """What the port is given of the level as its frames begin."""
-        was = {k: _seen(cpu, k) for k in WATCHED}
-        return {**({"arms": st["arms"]} if "arms" in st else {}), "level": lv, "weapon": weapon, "anywhere": cpu.rd(SPAWN_ANYWHERE, 1), "seed": st["next"], "bind": bind, "block": was["player"].hex(),
-                "speaker": cpu.rd(against.SCRIPT_SPEAKER, 1),
-                "drops": [cpu.rd(DROP_COUNTS + 2 * i, 2) for i in range(3)],
-                "table": was["objects"].hex(), "actors": was["actors"].hex(), "effects": was["effects"].hex(),
-                "flags": was["flags"].hex(), "told": told.hex(),
-                "pack": bytes(cpu.ram[PACK & 0x1FFFFF:][:300]).hex(), "grid": _grid(cpu), "woken": woken, "kept": menuframe.kept(cpu), "look": _seen(cpu, "look").hex(),
-                "guide": bytes(cpu.ram[GUIDE_TABLE & 0x1FFFFF:][:150]).hex(),
-                "seen": bytes(cpu.ram[MAP_SEEN & 0x1FFFFF:][:0x280]).hex(),
-                "source": bytes(cpu.ram[LIT_FROM[0] & 0x1FFFFF:][:LIT_FROM[1]]).hex(),
-                "said": _seen(cpu, "heard").hex(), "spells": [cpu.rd(SPELLS + 24 * k, 1) for k in range(96)], "held": [], "frames": [],
-                "vblank": cpu.rd(VBLANK, 4), "ear": ear(),
-                "props": [cpu.rd(PROPS_CLOCK, 4)] + [cpu.rd(PROPS + PROP_STRIDE * k + 5, 1) for k in range(128) if cpu.rd(PROPS + PROP_STRIDE * k, 2) != 0xFFFF]}
+        return {**({"arms": st["arms"]} if "arms" in st else {}), **given(cpu, lv, st["next"]), "weapon": weapon, "bind": bind, "told": told.hex(), "woken": woken}
 
     def stands():
         return {k: _seen(cpu, k) for k in (*WATCHED, *LOOK)}, _grid(cpu), _seen(cpu, "heard")
@@ -1167,7 +1190,7 @@ def _job(job, saves=None):
             now_shown, view, flat = draw()        # what is drawn otherwise than the frame before, null no more; and the view when it moved
             seq["frames"][-1] += [[[*k, now_shown.get(k)] for k in {**shown, **now_shown} if now_shown.get(k) != shown.get(k)],
                                   view if view != looked else None, flat if flat != lying else None,
-                                  None if only in ("menu", *CARDS) or menu else sounds[:], ear(), _changed(was["look"], now["look"]), st["low"], st["flashes"]]
+                                  None if only in ("menu", *CARDS) or menu else sounds[:], ear(cpu), _changed(was["look"], now["look"]), st["low"], st["flashes"]]
             st["flashes"] = []
             sounds.clear()
             shown, looked, lying = now_shown, view, flat

@@ -1046,13 +1046,15 @@ func _see() -> void:
 	var zone := 13
 	if sky != null and sky.get("view_byte") != null:
 		zone = int(sky.get("view_byte"))
-	view.build(int(ang[0]) & 0xFFFF, int(ang[1]) & 0xFFFF, gx >> 11, gz >> 11, zone, pstate)
+	var at: Vector3i = posed[0] if eye_kept else Vector3i(gx, gy, gz)
+	view.build(int(ang[0]) & 0xFFFF, int(ang[1]) & 0xFFFF, at.x >> 11, at.z >> 11, zone, pstate)
 	KFView.frame = view
 
 
 # @port engine -- the game's position into the node's
 func _to_godot() -> void:
-	position = Vector3(float(gx) / UNIT, float(-gy) / UNIT, float(-gz) / UNIT)
+	var at: Vector3i = posed[0] if eye_kept else Vector3i(gx, gy, gz)
+	position = Vector3(float(at.x) / UNIT, float(-at.y) / UNIT, float(-at.z) / UNIT)
 
 
 # @port check -- the readout's lines, for the info window (info.gd) or the screen
@@ -1186,8 +1188,7 @@ func _process(dt: float) -> void:
 	KFPad.poll()
 	_plane_tints()
 	_screen()
-	if KFGame.modal or (held_at != 0 and _holds()):   # object_give's own frames: nothing moves
-		_render_clock(dt)             # but render_frame goes on, through render_frame_bare
+	if KFGame.modal or (held_at != 0 and _holds()):   # the frames of a hold are its own (hold_frame)
 		_to_godot()
 		_see()
 		return
@@ -1218,31 +1219,61 @@ func _process(dt: float) -> void:
 	# player's controller.
 	if held_at != 0:                  # the end of the frame a hold cut short
 		_tick(dir)
+		_drawn()
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / TICK_HZ and not KFGame.modal:
 		acc -= 1.0 / TICK_HZ
 		_tick(dir, have_coll and not flying)
-	_render_clock(dt)                 # game_main's sixteenth, after each frame's logic
+		_drawn()
 	_to_godot()
 	_see()
 	_refresh()
 
 
-var render_acc := 0.0
-
-
-# render_frame at the game's 15 frames a second: after the frame's logic when
-# the loop turns, and on its own while a routine holds it (KFGame.modal) --
-# the menus, the conversations, object_give and the crossings draw their
-# frames through render_frame_bare, which is render_frame with the panel and
-# the compass off. Its clock and the loop's take the same seconds, so it
-# falls after each _tick.
-# @port engine -- render_frame's steps once a game frame
-func _render_clock(dt: float) -> void:
-	render_acc = minf(render_acc + dt, 0.25)
-	while render_acc >= 1.0 / TICK_HZ:
-		render_acc -= 1.0 / TICK_HZ
+# game_main's sixteenth, render_frame: once the frame's logic is through. Until
+# 2026-12-27 it ran on a clock of its own, in a hold too.
+# @port engine -- render_frame after each frame's logic, one cut short aside
+func _drawn() -> void:
+	if held_at == 0:
 		_render_frame()
+
+
+var hold_asked: Callable             # the checks': asked before such a frame, false to leave it out
+var posed := []                      # the eye the last frame was drawn from: the place, the bob, the crouch, the three angles
+var eye_kept := false                # and the picture stands by it: a hold is under way
+enum { KEPT, TURNED, POSED }         # what a hold's frame is drawn from: that eye, that place by view_angles, or camera_pose anew
+
+
+# render_frame as a routine that holds the frame calls it, each of its callers
+# but game_main: a frame of a thing's flight or of the wait for its model
+# (0x8005dec4 and four more), of a light (0x8005da08), of a fade (0x80046c7c),
+# of a talker's animation (0x8005c148) or a statue's scene (0x8005cf20), and
+# the one before a line of a conversation (0x8005c5e4), before the sage's page
+# (0x8005c70c), before a menu (render_frame_bare, 0x80030568) and after one that
+# hands a thing back (0x800306f4). A menu's own frames and a page's do not go
+# through it: they are laid over the frame it left, and the water, the flames,
+# the banner and the compass stand still under them. And but for a fade's, which
+# ask camera_pose, they are handed 0 for the place, and view_pose_set keeps
+# the last: the step and the turn of the frame under way are not in the picture
+# before that frame's own. A flight's are handed view_angles, whose pitch it moves,
+# and which hold what the frame before left until player_controller's end.
+# @port engine -- render_frame where a hold's code calls it
+func hold_frame(how := KEPT) -> void:
+	if how == POSED or posed.is_empty():
+		eye_kept = false
+		posed = _pose()
+	elif how == TURNED:
+		posed[3] = [view_pitch if view_pitch >= 0 else int(seen[0]), int(seen[1]), int(seen[2])]
+	eye_kept = true
+	_view()
+	if not hold_asked.is_valid() or hold_asked.call():
+		_render_frame()
+
+
+# @port helper -- what camera_pose makes of the player as they stand
+func _pose() -> Array:
+	return [Vector3i(gx, gy, gz), bob, crouch, [view_word(), facing + int(tilt[1]) + int(scene_tilt[1]),
+		roll + int(tilt[2]) + int(scene_tilt[2])]]
 
 
 # render_frame's steps that move what the port keeps, in its order
@@ -1343,6 +1374,7 @@ func _tick(dir: Vector3, controller := true) -> void:
 	# @orig game:0x80014f24 game_main+0x350  status:verified -- the loop's calls up to the drawing, in its order, the first light_table_reset (lighttable.gd) over the port's tile_look: tools/worldframe.py, 480 of 480 frames of the game's own on level 0, every field of the player, the objects, the creatures and the effects after each; framecheck.gd
 	var from := held_at             # a frame a hold cut short goes on from there, and no other starts
 	held_at = 0
+	eye_kept = false
 	if from == 0:
 		if not KFLightTable.source.is_empty():
 			coll.look = KFLightTable.reset(coll.look)
@@ -1431,6 +1463,7 @@ func _held(at: int) -> bool:
 	if not KFGame.modal or not _holds():
 		return false
 	held_at = at
+	eye_kept = not posed.is_empty()
 	return true
 
 
@@ -3186,6 +3219,8 @@ func _bow(rec: PackedByteArray) -> void:
 # (the pitch keeps its twelve) and 0xffba in one.
 # @port helper -- view_angles' first as it stands, which the compass's RotMatrix tells from its twelve bits
 func view_word() -> int:
+	if eye_kept:
+		return int(posed[3][0])
 	return view_pitch if view_pitch >= 0 else view_pitch_now()
 
 
@@ -3193,6 +3228,8 @@ func view_word() -> int:
 # view draws at, the yaw with the knock-back's tilt, and its roll.
 # @port helper -- [pitch, yaw, roll], as _view draws them
 func view_angles() -> Array:
+	if eye_kept:
+		return (posed[3] as Array).map(func(v): return _signed(int(v) & 0xFFF))
 	return [_signed(view_word()), _signed((facing + int(tilt[1]) + int(scene_tilt[1])) & 0xFFF),
 		_signed((roll + int(tilt[2]) + int(scene_tilt[2])) & 0xFFF)]
 
@@ -4035,7 +4072,7 @@ func _view() -> void:
 	var cam := get_node_or_null("Camera")
 	if cam == null:
 		return
-	cam.position.y = (EYE_UNITS - float(bob) - float(crouch)) / UNIT
+	cam.position.y = (EYE_UNITS - float(posed[1] if eye_kept else bob) - float(posed[2] if eye_kept else crouch)) / UNIT
 	cam.basis = Basis(Vector3.UP, float(facing) * TAU / 4096.0).inverse() * eye_basis(va)
 
 
@@ -4051,8 +4088,8 @@ func _listen() -> void:
 	var layer := 0
 	if cx >= 0 and cx < KFCollision.W and cz >= 0 and cz < KFCollision.W:
 		layer = 5 if coll._layer((cz * KFCollision.W + cx) * 6, eye.y) == 3 else 0
-	KFAudio.get_audio().listen([eye.x, eye.y, eye.z, 0], [view_word(), facing + int(tilt[1]) + int(scene_tilt[1]),
-		roll + int(tilt[2]) + int(scene_tilt[2]), 0], layer)
+	posed = _pose()
+	KFAudio.get_audio().listen([eye.x, eye.y, eye.z, 0], posed[3] + [0], layer)
 
 
 # view_pose_set's view matrix, RotMatrix of the view's angles (Rx Ry Rz, from

@@ -23,11 +23,11 @@ extends Node
 
 const NO_LEVEL := 0xFF
 const TICK_HZ := 15.0
+const HOLD := preload("res://hold.gd")
 
 var player: Node
 var trig: Array = []
 var asked := {}                     # the change object_trigger began this frame, {trigger, change}
-var acc := 0.0
 var refused := {}                   # level -> true: not built, said once
 # warp_to's fades while they run (fade_frames): the screen's bytes still to
 # show, one a frame at 15 a second with the world held, then what follows --
@@ -36,7 +36,7 @@ var refused := {}                   # level -> true: not built, said once
 var fades: Array = []
 var fade_then := ""
 var fade_plan := {}
-var fade_acc := 0.0
+var pace := HOLD.new()               # the fades' time
 var fade_black := false              # the last frame of a fade was black through
 # what a warp to another level leaves for the next scene's crossing to run:
 # the fades back and whether the screen is cleared after them
@@ -604,21 +604,21 @@ func _fade(runs: Array, then: String) -> void:
 	for r in runs:
 		fades += KFGame.fade_frames(int(r[0]), int(r[1]), int(r[2]), int(r[3]))
 	fade_then = then if then != "" else "none"   # so _process runs it to the end and lets go
-	fade_acc = 0.0
+	pace.rest()
 	KFGame.modal = true
 
 
 # @port engine -- a fade's frames at 15 a second, and what follows them
 func _fading(dt: float) -> void:
-	fade_acc = minf(fade_acc + dt, 0.25)
-	while fade_acc >= 1.0 / TICK_HZ:
-		fade_acc -= 1.0 / TICK_HZ
+	for _i in pace.due(dt):
 		if not fades.is_empty():
 			var f: Array = fades.pop_front()
 			if fade_black and int(f[1]) < 0xFF:
 				_settled()
 			fade_black = int(f[1]) == 0xFF
 			KFGame.screen_fade(int(f[0]), int(f[1]), int(f[2]), int(f[3]))
+			if player != null:
+				player.hold_frame(player.POSED)
 			continue
 		var then := fade_then
 		fade_then = ""

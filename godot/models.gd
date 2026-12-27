@@ -28,6 +28,7 @@ const FILMS := [0x10000, 0x10000, 0x3C00]    # and their sizes
 
 static var on := false
 static var given := false            # the checks': every model is given, as to the game's side of them
+static var told = null               # recordcheck.gd's: those the game had, by their numbers, or null
 static var m := PackedByteArray()    # the heap's headers in their places; what the blocks hold is not kept
 static var table := PackedByteArray()        # model_table
 static var sizes := []               # models.json: MO.T's entries' bytes, and MOF.T's
@@ -71,6 +72,8 @@ static func mark(p: int, v: int) -> void:
 # Whether a model can be drawn: in memory, seen last frame or not.
 # @orig game:0x800405e8 model_ptr  status:verified -- tools/models.py, after every frame of 200 runs of the game's own over strewn marks and reads; with F4 on every model is at hand (IMPROVEMENTS.md 6)
 static func here(model: int) -> bool:
+	if told != null and model >= RESIDENT:
+		return told.has(model)
 	if not on or model < RESIDENT or KFGame.enhanced:
 		return true
 	var p := at(model)

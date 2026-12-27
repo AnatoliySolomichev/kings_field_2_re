@@ -344,6 +344,12 @@ PICTURES = (["tools/picture.py", "0", "--count", "6", "--seed", "61", "-j", "3",
             ["the port's picture beside", "cells past 24", "no picture", "first difference"])
 
 
+def recorded(*args):
+    """The port gone on with from the keyframes of the recorded playthroughs."""
+    return (["tools/recorded.py", "--port", *args], "the port beside the recorded playthroughs, gone on with by the game's own code",
+            ["recorded:", "left out", " x ", "came to nothing"])
+
+
 def main(quick=False, only_check=False, since=None):
     print("Walking the four executables")
     if not only_check:
@@ -689,13 +695,16 @@ def main(quick=False, only_check=False, since=None):
             steps.append((["tools/level3d.py", "0"], "the Godot project of level 0 and its self-test",
                           ["godot loads", "disagree", "problems", "FAIL", "first difference"]))
         good = run_all(steps)
-        return (not godot or run_all([PICTURES])) and good      # the pictures over the project just built
+        after = [PICTURES] * godot + [recorded("--sample", "5", "--frames", "100")] * (godot or "recorded" in mods)
+        return (not after or run_all(after)) and good            # over the project just built
     good = run_all(steps)
     if not quick and not only_check:
         print("\nThe Godot build")
         run(["tools/level3d.py", "0"], "level 0",
             keep=["godot loads", "movement:", "levels:", "problems"])
         good = run_all([PICTURES]) and good
+    if not quick:
+        good = run_all([recorded()]) and good
     return good
 
 

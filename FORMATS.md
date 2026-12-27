@@ -2046,6 +2046,44 @@ In the port: `KFGame.plane_quads` and `player.gd _plane_tints`.
 copy or naming the address it stands for and saying nothing runs. Six of the
 sixteen exist.
 
+### The frames drawn inside a frame
+
+A routine that holds the world -- a thing taken, a conversation, a menu, a fade --
+runs inside one of `game_main`'s calls and draws what frames it needs itself.
+`render_frame` has twenty callers, and what each hands it for the place and the
+angles says what its frames look like (0 for either, and `view_pose_set` keeps the
+last it was given):
+
+| who | frames | the place, the angles |
+| --- | --- | --- |
+| `object_give` (`0x8005dec4`, `df7c`, `dfe0`, `e18c`, `e270`) | one for every frame the thing's model is waited for, one for every step of the flight in, the spin, the turn back and the flight out | 0, `view_angles` |
+| `sub_8005d948`, a light (`0x8005da08`, `da58`) | one a step of the ramp | 0, 0 |
+| `actor_set_animation` (`0x8005c148`, `c160`) | one a step of the talker's clock | 0, 0 |
+| `script_interpreter` (`0x8005c5e4`, `c70c`) | one before each line's page, one before the sage's | 0, 0 |
+| `use_item`, a statue's scene (`0x8005cf20` and three more) | one a step | 0, 0 |
+| `render_frame_bare` (`0x800305a0`) | one, before a menu: `sub_800305d8`, a save point, a conversation's service -- also `0x1n` and `0x2n`, which have that frame and nothing else | 0, 0 |
+| `sub_800305d8` (`0x800306f4`) | one, when the menu hands a thing back to use | 0, 0 |
+| `fade_frames` (`0x80046c7c`) | one a step of the fade | `camera_pose`'s, asked anew |
+
+So the step and the turn of the frame under way are not in any of them but a
+fade's: they are drawn from the eye of the frame before, and that frame's own
+drawing is the first with the new one. `view_angles` holds what the frame before
+left until `player_controller`'s end, so a flight's frames differ in the pitch
+alone, which the flight moves.
+
+**A menu's frames and a page's are not among them.** `ui_menu_chrome`'s loop and
+`load_wait_screen` lay theirs over the picture that stands, so under them the
+water, the flames, the banner's clock and the compass's ball do not move, and
+`frame_limit`, which only `render_frame` calls, does not run.
+
+The port had `render_frame`'s steps on a clock of their own that went on through
+every hold: once more than the game for a thing taken or a page, and for as long as
+a menu was up. Since 2026-12-27 they are called where the game calls them
+(`player.gd hold_frame`, and `_drawn` after a frame's logic), and a hold's first frame is
+drawn in the frame that began it, as the game's (`hold.gd`), where it came a
+fifteenth of a second late. Found by the recordings (`tools/recorded.py`): the
+ball's yaw and speed and the water's row after a page, and the zones' clocks.
+
 ### Looking up and down: the other half of `player_look`
 
 `player_look` (`0x8002f5c0`) turns the facing and then tilts the view. The

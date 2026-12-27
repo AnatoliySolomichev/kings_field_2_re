@@ -280,9 +280,11 @@ steps. So (agreed with the owner, 2026-11-16):
 * **Before every commit: `python3 tools/build.py --changed`.** It runs the
   steps the uncommitted change can reach -- by name, through the imports,
   docstrings aside -- portmap's always, and `level3d.py 0` with the self-test
-  when anything in `godot/` or a name of `tools/level3d.py` is reached; 2 to
-  5 minutes as a rule. Its first line says what it reached and how many
-  steps it took.
+  when anything in `godot/` or a name of `tools/level3d.py` is reached, and
+  after it the window's picture and a sample of the recorded sessions
+  (`recorded.py --sample 5 --frames 100`; the whole `--check` goes on from
+  every keyframe); 2 to 5 minutes as a rule. Its first line says what it
+  reached and how many steps it took.
 * **The whole `--check` every third commit, and always before stopping to
   hand the work over** -- the end of a run the owner asked for, a report, a
   pause. `--changed REF` checks everything since REF (`--changed HEAD~3`
@@ -365,6 +367,10 @@ the running world: level 0's scene played headless     347 of 347 objects in the
                                                        objects' arms in the
                                                        game's slot order, 385 of
                                                        385 slots in five frames
+somebody's play gone on with (tools/recorded.py        37 560 of 37 560 frames,
+--port): from each of the 129 keyframes of the 18      every table, rand, the
+recorded sessions the game's own code and the port     sounds, the pages, the
+side by side, 300 frames                               lights and the picture
 the lighting table, against every snapshot             89 856 of 89 856 bytes
 the panel's sprite table, against every snapshot       520 of 520 fields
 the compass's records, against every snapshot          105 of 105 fields

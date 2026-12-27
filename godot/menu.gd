@@ -2324,6 +2324,8 @@ func pause() -> void:
 	var b0 := int(KFGame.block[0]) if KFGame.block.size() > 0 else KFGame.level
 	for c in player.pause_calls(b0):
 		match str(c[0]):
+			"render_frame_bare":
+				player.hold_frame()
 			"map_mark_seen":
 				if KFMap.rects.size() == KFMap.SLOTS * 4:
 					KFMap.mark_seen()
@@ -2332,8 +2334,8 @@ func pause() -> void:
 
 
 # pause_menu's answer, player.gd's menu_answered acted out: the screen put
-# away, then a thing to use_item (godot/useitem.gd, through loot.gd) --
-# render_frame's frame is the port's next; game_exit 2 to _quit, game_main's
+# away, then a thing to use_item (godot/useitem.gd, through loot.gd) after
+# render_frame's frame; game_exit 2 to _quit, game_main's
 # arm for it; save_loaded_fixup as the save laid where the coming world
 # takes it (KFCard.put, player.gd take_save), level_enter_anew to
 # KFCrossing.enter_anew; clear_movement_state to clear_movement. `b` is the
@@ -2347,6 +2349,8 @@ func _answer(a: int, loaded := {}) -> void:
 		bb.append(int(b[i]) if i < b.size() else 0)
 	for c in player.menu_answered(a, int(bb[0]), int(bb[3]), int(bb[4])):
 		match str(c[0]):
+			"render_frame":
+				player.hold_frame()
 			"use_item":
 				var lt := get_node_or_null("../../Loot")
 				if lt:

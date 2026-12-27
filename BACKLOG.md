@@ -1170,10 +1170,9 @@ once. In order:
 1. **A ten-minute session** (PLAYTEST.md, B13) through the window, replayed with
    none. Scripted sessions repeat; one played by hand with the sound on has not
    been tried. Until that is done nobody should play twenty hours into it.
-2. **The tables against the Python models.** `playlog.py dump` gives real frames
-   of the game's own bytes, and tools/doors.py, traps.py, effects.py and the rest
-   already run on those bytes: one frame of the model from frame N's, set
-   beside frame N+1's. Real data, before anything in the port moves.
+2. **The tables against the Python models -- passed over, 2026-12-27.** What it
+   was to give, real frames of the game's own bytes, the port itself is held to
+   now (5).
 3. **One frame in the port -- begun, 2026-12-24.** (Why the objects' arms do
    not yet run slot by slot from `objects.gd walk_plan`, which is the game's
    walk held to its own: the arms that run the levels' code -- the lake,
@@ -1219,8 +1218,20 @@ once. In order:
    Godot's; every one asks `KFRand.rand` now (`godot/rand.gd`, the BIOS's
    rule, one `next`). Left: its seed copied each frame from `0x85ec` when the
    port runs locked to a session.
-5. **Locked, then free.** The port taken to the game's state, one frame run and
-   compared, for all the tables; then free from a save loaded in both.
+5. **Locked, then free -- in, 2026-12-27** (`tools/recorded.py --port`, TOOLS.md, "A
+   playthrough"). The emulator turned out not to be needed for it: its saved
+   state is RAM and the registers, and `tools/mipsrun.py` runs the game on from
+   there, frame for frame the recording's. The port is put at a keyframe's
+   moment and goes on free, held after every frame to the game's tables, sounds and
+   picture. From each of the 129 keyframes, 300 frames: 37 560 of 37 560 the
+   port does over, and 354 more are not given to it.
+   What the first runs found: a hold's frames drawn by a clock of their own
+   (FORMATS.md, "The frames drawn inside a frame"), one too many of them for
+   every page and thing taken; and a press met twice (`loot.gd pad_was`): with the
+   button that took a thing first seen in the very rendered frame the game's frame fell in,
+   one time in four at 60 a second, the flight was over as it began. **Left:** the passes
+   with a menu, a save, a movie or a change of level inside, which are not given
+   to the port yet.
 6. **The walkthrough.** Across a level change the two part: the game loads in the
    background for about a hundred frames while the player walks on (which is why
    nobody sees a seam), and the port does it on the trigger's frame; so the port

@@ -30,6 +30,7 @@ extends Node
 # @exe game
 
 const TICK_HZ := 15.0          # the game's frame, four blanks: see player.gd
+const HOLD := preload("res://hold.gd")
 const EFFECTS := preload("res://effects.gd")   # draw_transform, draw_model_plain's matrices
 const STATUE_FRAMES := 16       # a statue's scene's frames once its creature is up
 const SLOTS := 200
@@ -52,10 +53,10 @@ var talk_frames := []          # a talker's frames to draw, [anim, clock] (play_
 var talk_actor = null          # whose
 var talk_restore := -1         # its +0xc after the last, or -1
 var nodes := {}                # slot -> its node in the Creatures scene
-static var frame := 0          # 0x8018fac8, actor_tick_driver's own count: no change of level touches it
+static var frame := 0          # 0x8018facc, the passes actor_tick_driver has made: no change of level touches it
 var spawn_anywhere := true     # 0x801b24f2
 var show_all := false
-var acc := 0.0
+var pace := HOLD.new()         # the time of a talker's frames and a statue's
 var changes := 0
 # use_item's scene for one of block 6's statues while it runs (statue_begin),
 # else {}: the world held, this file's frames go on
@@ -215,15 +216,13 @@ func _process(dt: float) -> void:
 	# a talker's animation or a statue's scene: their frames, the world held
 	# (the frame does not turn, so they keep a clock of their own)
 	if not talk_frames.is_empty() or not statue.is_empty():
-		acc = minf(acc + dt, 0.25)
-		while acc >= 1.0 / TICK_HZ and (not talk_frames.is_empty() or not statue.is_empty()):
-			acc -= 1.0 / TICK_HZ
+		for _i in pace.due(dt):
 			if not talk_frames.is_empty():
 				_talk_tick()
-			else:
+			elif not statue.is_empty():
 				_statue_tick()
 	else:
-		acc = 0.0
+		pace.rest()
 	if changes != shown:
 		refresh()
 	_cull()
@@ -277,6 +276,7 @@ func _talk_tick() -> void:
 	var k := actors.find(a)
 	if k >= 0 and nodes.has(k):
 		_animate(k)
+	player.hold_frame()
 	if talk_frames.is_empty() and talk_restore >= 0:
 		a["anim"] = talk_restore
 
@@ -316,6 +316,7 @@ func _statue_tick() -> void:
 	var pz := int(player.get("gz"))
 	var was := int(a["st"])
 	var done := statue_frame(statue, a, func(): _pass(px, pz))
+	player.hold_frame()
 	if int(a["st"]) != was:
 		changes += 1
 	if done:

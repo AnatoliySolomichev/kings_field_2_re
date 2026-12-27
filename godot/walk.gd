@@ -237,7 +237,7 @@ func ask_poses() -> void:
 # Whether the model of record k's type is in memory: model_ptr(model_of_type).
 # @port helper -- models.gd here, by the type
 func model_here(k: int) -> bool:
-	if not KFModels.on:
+	if not KFModels.on and KFModels.told == null:
 		return true
 	return KFModels.here(KFModels.of_type(KFObjTable.u16(k, 6)))
 

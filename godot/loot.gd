@@ -53,6 +53,7 @@ extends Node
 #
 # @exe game
 
+const HOLD := preload("res://hold.gd")
 const TICK_HZ := 15.0
 const LID_OPEN := 0xA00
 const LID_KICK := -0x10
@@ -144,7 +145,7 @@ var rows := {}                     # slot -> row, lootNN.json and the state
 static var heard: Array = []
 var loaded := false                # lootNN.json read: the level's frame runs, chests or none
 var slots := []                    # in slot order, as object_interact asks
-var acc := 0.0
+var pace := HOLD.new()             # the time of whatever holds the world here
 var give := {}                     # object_give while it runs
 var fountains := []                # the slots of classes 0x12 and 0x16 (godot/fountains.gd)
 var fountain := {}                 # a fountain's light ramps while they run
@@ -154,6 +155,7 @@ var obj_frames := []                # the levels' code's inline frames still to 
 var obj_final := {}                 # slot -> its record as the code left it, put back after them
 var frames_hold := false            # whether those frames hold the world themselves
 var press := 0                     # a press latched for its next frame
+var pad_was := 0                   # and the pad as it last read it: as the flight begins, the button that began it
 var reading = null                 # the document up, load_entry's frames
 var resume := 0                    # where object_interact goes on after it
 var talking := {}                  # script_interpreter's call while it runs (KFTalk)
@@ -1211,7 +1213,7 @@ func _made(s: int, t: Dictionary) -> void:
 		"reach": int(tr.get("reach", 0)), "top": int(tr.get("top", 0)),
 		"c": int(tr.get("c", 0)), "e": int(tr.get("e", 0)), "lock": int(t["lock"]),
 		"b0": b0, "b1": 0x80, "op": int(t["kind"]),
-		"angles": t["angles"], "skin": {}, "model": 0, "link": 0, "node": null,
+		"angles": t["angles"], "skin": {}, "model": 0, "node": null,
 		# spawn_thing doubles a thing whose row has 0x10 at +3, and the
 		# template's node has that in it; the reader's scale is init_object_record's
 		"size": 0.5 if int(tr.get("flags", 0)) & 0x10 else 1.0}
@@ -1317,13 +1319,16 @@ func _process(dt: float) -> void:
 	# scene's, level 9's bridge, level 15's dissolve): each frame's record as
 	# it stood, at the game's 15 a second with the world held, then the record
 	# as the code left it
+	if not _inside():
+		pace.rest()
 	if not obj_frames.is_empty():
-		acc = minf(acc + dt, 0.25)
-		while acc >= 1.0 / TICK_HZ and not obj_frames.is_empty():
-			acc -= 1.0 / TICK_HZ
+		for _i in pace.due(dt):
+			if obj_frames.is_empty():
+				break
 			var fr: Dictionary = obj_frames.pop_front()
 			for k in fr:
 				_put_record(int(k), fr[k])
+			player.hold_frame()
 		if obj_frames.is_empty():
 			for k in obj_final:
 				_put_record(int(k), obj_final[k])
@@ -1335,10 +1340,11 @@ func _process(dt: float) -> void:
 	# a light the levels' code asked for plays before anything goes on, as
 	# sub_8005d948's frames do inside the call that asks for it
 	if not light.is_empty():
-		acc = minf(acc + dt, 0.25)
-		while acc >= 1.0 / TICK_HZ and not light.is_empty():
-			acc -= 1.0 / TICK_HZ
+		for _i in pace.due(dt):
+			if light.is_empty():
+				break
 			player.flash_frame(light.pop_front())
+			player.hold_frame()
 			while not light.is_empty() and light[0] is Dictionary:      # the picture's tint put out after it, no frame of its own
 				player.tint_set(light.pop_front()["tint"])
 		if light.is_empty() and light_holds:
@@ -1425,26 +1431,33 @@ func _process(dt: float) -> void:
 				player.clear_movement()
 		return
 	if not fountain.is_empty():
-		acc = minf(acc + dt, 0.25)
-		while acc >= 1.0 / TICK_HZ and not fountain.is_empty():
-			acc -= 1.0 / TICK_HZ
+		for _i in pace.due(dt):
+			if fountain.is_empty():
+				break
 			_fountain_tick()
+			if not fountain.is_empty():
+				player.hold_frame()
 		_draw()
 		return
 	if not give.is_empty():
 		# object_give reads the pad itself: a press is a word that is not 0
 		# after one that was
-		if KFPad.prev == 0 and KFPad.now != 0 and press == 0:
+		if pad_was == 0 and KFPad.now != 0 and press == 0:
 			press = KFPad.now
-		acc = minf(acc + dt, 0.25)
-		while acc >= 1.0 / TICK_HZ and not give.is_empty():
-			acc -= 1.0 / TICK_HZ
+		pad_was = KFPad.now
+		for _i in pace.due(dt):
+			if give.is_empty():
+				break
 			if int(give["phase"]) == 0 and int(give["t"]) == 0 \
 					and not KFModels.here(KFModels.of_type(int(give["row"]["type"]))):
+				player.hold_frame(player.TURNED)
 				continue                    # frames drawn until its model is in (0x8005ded0)
 			var p := press
 			press = 0
-			if not give_step(give, p & KFPad.binding[KFPad.USE] if not KFPad.binding.is_empty() else 0, p != 0):
+			if give_step(give, p & KFPad.binding[KFPad.USE] if not KFPad.binding.is_empty() else 0, p != 0):
+				player.view_pitch = int(give["pitch"])
+				player.hold_frame(player.TURNED)
+			else:
 				_give_done()
 		_draw()
 		return
@@ -2198,6 +2211,7 @@ func _save_point(k: int) -> bool:
 	var an := get_node_or_null("../Actors")
 	if an != null:
 		an.into_state()
+	player.hold_frame()                     # render_frame_bare, 0x8005e9fc
 	menu.open_save()
 	after_save = k + 1
 	return true
@@ -2588,7 +2602,7 @@ func _follow_row(k: int, typ: int) -> void:
 	rows[k] = KFObjRec.wrap(k, {"slot": k, "cls": 0x40, "type": typ, "kind": 0, "count": 0, "reach": 0,
 		"top": 0, "c": 0, "e": 0, "lock": FREE, "b0": 0, "b1": 0x80, "inside": 0, "op": 0xFF,
 		"state": 0, "counter": 0, "vel": 0, "rest": 0, "angles": [0, 0, 0], "skin": {},
-		"model": 0, "link": 0, "pos": Vector3i.ZERO, "node": nd, "size": 1.0,
+		"model": 0, "pos": Vector3i.ZERO, "node": nd, "size": 1.0,
 		"baked": 2.0 if int(tp["row"].get("flags", 0)) & 0x10 else 1.0})
 	slots.append(k)
 	slots.sort()
@@ -2730,6 +2744,7 @@ func _talk_next() -> void:
 		if entry == -2:
 			var menu = get_node_or_null("../UI/Menu")
 			if menu != null:
+				player.hold_frame()          # the hook's own render_frame_bare
 				menu.open_smith(player.inventory.a, player.inventory.b)
 				return
 			_choose_back(-1)                 # no menu: nothing chosen
@@ -2738,6 +2753,7 @@ func _talk_next() -> void:
 			break
 		if _talk_begin_anim(entry):
 			return
+		player.hold_frame()                 # 0x8005c5e4
 		if doc != null and doc.open_path("res://talk/%d.png" % entry):
 			KFInfo.note("talk: TALK.T %d, pc %d" % [entry, int(talking["pc"])])
 			return
@@ -2746,6 +2762,8 @@ func _talk_next() -> void:
 	var svc := int(talking["sc"]["header"]["service"])
 	talking = {}
 	var opens := KFTalk.service(svc, int(player.character.get("wis", 0)))
+	if svc & 0xF0 in [0x10, 0x20] or not opens.is_empty():
+		player.hold_frame()                 # render_frame_bare, 0x8005c6a8 and three more; 0x1n and 0x2n have that frame and no more
 	if not opens.is_empty():
 		var menu = get_node_or_null("../UI/Menu")
 		if menu != null:
@@ -2824,6 +2842,7 @@ static func _anim_frames(a: Dictionary, anim: int, clock: int, target: int, step
 # @port engine -- a held line through document.gd
 func _talk_line(entry: int) -> void:
 	var doc = get_node_or_null("../UI/Document")
+	player.hold_frame()                     # 0x8005c5e4
 	if doc != null and doc.open_path("res://talk/%d.png" % entry):
 		KFInfo.note("talk: TALK.T %d, pc %d" % [entry, int(talking["pc"])])
 		return
@@ -2859,6 +2878,7 @@ func _choose_back(answer: int) -> void:
 func _sage_page(doc: Node, page: int) -> void:
 	var path: String = doc.page_path(6, 0x1E8 + page)
 	KFInfo.note("talk: the sage's page, ITEM.T %d" % (0x1E8 + page))
+	player.hold_frame()
 	if not doc.open_path(path):
 		KFInfo.note("no page %s (python3 tools/sage.py --export)" % path)
 
@@ -3263,7 +3283,7 @@ func _new_key(slot: int, item: int) -> void:
 	var r := {"slot": slot, "cls": KFObjTable.type_u8(item, 0), "type": item, "kind": KFObjTable.type_u8(item, 1),
 		"reach": KFObjTable.type_u16(item, 6), "top": KFObjTable.type_u16(item, 8),
 		"c": KFWeapon.s16(KFObjTable.type_u16(item, 0xC)), "e": KFWeapon.s16(KFObjTable.type_u16(item, 0xE)),
-		"skin": {}, "model": 0, "link": 0, "node": null}
+		"skin": {}, "model": 0, "node": null}
 	var tn = tp.get("node")
 	if tn:
 		var nd := (tn as Node3D).duplicate() as Node3D
@@ -3324,7 +3344,6 @@ static func use_state(p, key, c: KFCollision,
 		key["sy"] = 0x1000
 		key["sz"] = 0x1000
 		key["counter"] = 0
-		key["spring"] = int(p["slot"])
 		key["link"] = int(p["slot"])
 		key["bias"] = 0
 		if kt == 0x85:
@@ -3500,6 +3519,7 @@ func _give(r, at: int, gift := false) -> bool:
 	KFInfo.note("take: item %d from slot %d flies to the eye -- USE takes it" % [
 		int(r["type"]), int(r["slot"])])
 	press = 0
+	pad_was = KFPad.now
 	KFGame.modal = true
 	return true
 
