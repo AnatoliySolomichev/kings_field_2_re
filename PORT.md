@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-2091 functions in 88 files: **883 reproduce
-code of the game** and 1208 are the port's own
-(351 check, 57 data, 304 engine, 496 helper). 989 markers, 2058 addresses cited in
+2092 functions in 89 files: **883 reproduce
+code of the game** and 1209 are the port's own
+(351 check, 57 data, 304 engine, 497 helper). 989 markers, 2058 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -1159,19 +1159,20 @@ The whole file is the port's own: **check** — the world's frames against the g
 | [`no_tints`](godot/game.gd#L234) | — port's own, *helper*: the two records as render_flags_reset leaves them | |
 | [`render_flags_reset`](godot/game.gd#L243) | `game:0x80034180` render_flags_reset | verified |
 | [`fade_frames`](godot/game.gd#L261) | `game:0x80046c00` fade_frames | verified |
-| [`fade_quad`](godot/game.gd#L281) | `game:0x8003d568` screen_fade_draw | verified |
-| [`plane_quads`](godot/game.gd#L306) | `game:0x8003d280` overlay_plane_18 | verified |
+| [`fade_quad`](godot/game.gd#L283) | `game:0x8003d568` screen_fade_draw | verified |
+| [`plane_quads`](godot/game.gd#L305) | `game:0x8003d280` overlay_plane_18 | verified |
 |  | `game:0x8003d38c` overlay_plane_19 | verified |
 |  | `game:0x8003d41c` overlay_plane_17 | verified |
-| [`_tint`](godot/game.gd#L324) | — port's own, *helper*: the GPU's texel under a colour: (texel * c) >> 7, held to 31, each channel | |
-| [`bright`](godot/game.gd#L337) | — port's own, *helper*: the brightness over 0x80, the factor the drawing takes | |
-| [`new_options`](godot/game.gd#L349) | `game:0x8002b64c` sub_8002b64c | verified |
-| [`current_level`](godot/game.gd#L356) | — port's own, *engine*: the level in hand: the one loaded, or the project's own | |
-| [`scene_of`](godot/game.gd#L365) | — port's own, *engine*: the scene of a level: worldNN.tscn, which tools/level3d.py writes for each level it builds | |
-| [`ported`](godot/game.gd#L390) | — port's own, *check*: counts the steps marked ported, for the frame readout | |
-| [`summary`](godot/game.gd#L399) | — port's own, *check*: the frame readout's line | |
-| [`camera_pose`](godot/game.gd#L409) | `game:0x8002b330` camera_pose | verified |
-| [`side_by_side`](godot/game.gd#L417) | — port's own, *check*: the command line's --follow | |
+| [`tint`](godot/game.gd#L323) | — port's own, *helper*: the GPU's texel under a colour, before it dithers it: (texel * c) >> 4, held to 255, each channel | |
+| [`tinted`](godot/game.gd#L331) | — port's own, *helper*: tint's three as Godot has them, 248 the whole | |
+| [`bright`](godot/game.gd#L341) | — port's own, *helper*: the brightness over 0x80, the factor the drawing takes | |
+| [`new_options`](godot/game.gd#L353) | `game:0x8002b64c` sub_8002b64c | verified |
+| [`current_level`](godot/game.gd#L360) | — port's own, *engine*: the level in hand: the one loaded, or the project's own | |
+| [`scene_of`](godot/game.gd#L369) | — port's own, *engine*: the scene of a level: worldNN.tscn, which tools/level3d.py writes for each level it builds | |
+| [`ported`](godot/game.gd#L394) | — port's own, *check*: counts the steps marked ported, for the frame readout | |
+| [`summary`](godot/game.gd#L403) | — port's own, *check*: the frame readout's line | |
+| [`camera_pose`](godot/game.gd#L413) | `game:0x8002b330` camera_pose | verified |
+| [`side_by_side`](godot/game.gd#L421) | — port's own, *check*: the command line's --follow | |
 
 ### [`godot/ghost.gd`](godot/ghost.gd)
 
@@ -2305,34 +2306,34 @@ The whole file is the port's own: **check** — the running game, played at rand
 | [`flash_frame`](godot/player.gd#L3835) | `game:0x8005d9b0` sub_8005d948+0x68 | verified |
 | [`_tints`](godot/player.gd#L3857) | `game:0x8003d64c` sub_8003d64c | verified |
 |  | `game:0x8003d79c` sub_8003d79c | verified |
-| [`_screen`](godot/player.gd#L3894) | — port's own, *engine*: the screen's fade, as a layer over the view | |
-| [`_plane_tints`](godot/player.gd#L3947) | — port's own, *engine*: the planes' tints, as a layer over the view and the background | |
-| [`_knock_end`](godot/player.gd#L4002) | `game:0x8003078c` player_state_reset | verified |
-| [`_view`](godot/player.gd#L4017) | `game:0x8002b330` camera_pose | verified |
-| [`_listen`](godot/player.gd#L4031) | `game:0x80014f74` game_main+0x3a0 | verified |
-| [`eye_basis`](godot/player.gd#L4047) | `game:0x800357e8` view_pose_set | verified |
-| [`_horizontal`](godot/player.gd#L4093) | `game:0x8002e3f8` player_horizontal | verified |
-| [`_creature_at`](godot/player.gd#L4232) | `game:0x8004d644` actor_spot_taken | verified |
-| [`_trunc12`](godot/player.gd#L4251) | — port's own, *helper*: a product over 4096 rounded towards zero, as player_horizontal's push-out does it | |
-| [`_turn`](godot/player.gd#L4265) | — port's own, *helper*: player_look whole on this player, the frame's word: the yaw, then the pitch (_look) | |
-| [`turn_step`](godot/player.gd#L4277) | `game:0x8002f5c0` player_look | verified |
-| [`_look`](godot/player.gd#L4306) | — port's own, *helper*: player_look's pitch half on this player, the frame's word | |
-| [`look_step`](godot/player.gd#L4315) | `game:0x8002f758` player_look+0x198 | verified |
-| [`_aim`](godot/player.gd#L4351) | — port's own, *engine*: the camera after a change of pitch | |
-| [`view_pitch_now`](godot/player.gd#L4358) | — port's own, *helper*: the pitch _view draws at, for object_give to start from | |
-| [`place_on_terrain`](godot/player.gd#L4367) | `game:0x8002b760` place_player_on_terrain | verified |
-| [`clear_movement`](godot/player.gd#L4387) | `game:0x8002b6f0` clear_movement_state | verified |
-| [`_pause_test`](godot/player.gd#L4405) | `game:0x80031128` player_controller+0x15c | verified |
-| [`use_and_menu`](godot/player.gd#L4423) | `game:0x800305d8` sub_800305d8 | verified |
-| [`pause_calls`](godot/player.gd#L4442) | `game:0x8003068c` sub_800305d8+0xb4 | verified |
-| [`menu_answered`](godot/player.gd#L4455) | `game:0x800306e8` sub_800305d8+0x110 | verified |
-| [`_use_and_menu`](godot/player.gd#L4474) | — port's own, *engine*: use_and_menu's calls acted out on the port's nodes | |
-| [`_signed`](godot/player.gd#L4499) | — port's own, *helper*: an angle, 0x1000 to the turn, as -0x800..0x7ff | |
-| [`_bob`](godot/player.gd#L4513) | `game:0x8002f270` player_vertical+0x510 | verified |
+| [`_screen`](godot/player.gd#L3891) | — port's own, *engine*: the screen's fade, as a layer over the view | |
+| [`_plane_tints`](godot/player.gd#L3943) | — port's own, *engine*: the planes' tints, as a layer over the view and the background | |
+| [`_knock_end`](godot/player.gd#L3997) | `game:0x8003078c` player_state_reset | verified |
+| [`_view`](godot/player.gd#L4012) | `game:0x8002b330` camera_pose | verified |
+| [`_listen`](godot/player.gd#L4026) | `game:0x80014f74` game_main+0x3a0 | verified |
+| [`eye_basis`](godot/player.gd#L4042) | `game:0x800357e8` view_pose_set | verified |
+| [`_horizontal`](godot/player.gd#L4088) | `game:0x8002e3f8` player_horizontal | verified |
+| [`_creature_at`](godot/player.gd#L4227) | `game:0x8004d644` actor_spot_taken | verified |
+| [`_trunc12`](godot/player.gd#L4246) | — port's own, *helper*: a product over 4096 rounded towards zero, as player_horizontal's push-out does it | |
+| [`_turn`](godot/player.gd#L4260) | — port's own, *helper*: player_look whole on this player, the frame's word: the yaw, then the pitch (_look) | |
+| [`turn_step`](godot/player.gd#L4272) | `game:0x8002f5c0` player_look | verified |
+| [`_look`](godot/player.gd#L4301) | — port's own, *helper*: player_look's pitch half on this player, the frame's word | |
+| [`look_step`](godot/player.gd#L4310) | `game:0x8002f758` player_look+0x198 | verified |
+| [`_aim`](godot/player.gd#L4346) | — port's own, *engine*: the camera after a change of pitch | |
+| [`view_pitch_now`](godot/player.gd#L4353) | — port's own, *helper*: the pitch _view draws at, for object_give to start from | |
+| [`place_on_terrain`](godot/player.gd#L4362) | `game:0x8002b760` place_player_on_terrain | verified |
+| [`clear_movement`](godot/player.gd#L4382) | `game:0x8002b6f0` clear_movement_state | verified |
+| [`_pause_test`](godot/player.gd#L4400) | `game:0x80031128` player_controller+0x15c | verified |
+| [`use_and_menu`](godot/player.gd#L4418) | `game:0x800305d8` sub_800305d8 | verified |
+| [`pause_calls`](godot/player.gd#L4437) | `game:0x8003068c` sub_800305d8+0xb4 | verified |
+| [`menu_answered`](godot/player.gd#L4450) | `game:0x800306e8` sub_800305d8+0x110 | verified |
+| [`_use_and_menu`](godot/player.gd#L4469) | — port's own, *engine*: use_and_menu's calls acted out on the port's nodes | |
+| [`_signed`](godot/player.gd#L4494) | — port's own, *helper*: an angle, 0x1000 to the turn, as -0x800..0x7ff | |
+| [`_bob`](godot/player.gd#L4508) | `game:0x8002f270` player_vertical+0x510 | verified |
 |  | `game:0x8002f298` player_bob | verified |
-| [`_vertical_pre`](godot/player.gd#L4533) | `game:0x8002ecbc` player_vertical_pre | verified |
-| [`_landed`](godot/player.gd#L4540) | — port's own, *engine*: landing_sound asked of the port's sound | |
-| [`_move`](godot/player.gd#L4554) | `game:0x8002ed60` player_vertical | verified |
+| [`_vertical_pre`](godot/player.gd#L4528) | `game:0x8002ecbc` player_vertical_pre | verified |
+| [`_landed`](godot/player.gd#L4535) | — port's own, *engine*: landing_sound asked of the port's sound | |
+| [`_move`](godot/player.gd#L4549) | `game:0x8002ed60` player_vertical | verified |
 
 ### [`godot/props.gd`](godot/props.gd)
 
@@ -2395,18 +2396,18 @@ The whole file is the port's own: **check** — the running game, played at rand
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/scroll.gd#L199) | — port's own, *engine*: puts the shader in CODE on every material of the world | |
-| [`_swap`](godot/scroll.gd#L213) | `game:0x80035358` fog_range_set | transcribed |
+| [`_ready`](godot/scroll.gd#L201) | — port's own, *engine*: puts the shader in CODE on every material of the world | |
+| [`_swap`](godot/scroll.gd#L215) | `game:0x80035358` fog_range_set | transcribed |
 |  | `game:0x8003abfc` draw_tmd_object+0xf8 | transcribed |
-| [`world_of`](godot/scroll.gd#L236) | — port's own, *engine*: an imported material as the world's shader draws it | |
-| [`_solids`](godot/scroll.gd#L281) | — port's own, *engine*: what of a semi-transparent primitive the GPU does not blend | |
-| [`_page`](godot/scroll.gd#L301) | — port's own, *engine*: the pixels level_load's RTIM.T and the level before left at a page, as one texture or another | |
-| [`retexture`](godot/scroll.gd#L319) | — port's own, *engine*: the pages after object_trigger's RTIM.T alone, on every material already made | |
-| [`semi_of`](godot/scroll.gd#L334) | — port's own, *engine*: model_prims_semi's rate as one of Godot's blend modes, for the creatures light.gd's semi_rate draws so | |
-| [`_unhandled_input`](godot/scroll.gd#L361) | — port's own, *check*: F2: the darkening off and on, the port's own switch | |
-| [`set_bright`](godot/scroll.gd#L373) | `game:0x800422bc` render_frame+0x4 | verified |
-| [`_process`](godot/scroll.gd#L386) | — port's own, *engine*: the brightness every rendered frame (render_frame's first, 0x800422bc) and the terrain (terrain.gd); the scroll is step's | |
-| [`step`](godot/scroll.gd#L396) | `game:0x800351fc` texture_scroll_step | verified |
+| [`world_of`](godot/scroll.gd#L238) | — port's own, *engine*: an imported material as the world's shader draws it | |
+| [`_solids`](godot/scroll.gd#L283) | — port's own, *engine*: what of a semi-transparent primitive the GPU does not blend | |
+| [`_page`](godot/scroll.gd#L303) | — port's own, *engine*: the pixels level_load's RTIM.T and the level before left at a page, as one texture or another | |
+| [`retexture`](godot/scroll.gd#L321) | — port's own, *engine*: the pages after object_trigger's RTIM.T alone, on every material already made | |
+| [`semi_of`](godot/scroll.gd#L336) | — port's own, *engine*: model_prims_semi's rate as one of Godot's blend modes, for the creatures light.gd's semi_rate draws so | |
+| [`_unhandled_input`](godot/scroll.gd#L363) | — port's own, *check*: F2: the darkening off and on, the port's own switch | |
+| [`set_bright`](godot/scroll.gd#L375) | `game:0x800422bc` render_frame+0x4 | verified |
+| [`_process`](godot/scroll.gd#L388) | — port's own, *engine*: the brightness every rendered frame (render_frame's first, 0x800422bc) and the terrain (terrain.gd); the scroll is step's | |
+| [`step`](godot/scroll.gd#L398) | `game:0x800351fc` texture_scroll_step | verified |
 
 ### [`godot/selftest.gd`](godot/selftest.gd)
 
@@ -2624,11 +2625,11 @@ The whole file is the port's own: **check** — the self-test; it runs the port'
 
 | function | in the game | status |
 | --- | --- | --- |
-| [`_ready`](godot/sky.gd#L70) | — port's own, *data*: reads skyNN.json and skyNN.gltf, which tools/level3d.py writes | |
-| [`_swap`](godot/sky.gd#L91) | — port's own, *engine*: puts the dome's textures on the shader in CODE | |
-| [`zone_arm`](godot/sky.gd#L117) | `game:0x8004a954` object_interpreter+0x3944 | verified |
-| [`zone`](godot/sky.gd#L125) | — port's own, *engine*: zone_arm's two bytes into this node's fields | |
-| [`_process`](godot/sky.gd#L134) | `game:0x80040fac` render_walk+0x4c8 | verified |
+| [`_ready`](godot/sky.gd#L72) | — port's own, *data*: reads skyNN.json and skyNN.gltf, which tools/level3d.py writes | |
+| [`_swap`](godot/sky.gd#L93) | — port's own, *engine*: puts the dome's textures on the shader in CODE | |
+| [`zone_arm`](godot/sky.gd#L119) | `game:0x8004a954` object_interpreter+0x3944 | verified |
+| [`zone`](godot/sky.gd#L127) | — port's own, *engine*: zone_arm's two bytes into this node's fields | |
+| [`_process`](godot/sky.gd#L136) | `game:0x80040fac` render_walk+0x4c8 | verified |
 |  | `game:0x800400ac` draw_model_at_eye | transcribed |
 
 ### [`godot/sound.gd`](godot/sound.gd)
@@ -2956,7 +2957,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80014e4c` game_main+0x278 | [`godot/cutscene.gd:48`](godot/cutscene.gd#L48) | `func _ready` | verified |
 | `game:0x80014f24` game_main+0x350 | [`godot/game.gd:66`](godot/game.gd#L66) | `other static` | partial |
 | `game:0x80014f24` game_main+0x350 | [`godot/player.gd:1322`](godot/player.gd#L1322) | `func _tick, line 1322` | verified |
-| `game:0x80014f74` game_main+0x3a0 | [`godot/player.gd:4030`](godot/player.gd#L4030) | `func _listen` | verified |
+| `game:0x80014f74` game_main+0x3a0 | [`godot/player.gd:4025`](godot/player.gd#L4025) | `func _listen` | verified |
 | `game:0x80014f8c` game_main+0x3b8 | [`godot/player.gd:1386`](godot/player.gd#L1386) | `func _tick, line 1386` | verified |
 | `game:0x80014fb0` game_main+0x3dc | [`godot/game.gd:166`](godot/game.gd#L166) | `func exit_to` | verified |
 | `game:0x80014ff4` game_main+0x420 | [`godot/game.gd:167`](godot/game.gd#L167) | `func exit_to` | verified |
@@ -3228,14 +3229,14 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8002b114` effect_hurt_player | [`godot/effects.gd:4221`](godot/effects.gd#L4221) | `func hurt_player` | verified |
 | `game:0x8002b1a4` effect_hurt_player+0x90 | [`godot/effects.gd:4238`](godot/effects.gd#L4238) | `func strike_scale` | verified |
 | `game:0x8002b234` effect_hurt_player+0x120 | [`godot/damage.gd:51`](godot/damage.gd#L51) | `func falloff` | verified |
-| `game:0x8002b330` camera_pose | [`godot/game.gd:408`](godot/game.gd#L408) | `func camera_pose` | verified |
-| `game:0x8002b330` camera_pose | [`godot/player.gd:4016`](godot/player.gd#L4016) | `func _view` | verified |
+| `game:0x8002b330` camera_pose | [`godot/game.gd:412`](godot/game.gd#L412) | `func camera_pose` | verified |
+| `game:0x8002b330` camera_pose | [`godot/player.gd:4011`](godot/player.gd#L4011) | `func _view` | verified |
 | `game:0x8002b3a8` player_restore | [`godot/player.gd:3503`](godot/player.gd#L3503) | `func _restore` | verified |
 | `game:0x8002b468` new_character | [`godot/levelup.gd:235`](godot/levelup.gd#L235) | `func fresh` | verified |
 | `game:0x8002b468` new_character | [`godot/player.gd:980`](godot/player.gd#L980) | `func new_character` | verified |
-| `game:0x8002b64c` sub_8002b64c | [`godot/game.gd:348`](godot/game.gd#L348) | `func new_options` | verified |
-| `game:0x8002b6f0` clear_movement_state | [`godot/player.gd:4386`](godot/player.gd#L4386) | `func clear_movement` | verified |
-| `game:0x8002b760` place_player_on_terrain | [`godot/player.gd:4366`](godot/player.gd#L4366) | `func place_on_terrain` | verified |
+| `game:0x8002b64c` sub_8002b64c | [`godot/game.gd:352`](godot/game.gd#L352) | `func new_options` | verified |
+| `game:0x8002b6f0` clear_movement_state | [`godot/player.gd:4381`](godot/player.gd#L4381) | `func clear_movement` | verified |
+| `game:0x8002b760` place_player_on_terrain | [`godot/player.gd:4361`](godot/player.gd#L4361) | `func place_on_terrain` | verified |
 | `game:0x8002b80c` sub_8002b80c | [`godot/effects.gd:1742`](godot/effects.gd#L1742) | `func player_near` | verified |
 | `game:0x8002b8d8` sub_8002b8d8 | [`godot/effects.gd:4239`](godot/effects.gd#L4239) | `func strike_scale` | verified |
 | `game:0x8002b928` set_spell_a | [`godot/player.gd:802`](godot/player.gd#L802) | `func set_spell_a` | verified |
@@ -3260,16 +3261,16 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8002dcd8` held_item_tick+0xa38 | [`godot/actors.gd:811`](godot/actors.gd#L811) | `func struck` | verified |
 | `game:0x8002dde8` held_item_tick+0xb48 | [`godot/weapon.gd:77`](godot/weapon.gd#L77) | `func refill` | verified |
 | `game:0x8002deec` cast_spell | [`godot/player.gd:1631`](godot/player.gd#L1631) | `func cast_spell` | verified |
-| `game:0x8002e3f8` player_horizontal | [`godot/player.gd:4092`](godot/player.gd#L4092) | `func _horizontal` | verified |
-| `game:0x8002ecbc` player_vertical_pre | [`godot/player.gd:4532`](godot/player.gd#L4532) | `func _vertical_pre` | verified |
+| `game:0x8002e3f8` player_horizontal | [`godot/player.gd:4087`](godot/player.gd#L4087) | `func _horizontal` | verified |
+| `game:0x8002ecbc` player_vertical_pre | [`godot/player.gd:4527`](godot/player.gd#L4527) | `func _vertical_pre` | verified |
 | `game:0x8002ed1c` landing_sound | [`godot/sound.gd:153`](godot/sound.gd#L153) | `func landing_sound` | verified |
-| `game:0x8002ed60` player_vertical | [`godot/player.gd:4553`](godot/player.gd#L4553) | `func _move` | verified |
+| `game:0x8002ed60` player_vertical | [`godot/player.gd:4548`](godot/player.gd#L4548) | `func _move` | verified |
 | `game:0x8002ef80` player_vertical+0x220 | [`godot/player.gd:3290`](godot/player.gd#L3290) | `func fall_damage` | verified |
-| `game:0x8002f270` player_vertical+0x510 | [`godot/player.gd:4511`](godot/player.gd#L4511) | `func _bob` | verified |
-| `game:0x8002f298` player_bob | [`godot/player.gd:4512`](godot/player.gd#L4512) | `func _bob` | verified |
+| `game:0x8002f270` player_vertical+0x510 | [`godot/player.gd:4506`](godot/player.gd#L4506) | `func _bob` | verified |
+| `game:0x8002f298` player_bob | [`godot/player.gd:4507`](godot/player.gd#L4507) | `func _bob` | verified |
 | `game:0x8002f320` player_move | [`godot/player.gd:3428`](godot/player.gd#L3428) | `func _push` | verified |
-| `game:0x8002f5c0` player_look | [`godot/player.gd:4276`](godot/player.gd#L4276) | `func turn_step` | verified |
-| `game:0x8002f758` player_look+0x198 | [`godot/player.gd:4314`](godot/player.gd#L4314) | `func look_step` | verified |
+| `game:0x8002f5c0` player_look | [`godot/player.gd:4271`](godot/player.gd#L4271) | `func turn_step` | verified |
+| `game:0x8002f758` player_look+0x198 | [`godot/player.gd:4309`](godot/player.gd#L4309) | `func look_step` | verified |
 | `game:0x8002f9bc` player_walk | [`godot/player.gd:1299`](godot/player.gd#L1299) | `func _ramp` | verified |
 | `game:0x8002fc94` player_step_distances | [`godot/player.gd:2741`](godot/player.gd#L2741) | `func step_distances` | verified |
 | `game:0x8002fddc` item_eaten_first | [`godot/player.gd:2315`](godot/player.gd#L2315) | `func eats` | verified |
@@ -3282,10 +3283,10 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80030424` player_turn+0x608 | [`godot/player.gd:2659`](godot/player.gd#L2659) | `func _frame` | verified |
 | `game:0x8003047c` player_tilt_spring | [`godot/player.gd:3595`](godot/player.gd#L3595) | `func _tilt` | verified |
 | `game:0x80030568` render_frame_bare | [`godot/menu.gd:2139`](godot/menu.gd#L2139) | `func _bare` | verified |
-| `game:0x800305d8` sub_800305d8 | [`godot/player.gd:4422`](godot/player.gd#L4422) | `func use_and_menu` | verified |
-| `game:0x8003068c` sub_800305d8+0xb4 | [`godot/player.gd:4441`](godot/player.gd#L4441) | `func pause_calls` | verified |
-| `game:0x800306e8` sub_800305d8+0x110 | [`godot/player.gd:4454`](godot/player.gd#L4454) | `func menu_answered` | verified |
-| `game:0x8003078c` player_state_reset | [`godot/player.gd:4001`](godot/player.gd#L4001) | `func _knock_end` | verified |
+| `game:0x800305d8` sub_800305d8 | [`godot/player.gd:4417`](godot/player.gd#L4417) | `func use_and_menu` | verified |
+| `game:0x8003068c` sub_800305d8+0xb4 | [`godot/player.gd:4436`](godot/player.gd#L4436) | `func pause_calls` | verified |
+| `game:0x800306e8` sub_800305d8+0x110 | [`godot/player.gd:4449`](godot/player.gd#L4449) | `func menu_answered` | verified |
+| `game:0x8003078c` player_state_reset | [`godot/player.gd:3996`](godot/player.gd#L3996) | `func _knock_end` | verified |
 | `game:0x800307f4` player_in_scene | [`godot/scenes.gd:78`](godot/scenes.gd#L78) | `func player_state` | verified |
 | `game:0x80030810` player_to_scene | [`godot/scenes.gd:76`](godot/scenes.gd#L76) | `func player_state` | verified |
 | `game:0x80030864` player_from_scene | [`godot/scenes.gd:77`](godot/scenes.gd#L77) | `func player_state` | verified |
@@ -3303,7 +3304,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80030fcc` player_controller | [`godot/player.gd:1320`](godot/player.gd#L1320) | `func _tick` | verified |
 | `game:0x800310b0` player_controller+0xe4 | [`godot/map.gd:78`](godot/map.gd#L78) | `func walk` | verified |
 | `game:0x80031120` player_controller+0x154 | [`godot/player.gd:2604`](godot/player.gd#L2604) | `func _pad_frame` | verified |
-| `game:0x80031128` player_controller+0x15c | [`godot/player.gd:4404`](godot/player.gd#L4404) | `func _pause_test` | verified |
+| `game:0x80031128` player_controller+0x15c | [`godot/player.gd:4399`](godot/player.gd#L4399) | `func _pause_test` | verified |
 | `game:0x800311b4` player_controller+0x1e8 | [`godot/player.gd:2960`](godot/player.gd#L2960) | `func frame_caps` | verified |
 | `game:0x80031364` player_controller+0x398 | [`godot/player.gd:2628`](godot/player.gd#L2628) | `func _caps` | verified |
 | `game:0x800313fc` player_controller+0x430 | [`godot/player.gd:2655`](godot/player.gd#L2655) | `func _frame` | verified |
@@ -3361,24 +3362,24 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80034704` view_shade_forward+0x110 | [`godot/view.gd:197`](godot/view.gd#L197) | `func _run` | verified |
 | `game:0x800348f4` view_shade_back | [`godot/view.gd:171`](godot/view.gd#L171) | `func _shade` | verified |
 | `game:0x80034bf4` view_table_build | [`godot/view.gd:69`](godot/view.gd#L69) | `func build` | verified |
-| `game:0x800351fc` texture_scroll_step | [`godot/scroll.gd:395`](godot/scroll.gd#L395) | `func step` | verified |
-| `game:0x80035358` fog_range_set | [`godot/scroll.gd:211`](godot/scroll.gd#L211) | `func _swap` | transcribed |
+| `game:0x800351fc` texture_scroll_step | [`godot/scroll.gd:397`](godot/scroll.gd#L397) | `func step` | verified |
+| `game:0x80035358` fog_range_set | [`godot/scroll.gd:213`](godot/scroll.gd#L213) | `func _swap` | transcribed |
 | `game:0x80035598` sub_80035394+0x204 | [`godot/messages.gd:68`](godot/messages.gd#L68) | `func reset` | verified |
-| `game:0x800357e8` view_pose_set | [`godot/player.gd:4046`](godot/player.gd#L4046) | `func eye_basis` | verified |
+| `game:0x800357e8` view_pose_set | [`godot/player.gd:4041`](godot/player.gd#L4041) | `func eye_basis` | verified |
 | `game:0x800358bc` view_pose_set+0xd4 | [`godot/effects.gd:4889`](godot/effects.gd#L4889) | `func hand_basis` | verified |
 | `game:0x80035ca4` model_prims | [`godot/compass.gd:177`](godot/compass.gd#L177) | `func faces` | verified |
 | `game:0x80035ca4` model_prims | [`godot/menumodel.gd:362`](godot/menumodel.gd#L362) | `func draw` | verified |
 | `game:0x80037dd8` model_prims_semi+0x1ec | [`godot/effects.gd:4746`](godot/effects.gd#L4746) | `func _row_material` | transcribed |
-| `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:212`](godot/scroll.gd#L212) | `func _swap` | transcribed |
+| `game:0x8003abfc` draw_tmd_object+0xf8 | [`godot/scroll.gd:214`](godot/scroll.gd#L214) | `func _swap` | transcribed |
 | `game:0x8003bb04` draw_tile | [`godot/terrain.gd:107`](godot/terrain.gd#L107) | `func _own` | verified |
 | `game:0x8003bfd0` draw_terrain | [`godot/terrain.gd:51`](godot/terrain.gd#L51) | `func draw` | verified |
 | `game:0x8003c35c` draw_model_cell_lit | [`godot/compass.gd:176`](godot/compass.gd#L176) | `func faces` | verified |
 | `game:0x8003c9dc` load_data_screen | [`godot/cutscene.gd:50`](godot/cutscene.gd#L50) | `func _ready` | transcribed |
 | `game:0x8003cacc` load_data_screen+0xf0 | [`godot/loadscreen.gd:187`](godot/loadscreen.gd#L187) | `func draw_card` | verified |
-| `game:0x8003d280` overlay_plane_18 | [`godot/game.gd:303`](godot/game.gd#L303) | `func plane_quads` | verified |
-| `game:0x8003d38c` overlay_plane_19 | [`godot/game.gd:304`](godot/game.gd#L304) | `func plane_quads` | verified |
-| `game:0x8003d41c` overlay_plane_17 | [`godot/game.gd:305`](godot/game.gd#L305) | `func plane_quads` | verified |
-| `game:0x8003d568` screen_fade_draw | [`godot/game.gd:280`](godot/game.gd#L280) | `func fade_quad` | verified |
+| `game:0x8003d280` overlay_plane_18 | [`godot/game.gd:302`](godot/game.gd#L302) | `func plane_quads` | verified |
+| `game:0x8003d38c` overlay_plane_19 | [`godot/game.gd:303`](godot/game.gd#L303) | `func plane_quads` | verified |
+| `game:0x8003d41c` overlay_plane_17 | [`godot/game.gd:304`](godot/game.gd#L304) | `func plane_quads` | verified |
+| `game:0x8003d568` screen_fade_draw | [`godot/game.gd:282`](godot/game.gd#L282) | `func fade_quad` | verified |
 | `game:0x8003d624` screen_fade | [`godot/game.gd:221`](godot/game.gd#L221) | `func screen_fade` | verified |
 | `game:0x8003d64c` sub_8003d64c | [`godot/player.gd:3855`](godot/player.gd#L3855) | `func _tints` | verified |
 | `game:0x8003d79c` sub_8003d79c | [`godot/player.gd:3856`](godot/player.gd#L3856) | `func _tints` | verified |
@@ -3401,7 +3402,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8003eec4` draw_model_plain+0xb78 | [`godot/light.gd:169`](godot/light.gd#L169) | `func semi_rate` | verified |
 | `game:0x8003f240` draw_model_plain+0xef4 | [`godot/effects.gd:4875`](godot/effects.gd#L4875) | `func on_pane` | transcribed |
 | `game:0x8003ff6c` draw_model_lit+0xc68 | [`godot/light.gd:85`](godot/light.gd#L85) | `func unfogged` | transcribed |
-| `game:0x800400ac` draw_model_at_eye | [`godot/sky.gd:133`](godot/sky.gd#L133) | `func _process` | transcribed |
+| `game:0x800400ac` draw_model_at_eye | [`godot/sky.gd:135`](godot/sky.gd#L135) | `func _process` | transcribed |
 | `game:0x80040568` model_of_type | [`godot/loot.gd:1190`](godot/loot.gd#L1190) | `func _made` | verified |
 | `game:0x80040694` view_bits_at | [`godot/view.gd:226`](godot/view.gd#L226) | `func bits_at` | verified |
 | `game:0x80040708` view_bits_around | [`godot/view.gd:236`](godot/view.gd#L236) | `func bits_around` | verified |
@@ -3416,7 +3417,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80040d2c` render_walk+0x248 | [`godot/actors.gd:1687`](godot/actors.gd#L1687) | `func _banks` | verified |
 | `game:0x80040d80` render_walk+0x29c | [`godot/view.gd:269`](godot/view.gd#L269) | `func creature_seen` | verified |
 | `game:0x80040e3c` render_walk+0x358 | [`godot/walk.gd:241`](godot/walk.gd#L241) | `func _drawn` | verified |
-| `game:0x80040fac` render_walk+0x4c8 | [`godot/sky.gd:132`](godot/sky.gd#L132) | `func _process` | verified |
+| `game:0x80040fac` render_walk+0x4c8 | [`godot/sky.gd:134`](godot/sky.gd#L134) | `func _process` | verified |
 | `game:0x800410a8` render_walk+0x5c4 | [`godot/ambient.gd:68`](godot/ambient.gd#L68) | `func zone` | verified |
 | `game:0x800410a8` render_walk+0x5c4 | [`godot/ambient.gd:100`](godot/ambient.gd#L100) | `func step` | verified |
 | `game:0x800412ac` render_walk+0x7c8 | [`godot/view.gd:307`](godot/view.gd#L307) | `func object_seen` | verified |
@@ -3439,7 +3440,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x80041f8c` sprite_digit | [`godot/messages.gd:93`](godot/messages.gd#L93) | `func sprite_digit` | verified |
 | `game:0x80041f9c` message_tick | [`godot/messages.gd:98`](godot/messages.gd#L98) | `func tick` | verified |
 | `game:0x800422b8` render_frame | [`godot/player.gd:1256`](godot/player.gd#L1256) | `func _render_frame` | verified |
-| `game:0x800422bc` render_frame+0x4 | [`godot/scroll.gd:372`](godot/scroll.gd#L372) | `func set_bright` | verified |
+| `game:0x800422bc` render_frame+0x4 | [`godot/scroll.gd:374`](godot/scroll.gd#L374) | `func set_bright` | verified |
 | `game:0x800422f0` render_frame+0x38 | [`godot/player.gd:1037`](godot/player.gd#L1037) | `func _see` | verified |
 | `game:0x80042330` render_frame+0x78 | [`godot/hud.gd:60`](godot/hud.gd#L60) | `func _switch` | verified |
 | `game:0x8004233c` render_frame+0x84 | [`godot/compass.gd:60`](godot/compass.gd#L60) | `func _pick` | verified |
@@ -3529,7 +3530,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004a7f8` object_interpreter+0x37e8 | [`godot/crossing.gd:221`](godot/crossing.gd#L221) | `func arm` | verified |
 | `game:0x8004a868` object_interpreter+0x3858 | [`godot/triggers.gd:69`](godot/triggers.gd#L69) | `func arm` | verified |
 | `game:0x8004a8f8` object_interpreter+0x38e8 | [`godot/triggers.gd:136`](godot/triggers.gd#L136) | `func entry3` | verified |
-| `game:0x8004a954` object_interpreter+0x3944 | [`godot/sky.gd:116`](godot/sky.gd#L116) | `func zone_arm` | verified |
+| `game:0x8004a954` object_interpreter+0x3944 | [`godot/sky.gd:118`](godot/sky.gd#L118) | `func zone_arm` | verified |
 | `game:0x8004a9a8` object_interpreter+0x3998 | [`godot/scenes.gd:155`](godot/scenes.gd#L155) | `func arm` | verified |
 | `game:0x8004aa60` object_interpreter+0x3a50 | [`godot/objects.gd:232`](godot/objects.gd#L232) | `func depth_bias` | verified |
 | `game:0x8004ab40` object_interpreter+0x3b30 | [`godot/levers.gd:151`](godot/levers.gd#L151) | `func slab` | verified |
@@ -3580,7 +3581,7 @@ The whole file is the port's own: **check** — the running world, held to itsel
 | `game:0x8004d348` actor_blow+0xf4 | [`godot/player.gd:3305`](godot/player.gd#L3305) | `func take_blow` | verified |
 | `game:0x8004d3c4` sub_8004d3c4 | [`godot/player.gd:1814`](godot/player.gd#L1814) | `func sight` | verified |
 | `game:0x8004d644` actor_spot_taken | [`godot/actors.gd:1393`](godot/actors.gd#L1393) | `func first_at` | verified |
-| `game:0x8004d644` actor_spot_taken | [`godot/player.gd:4231`](godot/player.gd#L4231) | `func _creature_at` | verified |
+| `game:0x8004d644` actor_spot_taken | [`godot/player.gd:4226`](godot/player.gd#L4226) | `func _creature_at` | verified |
 | `game:0x8004d644` actor_spot_taken | [`godot/useitem.gd:722`](godot/useitem.gd#L722) | `func spot_taken` | verified |
 | `game:0x8004d6e0` actor_spot_taken+0x9c | [`godot/actors.gd:1423`](godot/actors.gd#L1423) | `func asked_at` | verified |
 | `game:0x8004d838` actor_in_range | [`godot/actors.gd:1394`](godot/actors.gd#L1394) | `func first_at` | verified |

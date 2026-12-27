@@ -5077,8 +5077,12 @@ colour    (r, g, b), code 0x2e (semi-transparent)
 depth     1 with the mode's bit 0x80 -- over the panel -- else 0x40, under it
 ```
 
-so the GPU puts `(31 * c) >> 7` of white, held to 31 each channel, onto the
-screen by the mode's blend. The death's fade (`0x82`, 0 to `0xff` over
+so the GPU puts `(31 * c) >> 4` of white's 248, held to 255 each channel, onto
+the screen by the mode's blend. It keeps five of those bits and dithers what
+it drops, for both DRAWENVs have `dtd` 1 (`0x801a91d2`, `0x801a922e`, set by
+`sub_80035394`): a fade of 4 of 128, 7 of 248, is under one step of the five
+bits and yet there, on some of the dots. The port, which has eight bits and no
+dots, takes the 7 as it is (until 2026-12-27 it cut it to 0). The death's fade (`0x82`, 0 to `0xff` over
 frames `0x20..0x40` of state `0x11`) takes the screen down to black over
 everything; **warp_to's (`1`) adds white under the panel** until the screen is
 white -- `fade_frames(1, 0, 0x1000, 0x100)`: v 0, 1, 4, 9 .. 225, `0xff`,
@@ -8217,7 +8221,7 @@ are two records at `0x801aeafe` -- a count, a mode, three s16 -- which
 asked-for one as a rectangle over the whole screen (`sub_8003d64c`,
 `sub_8003d79c`), the sum over the count a byte a channel, at the rate its
 mode gives: 1 adds, 2 subtracts -- a quad of the white texel
-`screen_fade_draw` uses, so a channel is `(31 * c) >> 7` of 31 and 0x80 the
+`screen_fade_draw` uses, so a channel is `(31 * c) >> 4` of 248 and 0x80 the
 whole of white; filed at depth `0x30` both, the subtracting one drawn first,
 over the planes' tints and an ordinary fade (`0x40`) and under the panel
 (`0x28` to `0x18`), the compass (its z / 4, about 11) and the banner and the

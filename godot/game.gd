@@ -273,19 +273,18 @@ static func fade_frames(mode: int, from: int, to: int, step: int) -> Array:
 # screen_fade_draw (0x8003d568), render_frame's seventeenth call: nothing for
 # a mode of 0xff; else a POLY_FT4 over the screen (prim_ft4_rect) of a white
 # texel (CLUT 0x7a8d's first, with the STP bit) under the colour, so (31 * c)
-# >> 7 of white held to 31 each channel, put on the screen by the mode's
+# >> 4 of white's 248 held to 255 each channel, put on the screen by the mode's
 # blend -- 0 half and half, 1 adding, 2 taking away, 3 adding a quarter --
 # at depth 1 with bit 0x80, over the panel, else 0x40, under it.
-# {blend, five (the three 5-bit colours), over} or {}.
+# The GPU keeps five of those eight bits, but it dithers what it multiplies
+# (both DRAWENVs' dtd 1), so a faint fade is there on a part of the dots.
+# {blend, eight (the three colours, of 248), over} or {}.
 # @orig game:0x8003d568 screen_fade_draw  status:verified -- 840 of 840 quads of the game's own over every snapshot, and its texture in 19 of 19 snapshots' VRAM (tools/fade.py)
 static func fade_quad(scr: Array) -> Dictionary:
 	var m := int(scr[0])
 	if m == 0xFF:
 		return {}
-	var five := []
-	for i in 3:
-		five.append(mini(31, (31 * int(scr[1 + i])) >> 7))
-	return {"blend": m & 3, "five": five, "over": (m & 0x80) != 0}
+	return {"blend": m & 3, "eight": tint([31, 31, 31], scr.slice(1, 4)), "over": (m & 0x80) != 0}
 
 
 # The planes' tints, render_frame's three calls after render_walk
@@ -298,7 +297,7 @@ static func fade_quad(scr: Array) -> Dictionary:
 # over the whole screen at the back of the ordering table, white under the
 # same colour; 0x19's red 16 under 0x3c, 0x17's green 16 under 0x3c. The
 # three added ones are filed at one depth, so the last is drawn first.
-# [{y0, blend (-1 opaque, 1 adding), five (5 bits a channel), back}] in the
+# [{y0, blend (-1 opaque, 1 adding), eight (of 248 a channel), back}] in the
 # order the GPU draws them.
 # @orig game:0x8003d280 overlay_plane_18  status:verified -- the game's own over every snapshot, the depths strewn about each bound: 420 of 420 runs, every quad's corners, UVs, CLUT, page, colour, code, depth and order (tools/fade.py plane_check), the texels in 19 of 19 VRAMs; the self-test this to it
 # @orig game:0x8003d38c overlay_plane_19  status:verified -- with overlay_plane_18's, 420 of 420 (tools/fade.py plane_check)
@@ -307,25 +306,30 @@ static func plane_quads(d18: int, d19: int, d17: int) -> Array:
 	var back := []
 	var front := []
 	if d18 < 0xF0:
-		back.append({"y0": 0, "blend": -1, "five": _tint([31, 31, 31], [0x3C, 0x3C, 0x80]), "back": true})
+		back.append({"y0": 0, "blend": -1, "eight": tint([31, 31, 31], [0x3C, 0x3C, 0x80]), "back": true})
 		front.append({"y0": maxi(d18 + 0x78, 0), "blend": 1,
-			"five": _tint([0, 0, 16], [0x3C, 0x3C, 0x80]), "back": false})
+			"eight": tint([0, 0, 16], [0x3C, 0x3C, 0x80]), "back": false})
 	if d19 < 0xF0:
 		front.append({"y0": maxi(d19 + 0x78, 0), "blend": 1,
-			"five": _tint([16, 0, 0], [0x3C, 0x3C, 0x3C]), "back": false})
+			"eight": tint([16, 0, 0], [0x3C, 0x3C, 0x3C]), "back": false})
 	if d17 < 0xF0:
 		front.append({"y0": maxi(d17 + 0x78, 0), "blend": 1,
-			"five": _tint([0, 16, 0], [0x3C, 0x3C, 0x3C]), "back": false})
+			"eight": tint([0, 16, 0], [0x3C, 0x3C, 0x3C]), "back": false})
 	front.reverse()
 	return back + front
 
 
-# @port helper -- the GPU's texel under a colour: (texel * c) >> 7, held to 31, each channel
-static func _tint(texel: Array, c: Array) -> Array:
+# @port helper -- the GPU's texel under a colour, before it dithers it: (texel * c) >> 4, held to 255, each channel
+static func tint(texel: Array, c: Array) -> Array:
 	var out := []
 	for i in 3:
-		out.append(mini(31, (int(texel[i]) * int(c[i])) >> 7))
+		out.append(mini(255, (int(texel[i]) * int(c[i])) >> 4))
 	return out
+
+
+# @port helper -- tint's three as Godot has them, 248 the whole
+static func tinted(eight: Array) -> Color:
+	return Color(minf(1.0, int(eight[0]) / 248.0), minf(1.0, int(eight[1]) / 248.0), minf(1.0, int(eight[2]) / 248.0))
 
 
 # The brightness byte (0x801b25e1, sound[2]) as render_frame puts it into

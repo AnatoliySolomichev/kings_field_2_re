@@ -7451,9 +7451,9 @@ func _fades() -> bool:
 	for q in d["quads"]:
 		var c := int(q["c"])
 		var got := KFGame.fade_quad([int(q["mode"]), c, c, c])
-		var want := [int(q["blend"]), int(q["depth"]), int(q["five"])]
-		var have := [-1, -1, int(q["five"])] if got.is_empty() else [int(got["blend"]),
-			1 if bool(got["over"]) else 0x40, int(got["five"][0])]
+		var want := [int(q["blend"]), int(q["depth"]), int(q["eight"])]
+		var have := [-1, -1, int(q["eight"])] if got.is_empty() else [int(got["blend"]),
+			1 if bool(got["over"]) else 0x40, int(got["eight"][0])]
 		n += 1
 		if have != want:
 			bad += 1

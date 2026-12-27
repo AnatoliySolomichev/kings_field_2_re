@@ -1984,12 +1984,23 @@ came out alike to a few of 255. What did not, and is now:
 * **level 4's castle was not to be seen**: the port darkened it with distance like
   everything else, and it stands 180 m off; `draw_model_lit` never does
   (FORMATS.md, "The backdrop, class 0xf2"; `light.gd unfogged`);
+* **everything dark was darker than it should be.** Godot's Compatibility renderer
+  takes a spatial shader's colour through a curve and back that are not each other's
+  inverse: 8 of 255 came out 1, 16 as 12, 24 as 21, and nothing over 48 changed.
+  The far ends of every corridor, the shadows, and a spell's faint faces, twenty
+  of them added one over another, each lost that much. `screen.gd` hands
+  Godot the colour that comes out right; 28 levels' pictures now come within 1.4
+  of 255 of the game's light, each channel, where some were 7 out;
+* **a faint fade was no fade**: the port cut a tint of the whole screen to five bits
+  before it was dithered, so 4 of 128 was nothing, and a colour that comes over the
+  screen by degrees came in steps and late (FORMATS.md, `screen_fade_draw`);
 * **nothing of the world is simplified with distance any more**: Godot's importer
   makes coarser copies of every mesh and draws those from afar, and some joined
   corners of two cells, which the shader draws or leaves out a cell at a time
   (`tools/level3d.py`, `threshold_pixels`).
 The check of a commit takes six such pictures of level 0 since the same day
-(`tools/picture.py --hold`, `tools/build.py PICTURES`): the shader's rule for trees had
+(`tools/picture.py --hold`, `tools/build.py PICTURES`), cell by cell and in the light as a
+whole: the shader's rule for trees had
 drawn every wall that goes behind the eye toward the middle of the map, for two
 commits, and nothing that holds the state alone could see it.
 Left as it is: a large face of a wall or a creature that the console drops

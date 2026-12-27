@@ -34,9 +34,11 @@ extends Node3D
 const LIFT := 0.1                  # 0x64 game units below the eye, in metres
 const REACH := 390.0               # just inside the camera's far plane of 400
 
+const SCREEN := preload("res://screen.gd")
 const CODE := """
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_never;
+""" + SCREEN.SHADER + """
 uniform sampler2D page : source_color, filter_nearest;
 uniform float lift = 0.1;
 uniform float reach = 390.0;
@@ -50,7 +52,7 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(page, UV);
 	if (c.a < 0.5) { discard; }
-	ALBEDO = c.rgb * min((lit4 ? COLOR.rgb * COLOR.rgb * 4.0 : COLOR.rgb) * bright, vec3(255.0 / 128.0));
+	ALBEDO = screen(c.rgb * min((lit4 ? COLOR.rgb * COLOR.rgb * 4.0 : COLOR.rgb) * bright, vec3(255.0 / 128.0)));
 }
 """
 

@@ -375,12 +375,22 @@ def beside(game, port, cells):
     return rows
 
 
+def lean(game, port):
+    """How much brighter the port's whole picture is than the game's, the
+    channel furthest out: what a curve in the way does, cell by cell too
+    little to see. The port's every fourth pixel."""
+    out = [sum(b for ln in port[::2] for b in (px[k] for px in ln[::2])) / (WIDE * HIGH)
+           - sum(sum(ln[k::3]) for ln in game) / (WIDE * HIGH) for k in range(3)]
+    return max(out, key=abs)
+
+
 FAR = 24                             # of 255: a cell further than this looks otherwise
+LEAN = 2                             # and the picture as a whole
 
 
 def _look(job):
     game, port = job
-    return apart(game, port)
+    return apart(game, port), lean(game, port)
 
 
 def main(argv):
@@ -423,18 +433,18 @@ def main(argv):
         if rows is None:
             told.append((999, f"level {job[0]}, sequence {job[1]}: no picture came out"))
             continue
-        c = next(left)
+        c, much = next(left)
         flat = [v for ln in c for v in ln]
         far, mean = sum(v > FAR for v in flat), sum(flat) / len(flat)
         name = f"{only or 'any'}_{job[2]}_{job[0]:02d}_{job[1]}.png"
         write(os.path.join(out, name), beside(game, rows, c))
-        told.append((far, f"level {job[0]}, sequence {job[1]}: {far} of {len(flat)} cells past {FAR}, {mean:.1f} on the whole"
+        told.append((far + (999 if got["--hold"] and abs(much) > LEAN else 0), f"level {job[0]}, sequence {job[1]}: {far} of {len(flat)} cells past {FAR}, {mean:.1f} on the whole, {much:+.1f} the light"
                      + ("" if alike else ", the frames APART") + f" -> {name}"))
     for _far, line in sorted(told, reverse=True):
         print(line)
     if got["--hold"]:                          # a check: every frame alike, and no picture further apart than that
         good = sum(far <= got["--hold"] and "APART" not in line for far, line in told)
-        print(f"the port's picture beside the game's: {good} of {len(told)} no more than {got['--hold']} cells apart"
+        print(f"the port's picture beside the game's: {good} of {len(told)} no more than {got['--hold']} cells apart and {LEAN} of 255 lighter or darker"
               + ("" if good == len(told) else " -- FAIL"))
         return 0 if good == len(told) else 1
     return 0

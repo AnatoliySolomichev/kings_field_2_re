@@ -60,6 +60,7 @@ const CUE_OFF := 32000.0             # a near this far means no cue at all
 # built before 2026-12-25 has the light itself, cut at 1.
 const LIT4 := "_lit4"
 
+const SCREEN := preload("res://screen.gd")
 const CODE := """
 shader_type spatial;
 render_mode unshaded, %s, %s;
@@ -86,6 +87,7 @@ instance uniform float face = 0.0;
 instance uniform float bias = 0.0;
 varying float cue;
 varying vec3 base;
+""" + SCREEN.SHADER + """
 // a corner on the console's screen, in dots, as RTPS leaves it, and its depth
 vec3 dot_of(vec3 v) {
 	float far = clamp(floor(-v.z * 1000.0), 0.0, 65535.0);
@@ -165,7 +167,7 @@ void fragment() {
 	if (looked) {                  // tile_prims lights a corner first (NCCS), which holds it to a byte, and then fogs that (DPCS); a model's NCDS does both at once
 		lit = min(lit, vec3(255.0 / 128.0));
 	}
-	ALBEDO = c.rgb * clamp(lit + cue * (vec3(%.6f) - lit), vec3(0.0), vec3(255.0 / 128.0));
+	ALBEDO = screen(c.rgb * clamp(lit + cue * (vec3(%.6f) - lit), vec3(0.0), vec3(255.0 / 128.0)));
 	%s
 }
 """

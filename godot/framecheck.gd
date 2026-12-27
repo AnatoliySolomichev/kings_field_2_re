@@ -1132,7 +1132,7 @@ func _flat(want: Array, pl) -> String:
 				q = ["over", at[0], at[1], at[6] - at[0], at[7] - at[1], (int(p[4]) >> 5) & 3]
 				for i in 3:                     # its texel -- white, red, blue or green -- under the colour
 					var t: int = TEXELS["%d %d" % [int(p[2][0]), int(p[2][1])]][i]
-					q.append(mini(31, (t * ((int(p[6][0]) >> (8 * i)) & 0xFF)) >> 7))
+					q.append(mini(248, (t * ((int(p[6][0]) >> (8 * i)) & 0xFF)) >> 4))
 			else:
 				q = ["ball", at, (p[2] as Array).map(func(v): return int(v)), int(p[3]), int(p[4]),
 					(p[6] as Array).map(func(v): return int(v))]
@@ -1176,7 +1176,7 @@ func _flat_nodes(pl) -> Array:
 				if rate == 1 and nd.color.a < 0.5:
 					rate = 3
 				out.append(["over", 0, roundi(nd.anchor_top * 240.0), 320, roundi((nd.anchor_bottom - nd.anchor_top) * 240.0),
-					rate, roundi(nd.color.r * 31.0), roundi(nd.color.g * 31.0), roundi(nd.color.b * 31.0)])
+					rate, roundi(nd.color.r * 248.0), roundi(nd.color.g * 248.0), roundi(nd.color.b * 248.0)])
 			elif nd.name == "Panel":
 				var k: float = nd.get_viewport_rect().size.y / 240.0
 				for r in nd.sprites:            # in the order _switch made the nodes

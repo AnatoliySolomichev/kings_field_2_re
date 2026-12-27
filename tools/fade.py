@@ -23,7 +23,7 @@ colour    (r, g, b); the code 0x2e, semi-transparent
 depth     1 with the mode's bit 0x80, else 0x40 -- over the panel or under it
 ```
 
-so the GPU puts `(31 * c) >> 7` of white (each channel, held to 31) onto the
+so the GPU puts `(31 * c) >> 4` of 248 (each channel, held to 255; its 5 bits dithered) onto the
 screen by the mode's blend: the death (`0x82`, 0..0xff over 0x20 frames,
 player_controller) takes the screen down to black over everything, and the
 warp (`1`) adds white under the panel until the screen is white.
@@ -87,8 +87,8 @@ def prim(mode, r, g, b):
 
 def modulated(c):
     """What the GPU makes of the white texel under the colour c: (31 * c)
-    >> 7, held to 31, in 5 bits."""
-    return min(TEXEL, (TEXEL * c) >> 7)
+    >> 4, held to 255, of white's 248."""
+    return min(255, (TEXEL * c) >> 4)
 
 
 def frames(mode, frm, to, step):
@@ -249,14 +249,14 @@ def plane_prims(d18, d19, d17):
 
 def plane_quads(d18, d19, d17):
     """What the GPU makes of them, for the port: [{y0, blend -- -1 opaque,
-    1 adding -- five (the texel under the colour, 5 bits a channel), back}]
+    1 adding -- eight (the texel under the colour, of 248 a channel), back}]
     in drawing order."""
     out = []
     for p in plane_prims(d18, d19, d17):
         texel = TEXELS[(p["uvs"][0][0], p["uvs"][0][1])]             # plane_texture_check
         c = (p["rgb"] & 0xFF, (p["rgb"] >> 8) & 0xFF, (p["rgb"] >> 16) & 0xFF)
         out.append({"y0": p["pts"][0][1], "blend": 1 if p["semi"] else -1,
-                    "five": [min(31, (t * k) >> 7) for t, k in zip(texel, c)],
+                    "eight": [min(255, (t * k) >> 4) for t, k in zip(texel, c)],
                     "back": p["depth"] == 0x1FFF})
     return out
 
@@ -360,7 +360,7 @@ def export(out_dir):
         for c in (0, 1, 4, 0x40, 0x80, 0x81, 0xFF):
             p = prim(mode, c, c, c)
             quads.append({"mode": mode, "c": c, "depth": p["depth"] if p else -1,
-                          "blend": (mode & 3) if p else -1, "five": modulated(c)})
+                          "blend": (mode & 3) if p else -1, "eight": modulated(c)})
     planes = []
     for d in _depth_cases(random.Random(0x7175), 60):
         planes.append({"depths": list(d), "quads": plane_quads(*d)})

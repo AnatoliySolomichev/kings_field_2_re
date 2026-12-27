@@ -3878,10 +3878,7 @@ func _tints(tints: Array) -> void:
 		var n := int(rec[0])
 		r.visible = n > 0
 		if n > 0:
-			var c := [0.0, 0.0, 0.0]
-			for j in 3:
-				c[j] = mini(31, (31 * ((int(rec[2 + j]) / n) & 0xFF)) >> 7) / 31.0
-			r.color = Color(c[0], c[1], c[2])
+			r.color = KFGame.tinted(KFGame.tint([31, 31, 31], [(int(rec[2]) / n) & 0xFF, (int(rec[3]) / n) & 0xFF, (int(rec[4]) / n) & 0xFF]))
 
 
 # screen_fade_draw's quad (KFGame.fade_quad) as Godot draws it, every
@@ -3921,8 +3918,7 @@ func _screen() -> void:
 			add_child(layer)
 	rect.visible = true
 	var mat := rect.material as CanvasItemMaterial
-	var five: Array = q["five"]
-	var c := Color(int(five[0]) / 31.0, int(five[1]) / 31.0, int(five[2]) / 31.0, 1.0)
+	var c := KFGame.tinted(q["eight"])
 	match int(q["blend"]):
 		0:
 			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MIX
@@ -3970,8 +3966,7 @@ func _plane_tints() -> void:
 	var shown := 0
 	var back = null
 	for q in quads:
-		var five: Array = q["five"]
-		var c := Color(int(five[0]) / 31.0, int(five[1]) / 31.0, int(five[2]) / 31.0, 1.0)
+		var c := KFGame.tinted(q["eight"])
 		if bool(q["back"]):
 			back = c
 			continue
