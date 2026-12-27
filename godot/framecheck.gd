@@ -201,10 +201,15 @@ func _walked_in(s: Dictionary, pl, an) -> String:
 	return ""
 
 
-# @port check -- one sequence: the frames until the first that differs
-func _run(s: Dictionary) -> bool:
+# The game's side of the sequence under way, a frame at a time: the player's
+# block, the tables, the flags, the pack, the grid, the talkers' lines and the
+# light table as its last frame left them, what it draws and what lies flat.
+var side := {}
+
+
+# @port check -- the world and the player put as a sequence of the game's begins, and what is otherwise already
+func _set_out(s: Dictionary) -> String:
 	KFGame.modal = false
-	var loot = world.get_node("Loot")
 	var pl = world.get_node("Player")
 	var an = world.get_node("Actors")
 	var fx = world.get_node("Effects")
@@ -218,102 +223,117 @@ func _run(s: Dictionary) -> bool:
 		if KFObjTable.u8(k, 4) == KFTeleports.OP:
 			KFObjTable.put(k, 1, 1, 0x81)
 			KFObjTable.put(k, 0x40, 1, 0)
-	var b: PackedByteArray = str(s["table"]).hex_decode()
+	_side_of(s)
 	if why == "":
-		why = _differs(b)
+		why = _differs(side["table"])
 	if why != "":
 		why = "level %d%s as it comes in: %s" % [level, " walked into," if walked else "", why]
-	var pack: PackedByteArray = str(s["pack"]).hex_decode()
-	var base := KFPlayerBlock
-	var block: PackedByteArray = str(s["block"]).hex_decode()
-	var fields := []
-	for e in pl.MEM + ST.FRAME_FIELDS:
-		if int(e[0]) >= base and int(e[0]) + int(e[1]) <= base + block.size():
-			fields.append(e)
 	if not walked:
-		_given(s, pl, an, fields, block, pack)
-	var ab := str(s["actors"]).hex_decode()
-	var eb: PackedByteArray = str(s["effects"]).hex_decode()
-	var flags: PackedByteArray = str(s["flags"]).hex_decode()
-	if not walked:
-		fx.m = eb.duplicate()
-	var said: PackedByteArray = str(s["said"]).hex_decode()
-	var lit: PackedByteArray = str(s["look"]).hex_decode()
-	if not walked:
-		KFSeq.mem = said.duplicate()
+		_given(s, pl, an, side["fields"], side["block"], side["pack"])
+		fx.m = (side["effects"] as PackedByteArray).duplicate()
+		KFSeq.mem = (side["said"] as PackedByteArray).duplicate()
 		if not KFLightTable.source.is_empty():      # the light every class is made from, which the sequence before may have moved
 			KFLightTable.source = str(s["source"]).hex_decode()
 		KFLightTable.moved = true
-	var grid := _grid_of(s)
 	floor_moved = true
 	if why == "":
-		why = _grid_differs(grid, pl, an)
+		why = _grid_differs(side["grid"], pl, an)
 		if why != "":
 			why = "level %d%s as it comes in: %s" % [level, " walked into," if walked else "", why]
 	if s.has("tell"):                       # worldframe.py's `--only signal`
 		_pulled(int(s["tell"]))
 	stood = {}
-	var wanted := {}                        # what the game draws: [whose, slot] -> draw_model_plain's words
-	var lying := []                         # what the game drew flat
+	return why
+
+
+# @port check -- the game's side as a sequence begins
+func _side_of(s: Dictionary) -> void:
+	side = {"wanted": {}, "lying": [], "grid": _grid_of(s)}      # what the game draws: [whose, slot] -> draw_model_plain's words
+	for k in ["table", "pack", "block", "actors", "effects", "flags", "said", "look"]:
+		side[k] = str(s[k]).hex_decode()
+	side["fields"] = (world.get_node("Player").MEM + ST.FRAME_FIELDS).filter(func(e):
+		return int(e[0]) >= KFPlayerBlock and int(e[0]) + int(e[1]) <= KFPlayerBlock + (side["block"] as PackedByteArray).size())
+
+
+# @port check -- what a frame of the game's changed, onto its side as the last one left it
+func _on(fr: Array) -> void:
+	for e in [["block", 2], ["table", 3], ["actors", 4], ["effects", 5], ["flags", 6], ["pack", 7], ["grid", 11], ["said", 12], ["look", 18]]:
+		_patch(side[e[0]], fr[e[1]])
+	floor_moved = false
+	for i in range(0, fr[11].size(), 2):
+		floor_moved = floor_moved or int(fr[11][i]) % 10 != 2
+	var wanted: Dictionary = side["wanted"]
+	for d in fr[13]:
+		if d[2] == null:
+			wanted.erase("%s %d" % [str(d[0]), int(d[1])])
+		else:
+			wanted["%s %d" % [str(d[0]), int(d[1])]] = [str(d[0]), int(d[1]), (d[2] as Array).map(func(v): return int(v))]
+	if fr[15] is Array:
+		side["lying"] = fr[15]
+
+
+# @port check -- what the port's frame has left against the game's: the player, the creatures, the flags, the pack, the objects, the floor and the effects
+func _left_as(fr: Array) -> String:
+	var pl = world.get_node("Player")
+	var an = world.get_node("Actors")
+	var fx = world.get_node("Effects")
+	for e in side["fields"]:
+		var want := ST._block_value(side["block"], int(e[0]) - KFPlayerBlock, int(e[1]), bool(e[2]))
+		var got := ST._field(pl, e)
+		if got != want:
+			return "the player's 0x%x (%s %s): the game %d, the port %d" % [int(e[0]), str(e[3]), str(e[4]), want, got]
+	var why := _creatures_awake(side["actors"], an)
+	if why == "":
+		var told := PackedByteArray(KFTalk.flags)
+		told[KFTalk.SPEAKER_AT] = KFTalk.speaker & 0xFF      # script_speaker lies among them; the port keeps it apart
+		why = _bytes_of("story flag", side["flags"], told)
+	if why == "":
+		why = _bytes_of("the talkers' lines", side["said"], KFSeq.mem)
+	if why == "":
+		why = _bytes_of("tile_look", side["look"], pl.coll.look)
+	if why == "":
+		why = _bytes_of("thing", side["pack"], PackedByteArray(pl.inventory.a + pl.inventory.b))
+	if why == "":
+		why = _differs(side["table"])
+	if why == "":
+		why = _grid_differs(side["grid"], pl, an)
+	if why == "" and fx.m != side["effects"]:
+		why = _effects(side["effects"], fx.m)
+	if why == "" and not (fr[9] as Array).is_empty():
+		lefts += 1
+		why = _stack_words(fr[9], fx.left)
+	return why
+
+
+# @port check -- one sequence: the frames until the first that differs
+func _run(s: Dictionary) -> bool:
+	var why := _set_out(s)
+	var pl = world.get_node("Player")
+	var fx = world.get_node("Effects")
 	var f := 0
 	var unsure := false                     # a tornado has struck, or a flash's second one lives, by a word not worked out here (KFCollision.UNSAID)
 	for fr in s["frames"]:
 		n += 1
 		if why == "":
-			_patch(block, fr[2])
-			_patch(b, fr[3])
-			_patch(ab, fr[4])
-			var stormy := _tornado(eb)          # up as the frame began
-			_patch(eb, fr[5])
-			_patch(flags, fr[6])
-			_patch(pack, fr[7])
-			_patch(grid, fr[11])
-			_patch(said, fr[12])
-			_patch(lit, fr[18])
-			floor_moved = false
-			for i in range(0, fr[11].size(), 2):
-				floor_moved = floor_moved or int(fr[11][i]) % 10 != 2
+			var stormy := _tornado(side["effects"])      # up as the frame began
+			_on(fr)
 			KFPad.now = int(fr[0])
 			var au := KFAudio.get_audio()
 			au.blanks = _blanks(s, fr, f)
 			KFSound.asked = []
 			pl._tick(Vector3.ZERO)
 			flashes = fr[20] if fr.size() > 20 else []
-			_pump(pl, loot, an, fr[8], fr[10], int(fr[0]))
+			_pump(pl, world.get_node("Loot"), world.get_node("Actors"), fr[8], fr[10], int(fr[0]))
 			if menu_why == "" and not flashes.is_empty():
 				menu_why = "a light of %d frames more" % flashes.size()
 			why = menu_why
-			for e in fields:
-				var want := ST._block_value(block, int(e[0]) - base, int(e[1]), bool(e[2]))
-				var got := ST._field(pl, e)
-				if got != want and why == "":
-					why = "the player's 0x%x (%s %s): the game %d, the port %d" % [int(e[0]), str(e[3]), str(e[4]), want, got]
 			if why == "":
-				why = _creatures_awake(ab, an)
-			if why == "":
-				var told := PackedByteArray(KFTalk.flags)
-				told[KFTalk.SPEAKER_AT] = KFTalk.speaker & 0xFF      # script_speaker lies among them; the port keeps it apart
-				why = _bytes_of("story flag", flags, told)
-			if why == "":
-				why = _bytes_of("the talkers' lines", said, KFSeq.mem)
-			if why == "":
-				why = _bytes_of("tile_look", lit, pl.coll.look)
-			if why == "":
-				why = _bytes_of("thing", pack, PackedByteArray(pl.inventory.a + pl.inventory.b))
-			if why == "":
-				why = _differs(b)
-			if why == "":
-				why = _grid_differs(grid, pl, an)
-			if why == "" and fx.m != eb:
-				why = _effects(eb, fx.m)
-			if why == "" and not (fr[9] as Array).is_empty():
-				lefts += 1
-				why = _stack_words(fr[9], fx.left)
+				why = _left_as(fr)
 			for k in 3:
 				var had := int(fx.low[k])
 				var game = (fr[19] as Array)[k]
 				if had == KFCollision.UNSAID:
-					unsure = unsure or (stormy or _tornado(eb) if k > 0 else _second_flash(eb))
+					unsure = unsure or (stormy or _tornado(side["effects"]) if k > 0 else _second_flash(side["effects"]))
 				elif why == "" and lows_held and (game != null or had != KFCollision.KEEP):
 					lows += 1
 					if game == null or had & 0xFFFFFFFF != int(game):
@@ -325,19 +345,13 @@ func _run(s: Dictionary) -> bool:
 				why = "the port holds the world, the game does not"
 			if why == "" and KFAudio.get_audio().lib.seq_mask & ~1 != 0:   # the game opens the music alone
 				why = "a second sequence open: the mask 0x%x" % KFAudio.get_audio().lib.seq_mask
-			for d in fr[13]:
-				if d[2] == null:
-					wanted.erase("%s %d" % [str(d[0]), int(d[1])])
-				else:
-					wanted["%s %d" % [str(d[0]), int(d[1])]] = [str(d[0]), int(d[1]), (d[2] as Array).map(func(v): return int(v))]
 			var drew := why == ""
 			if drew:
 				_draws_as(fr)
 				_picture(pl)
-				why = _pictured(wanted, fr[14], pl, an, fx)
-			lying = fr[15] if fr[15] is Array else lying
+				why = _pictured(side["wanted"], fr[14], pl, world.get_node("Actors"), fx)
 			if why == "":
-				why = _flat(lying, pl)
+				why = _flat(side["lying"], pl)
 			if why == "":
 				why = _heard(fr[16], fr[17])
 			KFSound.asked = null
@@ -350,8 +364,7 @@ func _run(s: Dictionary) -> bool:
 				ok += 1
 			else:
 				why = "%s: %s" % [_where(s, f), why]
-				if _goes_on(why, fr, drew, {"block": block, "fields": fields, "table": b, "actors": ab, "effects": eb, "flags": flags,
-						"pack": pack, "grid": grid, "said": said}):
+				if _goes_on(why, fr, drew, side):
 					why = ""
 		f += 1
 	var cr = world.get_node("Crossing")
@@ -366,7 +379,7 @@ func _run(s: Dictionary) -> bool:
 		KFPad.now = int(s["leaving"][0])
 		KFAudio.get_audio().blanks = int(s["vblank"]) + 4 * (f + 1)
 		pl._tick(Vector3.ZERO)
-		_pump(pl, loot, an, s["leaving"][1], s["leaving"][2], int(s["leaving"][0]))
+		_pump(pl, world.get_node("Loot"), world.get_node("Actors"), s["leaving"][1], s["leaving"][2], int(s["leaving"][0]))
 		if KFCrossing.leaving:
 			then = s["then"]
 			cut = s["leaving"]
@@ -613,6 +626,16 @@ func _page_whole(doc, m: Array) -> void:
 		menu_why = "a page: the game read %d words and drew %s, the port %d and %s" % [m[0].size(), str(want), used, str(drew)]
 
 
+# @port check -- what lies in the card's slot as a menu of the game's comes up, and what the BIOS says of it
+func _card_as(m: Dictionary) -> void:
+	KFCard.port_card = "user://framecheck%d.mcd" % OS.get_process_id()
+	KFCard.event = int(m["event"])
+	KFCard.lost = int(m.get("lost", 0))
+	var out := FileAccess.open(KFCard.port_card, FileAccess.WRITE)
+	out.store_buffer(_unpacked(str(m["card"])))
+	out.close()
+
+
 # A menu that came up in the game's run, tools/menuframe.py's: the port's
 # menu that is up given the same words until it has gone, and what it
 # sounded, the pages it opened and what it left held to the game's. LOAD and
@@ -642,13 +665,8 @@ func _menu_whole(menu, m: Dictionary) -> void:
 	menu_lost = false
 	var lines := 0                              # of CONVERSATION's reads, those noted
 	var boxes := []
-	if m.has("card"):                           # what lies in the slot, and what the BIOS says of it
-		KFCard.port_card = "user://framecheck%d.mcd" % OS.get_process_id()
-		KFCard.event = int(m["event"])
-		KFCard.lost = int(m.get("lost", 0))
-		var out := FileAccess.open(KFCard.port_card, FileAccess.WRITE)
-		out.store_buffer(_unpacked(str(m["card"])))
-		out.close()
+	if m.has("card"):
+		_card_as(m)
 	if m.has("pulse"):                          # where the last menu's frames left them
 		menu.look["pulse"] = int(m["pulse"][0])
 		menu.look["pulse2"] = int(m["pulse"][1])

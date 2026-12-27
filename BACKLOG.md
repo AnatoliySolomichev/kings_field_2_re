@@ -1240,6 +1240,10 @@ once. In order:
    game's world goes on for eight frames more and has no seam (FORMATS.md, "Walking from one
    level into the next"). **Left:** the passes from the shift to where the level is
    current, twenty-odd frames each or a hundred, and those a save is read or a death ends in.
+   And since 2026-12-28 the port plays them **by itself** (`--live`,
+   `godot/livecheck.gd`): real nodes at sixty frames a second, its own models and disc, and
+   of the recording the hands alone; those left-out passes it goes through on the same
+   words and is held to where the game comes out of them.
 6. **The walkthrough.** Across a level change the two part: the game's objects
    and creatures come in ten frames after the shift and the level is current twenty
    or a hundred after it, the player walking on meanwhile, where the port's is
@@ -1734,11 +1738,10 @@ each one is also in its function's marker, as `partial` and what differs:
 * **The sound banks come in off the disc in pieces**, since 2026-12-27:
   `audio.gd vab_load`, `_vab_step` and `vab_upload` over `disc.gd`'s ring of
   requests (FORMATS.md, "A bank on its way"), 160 of 160 loads as the game's
-  own to the last piece. The drive's arm, which the game's code says nothing of,
-  takes what it takes in the recorded sessions, 16.5 vertical blanks from a request
-  to its first sector (`disc.gd SEEK`, since 2026-12-27): that figure has a thing taken wait
-  for its model as many frames as there. A console's own drive is slower on a long
-  way and faster on a short one.
+  own to the last piece. The drive's time, which the game's code says nothing of,
+  is that of the emulator the sessions were recorded in (`disc.gd`, since
+  2026-12-28; FORMATS.md, "The drive's time"). A console's own drive is slower on
+  a long way.
 * **The "Program Loading" card -- read off the listing, 2026-12-23.**
   `opening.gd` draws the two POLY_FT4s `open_main+0x3e4` files: the card's
   top-left 120 x 120 at (100, 30) under its first CLUT and the words' strip,

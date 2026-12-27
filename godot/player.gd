@@ -1217,9 +1217,10 @@ func _process(dt: float) -> void:
 	# the renderer's frame rate does not change how anything moves; in F1's
 	# flight, or with no collision read, the world's frame goes on without the
 	# player's controller.
-	if held_at != 0:                  # the end of the frame a hold cut short
+	if held_at != 0:                  # the end of the frame a hold cut short, and that frame stands as long as any
 		_tick(dir)
 		_drawn()
+		acc = -dt
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / TICK_HZ and not KFGame.modal:
 		acc -= 1.0 / TICK_HZ
@@ -1235,9 +1236,12 @@ func _process(dt: float) -> void:
 # @port engine -- render_frame after each frame's logic, one cut short aside
 func _drawn() -> void:
 	if held_at == 0:
+		if passed.is_valid():
+			passed.call()
 		_render_frame()
 
 
+var passed: Callable                 # the checks': a frame's logic through, before its drawing
 var hold_asked: Callable             # the checks': asked before such a frame, false to leave it out
 var posed := []                      # the eye the last frame was drawn from: the place, the bob, the crouch, the three angles
 var eye_kept := false                # and the picture stands by it: a hold is under way
@@ -1454,6 +1458,7 @@ func _tick(dir: Vector3, controller := true) -> void:
 	# @orig game:0x80014f8c game_main+0x3b8  status:verified -- the thirteenth, light_table_step, after the scene's step
 	if not KFLightTable.source.is_empty():
 		coll.look = KFLightTable.step(coll.look)
+	KFAudio.get_audio().frame_look()    # res_upload_spu, its fifteenth
 
 
 # USE and the menu hold the world inside the call that asks for them: the

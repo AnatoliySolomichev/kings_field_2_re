@@ -65,7 +65,7 @@ var music_seq := -1                   # 0x801b0a08: the number SsSeqOpen gave th
 var music_loaded := false             # 0x801b0a0c: a sequence read into the music's buffer
 var fade_vol := 0                     # 0x8018faf0: the music's volume as level_load fades it
 var changing: KFLevelLoad = null      # level_load's phases 4 to 6 under way: the bank and the music
-var fade_blanks := 0                  # vertical blanks into the game's frame (four a frame)
+var looked := 0                       # the vertical blanks since what the disc brings in was last looked at
 var yaw := 0                          # 0x801b0a24, the yaw sound_play_3d reads
 var chunk_of := {}                    # slot -> the chunk its bank is in (sound_banks +0)
 var chunk_status := []                # the chunks' +4: 0 free, 1 wanted, 2 let go, 3 on its way
@@ -101,6 +101,7 @@ static func release() -> void:
 
 # @port data -- pairs.json and the pitch table, which tools/vab.py and tools/libsnd.py write; the chip; pair 0 into slot 0 -- before the tree has it, so the sound can be asked for at once
 func _init() -> void:
+	process_priority = -1                 # a blank is counted, and what it brings in is in, before the frame it begins
 	chunk_status.resize(CHUNKS)
 	chunk_status.fill(0)
 	disc.upload = vab_upload
@@ -234,11 +235,11 @@ func level_bank(block: Array, asked := []) -> void:
 	while changing != null and ((int(b[3]) & 0xFF == KFLevelLoad.KEEP and int(changing.pending[3]) != KFLevelLoad.KEEP)
 			or (int(b[4]) & 0xFF == KFLevelLoad.KEEP and int(changing.pending[4]) != KFLevelLoad.KEEP)):
 		disc.wait()
-		_change_step()
+		change_step()
 	changing = KFLevelLoad.sound_change(int(b[3]), int(b[4]))
 	music_loaded = false                       # 0x80018a8c, as the phase turns 5
 	if music_playing == 0:
-		_change_step()
+		change_step()
 
 
 # The change run to its end, its reads waited for.
@@ -248,13 +249,13 @@ func level_wait() -> void:
 		if changing == null:
 			return
 		disc.wait()
-		_change_step()
+		change_step()
 
 
 # A step of the change under way, a frame of the game's; one that waits for a
 # read does nothing (its phase is READING) until the disc has it in.
 # @port engine -- KFLevelLoad.step over the port's sound, its calls acted
-func _change_step() -> void:
+func change_step() -> void:
 	if changing == null:
 		return
 	changing.volume = int(KFGame.sound[1])
@@ -289,7 +290,7 @@ func _change_call(call: Array) -> void:
 			var bytes := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) \
 				else PackedByteArray()
 			var c := changing
-			disc.ask((bytes.size() + KFDisc.SECTOR - 1) / KFDisc.SECTOR, func(_r):
+			disc.ask(KFDisc.place(int(call[1]), int(call[2])), KFDisc.length(int(call[1]), int(call[2])), func(_r):
 				lib.seq_data = bytes
 				c.arrive())
 		"music_start":
@@ -391,7 +392,7 @@ func vab_load(pair: int, slot: int) -> void:
 		calls.append(["read", pair, slot, chip, c])
 		return
 	var info: Dictionary = pairs.get(str(pair), {})
-	var r := disc.ask(int(info.get("head", 2)), _vab_step, true)
+	var r := disc.ask(KFDisc.place(KFLevelLoad.SOUNDS, 2 * pair), int(info.get("head", 2)), _vab_step, true)
 	r["phase"] = 0
 	r["pair"] = pair
 	r["slot"] = slot
@@ -444,6 +445,14 @@ func _vab_step(r: Dictionary) -> void:
 			disc.again(r, 0x14)
 		1:
 			r["phase"] = 2
+
+
+# The loop's look at what the disc has brought (player.gd _tick), after which
+# the blanks are counted anew.
+# @port helper -- res_upload_spu's place in a frame
+func frame_look() -> void:
+	looked = 0
+	vab_upload()
 
 
 # The frame's piece of a bank's samples: the one that is in sent to the chip,
@@ -726,14 +735,14 @@ func _process(dt: float) -> void:
 		_blank()
 
 
-# @port engine -- one vertical blank: vblank_count (0x8001a438's), the chip, libsnd's tick, the waits, the music's fade a frame of the game's in four
+# @port engine -- one vertical blank: vblank_count (0x8001a438's), the chip, libsnd's tick, the waits; and what the disc brings in looked at every fourth where no frame of the loop does it (fade_frames, object_give, use_item)
 func _blank() -> void:
 	blanks = (blanks + 1) & 0xFFFFFFFF
-	fade_blanks = (fade_blanks + 1) & 3
 	disc.blank()
-	if fade_blanks == 0:
-		vab_upload()
-		_change_step()
+	looked += 1
+	if looked > 4:
+		frame_look()
+		looked = 1
 	KFGame.vblank_tick(blanks)
 	spu.vblank()
 	lib.spu.clear()

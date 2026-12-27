@@ -3862,20 +3862,22 @@ python3 tools/recorded.py                            the sessions, and how much 
 python3 tools/recorded.py --game SESSION KEY [N]     the game's own code from a keyframe on, held to the recording
 python3 tools/recorded.py --port [SESSION[:KEY] ...] the port beside it, `--frames N` from every keyframe (300)
                           [--skip N] [--sample N] [--project DIR] [-j N] [--each]
+python3 tools/recorded.py --live [the same]          the port playing it by itself
 ```
 
 The emulator is not in it. A keyframe's state is the emulator's own, a protobuf
 message: RAM, the scratchpad, the registers and the GTE's; `tools/mipsrun.py` goes
 on from there with the program itself, `game_main`'s loop with its drawing, its
-menus and its reads off the disc's image, 25 to 45 ms a frame, and gives every
+menus and its reads off the disc's image, 25 to 90 ms a frame, and gives every
 call of `PadRead` the word the recording has for it. What has to be made up is
-time: a vertical blank every 282 500 instructions (at 280 000 and at 290 000 the
-zones' clocks part from the recording's) and the drive, 16.5 blanks from a read
-asked to its first sector and 2.5 sectors a blank from there. With those two
-figures the frames after a keyframe are the recording's own to the last bit of
+time: a vertical blank every 282 199 instructions (the emulator's 263 lines of 2146
+cycles, two an instruction) and the drive (FORMATS.md, "The drive's time"). With
+those the frames after a keyframe are the recording's own to the last bit of
 its record: the calls of the pad, `rand`, the place, the HP and the hashes of the
-objects, the creatures, the effects, the player, the state block and the grid.
-`--game` counts them.
+objects, the creatures, the effects, the player, the state block and the grid --
+through a change of level too, and most of the five minutes to the next keyframe.
+`--game` counts them. Where it leaves the recording it is still the game's own
+code playing, and what the port is held to is it.
 
 `--port` writes those frames down as `worldframe.py` writes its own, with what a
 moment in the middle of a level needs besides: every table as it stands, the save
@@ -3895,6 +3897,21 @@ it: it is the same every time until that changes. `tools/build.py` runs a sample
 commit and all of it in the whole check; the levels the sessions are on have to
 be built (`python3 tools/level3d.py 1` and so on), and one that is not is left
 out and said.
+
+`--live` takes the hand away. `--port` tells the port much of what a pass went by:
+the models in memory, the blank a frame was drawn at, the words of a page and a
+menu one by one. Here (`godot/livecheck.gd`) it has the scene as a player has it, every node
+at its own `_process` sixty times a second (`--fixed-fps 60`, so as fast as the
+machine runs it), its own heap of models, its own disc, and of the recording only what
+the hands did: each word of the pad at the vertical blank the game had it. After
+each pass it is held to the game's tables as before. What the game's side has no
+passes of -- a change of level from the shift on, a save read -- the port goes
+through by itself on the same words, and is held to where the game comes out:
+the level, the place, the facing, the HP. Not counted against it, and said apart, is a
+pass in which nothing but the bit of an object drawn (+3's 0x80) differs: its model
+came a frame sooner or later than there. This is the check that sees what is
+between the frames: the frame after a hold a blank short, and the drive's time,
+were found by it.
 
 Two things to know. A game frame is a pass of game_main's loop, and **a menu has
 none**: the frames stop while it is open and PadRead goes on being called,

@@ -121,7 +121,7 @@ static func _ask(archive: int, entry: int, model: int) -> void:
 	mark(p, COMING)
 	if calls != null:
 		calls.append([archive, entry, p])
-	KFAudio.get_audio().disc.ask((size + KFDisc.SECTOR - 1) / KFDisc.SECTOR, func(_r): mark(p, HERE))
+	KFAudio.get_audio().disc.ask(KFDisc.place(archive, entry), (size + KFDisc.SECTOR - 1) / KFDisc.SECTOR, func(_r): mark(p, HERE))
 
 
 # A block of the heap with its owner in model_table, whatever is on its way

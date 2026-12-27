@@ -7,6 +7,7 @@ beside it.
                                                          held to the recording
     python3 tools/recorded.py --port [SESSION[:KEY] ...] [--frames N] [--skip N] [--sample N] [--project DIR] [-j N]
                                                          the port beside them; --sample, from every N-th keyframe
+    python3 tools/recorded.py --live [the same]          the port playing them by itself
 
 Every other check of whole frames makes its own moment: a level as it comes in,
 a player put down in it, buttons at random (tools/worldframe.py). A session of
@@ -28,9 +29,10 @@ machine has not, and how it is stood in for:
   the blanks fall inside a frame (the zones' clocks take the count as
   render_walk has it); a tile's walk, left out, is charged what the first of
   its kind took. At a frame's end the count is the recording's own;
-* **the disc.** The image's own sectors, 2.5 a blank, each read SEEK blanks
-  after it is asked: the emulator's figure, fitted to the frames a thing taken
-  waits for its model;
+* **the disc.** The image's own sectors, in the time the drive of the
+  emulator they were recorded with takes for them (ANSWER, SEVENTY_FIFTH, NEAR):
+  a change of level, some thirty reads long, ends at the very frame it ends at
+  in the recording, or one from it where a fiftieth of a blank decided;
 * **a movie**, which is nothing; the GPU, the chip and the card's BIOS calls
   (tools/memcard.py Bios over the keyframe's own card).
 
@@ -44,6 +46,12 @@ read, what it sounded, and the card after. A pass that a change of level or a
 save read is inside ends one sequence, and the next begins after it. The game's
 side of a keyframe is kept in out/recorded under a digest of the code that made
 it.
+
+`--live` gives the port none of what a pass went by but the words of the pad,
+each at the vertical blank the game had it (godot/livecheck.gd): its nodes run
+at their own sixty frames a second, its disc takes its own time, and its menus,
+pages, flights and changes of level are gone through by itself, the last with
+nothing to hold them to but where the player comes out.
 """
 import argparse
 import glob
@@ -60,10 +68,12 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import banks                                                         # noqa: E402
 import build                                                         # noqa: E402
 import memcard                                                       # noqa: E402
 import menuframe                                                     # noqa: E402
 import mipsrun                                                       # noqa: E402
+import models                                                        # noqa: E402
 import objectframe as O                                              # noqa: E402
 import playframe as P                                                # noqa: E402
 import playlog                                                       # noqa: E402
@@ -76,24 +86,27 @@ IMAGE = os.path.join(ROOT, "emu", "kf2.img")
 OUT = os.path.join(ROOT, "out", "recorded")
 PROJECT = os.path.join(ROOT, "out", "godot")
 GP = mipsrun.GP
-PER = 282_500                        # instructions a vertical blank
-SEEK, SECTORS = 16.5, 2.5            # blanks from a read asked to its first sector, and the sectors a blank after it
-STRAIGHT = 12.5                      # and from one sub_80019f60 asks, which sends the drive nowhere first
+PER = 282_199                        # instructions a vertical blank
+# The drive the recordings were made with -- PCSX-Redux a415a98e, src/core/cdrom.cc -- in instructions: a command is
+# answered in 0x400; the head goes further than NEAR sectors in four seventy-fifths of a second and nearer at once; a
+# read's first sector takes one of them, its second fifteen more, and each after it half of one.
+ANSWER, SEVENTY_FIFTH, NEAR = 0x400, 225_792, 16
 SECTOR = 2048
 FRAMES = 300                         # the passes of a sequence
 LOOP, LOGIC_DONE = W.GAME_LOOP, 0x80014F94       # game_main's loop, and where it is through with the frame's logic
 MAIN_RENDER = 0x80014FB0             # the loop's own render_frame returns here
 FRAME_LIMIT, FRAME_VBLANKS, BLANKS, MINUTES = 0x80019614, 0x801C12EC, 0x801C12E8, W.MINUTES
 RAND, SEED = R.RAND, 0x800085EC      # OpenBIOS's own place for it (emu/kfrec.lua)
-CD_CONTROL, CD_READ, CD_DONE, WAIT_READ = 0x80061E00, 0x80062284, 0x800196E8, 0x80019F60
+CD_CONTROL, CD_READ, CD_READ_SYNC, CD_DONE = 0x80061E00, 0x80062284, 0x80062264, 0x800196E8
+MASKED = 0x80079310, 0x800795C0      # EnterCriticalSection and ExitCriticalSection: no event of the drive's between them
 RING_HEAD, ARCHIVES = 0x801C1728, 0x801C172C
 READ_C, READING, LEFT, INTO = 0x80027D88, GP + 0x1C, GP + 0x20, GP + 0x16C      # the menus' own reads, a sector an interrupt
-RENDER_WALK, ZONE = 0x80040AE4, 0x1F
+RENDER_WALK, ZONE, CHANGE_STEP = 0x80040AE4, 0x1F, 0x8018FAD6      # and level_load's phase
 CONTROLLER_READ, PAGE_WAIT = 0x80031128, 0x800442E0        # where PadRead returns in player_controller, and in load_entry's wait
 PLAIN_DRAW, PLAIN_DRAWN = 0x8003EEC4, 0x8003F2A4           # draw_model_plain past its pose, and past its faces
-SOUND_ENDS = (0x80067718, 0x800728F0, 0x80071D5C)          # SpuWrite and the chip's memory
+SOUND_ENDS, SENT = (0x80067718, 0x800728F0, 0x80071D5C), 0x80082E58      # SpuWrite, the chip's memory and whether a piece is sent; and the word that it is, without which no other bank is opened
 QUIET = (0x80079BA0, 0x80079D34, 0x80079DC8, 0x80079E2C, 0x80079E90, 0x8007A0A4, 0x8007A104, 0x8007A178, 0x8007A274, 0x80079B04,
-         0x80079310, 0x800795C0, 0x80079500, 0x800792F0, 0x80079580, 0x80079340, 0x80061DD0,
+         0x80079500, 0x800792F0, 0x80079580, 0x80079340, 0x80061DD0,
          0x80074A34, 0x80074A64, 0x80074A94, 0x80074AC4, 0x80077C9C, 0x80043B38, 0x8004290C,
          0x800366A8, 0x80037BEC, 0x80038844, 0x80039428)      # the GPU, the events, the turning model, the faces' walkers
 MODEL_PRIMS, BALL = 0x80035CA4, (0x8003C35C, 0x8003C868)      # the faces' walker again, whose packets are kept of the compass's ball alone (draw_model_cell_lit)
@@ -102,7 +115,7 @@ TABLES = [(n, a, dict(playlog.REGIONS)[n]) for n, a in (("objects", O.TABLE), ("
 PLAYED = ("seed", "x", "y", "z", "facing", "hp", "level", "pstate", "player", "state", "grid", "calls")      # what a frame's record holds of the play itself
 LEVEL_STATE, LEVEL_STATE_SIZE = 0x801BAA88, 0x5040      # every level's stream and the index after them
 COLLIDED = 0x801E6470, 0x801E6474, 0x801E647C, 0x801E6480, 0x801E6484, 0x801E6488, 0x801E648C      # what the last question of the floor left
-MESSAGES, TRAILS = (0x801AEAD8, 0x22), (0x801E7594, 4 * 576)
+MESSAGES, TRAILS, SPELL_REGION = (0x801AEAD8, 0x22), (0x801E7594, 4 * 576), 0x801B09FC
 ENDS = {0x8003DAEC: "capture", 0x80029188: "a level entered anew"}      # screen_capture, and level_enter_anew
 MENUS = {**menuframe.NAMES, W.MENU_SAVE: "save", W.PAUSE_SCREEN: "still"}
 GIVEN_UP = 0x80027A28                # pad_drain_press on its ninth look, the button still held: the pulse put back
@@ -183,6 +196,11 @@ def sectors(lba, n):
     return b"".join(raw[2352 * i + 24:2352 * i + 24 + SECTOR] for i in range(n))
 
 
+def _reading(n):
+    """The instructions from CdRead to the last of its n sectors."""
+    return 2 * ANSWER + SEVENTY_FIFTH + (15 * SEVENTY_FIFTH + (n - 2) * SEVENTY_FIFTH // 2 if n > 1 else 0)
+
+
 def _msf(cpu, p):
     return sum(((b >> 4) * 10 + (b & 15)) * k for b, k in zip(cpu.ram[p & 0x1FFFFF:(p & 0x1FFFFF) + 3], (4500, 75, 1)))
 
@@ -204,14 +222,17 @@ class Play:
         self._to_call(self.calls)
         self.same, self.differ, self.strays = 0, Counter(), 0
         self.last, self.tick, self.walked_at = cpu.rd(BLANKS, 4), cpu.steps + PER, 0
-        self.busy = self.menu = None                 # what the drive is at
-        self.at = 0
-        self.costs = {}                              # a tile's walk: [how many, their instructions]
+        self.ended = self.last                       # the count as the last frame ended
+        self.passed, self.blanked = 0, cpu.steps     # the drive's clock: the instructions to the last blank, and where the program stood then
+        self.busy = self.menu = self.since = None    # what the drive is at, and when it is through with it
+        self.at, self.masked = 0, False              # the sector under its head
+        self.costs, self.stage = {}, None            # a tile's walk: [how many, their instructions]; and the step of the change of level they are of
         self.card = memcard.Bios(cpu, open(self.base + ".mc1", "rb").read())
         cpu.hooks.update({a: (lambda c: 0) for a in QUIET})
         cpu.hooks.update({RAND: self._rand, mipsrun.PAD_READ: self._pad, mipsrun.VSYNC: self._vsync, mipsrun.CLEAR_OTAG_R: mipsrun.clear_otag_r,
-                          CD_CONTROL: self._control, CD_READ: self._read, WAIT_READ: self._wait_read, READ_C: self._read_c,
-                          SOUND_ENDS[0]: lambda c: c.r[5], SOUND_ENDS[1]: lambda c: 0, SOUND_ENDS[2]: lambda c: 1,
+                          CD_CONTROL: self._control, CD_READ: self._read, CD_READ_SYNC: self._waited, READ_C: self._read_c,
+                          MASKED[0]: self._mask, MASKED[1]: self._unmask,
+                          SOUND_ENDS[0]: lambda c: c.r[5], SOUND_ENDS[1]: lambda c: 0, SOUND_ENDS[2]: lambda c: c.wr(SENT, 4, 1) or 1,
                           FRAME_LIMIT: self._arrive, W.STR_PLAY: self._movie,
                           W.DRAW_TILE: lambda c: self._charged(c, W.DRAW_TILE, c.ram[c.r[4] & 0x1FFFFF]),
                           W.DRAW_AT_EYE: lambda c: self._charged(c, W.DRAW_AT_EYE, 0x100)})
@@ -260,8 +281,9 @@ class Play:
             c.wr(a, 4, c.rd(a, 4) + 1)
         if c.rd(BLANKS, 4) % 3600 == 0:
             c.wr(MINUTES, 4, c.rd(MINUTES, 4) + 1)
-        self._drive(SECTORS)
-        self._menu_read(SECTORS)
+        self.passed, self.blanked = self.passed + PER, c.steps
+        self._drive()
+        self._menu_read()
 
     def _vsync(self, c):
         """VSync (n): the next blank, or n from the last one waited for."""
@@ -276,11 +298,15 @@ class Play:
     def until(self, ends):
         c = self.cpu
         while True:
+            left = self.tick - c.steps
+            if self.busy and not self.masked:
+                left = min(left, self.busy[1] - self._now())
             try:
-                return c.until(ends, max(1, self.tick - c.steps), WAITED)
+                return c.until(ends, max(1, left), WAITED)
             except mipsrun.Stop as e:
                 if str(e) != WAITED:
                     raise
+            self._drive()
             if c.steps >= self.tick:
                 self.tick += PER
                 if self.f + 1 >= len(self.frames) or c.rd(BLANKS, 4) < self.frames[self.f + 1]["vblank"]:
@@ -300,7 +326,9 @@ class Play:
         return v
 
     def _charged(self, c, a, kind):
-        """A walk left out, and what the first two of its kind took charged for it."""
+        """A walk left out, and what the first two of its kind took charged for it: a tile's shape is another with every level."""
+        if self.stage != (stage := c.rd(CHANGE_STEP, 2)):
+            self.costs, self.stage = {}, stage
         cost = self.costs.setdefault(kind, [0, 0])
         if cost[0] < 2:
             fn = c.hooks.pop(a)
@@ -321,60 +349,80 @@ class Play:
         return 0
 
     # the drive
+    def _now(self):
+        """The drive's clock: a blank is PER of it, whatever the program did in one; inside the event of a command's
+        end, from that end on."""
+        return self.since + self.cpu.steps if self.since is not None else self.passed + min(self.cpu.steps - self.blanked, PER - 1)
+
     def _control(self, c):
-        if c.r[4] == 0x15:                           # CdlSeekL
-            self.at = _msf(c, c.r[5])
-            self.busy = ["seek", SEEK * SECTORS, 0, 0]
+        what = c.r[4] & 0xFF
+        if what in (0x02, 0x15):                     # CdlSetloc and CdlSeekL
+            to = _msf(c, c.r[5])
+            if what == 0x15:
+                self.busy = ["seek", self._now() + 2 * ANSWER + (4 * SEVENTY_FIFTH if abs(to - self.at) > NEAR else ANSWER), 0, 0]
+            self.at = to
         return 1
 
     def _read(self, c):
-        self.busy = ["read", c.r[4], c.r[5], c.r[4]]
+        self.busy = ["read", self._now() + _reading(c.r[4]), c.r[5], c.r[4]]
         return 1
 
-    def _drive(self, n):
-        while self.busy and n > 0:
-            what, left, to, count = self.busy
-            if left > n:
-                self.busy[1] = left - n
-                return
-            n -= left
-            self.busy = None
-            if what == "read":
-                memcard.put(self.cpu, to, sectors(self.at, count))
-            c = self.cpu                             # the drive's "complete" event, on a stack of its own
-            o = c.r[29] - 0x1000 & 0x1FFFFF
+    def _drive(self):
+        c = self.cpu
+        while self.busy and not self.masked and self.busy[1] <= self._now():
+            self.since = self.busy[1] - c.steps
+            self._through()
+            o = c.r[29] - 0x1000 & 0x1FFFFF          # the drive's "complete" event, on a stack of its own
             below = bytes(c.ram[o:o + 0x1000])
             self.run(CD_DONE)
             c.ram[o:o + 0x1000] = below
+            self.since = None
 
-    def _wait_read(self, c):
-        """The read that is waited for (0x80019f60): its place, where to, the sectors."""
-        memcard.put(c, c.r[5], sectors(_msf(c, c.r[4]), c.r[6]))
-        for _ in range(int(STRAIGHT + c.r[6] / SECTORS + 0.5)):
-            self.blank()
-        self.last, self.tick = c.rd(BLANKS, 4), c.steps + PER
+    def _through(self):
+        """What the drive is at done with: a read's sectors in."""
+        what, _, to, n = self.busy
+        self.busy = None
+        if what == "read":
+            memcard.put(self.cpu, to, sectors(self.at, n))
+            self.at += n
+
+    def _waited(self, c):
+        """CdReadSync: the read under way waited for, with the drive's events held (0x80019f60)."""
+        while self.busy and self.busy[1] > self._now():
+            left = self.tick - c.steps
+            c.steps += min(left, self.busy[1] - self._now())
+            if c.steps >= self.tick:
+                self.tick += PER
+                busy, self.busy = self.busy, None
+                self.blank()
+                self.busy = busy
+        if self.busy:
+            self._through()
         return 0
+
+    def _mask(self, c):
+        self.masked = True
+
+    def _unmask(self, c):
+        self.masked = False
 
     def _read_c(self, c):
         d, entry = ARCHIVES + 12 * (c.r[4] & 0xFFFF), c.r[5] & 0xFFFF
         at, end = (c.rd(c.rd(d, 4) + 2 * entry + 2 * i, 2) for i in (0, 1))
-        self.menu = [_msf(c, d + 4) + at, SEEK * SECTORS]
+        self.menu = [_msf(c, d + 4) + at, self._now() + 4 * ANSWER + SEVENTY_FIFTH, 15 * SEVENTY_FIFTH]
         return end - at
 
-    def _menu_read(self, n):
+    def _menu_read(self):
         c = self.cpu
-        if self.menu is None or c.rd(READING, 4) != 1:
-            return
-        self.menu[1] -= n
-        while self.menu and self.menu[1] < 0 and mipsrun.s32(c.rd(LEFT, 4)) > 0:
+        while self.menu and self.menu[1] <= self._now() and c.rd(READING, 4) == 1 and mipsrun.s32(c.rd(LEFT, 4)) > 0:
             to, left = c.rd(INTO, 4), c.rd(LEFT, 4) - 1
             memcard.put(c, to, sectors(self.menu[0], 1))
-            self.menu = [self.menu[0] + 1, self.menu[1] + 1]
+            self.menu = [self.menu[0] + 1, self.menu[1] + self.menu[2], SEVENTY_FIFTH // 2]
             c.wr(INTO, 4, to + SECTOR)
             c.wr(LEFT, 4, left)
             if left == 0:
                 c.wr(READING, 4, 2)
-                self.menu = None
+                self.at, self.menu = self.menu[0], None
 
     def _movie(self, c):
         """str_play, its streaming aside."""
@@ -393,20 +441,25 @@ class Play:
                **{n: table_hash(c.ram, a, size) for n, a, size in TABLES}}
         return [n for n in got if got[n] != w[n]]
 
-    def _zones(self):
-        """The zones' clocks put where the recording has them: the count
-        render_walk read, when a blank fell the other side of it than here."""
+    def _clocks(self):
+        """The objects' clocks put where the recording has them: the counts
+        render_walk and object_interpreter read for the zones and for the
+        opcodes 0x12 and 0x16, when a blank fell the other side of one than here."""
         ram, o = self.cpu.ram, O.TABLE & 0x1FFFFF
         keep = bytes(ram[o:o + O.STRIDE * O.COUNT])
-        at = [O.STRIDE * k + 0x40 for k in range(O.COUNT)
-              if struct.unpack_from("<I", keep, O.STRIDE * k + 0x40)[0] - self.walked_at == 6 * struct.unpack_from("<H", keep, O.STRIDE * k + 0x3E)[0]]
-        for by in (1, -1, 2, -2, 3) if at else ():
-            for i in at:
-                struct.pack_into("<I", ram, o + i, struct.unpack_from("<I", keep, i)[0] + by)
+        word = [struct.unpack_from("<I", keep, O.STRIDE * k + 0x40)[0] for k in range(O.COUNT)]
+        zones = [k for k in range(O.COUNT) if word[k] - self.walked_at == 6 * struct.unpack_from("<H", keep, O.STRIDE * k + 0x3E)[0]]
+        marks = [k for k in range(O.COUNT) if keep[O.STRIDE * k + 4] in (0x12, 0x16) and self.ended <= word[k] - 0x1E <= self.walked_at]
+        by = [(a, b) for a in ((0, 1, -1, 2, -2, 3) if zones else (0,)) for b in ((0, 1, -1, 2, -2) if marks else (0,)) if a or b]
+        for a, b in sorted(by, key=lambda e: abs(e[0]) + abs(e[1])):
+            for k in range(O.COUNT):
+                if k in zones or k in marks:
+                    struct.pack_into("<I", ram, o + O.STRIDE * k + 0x40, word[k] + (a if k in zones else b))
             if table_hash(ram, *TABLES[0][1:]) == self.frames[self.f]["objects"]:
-                self.walked_at += by
+                self.walked_at += a
+                self.moved = [[k, b, 1] for k in marks if b]
                 return True
-            ram[o:o + len(keep)] = keep
+        ram[o:o + len(keep)] = keep
         return False
 
     def _arrive(self, c):
@@ -421,8 +474,8 @@ class Play:
         if want < now:                               # a wait of a menu's or a page's shorter there than here
             c.wr(MINUTES, 4, c.rd(MINUTES, 4) - (now // 3600 - want // 3600))
             c.wr(BLANKS, 4, want)
-        d = self.record()
-        if d == ["objects"] and self._zones():
+        d, self.moved = self.record(), []            # the clocks of those opcodes put right, and by how much
+        if d == ["objects"] and self._clocks():
             d = []
         self.differ.update(d)
         self.same += not d
@@ -435,6 +488,7 @@ class Play:
             self.blank()
         c.wr(FRAME_VBLANKS, 4, 0)
         self.last, self.tick = c.rd(BLANKS, 4), c.steps + PER
+        self.ended = self.last
         return 0
 
     def one(self):
@@ -490,7 +544,7 @@ class Passes(Play):
     def _fresh(self):
         self.held, self.pages, self.flights, self.flashes, self.sounds, self.stack, self.low = [], [], [], [], [], [], [None] * 3
         self.models, self.marks, self.tiles, self.hand, self.drawing, self.frame, self.quiet = {}, [], [], [], False, None, False
-        self.word, self.missed, self.inner, self.walks, self.late, self.before = None, [], 0, [], [], []
+        self.word, self.missed, self.inner, self.walks, self.late, self.before, self.strokes = None, [], 0, [], [], [], []
         self.menus, self.up, self.picture, self.turned, self.held_on = [], None, ["", ""], "", False      # those gone by, the one that is up, its last frame's picture, the model turning in the next, and a button held on
 
     def _movie(self, c):
@@ -502,7 +556,7 @@ class Passes(Play):
         want = self.frames[self.f]["vblank"]
         self.missed += self.met
         self.walks.append(self.walked_at)
-        self.late.append([])
+        self.late.append(self.moved)
         ram, most = c.ram, want - self.walked_at     # the zones it put forward, and the blanks gone by since it began
         for k in range(O.COUNT):
             o = (O.TABLE & 0x1FFFFF) + O.STRIDE * k
@@ -526,6 +580,8 @@ class Passes(Play):
 
     # the pad's words, by who asks
     def read(self, ra, word):
+        if not self.strokes or self.strokes[-1][1] != word:
+            self.strokes.append([self.cpu.rd(BLANKS, 4) - self.began, word])
         if ra == CONTROLLER_READ:
             self.word = word
         elif self.up is not None:
@@ -581,6 +637,8 @@ class Passes(Play):
     def _box(self, c, name):
         if self.up is not None:
             self.up["boxes"].append(name if name != "load_failed" else f"load_failed {c.r[5]}")
+            if name == "saving":
+                self.up["minutes"] = c.rd(MINUTES, 4)
 
     def _told(self, word):
         self.up["words"].append(word & 0xFFFF)
@@ -736,8 +794,22 @@ class Passes(Play):
             "walked": raw(W.WALKED, 0x320), "hand": [c.rd(W.IN_HAND + i, 1) for i in range(5)],
             "found": [R.s32(c.rd(a, 4)) for a in COLLIDED] + [c.rd(effects.LAYER_OFFSET, 2)],
             "faced": [c.rd(GP + 0x1C0 + 4 * i, 4) for i in range(3)], "flicker": R.s32(c.rd(0x8009C21C, 4)),
-            "minutes": c.rd(MINUTES, 4), "streams": menuframe.packed(c.ram[LEVEL_STATE & 0x1FFFFF:][:LEVEL_STATE_SIZE])})
+            "minutes": c.rd(MINUTES, 4), "memory": self._memory(), "streams": menuframe.packed(c.ram[LEVEL_STATE & 0x1FFFFF:][:LEVEL_STATE_SIZE])})
         return s
+
+    def _memory(self):
+        """The models' heap; what the drive has to do, where its head is and how many tenths of a blank from the end
+        of the first of it, the sectors counted from the first archive's; and the sound's banks."""
+        c, ring, first = self.cpu, [], _msf(self.cpu, ARCHIVES + 4)
+        r, st = c.rd(RING_HEAD, 4), banks._read_state(c.ram)
+        while c.rd(r, 1) and len(ring) < 0x18:
+            ring.append([c.rd(r, 1), c.rd(r + 0x1C, 4), c.rd(r + 0x20, 4), _msf(c, r + 0x14) - first, c.rd(r + 0x10, 1)])
+            r = r + 0x2C if r + 0x2C < RING_HEAD - 4 else models.RING
+        left = None                                  # a piece in, and not looked at yet
+        if self.busy:
+            left = self.busy[1] - self._now() + (_reading(ring[0][2]) if self.busy[0] == "seek" and ring else 0)
+        return {"blocks": models.blocks(c.ram), "ring": ring, "left": None if left is None else round(10 * left / PER), "head": self.at - first,
+                "banks": [[k, n] for k, n in sorted(st.chunk_of.items()) if n is not None], "chunks": st.status, "region": c.rd(SPELL_REGION, 1)}
 
     def one(self):
         """A pass of the loop, whole, and why it is no pass to hold the port to, or None."""
@@ -756,7 +828,7 @@ class Passes(Play):
             why = "a frame not drawn"
         self.ran = self.f - f
         if why is None:
-            self.frame[22][1:] = [self.walks[:-1] + [self.walked_at], self.inner, self.ran, self.late]      # as frame_limit has put it right, and how many of the recording's frames it is
+            self.frame[22][1:] = [self.walks[:-1] + [self.walked_at], self.inner, self.ran, self.late, self.strokes]      # as frame_limit has put it right, how many of the recording's frames it is, and what the pad gave and when
         return why
 
 
@@ -785,6 +857,8 @@ def sequences(job):
                 tally["not the recording's"] += p.ran if p.missed else 0
             else:
                 tally[why] += p.ran
+                if whose := seq if seq["frames"] else made[-1] if made else None:      # what the hands did in it, for the port to go through by itself
+                    whose.setdefault("after", []).append([p.began, p.ran, p.strokes, why])
             if why or len(seq["frames"]) >= FRAMES:
                 if seq["frames"]:
                     made.append(seq)
@@ -835,8 +909,8 @@ def beside(job):
 
 def _beside(job):
     """The port beside the game over a keyframe: [the job, the game's tally, the
-    port's counts, what differed, the errors of the scripts]."""
-    (s, key, most, skip), project, code = job
+    port's counts, livecheck.gd's own after them, what differed, the errors of the scripts]."""
+    (s, key, most, skip), project, code, live = job
     name = os.path.join(OUT, f"{s}-{key}-{skip}-{most}.")
     path = f"{name}{code}.json.gz"
     if os.path.exists(path):
@@ -847,26 +921,29 @@ def _beside(job):
         tally = export(path, job[0])
     if not tally.get("given to the port"):
         return job[0], tally, None, [], []
-    r = subprocess.run(["timeout", "900", "godot-4", "--headless", "--path", project, "--script", "res://recordcheck.gd", "--",
-                        os.path.abspath(path)], capture_output=True, text=True, errors="replace")
+    r = subprocess.run(["timeout", "900", "godot-4", "--headless", "--fixed-fps", "60", "--path", project,
+                        "--script", f"res://{'livecheck' if live else 'recordcheck'}.gd", "--", os.path.abspath(path)],
+                       capture_output=True, text=True, errors="replace")
     lines = (r.stdout + r.stderr).splitlines()
-    counts = next(([int(v) for v in ln.split()[1:]] for ln in lines if ln.startswith("RECORDED ")), None)
-    return job[0], tally, counts, [ln[5:] for ln in lines if ln.startswith("DIFF ")], [ln for ln in lines if "SCRIPT ERROR" in ln]
+    counts, alone = (next(([int(v) for v in ln.split()[1:]] for ln in lines if ln.startswith(what)), None) for what in ("RECORDED ", "ALONE "))
+    return job[0], tally, counts and counts + (alone or []), [ln[5:] for ln in lines if ln.startswith("DIFF ")], [ln for ln in lines if "SCRIPT ERROR" in ln]
 
 
-def port(jobs, project, procs, each):
+def port(jobs, project, procs, each, live=False):
     """Every job, side by side; and what of the recordings the port does over."""
     good = whole = given = 0
+    alone = [0, 0, 0]
     code = made_by()
     game, kinds, bad = Counter(), {}, 0
     with ProcessPoolExecutor(procs) as pool:
-        for (s, key, _m, skip), tally, counts, diffs, errors in pool.map(beside, [(j, project, code) for j in jobs]):
+        for (s, key, _m, skip), tally, counts, diffs, errors in pool.map(beside, [(j, project, code, live) for j in jobs]):
             game.update(tally)
             if counts is None and tally.get("given to the port") or errors:
                 bad += 1
                 print(f"{s}:{key} from {skip}: the port's side came to nothing: {errors[:2]}")
             if counts:
                 good, given, whole = good + counts[4], given + counts[5], whole + counts[2]
+                alone = [a + b for a, b in zip(alone, counts[6:] or [0, 0, 0])]
                 if each or errors:
                     print(f"{s}:{key} from {skip}: {counts[4]} of {counts[5]} frames, {len(diffs)} passes differ")
                     print(*("    " + d[:700] for d in diffs), sep="\n", end="\n" * bool(diffs), flush=True)
@@ -879,7 +956,10 @@ def port(jobs, project, procs, each):
     print(f"recorded: {good} of {given} frames of the recordings done over by the port, {given - good} not; "
           f"{game['frames'] - given} more with {', '.join(f'{k} ({v})' for k, v in sorted(left.items(), key=lambda e: -e[1])) or 'nothing'} in them not given to it; "
           f"the game's own code left the recording in {off}")
-    return good, given, bad
+    if live:
+        print(f"by itself: {alone[0]} of {alone[1]} changes of level and saves read come out of where the game does; "
+              f"in {alone[2]} passes a model came a frame sooner or later than there")
+    return good, given, bad or live and alone[0] < alone[1]
 
 
 def play(s, key, most):
@@ -902,7 +982,7 @@ def main(argv):
         print(f"{s}, from keyframe {key}: {same} of {n} frames the recording's to the last bit of its record, "
               f"{dict(differ)} otherwise; the pad put back in step {strays} times; {1000 * t / max(n, 1):.0f} ms a frame")
         return 0
-    if argv[:1] == ["--port"]:
+    if argv[:1] in (["--port"], ["--live"]):
         a = argparse.ArgumentParser()
         a.add_argument("what", nargs="*")
         a.add_argument("--frames", type=int, default=300)
@@ -932,7 +1012,7 @@ def main(argv):
             if not without:
                 print('recorded: no session to go by (TOOLS.md, "A playthrough")')
             return 0
-        good, given, bad = port(jobs, a.project, a.j, a.each)
+        good, given, bad = port(jobs, a.project, a.j, a.each, argv[0] == "--live")
         return 0 if good == given and not bad else 1
     if argv[:1] == ["--export"]:                     # PATH SESSION KEY [N [SKIP]]
         n = [int(a) for a in argv[3:]] + [1 << 30, 0][len(argv[3:]) - 1:]

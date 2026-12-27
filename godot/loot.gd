@@ -1625,8 +1625,9 @@ func spawn(d: Dictionary) -> void:
 		"count": count,
 		"reach": int(t["reach"]), "top": int(t["top"]), "c": int(t["c"]),
 		"e": int(t["e"]), "lock": FREE, "b0": 2, "b1": 0x80,
-		"inside": int(d["amount"]), "op": int(t["op"]), "state": 0,
-		"vel": -0x78 if typ == 0x95 else 0, "rest": int(t["rest"]) if int(t["op"]) == 0x62 else 0,
+		"inside": int(d["amount"]) if typ == GOLD_TYPE else KFObjTable.u16(made, 0x3A), "op": int(t["op"]), "state": 0,
+		"vel": -0x78 if typ == GOLD_TYPE else 0,
+		"rest": int(t["rest"]) if int(t["op"]) == 0x62 else KFObjTable.s16(made, 0x2A),      # which the others leave the slot's
 		"angles": [0, int(d["yaw"]), 0], "skin": {}, "model": 0,
 		"pos": Vector3i(int(d["pos"][0]), int(d["pos"][1]), int(d["pos"][2]))}
 	var tn: Node3D = templates[typ]["node"]

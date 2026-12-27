@@ -350,6 +350,12 @@ def recorded(*args):
             ["recorded:", "left out", " x ", "came to nothing"])
 
 
+def lived(*args):
+    """The port playing the same by itself, on the words of the pad alone."""
+    return (["tools/recorded.py", "--live", *args], "the port playing the recorded playthroughs by itself",
+            ["recorded:", "by itself:", "left out", " x ", "came to nothing"])
+
+
 def main(quick=False, only_check=False, since=None):
     print("Walking the four executables")
     if not only_check:
@@ -696,7 +702,8 @@ def main(quick=False, only_check=False, since=None):
                           ["godot loads", "disagree", "problems", "FAIL", "first difference"]))
         good = run_all(steps)
         after = [PICTURES] * godot + [recorded("--sample", "5", "--frames", "100")] * (godot or "recorded" in mods)
-        return (not after or run_all(after)) and good            # over the project just built
+        good = (not after or run_all(after)) and good            # over the project just built
+        return (not after[1:] or run_all([lived("--sample", "5", "--frames", "100")])) and good      # over what that has just made
     good = run_all(steps)
     if not quick and not only_check:
         print("\nThe Godot build")
@@ -705,6 +712,7 @@ def main(quick=False, only_check=False, since=None):
         good = run_all([PICTURES]) and good
     if not quick:
         good = run_all([recorded()]) and good
+        good = run_all([lived()]) and good
     return good
 
 

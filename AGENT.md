@@ -282,7 +282,8 @@ steps. So (agreed with the owner, 2026-11-16):
   docstrings aside -- portmap's always, and `level3d.py 0` with the self-test
   when anything in `godot/` or a name of `tools/level3d.py` is reached, and
   after it the window's picture and a sample of the recorded sessions
-  (`recorded.py --sample 5 --frames 100`; the whole `--check` goes on from
+  (`recorded.py --sample 5 --frames 100`, once with the port told what each
+  pass went by and once playing by itself, `--live`; the whole `--check` goes on from
   every keyframe); 2 to 5 minutes as a rule. Its first line says what it
   reached and how many steps it took.
 * **The whole `--check` every third commit, and always before stopping to

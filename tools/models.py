@@ -41,15 +41,22 @@ CHECKSUM, UPLOADS = 0x80019B68, (0x80015A48, 0x80018CD0)
 VSYNC = 0x8007910C
 
 
+# the archives by the game's own numbers for them, 0 to 8, which is also how the disc has them, each where the last ends (tools/psxiso.py)
+ARCHIVES = ("MO", "MOF", "VAB", "RTIM", "FDAT", "RTMD", "ITEM", "TALK", "STALK")
+
+
 def sizes():
-    """MO.T's entries' bytes and MOF.T's, as entry_extent reads them; and the
-    sectors of the entries the game waits for in play, by the archives'
-    numbers: FDAT.T's, ITEM.T's, TALK.T's and STALK.T's (godot/disc.gd)."""
+    """MO.T's entries' bytes and MOF.T's, as entry_extent reads them; and of
+    every archive the sector each entry begins at, counted from MO.T's first,
+    and the last one's end: what each read takes, and how far the drive is sent
+    for it (godot/disc.gd)."""
     import vab
-    arc = {n: vab._arc(os.path.join(COM, n + ".T")) for n in ("MO", "MOF", "FDAT", "ITEM", "TALK", "STALK")}
-    return {**{to: [len(arc[n].raw(i)) for i in range(arc[n].count)] for to, n in (("objects", "MO"), ("level", "MOF"))},
-            "sectors": {k: [b - a for a, b in zip(arc[n].off, arc[n].off[1:])]
-                        for k, n in (("4", "FDAT"), ("6", "ITEM"), ("7", "TALK"), ("8", "STALK"))}}
+    arc = [vab._arc(os.path.join(COM, n + ".T")) for n in ARCHIVES]
+    disc, at = [], 0
+    for n, a in zip(ARCHIVES, arc):
+        disc.append([at + o for o in a.off])
+        at += os.path.getsize(os.path.join(COM, n + ".T")) // 2048
+    return {**{to: [len(arc[n].raw(i)) for i in range(arc[n].count)] for to, n in (("objects", 0), ("level", 1))}, "disc": disc}
 
 
 def blocks(ram):

@@ -255,6 +255,7 @@ func arm(k: int) -> void:
 # when the read is in.
 # @orig game:0x800183dc level_load+0x84  status:verified -- phase 0: tools/worldframe.py --only through, 5473 of 5473 frames of the game's own over the levels with a way out, twenty crossings among them with the seven frames after each; and tools/recorded.py --port over the crossings recorded. The read's time is disc.gd's, the phases after it _cross's
 func level_load() -> void:
+	KFAudio.get_audio().change_step()      # the bank and the music of the last one, a frame at a time
 	if asked.is_empty() or asked.has("in") or KFGame.follow:
 		return
 	var c: KFLevelLoad = asked["change"]
@@ -265,7 +266,8 @@ func level_load() -> void:
 	asked["in"] = not KFDisc.timed
 	if KFDisc.timed:
 		var of := asked
-		KFAudio.get_audio().disc.ask(KFDisc.length(KFLevelLoad.FDAT, 3 * int(c.pending[0])), func(_r): of["in"] = true)
+		var entry := 3 * int(c.pending[0])
+		KFAudio.get_audio().disc.ask(KFDisc.place(KFLevelLoad.FDAT, entry), KFDisc.length(KFLevelLoad.FDAT, entry), func(_r): of["in"] = true)
 		_ahead(_scene_of(c))
 
 

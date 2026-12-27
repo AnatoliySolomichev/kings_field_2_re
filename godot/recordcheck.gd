@@ -17,6 +17,8 @@ extends "res://framecheck.gd"
 const DT := 1.0 / 15.0
 const RINGS := 0x15E                # the first of the slots things are made in
 const KEYS := 0x17C                 # and past the last of spawn_thing's, a pedestal's key's
+const ARROW := 0x801B25A0
+const EFFECTS := 0x801B80EC
 const SPARE := 6                    # passes running that may differ before the rest of a sequence is given up
 const COMPASS := preload("res://compass.gd")
 const SCROLL := preload("res://scroll.gd")
@@ -144,6 +146,8 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 	KFGame.block = whole_.call(w["hand"])
 	KFGame.minutes = int(w["minutes"])
 	KFMap.walked = str(w["walked"]).hex_decode()
+	var arrow := (block.decode_u32(ARROW - KFPlayerBlock) - EFFECTS) & 0xFFFFFFFF      # the one on the string
+	pl.wstate["arrow"] = arrow if arrow < (s["effects"] as String).length() / 2 else -1
 	KFTicks.flicker = int(w["flicker"])
 	var fx = world.get_node("Effects")
 	fx.trails = str(w["trails"]).hex_decode()
@@ -293,16 +297,21 @@ func _draws_as(fr: Array) -> void:
 
 # @port check -- the blanks from render_walk's beginning to the first zone the pass's frame `f` puts forward
 func _least(f: int) -> int:
-	return 0 if f >= late.size() or late[f].is_empty() else int(late[f].map(func(z): return int(z[1])).min())
+	var by: Array = late[f].filter(func(z): return z.size() == 2).map(func(z): return int(z[1])) if f < late.size() else []
+	return 0 if by.is_empty() else int(by.min())
 
 
 # A blank may fall while render_walk goes over the objects: the zones after it
-# have the next count.
+# have the next count. And one may fall in the recording before the
+# interpreter's clock of the opcodes 0x12 and 0x16, where the game's own code,
+# gone on with, has it after.
 # @port check -- the clocks of such zones, once the pass's frame `f` is drawn
 func _put_late(f: int) -> void:
 	for z in late[f] if f >= 0 and f < late.size() else []:
 		var k := int(z[0])
-		if KFObjTable.s32(k, 0x40) == KFAudio.get_audio().blanks + 6 * KFObjTable.u16(k, 0x3E):
+		if z.size() > 2:
+			KFObjTable.put(k, 0x40, 4, KFObjTable.s32(k, 0x40) + int(z[1]))
+		elif KFObjTable.s32(k, 0x40) == KFAudio.get_audio().blanks + 6 * KFObjTable.u16(k, 0x3E):
 			KFObjTable.put(k, 0x40, 4, KFObjTable.s32(k, 0x40) + int(z[1]) - _least(f))
 
 
@@ -360,6 +369,8 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 			if not is_same(loot.give, give):
 				give = loot.give
 				words = flights.pop_front() if not flights.is_empty() else [0, 0]
+				if not loot.talking.is_empty():      # what the pad held as a line's page was shut, whose words have no blank here
+					loot.pad_was = int(words[1])
 				waits = int(words[0])
 				step = 0
 			var model := KFModels.of_type(int(give["row"]["type"]))
@@ -389,6 +400,12 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 			if int(pl.light_frames) != lights:
 				lights = int(pl.light_frames)
 				_flash_as(pl)
+
+
+# @port check -- a menu word for word, the minutes played as they were when it wrote a save
+func _menu_whole(menu, m: Dictionary) -> void:
+	KFGame.minutes = int(m.get("minutes", KFGame.minutes))
+	super._menu_whole(menu, m)
 
 
 var turning := false                # the menus' model has been seen in since its thing was chosen
@@ -486,23 +503,28 @@ func _goes_on(why: String, fr: Array, drew: bool, now: Dictionary) -> bool:
 		return false
 	menu_why = ""
 	if not drew:
-		var block: PackedByteArray = now["block"]
-		for e in pl.MEM_WORKED:
-			if int(e[0]) >= KFPlayerBlock and int(e[0]) + int(e[1]) <= KFPlayerBlock + block.size():
-				pl.mem_set(int(e[0]), ST._block_value(block, int(e[0]) - KFPlayerBlock, int(e[1]), bool(e[2])))
-		for e in now["fields"]:
-			ST._set_field(pl, e, ST._block_value(block, int(e[0]) - KFPlayerBlock, int(e[1]), bool(e[2])))
-		_creatures_as(now["actors"], an)
-		_grid_as(now["grid"], pl, an)
-		_table_as(now["table"])
-		world.get_node("Effects").m = (now["effects"] as PackedByteArray).duplicate()
-		for i in now["flags"].size():
-			KFTalk.flags[i] = now["flags"][i]
-		KFTalk.speaker = now["flags"][KFTalk.SPEAKER_AT]
-		KFSeq.mem = now["said"].duplicate()
-		pl.inventory.a = now["pack"].slice(0, 150)
-		pl.inventory.b = now["pack"].slice(150, 300)
+		_put_as(pl, an, now)
 		KFRand.next = int(fr[1])
 		_draws_as(fr)
 		_picture(pl)
 	return true
+
+
+# @port check -- the port's state made the game's
+func _put_as(pl, an, now: Dictionary) -> void:
+	var block: PackedByteArray = now["block"]
+	for e in pl.MEM_WORKED:
+		if int(e[0]) >= KFPlayerBlock and int(e[0]) + int(e[1]) <= KFPlayerBlock + block.size():
+			pl.mem_set(int(e[0]), ST._block_value(block, int(e[0]) - KFPlayerBlock, int(e[1]), bool(e[2])))
+	for e in now["fields"]:
+		ST._set_field(pl, e, ST._block_value(block, int(e[0]) - KFPlayerBlock, int(e[1]), bool(e[2])))
+	_creatures_as(now["actors"], an)
+	_grid_as(now["grid"], pl, an)
+	_table_as(now["table"])
+	world.get_node("Effects").m = (now["effects"] as PackedByteArray).duplicate()
+	for i in now["flags"].size():
+		KFTalk.flags[i] = now["flags"][i]
+	KFTalk.speaker = now["flags"][KFTalk.SPEAKER_AT]
+	KFSeq.mem = now["said"].duplicate()
+	pl.inventory.a = now["pack"].slice(0, 150)
+	pl.inventory.b = now["pack"].slice(150, 300)

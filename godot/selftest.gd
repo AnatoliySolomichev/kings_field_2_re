@@ -1578,7 +1578,8 @@ const FRAME_FIELDS := [
 	[0x801B2632, 2, true, "cast_off", 1], [0x801B2634, 2, true, "cast_off", 2],
 	[0x801B2608, 2, true, "seen", 0], [0x801B260A, 2, true, "seen", 1],
 	[0x801B260C, 2, true, "seen", 2], [0x801B2664, 2, true, "speed_cap", -1],
-	[0x801B2668, 2, true, "turn_cap", -1]]
+	[0x801B2668, 2, true, "turn_cap", -1], [0x801B25EE, 1, false, "warped", -1],
+	[0x801B2600, 2, true, "step", 0], [0x801B2602, 2, true, "step", 1], [0x801B2604, 2, true, "step", 2]]
 
 
 # the landing's sound is KFSound's (tools/sound.py); here, which one it asks for
@@ -3508,7 +3509,7 @@ static func _field(obj, e: Array) -> int:
 	var v = obj.get(str(e[3]))
 	if e[4] is String:
 		return int((v as Dictionary).get(str(e[4]), 0))
-	return int((v as Array)[int(e[4])]) if int(e[4]) >= 0 else int(v)
+	return int(v[int(e[4])]) if int(e[4]) >= 0 else int(v)      # an array's, or a vector's
 
 
 # @port check -- a MEM entry's field of the port's script, set
@@ -3522,7 +3523,9 @@ static func _set_field(obj, e: Array, v: int) -> void:
 		d[str(e[4])] = v
 		obj.set(str(e[3]), d)
 	elif int(e[4]) >= 0:
-		var arr: Array = (obj.get(str(e[3])) as Array).duplicate()
+		var arr = obj.get(str(e[3]))
+		if arr is Array:
+			arr = arr.duplicate()
 		arr[int(e[4])] = v
 		obj.set(str(e[3]), arr)
 	else:

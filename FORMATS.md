@@ -2087,6 +2087,8 @@ a menu was up. Since 2026-12-27 they are called where the game calls them
 drawn in the frame that began it, as the game's (`hold.gd`), where it came a
 fifteenth of a second late. Found by the recordings (`tools/recorded.py`): the
 ball's yaw and speed and the water's row after a page, and the zones' clocks.
+And the frame that is finished after a hold stands its four blanks like any
+other: the port, whose clock ran on meanwhile, gave it three until 2026-12-28.
 
 ### Looking up and down: the other half of `player_look`
 
@@ -9048,14 +9050,49 @@ silent for as long as its bank is on its way -- 2 sectors of header and 5 to
 is silent for a moment.
 
 **In the port**: `audio.gd keep_banks`, `pool_take`, `vab_load`, `_vab_step`
-and `vab_upload` over `disc.gd` (`KFDisc`), the ring read at 150 sectors a
-second, each request 16.5 vertical blanks after it is asked (the emulator's
-drive, by the recorded sessions); `actors.gd` hands the marks of the creatures it shows every frame, and
+and `vab_upload` over `disc.gd` (`KFDisc`), the ring read in the drive's own
+time, below; `actors.gd` hands the marks of the creatures it shows every frame, and
 `walk.gd` the level models'. Held to the game's own (`tools/banks.py
 load_runs`, 160 of 160 loads into every kind of slot, its queue its own and
 the drive, the chip and the freeing stood in for): the slots, the chunks and
 the sixteen ids after the asking, every read and every frame, with what each
 reads and sends. The sequence a level's music is comes through the same ring.
+
+**The drive's time.** No code of the game's says how long a read takes; it goes
+on without it. What the recorded sessions have is the drive of the emulator they
+were made in, and its rule (PCSX-Redux a415a98e, `src/core/cdrom.cc`; a lead, held
+to the recordings below) is not the 16.5 blanks a request that this file and the
+port had until 2026-12-28:
+
+```
+a command                               answered after 0x800 cycles
+SeekL, further than 16 sectors          4/75 s, 3.2 vertical blanks
+SeekL, nearer                           at once
+the first sector after CdRead           1/75 s, 0.8
+the second                              15/75 s after it, 12
+each after that                         1/150 s, 0.4
+```
+
+So a read of one sector is over in a blank and one of two takes thirteen: level
+4's thirteen models of a sector each, one after another on the disc, are all in
+after four frames. And a bank's piece of 0x14 sectors takes 20 blanks and a
+fiftieth, by which it misses the fifth frame's `res_upload_spu`: six frames a piece, or
+five where that fiftieth of a blank went the other way. The figure of 16.5 had
+been fitted to the frames a thing taken waits for its model, a far read of a
+handful of sectors, and is right for those.
+
+Held to the recordings (`tools/recorded.py --game`), over seventeen changes of
+level in them: the game's own code, gone on with from the keyframe before, shifts
+the player in the very frame the recording does in all but the one it had left the
+recording before, and has the new level current within a frame of it in fourteen,
+out of 17 to 136; and eight times 97 to 101 of the 101 frames after are the
+recording's to the last bit. With the old figure the same changes ended up to
+seventy frames late.
+
+**In the port**: `disc.gd`, where each request has its place on the disc
+(`tools/models.py sizes`: every archive's entries, the nine lying one after
+another), and the frame's look at what has come in is where `game_main` has it, after
+`light_table_step` (`player.gd _tick`).
 
 ### The sounds of a place: the class-`0x1f` zones
 
