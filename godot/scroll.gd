@@ -143,7 +143,7 @@ void vertex() {
 			dot3 = a;
 		}
 	}
-	if (face * 200.0 > 511.0 * z) {
+	if (face > 0.0 && face * 200.0 > 511.0 * z) {
 		VERTEX = vec3(0.0);        // a tree so near that a face of it is taller than the GPU draws (props.gd)
 	}
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);

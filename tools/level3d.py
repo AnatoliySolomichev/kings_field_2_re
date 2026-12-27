@@ -1873,6 +1873,7 @@ config/features=PackedStringArray("4.2", "GL Compatibility")
 [rendering]
 renderer/rendering_method="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
+mesh_lod/lod_change/threshold_pixels=0.0
 
 [importer_defaults]
 

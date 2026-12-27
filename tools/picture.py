@@ -6,6 +6,7 @@ pixels, beside the port's of the same frame.
     python3 tools/picture.py 4 11 12 [--seed N] [--count N] [--frames N]
                              [--only fight|spell|creature|object|...] [--out DIR]
     python3 tools/picture.py --game 4                 the game's alone, no window
+    python3 tools/picture.py 0 --count 6 --seed 61 --hold 40    a check: fails past 40 cells apart
     python3 tools/picture.py --ready                  every model of the disc as the game makes it ready
 
 tools/worldframe.py holds what is drawn to the game's word for word -- the
@@ -27,6 +28,7 @@ It opens no window: kwin's virtual screen, as tools/shots.py --virtual.
 import array
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -302,7 +304,6 @@ MIRROR = PROJECT + "_pic"
 def _mirror(project):
     """`project` as it is built, by links, with the scripts of godot/ in it."""
     global MIRROR
-    import shutil
     MIRROR = project + "_pic"
     os.makedirs(MIRROR, exist_ok=True)
     for f in os.listdir(project):
@@ -385,7 +386,7 @@ def _look(job):
 def main(argv):
     if "--ready" in argv:
         return 0 if ready() else 1
-    got, only, levels, out, alone, project = {"--seed": 1, "--count": 2, "--frames": 6, "-j": 4}, None, [], OUT, False, PROJECT
+    got, only, levels, out, alone, project = {"--seed": 1, "--count": 2, "--frames": 6, "-j": 4, "--hold": 0}, None, [], OUT, False, PROJECT
     it = iter(argv)
     for a in it:
         if a in got:
@@ -400,6 +401,9 @@ def main(argv):
             alone = True
         else:
             levels.append(int(a))
+    if got["--hold"] and not shutil.which("kwin_wayland"):
+        print("the port's picture beside the game's: no kwin_wayland to give it a screen, not compared")
+        return 0
     os.makedirs(out, exist_ok=True)
     frames = [m for m in made(levels or [0], got["--seed"], got["--count"], got["--frames"], only) if m[2]]
     if alone:
@@ -428,6 +432,11 @@ def main(argv):
                      + ("" if alike else ", the frames APART") + f" -> {name}"))
     for _far, line in sorted(told, reverse=True):
         print(line)
+    if got["--hold"]:                          # a check: every frame alike, and no picture further apart than that
+        good = sum(far <= got["--hold"] and "APART" not in line for far, line in told)
+        print(f"the port's picture beside the game's: {good} of {len(told)} no more than {got['--hold']} cells apart"
+              + ("" if good == len(told) else " -- FAIL"))
+        return 0 if good == len(told) else 1
     return 0
 
 

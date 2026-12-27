@@ -338,6 +338,12 @@ def effect_parts():
     return lines[-1].split() if rc == 0 and lines else None
 
 
+# The window itself, over the level the Godot step has just built.
+PICTURES = (["tools/picture.py", "0", "--count", "6", "--seed", "61", "-j", "3", "--hold", "40"],
+            "the port's window beside the frame the game's own code draws",
+            ["the port's picture beside", "cells past 24", "no picture", "first difference"])
+
+
 def main(quick=False, only_check=False, since=None):
     print("Walking the four executables")
     if not only_check:
@@ -676,12 +682,14 @@ def main(quick=False, only_check=False, since=None):
         if godot:                       # side by side with the rest: it writes only out/godot
             steps.append((["tools/level3d.py", "0"], "the Godot project of level 0 and its self-test",
                           ["godot loads", "disagree", "problems", "FAIL", "first difference"]))
-        return run_all(steps)
+        good = run_all(steps)
+        return (not godot or run_all([PICTURES])) and good      # the pictures over the project just built
     good = run_all(steps)
     if not quick and not only_check:
         print("\nThe Godot build")
         run(["tools/level3d.py", "0"], "level 0",
             keep=["godot loads", "movement:", "levels:", "problems"])
+        good = run_all([PICTURES]) and good
     return good
 
 

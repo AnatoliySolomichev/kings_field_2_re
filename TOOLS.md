@@ -2162,6 +2162,7 @@ python3 tools/picture.py 4 --only spell --seed 5  worldframe.py's kinds and seed
 python3 tools/picture.py 4 --project out/x -j 6   another build, six windows side by side
 python3 tools/picture.py --game 4                 the game's alone
 python3 tools/picture.py --ready                  the disc's models as 0x8003591c leaves them, a step of --check
+python3 tools/picture.py 0 --count 6 --seed 61 --hold 40    fails past 40 cells of 1200 apart; build.py runs it after the Godot step
 ```
 
 A sequence of `worldframe.py`'s puts both sides in the same state; the game's
