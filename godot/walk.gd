@@ -288,7 +288,7 @@ func light() -> void:
 			f3 = (f3 & ~0x40) | 8
 		var l: Array = KFLight.object_light(coll.look, coll, cls, f3, int(key[3]),
 			int(key[4]), [key[5], key[6], key[7]])
-		KFLight.apply(meshes[k], l[1])
+		KFLight.apply(meshes[k], l[1] if l[0] == "plain" else KFLight.unfogged(l[1]))
 
 
 # The objects drawn semi-transparent while their +2 asks for it: render_walk

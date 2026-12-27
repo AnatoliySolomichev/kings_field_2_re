@@ -2498,6 +2498,16 @@ angles, 12 of 12 runs; `tools/routines.py in_view_cases` holds
 them as nodes (`sNNN`) at that point since 2026-12-24, `walk.gd` asks
 `object_in_view` of them and lights them as `draw_model_lit` does.
 
+**Nothing `draw_model_lit` draws fades with distance.** It blends a near and
+a far and hands them to `fog_range_set`, and then its loop over the vertices
+writes 0 for every corner's cue (`0x8003ffa0`), where `draw_model_plain`'s
+works it out of the depth (`0x8003efd4`); its walker takes the mean of three
+zeros. So level 4's castle, some 180 000 units off, stands in full light
+under the sky. A place the GTE cannot hold is halved, and the matrix with it,
+until every coordinate is under `0x8000` (`0x8003f59c`), which leaves the
+picture as it was; the faces of a model so halved are filed in a table of
+eight depths behind the frame's own (`0x80038b18`, off `0x1f80000c`).
+
 Every first frame of the disc's objects has `+0` 2 or 0
 and no bit 8, and 260 of them the cells about. **Checked** (`tools/view.py
 --walk`): the game's own loop over every level's objects as

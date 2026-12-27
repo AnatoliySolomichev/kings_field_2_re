@@ -1359,6 +1359,8 @@ func _lit(nodes: Array, h: Array, pl) -> String:
 		cls = KFLight.cell_class(c, pl.gx, pl.gz, 1 if int(pl.layer) == 0 else 2) if int(h[12]) == 3 \
 			else KFLight.cell_class(c, int(h[3]), int(h[5]), int(h[2]))
 	var l := KFLight.model_light(c.look, cls, int(h[15]), int(h[16]), KFLight.matrix_from_angles(c, int(h[6]), int(h[7]), int(h[8])))
+	if int(h[0]) == 1:
+		l = KFLight.unfogged(l)
 	var want := {"lm0": Vector3(l[0][0], l[0][1], l[0][2]), "lm1": Vector3(l[0][3], l[0][4], l[0][5]), "lm2": Vector3(l[0][6], l[0][7], l[0][8]),
 		"cm0": Vector3(l[1][0], l[1][1], l[1][2]), "cm1": Vector3(l[1][3], l[1][4], l[1][5]), "cm2": Vector3(l[1][6], l[1][7], l[1][8]),
 		"bkl": Vector3(l[2][0], l[2][1], l[2][2]), "fogl": Vector2(l[3][0], l[3][1])}

@@ -1980,7 +1980,10 @@ came out alike to a few of 255. What did not, and is now:
 * **a wall lit past white fogs from white** (`tile_prims`: NCCS, whose colour is held to
   a byte, then DPCS), where the port fogged the light as it stood and then held it:
   with the brightness turned up the walls stayed too light into the distance.
-* **a tree goes as the eye comes to it**, for the same limit (`props.gd _near_trees`).
+* **a tree goes as the eye comes to it**, for the same limit (`props.gd _near_trees`);
+* **level 4's castle was not to be seen**: the port darkened it with distance like
+  everything else, and it stands 180 m off; `draw_model_lit` never does
+  (FORMATS.md, "The backdrop, class 0xf2"; `light.gd unfogged`).
 Left as it is: a large face of a wall or a creature that the console drops
 for the same reason, or for a corner behind the eye, is drawn here, clipped.
 

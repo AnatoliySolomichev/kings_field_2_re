@@ -455,8 +455,8 @@
   "0x80038844": {
    "name": "model_prims_lit",
    "kind": "drawing",
-   "status": "unreached",
-   "port": "nothing: draw_model_lit's own walker"
+   "status": "done",
+   "port": "Godot's renderer draws the faces of level 4's castle, the one thing on the disc draw_model_lit draws so far off, as tools/level3d.py builds them, lit by record 0 and with no cue (light.gd unfogged). What the walker adds, a table of eight depths of its own behind the frame's for a model whose place was halved to fit the GTE, Godot's depth buffer needs none of"
   },
   "0x80039428": {
    "name": "sub_80039428",

@@ -77,6 +77,16 @@ static func object_light(look: PackedByteArray, c: KFCollision, cls: int, flags3
 	return ["plain", model_light(look, cls, tint, fade, rot)]
 
 
+# The light draw_model_lit's faces are lit by: the near and far it hands
+# fog_range_set go unused, for its vertex loop leaves every corner's cue 0
+# (0x8003ffa0) where draw_model_plain's works it out of the depth and the two
+# (0x8003efd4), and its walker blends by their mean. Level 4's castle, a hundred and eighty
+# metres off, stands in full light. A near of 0x7d00 is no cue (scroll.gd).
+# @orig game:0x8003ff6c draw_model_lit+0xc68  status:transcribed -- the corners' cue, zero whatever their depth
+static func unfogged(l: Array) -> Array:
+	return [l[0], l[1], l[2], [0x7D00, 0x7D00]]
+
+
 # model_light's answer into meshes' instance parameters, which scroll.gd's
 # shader lights each face by off the model's raw normal: a creature's
 # (actors.gd) or an object's (walk.gd), worked out at the draw.
