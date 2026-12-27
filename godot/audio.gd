@@ -23,10 +23,13 @@ extends Node
 #   0x93..0xb2  a level model's: pair 0xf1 + i, two chunks from 0x4a800 by
 #               0x3c00 -- the pool is here, nothing marks them yet
 #
-# -- vab_load (0x80015ce0) and vab_load_step's header arm (0x80015908): what
-# the slot held closed, the new bank opened at the slot's address under the
-# first free vab id, which the slot keeps (sound_banks, 0x801b0a2c + 8 slot,
-# +4). Not the sequences, the music.
+# -- vab_load (0x80015ce0) queues the pair's header on the disc (KFDisc);
+# vab_load_step (0x80015908), when it is in, closes what the slot held and
+# opens the new bank at the slot's address under the first free vab id, which
+# the slot keeps (sound_banks, 0x801b0a2c + 8 slot, +4), and asks the samples
+# in pieces of 0x14 sectors; res_upload_spu (0x80015a48) sends the piece that
+# is in, once a frame, and after the last the bank can sound. So a creature is
+# silent for the first frames it is seen, a weapon for those after it is taken.
 #
 # @exe game
 
@@ -46,7 +49,8 @@ var spu: KFSpu = null
 var reverb: Array = []               # what SsUtSetReverbType(4), On and Depth(0x28, 0x28) write into the chip (sound.json)
 var coll := KFCollision.new()         # the game's sine, root and angle, for sound_play_3d
 var slots := {}                       # slot -> vab id (sound_banks +4)
-var region := [-1, -1]                # the spells' two regions: the slot each holds
+var spell_region := 0                 # 0x801b09fc: which of the two regions a spell's bank goes to
+var disc := KFDisc.new()              # what is asked of the disc and not in yet
 var weapon_sound := PackedByteArray() # 0x80011760
 var spell_sound := PackedByteArray()  # spell_table +2
 var type_tone := {}                   # level -> its 332 type rows' +0xf
@@ -150,7 +154,8 @@ func sound_init() -> void:
 	slots = {}
 	chunk_of = {}
 	loaded = {}
-	region = [-1, -1]
+	spell_region = 0
+	disc.ring.clear()
 	chunk_status.fill(0)
 	music_playing = 0
 	music_seq = 0                     # 0x801b0a08, zeroed with the block
@@ -186,8 +191,7 @@ func sound_end() -> void:
 		var id := int(slots[s])
 		if id == -1:
 			continue
-		if id >= 0 and id < lib.open.size():
-			lib.open[id] = 0
+		lib.close_bank(id)
 		slots[s] = -1
 	ticking = false                   # SsEnd (0x80072a94)
 
@@ -228,6 +232,7 @@ func level_bank(block: Array, asked := []) -> void:
 	# first, as object_trigger waits for it
 	while changing != null and ((int(b[3]) & 0xFF == KFLevelLoad.KEEP and int(changing.pending[3]) != KFLevelLoad.KEEP)
 			or (int(b[4]) & 0xFF == KFLevelLoad.KEEP and int(changing.pending[4]) != KFLevelLoad.KEEP)):
+		disc.wait(vab_upload)
 		_change_step()
 	changing = KFLevelLoad.sound_change(int(b[3]), int(b[4]))
 	music_loaded = false                       # 0x80018a8c, as the phase turns 5
@@ -235,31 +240,27 @@ func level_bank(block: Array, asked := []) -> void:
 		_change_step()
 
 
-# A step of the change under way, a frame of the game's; a read is in at once.
+# A step of the change under way, a frame of the game's; one that waits for a
+# read does nothing (its phase is READING) until the disc has it in.
 # @port engine -- KFLevelLoad.step over the port's sound, its calls acted
 func _change_step() -> void:
-	while changing != null:
-		changing.volume = int(KFGame.sound[1])
-		changing.playing = music_playing
-		changing.calls = []
-		changing.step()
-		fade_vol = changing.fade
-		for call in changing.calls:
-			_change_call(call)
-		music_loaded = changing.music_in != 0 and changing.phase == 6
-		if changing.busy == 0:
-			changing = null
-		elif changing.due >= 0:
-			changing.arrive()
-			continue
+	if changing == null:
 		return
+	changing.volume = int(KFGame.sound[1])
+	changing.playing = music_playing
+	changing.calls = []
+	changing.step()
+	fade_vol = changing.fade
+	for call in changing.calls:
+		_change_call(call)
+	music_loaded = changing.music_in != 0 and changing.phase == 6
+	if changing.busy == 0:
+		changing = null
 
 
 # One call of phases 5 and 6 (KFLevelLoad): the sequence's volume, its stop
-# and close, the bank into the level's slot -- one already there is kept,
-# where the game reads it again, which comes to the same bank under the same
-# vab id -- and VAB.T's sequence read into the music's buffer
-# (sound/seqNN.seq).
+# and close, the bank asked for into the level's slot, and VAB.T's sequence
+# (sound/seqNN.seq) into the music's buffer.
 # @port engine -- the calls level_load makes of the sound, acted
 func _change_call(call: Array) -> void:
 	match str(call[0]):
@@ -271,12 +272,15 @@ func _change_call(call: Array) -> void:
 			lib.seq_close(music_seq)
 			music_playing = 0
 		"vab_load":
-			if int(loaded.get(int(call[3]), -1)) != int(call[2]):
-				load_pair(int(call[3]), int(call[2]))
+			vab_load(int(call[2]), int(call[3]))
 		"read":
 			var path := "res://sound/seq%02d.seq" % (int(call[2]) - KFLevelLoad.SEQUENCES)
-			lib.seq_data = FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) \
+			var bytes := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) \
 				else PackedByteArray()
+			var c := changing
+			disc.ask((bytes.size() + KFDisc.SECTOR - 1) / KFDisc.SECTOR, func(_r):
+				lib.seq_data = bytes
+				c.arrive())
 		"music_start":
 			music_loaded = not lib.seq_data.is_empty()
 			music_start()
@@ -341,41 +345,148 @@ func music_stop() -> void:
 		_music_call(c)
 
 
-# Pair `pair` into `slot`: what the slot held closed, the header opened at
-# the slot's address under the first free vab id, its samples into the chip.
-# @orig game:0x80015908 vab_load_step  status:partial -- the header's arm: the slot's bank closed and the new one opened at its address, vab id -1; the port's load is at once, so not the samples sent in pieces or the 0xfe of a bank on its way
-func load_pair(slot: int, pair: int, base := -1) -> void:
-	if base < 0:
-		base = int(BASE.get(slot, -1))
-	if base < 0:
+# VAB.T's pair `pair` asked for into `slot`: the slot's chunk and its address
+# in the chip -- slots 2, 1 and 0 their own; a spell's (3 to 0x32) the region
+# spell_region names, the slot that held it closed; the creatures' and the
+# level models' a chunk of their pool, or none and nothing asked -- the slot
+# on its way (0xfe; not slots 0 to 2, whose old bank sounds until the new
+# header is in), the chunk too (3), and the header queued.
+# @orig game:0x80015ce0 vab_load  status:verified -- tools/banks.py load_runs, 160 of 160 loads of the game's own over strewn slots, chunks and library ids, every slot's kind: the slots, the chunks and the ids after the asking and after every read and every frame's upload, and the reads' sectors; the self-test this to it; and through keep_banks
+func vab_load(pair: int, slot: int) -> void:
+	var c := -1
+	var chip := 0
+	if slot < 3:
+		c = 10 - slot
+		chip = BASE[slot]
+	elif slot < 0x33:
+		c = 0 if spell_region == 0 else 1
+		chip = 0x44800 if c == 0 else 0x47800
+		if int(chunk_status[c]) != 0:
+			_chunk_empty(3, 0x30, c)
+			chunk_status[c] = 0
+	elif slot < 0xB3:
+		var pool: Array = CREATURE_POOL if slot < 0x93 else MODEL_POOL
+		var got := pool_take(int(pool[0]), int(pool[1]), int(pool[2]), int(pool[3]))
+		c = int(got[0])
+		chip = int(pool[4]) + int(pool[5]) * int(got[1])
+	if c < 0:
 		return
-	var old := int(slots.get(slot, -1))
-	if old >= 0 and old != KFSound.LOADING:     # vab_load_step closes neither -1 nor 0xfe
-		lib.open[old] = 0
-		slots[slot] = -1
-	var path := "res://sound/pair%03d.vh" % pair
-	if not FileAccess.file_exists(path) or not pairs.has(str(pair)):
-		return
-	var vh := FileAccess.get_file_as_bytes(path)
-	var id := lib.open_bank(vh, base)
-	if id < 0:
-		return
-	slots[slot] = id
+	if slot >= 3:
+		slots[slot] = KFSound.LOADING
+	chunk_of[slot] = c
+	chunk_status[c] = 3
 	loaded[slot] = pair
-	var pcm := FileAccess.get_file_as_bytes("res://sound/pair%03d.pcm" % pair)
-	var rows: Array = pairs[str(pair)]["samples"]
-	var at := base
-	for r in rows:
-		var off := int(r[0]) * 2
-		var n := int(r[1]) * 2
-		spu.place(at >> 3, pcm.slice(off, off + n), int(r[2]))
-		at += int(r[3])
+	if dry:
+		calls.append(["read", pair, slot, chip, c])
+		return
+	var info: Dictionary = pairs.get(str(pair), {})
+	var r := disc.ask(int(info.get("head", 2)), _vab_step, true)
+	r["phase"] = 0
+	r["pair"] = pair
+	r["slot"] = slot
+	r["chip"] = chip
+	r["chunk"] = c
+
+
+# The slot among the `n` from `first` that has chunk `c` and is not empty:
+# its bank closed, the slot emptied.
+# @port helper -- the loop vab_load's arm for the spells and sound_pool_take have a copy of each
+func _chunk_empty(first: int, n: int, c: int) -> void:
+	for s in range(first, first + n):
+		if int(slots.get(s, -1)) != -1 and int(chunk_of.get(s, -1)) == c:
+			var id := int(slots[s])
+			lib.close_bank(id)
+			if dry:
+				calls.append(["close", id & 0xFFFF])
+			slots[s] = -1
+			chunk_of.erase(s)
+			loaded.erase(s)
+			return
+
+
+# A bank's read come in. The header (phase 0): what the slot held closed --
+# not -1, nor 0xfe on its way -- the new one opened at the slot's address, its
+# id the slot's, and the samples' first 0x14 sectors asked; with no id free
+# the load is over, its chunk on its way for good. A piece (1): it waits for
+# the frame's vab_upload (2).
+# @orig game:0x80015908 vab_load_step  status:verified -- through vab_load's check, 160 of 160; not the checksum of the header, whose failure reads it again
+func _vab_step(r: Dictionary) -> void:
+	match int(r["phase"]):
+		0:
+			var slot := int(r["slot"])
+			var old := int(slots.get(slot, -1))
+			if old != -1 and old != KFSound.LOADING:
+				lib.close_bank(old)
+				slots[slot] = -1
+			var path := "res://sound/pair%03d.vh" % int(r["pair"])
+			var vh := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+			var id := lib.open_bank(vh, int(r["chip"]))
+			slots[slot] = id
+			if id == -1:
+				disc.over(r)
+				return
+			r["phase"] = 1
+			r["pcm"] = FileAccess.get_file_as_bytes("res://sound/pair%03d.pcm" % int(r["pair"]))
+			r["sample"] = 0
+			r["at"] = 0
+			r["sent"] = 0
+			disc.again(r, 0x14)
+		1:
+			r["phase"] = 2
+
+
+# The frame's piece of a bank's samples: the one that is in sent to the chip,
+# 0xa000 bytes of it at most, and the next asked for, or after the last the
+# request over and the chunk wanted (1).
+# @orig game:0x80015a48 res_upload_spu  status:verified -- through vab_load's check: what each frame sends and leaves
+func vab_upload() -> void:
+	if disc.ring.is_empty():
+		return
+	var r: Dictionary = disc.ring[0]
+	if int(r.get("phase", -1)) != 2:
+		return
+	var slot := int(r["slot"])
+	var got := lib.send_part(0xA000, int(slots.get(slot, -1)))
+	if got == -1:
+		lib.close_bank(int(slots.get(slot, -1)))
+		slots[slot] = -1
+		disc.over(r)
+		return
+	r["sent"] = int(r["sent"]) + lib.sent
+	_place(r)
+	if got == -2:
+		r["phase"] = 1
+		disc.again(r, 0x14)
+		return
+	disc.over(r)
+	chunk_status[int(r["chunk"])] = 1
+
+
+# The samples whose last byte the pieces sent so far have brought, at their
+# addresses.
+# @port engine -- the chip's memory written; a sample is whole here or not there
+func _place(r: Dictionary) -> void:
+	var rows: Array = pairs[str(r["pair"])]["samples"]
+	while int(r["sample"]) < rows.size():
+		var row: Array = rows[int(r["sample"])]
+		if int(r["at"]) + int(row[3]) > int(r["sent"]):
+			return
+		var off := int(row[0]) * 2
+		spu.place((int(r["chip"]) + int(r["at"])) >> 3, r["pcm"].slice(off, off + int(row[1]) * 2), int(row[2]))
+		r["at"] = int(r["at"]) + int(row[3])
+		r["sample"] = int(r["sample"]) + 1
+
+
+# A pair into its slot and waited for.
+# @port helper -- vab_load and res_wait, as a game's start has them (init_level_state's pair 0)
+func load_pair(slot: int, pair: int) -> void:
+	vab_load(pair, slot)
+	disc.wait(vab_upload)
 
 
 # The weapon's bank, as equip_weapon loads it: its sound byte b (0xff none),
-# pair sound_records[0x60 + b].slot + 0x2f into slot 2 -- every equip in the
-# game; the port keeps the one there when it is the same (the call is heard
-# either way, as the game makes it).
+# pair sound_records[0x60 + b].slot + 0x2f into slot 2, every equip, the same
+# weapon's too.
 # @orig game:0x8002bf00 equip_weapon+0x140  status:verified -- 420 of 420 with equip_weapon (tools/against.py): the byte, the record and vab_load(2, t + 0x2f, 2)
 func weapon_bank(weapon: int) -> void:
 	if weapon < 0 or weapon >= weapon_sound.size():
@@ -389,8 +500,7 @@ func weapon_bank(weapon: int) -> void:
 	var pair := int(rec[0x60 + b][0]) + 0x2F
 	if hearing:
 		heard.append(["vab_load", 2, pair, 2])
-	if int(loaded.get(2, -1)) != pair:
-		load_pair(2, pair)
+	vab_load(pair, 2)
 
 
 # A spell's bank, as set_spell_a (which 0) and set_spell_b (1) load it: the
@@ -400,6 +510,7 @@ func weapon_bank(weapon: int) -> void:
 # before closed (vab_load's arm for slots 3..0x32, 0x80015d40).
 # @port helper -- the bank load of player.gd set_spell_a and set_spell_b, which hold the slot and the hand
 func spell_bank(which: int, spell: int) -> void:
+	spell_region = which
 	if spell < 0 or spell >= spell_sound.size():
 		return
 	var b := int(spell_sound[spell])
@@ -407,17 +518,11 @@ func spell_bank(which: int, spell: int) -> void:
 		return
 	var rec := KFSound.records()
 	var slot := int(rec[0x90 + b][0])
-	if slot < 3 or slot >= 0x33 or int(slots.get(slot, -1)) >= 0:
+	if slot == -1 or chunk_of.has(slot):
 		return
-	var held := int(region[which])
-	if held >= 0 and int(slots.get(held, -1)) >= 0:
-		lib.open[int(slots[held])] = 0
-		slots[held] = -1
-		loaded.erase(held)
-	region[which] = slot
 	if hearing:
 		heard.append(["vab_load", 2, slot + 0x5E, slot])
-	load_pair(slot, slot + 0x5E, 0x44800 if which == 0 else 0x47800)
+	vab_load(slot + 0x5E, slot)
 
 
 # The creatures' banks, as render_walk asks for them every frame after its
@@ -432,7 +537,7 @@ func keep_banks(marks: PackedByteArray, first_pair := 0x91, first := 0x33, count
 		var c := int(chunk_of.get(slot, -1))
 		if i < marks.size() and marks[i] != 0:
 			if c < 0:
-				pool_load(first_pair + i, slot)
+				vab_load(first_pair + i, slot)
 			elif int(chunk_status[c]) == 2:
 				chunk_status[c] = 1
 		elif c >= 0 and int(chunk_status[c]) == 1:
@@ -452,45 +557,10 @@ func pool_take(first: int, n: int, c0: int, nc: int) -> Array:
 		var c := c0 + i
 		if int(chunk_status[c]) != 2:
 			continue
-		for s in range(first, first + n):
-			if int(slots.get(s, -1)) != -1 and int(chunk_of.get(s, -1)) == c:
-				var id := int(slots[s])
-				if id >= 0 and id < lib.open.size():
-					lib.open[id] = 0
-				if dry:
-					calls.append(["close", id & 0xFFFF])
-				slots[s] = -1
-				chunk_of.erase(s)
-				loaded.erase(s)
-				break
+		_chunk_empty(first, n, c)
 		chunk_status[c] = 0
 		return [c, i]
 	return [-1, 0]
-
-
-# vab_load's arm for the slots from 0x33: a chunk of the slot's pool -- the
-# creatures' four from 0x52000 by 0x9c00, the level models' two from 0x4a800
-# by 0x3c00 -- the slot on its way in it, and the pair read. The port's read
-# is at once, so the chunk is wanted (1) at once where the game's is on its
-# way (3) until res_upload_spu has sent the last piece.
-# @orig game:0x80015e18 vab_load+0x138  status:partial -- the pools and the chunk taken (verified through keep); the read at once, not the request waited for and queued, nor the 3 while it comes
-func pool_load(pair: int, slot: int) -> void:
-	if slot < 0x33 or slot >= 0xB3:
-		return
-	var pool: Array = CREATURE_POOL if slot < 0x93 else MODEL_POOL
-	var got := pool_take(int(pool[0]), int(pool[1]), int(pool[2]), int(pool[3]))
-	var c := int(got[0])
-	if c < 0:
-		return
-	var chip := int(pool[4]) + int(pool[5]) * int(got[1])
-	slots[slot] = 0xFE
-	chunk_of[slot] = c
-	chunk_status[c] = 3
-	if dry:
-		calls.append(["read", pair, slot, chip, c])
-		return
-	load_pair(slot, pair, chip)
-	chunk_status[c] = 1
 
 
 # The sound a door's arm hands object_sound: its type row's +0xf, on the
@@ -649,7 +719,9 @@ func _process(dt: float) -> void:
 func _blank() -> void:
 	blanks = (blanks + 1) & 0xFFFFFFFF
 	fade_blanks = (fade_blanks + 1) & 3
+	disc.blank()
 	if fade_blanks == 0:
+		vab_upload()
 		_change_step()
 	KFGame.vblank_tick(blanks)
 	spu.vblank()

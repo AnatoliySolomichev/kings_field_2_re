@@ -8948,12 +8948,43 @@ chunks' states at random -- a slot pointing at another pool's chunk among
 them -- the wait and the read stood in for: 1260 of 1260 runs, the closes and reads asked
 in order and all of RAM but the stack.
 
-**In the port**: `audio.gd keep_banks`, `pool_take` and `pool_load`, which
-`actors.gd` hands the marks of the creatures it shows every frame -- so a
-creature is heard once it has been seen, and only four kinds' banks at once.
-The read is at once (`load_pair` at the chunk's address) where the game's
-takes frames, its chunk 3 till the last piece; the level models' marks are
-not made (BACKLOG.md).
+**A bank on its way.** The requests are a ring of 0x18 records of 0x2c
+bytes at `0x801c1304` -- `0x801c1724` the next to fill, `res_request`
+(`0x801c1728`) the one under way: +0 the type, +1 0 while the drive seeks and
+1 while it reads, +0x14 the place, +0x1c the buffer, +0x20 the sectors, +0x24
+the callback. Two events of the drive's (`timers_init`) move it: "complete"
+(`0x800196e8`), which after a seek starts the read, at the double speed --
+150 sectors a second -- and after the read calls the callback, and for a plain
+request (type 0x10) puts the ring on (`0x8001967c`); and "data ready"
+(`0x80019848`) for type 0x20, a sector at a time. A bank's request, type 0x30,
+goes through three states of its +0x10:
+
+```
+0  the header is in: the slot's old bank closed (unless its id is -1 or
+   0xfe), the new one opened at the slot's address under libsnd's first free
+   id -- none: the request over, the chunk 3 for good -- and the samples'
+   first 0x14 sectors asked, into fdat_load_buffer; 1
+1  a piece is in: 2
+2  the frame's res_upload_spu sends 0xa000 bytes of it, or what is left:
+   more to come, the next 0x14 sectors asked, 1; the last, the request over
+   and the chunk's +4 1
+```
+
+libsnd's own byte for each id (`0x801b56bc`) is 2 from the header to the last
+piece, and SsUtKeyOn plays no bank but one at 1: a creature first seen is
+silent for as long as its bank is on its way -- 2 sectors of header and 5 to
+20 of samples, a tenth of a second and more with the seeks -- and slot 1's or
+2's old bank sounds until the new header is in, so a weapon just taken in hand
+is silent for a moment.
+
+**In the port**: `audio.gd keep_banks`, `pool_take`, `vab_load`, `_vab_step`
+and `vab_upload` over `disc.gd` (`KFDisc`), the ring read at 150 sectors a
+second; `actors.gd` hands the marks of the creatures it shows every frame, and
+`walk.gd` the level models'. Held to the game's own (`tools/banks.py
+load_runs`, 160 of 160 loads into every kind of slot, its queue its own and
+the drive, the chip and the freeing stood in for): the slots, the chunks and
+the sixteen ids after the asking, every read and every frame, with what each
+reads and sends. The sequence a level's music is comes through the same ring.
 
 ### The sounds of a place: the class-`0x1f` zones
 

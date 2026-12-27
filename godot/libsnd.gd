@@ -67,6 +67,9 @@ var spu: Array = []                  # what goes to the SPU: [offset from 0x1f80
 # level_load reads it, and `seq_data` holds it from there.
 const SEQ_REC := 0xAC
 const SEQ_AT := 0x801B268C
+var to_send := 0                     # 0x800835dc: the bytes of a bank's samples not sent yet
+var sending := -1                    # 0x800835e0: that bank's id
+var sent := 0                        # the bytes the last send_part sent
 var seq_mask := 0                    # 0x801b5694: a bit for each number open
 var tick_rate := 60                  # 0x801c12cc, SsSetTickMode's: the vertical blank
 var scores: Array = [PackedByteArray(), PackedByteArray()]
@@ -161,11 +164,13 @@ static func open_head(vh: PackedByteArray, base: int) -> Dictionary:
 	for j in vs + 1:
 		total += vh.decode_u16(sizes_at + 2 * j) << (2 if ver < 5 else 3)
 		prog.encode_u16(16 * (j >> 1) + (0xE if j & 1 else 0xC), ((base + total) >> 3) & 0xFFFF)
-	return {"limit": limit, "hdr": vh.slice(0, 0x20), "prog": prog, "tone": tone}
+	return {"limit": limit, "hdr": vh.slice(0, 0x20), "prog": prog, "tone": tone, "total": total}
 
 
-# The first vab id not open, the bank into it, open; -1 when all sixteen are.
-# @port engine -- vab_open_head's id taken as sub_80068fdc takes one for -1 (the first free), and the bank open at once: the port has no body to send
+# A bank's header opened at `base` in the chip's memory: the first vab id not
+# taken, or -1 when all sixteen are; its samples still to come (2), so that
+# SsUtKeyOn (_select) refuses it until the last is in.
+# @orig game:0x80068f7c vab_open_head  status:verified -- tools/banks.py load_runs: the id and the sixteen ids' states after every header of 160 banks loaded by the game's own, some with every id taken; the self-test this to it
 func open_bank(vh: PackedByteArray, base: int) -> int:
 	for id in 16:
 		if open[id] == 0:
@@ -173,10 +178,39 @@ func open_bank(vh: PackedByteArray, base: int) -> int:
 			if b.is_empty():
 				return -1
 			banks[id] = b
-			open[id] = 1
+			open[id] = 2
 			progs_max = int(b["limit"])
 			return id
 	return -1
+
+
+# SsVabClose: an open bank's id free again; one whose samples are still to
+# come, or no bank's, is left.
+# @orig game:0x80072808 sub_80072808  status:verified -- the same check: the ids' states after every load that closes one; not the chip's memory given back (SpuFree), which the game's own addresses never take from it
+func close_bank(id: int) -> void:
+	if (id & 0xFFFF) < 0x10 and open[id] == 1:
+		open[id] = 0
+
+
+# SsVabTransBodyPartly: the next `size` bytes of the bank's samples, or what
+# is left of them, into the chip; -2 with more to come, the id when that was
+# the last and the bank is whole, -1 for no bank that waits for any.
+# @orig game:0x80067500 vab_send_part  status:verified -- the same check: how many bytes each piece sends, and the states after it
+func send_part(size: int, vab: int) -> int:
+	if (vab & 0xFFFF) >= 0x11 or open[vab] != 2:
+		return -1
+	if to_send == 0:
+		to_send = int(banks[vab]["total"])
+		sending = vab
+	if sending != vab:
+		return -1
+	sent = mini(size, to_send)
+	to_send -= sent
+	if to_send != 0:
+		return -2
+	sending = -1
+	open[vab] = 1
+	return vab
 
 
 # @orig game:0x8006ee9c sub_8006ee9c  status:verified -- through tools/libsnd.py, 1260 of 1260 runs of the library's own SsUtKeyOn

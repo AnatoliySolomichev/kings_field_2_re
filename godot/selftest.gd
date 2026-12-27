@@ -403,6 +403,77 @@ func _view() -> bool:
 	return ok == n and passed == tests
 
 
+# A bank read off the disc in pieces and sent a piece a frame: audio.gd's
+# vab_load, _vab_step and vab_upload against the game's own runs
+# (tools/banks.py load_runs) -- the slots, the chunks and the library's ids
+# after the asking, after every read and after every frame's upload, the
+# sectors each read asks and the bytes each piece sends.
+# @port check -- KFAudio.vab_load and what follows it against bankcheck.json's loads
+func _bank_loads(runs: Array) -> bool:
+	var ok := 0
+	var steps := 0
+	var first := ""
+	for r in runs:
+		var au := KFAudio.new()
+		var b: Dictionary = r["before"]
+		au.slots = {}
+		au.chunk_of = {}
+		au.loaded = {}
+		au.spell_region = int(r["region"])
+		au.disc.ring.clear()
+		for k in b["vab"]:
+			au.slots[int(k)] = int(b["vab"][k])
+		for k in b["chunk_of"]:
+			au.chunk_of[int(k)] = int(b["chunk_of"][k])
+		au.chunk_status = _ints(b["status"])
+		au.lib.open = PackedByteArray(_ints(r["lib"]))
+		au.vab_load(int(r["pair"]), int(r["slot"]))
+		var why := ""
+		for x in r["log"]:
+			var head: Dictionary = {} if au.disc.ring.is_empty() else au.disc.ring[0]
+			var a: Dictionary = {}
+			match str(x[0]):
+				"read":
+					if head.is_empty() or int(head["sectors"]) != int(x[2]):
+						why = "a read of %d sectors, godot's %s" % [int(x[2]), str(head.get("sectors", "none"))]
+				"in":
+					if not head.is_empty():
+						au.disc.wait_head()
+					a = x[1]
+				"send":
+					au.vab_upload()
+					if au.lib.sent != int(x[1]):
+						why = "a piece of %d bytes, godot's %d" % [int(x[1]), au.lib.sent]
+				_:
+					a = x[1]
+			if why == "" and not a.is_empty():
+				steps += 1
+				for slot in 0xB3:
+					if int(au.slots.get(slot, -1)) != int(a["vab"].get(str(slot), -1)) \
+							or int(au.chunk_of.get(slot, -1)) != int(a["chunk_of"].get(str(slot), -1)):
+						why = "%s: slot 0x%x: godot %d in %d, the game %d in %d" % [str(x[0]), slot,
+							int(au.slots.get(slot, -1)), int(au.chunk_of.get(slot, -1)),
+							int(a["vab"].get(str(slot), -1)), int(a["chunk_of"].get(str(slot), -1))]
+						break
+				if why == "" and str(au.chunk_status) != str(_ints(a["status"])):
+					why = "%s: chunks: godot %s, the game %s" % [str(x[0]), str(au.chunk_status), str(_ints(a["status"]))]
+				if why == "" and str(Array(au.lib.open)) != str(_ints(x[2])):
+					why = "%s: ids: godot %s, the game %s" % [str(x[0]), str(Array(au.lib.open)), str(_ints(x[2]))]
+			if why != "":
+				break
+		if why == "" and not au.disc.ring.is_empty():
+			why = "the load not over"
+		if why == "":
+			ok += 1
+		elif first == "":
+			first = "pair %d into slot 0x%x: %s" % [int(r["pair"]), int(r["slot"]), why]
+		au.free()
+	print("sound banks: %d of %d loads as the game's own vab_load has them to the last piece, %d states on the way" % [ok, runs.size(), steps])
+	if first != "":
+		print("  first difference: " + first)
+	return ok == runs.size()
+
+
 # The creatures' sound banks: audio.gd's keep_banks against tools/banks.py's
 # keep (which the game's own sound_banks_keep holds) -- the slots' vab ids
 # and chunks, the chunks' states, and the reads and closes asked, in order.
@@ -449,6 +520,9 @@ func _banks() -> bool:
 		elif first == "":
 			first = "run %d %s" % [n, why]
 	au.free()
+	if not _bank_loads(d.get("loads", [])):
+		first = "the loads" if first == "" else first
+		n += 1
 	print("sound banks: %d of %d runs of keep_banks as tools/banks.py keeps them (whose model the game's own sound_banks_keep holds)" % [ok, n])
 	if first != "":
 		print("  first difference: " + first)
@@ -3239,7 +3313,8 @@ func _against_call(name: String, pl, c: Dictionary, inp: Dictionary, rnd: Callab
 				return false
 			var au := KFAudio.get_audio()
 			au.slots = {}
-			au.region = [-1, -1]
+			au.spell_region = 0
+			au.disc.ring.clear()
 			au.loaded = {}
 			au.chunk_of = {}
 			pl.save_loaded_fixup()

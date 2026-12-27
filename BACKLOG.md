@@ -1701,14 +1701,12 @@ each one is also in its function's marker, as `partial` and what differs:
   (`player.gd MEM_WORKED`). A field where the game keeps it is the cure, and
   the step after the two-figure progress (the port's state in the game's
   layout) is where it belongs.
-* **The creatures' banks are read at once.** `audio.gd pool_load` reads the
-  pair into its chunk the frame it is asked for and makes the chunk wanted
-  (1); the game's read takes frames, the chunk on its way (3) -- not to be
-  taken -- until `res_upload_spu` sends the last piece, and `request_wait`
-  holds the frame while the one request is busy. The level models' banks
-  (slots 0x93..0xb2, `sound_banks_keep(2, 0xf1, 0x93, 0x20)` after the
-  object loop) are marked by the zones of class 0x1f (`ambient.gd`) and the
-  objects drawn (their type's `+2`, `walk.gd`).
+* **The sound banks come in off the disc in pieces**, since 2026-12-27:
+  `audio.gd vab_load`, `_vab_step` and `vab_upload` over `disc.gd`'s ring of
+  requests (FORMATS.md, "A bank on its way"), 160 of 160 loads as the game's
+  own to the last piece. What the port's drive has not is its arm: a seek takes
+  no time, for the game's code says nothing of how long it is, and on a console
+  it is a tenth of a second and more -- so a bank is ready somewhat sooner here.
 * **The "Program Loading" card -- read off the listing, 2026-12-23.**
   `opening.gd` draws the two POLY_FT4s `open_main+0x3e4` files: the card's
   top-left 120 x 120 at (100, 30) under its first CLUT and the words' strip,

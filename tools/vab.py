@@ -407,14 +407,16 @@ def godot(out_dir, path=VAB):
     them, signed 16-bit one after another (`pairNNN.pcm`), and `pairs.json`
     -- for each pair, each sample by number from 1 its place and length in
     the .pcm, its loop's start (or -1) and its size in the SPU's memory, the
-    header's halfword << 3, which open_head lays the addresses out by -- and
+    header's halfword << 3, which open_head lays the addresses out by, and the
+    header's sectors on the disc -- and
     the 23 sequences, seqNN.seq, with seqs.json."""
     import json
     d = os.path.join(out_dir, "sound")
     os.makedirs(d, exist_ok=True)
     index = {}
     for k, vh, vb in banks(path):
-        index[k] = {"samples": bank_files(d, f"pair{k:03d}", vh, vb)}
+        index[k] = {"head": (len(vh) + 0x7FF) >> 11,
+                    "samples": bank_files(d, f"pair{k:03d}", vh, vb)}
     with open(os.path.join(d, "pairs.json"), "w") as fh:
         json.dump(index, fh, separators=(",", ":"))
     # The music: each sequence as the disc has it, seqNN.seq for level_load's

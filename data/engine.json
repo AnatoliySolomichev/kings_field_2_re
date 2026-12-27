@@ -43,19 +43,6 @@
    "status": "done",
    "port": "game_main's way out: KFGame.shutdown, at the menu's quit and KFGame.leave -- the sound's end (sub_80015354, KFAudio.sound_end), then the CD, the pad and the GPU, which are Godot's"
   },
-  "0x80015a48": {
-   "name": "res_upload_spu",
-   "kind": "disc",
-   "status": "done",
-   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
-  },
-  "0x80015ce0": {
-   "name": "vab_load",
-   "kind": "sound",
-   "status": "partial",
-   "port": "audio.gd pool_load reads the pair into its chunk",
-   "missing": "at once: the game's read takes frames, the chunk on its way not to be taken (BACKLOG 12)"
-  },
   "0x80018c54": {
    "name": "vram_stream_ready",
    "kind": "disc",
@@ -150,7 +137,7 @@
    "name": "sub_8001967c",
    "kind": "disc",
    "status": "done",
-   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+   "port": "KFDisc (disc.gd): the ring of requests, read at the drive's 150 sectors a second, the sound banks and the music through it"
   },
   "0x800198d8": {
    "name": "sub_800198d8",
@@ -186,7 +173,7 @@
    "name": "res_wait",
    "kind": "disc",
    "status": "done",
-   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+   "port": "KFDisc (disc.gd): the ring of requests, read at the drive's 150 sectors a second, the sound banks and the music through it"
   },
   "0x80019b1c": {
    "name": "request_wait",
@@ -204,7 +191,7 @@
    "name": "res_queue",
    "kind": "disc",
    "status": "done",
-   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+   "port": "KFDisc (disc.gd): the ring of requests, read at the drive's 150 sectors a second, the sound banks and the music through it"
   },
   "0x80019cc4": {
    "name": "read_entry_a",

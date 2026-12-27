@@ -625,9 +625,10 @@ func _ready() -> void:
 	inventory.start()               # a new game's; a crossing's or the crystal's own come with `arrive`
 	recalc_stats()
 	var au := KFAudio.get_audio()       # the hand's banks, as equip_weapon and set_spell_a/b left them
-	au.weapon_bank(weapon_id)
-	au.spell_bank(0, spell_a)
-	au.spell_bank(1, spell_b)
+	if not au.loaded.has(2):            # a level run by itself: in a game equip_weapon has asked it
+		au.weapon_bank(weapon_id)
+		au.spell_bank(0, spell_a)
+		au.spell_bank(1, spell_b)
 	if respawn is Array:
 		flying = false              # back on foot after a death
 		if respawn.size() == 4:     # the crystal's spot (0x80031d60)

@@ -2736,6 +2736,10 @@ chunks' states at random, `request_wait` and the archive read stood in for,
 and holds the model to it: the closes and reads asked, in order, and all of
 RAM but the stack, 1260 of 1260. `--export` writes `bankcheck.json` for the
 self-test (`sound banks:`), which holds `godot/audio.gd keep_banks` to it.
+`load_runs` runs a load whole -- the game's own `vab_load`, its ring of
+requests, `vab_load_step` and `res_upload_spu`, a bank off the disc into any
+kind of slot -- and keeps the state after every read and every frame; the
+self-test holds `vab_load`, `_vab_step` and `vab_upload` to the 160 of them.
 
 ```
 python3 tools/banks.py --check      the model against the game's own, every snapshot

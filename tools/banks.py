@@ -59,6 +59,14 @@ REQUEST_WAIT = 0x80019B1C
 ARCHIVE_READ = 0x80019DF0
 VAB_CLOSE = 0x80072808
 VAB_LOAD_STEP = 0x80015908
+VAB_LOAD = 0x80015CE0
+UPLOAD = 0x80015A48               # res_upload_spu, a frame of the game's
+DISC_DONE = 0x800196E8            # the drive's "complete" event: a seek's end, then a read's
+SEEK, CDREAD = 0x80061E00, 0x80062284
+SPU_SEND, SPU_FREE, SPU_DONE = 0x80067718, 0x800728F0, 0x80071D5C
+SPELL_REGION = 0x801B09FC         # which of the two regions a spell's bank goes to
+VAB_STATE = 0x801B56BC            # libsnd's byte an id: 0 free, 1 whole, 2 its samples still to come
+HEAD_REQUEST = 0x801C1728         # res_request, the queue's head
 
 FREE, WANTED, UNWANTED, COMING = 0, 1, 2, 3
 CREATURES = (0x33, 0x60, 2, 4, 0x52000, 0x9C00)   # first slot, slots, first chunk, chunks, chip, step
@@ -250,7 +258,178 @@ def check(out=sys.stdout, per=60, seed=0x91):
           f"{tally['none']} marked and left without a chunk", file=out)
     if first:
         print(f"  first difference: {first}", file=out)
+    whole = loads_whole(out)
+    return ok == n and whole
+
+
+def loads_whole(out=sys.stdout, n=160):
+    """The game's own loads (load_runs) seen to be whole: every bank with an
+    id to spare is sent to its last byte in pieces of 0xa000, one a frame, and
+    its chunk is wanted then; one with none is left on its way."""
+    import vab
+    body = {k: sum(vab.layout(vh)[1]) for k, vh, vb in vab.banks()}
+    ok = none = full = pieces = 0
+    runs = load_runs(n)
+    for r in runs:
+        sends = [x[1] for x in r["log"] if x[0] == "send"]
+        last = r["log"][-1]
+        if str(r["slot"]) not in last[1]["chunk_of"]:       # every chunk of its pool wanted
+            full += 1
+            ok += len(r["log"]) == 1
+            continue
+        state = last[1]["status"][last[1]["chunk_of"][str(r["slot"])]]
+        if not sends:
+            none += 1
+            ok += state == COMING and str(r["slot"]) not in last[1]["vab"]
+            continue
+        pieces += len(sends)
+        ok += (sum(sends) == body[r["pair"]] and state == WANTED
+               and all(x == 0xA000 for x in sends[:-1]))
+    print(f"  vab_load to the last piece, the game's own over strewn slots: {ok} of {n} "
+          f"loads whole -- {pieces} pieces of a bank sent, a frame each, and {none} "
+          f"loads with no vab id left, {full} with no chunk to take", file=out)
     return ok == n
+
+
+def _load_state(rng):
+    """The slots, the chunks and the library's ids as a load may find them:
+    slots 0 to 2 in their own chunks, a spell's in a region, the pools'."""
+    st = State()
+    ids = list(range(16))
+    rng.shuffle(ids)
+    keep = 0 if rng.random() < 0.05 else rng.randrange(1, 6)     # now and then every id taken
+    for slot in range(0xB3):
+        st.vab[slot] = -1
+    lib = [0] * 16
+
+    def put(slot, c, state):
+        st.chunk_of[slot] = c
+        st.status[c] = state
+        if state == COMING or len(ids) <= keep:
+            st.vab[slot] = 0xFE if state == COMING else -1
+        else:
+            st.vab[slot] = ids.pop()
+            lib[st.vab[slot]] = 1
+    for slot in (0, 1, 2):
+        if rng.random() < 0.7:
+            put(slot, 10 - slot, WANTED)
+    for c in (0, 1):
+        if rng.random() < 0.6:
+            put(rng.randrange(3 + 24 * c, 27 + 24 * c), c, WANTED)
+    for c in range(2, 6):
+        if rng.random() < 0.8:
+            put(rng.randrange(0x33 + 24 * (c - 2), 0x4B + 24 * (c - 2)), c,
+                rng.choice((WANTED, UNWANTED, UNWANTED)))
+    for c in (6, 7):
+        if rng.random() < 0.8:
+            put(rng.randrange(0x93 + 16 * (c - 6), 0xA3 + 16 * (c - 6)), c,
+                rng.choice((WANTED, UNWANTED, UNWANTED)))
+    while keep == 0 and ids:
+        lib[ids.pop()] = 1
+    return st, lib
+
+
+def _flat(s):
+    return {"vab": {str(k): v for k, v in sorted(s.vab.items()) if v != -1},
+            "chunk_of": {str(k): v for k, v in sorted(s.chunk_of.items()) if v is not None},
+            "status": list(s.status)}
+
+
+def _read_state(ram):
+    st = State()
+    for slot in range(0xB3):
+        o = (SOUND_BANKS & 0x1FFFFF) + 8 * slot
+        c, v = struct.unpack_from("<Ih", ram, o)
+        st.vab[slot] = v
+        st.chunk_of[slot] = (c - CHUNKS) // 8 if c else None
+    st.status = [struct.unpack_from("<h", ram, (CHUNKS & 0x1FFFFF) + 8 * c + 4)[0]
+                 for c in range(NCHUNKS)]
+    return st
+
+
+def load_runs(n=60, seed=0x93):
+    """The game's own vab_load, vab_load_step and res_upload_spu, the queue
+    between them its own too, for `n` banks off the disc over strewn slots:
+    the drive's commands, its reads (their bytes laid in the buffer), the
+    chip's transfers and the memory it frees stood in for. After every read
+    that is in, and after the frame's upload that follows it, the slots, the
+    chunks and the library's state of each id."""
+    import memcard
+    import mipsrun
+    import vab
+    rng = random.Random(seed)
+    pairs = vab.banks()
+    ram0 = open(memcard._snapshots()[0], "rb").read()
+    small = [p for p in pairs if len(p[2]) <= 0x9C00]
+    out = []
+    for i in range(n):
+        st, lib = _load_state(rng)
+        slot = rng.choice((0, 1, 2, rng.randrange(3, 0x33), rng.randrange(3, 0x33),
+                           rng.randrange(0x33, 0x93), rng.randrange(0x33, 0x93),
+                           rng.randrange(0x93, 0xB3)))
+        if slot >= 3:                                    # asked only of a slot that holds none
+            while st.chunk_of.get(slot) is not None:
+                slot = slot + 1 if slot + 1 < 0xB3 else 3
+        k, vh, vb = rng.choice(pairs if slot < 2 else small)
+        region = rng.randrange(2)
+        ram = bytearray(ram0)
+        _lay(ram, st, [0] * 0x60)
+        ram[VAB_STATE & 0x1FFFFF:(VAB_STATE & 0x1FFFFF) + 16] = bytes(lib)
+        ram[SPELL_REGION & 0x1FFFFF] = region
+        struct.pack_into("<I", ram, 0x800835DC & 0x1FFFFF, 0)
+        head = struct.unpack_from("<I", ram, HEAD_REQUEST & 0x1FFFFF)[0]
+        struct.pack_into("<I", ram, REQUEST & 0x1FFFFF, head)
+        for r in range(0x18):
+            ram[(0x801C1304 & 0x1FFFFF) + 0x2C * r] = 0
+        cpu = mipsrun.CPU(ram)
+        disc, at, log = vh + vb, [None], []
+
+        def lba(p):
+            b = [(x >> 4) * 10 + (x & 15) for x in cpu.ram[p & 0x1FFFFF:(p & 0x1FFFFF) + 3]]
+            return b[0] * 4500 + b[1] * 75 + b[2]
+
+        def seek(c):
+            if c.r[4] == 0x15:
+                at.append(lba(c.r[5]))
+                if at[0] is None:
+                    at[0] = at[-1]
+            return 1
+
+        def read(c):
+            o = (at[-1] - at[0]) * 2048
+            part = disc[o:o + 2048 * c.r[4]]
+            p = c.r[5] & 0x1FFFFF
+            c.ram[p:p + len(part)] = part
+            log.append(["read", at[-1] - at[0], c.r[4]])
+            return 1
+
+        def send(c):
+            log.append(["send", c.r[5]])
+            return c.r[5]
+        cpu.hooks.update({SEEK: seek, CDREAD: read, SPU_SEND: send, SPU_FREE: lambda c: 0,
+                          SPU_DONE: lambda c: 1, 0x80079310: lambda c: 0, 0x800795C0: lambda c: 0})
+        before = _flat(st)
+        cpu.call(VAB_LOAD, 2, k, slot)
+
+        def note(what):
+            s = _read_state(cpu.ram)
+            a = VAB_STATE & 0x1FFFFF
+            log.append([what, _flat(s), list(cpu.ram[a:a + 16])])
+        note("asked")
+        for _ in range(40):
+            h = struct.unpack_from("<I", cpu.ram, HEAD_REQUEST & 0x1FFFFF)[0] & 0x1FFFFF
+            if cpu.ram[h] == 0:
+                break
+            cpu.call(DISC_DONE)                          # the seek is over: the read
+            cpu.call(DISC_DONE)                          # the read is
+            note("in")
+            cpu.call(UPLOAD)                             # and the frame's upload
+            note("frame")
+        else:
+            raise RuntimeError("the load never ended")
+        out.append({"pair": k, "slot": slot, "region": region, "lib": lib,
+                    "before": before, "log": log})
+    return out
 
 
 def export(out_dir, n=120, seed=0x92):
@@ -272,8 +451,9 @@ def export(out_dir, n=120, seed=0x92):
                      "calls": [list(c) for c in m.calls]})
     path = os.path.join(out_dir, "bankcheck.json")
     with open(path, "w") as f:
-        json.dump({"_note": "tools/banks.py keep, which the game's own sound_banks_keep holds",
-                   "runs": runs}, f, separators=(",", ":"))
+        json.dump({"_note": "tools/banks.py keep, which the game's own sound_banks_keep holds; "
+                            "and loads, the game's own vab_load to the last piece sent",
+                   "runs": runs, "loads": load_runs(160)}, f, separators=(",", ":"))
     return path
 
 
