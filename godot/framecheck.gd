@@ -1256,11 +1256,13 @@ func _terrain(want, pl) -> String:
 				if not by.is_empty():
 					return "cell (%d, %d): drawn twice" % [cx, cz]
 				by = Array(t.built.slice(4 * c, 4 * c + 4))
+				if (int(t.drawn[c]) == 255) != (v.table[i] & 4 != 0):
+					return "cell (%d, %d): the near walker's or the far one's, the other way" % [cx, cz]
 			if by.is_empty() and t.tiles.has(-1) and not t.tiles.has(now[0]):
 				off += 1
 			elif by != now:
 				return "cell (%d, %d): the game draws %s, the port %s" % [cx, cz, now, by]
-	var shown: int = t.drawn.count(255)
+	var shown: int = t.drawn.size() - t.drawn.count(0)
 	for k in t.own:
 		if t.own[k][0].visible:
 			shown += 1
@@ -1286,11 +1288,11 @@ func _tiles_alike(t) -> String:
 			var page: String = mi.mesh.surface_get_material(s).resource_name
 			var cu = a[Mesh.ARRAY_CUSTOM0]
 			for i in a[Mesh.ARRAY_INDEX]:
-				var k := [int(cu[4 * i + 1]) * 80 + int(cu[4 * i]), page]
+				var k := [int(cu[4 * i]), page]
 				if not by_cell.has(k):
 					by_cell[k] = []
 				by_cell[k].append([a[Mesh.ARRAY_VERTEX][i], a[Mesh.ARRAY_TEX_UV][i], a[Mesh.ARRAY_NORMAL][i],
-					a[Mesh.ARRAY_COLOR][i], [int(cu[4 * i + 2]), int(cu[4 * i + 3])]])
+					a[Mesh.ARRAY_COLOR][i], [int(cu[4 * i + 1]) >> 2, int(cu[4 * i + 1]) & 3]])
 	var kinds := {}
 	for c in 6400:
 		var kind := [int(t.built[4 * c]), int(t.built[4 * c + 2]), int(t.built[4 * c + 3])]

@@ -2530,9 +2530,16 @@ world with one shader that works out `t` from the view depth and draws
 `texel * max(colour + t * (5/128 - colour), 0)`. It blends `t` per vertex, as
 `tile_prims` does (NCCS for the face, then DPCS with each corner's own `t`:
 `tools/lighting.py --tiles` holds the formula to it, face for face; a
-gouraud primitive); only the tiles `draw_tmd_object` draws, within two cells of
-the eye, and the models' faces take one `t` a face, the mean of their three or
-four corners' (`0x8003af88`, `model_prims_lit`). `tools/shots.py b` shows
+gouraud primitive). A flat face of the tiles `draw_tmd_object` draws, within
+two cells of the eye, and of the models takes one `t`, the mean of its three or
+four corners' (`0x8003af7c`, `0x80035f34`, `0x80036144`); a gouraud face of
+a model -- 0x34 and 0x3c, more than half of them -- its first corner's, for all
+three or four (`0x800362fc`, `0x80036548`); one of those tiles would go corner by corner, and
+none is gouraud. Since 2026-12-27 the port does the same: `tools/level3d.py
+mates_of` puts the other corners of its face beside every corner (CUSTOM0 to
+2, moved with an animated model's own by `anim.gd _mates`), the shader works out
+the `t` of each, and `terrain.gd` says which tiles are `draw_tmd_object`'s (the
+view's 4). `tools/shots.py b` shows
 the far wall's surroundings going to black, as the game's screenshot does.
 
 The sky is not the cue's business; it is the next section.

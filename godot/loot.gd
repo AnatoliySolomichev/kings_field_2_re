@@ -1439,6 +1439,9 @@ func _process(dt: float) -> void:
 		acc = minf(acc + dt, 0.25)
 		while acc >= 1.0 / TICK_HZ and not give.is_empty():
 			acc -= 1.0 / TICK_HZ
+			if int(give["phase"]) == 0 and int(give["t"]) == 0 \
+					and not KFModels.here(KFModels.of_type(int(give["row"]["type"]))):
+				continue                    # frames drawn until its model is in (0x8005ded0)
 			var p := press
 			press = 0
 			if not give_step(give, p & KFPad.binding[KFPad.USE] if not KFPad.binding.is_empty() else 0, p != 0):

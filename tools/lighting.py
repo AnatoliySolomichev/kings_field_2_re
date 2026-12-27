@@ -510,7 +510,7 @@ def tiles_check(out=sys.stdout, seed=0x71, per=2, tiles=8):
     godot/scroll.gd's shader fogs corner by corner.
     tile_prims (the view's byte without 4) does the same; draw_tmd_object, for
     the tiles beside the eye, takes the corners' mean, which is worked out here
-    so, and how far the shader's own is from it is told. (Past eight times the
+    so, as the shader does it for them, and how far a corner's own is from it is told. (Past eight times the
     fog's depth from its near the game's cue runs over its halfword and the face
     comes back lit: class 63 at 24 320, and no cell has it.)"""
     import collections
@@ -598,7 +598,7 @@ def tiles_check(out=sys.stdout, seed=0x71, per=2, tiles=8):
                         first = f"level {lv}, tile {sid}, class {cls}, near {near}: the game {cs}, the port {want[:1]}, fog {lo} {hi} {t[:4]}"
     print(f"  the tiles' corners, against the game's own draw_tile over 28 levels: tile_prims {ok[0]} of {n[0]} faces "
           f"({fogged[0]} of them in the fog), draw_tmd_object {ok[1]} of {n[1]} ({fogged[1]}), "
-          f"where the port's corners are within {apart:.0f} of 255 of the face's mean", file=out)
+          f"where a corner by itself would be up to {apart:.0f} of 255 from the face's mean", file=out)
     if first:
         print(f"  first difference: {first}", file=out)
     return all(n) and ok == n

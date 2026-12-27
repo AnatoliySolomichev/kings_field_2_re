@@ -32,6 +32,7 @@ var look := PackedByteArray()         # tile_look as last given
 var look_image: ImageTexture
 var tiles := {}                       # a tile -> its Mesh out of tilesNN.gltf
 var own := {}                         # 2 * cell + layer -> [node, its bytes]
+var nigh := false                     # the cell in hand is draw_tmd_object's: view_table's 4 (0x8003bd78)
 
 
 # @port engine -- the terrain of a level: the scroll's node, the mesh's materials
@@ -57,6 +58,7 @@ func draw(v: KFView, table: PackedByteArray) -> void:
 	var now := PackedByteArray()
 	now.resize(SIDE * SIDE)
 	var seen := {}
+	nigh = false
 	if v == null or v.table.size() != KFView.CELLS:
 		for c in SIDE * SIDE:
 			_cell(c, now, seen)
@@ -64,6 +66,7 @@ func draw(v: KFView, table: PackedByteArray) -> void:
 		for i in KFView.CELLS:
 			if v.table[i] & 2 == 0:
 				continue
+			nigh = v.table[i] & 4 != 0
 			var cx: int = v.ox + i % KFView.W
 			var cz: int = v.oz + i / KFView.W
 			if cx >= 0 and cx < SIDE and cz >= 0 and cz < SIDE:
@@ -95,7 +98,7 @@ func _cell(c: int, now: PackedByteArray, seen: Dictionary) -> void:
 	var q := 4 * c
 	if g[o] == built[q] and g[o + 1] == built[q + 1] and g[o + 2] & 3 == built[q + 2] \
 			and g[o + 4] & 0x3F == built[q + 3]:
-		now[c] = 255                       # a texel of one byte has it as 1
+		now[c] = 255 if nigh else 200      # a texel of one byte has it as 1
 	elif _own(2 * c + 1, g[o], g[o + 1], g[o + 2] & 3, g[o + 4] & 0x3F):
 		seen[2 * c + 1] = true
 
@@ -109,6 +112,7 @@ func _own(k: int, tile: int, height: int, turn: int, cls: int) -> bool:
 	var is_now := [tile, height, turn, cls]
 	var have = own.get(k)
 	if have != null and have[1] == is_now:
+		(have[0] as MeshInstance3D).set_instance_shader_parameter("nigh", nigh)
 		return true
 	if tiles.is_empty():
 		_load_tiles()
@@ -131,6 +135,7 @@ func _own(k: int, tile: int, height: int, turn: int, cls: int) -> bool:
 	var c := k >> 1
 	nd.transform = place(c % SIDE, c / SIDE, height, turn)
 	_light(nd, turn, cls)
+	nd.set_instance_shader_parameter("nigh", nigh)
 	return true
 
 

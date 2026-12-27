@@ -166,13 +166,79 @@ static func skin(node: Node3D, model: int, who := KFPoseCache.NOBODY) -> Diction
 				idx[i] = where.get(key, -1)
 			# the active material: scroll.gd may have put its shader over the
 			# imported one, and a new mesh on the node drops the override
-			surfaces.append({"arrays": arrays, "idx": idx,
+			surfaces.append({"arrays": arrays, "idx": idx, "beside": _beside(arrays, where), "custom": custom_of(mesh, s),
 				"material": (mi as MeshInstance3D).get_active_material(s)})
 		(mi as MeshInstance3D).mesh = own
 		parts.append({"mesh": own, "surfaces": surfaces})
 	var sk := {"model": model, "parts": parts, "anim": -1, "clock": -1, "who": who, "want": [0x80, 0]}
 	KFPoseCache.skins[who] = sk
 	return sk
+
+
+# How a surface's custom arrays are packed, which add_surface_from_arrays has
+# to be told.
+# @port engine -- the custom channels' bits of a surface's format
+static func custom_of(mesh: Mesh, i: int) -> int:
+	if not mesh is ArrayMesh:
+		return 0
+	var all := 0
+	for at in [Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT]:
+		all |= Mesh.ARRAY_FORMAT_CUSTOM_MASK << at
+	return int((mesh as ArrayMesh).surface_get_format(i)) & all
+
+
+# The vertices of the model the corners beside each of a surface's are
+# (tools/level3d.py mates_of): the second's, the third's and the fourth's.
+# @port helper -- by their places, as skin has its own corners'
+static func _beside(arrays: Array, where: Dictionary) -> Array:
+	var one = arrays[Mesh.ARRAY_CUSTOM1]
+	var two = arrays[Mesh.ARRAY_CUSTOM2]
+	var four = arrays[Mesh.ARRAY_CUSTOM0]
+	if one == null or two == null or four == null:
+		return []
+	var out := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+	for i in range(0, (one as PackedFloat32Array).size(), 4):
+		var p := [Vector3(one[i], one[i + 1], one[i + 2]), Vector3(two[i], two[i + 1], two[i + 2]),
+			Vector3(four[i + 2], four[i + 3], two[i + 3])]
+		for k in 3:
+			out[k].append(int(where.get(Vector3i(roundi(p[k].x * 1000.0), roundi(-p[k].y * 1000.0), roundi(-p[k].z * 1000.0)), -1)))
+	return out
+
+
+# Those corners moved with the vertices, by which the depth cue goes over the
+# faces; only for a model as far as its fog (`dim`), nearer they say nothing.
+# @port engine -- a skin's custom arrays after its vertices
+static func _mates(arrays: Array, beside: Array, v: Array) -> void:
+	if beside.is_empty():
+		return
+	var one: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
+	var two: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM2]
+	var four: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
+	var b: PackedInt32Array = beside[0]
+	var c: PackedInt32Array = beside[1]
+	var d: PackedInt32Array = beside[2]
+	for i in b.size():
+		var o := 4 * i
+		if b[i] >= 0:
+			var p: Vector3i = v[b[i]]
+			one[o] = p.x / 1000.0
+			one[o + 1] = -p.y / 1000.0
+			one[o + 2] = -p.z / 1000.0
+		if one[o + 3] < -2.5:                # the first corner's alone
+			continue
+		if c[i] >= 0:
+			var q: Vector3i = v[c[i]]
+			two[o] = q.x / 1000.0
+			two[o + 1] = -q.y / 1000.0
+			two[o + 2] = -q.z / 1000.0
+		if d[i] >= 0:
+			var r: Vector3i = v[d[i]]
+			four[o + 2] = r.x / 1000.0
+			four[o + 3] = -r.y / 1000.0
+			two[o + 3] = -r.z / 1000.0
+	arrays[Mesh.ARRAY_CUSTOM1] = one
+	arrays[Mesh.ARRAY_CUSTOM2] = two
+	arrays[Mesh.ARRAY_CUSTOM0] = four
 
 
 # A skin at this animation and clock -- or, if the frame had no pose left for
@@ -189,8 +255,9 @@ static func animate(sk: Dictionary, anim: int, clock: int) -> void:
 # The vertices moved, the surfaces made again, when either has changed.
 # @port engine -- moves a skin's vertices to vertices() and rebuilds its surfaces
 static func _move(sk: Dictionary, anim: int, clock: int) -> void:
-	if anim == int(sk["anim"]) and clock == int(sk["clock"]):
+	if anim == int(sk["anim"]) and clock == int(sk["clock"]) and bool(sk.get("dim", true)) == bool(sk.get("dimmed", true)):
 		return
+	sk["dimmed"] = bool(sk.get("dim", true))
 	sk["anim"] = anim
 	sk["clock"] = clock
 	var v := vertices(int(sk["model"]), anim, clock)
@@ -207,5 +274,7 @@ static func _move(sk: Dictionary, anim: int, clock: int) -> void:
 					var p: Vector3i = v[j]
 					verts[i] = Vector3(p.x, -p.y, -p.z) / 1000.0
 			arrays[Mesh.ARRAY_VERTEX] = verts
-			own.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			if bool(sk.get("dim", true)):
+				_mates(arrays, sf["beside"], v)
+			own.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, int(sf["custom"]))
 			own.surface_set_material(own.get_surface_count() - 1, sf["material"])

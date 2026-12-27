@@ -77,6 +77,19 @@ static func here(model: int) -> bool:
 	return p != 0 and state(p) in [LET_GO, HERE]
 
 
+# The number of the level in hand, the first byte of its block, by which its
+# own models stand in model_table.
+# @port helper -- current_level_block
+static func level_block() -> int:
+	return int(KFGame.block[0]) if not KFGame.block.is_empty() else maxi(KFGame.level, 0)
+
+
+# A type's model: below 300 its own, above the level's.
+# @port helper -- model_of_type (0x80040568), whose copy tools/tmd.py model_of is
+static func of_type(type: int) -> int:
+	return type + 0x100 if type < 300 else type + 0x20 * level_block() + 0x100
+
+
 # render_walk's marks against what is in memory: a marked model with no block
 # asked for, a marked one let go wanted again, one not marked let go unless it
 # is still on its way.

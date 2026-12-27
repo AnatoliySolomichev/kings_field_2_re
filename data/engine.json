@@ -448,9 +448,8 @@
   "0x8003ab04": {
    "name": "draw_tmd_object",
    "kind": "drawing",
-   "status": "partial",
-   "port": "Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader",
-   "missing": "the depth cue per face, the mean of its three vertices -- the port's is per vertex (scroll.gd); the fog of no class a cell names begins under 6000 units, about as far as these tiles reach, so the two are a few of 255 apart at most"
+   "status": "done",
+   "port": "Godot's renderer draws the faces tools/level3d.py builds, lit by the cell's class and darkened with distance in scroll.gd's shader, the tiles terrain.gd has within two cells of the eye by the mean of each face's corners (tools/lighting.py --tiles, the game's own faces); the pieces a near face is cut into are for the console's bent textures"
   },
   "0x8003be50": {
    "name": "draw_cell_walk",

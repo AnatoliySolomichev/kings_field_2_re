@@ -115,7 +115,7 @@ func _part(k: int, counts: Array) -> void:
 	for n in counts:
 		var own := ArrayMesh.new()
 		for i in range(at, mini(at + int(n), mi.mesh.get_surface_count())):
-			own.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh.surface_get_arrays(i))
+			own.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh.surface_get_arrays(i), [], {}, KFAnim.custom_of(mi.mesh, i))
 			own.surface_set_material(own.get_surface_count() - 1, mi.get_active_material(i))
 		at += int(n)
 		out.append(own)
@@ -231,14 +231,7 @@ func ask_poses() -> void:
 			continue
 		var typ := KFObjTable.u16(k, 6)
 		KFPoseCache.ask(KFPoseCache.OBJECT + k, typ + 0x100,
-			KFAnim.moves(typ + 0x80 if typ < 300 else MO_COUNT + 0x20 * level_block() + typ - 300))
-
-
-# The number of the level in hand, the first byte of its block, by which its
-# own models stand in model_table.
-# @port helper -- current_level_block
-static func level_block() -> int:
-	return int(KFGame.block[0]) if not KFGame.block.is_empty() else maxi(KFGame.level, 0)
+			KFAnim.moves(typ + 0x80 if typ < 300 else MO_COUNT + 0x20 * KFModels.level_block() + typ - 300))
 
 
 # Whether the model of record k's type is in memory: model_ptr(model_of_type).
@@ -246,8 +239,7 @@ static func level_block() -> int:
 func model_here(k: int) -> bool:
 	if not KFModels.on:
 		return true
-	var typ := KFObjTable.u16(k, 6)
-	return KFModels.here(typ + 0x100 if typ < 300 else typ + 0x20 * level_block() + 0x100)
+	return KFModels.here(KFModels.of_type(KFObjTable.u16(k, 6)))
 
 
 # The test of each object against the frame's view, and its meshes in or out.
@@ -400,7 +392,7 @@ func keep_models() -> void:
 		elif typ >= 300 and typ < 300 + own.size():
 			own[typ - 300] = 1
 	KFModels.keep(0, 0x80, 0x100, flat, flat.size())
-	var block := level_block()
+	var block := KFModels.level_block()
 	KFModels.keep(1, 0x20 * block, KFModels.LEVEL + 0x20 * block, own, own.size())
 
 

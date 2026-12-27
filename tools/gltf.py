@@ -87,7 +87,7 @@ class Gltf:
             "extensions": {"KHR_materials_unlit": {}}})
         return len(self.materials) - 1
 
-    def primitive(self, pos, nrm, uv, col, fog=None, cell=None, lit=None):
+    def primitive(self, pos, nrm, uv, col, fog=None, cell=None, lit=None, mates=None):
         """Each list is one entry per vertex, three vertices to a triangle.
 
         `fog`, when given, is each vertex's (near, far) of the depth cue the
@@ -96,7 +96,9 @@ class Gltf:
         of and its (lighting class, turn), as TEXCOORD_2 and 3, which Godot
         hands a shader as CUSTOM0 (godot/terrain.gd); for the effects, the
         corner of its quad a triangle lacks and which its own is
-        (godot/effects.gd faced).
+        (godot/effects.gd faced). `mates`, eight floats a vertex, are the other
+        corners of its face and how the depth cue goes over it, TEXCOORD_4 to 7,
+        a shader's CUSTOM1 and 2 (tools/level3d.py mates_of).
         """
         n = len(pos)
         xs = [p[0] for p in pos]
@@ -123,6 +125,10 @@ class Gltf:
                 attrs[name] = self._acc(
                     struct.pack(f"<{n * 2}f", *[float(c) for p in pairs for c in p]),
                     "VEC2", FLOAT, n, ARRAY_BUFFER)
+        for i in range(4 if mates else 0):
+            attrs[f"TEXCOORD_{4 + i}"] = self._acc(
+                struct.pack(f"<{n * 2}f", *[float(c) for p in mates for c in p[2 * i:2 * i + 2]]),
+                "VEC2", FLOAT, n, ARRAY_BUFFER)
         return {"attributes": attrs, "indices": ia}
 
     def write(self, path, prims, name="level", node=None):

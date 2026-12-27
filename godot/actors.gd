@@ -622,6 +622,8 @@ func _animate(k: int) -> void:
 	if not skins.has(k):
 		return
 	var a: Dictionary = actors[k]
+	if player != null and player.get("gx") != null:       # no class a cell names fogs under 6000 units
+		skins[k]["dim"] = maxi(absi(int(a["px"]) - int(player.gx)), absi(int(a["pz"]) - int(player.gz))) > 4000
 	KFAnim.animate(skins[k], int(a.get("anim", 0x80)) & 0xFF, int(a.get("clock", 0)))
 
 

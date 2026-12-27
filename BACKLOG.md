@@ -1703,9 +1703,15 @@ each one is also in its function's marker, as `partial` and what differs:
   FORMATS.md, "Which models are in memory"): 200 of 200 runs of the game's own
   `models_keep`, block by block. A scene run by itself, not from the title,
   has every model at hand, and so have the checks, whose game side is given
-  them; with F4 on nothing waits (IMPROVEMENTS.md 6). object_give, which draws
-  frames until the thing's model is in before it lets USE take it, does not
-  wait here: the thing is there a few frames after its flight begins.
+  them; with F4 on nothing waits (IMPROVEMENTS.md 6).
+* **What the two figures at 100 % still leave out**, 2026-12-27, all of it
+  small: the drive's arm (below); the 77 KB the poses' vertices share
+  (`posecache.gd`); a gouraud face drawn by `model_prims_flag40`, whose cue goes
+  corner by corner where the port has the first corner's (what is drawn with
+  +2's 0x40); and `draw_tile` turning to the far walker for a near tile when the
+  frame's packets run short (`0x8003bd64`), which a window has no end of. And a
+  figure says there is a copy, not that every screen has been looked at beside
+  the console: PLAYTEST.md is for that.
 * **The sound banks come in off the disc in pieces**, since 2026-12-27:
   `audio.gd vab_load`, `_vab_step` and `vab_upload` over `disc.gd`'s ring of
   requests (FORMATS.md, "A bank on its way"), 160 of 160 loads as the game's

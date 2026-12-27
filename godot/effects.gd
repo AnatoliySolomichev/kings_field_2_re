@@ -4671,7 +4671,7 @@ static func faced(mesh: Mesh) -> ArrayMesh:
 			var b := had[order[j - j % 3 + (j + 1) % 3]]
 			var c := had[order[j - j % 3 + (j + 2) % 3]]
 			one.append_array([b.x, b.y, b.z, 2.0])
-			two.append_array([c.x, c.y, c.z, 0.0])
+			two.append_array([c.x, c.y, c.z, float(j % 3)])
 			quad.append_array((has as PackedFloat32Array).slice(4 * order[j], 4 * order[j] + 4) if has is PackedFloat32Array else [0.0, 0.0, 0.0, 0.0])
 		made[Mesh.ARRAY_CUSTOM0] = quad
 		made[Mesh.ARRAY_CUSTOM1] = one

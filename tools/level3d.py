@@ -305,12 +305,13 @@ def tiles_of(lv, g, out, mats, vram):
             nrm = (raw[0] / 4096.0, -raw[1] / 4096.0, -raw[2] / 4096.0)
             pts = [place(obj.verts[i]) for i in pr.verts]
             bag = groups.setdefault((pr.tpage, pr.clut, bool(pr.mode & 2)),
-                                    ([], [], [], [], [], [], []))
+                                    ([], [], [], [], [], [], [], []))
+            mode = OWN if len(pr.norms) >= len(pr.verts) else TILE + (MEAN4 if pr.quad else MEAN3)
             for order in FRONT[:1 + pr.quad]:      # draw_tmd_object's NCLIP, as the models' (emit_object)
                 for i in order:
                     u, v = pr.uvs[i]
-                    for lst, x in zip(bag, (pts[i], nrm, (u / 256.0, v / 256.0), tuple(rgb),
-                                            fog, cell, (cls, turn))):
+                    for lst, x in zip(bag, (pts[i], nrm, (u / 256.0, v / 256.0), tuple(rgb), fog,
+                                            (W * cell[1] + cell[0], 4 * cls + turn), *mates_of(pts, i, mode))):
                         lst.append(x)
         return True
 
@@ -326,7 +327,8 @@ def tiles_of(lv, g, out, mats, vram):
 
 def build_gltf(lv, out="out/godot", limit=None):
     """The level as glTF, one node, `level<lv>`: every tile of the grid the
-    loader leaves, each vertex with its cell, its class and its turn, by which
+    loader leaves, each vertex with its cell, its class and its turn -- 80 z + x and 4 class +
+    turn, TEXCOORD_2 -- by which
     godot/terrain.gd leaves out what the frame does not draw and the shader
     lights the rest off tile_look; the light in the vertex colours is the first
     frame's, for a viewer without either. Beside it drawnNN.bin, the four bytes
@@ -710,6 +712,29 @@ def material_for(g, mats, out, lv, key, vram, lit4=True):
 FRONT = ((0, 2, 1), (1, 2, 3))      # a primitive's triangles as glTF winds a face the game's NCLIP lets by
 
 
+# How the depth cue goes over a face: each corner's own (0); one for the whole
+# face, the mean of its three corners' (1) or its four (2), as the models'
+# walkers have a flat face (0x80035f34); or its first corner's (3), as
+# they have a gouraud one. A tile's 1 and 2 are for when it is near alone
+# (TILE more): draw_tmd_object has a flat face so, a gouraud one corner by
+# corner, and tile_prims every one corner by corner.
+OWN, MEAN3, MEAN4, FIRST, TILE = 0, 1, 2, 3, 10
+
+
+def mates_of(pts, i, mode):
+    """The corner i of a face with the others beside it, for godot/scroll.gd's
+    shader to work out each one's depth: (x and y of the fourth), (x, y, z of
+    the second, -mode), (x, y, z of the third, z of the fourth) -- the first
+    pair TEXCOORD_3, the rest TEXCOORD_4 to 7. For FIRST the second is the
+    face's first."""
+    if mode == FIRST:
+        b = c = d = pts[0]
+    else:
+        rest = [pts[k] for k in range(len(pts)) if k != i]
+        b, c, d = rest[0], rest[1], rest[2] if len(rest) > 2 else rest[0]
+    return (d[0], d[1]), (*b, -float(mode), *c, d[2])
+
+
 def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0), quads=None):
     """Append one model's triangles into `groups`, keyed by (tpage, clut, semi).
 
@@ -742,7 +767,9 @@ def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0), quads=N
     rgb, and `normal_of` maps a model normal the same way `place` maps a vertex.
     `quads`, a dict, takes for each corner in `groups` the one its triangle
     lacks of the primitive's four, and which it is itself: 0 of a triangle, 1
-    of a quad's first half, 2 to 4 the corners of the second, in their order.
+    of a quad's first half, 2 to 4 the corners of the second, in their order;
+    8 more of a gouraud face. The last two lists of a group are each corner's
+    mates (mates_of).
     """
     for obj in objs:
         for pr in obj.prims:
@@ -762,19 +789,24 @@ def emit_object(objs, place, colour, groups, normal_of=None, fog=(0, 0), quads=N
             if len(pts) < (4 if pr.quad else 3):
                 continue
             bag = groups.setdefault((pr.tpage, pr.clut, bool(pr.mode & 2)),
-                                    ([], [], [], [], []))
+                                    ([], [], [], [], [], [], []))
+            round_ = len(pr.norms) >= len(pr.verts)
+            mode = FIRST if round_ else MEAN4 if pr.quad else MEAN3
             for half, tri in enumerate(FRONT[:1 + pr.quad]):
                 for at, i in enumerate(tri):
                     rgb = rgbs[i]
                     if quads is not None:
                         quads.setdefault((pr.tpage, pr.clut, bool(pr.mode & 2)), []).append(
-                            (*pts[3 - 3 * half], 2 + at if half else 1) if pr.quad else (0.0, 0.0, 0.0, 0))
+                            (*pts[3 - 3 * half], (2 + at if half else 1) + 8 * round_) if pr.quad
+                            else (*pts[0], 8 * round_))
                     bag[0].append(pts[i])
                     bag[1].append(nrms[i])
                     u, v = pr.uvs[i]
                     bag[2].append((u / 256.0, v / 256.0))
                     bag[3].append((rgb[0], rgb[1], rgb[2], rgb[3] if len(rgb) > 3 else 1.0))
                     bag[4].append(fog)
+                    for lst, x in zip(bag[5:], mates_of(pts, i, mode)):
+                        lst.append(x)
 
 
 ACTOR_TABLE, ACTOR_STRIDE, ACTOR_SLOTS = 0x80185DA8, 0x88, 128
@@ -834,8 +866,8 @@ def build_actors_gltf(lv, out="out/godot"):
                     lambda raw: shade(raw, llm, lcm, bk), groups,
                     fog=fog_of(look, c[9] & 0x3F))
         prims = []
-        for key, (pos, nrm, uv, col, fogs) in groups.items():
-            pr = g.primitive(pos, nrm, uv, col, fogs)
+        for key, (pos, nrm, uv, col, fogs, fourth, mates) in groups.items():
+            pr = g.primitive(pos, nrm, uv, col, fogs, [(0, 0)] * len(pos), fourth, mates)
             pr["material"] = material_for(g, mats, out, lv, key, vram)
             prims.append(pr)
             ntri += len(pos) // 3
@@ -922,9 +954,12 @@ def build_effects_gltf(lv, out="out/godot"):
                         lambda raw: shade_opaque(raw, llm, lcm, bk), groups,
                         fog=fog_of(look, 0), quads=quads)
             prims = []
-            for key, (pos, nrm, uv, col, fogs) in groups.items():
-                four = [None if m in anim.BANK_ANIMATED else [q[i:i + 2] for q in quads[key]] for i in (0, 2)]
-                pr = g.primitive(pos, nrm, uv, col, fogs, *four)
+            for key, (pos, nrm, uv, col, fogs, fourth, mates) in groups.items():
+                if m in anim.BANK_ANIMATED:         # its corners move (godot/anim.gd), as a creature's
+                    more = [(0, 0)] * len(pos), fourth, mates
+                else:
+                    more = [[q[i:i + 2] for q in quads[key]] for i in (0, 2)]
+                pr = g.primitive(pos, nrm, uv, col, fogs, *more)
                 pr["material"] = material_for(g, mats, out, lv, key, vram, lit4=False)
                 prims.append(pr)
                 keys.add(key)
@@ -1017,7 +1052,7 @@ def build_props_gltf(lv, out="out/godot"):
                         lambda raw: shade_opaque(raw, llm, lcm, bk), groups,
                         fog=fog_of(look, PROP_CLASS))
             prims = []
-            for key, (pos, nrm, uv, col, fogs) in groups.items():
+            for key, (pos, nrm, uv, col, fogs, *_mates) in groups.items():
                 pr = g.primitive(pos, nrm, uv, col, fogs)
                 pr["material"] = material_for(g, mats, out, lv, key, vram, lit4=False)
                 prims.append(pr)
@@ -1061,7 +1096,7 @@ def build_held_gltf(lv, out="out/godot", weapons=HELD_WEAPONS):
                     lambda raw: shade_opaque(raw, llm, lcm, bk), groups,
                     fog=fog_of(look, 0))
         prims = []
-        for key, (pos, nrm, uv, col, fogs) in groups.items():
+        for key, (pos, nrm, uv, col, fogs, *_mates) in groups.items():
             pr = g.primitive(pos, nrm, uv, col, fogs)
             pr["material"] = material_for(g, mats, out, lv, key, vram, lit4=False)
             prims.append(pr)
@@ -1256,8 +1291,8 @@ def build_objects_gltf(lv, out="out/godot"):
 
     def prims_of(bags):
         out_prims, n = [], 0
-        for key, (pos, nrm, uv, col, fogs) in bags.items():
-            p = g.primitive(pos, nrm, uv, col, fogs)
+        for key, (pos, nrm, uv, col, fogs, fourth, mates) in bags.items():
+            p = g.primitive(pos, nrm, uv, col, fogs, [(0, 0)] * len(pos), fourth, mates)
             p["material"] = material_for(g, mats, out, lv, key, vram)
             out_prims.append(p)
             n += len(pos) // 3
@@ -1861,7 +1896,7 @@ def build_sky_gltf(lv, out="out/godot"):
     vram = object_vram(lv)
     prims = []
     ntri = 0
-    for key, (pos, nrm, uv, col, fogs) in groups.items():
+    for key, (pos, nrm, uv, col, fogs, *_mates) in groups.items():
         p = g.primitive(pos, nrm, uv, col, fogs)
         p["material"] = material_for(g, mats, out, lv, key, vram)
         prims.append(p)
