@@ -221,6 +221,11 @@ func _ready() -> void:
 				models.remove_child(ob)
 				holder.add_child(ob)
 				KFProps.blend_modes(ob)      # the rates, as the GPU blends them
+				if mk in POSED:              # their faces move: KFAnim's skin
+					continue
+				for mi in [ob] + ob.find_children("*", "MeshInstance3D", true, false):
+					if mi is MeshInstance3D and (mi as MeshInstance3D).mesh != null:
+						(mi as MeshInstance3D).mesh = faced((mi as MeshInstance3D).mesh)
 			templates[mk] = holder
 
 
@@ -4597,40 +4602,59 @@ func _draw_plain(k: int, s: int, node: Node3D, model: int, eye: Transform3D, pit
 	if m[s + 8] & 0xC == 0xC:
 		node.transform = on_pane(node.transform, eye)
 	_light(k, s, node, eye_cell)
+	var bias := -0x3C                  # what the depth of each of its faces is put off by: 0xf0 more for a place not under the eye, but with the flags' 0x80
+	if m[s + 8] & 0xC == 0xC:
+		bias = NO_BIAS
+	elif m[s + 9] & 0x80 == 0 and s32(s + 0x1C) <= roundi(-eye.origin.y * 1000.0):
+		bias += 0xF0
 	for mi in (lit[k][1] if lit.has(k) else []):
-		(mi as VisualInstance3D).layers = 0 if past_gpu(_quad((mi as MeshInstance3D).mesh), eye.affine_inverse() * (mi as Node3D).global_transform) else 1
+		(mi as GeometryInstance3D).set_instance_shader_parameter("bias", float(bias))
 
 
-# The console's GPU draws no face wider than 1023 dots or taller than 511
-# from one corner to another, so a spark that flies into the eye is gone where
-# it would cover the screen. The port asks it of a model that is one quad, as
-# the sparks are; `at` its corners by threes, `t` what puts them in the eye's
-# space. A corner's place on the screen is held within 1024 dots, as the GTE
-# holds it.
-# @port engine -- the GPU's largest face, for an effect of a single quad
-static func past_gpu(at: PackedVector3Array, t: Transform3D) -> bool:
-	for i in range(0, at.size(), 3):
-		var lo := Vector2(INF, INF)
-		var hi := -lo
-		for j in 3:
-			var v := t * at[i + j]
-			var on := (Vector2(v.x, v.y) * 200.0 / maxf(-v.z, 0.001)).clamp(Vector2(-1024, -1024), Vector2(1023, 1023))
-			lo = lo.min(on)
-			hi = hi.max(on)
-		if hi.x - lo.x <= 1023.0 and hi.y - lo.y <= 511.0:
-			return false
-	return not at.is_empty()
+const POSED := [0x51, 0x5A, 0x5B]   # the bank's three with animations (tools/anim.py BANK_ANIMATED)
+const NO_BIAS := 1000000             # laid on the screen: no face asked how near it is
 
 
-static var quads := {}                # a mesh -> its corners by threes when it is one quad, else none
-
-
-# @port helper -- a mesh's one quad for past_gpu
-static func _quad(mesh: Mesh) -> PackedVector3Array:
-	if not quads.has(mesh):
-		var faces := mesh.get_faces() if mesh != null else PackedVector3Array()
-		quads[mesh] = faces if faces.size() == 6 else PackedVector3Array()
-	return quads[mesh]
+# The faces of an effect's model apart, each corner with the other two beside
+# it (CUSTOM1, its w 2, and CUSTOM2), so that scroll.gd's shader can leave out
+# the ones the console does: a face wider than 1023 dots or taller than 511,
+# which its GPU does not draw, one that NCLIP finds turned away by corners held to
+# the GTE's 1024 dots (a corner behind the eye turns it), and one whose depth, a quarter of its corners'
+# mean and the bias, falls out of the ordering table (0x80037f50). It is what
+# keeps a fire ball that bursts about the eye from filling the screen: of the
+# sixty-four faces of each of its eight spheres three or five are left.
+# @port engine -- a mesh whose shader knows a corner's face
+static func faced(mesh: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		var ar := mesh.surface_get_arrays(i)
+		var ix = ar[Mesh.ARRAY_INDEX]
+		var order: PackedInt32Array = ix if ix != null and (ix as PackedInt32Array).size() > 0 \
+			else PackedInt32Array(range((ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
+		var had: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+		var made := []
+		made.resize(Mesh.ARRAY_MAX)
+		for kind in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+			if ar[kind] == null:
+				continue
+			var to = ar[kind].duplicate()
+			to.resize(order.size())
+			for j in order.size():
+				to[j] = ar[kind][order[j]]
+			made[kind] = to
+		var one := PackedFloat32Array()
+		var two := PackedFloat32Array()
+		for j in order.size():
+			var b := had[order[j - j % 3 + (j + 1) % 3]]
+			var c := had[order[j - j % 3 + (j + 2) % 3]]
+			one.append_array([b.x, b.y, b.z, 2.0])
+			two.append_array([c.x, c.y, c.z, 0.0])
+		made[Mesh.ARRAY_CUSTOM1] = one
+		made[Mesh.ARRAY_CUSTOM2] = two
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, made, [], {},
+			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+		out.surface_set_material(i, mesh.surface_get_material(i))
+	return out
 
 
 var lit := {}                      # slot -> [its node, its meshes, [mesh, surface, world material, its own]..., the rate, the light's key, the palette row]

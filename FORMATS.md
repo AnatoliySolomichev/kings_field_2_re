@@ -7687,6 +7687,17 @@ spells up to flame name, and the marks' 0x40 and 0x57 were not among them,
 nor freeze's, thedek's or the weapons' magic's. It bakes all 58 that hold
 a TMD now (`tools/level3d.py EFFECT_MODELS`).
 
+**Which of its faces are drawn, and how deep.** `model_prims_semi` takes a face NCLIP
+finds positive -- by corners the GTE holds within 1024 dots, and divides by no less
+than H / 2 = 100 -- and files it whole at (sz1 + sz2 + sz3) / 12 plus the caller's
+bias: -0x3c for an effect, 0xf0 more for a place level with the eye or above it
+(`0x8003e6b8`; not with the flags' 0x80), 0x14 for `+8` 0xc. No depth, or a sum outside 0..0x1fff,
+and it is not filed (`0x80037f50`). And the GPU leaves out a triangle with two corners
+more than 1023 dots apart across or 511 down. So a spell that bursts about the eye
+loses nearly all its faces, and one that stands in the floor shows over it. The port
+does all of it in `scroll.gd`'s shader, for the bank's models that are not
+posed (`effects.gd faced`).
+
 **The light and the rate.** Each of the four arms hands `draw_model_plain`
 the same five more (`0x80041744` the first): the floor `+0xa` as `a0`, the
 second class `+0xc`, how far `+0x12`, the draw flags `+9` and `+4`. So an

@@ -54,6 +54,7 @@ func _ready() -> void:
 		for n in objs.find_children("b*", "Node3D", true, false):
 			if str(n.name).length() == 4 and str(n.name).substr(1).is_valid_int():
 				bills.append(n)
+	_near_trees(KFGame.enhanced)
 	if not FileAccess.file_exists("res://props.json"):
 		_draw_all()
 		return
@@ -190,6 +191,22 @@ func _see_through(on: bool) -> void:
 	see_through = on
 	for m in flame_mats:
 		(m as BaseMaterial3D).albedo_color = Color(1.0, 1.0, 1.0, SEE_THROUGH if on else 1.0)
+	_near_trees(on)
+
+
+# The console's GPU draws no face taller than 511 dots (effects.gd faced),
+# and a tree stands flat before the eye, all its faces as near and as large:
+# sixteen of 768 units a side, gone inside 300 units of the eye, or one of
+# 3072 (types 328 to 330), gone inside 1200. scroll.gd's shader asks it of each
+# with the side given here; none with the improvements on (IMPROVEMENTS.md 5).
+# @port engine -- the GPU's largest face, for the trees
+func _near_trees(stay: bool) -> void:
+	for b in bills:
+		for mi in [b] + (b as Node3D).find_children("*", "MeshInstance3D", true, false):
+			if mi is MeshInstance3D and (mi as MeshInstance3D).mesh != null:
+				var at := (mi as MeshInstance3D).mesh.get_faces()
+				var side := (at[0] - at[1]).abs().max((at[1] - at[2]).abs()) * 1000.0 if at.size() > 2 else Vector3.ZERO
+				(mi as MeshInstance3D).set_instance_shader_parameter("face", 0.0 if stay else side.y)
 
 
 # The GPU's rates, for a model drawn by Godot's own materials rather than the

@@ -1969,12 +1969,19 @@ came out alike to a few of 255. What did not, and is now:
   before the eye (FORMATS.md, "The four matrices"): the first stood in a heap low on
   the right, the second were a band under the eye and are one across the middle;
 * **level 25 has no sky** (FORMATS.md, "The sky"): the earth is F4's now;
-* **a spark that flies into the eye is gone** where it would cover the screen: the
-  GPU draws no face wider than 1023 dots or taller than 511 (`effects.gd past_gpu`).
+* **a spell that bursts about the eye does not fill the screen**: the GPU draws no face
+  wider than 1023 dots or taller than 511, and a face whose depth and its bias fall out
+  of the ordering table is not filed, so of a fire ball's spheres of sixty-four
+  faces three or five are left (`effects.gd faced`, `scroll.gd`'s shader), where the port
+  drew them all, one added to another, and all was yellow. The shader puts a face as
+  the console does where a corner of it is behind the eye or within H / 2 of it, and
+  as deep as the table has it, the mean of its corners less 240 units, or 720
+  more for an effect level with the eye or above it: a ring's foot shows through the floor it stands in;
 * **a wall lit past white fogs from white** (`tile_prims`: NCCS, whose colour is held to
   a byte, then DPCS), where the port fogged the light as it stood and then held it:
   with the brightness turned up the walls stayed too light into the distance.
-Left as it is: a large face of a wall, a creature or a big spell that the console drops
+* **a tree goes as the eye comes to it**, for the same limit (`props.gd _near_trees`).
+Left as it is: a large face of a wall or a creature that the console drops
 for the same reason, or for a corner behind the eye, is drawn here, clipped.
 
 **Found later, and checked: which movie plays, and where the game goes when it is left (2026-12-26).**

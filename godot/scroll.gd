@@ -82,8 +82,16 @@ instance uniform vec3 cm1 = vec3(0.0);
 instance uniform vec3 cm2 = vec3(0.0);
 instance uniform vec3 bkl = vec3(0.0);
 instance uniform vec2 fogl = vec2(0.0);
+instance uniform float face = 0.0;
+instance uniform float bias = 0.0;
 varying float cue;
 varying vec3 base;
+// a corner on the console's screen, in dots, as RTPS leaves it, and its depth
+vec3 dot_of(vec3 v) {
+	float far = clamp(floor(-v.z * 1000.0), 0.0, 65535.0);
+	vec2 at = vec2(v.x, -v.y) * 1000.0 * (far > 100.0 ? 200.0 / far : 2.0);
+	return vec3(clamp(floor(at + vec2(160.0, 120.0)), -1024.0, 1023.0), far);
+}
 void vertex() {
 	float z = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z * 1000.0;
 	base = lit4 ? COLOR.rgb * COLOR.rgb * 4.0 : COLOR.rgb;
@@ -116,6 +124,35 @@ void vertex() {
 		: clamp((z - nearz) / (farz - nearz), 0.0, %.6f);
 	if (viewed && texelFetch(drawn, ivec2(floor(CUSTOM0.xy + 0.5)), 0).r < 0.5) {
 		VERTEX = vec3(0.0);        // a tile terrain.gd does not draw this frame: nowhere
+	}
+	bool held = false;             // a corner of its face is nearer than the GTE divides by, or behind the eye
+	float filed = -1.0;           // how deep its face is filed, in metres
+	vec3 dot3 = vec3(0.0);
+	if (CUSTOM1.w > 1.5 && bias < 100000.0) {      // an effect's face (effects.gd faced)
+		vec3 a = dot_of((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+		vec3 b = dot_of((MODELVIEW_MATRIX * vec4(CUSTOM1.xyz, 1.0)).xyz);
+		vec3 c = dot_of((MODELVIEW_MATRIX * vec4(CUSTOM2.xyz, 1.0)).xyz);
+		vec3 size = max(a, max(b, c)) - min(a, min(b, c));
+		float depth = floor((a.z + b.z + c.z) / 12.0);
+		float turned = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);      // NCLIP
+		if (turned <= 0.0 || size.x > 1023.0 || size.y > 511.0 || depth < 1.0 || depth + bias < 0.0 || depth + bias > 8191.0) {
+			VERTEX = vec3(0.0);
+		} else {
+			filed = max((depth + bias) * 0.004, 0.06);
+			held = min(a.z, min(b.z, c.z)) <= 100.0;      // where RTPS leaves it, then, and flat as the GPU draws it
+			dot3 = a;
+		}
+	}
+	if (face * 200.0 > 511.0 * z) {
+		VERTEX = vec3(0.0);        // a tree so near that a face of it is taller than the GPU draws (props.gd)
+	}
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (filed > 0.0) {             // the whole face as deep as the ordering table has it
+		vec4 at = PROJECTION_MATRIX * vec4(0.0, 0.0, -filed, 1.0);
+		if (held) {
+			POSITION = vec4((dot3.x - 160.0) / 200.0 * PROJECTION_MATRIX[0][0], (120.0 - dot3.y) / 200.0 * PROJECTION_MATRIX[1][1], 0.0, 1.0);
+		}
+		POSITION.z = at.z / at.w * POSITION.w;
 	}
 }
 void fragment() {
