@@ -1273,6 +1273,16 @@ throws, and whether a session recorded with a window replays through it, is
 open. To see it: `python3 -c "import sys; sys.path.insert(0, 'tools');
 import playlog; print(playlog.replay('20261108-203500', key=0, until=3000))"`
 and `out/run/20261108-203500/replay/emulator.log`.
+**Open, found 2026-12-29 by `tools/beside.py --alone`:** gone on with through a
+change of level on the pad alone, the port comes out where the game does, but in
+two of four with other creatures: `20261108-203500:1` (0 to 4; slot 31's yaw, the
+game 950, the port 2235) and `20261112-143912:2` (1 to 5; slot 4's, 743 and 181),
+`rand` elsewhere in both as the game's loop goes on. `20261109-110301:3` (4 to 0) and
+`20261111-190512:14` (13 to 1) go on alike. `recorded.py --live` does not see it: it
+puts the port anew after a change. Giving the port the recording's vertical blanks changes nothing.
+Not looked into; the second half of a change, which the game spreads over 20 to
+100 frames and the port does at once, is the first suspect.
+
 ## 12. The port against the game
 
 Every function in `godot/` now says what it is in the game (AGENT.md, "The port

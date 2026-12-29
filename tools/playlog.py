@@ -140,10 +140,11 @@ def sandbox(s, key):
     return d, state
 
 
-def replay(s, key=0, until=0, dump=None, events=None, script="replay.lua"):
+def replay(s, key=0, until=0, dump=None, events=None, script="replay.lua", window=False):
     """The emulator over session s from keyframe `key`: the report, as text.
     `script` is the Lua it runs, replay.lua or a recorder that arms its
-    breakpoints and runs replay.lua itself (emu/bp30.lua)."""
+    breakpoints and runs replay.lua itself (emu/bp30.lua). `window`: where it
+    can be watched (tools/beside.py)."""
     d, state = sandbox(s, key)
     k = next(t for t in keys(s) if t[0] == key)
     report = os.path.join(d, "report.txt")
@@ -156,7 +157,7 @@ def replay(s, key=0, until=0, dump=None, events=None, script="replay.lua"):
     stuck = ""
     with open(os.path.join(d, "emulator.log"), "w") as log:
         try:
-            subprocess.run([APP, "-no-ui", "-stdout", "-bios", BIOS, "-iso", CUE, "-run",
+            subprocess.run([APP, *([] if window else ["-no-ui"]), "-stdout", "-bios", BIOS, "-iso", CUE, "-run",
                             "-interpreter", "-lua_stdout", "-dofile",
                             os.path.join(EMU, script)], cwd=d, env=env, stdout=log,
                            stderr=subprocess.STDOUT, timeout=120 + 3 * n / SPEED)

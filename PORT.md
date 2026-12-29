@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-2243 functions in 95 files: **909 reproduce
-code of the game** and 1334 are the port's own
-(412 check, 60 data, 341 engine, 521 helper). 1018 markers, 2113 addresses cited in
+2257 functions in 96 files: **909 reproduce
+code of the game** and 1348 are the port's own
+(426 check, 60 data, 341 engine, 521 helper). 1018 markers, 2113 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -571,6 +571,27 @@ and to the markers -- a routine is the logic's or the engine's.
 | [`given`](godot/barrels.gd#L180) | `game:0x8005ea18` object_interact+0x748 | verified |
 | [`entry0`](godot/barrels.gd#L192) | — port's own, *check*: the walk and the gives run through, for the self-test | |
 | [`_s32`](godot/barrels.gd#L209) | — port's own, *helper*: a word as signed | |
+
+### [`godot/beside.gd`](godot/beside.gd)
+
+The whole file is the port's own: **check** — the running game on a recording's pad, in a window beside the emulator.
+
+| function | in the game | status |
+| --- | --- | --- |
+| [`_initialize`](godot/beside.gd#L37) | — port's own, *check*: the file, the emulator's line and the panel | |
+| [`_emulators`](godot/beside.gd#L54) | — port's own, *check*: the emulator's frame, or -1 before its first | |
+| [`_process`](godot/beside.gd#L67) | — port's own, *check*: a frame of the port's when it is due: a pass once the emulator is through with the last, its blanks by the clock | |
+| [`_long`](godot/beside.gd#L101) | — port's own, *check*: never given up: the recording goes on without it (_goes_by) | |
+| [`_begins`](godot/beside.gd#L106) | — port's own, *check*: where a sequence begins, and a clean sheet | |
+| [`_goes_by`](godot/beside.gd#L117) | — port's own, *check*: a pass of the game's the port is not through its own for | |
+| [`_on_to_next`](godot/beside.gd#L128) | — port's own, *check*: the next pass, of this sequence, of what lies after it, or of the one that follows | |
+| [`_passed`](godot/beside.gd#L138) | — port's own, *check*: the port's pass through: beside the game's, and nothing put right | |
+| [`_differs_now`](godot/beside.gd#L170) | — port's own, *check*: a pass that is not the game's, the first of them kept | |
+| [`_home`](godot/beside.gd#L179) | — port's own, *check*: the port put where the emulator stands: on another level, where the next sequence begins | |
+| [`_came_out`](godot/beside.gd#L191) | — port's own, *check*: the sequence after this one gone on with, nothing put into the port, or the end | |
+| [`_panel`](godot/beside.gd#L203) | — port's own, *check*: what the panel says: the frames, the first difference and how far apart the two are | |
+| [`_apart`](godot/beside.gd#L217) | — port's own, *check*: the player and the creatures of the two, now | |
+| [`_counted`](godot/beside.gd#L245) | — port's own, *check*: what the whole of it came to | |
 
 ### [`godot/boot.gd`](godot/boot.gd)
 

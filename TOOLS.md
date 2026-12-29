@@ -2840,6 +2840,21 @@ they are written, since the game never shows both. Before this a sign read
 beside the emulator showed nothing in the port, neither the words nor the
 darkening (a player's report, the Statue of the Hero on level 0).
 
+**`tools/beside.py`** is the other way about: the port plays, on the pad of a
+recorded session, and the emulator plays the same session in a window beside it.
+
+```
+python3 tools/beside.py                          the sessions and their keyframes
+python3 tools/beside.py SESSION[:KEY] [--frames N]     both windows, N frames from the keyframe (900)
+python3 tools/beside.py SESSION[:KEY] --alone    no window and no emulator: how far the port gets
+```
+
+The port is put where the keyframe stands and is given the words of the pad and
+nothing more (`godot/beside.gd`, over `livecheck.gd`); it waits for the emulator
+at every frame, and is never put right unless Home is pressed. The panel says
+the first frame that differed and in what, and how far the two are apart. On
+2026-12-29, 900 frames from each of six keyframes: every pass alike (5 329).
+
 What follows is the older way, by hand, with `bp16.lua`, which compares the
 movement frame by frame.
 
