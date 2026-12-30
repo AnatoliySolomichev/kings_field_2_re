@@ -954,16 +954,17 @@ func hit_slot(k: int) -> int:
 # @port engine -- KFLevelIn.entry18 over loot.gd's bytes, its writes and calls acted out
 func _level_hit(k: int, dmg: int, attacks: Array) -> int:
 	var lt := get_node_or_null("../Loot")
-	if lt == null or not lt.has_method("_bytes") or not (level in [0, 12, 26]):
+	var lv := KFCrossing.code_of(level)
+	if lt == null or not lt.has_method("_bytes") or not (lv in [0, 12, 26]):
 		return dmg
 	var w: Dictionary = lt._bytes()
 	var m: Dictionary = w["m"]
 	KFLevelIn.wr(m, KFLevelIn.A(k, 0x1A), int(actors[k].get("hp", 0)), 2)
-	var got := KFLevelIn.entry18(level, m, k, dmg, attacks)
+	var got := KFLevelIn.entry18(lv, m, k, dmg, attacks)
 	lt._bytes_back(w)
 	lt._act(m["calls"])
 	if got != dmg:
-		KFInfo.note("hit: level %d's hook leaves creature %d %d of %d" % [level, k, got, dmg])
+		KFInfo.note("hit: level %d's hook leaves creature %d %d of %d" % [lv, k, got, dmg])
 	return got
 
 

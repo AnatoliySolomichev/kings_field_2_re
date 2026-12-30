@@ -17,33 +17,41 @@ extends RefCounted
 # very frame the recording has it. The head goes further than NEAR sectors in
 # four seventy-fifths of a second and nearer at once; a read's first sector
 # takes one of them, its second fifteen more, and each after it half of one;
-# and the commands are answered in some fiftieth of a blank, by which a bank's
+# and the commands are answered in some hundredth of a blank, by which a bank's
 # piece of 20 sectors, a third of a second, just misses the fifth frame. So a
 # model of one sector is there almost at once and one of two is not. Until
-# 2026-12-28 every read was 16.5 blanks and its sectors.
+# 2026-12-28 every read was 16.5 blanks and its sectors, and until 2026-12-30 the
+# time went by tenths of a blank, so that thirteen models one after another were
+# a tenth late, and a pass once with them.
 #
 # @exe game
 
-# in tenths of a vertical blank, a seventy-fifth of a second being eight, the first with the commands' answers
-const A_BLANK := 10
+# in hundredths of a vertical blank: a seventy-fifth of a second, of which there are 80, and the commands' answers
+const A_BLANK := 100
 const NEAR := 16                     # sectors
-const SEEK := 32
-const FIRST := 9
-const SECOND := 120
-const A_SECTOR := 4
+const SEEK := 321                    # further than that
+const AT_HAND := 1                   # and nearer
+const FIRST := 81
+const SECOND := 1200
+const A_SECTOR := 40
 const SECTOR := 0x800
+const PIECE := 0x10                  # the sectors a stream of textures is read by
 const RING := 0x18
 const WAIT := 4096                   # a bound for wait's loops, which the game has not
 
 static var timed := true             # whether a read waited for takes its time here: not in the checks that count frames
+static var into := 0                 # how far into a frame level_load is come to, in hundredths of a blank: the console's, which only a check gives (livecheck.gd)
+static var looked := 0               # and the loop's look at what is in
+static var asked := 0                # and what is asked for next
 static var places := []              # models.json: the sector each entry of each archive begins at, from the first archive's own first, and the last one's end
 
 var ring: Array = []
 var head := 0                        # the sector the drive's head stands before
+var lead := 0                        # the hundredths it has gone before the blank it is asked in
 var upload := Callable()             # the frame's sending of what is in and waits (audio.gd vab_upload)
 
 
-# The tenths of a blank from a read's beginning to the last of its sectors.
+# The hundredths of a blank from a read's beginning to the last of its sectors.
 # @port engine -- the drive's own time, off the recordings
 static func reads(n: int) -> int:
 	return 0 if n < 1 else FIRST if n == 1 else FIRST + SECOND + (n - 2) * A_SECTOR
@@ -59,6 +67,7 @@ func ask(at: int, sectors: int, done: Callable, kept := false) -> Dictionary:
 		if ring.size() < RING:
 			break
 		_turn()
+	on_to(asked)
 	var r := {"from": at, "left": 0, "sectors": sectors, "in": false, "done": done, "kept": kept}
 	ring.append(r)
 	if ring.size() == 1:
@@ -68,7 +77,7 @@ func ask(at: int, sectors: int, done: Callable, kept := false) -> Dictionary:
 
 # @port engine -- the drive sent to a request's place, and the read after it
 func _sent(r: Dictionary) -> void:
-	r["left"] = (SEEK if absi(int(r["from"]) - head) > NEAR else 0) + reads(int(r["sectors"]))
+	r["left"] = (SEEK if absi(int(r["from"]) - head) > NEAR else AT_HAND) + reads(int(r["sectors"]))
 	head = int(r["from"])
 
 
@@ -90,6 +99,28 @@ func over(r: Dictionary) -> void:
 			_sent(ring[0])
 
 
+# An entry of textures (type 0x40): sixteen sectors of it asked for at a time,
+# the next once the frame has sent the last into VRAM (look). The port's
+# materials have the pictures already: it is the drive's time, by which what is
+# asked for after them waits.
+# @port engine -- queue_vram_stream (0x80019e48)
+func stream(archive: int, entry: int) -> void:
+	var r := ask(place(archive, entry), mini(PIECE, length(archive, entry)), func(_r): pass, true)
+	r["by"] = PIECE
+
+
+# @port engine -- res_upload_vram (0x80018cd0), the loop's fourteenth: a stream's piece that is in sent, and the next asked for or the stream over
+func look() -> void:
+	if ring.is_empty() or int(ring[0].get("by", 0)) == 0 or not ring[0]["in"]:
+		return
+	var r: Dictionary = ring[0]
+	var left := ends(int(r["from"])) - int(r["from"]) - int(r["sectors"])
+	if left <= 0:
+		over(r)
+	else:
+		again(r, mini(int(r["by"]), left))
+
+
 # The head's sectors all in: its callback, and a plain one is over.
 # @port engine -- the drive's event at 0x800196e8, a read's end: the callback the request names, then the ring moved on for a type 0x10; the checksum, whose failure reads the same again, is of a disc that can be misread
 func _in(r: Dictionary) -> void:
@@ -107,9 +138,22 @@ func wait_head() -> void:
 		_in(ring[0])
 
 
-# @port engine -- a vertical blank of the drive's reading, one read after another
+# @port engine -- a vertical blank of the drive's reading
 func blank() -> void:
-	var n := A_BLANK
+	var n := maxi(A_BLANK - lead, 0)
+	lead = maxi(lead - A_BLANK, 0)
+	_runs(n)
+
+
+# @port check -- the drive on to where in the frame it is asked, the blanks after it as many shorter
+func on_to(n: int) -> void:
+	if n > lead:
+		_runs(n - lead)
+		lead = n
+
+
+# @port engine -- so many hundredths of a blank of it, one read after another
+func _runs(n: int) -> void:
 	while not ring.is_empty() and not ring[0]["in"]:
 		var r: Dictionary = ring[0]
 		if int(r["left"]) > n:
@@ -126,6 +170,7 @@ func _turn() -> void:
 		_in(ring[0])
 	if upload.is_valid():
 		upload.call()
+	look()
 
 
 # Everything asked for read in.
@@ -158,7 +203,7 @@ static func place(archive: int, entry: int) -> int:
 	return int(of[entry]) if entry >= 0 and entry < of.size() else -1
 
 
-# @port check -- the sector at which the entry that has the sector `at` ends
+# @port helper -- the sector at which the entry that has the sector `at` ends
 static func ends(at: int) -> int:
 	place(0, 0)
 	for of in places:

@@ -152,8 +152,9 @@ var nodes := {}                    # slot -> the node drawing it, and its model
 
 # What the game's one table holds as the level in hand is left, for the next
 # world's node: no routine a change of level runs frees a slot (sub_8005bbf4,
-# free_all, is game_main's alone), so what flies goes on flying there.
-# {} the first time, and after a game begun anew.
+# free_all, is game_main's alone), so what flies goes on flying there; and
+# effect_tick's stack holds what the last creature awake left on it until one of
+# the next level's does. {} the first time, and after a game begun anew.
 static var crossed := {}
 
 
@@ -167,12 +168,14 @@ func _enter_tree() -> void:
 		m = crossed["m"]
 		trails = crossed["trails"]
 		trail_next = int(crossed["next"])
+		left = crossed["left"]
+		tick_frame = crossed["frame"]
 		crossed = {}
 
 
 # @port engine -- the table kept for the next world's node, shifted as the crossing shifts the world
 func cross(by: Vector3i) -> void:
-	crossed = {"m": shift_slots(m.duplicate(), by), "trails": trails.duplicate(), "next": trail_next}
+	crossed = {"m": shift_slots(m.duplicate(), by), "trails": trails.duplicate(), "next": trail_next, "left": left, "frame": tick_frame.duplicate()}
 
 
 # world_shift over effect_slots: the place at +0x18 of each slot in use --

@@ -103,6 +103,16 @@ func set_mask(i: int, v: int) -> void:
 		table[i]["mask"] = v & 0xFF
 
 
+# @port engine -- world_shift's loop over the props, 0x80017c18: their records, and here their nodes
+func shifted(by: Vector3i) -> void:
+	for i in table.size():
+		var r: Dictionary = table[i]
+		r["x"] = int(r["x"]) + by.x
+		r["y"] = int(r["y"]) + by.y
+		r["z"] = int(r["z"]) + by.z
+		(holders[i] as Node3D).position = Vector3(float(r["x"]), -float(r["y"]), -float(r["z"])) / 1000.0
+
+
 # level_props_init's unpack of one record: the place, the height
 # collide_at_cell finds on the layer +2 names and the record's +14, and the
 # first frame, `rnd` * +3 >> 15 -- rand(), here Godot's.

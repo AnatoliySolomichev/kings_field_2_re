@@ -115,10 +115,10 @@ def show_list():
               f"{len(notes(s))} notes, {size / 1e6:.1f} MB")
 
 
-def sandbox(s, key):
+def sandbox(s, key, quiet=False):
     """The session's replay/: a copy of the emulator's settings, without its
-    servers, and the keyframe's cards and state. The cards are copies because a
-    game saved in the replay writes them."""
+    servers (or its sound, `quiet`), and the keyframe's cards and state. The
+    cards are copies because a game saved in the replay writes them."""
     d = os.path.join(RUNS, s, "replay")
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(EMU, "pcsx.json")) as f:
@@ -126,6 +126,7 @@ def sandbox(s, key):
     c["emulator"]["Debug"]["WebServer"] = False
     c["emulator"]["Debug"]["GdbServer"] = False
     c["emulator"]["Mcd1"], c["emulator"]["Mcd2"] = "memcard1.mcd", "memcard2.mcd"
+    c["SPU"]["Mute"] = c["SPU"]["Mute"] or quiet
     with open(os.path.join(d, "pcsx.json"), "w") as f:
         json.dump(c, f)
     base = os.path.join(RUNS, s, f"key-{key:04d}")
@@ -140,12 +141,13 @@ def sandbox(s, key):
     return d, state
 
 
-def replay(s, key=0, until=0, dump=None, events=None, script="replay.lua", window=False):
+def replay(s, key=0, until=0, dump=None, events=None, script="replay.lua", window=False, quiet=False, stands=None):
     """The emulator over session s from keyframe `key`: the report, as text.
     `script` is the Lua it runs, replay.lua or a recorder that arms its
     breakpoints and runs replay.lua itself (emu/bp30.lua). `window`: where it
-    can be watched (tools/beside.py)."""
-    d, state = sandbox(s, key)
+    can be watched (tools/beside.py). `stands`: asked every few seconds whether
+    it has stopped for good, and is ended."""
+    d, state = sandbox(s, key, quiet)
     k = next(t for t in keys(s) if t[0] == key)
     report = os.path.join(d, "report.txt")
     if os.path.exists(report):
@@ -157,10 +159,18 @@ def replay(s, key=0, until=0, dump=None, events=None, script="replay.lua", windo
     stuck = ""
     with open(os.path.join(d, "emulator.log"), "w") as log:
         try:
-            subprocess.run([APP, *([] if window else ["-no-ui"]), "-stdout", "-bios", BIOS, "-iso", CUE, "-run",
-                            "-interpreter", "-lua_stdout", "-dofile",
-                            os.path.join(EMU, script)], cwd=d, env=env, stdout=log,
-                           stderr=subprocess.STDOUT, timeout=120 + 3 * n / SPEED)
+            emu = subprocess.Popen([APP, *([] if window else ["-no-ui"]), "-stdout", "-bios", BIOS, "-iso", CUE, "-run",
+                                    "-interpreter", "-lua_stdout", "-dofile",
+                                    os.path.join(EMU, script)], cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT)
+            end = time.time() + 120 + 3 * n / SPEED
+            while emu.poll() is None:
+                try:
+                    emu.wait(min(5, max(end - time.time(), 0.1)))
+                except subprocess.TimeoutExpired:
+                    if time.time() >= end or stands and stands():
+                        emu.kill()
+                        emu.wait()
+                        raise
         except subprocess.TimeoutExpired:
             stuck = "the emulator did not finish in time\n"
     if not os.path.exists(report):

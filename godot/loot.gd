@@ -216,6 +216,10 @@ func _ready() -> void:
 	player = get_node_or_null("../Player")
 	if player == null:
 		return
+	for nm in ["../UI/Document", "../UI/Menu"]:
+		var up := get_node_or_null(nm)
+		if up != null:
+			up.gone = _page_gone
 	# the table as level_load makes it -- cleared, the game's loader over the
 	# level's records -- or, without them in the project, objload's after
 	# the first frame; a death reloads level 0 too
@@ -1002,7 +1006,7 @@ func _lake_words() -> Array:
 # player_state_reset (the warp's own), MoveImage.
 # @port engine -- level_overlay_tick a frame at a time over the port's bytes
 func _tick() -> void:
-	var lv: int = player._level()
+	var lv := KFCrossing.code_of(player._level())      # another's while a change of level is under way
 	var done := KFTalk.flags.size() > KFTicks.FLAG_DONE and int(KFTalk.flags[KFTicks.FLAG_DONE]) == 1
 	if not lv in KFTicks.LEVELS and not done:
 		return
@@ -1057,7 +1061,7 @@ func _tick() -> void:
 # and +0x3e).
 # @port engine -- the level's entry 19 over the port's bytes, before actors.gd _kill
 func death(k: int) -> void:
-	var lv: int = player._level()
+	var lv := KFCrossing.code_of(player._level())
 	if not lv in KFDeaths.LEVELS:
 		return
 	KFTalk.load_level(lv)
@@ -1266,6 +1270,17 @@ func level_left() -> void:
 	written = true
 
 
+# A level left again before the change that led to it was over: object_trigger
+# finds the block in hand still the last level's, and writes nothing of this
+# one, as KFLevelState has it then (crossing.gd _over).
+# @port engine -- the level's stream left as it was
+func level_kept() -> void:
+	written = true
+	var an := get_node_or_null("../Actors")
+	if an != null:
+		an.written = true
+
+
 # The level as it stands into its table, for KFLevelState to write into its
 # stream when it is next asked for -- as the level is left, and at the save
 # point, where level_state_write is called for the level the player stays on:
@@ -1472,6 +1487,21 @@ func _process(dt: float) -> void:
 	# the arms and the level's code run in the frame (objects_frame and
 	# level_frame, which player.gd's tick calls in game_main's order)
 	_draw()
+
+
+# A page or a menu goes after this node has had its turn of the rendered frame
+# (document.gd and menu.gd gone), and what it held goes on in the same blank: the
+# walk, or the next line, or a thing given, whose flight's first frame is drawn at
+# once.
+# @port engine -- the turn over again, no time gone by
+func _page_gone() -> void:
+	if KFCrossing.leaving:
+		return
+	pace.rest()
+	_process(0.0)
+	var doc := get_node_or_null("../UI/Document")
+	if _inside() and (doc == null or not doc.is_open()):
+		_process(0.0)
 
 
 # load_entry's word on what shut the page (0x80044300, and load_wait_screen's
@@ -3071,7 +3101,7 @@ func use_item(id: int) -> void:
 		"wis": int(ch.get("wis", 0)), "b578": int(player.bonus[2]),
 		"drops": int(counters[0x15E]), "spells": ch.get("spells", []),
 		"flags": KFTalk.flags, "objects": objs, "creatures": _awake(),
-		"overlay": player._level(), "skip_mask": 4, "cur_index": 200}
+		"overlay": KFCrossing.code_of(player._level()), "skip_mask": 4, "cur_index": 200}
 	var an := get_node_or_null("../Actors")
 	var list: Array = an.get("actors") if an != null and an.get("actors") != null else []
 	var cats := []

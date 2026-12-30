@@ -64,7 +64,8 @@ var music_playing := 0                # 0x801b0a04: sub_80015240 makes it 1, the
 var music_seq := -1                   # 0x801b0a08: the number SsSeqOpen gave the music
 var music_loaded := false             # 0x801b0a0c: a sequence read into the music's buffer
 var fade_vol := 0                     # 0x8018faf0: the music's volume as level_load fades it
-var changing: KFLevelLoad = null      # level_load's phases 4 to 6 under way: the bank and the music
+var changing: KFLevelLoad = null      # level_load's machine, a change under way: a level's, or of the bank and the music alone
+var acts := Callable()                # crossing.gd's: what of its calls is the world's
 var looked := 0                       # the vertical blanks since what the disc brings in was last looked at
 var yaw := 0                          # 0x801b0a24, the yaw sound_play_3d reads
 var chunk_of := {}                    # slot -> the chunk its bank is in (sound_banks +0)
@@ -162,7 +163,10 @@ func sound_init() -> void:
 	music_playing = 0
 	music_seq = 0                     # 0x801b0a08, zeroed with the block
 	music_loaded = false
-	changing = null
+	changing = null                   # and level_load's words, which init_level_state zeroes (0x800176b0)
+	KFGame.level_change_busy = 0
+	KFGame.level_change_phase = 0
+	KFGame.level_standing = -1
 	listener = [0, 0, 0]
 	listener_extra = 0
 	listener_layer = 0
@@ -215,15 +219,14 @@ static func chip_write(rows: Array) -> void:
 			_one.spu.write(int(x[0]), int(x[1]))
 
 
-# The level's bank and music, as level_load takes the block's bytes 3 and 4
-# -- `asked`, the block as the crossing asked it with its 0xff, or the
-# block's own: both 0xff, nothing; else level_load's machine from phase 4 on
-# (KFLevelLoad.sound_change), a step a frame of the game's: the music playing
-# faded out, and only then the bank, byte 3 + 1 into slot 1, and the music,
-# byte 4. So a new bank with byte 4 0xff leaves the music stopped, as in the
-# game. The game's world is the old level's while it runs; the port's is the
-# new one's already.
-# @port engine -- level_load's phases 4 to 6 begun over the port's sound
+# The bank and the music alone, asked for where a level has come in at once --
+# a game begun, a warp, a level entered anew: `asked`, the block as it was
+# asked with its 0xff, or the block's own. Both 0xff, nothing; else a change of
+# those two bytes (KFLevelLoad.sound_change), a step a frame of the game's: the
+# music playing faded out, and only then the bank, byte 3 + 1 into slot 1, and
+# the music, byte 4. So a new bank with byte 4 0xff leaves the music stopped,
+# as in the game.
+# @port engine -- object_trigger's change of the bank and the music, begun over the port's sound
 func level_bank(block: Array, asked := []) -> void:
 	var b: Array = asked if asked.size() >= 5 else block
 	if b.size() < 5:
@@ -237,13 +240,14 @@ func level_bank(block: Array, asked := []) -> void:
 		disc.wait()
 		change_step()
 	changing = KFLevelLoad.sound_change(int(b[3]), int(b[4]))
+	changing.hand = KFLevelLoad.block_of(block)
 	music_loaded = false                       # 0x80018a8c, as the phase turns 5
 	if music_playing == 0:
 		change_step()
 
 
 # The change run to its end, its reads waited for.
-# @port helper -- enter_current_level's loop of res_upload_wait and level_load, for the bank and the music
+# @port helper -- the loop of res_upload_wait and level_load that enter_current_level, warp_to and level_enter_anew each have
 func level_wait() -> void:
 	for _i in 0x200:
 		if changing == null:
@@ -254,27 +258,44 @@ func level_wait() -> void:
 
 # A step of the change under way, a frame of the game's; one that waits for a
 # read does nothing (its phase is READING) until the disc has it in.
-# @port engine -- KFLevelLoad.step over the port's sound, its calls acted
+# @port engine -- KFLevelLoad.step, its calls acted, its words the game's and the block in hand its own once it is over
 func change_step() -> void:
 	if changing == null:
 		return
-	changing.volume = int(KFGame.sound[1])
-	changing.playing = music_playing
-	changing.calls = []
-	changing.step()
-	fade_vol = changing.fade
-	for call in changing.calls:
-		_change_call(call)
-	music_loaded = changing.music_in != 0 and changing.phase == 6
-	if changing.busy == 0:
+	var c := changing
+	c.volume = int(KFGame.sound[1])
+	c.playing = music_playing
+	c.music_in = 1 if music_loaded else 0
+	c.calls = []
+	c.step()
+	fade_vol = c.fade
+	for call in c.calls:
+		change_call(c, call)
+	music_loaded = c.music_in != 0 and (c.phase != 6 or not lib.seq_data.is_empty())
+	change_words()
+
+
+# @port engine -- level_load's words where the port reads them, and a change that is over let go, what it brought in hand
+func change_words() -> void:
+	var c := changing
+	if KFDisc.timed:                       # the checks that count frames have it done at once
+		KFGame.level_change_busy = c.busy
+		KFGame.level_change_phase = c.phase
+		KFGame.level_standing = int(c.pending[0]) if c.busy != 0 and c.standing != 0 and int(c.pending[0]) != KFLevelLoad.KEEP else -1
+	if c.busy == 0:
+		for i in KFGame.block.size():
+			if int(c.pending[i]) != KFLevelLoad.KEEP:
+				KFGame.block[i] = int(c.pending[i])
 		changing = null
 
 
-# One call of phases 5 and 6 (KFLevelLoad): the sequence's volume, its stop
-# and close, the bank asked for into the level's slot, and VAB.T's sequence
-# (sound/seqNN.seq) into the music's buffer.
-# @port engine -- the calls level_load makes of the sound, acted
-func _change_call(call: Array) -> void:
+# One call of level_load's (KFLevelLoad). A read is the disc's, whatever it
+# brings, and its end the machine's; the sound's: the sequence's volume, its
+# stop and close, the bank asked for into the level's slot, and VAB.T's
+# sequence (sound/seqNN.seq) into the music's buffer; the rest the world's
+# (`acts`).
+# @port engine -- the calls level_load makes, acted
+func change_call(c: KFLevelLoad, call: Array) -> void:
 	match str(call[0]):
 		"seq_vol":
 			lib.seq_set_vol(music_seq, int(call[1]), int(call[2]))
@@ -286,16 +307,21 @@ func _change_call(call: Array) -> void:
 		"vab_load":
 			vab_load(int(call[2]), int(call[3]))
 		"read":
-			var path := "res://sound/seq%02d.seq" % (int(call[2]) - KFLevelLoad.SEQUENCES)
+			var music := int(call[1]) == KFLevelLoad.SOUNDS
+			var path := "res://sound/seq%02d.seq" % (int(call[2]) - KFLevelLoad.SEQUENCES) if music else ""
 			var bytes := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) \
 				else PackedByteArray()
-			var c := changing
 			disc.ask(KFDisc.place(int(call[1]), int(call[2])), KFDisc.length(int(call[1]), int(call[2])), func(_r):
-				lib.seq_data = bytes
+				if music:
+					lib.seq_data = bytes
 				c.arrive())
+		"vram_stream":
+			disc.stream(int(call[1]), int(call[2]))
 		"music_start":
 			music_loaded = not lib.seq_data.is_empty()
 			music_start()
+	if acts.is_valid():
+		acts.call(c, call)
 
 
 # sub_80015240: with the music on (OPTION's music byte, 0x801b25dc --
@@ -448,10 +474,12 @@ func _vab_step(r: Dictionary) -> void:
 
 
 # The loop's look at what the disc has brought (player.gd _tick), after which
-# the blanks are counted anew.
-# @port helper -- res_upload_spu's place in a frame
-func frame_look() -> void:
+# the blanks are counted anew; `at`, how far into the frame it comes (KFDisc.looked).
+# @port helper -- res_upload_vram's and res_upload_spu's place in a frame
+func frame_look(at := 0) -> void:
 	looked = 0
+	disc.on_to(at)
+	disc.look()
 	vab_upload()
 
 
@@ -735,12 +763,12 @@ func _process(dt: float) -> void:
 		_blank()
 
 
-# @port engine -- one vertical blank: vblank_count (0x8001a438's), the chip, libsnd's tick, the waits; and what the disc brings in looked at every fourth where no frame of the loop does it (fade_frames, object_give, use_item)
+# @port engine -- one vertical blank: vblank_count (0x8001a438's), the chip, libsnd's tick, the waits; and what the disc brings in looked at every fourth while a hold's frames do it and none of the loop (fade_frames, object_give, use_item)
 func _blank() -> void:
 	blanks = (blanks + 1) & 0xFFFFFFFF
 	disc.blank()
 	looked += 1
-	if looked > 4:
+	if looked > 4 and KFGame.modal:
 		frame_look()
 		looked = 1
 	KFGame.vblank_tick(blanks)

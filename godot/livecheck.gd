@@ -16,18 +16,18 @@ extends "res://recordcheck.gd"
 # @exe game
 
 const A_BLANK := 1.0 / 60.0
-const ZONE := 0x11B                 # the type of a zone's object
 const LONG := 1200                  # the frames a pass may last past the game's before it is given up
 
 var live := {}                      # the sequence under way
 var pass_at := 0                    # its pass to come, or under way
 var under := false                  # the logic of one begun and not through
 var since := 0                      # the frames since it began
+var due := 0                        # the blank it began at in the game, or will
 var over := false                   # nothing more of this sequence
-var next = null                     # the world a change leads to, kept for it
 var stuck := 0                      # those given up
-var alone := []                     # passes the game's side has no more of than what the hands did, gone through by the port: [the blanks, the frames, the strokes, what is in them]
+var alone := []                     # the passes of a change of level, or those the game's side has no more of than what the hands did, gone through by the port: [the blanks, the frames, the strokes, what is in them, the pass or the card a save was read off]
 var through := 0                    # and how many times it came out of them where the game does
+var strays := false                 # one of them differed, or there was nothing to hold it to
 var blind := 0
 var early := 0                      # the passes in which nothing differed but a thing drawn or not: its model came a frame sooner or later
 
@@ -37,6 +37,7 @@ func _initialize() -> void:
 	super._initialize()
 	KFModels.given = false
 	KFDisc.timed = true
+	KFCrossing.at_once = true
 
 
 # @port check -- what the counts are of
@@ -65,21 +66,27 @@ func _process(dt: float) -> bool:
 			return false
 		world = current_scene
 		world.get_node("Player").passed = _passed
+		world.get_node("Player").hold_asked = _hold_asked
 	var pl = world.get_node("Player")
 	since += 1
-	if not under and not KFGame.modal and pl.acc + dt >= 1.0 / 15.0:
+	var comes := false
+	if not under and not KFGame.modal and pl.held_at == 0:      # one begins as the game's did: how long its drawing took is the machine's
+		comes = KFAudio.get_audio().blanks + 1 >= due
+		pl.acc = 1.0 / 15.0 - A_BLANK * (0.5 if comes else 1.5)
+	if comes:
 		under = true
 		since = 0
 		inner = 0
-		for m in live["frames"][pass_at][10] if alone.is_empty() else []:
+		for m in live["frames"][pass_at][10] if alone.is_empty() else alone[0].slice(4):
 			if m is Dictionary and m.has("card"):
 				_card_as(m)
 	KFPad.live_word = _word()
+	KFDisc.into = _into(0)
+	KFDisc.looked = _into(1)
+	KFDisc.asked = _into(2)
 	var cr = world.get_node("Crossing")
 	if cr.movie != null:
 		cr._movie_done()
-	if cr.asked.get("in", false):           # the frames here are quicker than the thread the next world is read on
-		next = ResourceLoader.load_threaded_get(cr._scene_of(cr.asked["change"]))
 	if under and since > _long():
 		stuck += 1
 		print("DIFF %s: not through after %d frames: held at %d, modal %s, menu \"%s\"%s" % [_where(live, pass_at), since, pl.held_at, KFGame.modal,
@@ -115,6 +122,23 @@ func _long() -> int:
 	return LONG + int(_strokes()[-1][0]) if not _strokes().is_empty() else LONG
 
 
+# Where in its frame the game comes to level_load with a change of level under
+# way (0), looks at what is in (1) and next asks for something off the disc (2): it
+# goes by how many creatures are awake, a tenth of a blank or as much as two and a
+# half. A read just in is seen a pass sooner or later by it, and a thing taken turns
+# one step more or less while its model comes.
+# @port check -- the hundredths of a blank still to go to there, 0 where this pass has none so near
+func _into(k: int) -> int:
+	var fr = live["frames"][mini(pass_at, live["frames"].size() - 1)] if alone.is_empty() else alone[0][4] if alone[0].size() > 4 else null
+	if not under or not fr is Array or fr[22].size() < 7:
+		return 0
+	for v in fr[22][6][k] if k == 2 else [fr[22][6][k]]:
+		var n := int(v) - KFDisc.A_BLANK * since if v != null else -1
+		if n >= 0:
+			return n if n < 4 * KFDisc.A_BLANK else 0
+	return 0
+
+
 # @port check -- the word the hands had on the pad at this vertical blank of it
 func _word() -> int:
 	var strokes := _strokes()
@@ -126,11 +150,12 @@ func _word() -> int:
 	return word
 
 
-# The clocks of the zones, of the frozen ones of a level being left, and of the
-# opcodes 0x12 and 0x16 go by the vertical blanks, which are the recording's.
+# The clocks of the zones and of the opcodes 0x12 and 0x16 go by the vertical
+# blanks, which are the recording's; and so does what is left of one in a slot
+# frozen as the level is left, or that the next has nothing in.
 # @port check -- whether byte i of a record of opcode op is left out
 func _spared(op: int, typ: int, i: int) -> bool:
-	return i >= 0x40 and i < 0x44 and (op in [0x12, 0x16, 0x1F] or op == 0xFF and typ == ZONE) or super._spared(op, typ, i)
+	return i >= 0x40 and i < 0x44 and op in [0x12, 0x16, 0x1F, 0xFF] or super._spared(op, typ, i)
 
 
 # @port check -- the port put where a sequence begins, and let go
@@ -145,10 +170,13 @@ func _begins(s: Dictionary) -> void:
 		print("DIFF " + why)
 	KFModels.told = null
 	KFModels.start()
+	_music_on()
+	_change_under(str(s["midway"]["change"]).hex_decode())
 	_memory_as(s["midway"]["memory"])
 	KFSound.asked = null
 	var au := KFAudio.get_audio()
-	au.blanks = int(s["frames"][0][22][0]) - 1
+	due = int(s["frames"][0][22][0])
+	au.blanks = due - 1
 	au.set_process(true)
 	var pl = world.get_node("Player")
 	pl.passed = _passed
@@ -157,6 +185,44 @@ func _begins(s: Dictionary) -> void:
 	pl.set_process(true)                   # the new game's scene, freed as the port was put here, had it stand
 	current_scene = world                  # a change of level lets go of it
 	world.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+# The level comes in without its music here; in the game that has played since the
+# change that brought the level was over, and the next one's waits for its fade.
+# @port check -- the bank and the sequence of the block in hand in, and played
+func _music_on() -> void:
+	var au := KFAudio.get_audio()
+	au.changing = null
+	au.level_bank(KFGame.block)
+	au.level_wait()
+
+
+# A sequence may begin with a change of level under way: from its trigger to its
+# shift, or one of the music alone, whose read comes after the fade.
+# @port check -- level_load's machine by its words, waiting for the read it has asked for
+func _change_under(w: PackedByteArray) -> void:
+	var au := KFAudio.get_audio()
+	au.changing = null
+	KFGame.level_standing = -1
+	if w.decode_u16(0) != 1:
+		return
+	var c := KFLevelLoad.new()
+	c.busy = 1
+	c.phase = w.decode_u16(2)
+	c.hand = Array(w.slice(4, 9))
+	c.pending = Array(w.slice(0x10, 0x15))
+	c.shift = Array(w.slice(0x19, 0x1C))
+	c.fade = w.decode_u16(0x1C)
+	var names := int(c.pending[0]) != KFLevelLoad.KEEP
+	c.due = (1 if names else 6) if c.phase == KFLevelLoad.READING else -1
+	if c.due == 6:
+		au.music_stop()
+	au.changing = c
+	if names:
+		var cr = world.get_node("Crossing")
+		cr._ahead(cr._scene_of(c))
+		cr._ground_ahead(int(c.pending[0]))
+	au.change_words()
 
 
 # The heap's headers in their places with the words of model_table that own
@@ -197,13 +263,15 @@ func _memory_as(w: Dictionary) -> void:
 		var p := int(r[1]) & 0xFFFFFFFF
 		var by: int = {0x30: 0x14, 0x40: 0x10}.get(int(r[0]), 0)
 		var is_model := by == 0 and p > KFModels.HEAP and p < KFModels.HEAP + KFModels.SIZE
-		var q: Dictionary = disc.ask(int(r[3]), int(r[2]), (func(_r): KFModels.mark(p, KFModels.HERE)) if is_model else _piece, by != 0)
-		q["by"] = by
+		var under_way = au.changing
+		var in_ := (func(_r): KFModels.mark(p, KFModels.HERE)) if is_model else _piece if by != 0 or under_way == null else (func(_r): under_way.arrive())
+		var q: Dictionary = disc.ask(int(r[3]), int(r[2]), in_, by != 0)
+		q["by" if by == KFDisc.PIECE else "bank"] = by
 		q["header"] = int(r[0]) == 0x30 and int(r[4]) == 0
 		if i == 0 and w["left"] == null:
 			q["in"] = true                 # it waits for the frame's look
 		elif i == 0:
-			q["left"] = int(w["left"])
+			q["left"] = int(w["left"]) + KFDisc.A_BLANK      # from the pass's first blank on, which the drive has here before the pass
 
 
 # @port check -- vab_load_step for a bank's header _memory_as made: its samples, the entry after it, asked for at once
@@ -213,17 +281,16 @@ func _piece(r: Dictionary) -> void:
 		KFAudio.get_audio().disc.again(r, 0x14)
 
 
-# @port check -- res_upload_spu and res_upload_vram for the reads _memory_as made: the next piece asked for, or the read over
+# @port check -- res_upload_spu for the banks' reads _memory_as made: the next piece asked for, or the read over
 func _looked() -> void:
 	var disc = KFAudio.get_audio().disc
-	if disc.ring.is_empty() or int(disc.ring[0].get("by", 0)) == 0 or not disc.ring[0]["in"]:
+	if disc.ring.is_empty() or int(disc.ring[0].get("bank", 0)) == 0 or not disc.ring[0]["in"]:
 		return
 	var r: Dictionary = disc.ring[0]
-	var left := KFDisc.ends(int(r["from"])) - int(r["from"]) - int(r["sectors"])
-	if left <= 0:
+	if KFDisc.ends(int(r["from"])) - int(r["from"]) - int(r["sectors"]) <= 0:
 		disc.over(r)
 	else:
-		disc.again(r, int(r["by"]) if int(r["by"]) == 0x14 else mini(int(r["by"]), left))
+		disc.again(r, 0x14)
 
 
 # @port check -- a pass's logic through: beside the game's, and on to the next
@@ -231,21 +298,22 @@ func _passed() -> void:
 	under = false
 	_looked()
 	if not alone.is_empty():
-		alone.pop_front()
-		if alone.is_empty():
-			_came_out()
+		var a: Array = alone[0]
+		if a.size() > 4 and a[4] is Array:
+			_on_its_way(a[4], (live["after"] as Array).size() - alone.size())
+		else:
+			strays = true
+		_on_to_next()
 		return
 	var fr: Array = live["frames"][pass_at]
 	ran = int(fr[22][3])
 	asked += ran
 	n += 1
 	_on(fr)
-	var why := _left_as(fr)
-	if why == "" and KFRand.next != int(fr[1]):
-		why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[1]), KFRand.next]
+	var why := _unlike(fr)
 	if why == "" and inner != (fr[22][1] as Array).size() - 1:
 		why = "the frames drawn inside it: the game %d, the port %d" % [(fr[22][1] as Array).size() - 1, inner]
-	if why != "" and _drawn_only():
+	if why != "" and _drawn_only(fr):
 		early += 1
 		ok += 1
 		_table_as(side["table"])
@@ -256,21 +324,74 @@ func _passed() -> void:
 		lost += ran
 		_put_as(world.get_node("Player"), world.get_node("Actors"), side)
 		KFRand.next = int(fr[1])
-	pass_at += 1
-	if pass_at < (live["frames"] as Array).size():
-		_blanks_at(int(live["frames"][pass_at][22][0]))
-		return
-	alone = (live.get("after", []) as Array).duplicate()
+	_on_to_next()
+
+
+# @port check -- the pass to come: one of this sequence's, one of those after it, or the next sequence's first
+func _on_to_next() -> void:
 	if alone.is_empty():
-		_next()
+		pass_at += 1
+		if pass_at < (live["frames"] as Array).size():
+			_blanks_at(int(live["frames"][pass_at][22][0]))
+			return
+		alone = (live.get("after", []) as Array).duplicate()
+		strays = false
+		if alone.is_empty():
+			_next()
+			return
 	else:
-		_blanks_at(int(alone[0][0]))
+		alone.pop_front()
+		if alone.is_empty():
+			_came_out()
+			return
+	_blanks_at(int(alone[0][0]))
+
+
+# @port check -- what a pass left that is not the game's, rand's state after the rest; "" for nothing
+func _unlike(fr: Array) -> String:
+	var why := _left_as(fr)
+	if why == "" and KFRand.next != int(fr[1]):
+		why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[1]), KFRand.next]
+	return why
+
+
+# A change of level from its shift to its end is held to the game's pass by
+# pass, but a difference in it is not put right: the first is said, and the
+# port is put anew where the next sequence begins.
+# @port check -- pass `k` of a change of level through: beside the game's
+func _on_its_way(fr: Array, k: int) -> void:
+	ran = int(fr[22][3])
+	total += ran
+	asked += ran
+	n += 1
+	_on(fr)
+	var why := _unlike(fr)
+	if why != "" and _drawn_only(fr):
+		early += 1
+		why = ""
+		_table_as(side["table"])
+	if why == "":
+		why = _change_as(str(side["change"]).hex_decode())
+	if why == "":
+		ok += 1
+		return
+	lost += ran
+	if not strays:
+		print("DIFF %s, pass %d of the change of level: %s" % [_where(live, pass_at), k, why])
+	strays = true
+
+
+# @port check -- level_load's own words, as recorded.py CHANGE has them, against the port's
+func _change_as(w: PackedByteArray) -> String:
+	var want := [w.decode_u16(0), w.decode_u16(2) if w.decode_u16(0) != 0 else 0, Array(w.slice(4, 9)), int(w[0x10]) if w[0] != 0 and w[0x17] != 0 else -1]
+	var got := [KFGame.level_change_busy, KFGame.level_change_phase if KFGame.level_change_busy != 0 else 0, KFGame.block, KFGame.level_standing]
+	return "" if want == got else "level_load: the game %s, the port %s" % [str(want), str(got)]
 
 
 # A model comes in between two frames, and which of them sees it first goes by
 # parts of a vertical blank, which the port has not.
 # @port check -- whether the pass is the game's but for the bit of an object's record that it was drawn (+3, 0x80)
-func _drawn_only() -> bool:
+func _drawn_only(fr: Array) -> bool:
 	var want: PackedByteArray = side["table"]
 	var keep := want.duplicate()
 	var any := false
@@ -280,41 +401,48 @@ func _drawn_only() -> bool:
 			want[o] = KFObjTable.bytes[o]
 			any = true
 	side["table"] = want
-	var alike := any and _left_as(live["frames"][pass_at]) == "" and KFRand.next == int(live["frames"][pass_at][1])
+	var alike := any and _unlike(fr) == ""
 	side["table"] = keep
 	return alike
 
 
-# @port check -- vblank_count as the recording has it when the next pass begins, four frames on
+# @port check -- vblank_count as the recording has it when the next pass begins, as many frames on as the game took, or the next where the port is late
 func _blanks_at(v: int) -> void:
-	KFAudio.get_audio().blanks = v - 4
+	KFAudio.get_audio().blanks = v - maxi(v - due - since, 1)
+	due = v
 
 
 # @port check -- the sequence that goes on from this one, with nothing put into the port, or none
 func _next() -> void:
-	var ended := int(live["at"])
-	for fr in live["frames"]:
-		ended += int(fr[22][3])
-	if queue.is_empty() or int(queue[0]["at"]) != ended:
+	if queue.is_empty() or int(queue[0]["at"]) != _ended():
 		over = true
-		return
-	live = queue.pop_front()
+	else:
+		_goes_into(queue.pop_front())
+
+
+# @port check -- a sequence begun with the port as it stands
+func _goes_into(s: Dictionary) -> void:
+	live = s
+	level = int(live["level"])
 	_side_of(live)
 	pass_at = 0
 	_blanks_at(int(live["frames"][0][22][0]))
 
 
-# @port check -- through what the port went through by itself: where the player is, beside the game's
-func _came_out() -> void:
-	over = true
-	if queue.is_empty():
-		return
-	var ended := int(live["at"])
+# @port check -- the recording's frame the sequence under way ends at, what lies after its passes with it
+func _ended() -> int:
+	var at := int(live["at"])
 	for fr in live["frames"]:
-		ended += int(fr[22][3])
-	for a in live["after"]:
-		ended += int(a[1])
-	if int(queue[0]["at"]) != ended:
+		at += int(fr[22][3])
+	for a in live.get("after", []):
+		at += int(a[1])
+	return at
+
+
+# @port check -- through what lies between two sequences: where the player is, beside the game's; and with nothing astray the next gone on with
+func _came_out() -> void:
+	if queue.is_empty() or int(queue[0]["at"]) != _ended():
+		over = true
 		return
 	blind += 1
 	var pl = world.get_node("Player")
@@ -324,7 +452,10 @@ func _came_out() -> void:
 	for e in [[0x801B25F0, 4, true, "gx"], [0x801B25F4, 4, true, "gy"], [0x801B25F8, 4, true, "gz"], [0x801B2612, 2, false, "facing"], [0x801B24FC, 2, false, "hp"]]:
 		want.append(ST._block_value(block, int(e[0]) - KFPlayerBlock, int(e[1]), bool(e[2])))
 		got.append(int(pl.get(e[3])))
+	over = strays or want != got
 	if want == got:
 		through += 1
+		if not strays:
+			_next()
 	else:
 		print("DIFF %s: out of %s at %s, the game at %s" % [_where(live, pass_at), str(live["after"][0][3]), str(got), str(want)])

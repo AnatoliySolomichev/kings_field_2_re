@@ -2846,14 +2846,23 @@ recorded session, and the emulator plays the same session in a window beside it.
 ```
 python3 tools/beside.py                          the sessions and their keyframes
 python3 tools/beside.py SESSION[:KEY] [--frames N]     both windows, N frames from the keyframe (900)
+python3 tools/beside.py SESSION[:KEY] --on       to the session's end, from one keyframe into the next
 python3 tools/beside.py SESSION[:KEY] --alone    no window and no emulator: how far the port gets
 ```
 
 The port is put where the keyframe stands and is given the words of the pad and
 nothing more (`godot/beside.gd`, over `livecheck.gd`); it waits for the emulator
-at every frame, and is never put right unless Home is pressed. The panel says
-the first frame that differed and in what, and how far the two are apart. On
-2026-12-29, 900 frames from each of six keyframes: every pass alike (5 329).
+at every frame, and is not put right when it differs: the panel says the first
+frame that did and in what, and how far the two are apart. Home puts it where the
+emulator is, and after ten seconds of its own way it goes there by itself. `--quiet`
+leaves the emulator's sound out (the port's is off here). With `--on` the game's
+side of a keyframe's five minutes is made while the one before it plays, unless
+`out/recorded` has it, and the emulator is begun anew at every keyframe, its window
+gone for a few seconds, while the port goes on without a stop: over a longer way
+it may leave the recording, or end in an exception with the window still up. One that
+stands far longer than the player did is ended, and the next keyframe is its
+next. The two together take a core and a half and a gigabyte. Ctrl-C ends both, the
+port by a word in `live.txt`, for a Godot out of a snap takes no signal.
 
 What follows is the older way, by hand, with `bp16.lua`, which compares the
 movement frame by frame.
@@ -3904,7 +3913,7 @@ and the picture. A menu inside a frame is gone through on the words its latch ga
 there, its picture held at each, and what it sounded, the options, the bindings,
 the shop's stock and the card after; the model that turns beside a list comes in
 after the drive's own time, so its yaw is taken over as it does. A movie is over at
-once. Left out are the frames a change of level is under way in, and those a save is
+once. Left out are the frames of a change of level from its shift on, and those a save is
 read in. After a pass that differs it puts the port where the game stands
 and goes on, so each counts for itself. `--sample 5` takes every fifth keyframe.
 The game's side is kept in `out/recorded/`, under a digest of the code that made
@@ -3918,11 +3927,12 @@ the models in memory, the blank a frame was drawn at, the words of a page and a
 menu one by one. Here (`godot/livecheck.gd`) it has the scene as a player has it, every node
 at its own `_process` sixty times a second (`--fixed-fps 60`, so as fast as the
 machine runs it), its own heap of models, its own disc, and of the recording only what
-the hands did: each word of the pad at the vertical blank the game had it. After
-each pass it is held to the game's tables as before. What the game's side has no
-passes of -- a change of level from the shift on, a save read -- the port goes
-through by itself on the same words, and is held to where the game comes out:
-the level, the place, the facing, the HP. Not counted against it, and said apart, is a
+the hands did: each word of the pad at the vertical blank the game had it, and a pass
+begun when the game's was, for how long a frame takes to draw is the console's.
+After each pass it is held to the game's tables as before, and through a change of
+level too, with `level_load`'s own words. What the game's side has no passes of -- a
+save read, a death -- the port goes through by itself on the same words, and is held
+to where the game comes out: the level, the place, the facing, the HP. Not counted against it, and said apart, is a
 pass in which nothing but the bit of an object drawn (+3's 0x80) differs: its model
 came a frame sooner or later than there. This is the check that sees what is
 between the frames: the frame after a hold a blank short, and the drive's time,

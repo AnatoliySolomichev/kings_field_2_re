@@ -1238,16 +1238,15 @@ once. In order:
    wait among them) and four in the port. And the change of level: the port made it on
    the trigger's frame and stood still for a second while it loaded, where the
    game's world goes on for eight frames more and has no seam (FORMATS.md, "Walking from one
-   level into the next"). **Left:** the passes from the shift to where the level is
+   level into the next"). Left out of `--port` are the passes from the shift to where the level is
    current, twenty-odd frames each or a hundred, and those a save is read or a death ends in.
    And since 2026-12-28 the port plays them **by itself** (`--live`,
    `godot/livecheck.gd`): real nodes at sixty frames a second, its own models and disc, and
-   of the recording the hands alone; those left-out passes it goes through on the same
+   of the recording the hands alone. Since 2026-12-30 it is held through a change of level
+   too, every pass of it (below); a save read and a death it goes through on the same
    words and is held to where the game comes out of them.
-6. **The walkthrough.** Across a level change the two part: the game's objects
-   and creatures come in ten frames after the shift and the level is current twenty
-   or a hundred after it, the player walking on meanwhile, where the port's is
-   whole at the shift; so the port is put back in step at each crossing. The events of a session (`playlog.py
+6. **The walkthrough.** The port goes from one level into the next as the game
+   does, so nothing puts it back in step any more. The events of a session (`playlog.py
    events`) are the script: walk the route, finish a creature the session killed
    with the test key (by its slot, so never an NPC), take what was taken, and set
    the flags, the pack and the levels side by side.
@@ -1273,15 +1272,55 @@ throws, and whether a session recorded with a window replays through it, is
 open. To see it: `python3 -c "import sys; sys.path.insert(0, 'tools');
 import playlog; print(playlog.replay('20261108-203500', key=0, until=3000))"`
 and `out/run/20261108-203500/replay/emulator.log`.
-**Open, found 2026-12-29 by `tools/beside.py --alone`:** gone on with through a
-change of level on the pad alone, the port comes out where the game does, but in
-two of four with other creatures: `20261108-203500:1` (0 to 4; slot 31's yaw, the
-game 950, the port 2235) and `20261112-143912:2` (1 to 5; slot 4's, 743 and 181),
-`rand` elsewhere in both as the game's loop goes on. `20261109-110301:3` (4 to 0) and
-`20261111-190512:14` (13 to 1) go on alike. `recorded.py --live` does not see it: it
-puts the port anew after a change. Giving the port the recording's vertical blanks changes nothing.
-Not looked into; the second half of a change, which the game spreads over 20 to
-100 frames and the port does at once, is the first suspect.
+
+**The second half of a change of level -- in, 2026-12-30.** Found the day before by
+`tools/beside.py --alone`: gone on with through a crossing on the pad alone, the
+port came out where the game does, but in two of four with other creatures and
+`rand` elsewhere. It stood the new level up at the shift; the game does so six to
+nine frames later, and the old level's creatures think on over the new ground until
+then (FORMATS.md, "The two worlds in between"). Now the port does as much, and
+`--live` holds every pass of a change to the game's, `level_load`'s own words with
+the tables, and goes on into the next sequence with nothing put into the port.
+Found on the way, by crossings the sessions have none of -- the game's own code
+taken on from a session's crossing with other hands -- and in with it:
+
+* the menu asked for inside a change waits for the level to stand, and for the
+  whole of a change of the music alone (`crossing.gd stand_first`); it opened at once;
+* a crossing walked back over while its music is still on its way waits for the
+  drive, up to three seconds (`_over`); it did not;
+* the PAUSE screen and every menu go when the button is let go, not when it is
+  pressed (`0x8001a718`, `0x8001a820`, `ui_prompt`'s `0x80024e44`), and one that
+  had a list with a model in it eight blanks later still, `sub_80027c8c`'s two
+  `VSync(4)` (`menu.gd _ends`);
+* after a menu or a page the frame under way ends in the same blank and the next
+  comes two later, as `frame_limit` finds its four gone by; it came five later.
+
+**The time a hold takes, 2026-12-30**, by `--live`'s count of blanks from the pass that
+held to the next, over eighty-five holds of eight keyframes: a thing taken, a door's or a
+chest's flight the game's to the blank (72, 112, 132, 144, 160 and 188 of them); a menu, a
+shop, the inn, a page and a conversation alike or one short, nine in ten of them within two
+(507 the game, 506 the port; 574 and 572; 1028 and 1027; 788 and 786) and the longest, three
+minutes in a shop, ten blanks off. A page had taken two blanks more to go, and what
+came after it in the same frame three: its look at the pad is a blank after each frame, the
+next is drawn in that same one (`document.gd`), a hold's first frame after it stands one
+blank, `frame_limit`'s four gone by (`hold.gd`), and a conversation goes on in the blank its
+page or its menu goes (`loot.gd _page_gone`). **Left**, what the port has at once:
+
+* a warp and `level_enter_anew`, whose reads the game waits out with the picture gone. The
+  fourteen deaths in the sessions stand 279 to 302 blanks from the last frame to the first of
+  the new life, five seconds, the two fades among them; the port only the fades;
+* the card: a save's write is a thousand blanks in the sessions (the "saving" box up for
+  seventeen seconds), and none in the port;
+* a movie, which the check has over at once and a player does not;
+* the console's own work: its logic and its drawing come to the drive one to two and a half
+  blanks into a frame, the port at its beginning, so a thing taken may wait for its model a
+  frame less. The check is told (`KFDisc.into`), a player is not.
+
+**A slip of the game's the port does not make** (read in the code, met by no session): a
+crossing on into a third level while the second's music is still on its way. The block in
+hand is the first level's until a change is over, and `object_trigger` puts the tables
+away under that number (`0x80017ef0`): the second level's state is written down as the
+first's, and the second's is lost. The port keeps each level's as its own.
 
 ## 12. The port against the game
 

@@ -800,7 +800,7 @@ func _menu_paced(menu, m: Dictionary) -> void:
 	menu.pad_screen = ""
 	menu.acc = 0.0
 	KFPad.latched = false
-	while str(menu.state) != "" and b <= end + 4:
+	while str(menu.state) != "" and b <= end + 12:      # after its last look a list's two VSync(4) too (menu.gd _ends)
 		var i := b - int(pad[0]) + 1
 		KFPad.now = int(pad[i]) if i > 0 and i < pad.size() else 0
 		if KFPad.releasing:

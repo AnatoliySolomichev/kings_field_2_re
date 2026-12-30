@@ -668,6 +668,7 @@ func _ready() -> void:
 # next world's player ends it there, as the game's routines return into it on
 # the level they have loaded. Until 2026-12-26 the old world ended it.
 static var resume := []
+static var kept_acc := 0.0           # and how far on the frame's time was
 
 
 # @port engine -- the frame under way handed to the next world
@@ -675,6 +676,7 @@ func _exit_tree() -> void:
 	if KFCrossing.leaving:
 		var lt := get_node_or_null("../Loot")
 		resume = [held_at, held_controller, thing_due, menu_due, lt.interp.at if lt != null and lt.interp != null else 0]
+		kept_acc = acc
 
 
 # What a crossing takes over into the other level's world (crossing.gd):
@@ -694,6 +696,8 @@ func carry_over(p: Vector3i) -> void:
 func _arrive(d: Dictionary) -> void:
 	for n in CARRIED:
 		set(n, d[n])
+	if d.has("look"):                   # the light of the frame under way (crossing.gd _stood)
+		coll.look = d["look"]
 	var p: Array = d["pos"]
 	gx = int(p[0])
 	gy = int(p[1])
@@ -1191,6 +1195,8 @@ func _process(dt: float) -> void:
 	if KFGame.modal or (held_at != 0 and _holds()):   # the frames of a hold are its own (hold_frame)
 		_to_godot()
 		_see()
+		if held_at != 0 and can_process():      # not in the checks that run the nodes themselves
+			_let_go.call_deferred()
 		return
 	edge_latch |= KFPad.now & ~KFPad.prev
 	var dir := Vector3.ZERO
@@ -1217,10 +1223,8 @@ func _process(dt: float) -> void:
 	# the renderer's frame rate does not change how anything moves; in F1's
 	# flight, or with no collision read, the world's frame goes on without the
 	# player's controller.
-	if held_at != 0:                  # the end of the frame a hold cut short, and that frame stands as long as any
-		_tick(dir)
-		_drawn()
-		acc = -dt
+	if held_at != 0:
+		_go_on(dir, dt)
 	acc = minf(acc + dt, 0.25)
 	while acc >= 1.0 / TICK_HZ and not KFGame.modal:
 		acc -= 1.0 / TICK_HZ
@@ -1229,6 +1233,29 @@ func _process(dt: float) -> void:
 	_to_godot()
 	_see()
 	_refresh()
+
+
+# A hold ends in the node that has it, which comes after this one in the tree: the
+# frame it cut short goes on in the same blank, as the game's does.
+# @port engine -- the end of a held frame, once every node has had its turn of the rendered one
+func _let_go() -> void:
+	if held_at != 0 and is_inside_tree() and not KFGame.modal and not _holds():
+		_go_on(Vector3.ZERO, 0.0)
+
+
+# The end of the frame a hold cut short, `dt` of the next rendered one's time
+# still to be counted. frame_limit's four blanks go by from the last frame drawn,
+# one inside the hold too: that stood its four, and this one stands as many, or
+# after a menu or a page, whose own frames do not go through it, the two or so
+# its drawing takes. A level that stood up inside one (crossing.gd _stood) takes
+# no time of it.
+# @port engine -- _tick from where it was held, drawn, and how soon the next comes
+func _go_on(dir: Vector3, dt: float) -> void:
+	var goes := held_at == 8
+	var stood := KFGame.frame_vblanks
+	_tick(dir)
+	_drawn()
+	acc = kept_acc + minf(dt, 1.0 / 60.0) - dt if goes else 1.0 / TICK_HZ - clampi(8 - stood, 2, 4) / 60.0 - dt
 
 
 # game_main's sixteenth, render_frame: once the frame's logic is through. Until
@@ -1285,6 +1312,20 @@ func bare_frame() -> void:
 	hold_frame(KEPT, true)
 
 
+# The eye where a hold's frame has it, on a world that has drawn none: that was
+# drawn before the menu waited for this one (crossing.gd stand_first).
+# @port engine -- the view of such a frame, with nothing moved and no model asked for
+func still_frame() -> void:
+	if posed.is_empty():
+		eye_kept = false
+		posed = _pose()
+	eye_kept = true
+	KFGame.bare = true
+	_view()
+	_to_godot()
+	_see()
+
+
 # @port helper -- what camera_pose makes of the player as they stand
 func _pose() -> Array:
 	return [Vector3i(gx, gy, gz), bob, crouch, [view_word(), facing + int(tilt[1]) + int(scene_tilt[1]),
@@ -1302,7 +1343,9 @@ func _pose() -> Array:
 # (pose_cache_age, resource_sweep) are Godot's.
 # @orig game:0x800422b8 render_frame  status:verified -- run whole by tools/worldframe.py after every frame of the loop: what it draws flat packet for packet, the terrain's cells, the models' words, the view and what it moves (framecheck.gd _flat, _terrain, _pictured: 32384 of 32384 frames over 28 levels); here its steps that move state, in its order, each a module's, the drawing the nodes' each rendered frame
 func _render_frame(bare := false) -> void:
+	KFGame.frame_vblanks = 0            # frame_limit's, at the end of the four blanks there
 	KFGame.bare = bare
+	KFCrossing.let_go()
 	var sc := get_node_or_null("../Scroll")
 	if sc and sc.has_method("step"):
 		sc.step()
@@ -1449,8 +1492,10 @@ func _tick(dir: Vector3, controller := true) -> void:
 			return
 	var cr := get_node_or_null("../Crossing")
 	if from < 7 and cr and cr.has_method("level_load"):
-		cr.level_load()             # its ninth: a change of level begun
-	if from < 7 and lt and lt.has_method("scene_main"):
+		cr.level_load()             # its ninth: a step of a change of level, which may stand the next one up
+		if _held(8):
+			return
+	if from != 7 and lt and lt.has_method("scene_main"):
 		lt.scene_main()             # cutscene_step, its tenth; after a fade this frame began too, as the game's blocking one
 		if _held(7):
 			return
@@ -1458,7 +1503,7 @@ func _tick(dir: Vector3, controller := true) -> void:
 	# @orig game:0x80014f8c game_main+0x3b8  status:verified -- the thirteenth, light_table_step, after the scene's step
 	if not KFLightTable.source.is_empty():
 		coll.look = KFLightTable.step(coll.look)
-	KFAudio.get_audio().frame_look()    # res_upload_spu, its fifteenth
+	KFAudio.get_audio().frame_look(KFDisc.looked)      # res_upload_spu, its fifteenth
 
 
 # USE and the menu hold the world inside the call that asks for them: the
@@ -1472,7 +1517,7 @@ func _tick(dir: Vector3, controller := true) -> void:
 # fades are among them, and the frames either side of a teleport (capture.gd,
 # until 2026-12-26 the rest of that frame was lost); and a warp to another
 # level, whose world ends the frame (resume).
-var held_at := 0                     # where the frame cut short goes on: -1 the objects' walk, 1 the controller, 2 its caps and arm, 3 the turn past the button's thing, 4 the menu's test, 5 its end, 6 the scene's step, 7 the last; 0 none
+var held_at := 0                     # where the frame cut short goes on: -1 the objects' walk, 1 the controller, 2 its caps and arm, 3 the turn past the button's thing, 4 the menu's test, 5 its end, 6 level_load, 8 the scene's step, 7 the last; 0 none
 var held_controller := true
 var thing_due := false               # held in the button's thing, the rest of player_turn still to come
 var menu_due := false                # held in object_interact, the menu's own test still to come
@@ -1495,7 +1540,7 @@ func _holds() -> bool:
 	var m := get_node_or_null("../UI/Menu")
 	var an := get_node_or_null("../Actors")
 	var cr := get_node_or_null("../Crossing")
-	if KFCrossing.leaving or cr != null and bool(cr.get("scene_held")):
+	if KFCrossing.leaving or cr != null and (bool(cr.get("scene_held")) or not cr.rounds.is_empty()):
 		return true
 	var cap := get_node_or_null("../Capture")
 	if cap != null and bool(cap.get("visible")):       # screen_capture's frames, inside a teleport's arm
@@ -4508,8 +4553,8 @@ static func use_and_menu(st: int, buttons: int, prev: int, use_bind: int, menu_b
 # sub_800305d8's way into the menu (0x8003068c): render_frame_bare -- a frame
 # with neither the panel nor the compass -- then res_upload_wait and
 # level_load over and over while level_change_busy is 1 and 0x8018faeb is 0,
-# the level's load under way waited out ("wait": the port's level is whole
-# before its world runs); map_mark_seen; sub_800290d8 over the level in hand,
+# the level's load under way waited out ("wait": crossing.gd stand_first, before
+# the menu is asked for); map_mark_seen; sub_800290d8 over the level in hand,
 # its models let go of; pause_menu.
 # @orig game:0x8003068c sub_800305d8+0xb4  status:verified 420/420 -- with use_and_menu, the loop as one wait
 static func pause_calls(block: int) -> Array:
@@ -4563,6 +4608,11 @@ func _use_and_menu(used := false) -> void:
 					_use_and_menu(true)
 				return
 			"pause":
+				var cr := get_node_or_null("../Crossing")
+				if cr != null and cr.has_method("stand_first") and cr.stand_first():
+					bare_frame()
+					menu_due = true          # once the level that is on its way stands (0x8003069c), whose world opens it
+					return
 				var m := get_node_or_null("../UI/Menu")
 				if m != null and m.has_method("pause"):
 					m.pause()

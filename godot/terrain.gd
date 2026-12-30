@@ -170,10 +170,17 @@ func _load_tiles() -> void:
 	var path := "res://tiles%02d.gltf" % level
 	if not ResourceLoader.exists(path):
 		return
-	var root: Node = load(path).instantiate()
+	var root: Node = KFCrossing.brought(path).instantiate()
 	for nd in root.find_children("r*", "MeshInstance3D", true, false):
 		tiles[int(str(nd.name).substr(1))] = (nd as MeshInstance3D).mesh
 	root.free()
+
+
+# @port engine -- the same begun on another thread, for the next level's grid is about to be laid under this one's tiles (crossing.gd)
+func ahead() -> void:
+	var path := "res://tiles%02d.gltf" % level
+	if tiles.is_empty() and ResourceLoader.exists(path):
+		ResourceLoader.load_threaded_request(path)
 
 
 # tile_look as the shader reads it: a row a class, its four light matrices by

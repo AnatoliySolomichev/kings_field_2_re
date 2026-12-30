@@ -105,6 +105,60 @@ func load_from(path: String) -> bool:
 	return true
 
 
+# What the collision, the view and the light read of a grid, off its own bytes
+# (grid.gd), as tools/gdcoll.py writes it into collNN.json.
+# @port data -- a grid's 64 000 bytes as this file's fields
+static func fields_of(g: PackedByteArray) -> Dictionary:
+	var c := PackedInt32Array()
+	var up := PackedByteArray()
+	var lit := PackedByteArray()
+	var fenced := PackedByteArray()
+	c.resize(6 * W * W)
+	up.resize(W * W)
+	lit.resize(2 * W * W)
+	fenced.resize(W * W)
+	for i in W * W if g.size() == 10 * W * W else 0:
+		var o := 10 * i
+		var q := 6 * i
+		c[q] = g[o + 3]
+		c[q + 1] = g[o + 2] & 3
+		c[q + 2] = g[o + 1]
+		c[q + 3] = g[o + 8]
+		c[q + 4] = g[o + 7] & 3
+		c[q + 5] = g[o + 6]
+		up[i] = g[o + 5]
+		lit[2 * i] = g[o + 4] & 0x3F
+		lit[2 * i + 1] = g[o + 9] & 0x3F
+		fenced[i] = (g[o + 4] >> 6 & 1) | (g[o + 9] >> 5 & 2)
+	return {"cells": c, "upper": up, "light": lit, "fence": fenced}
+
+
+# @port engine -- another grid under everything that asks this one, and its tiles' shapes with it unless none are given
+func take(of: Dictionary, its := {}) -> void:
+	cells = of["cells"]
+	upper = of["upper"]
+	light = of["light"]
+	fence = of["fence"]
+	if not its.is_empty():
+		shapes = its
+
+
+# Every cell's count as the grid's bytes have it, whoever stands there now
+# ([x, z, radius] each) counted in: `occ` is what is left without them.
+# @port helper -- a grid's +2 >> 2 into this file's counts; every one 0 with no grid given
+func counted(g: PackedByteArray, stand: Array) -> void:
+	occ = PackedInt32Array()
+	occ.resize(W * W)
+	drift = PackedInt32Array()
+	for m in stand:
+		var r := int(m[2]) + 0x800
+		for cz in range(maxi((int(m[1]) - r) >> 11, 0), mini((int(m[1]) + r) >> 11, W - 1) + 1):
+			for cx in range(maxi((int(m[0]) - r) >> 11, 0), mini((int(m[0]) + r) >> 11, W - 1) + 1):
+				occ[cz * W + cx] -= 1
+	for i in W * W if g.size() == 10 * W * W else 0:
+		occ[i] += g[10 * i + 2] >> 2
+
+
 # 0x80076cc4 and 0x80076da0, over the game's own quarter wave: 0x1000 to the
 # turn, 4096 to the unit. Not Godot's sin() -- these are the values the
 # PlayStation actually multiplied by.

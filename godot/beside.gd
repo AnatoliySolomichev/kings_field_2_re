@@ -6,18 +6,22 @@ extends "res://livecheck.gd"
 # comes apart is seen to. A pass is begun when the emulator is through with
 # the one before; inside one the blanks go by the clock. The panel says which
 # frame first differed and in what, and how far the two are from each other now;
-# Home puts the port where the emulator is.
+# Home puts the port where the emulator is, and it is put there by itself once it
+# has gone its own way for ten seconds.
 #
 #   python3 tools/beside.py SESSION:KEY
-#   KF_LIVE=LIVE.TXT godot-4 --fixed-fps 60 --disable-vsync --path PROJECT --script res://beside.gd -- FILE
+#   KF_LIVE=LIVE.TXT godot-4 --fixed-fps 60 --disable-vsync --path PROJECT --script res://beside.gd -- FILE...
 #
-# Without KF_LIVE it waits for nobody: how far the port gets on the pad alone.
+# The files are one keyframe's after another's, gone through without a stop. Without
+# KF_LIVE it waits for nobody: how far the port gets on the pad alone.
 #
 # @port-file check -- the running game on a recording's pad, in a window beside the emulator
 # @exe game
 
 const PATIENCE := 60                # the frames past a pass's last stroke before it is taken that the port is in something the game is not
 const NEAR := 0x100                 # a creature so far from the game's own is out of its place
+const OWN_WAY := 150                # the passes apart after which it is put back, ten seconds
+const END := -2                     # told to go: the tool is stopped, and a Godot out of a snap takes no signal
 
 var told_by := ""                   # the emulator's line of every frame (emu/kfrec.lua live)
 var at_frame := -1                  # the recording's frames gone by here
@@ -31,11 +35,15 @@ var apart := 0                      # and those that differed since
 var seen := 0                       # the emulator's frame, last looked at
 var said := false
 var panel: Label
+var files: Array = []               # the keyframes to come, their files
+var ahead := {}                     # the first of them as it is read: {"task", "d"}
+var put_back := 0                   # how many times the port has been put where the emulator is
 
 
 # @port check -- the file, the emulator's line and the panel
 func _initialize() -> void:
 	super._initialize()
+	files = Array(OS.get_cmdline_user_args().slice(1))
 	told_by = OS.get_environment("KF_LIVE")
 	var over_all := CanvasLayer.new()
 	over_all.layer = 120
@@ -50,13 +58,37 @@ func _initialize() -> void:
 	_panel()
 
 
-# @port check -- the emulator's frame, or -1 before its first
+# @port check -- the next keyframe's file begun to be read on a thread, once this one's is nearly through
+func _read_ahead_of_it() -> void:
+	if queue.size() > 1 or not ahead.is_empty() or files.is_empty() or not FileAccess.file_exists(files[0]):
+		return
+	var from: String = files.pop_front()
+	var to := {}
+	to["task"] = WorkerThreadPool.add_task(func(): to["d"] = document(from))
+	ahead = to
+
+
+# @port check -- and its sequences taken, when this one's are all gone by
+func _take_ahead() -> void:
+	if not queue.is_empty() or ahead.is_empty():
+		return
+	WorkerThreadPool.wait_for_task_completion(int(ahead["task"]))
+	queue = ahead["d"]["sequences"]
+	seqs += queue.size()
+	doc_grids = ahead["d"].get("grids", {})
+	grids.clear()
+	ahead = {}
+
+
+# @port check -- the emulator's frame, -1 before its first, END when it is all over
 func _emulators() -> int:
 	if told_by == "":
 		return 1 << 30
 	var f := FileAccess.open(told_by, FileAccess.READ)
 	if f != null:
 		var head := f.get_buffer(12).get_string_from_ascii().get_slice(" ", 0)
+		if head == "end":
+			return END
 		if head.is_valid_int():
 			seen = int(head)
 			return seen
@@ -65,13 +97,20 @@ func _emulators() -> int:
 
 # @port check -- a frame of the port's when it is due: a pass once the emulator is through with the last, its blanks by the clock
 func _process(dt: float) -> bool:
+	var theirs := _emulators()
+	if theirs == END:
+		return true
+	_read_ahead_of_it()
+	if live.is_empty() and world == null:
+		_take_ahead()
+		while queue.size() > 1 and int(queue[1]["at"]) <= seen:      # where the emulator is by now
+			queue.pop_front()
 	if live.is_empty() or over:
 		return super._process(dt)
 	var down := Input.is_physical_key_pressed(KEY_HOME)
 	if down and not held_home:
 		home = true
 	held_home = down
-	var theirs := _emulators()
 	if not under and theirs < at_frame:
 		paused = true
 		if not said:
@@ -120,18 +159,8 @@ func _goes_by() -> void:
 	at_frame += ran
 	since = 0
 	_on(fr)
-	_differs_now(fr, "порт в своём меню или странице, а игра идёт дальше")
+	_differs_now("порт в своём меню или странице, а игра идёт дальше")
 	_on_to_next()
-
-
-# @port check -- the next pass, of this sequence, of what lies after it, or of the one that follows
-func _on_to_next() -> void:
-	pass_at += 1
-	if pass_at < (live["frames"] as Array).size():
-		return
-	alone = (live.get("after", []) as Array).duplicate()
-	if alone.is_empty():
-		_came_out()
 
 
 # @port check -- the port's pass through: beside the game's, and nothing put right
@@ -140,35 +169,41 @@ func _passed() -> void:
 	astray = false
 	_looked()
 	if not alone.is_empty():
-		at_frame += int(alone.pop_front()[1])
-		if alone.is_empty():
-			_came_out()
+		var a: Array = alone[0]
+		at_frame += int(a[1])
+		if a.size() > 4 and a[4] is Array:      # of a change of level
+			_beside(a[4])
+		_on_to_next()
 		return
 	var fr: Array = live["frames"][pass_at]
+	at_frame += int(fr[22][3])
+	_beside(fr)
+	if home:
+		home = false
+		_home(int(fr[1]))
+	_on_to_next()
+
+
+# @port check -- what a pass left, against the game's, counted and shown
+func _beside(fr: Array) -> void:
 	ran = int(fr[22][3])
-	at_frame += ran
 	asked += ran
 	n += 1
 	_on(fr)
-	var why := _left_as(fr)
-	if why == "" and KFRand.next != int(fr[1]):
-		why = "rand: the game's stands at 0x%x, the port's at 0x%x" % [int(fr[1]), KFRand.next]
-	if why == "" or _drawn_only():
+	var why := _unlike(fr)
+	if why == "" or _drawn_only(fr):
 		ok += 1
 		alike += 1 if first_why == "" else 0
 	else:
 		lost += ran
-		_differs_now(fr, why)
-	if home:
-		home = false
-		_home(int(fr[1]))
+		_differs_now(why)
 	_panel()
-	_on_to_next()
 
 
 # @port check -- a pass that is not the game's, the first of them kept
-func _differs_now(_fr: Array, why: String) -> void:
+func _differs_now(why: String) -> void:
 	apart += 1
+	home = home or told_by != "" and apart >= OWN_WAY
 	if first_why == "":
 		first_why = "кадр %d: %s" % [at_frame, why]
 		print("DIFF " + _where(live, pass_at) + ": " + first_why)
@@ -177,10 +212,12 @@ func _differs_now(_fr: Array, why: String) -> void:
 
 # @port check -- the port put where the emulator stands: on another level, where the next sequence begins
 func _home(rand: int) -> void:
+	put_back += 1
 	if int(world.get_node("Player")._level()) != int(live["level"]):
 		over = true
 		return
 	_put_as(world.get_node("Player"), world.get_node("Actors"), side)
+	world.get_node("Actors").frame = int(live["midway"]["ticks"]) + pass_at + 1      # by which each creature's turn to be looked at comes
 	KFRand.next = rand
 	first_why = ""
 	alike = 0
@@ -188,15 +225,18 @@ func _home(rand: int) -> void:
 
 
 # @port check -- the sequence after this one gone on with, nothing put into the port, or the end
-func _came_out() -> void:
+func _next() -> void:
+	_take_ahead()
 	if queue.is_empty():
 		over = true
 		return
-	live = queue.pop_front()
-	level = int(live["level"])
-	_side_of(live)
-	pass_at = 0
+	_goes_into(queue.pop_front())
 	at_frame = int(live["at"])
+
+
+# @port check -- the same past a change of level or a save read, wherever the port came out
+func _came_out() -> void:
+	_next()
 
 
 # @port check -- what the panel says: the frames, the first difference and how far apart the two are
@@ -204,7 +244,8 @@ func _panel() -> void:
 	if at_frame < 0:
 		panel.text = "загружаю уровень..."
 		return
-	var t := "кадр записи %d%s\n" % [at_frame, "" if told_by == "" else ", эмулятор %d" % seen]
+	var t := "кадр записи %d%s%s\n" % [at_frame, "" if told_by == "" else ", эмулятор %d" % seen,
+		"" if put_back == 0 else ", порт возвращён к эмулятору: %d" % put_back]
 	if first_why == "":
 		t += "расхождений нет, кадров подряд: %d" % alike
 	else:

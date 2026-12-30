@@ -47,13 +47,13 @@
    "name": "vram_stream_ready",
    "kind": "disc",
    "status": "done",
-   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+   "port": "KFDisc (disc.gd stream, look): a level's textures asked of the drive sixteen sectors at a time, a piece after the frame that has sent the last, for the time they take it; the pictures are in the level's own files"
   },
   "0x80018c60": {
    "name": "vram_stream",
    "kind": "disc",
    "status": "done",
-   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+   "port": "KFDisc (disc.gd stream, look): a level's textures asked of the drive sixteen sectors at a time, a piece after the frame that has sent the last, for the time they take it; the pictures are in the level's own files"
   },
   "0x80018c94": {
    "name": "sub_80018c94",
@@ -65,7 +65,7 @@
    "name": "res_upload_vram",
    "kind": "disc",
    "status": "done",
-   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+   "port": "KFDisc (disc.gd stream, look): a level's textures asked of the drive sixteen sectors at a time, a piece after the frame that has sent the last, for the time they take it; the pictures are in the level's own files"
   },
   "0x80018f5c": {
    "name": "block_copy",
@@ -125,7 +125,7 @@
    "name": "res_upload_wait",
    "kind": "disc",
    "status": "done",
-   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+   "port": "crossing.gd _round: what is in sent, and two blanks a turn, in the loops that wait for a level on its way; where the game starts, and in warp_to and level_enter_anew, at once (disc.gd wait)"
   },
   "0x8001967c": {
    "name": "sub_8001967c",
@@ -209,7 +209,7 @@
    "name": "queue_vram_stream",
    "kind": "disc",
    "status": "done",
-   "port": "Godot reads the files the tools took off the disc, at once; what the game does while a level's data comes in is level_load's and level_state_writer's, in the logic"
+   "port": "KFDisc (disc.gd stream, look): a level's textures asked of the drive sixteen sectors at a time, a piece after the frame that has sent the last, for the time they take it; the pictures are in the level's own files"
   },
   "0x80019f14": {
    "name": "entry_extent",

@@ -43,15 +43,17 @@ port there and holds it to every pass after. A menu that comes up in one -- a
 shop's, a save's over the keyframe's own card -- is left as tools/menuframe.py
 leaves its own: every word its latch gave, the picture that stood as it was
 read, what it sounded, and the card after. A pass that a change of level or a
-save read is inside ends one sequence, and the next begins after it. The game's
-side of a keyframe is kept in out/recorded under a digest of the code that made
-it.
+save read is inside ends one sequence, and the next begins after it; those of a
+change are kept between the two, with level_load's own words, for `--live`. The
+game's side of a keyframe is kept in out/recorded under a digest of the code that
+made it.
 
 `--live` gives the port none of what a pass went by but the words of the pad,
 each at the vertical blank the game had it (godot/livecheck.gd): its nodes run
 at their own sixty frames a second, its disc takes its own time, and its menus,
-pages, flights and changes of level are gone through by itself, the last with
-nothing to hold them to but where the player comes out.
+pages, flights and changes of level are gone through by itself. Every pass of a
+change is held to the game's as the others are; a save read and a death to where
+the player comes out of them.
 """
 import argparse
 import glob
@@ -99,10 +101,12 @@ FRAME_LIMIT, FRAME_VBLANKS, BLANKS, MINUTES = 0x80019614, 0x801C12EC, 0x801C12E8
 RAND, SEED = R.RAND, 0x800085EC      # OpenBIOS's own place for it (emu/kfrec.lua)
 CD_CONTROL, CD_READ, CD_READ_SYNC, CD_DONE = 0x80061E00, 0x80062284, 0x80062264, 0x800196E8
 MASKED = 0x80079310, 0x800795C0      # EnterCriticalSection and ExitCriticalSection: no event of the drive's between them
-RING_HEAD, ARCHIVES = 0x801C1728, 0x801C172C
+RING_HEAD, ARCHIVES, REQUEST_WAIT = 0x801C1728, 0x801C172C, 0x80019B1C      # the last, through which everything asked of the drive goes
 READ_C, READING, LEFT, INTO = 0x80027D88, GP + 0x1C, GP + 0x20, GP + 0x16C      # the menus' own reads, a sector an interrupt
 RENDER_WALK, ZONE, CHANGE_STEP = 0x80040AE4, 0x1F, 0x8018FAD6      # and level_load's phase
+CHANGE = 0x8018FAD4, 0x1E            # level_load's own words: busy, the phase, the block in hand, the one pending, what the crossing shifts by, the music's fade
 CONTROLLER_READ, PAGE_WAIT = 0x80031128, 0x800442E0        # where PadRead returns in player_controller, and in load_entry's wait
+SPINS = PAGE_WAIT, 0x80027A54        # and in the loops that do nothing else but ask: that wait, and pad_wait_release
 PLAIN_DRAW, PLAIN_DRAWN = 0x8003EEC4, 0x8003F2A4           # draw_model_plain past its pose, and past its faces
 SOUND_ENDS, SENT = (0x80067718, 0x800728F0, 0x80071D5C), 0x80082E58      # SpuWrite, the chip's memory and whether a piece is sent; and the word that it is, without which no other bank is opened
 QUIET = (0x80079BA0, 0x80079D34, 0x80079DC8, 0x80079E2C, 0x80079E90, 0x8007A0A4, 0x8007A104, 0x8007A178, 0x8007A274, 0x80079B04,
@@ -120,8 +124,9 @@ ENDS = {0x8003DAEC: "capture", 0x80029188: "a level entered anew"}      # screen
 MENUS = {**menuframe.NAMES, W.MENU_SAVE: "save", W.PAUSE_SCREEN: "still"}
 GIVEN_UP = 0x80027A28                # pad_drain_press on its ninth look, the button still held: the pulse put back
 LOADED, QUIT = -3, -2                # what pause_menu answers for LOAD and for QUIT GAME
-GRID_IN = 0x80018458                 # level_load's phase 1: the other level's grid, and the player shifted onto it
+GRID_IN, GRID_OF = 0x80018458, 0x8018FADD      # level_load's phase 1: the other level's grid, and the player shifted onto it; and which level's lies there
 WAITED = "a blank"
+ON_ITS_WAY, ANOTHER = "a level on its way", "another level"      # the passes of a change of level from its shift to its end
 
 
 class Over(Exception):
@@ -226,6 +231,7 @@ class Play:
         self.passed, self.blanked = 0, cpu.steps     # the drive's clock: the instructions to the last blank, and where the program stood then
         self.busy = self.menu = self.since = None    # what the drive is at, and when it is through with it
         self.at, self.masked = 0, False              # the sector under its head
+        self.spin = (0, 0, 0, 0, None)               # the last look at the pad: from where, the word, and when
         self.costs, self.stage = {}, None            # a tile's walk: [how many, their instructions]; and the step of the change of level they are of
         self.card = memcard.Bios(cpu, open(self.base + ".mc1", "rb").read())
         cpu.hooks.update({a: (lambda c: 0) for a in QUIET})
@@ -259,11 +265,26 @@ class Play:
             raise Over
         w = self.pads[self.pi][0]
         self.left -= 1
+        self._spun(c, w)
         if self.left == 0:
             self.pi += 1
             self.left = self.pads[self.pi][1] if self.pi < len(self.pads) else 0
         self.read(c.r[31], w)
         return w
+
+    def _spun(self, c, w):
+        """A loop that only asks for the pad, its turns gone by at once while the word stays and nothing else falls due:
+        a page left standing asks some thousands of times a blank."""
+        was, self.spin = self.spin, (c.r[31], w, c.steps, self.passed, self.busy)
+        if c.r[31] not in SPINS or was[:2] != self.spin[:2] or was[3] != self.passed or was[4] is not self.busy or self.masked:
+            return
+        turn, due = c.steps - was[2], self.tick - c.steps
+        if self.busy:
+            due = min(due, self.busy[1] - self._now())
+        n = min(self.left - 1, due // turn - 2)
+        if n > 0:
+            self.calls, self.left, c.steps = self.calls + n, self.left - n, c.steps + n * turn
+            self.spin = (*self.spin[:2], c.steps, *self.spin[3:])
 
     def read(self, ra, word):
         """A word the pad gave, and who asked."""
@@ -509,8 +530,8 @@ class Passes(Play):
         c = self.cpu
         self.word, self.inside, self.whose = None, [], None      # the controller's word, the routines under way that take the pad for themselves, and whose model the menus have
         self.shown, self.looked, self.lying, self.lows, self.was, self.began = {}, None, None, [], self.stands(), 0
-        self.other = False                           # the grid is another level's, and its change not done
-        c.watch.update({LOGIC_DONE: self._logic, GRID_IN: lambda c: setattr(self, "other", True), W.GIVE: self._flight, W.LOAD_ENTRY: self._page, W.FLASH: lambda c: self.held.append("light"),
+        self.other, self.of = c.rd(W.BUSY, 2) != 0 and c.rd(GRID_OF, 1) != c.rd(W.IN_HAND, 1), ""      # the grid is another level's, and its change not done; and level_load's words as last given
+        c.watch.update({LOGIC_DONE: self._logic, GRID_IN: lambda c: setattr(self, "other", True), W.LEVEL_LOAD: self._loads, REQUEST_WAIT: self._requests, W.GIVE: self._flight, W.LOAD_ENTRY: self._page, W.FLASH: lambda c: self.held.append("light"),
                         W.RENDER_FRAME: self._renders, W.FRAME_END[0]: self._drawn, W.EFFECT_TICK: self._first_effect,
                         P.PLAYER_CONTROLLER: self._walks, W.DRIVER: self._walked,
                         W.SOUND_PLAY_3D: self._cue, W.SOUND_PLAY: lambda c: self._sound("play", 4), W.UI_SOUND: self._ui,
@@ -545,6 +566,8 @@ class Passes(Play):
         self.held, self.pages, self.flights, self.flashes, self.sounds, self.stack, self.low = [], [], [], [], [], [], [None] * 3
         self.models, self.marks, self.tiles, self.hand, self.drawing, self.frame, self.quiet = {}, [], [], [], False, None, False
         self.word, self.missed, self.inner, self.walks, self.late, self.before, self.strokes = None, [], 0, [], [], [], []
+        self.sure = 0, 0, 0                          # the blank of the pass up to which the strokes and what was asked are the recording's, and how many of each (_on_time)
+        self.into = [None, None, []]                 # how far into the pass the loop comes to level_load with a change under way, looks at what is in with something asked for, and asks (_since)
         self.menus, self.up, self.picture, self.turned, self.held_on = [], None, ["", ""], "", False      # those gone by, the one that is up, its last frame's picture, the model turning in the next, and a button held on
 
     def _movie(self, c):
@@ -552,8 +575,10 @@ class Passes(Play):
         return super()._movie(c)
 
     def _arrive(self, c):
+        now = c.rd(BLANKS, 4) - self.began
         v = super()._arrive(c)
         want = self.frames[self.f]["vblank"]
+        self._on_time(now, want - self.began)
         self.missed += self.met
         self.walks.append(self.walked_at)
         self.late.append(self.moved)
@@ -563,6 +588,17 @@ class Passes(Play):
             if ram[o + 4] == ZONE and 0 <= (by := struct.unpack_from("<I", ram, o + 0x40)[0] - 6 * struct.unpack_from("<H", ram, o + 0x3E)[0] - self.walked_at) <= most:
                 self.late[-1].append([k, by])
         return v
+
+    def _on_time(self, now, want):
+        """The strokes since the last of the recording's frames, and what was asked of the drive, where the recording has
+        them: this one is `want` blanks into the pass there and `now` here, a page's waits having run some hundredth
+        longer or shorter."""
+        (a, i, j), self.sure = self.sure, (want, len(self.strokes), len(self.into[2]))
+        if now <= a or now == want:
+            return
+        for s in self.strokes[i:]:
+            s[0] = a + round((s[0] - a) * (want - a) / (now - a))
+        self.into[2][j:] = [100 * a + round((v - 100 * a) * (want - a) / (now - a)) for v in self.into[2][j:]]
 
     def _while(self, c, what):
         """`what` until the routine just entered returns."""
@@ -724,16 +760,35 @@ class Passes(Play):
     def stands(self):
         return {k: W._seen(self.cpu, k) for k in (*W.WATCHED, *W.LOOK)}, W._grid(self.cpu), W._seen(self.cpu, "heard")
 
+    def _raw(self, a, n):
+        return bytes(self.cpu.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + n]).hex()
+
     def _logic(self, c):
         now, floor, said = self.stands()
         was, grid, had = self.was
-        self.other = self.other and c.rd(W.BUSY, 2) != 0
+        self.other = self.other and c.rd(W.BUSY, 2) != 0 and c.rd(W.PENDING, 1) != 0xFF      # entered anew, a level stands, its music alone to come
         self.leaves = self.other                     # not the frames the read of the grid takes, nor a crossing that keeps the level
         self.frame = [self.word or 0, c.rd(SEED, 4)] + [W._changed(was[k], now[k]) for k in W.WATCHED] \
             + [self.pages, self.stack, self.menus, W._changed(grid, floor), W._changed(had, said)]
         self.looks = W._changed(was["look"], now["look"])
+        self.words = self._raw(*CHANGE)
         self.was = now, floor, said
         self.models_then = self.present()
+        if self.into[0] is not None or self.into[2] or c.rd(c.rd(RING_HEAD, 4), 1):
+            self.into[1] = self._since()
+
+    # how far into a frame the drive is asked and looked at goes by how much the game had to do before it, and a read
+    # just in is seen a pass sooner or later by it
+    def _since(self):
+        """The hundredths of a blank from the one the pass began in."""
+        return 100 * (self.cpu.rd(BLANKS, 4) - self.began) + round(100 * (self._now() - self.passed) / PER)
+
+    def _loads(self, c):
+        if c.rd(W.BUSY, 2):
+            self.into[0] = self._since()
+
+    def _requests(self, c):
+        self.into[2].append(self._since())
 
     def _renders(self, c):
         self.styles = [c.rd(a, 1) for a in W.LOOKS[:2]]              # the panel's and the compass's, which render_frame_bare has none of
@@ -763,8 +818,9 @@ class Passes(Play):
         flat = self.hand + [[c.rd(W.COMPASS[1], 2), R.s32(c.rd(W.BALL_SPEED, 4)), c.rd(W.SCROLLED, 2)]] + W._flat(c)
         self.frame += [[[*k, self.models.get(k)] for k in {**self.shown, **self.models} if self.models.get(k) != self.shown.get(k)],
                        view if view != self.looked else None, flat if flat != self.lying else None,
-                       self.sounds, W.ear(c), self.looks, self.low, self.flashes, [f for f in self.flights if len(f) > 1], [self.began, self.walked_at, self.inner], [self.models_then, self.present(), self.before]]
-        self.shown, self.looked, self.lying = self.models, view, flat
+                       self.sounds, W.ear(c), self.looks, self.low, self.flashes, [f for f in self.flights if len(f) > 1], [self.began, self.walked_at, self.inner], [self.models_then, self.present(), self.before],
+                       self.words if self.words != self.of else None]
+        self.shown, self.looked, self.lying, self.of = self.models, view, flat, self.words
 
     def present(self):
         """The models model_ptr answers for: in memory, seen last frame or let go."""
@@ -780,10 +836,8 @@ class Passes(Play):
         copy.scratch[:], copy.r[29] = c.scratch, c.r[29] - 0x1000
         copy.hooks.update({mipsrun.VSYNC: lambda c: 0, 0x80079310: lambda c: 0, 0x800795C0: lambda c: 0})
         copy.call(W.LEVEL_STATE_WRITE, c.rd(W.IN_HAND, 1))
-        lv = c.rd(W.IN_HAND, 1)
-
-        def raw(a, n):
-            return bytes(c.ram[a & 0x1FFFFF:(a & 0x1FFFFF) + n]).hex()
+        lv, raw = c.rd(W.IN_HAND, 1), self._raw
+        self.of = raw(*CHANGE)
         s = W.given(c, lv, c.rd(SEED, 4))
         s.update(told=s["flags"], woken=False, base=W._saved(copy).hex(), session=self.s, at=self.f, midway={
             "ticks": c.rd(W.ACTOR_FRAMES, 4), "messages": raw(*MESSAGES), "sprites": raw(W.BANNERS, 120),
@@ -794,12 +848,12 @@ class Passes(Play):
             "walked": raw(W.WALKED, 0x320), "hand": [c.rd(W.IN_HAND + i, 1) for i in range(5)],
             "found": [R.s32(c.rd(a, 4)) for a in COLLIDED] + [c.rd(effects.LAYER_OFFSET, 2)],
             "faced": [c.rd(GP + 0x1C0 + 4 * i, 4) for i in range(3)], "flicker": R.s32(c.rd(0x8009C21C, 4)),
-            "minutes": c.rd(MINUTES, 4), "memory": self._memory(), "streams": menuframe.packed(c.ram[LEVEL_STATE & 0x1FFFFF:][:LEVEL_STATE_SIZE])})
+            "minutes": c.rd(MINUTES, 4), "change": self.of, "memory": self._memory(), "streams": menuframe.packed(c.ram[LEVEL_STATE & 0x1FFFFF:][:LEVEL_STATE_SIZE])})
         return s
 
     def _memory(self):
-        """The models' heap; what the drive has to do, where its head is and how many tenths of a blank from the end
-        of the first of it, the sectors counted from the first archive's; and the sound's banks."""
+        """The models' heap; what the drive has to do, where its head is and how many hundredths of a blank from the
+        end of the first of it, the sectors counted from the first archive's; and the sound's banks."""
         c, ring, first = self.cpu, [], _msf(self.cpu, ARCHIVES + 4)
         r, st = c.rd(RING_HEAD, 4), banks._read_state(c.ram)
         while c.rd(r, 1) and len(ring) < 0x18:
@@ -808,27 +862,27 @@ class Passes(Play):
         left = None                                  # a piece in, and not looked at yet
         if self.busy:
             left = self.busy[1] - self._now() + (_reading(ring[0][2]) if self.busy[0] == "seek" and ring else 0)
-        return {"blocks": models.blocks(c.ram), "ring": ring, "left": None if left is None else round(10 * left / PER), "head": self.at - first,
+        return {"blocks": models.blocks(c.ram), "ring": ring, "left": None if left is None else round(100 * left / PER), "head": self.at - first,
                 "banks": [[k, n] for k, n in sorted(st.chunk_of.items()) if n is not None], "chunks": st.status, "region": c.rd(SPELL_REGION, 1)}
 
     def one(self):
         """A pass of the loop, whole, and why it is no pass to hold the port to, or None."""
         self._fresh()
         self.began, self.leaves = self.cpu.rd(BLANKS, 4), False
-        f, lv = self.f, self.cpu.rd(W.IN_HAND, 1)
+        f, lv, under = self.f, self.cpu.rd(W.IN_HAND, 1), self.other
         super().one()
         why = next((h for h in self.held if h in (*ENDS.values(), "a save read", "the title")), None)
         if why is None and self.leaves:
-            why = "a level on its way"
-        if why is None and self.cpu.rd(W.IN_HAND, 1) != lv:
-            why = "another level"
+            why = ON_ITS_WAY
+        if why is None and (under or self.cpu.rd(W.IN_HAND, 1) != lv):      # or the same again, gone back to before the music was in
+            why = ANOTHER
         if why is None and self.cpu.rd(R.PLAYER_STATE, 1) == W.WARPED and self.cpu.rd(W.CUT_NUMBER, 1) == 0xFF:
             why = "a warp"
-        if why is None and len(self.frame) < 24:
+        if why is None and len(self.frame) < 25:
             why = "a frame not drawn"
         self.ran = self.f - f
-        if why is None:
-            self.frame[22][1:] = [self.walks[:-1] + [self.walked_at], self.inner, self.ran, self.late, self.strokes]      # as frame_limit has put it right, how many of the recording's frames it is, and what the pad gave and when
+        if why in (None, ON_ITS_WAY, ANOTHER) and len(self.frame) == 25:
+            self.frame[22][1:] = [self.walks[:-1] + [self.walked_at], self.inner, self.ran, self.late, self.strokes] + ([self.into] if self.into != [None, None, []] else [])      # as frame_limit has put it right, how many of the recording's frames it is, what the pad gave and when, and when the drive was asked and looked at
         return why
 
 
@@ -838,14 +892,14 @@ def sequences(job):
     s, key, most, skip = job
     keys = {t[0]: t[1] for t in playlog.keys(s)}
     p = Passes(s, key)
-    end = min(keys.get(key + 1, 1 << 30), keys[key] + skip + most)
+    end = min(keys.get(key + 1, 1 << 30) + 1, keys[key] + skip + most)
     made, tally, seq = [], Counter(), None
     try:
         p.until(frozenset((LOOP,)))
-        while p.f + 1 < keys[key] + skip:
+        while p.f + 1 < keys[key] + skip or p.other:      # a change of level a keyframe lies in goes with the one before
             p.one()
-        while p.f + 1 < end:
-            if seq is None:
+        while p.f + 1 < end or p.other:
+            if seq is None and not p.other:          # a change's passes go on from the last one's
                 seq = p.begins()
             before = p.f
             why = p.one()
@@ -857,9 +911,10 @@ def sequences(job):
                 tally["not the recording's"] += p.ran if p.missed else 0
             else:
                 tally[why] += p.ran
-                if whose := seq if seq["frames"] else made[-1] if made else None:      # what the hands did in it, for the port to go through by itself
-                    whose.setdefault("after", []).append([p.began, p.ran, p.strokes, why])
-            if why or len(seq["frames"]) >= FRAMES:
+                if whose := seq if seq and seq["frames"] else made[-1] if made else None:      # what the hands did in it, for the port to go through by itself, and a change of level's own passes, or the card a save was read off
+                    whose.setdefault("after", []).append([p.began, p.ran, p.strokes, why] + ([p.frame] if why in (ON_ITS_WAY, ANOTHER) and len(p.frame) == 25 else
+                                                                                             [{k: m[k] for k in ("card", "event", "lost")} for m in p.menus if "card" in m]))
+            if seq and (why or len(seq["frames"]) >= FRAMES):
                 if seq["frames"]:
                     made.append(seq)
                 seq = None

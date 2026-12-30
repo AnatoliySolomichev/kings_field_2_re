@@ -8585,7 +8585,7 @@ the effects (`+0x18` of each slot in use whose `+8` has not both bits 0xc),
 the objects, the creatures and the props, so the player walks on where the
 new level has the same ground; the objects, creatures and props are the old
 level's, gone two steps later, and the effects stay; the level is current some
-twenty-five frames after the shift, or a hundred when its music is another.
+twenty frames after the shift, or a hundred and more when its music is another.
 
 **"Not the one in hand" is the first byte alone, when the block names it.**
 `object_trigger` lays the five asked over the five in hand only for a block
@@ -8618,22 +8618,49 @@ frames later each time -- the frames `level_load` spends on the disc -- and
 the model fires nowhere else; the one other jump in the log is a new
 character's start.
 
+**The two worlds in between.** `level_load` takes a step a frame and stands
+aside while a read is on its way, and `game_main`'s loop goes on round it, so for
+a second or more the world is of both levels at once (a session's crossing,
+`20261108-203500`, level 0 to 4, pass by pass by the game's own code gone on with
+from the keyframe):
+
+| frame | | what is there |
+|---|---|---|
+| 4716 | the trigger, phase 0 | every object's `+4` made `0xff`, so none acts and none is walked into; the creatures and the effects go on; the grid asked for, thirty-odd sectors |
+| 4724 | phase 1, the shift | the new grid and shapes in, every cell's count of who stands there 0; the player, the effects, the objects, the creatures and the props moved; `level_hooks` the table at `0x8007e4e4`, whose seventeen entries return at once. The old level's creatures think on over the new ground, and draw `rand`; the ground is drawn by the old level's tile models, for the new one's are not in |
+| 4728 | phase 2 | the new level's code in, its hooks run over the old one's tables |
+| 4733 | phase 3 | the new level stands: its creatures, objects, props, its state kept, entry 5; `0x8018faeb` 1. Its tile models are asked for |
+| 4745 | phases 4 and 5 | the tile models in, the textures asked for, sixteen sectors at a time; and the music turned down by 2 a frame, forty frames from 80 |
+| 4784 | | the music stopped, the bank and the sequence asked for, behind everything the drawing has asked for since |
+| 4835 | phase 6 | the music started, and the level in hand at last |
+
+With the music kept the change ends at phase 4, some eighteen frames after the shift.
+Until the end the block in hand is the old level's: a level walked out of again
+before its music is in has `object_trigger` compare its first byte with that one's,
+and what was done on it in those seconds is written nowhere.
+
+What waits for a change is a loop of `res_upload_wait` -- the pieces that are in
+sent, then two `VSync(0)` -- and `level_load`, the picture standing: the menu's
+button, till a level stands (`0x8003069c`; one turn of it at the least, and the
+whole of a change of the music alone); a crossing met while another is under way,
+till the read on its way is in, or till that change is over when it moves a byte
+the new one leaves (`object_trigger`; 44 and 179 blanks in two crossings walked
+back over at once); a warp, a death and a save loaded, to its end.
+
 **In the port**: `tools/level3d.py N` writes `worldNN.tscn` for each level it
 builds, beside the per-level data it always wrote; `godot/crossing.gd` runs the
-arm over the object's own record. A change it begins goes as the game's does, up
-to the shift: in the trigger's own frame, between the level's code and the
-scene's step, every object's `+4` is made `0xff` (phase 0, `0x80018400`) and the
-grid's entry asked of the disc, thirty-odd sectors, and for the seven frames
-until it is in the old world goes on, its creatures and effects with it and none
-of its objects. Recorded: the trigger at frame 4716 and the shift at 4724, 9137
-and 9145 (`20261108-203500`, `20261112-143912`), the level current at 9168, or
-some eighty frames later still when the music changes with it. The other level's
-scene and models are read on other threads meanwhile, and at the shift it is
-there whole, where the game's objects and creatures come in ten frames after the
-grid and its textures another ten. Held to the game's own over the frames
-between: `tools/recorded.py --port`, and `tools/worldframe.py --only through` on
-every level with a way out. The
-comparison (C) follows the game into the other level's world when it is built.
+arm over the object's own record, and the change goes as the game's does, a step a
+frame of the same machine (`levelload.gd`), its reads the drive's time
+(`disc.gd`). The old world goes on until phase 3, with the new level's grid under
+it (`terrain.gd` draws those cells out of the old level's own tiles, as the game
+does); there the frame is held, the new level's scene, read on other threads
+meanwhile, takes the world's place, and the player carried over ends the frame in
+it. Until 2026-12-30 it did so at the shift, and what the old creatures do till
+then, `rand` with it, was lost. Held to the game's own pass by pass, level_load's words among
+the rest: `tools/recorded.py --live` over every change of level in the sessions,
+and `tools/worldframe.py --only through` on every level with a way out, there with
+no disc and the change made at once. The comparison (C) follows the game into the
+other level's world when it is built.
 
 **What a change of level keeps of the player: everything but the place.** Of
 the 114 routines `object_trigger` and `level_load` reach, the only stores

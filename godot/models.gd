@@ -81,9 +81,11 @@ static func here(model: int) -> bool:
 
 
 # The number of the level in hand, the first byte of its block, by which its
-# own models stand in model_table.
-# @port helper -- current_level_block
+# own models stand in model_table; or of the one on its way, once it stands.
+# @port helper -- current_level_block, or pending_level where model_of_type (0x80040580) and render_walk (0x8004156c) take that
 static func level_block() -> int:
+	if KFGame.level_standing >= 0:
+		return KFGame.level_standing
 	return int(KFGame.block[0]) if not KFGame.block.is_empty() else maxi(KFGame.level, 0)
 
 

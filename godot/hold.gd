@@ -4,15 +4,18 @@ extends RefCounted
 # with render_frame, which waits until four vertical blanks have gone since the
 # last (frame_limit, 0x80019614): the first is drawn at once, inside the frame
 # that began the hold, and each of the others a fifteenth of a second after.
-# The nodes that act a hold out count its frames with this. Until 2026-12-27
-# each had a clock that began with the hold, and the first frame came a
-# fifteenth late.
+# After a page or a menu in the same frame, whose own frames do not go through
+# frame_limit, the four are gone by, and the first stands the one blank its
+# drawing takes. The nodes that act a hold out count its frames with this. Until
+# 2026-12-27 each had a clock that began with the hold, and the first frame came
+# a fifteenth late.
 #
 # @port-file engine -- a hold's frames by Godot's clock
 # @exe game
 
 const FRAME := 1.0 / 15.0
 const MOST := 0.25                 # seconds caught up with, as player.gd's own
+const GONE_BY := 8                 # the blanks since the last frame drawn by which a page or a menu has been up: a frame of the loop's own never takes so many
 
 var acc := 0.0
 var fresh := true                  # the next frame is a hold's first
@@ -41,7 +44,7 @@ func standing(dt: float) -> bool:
 
 # @port engine -- how many of the hold's frames are due after dt more seconds
 func due(dt: float) -> int:
-	acc = FRAME if fresh else minf(acc + dt, MOST)
+	acc = minf(acc + dt, MOST) if not fresh else FRAME if KFGame.frame_vblanks < GONE_BY else FRAME + 3.0 / 60.0
 	fresh = false
 	var n := 0
 	while acc >= FRAME:

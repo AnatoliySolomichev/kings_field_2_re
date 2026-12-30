@@ -153,6 +153,10 @@ var player: Node
 var acc := 0.0
 var pad_st := pad_state()           # the screens' loop between their reads of the pad (pad_blank)
 var pad_screen := ""                # the screen pad_st is of
+var over_screen := ""               # the screen at its end, which stands while its last waits go by (state "over")
+var over_waits := []                # they, as pad_st's plan has them
+var over_then := Callable()         # and what comes after them
+var gone := Callable()              # told in the blank a menu goes, as document.gd's
 var moved := false                  # gp+0x54: the choice moved this frame
 var model_drawn := false            # sub_80025be8 drew the turning model this frame (KFMenuModel)
 
@@ -2087,7 +2091,9 @@ func _process(dt: float) -> void:
 			pad_st = pad_state()
 			var owner: int = MODEL_OWNERS.get(state, model_owner if state in OVER_LIST else 0)
 			var plan: Array = ["f", "w"]
-			if pad_screen == "":           # two frames as it comes up, and a shop's or the sage's model
+			if state == "over":
+				plan = over_waits.duplicate()
+			elif pad_screen == "":         # two frames as it comes up, and a shop's or the sage's model
 				plan = ["w"] if state in UNDRAINED else ["f", "f", "w"] + ([4, 4] if owner != 0 else [])
 			elif state in VIEWS:
 				plan = [_read_wait(), "w", "f", "f"]
@@ -2103,6 +2109,9 @@ func _process(dt: float) -> void:
 			pad_screen = screen
 		if _stands():
 			continue
+		if state == "over":
+			over_then.call()
+			break
 		var kind := 2 if state in EVERY_FRAME else (0 if state in UNDRAINED else 1)
 		# the word as the pad leaves it this blank (KFPad.poll's is the frame's)
 		var w := pad_blank(pad_st, KFPad.now, kind)
@@ -2122,6 +2131,30 @@ func _process(dt: float) -> void:
 		pad_screen = ""
 	_build()
 	queue_redraw()
+	if state == "" and gone.is_valid() and can_process():
+		gone.call()
+
+
+# A screen's last word answered, and what the game does before the menu is gone:
+# the word's second frame ("f"), every button let go ("w", pad_wait_release), and
+# after a list with a model in it the two VSync(4) in which the CD's callbacks are
+# put back (sub_80027c8c); `then` comes after, the screen standing meanwhile. With
+# nothing on the pad -- the checks that hand a screen its words one by one -- it
+# comes at once. Until 2026-12-30 the menu was gone with the press.
+# @port engine -- the waits between a menu's last word and its end
+func _ends(waits: Array, then: Callable) -> void:
+	if KFPad.now & 0xFFFF == 0:
+		then.call()
+		return
+	over_screen = state
+	over_waits = waits
+	over_then = then
+	state = "over"
+
+
+# @port helper -- the screen that stands: the one at its end while its last waits go by
+func _up() -> String:
+	return over_screen if state == "over" else state
 
 
 # What the screens asked to hear this pad word, played: ui_sound's modes and
@@ -2292,7 +2325,7 @@ func _model_frame() -> void:
 # the storage, the shops and the sage, and their prompts -- or {}.
 # @port helper -- which of the port's lists stands for the routine calling sub_80025be8
 func _model_list() -> Dictionary:
-	match state:
+	match _up():
 		"use_item", "prompt":
 			return list
 		"equip_list", "equip_prompt", "button_list", "button_prompt":
@@ -2315,8 +2348,8 @@ static func model_pick(id: int) -> int:
 
 # sub_800305d8's way into the menu, player.gd's pause_calls acted out:
 # render_frame_bare (bare_frame),
-# the level's load waited out (nothing to wait for: the port's level is whole
-# before its world runs), map_mark_seen, sub_800290d8 (Godot's -- the port
+# the level's load waited out (crossing.gd stand_first has, before this is
+# called), map_mark_seen, sub_800290d8 (Godot's -- the port
 # lets go of nothing), pause_menu (_open). Not while the port follows the
 # emulator, whose menu is the game's, or another screen is up.
 # @port engine -- pause_calls on the port's nodes
@@ -2327,7 +2360,11 @@ func pause() -> void:
 	for c in player.pause_calls(b0):
 		match str(c[0]):
 			"render_frame_bare":
-				player.bare_frame()
+				if KFCrossing.bared:           # drawn before a level was waited for
+					player.still_frame()
+				else:
+					player.bare_frame()
+				KFCrossing.bared = false
 			"map_mark_seen":
 				if KFMap.rects.size() == KFMap.SLOTS * 4:
 					KFMap.mark_seen()
@@ -2389,6 +2426,18 @@ func pause_screen() -> void:
 	_heard()
 	KFPad.wait_release()
 	KFInfo.note("menu: the pause")
+
+
+# The PAUSE screen as it goes, once every button is let go (0x8001a718): the
+# music on, sub_80027310(0), and the frame that was under way.
+# @port helper -- pause_screen's end
+func _pause_over() -> void:
+	_pause_music(true)
+	_music_back(0)
+	state = ""
+	visible = false
+	KFGame.modal = false
+	KFInfo.note("menu: the pause over")
 
 
 # sub_8001a634's frame, two of them a pad word: ui_label_plate of the record
@@ -3176,13 +3225,8 @@ func _step(press: int) -> void:
 			# cued back and sub_80027310(0) -- the frame as it stood
 			if pause_press(press, int(KFPad.binding[KFPad.PAUSE])):
 				hear(0xC)
-				_pause_music(true)
-				_music_back(0)
 				KFPad.wait_release()
-				state = ""
-				visible = false
-				KFGame.modal = false
-				KFInfo.note("menu: the pause over")
+				_ends(["w"], _pause_over)
 		"main":
 			# pause_menu's loop: sub_800221e8 over the six lines (choice_press,
 			# its sounds), a line chosen opening its screen
@@ -3210,8 +3254,8 @@ func _step(press: int) -> void:
 				elif main_sel == 5:
 					system_sel = 0
 					state = "system"
-			elif bool(c[2]):
-				_answer(-1)                     # pause_menu's -1, nothing chosen
+			elif bool(c[2]):                    # pause_menu's -1, nothing chosen, after its loop's pad_wait_release (0x8001a820)
+				_ends(["f", "w"], _answer.bind(-1))
 		"use_item":
 			# menu_use_item's loop: ui_menu_chrome on the list with its things
 			# (the pick, the sounds, the model's turning), the cursor into
@@ -3246,8 +3290,8 @@ func _step(press: int) -> void:
 			if prompt_sel != was:
 				moved = true
 			if r[1] != null:
-				if int(r[1]) == 0:
-					_use(int(list["ids"][int(list["sel"])]))
+				if int(r[1]) == 0:                  # ui_prompt's wait (0x80024e44) and sub_80027c8c (0x8001adb0)
+					_ends(["f", "w", 4, 4], _use.bind(int(list["ids"][int(list["sel"])])))
 				else:
 					state = "use_item"
 		"use_magic", "use_magic_prompt":
@@ -3267,12 +3311,8 @@ func _step(press: int) -> void:
 			if end == -1:
 				KFMenuModel.close(KFMenuModel.m)    # sub_80027c8c (0x8001c674)
 				state = "main"
-			elif end >= 0:
-				KFMenuModel.close(KFMenuModel.m)
-				var spell := int(spells["ids"][end])
-				KFInfo.note("menu: use magic %d" % spell)
-				player.cast_from_menu(spell)
-				_answer(-1)                     # pause_menu's -1 after cast_spell
+			elif end >= 0:                      # ui_prompt's wait, and sub_80027c8c (0x8001c674)
+				_ends(["f", "w", 4, 4], _cast.bind(int(spells["ids"][end])))
 			else:
 				state = "use_magic_prompt" if int(spells["mode"]) == 1 else "use_magic"
 				if (spells["guide"] as Array).size() > 0:
@@ -3452,15 +3492,15 @@ func _step(press: int) -> void:
 					smith_take(player.inventory.a, player.inventory.b)
 				smith_answer = int(r)
 				KFInfo.note("menu: the smith answers %d" % smith_answer)
-				# back into the conversation, which holds the world still
-				state = ""
-				visible = false
+				_ends(["f", "w"], func():             # back into the conversation, which holds the world still
+					state = ""
+					visible = false)
 		"sage":
 			var r = sage_press(sage, press, confirm, cancel)
 			if r != null:
 				sage_answer = sage_page(int(r), KFGame.guide_require) if int(r) >= 0 else -1
 				KFInfo.note("menu: the sage answers %d" % sage_answer)
-				_close()
+				_ends(["f", "w", 4, 4], _close)       # sage_choose's pad_wait_release and sub_80027c8c
 		"title_probe":
 			_title_probe()
 		"title_box":
@@ -3482,7 +3522,7 @@ func _step(press: int) -> void:
 			# saves into the row's slot; the cancel ends it
 			var c := chrome_pad(saves, press, 0, confirm, cancel)
 			if int(c[1]) == -1:
-				_close()
+				_ends(["f", "w"], _close)
 			elif int(c[0]) == 1:
 				hear(0xC)
 				prompt_sel = 0
@@ -3514,9 +3554,9 @@ func _step(press: int) -> void:
 		"saving":
 			_save(save_slot)
 		"save_box":
-			# save_to_slot's answer up until a button (0x80027a70)
+			# save_to_slot's answer up until a button (0x80027a70), and it let go
 			if press != 0:
-				_close()
+				_ends(["w"], _close)
 		"shop":
 			# menu_shop (0x80021114): sub_800221e8 over page 6's two lines
 			# (choice_press); the cancel ends it, and the conversation with it
@@ -3532,7 +3572,7 @@ func _step(press: int) -> void:
 					model_pick(int(stall["ids"][int(stall["sel"])]))
 				state = "shop_list"
 			elif bool(c[2]):
-				_close()
+				_ends(["f", "w", 4, 4], _close)       # menu_shop's pad_wait_release and sub_80027c8c
 		"shop_list":
 			var inv: KFItems = player.inventory
 			var was := int(stall["prompt"])
@@ -3561,12 +3601,13 @@ func _step(press: int) -> void:
 				# cutscene_phase 1 and cutscene_number n & 3 -- the scene
 				# machine takes it from there (KFScenes, loot.gd scene_main)
 				player.gold = int(inn["gold"])
-				KFScenes.phase = 1
-				KFScenes.number = int(inn["n"]) & 3
 				KFInfo.note("inn %d: a night, gold %d" % [int(inn["n"]), int(player.gold)])
-				_close()
+				_ends(["f", "w"], func():
+					KFScenes.phase = 1
+					KFScenes.number = int(inn["n"]) & 3
+					_close())
 			elif a == -1:
-				_close()
+				_ends(["f", "w"], _close)
 		"guide":
 			# sub_80024f88's loop: the page up until the cancel, heard 0xe
 			if guide_press(press, cancel):
@@ -3591,8 +3632,8 @@ func _step(press: int) -> void:
 			if press != 0 and int(key_st["frames"]) >= 2:
 				var a := key_press(key_st, press, confirm, cancel)
 				key_st["frames"] = 0
-				if a >= 0:
-					_use(0x96 + a)
+				if a >= 0:                      # sub_8001c030's wait, no frame before it (0x8001c45c), and sub_80027c8c
+					_ends(["w", 4, 4], _use.bind(0x96 + a))
 				elif a == -1:
 					model_pick(KEY_THING)           # 0x8001ad58
 					_back_to_things()
@@ -3677,6 +3718,16 @@ func _equip_end(screen: String, k: int) -> void:
 		player.set_spell_a(int(chooser["ids"][k]))
 	else:
 		_set_button(int(chooser["spells"][k]), int(chooser["items"][k]))
+
+
+# pause_menu's end with a spell chosen (0x8001a974..0x8001a9a4): the menu gone,
+# cast_spell, and -1.
+# @port helper -- menu_use_magic's answer, to player.gd's cast
+func _cast(spell: int) -> void:
+	KFMenuModel.close(KFMenuModel.m)
+	KFInfo.note("menu: use magic %d" % spell)
+	player.cast_from_menu(spell)
+	_answer(-1)
 
 
 # menu_use_item for the fairy's map (0x8001ac6c..0x8001aca4), after the
@@ -3874,7 +3925,7 @@ func _draw_poly(p: Dictionary, left: float, k: float) -> void:
 # @port engine -- the screen up now, as primitives
 func _build() -> void:
 	ot = {}
-	match state:
+	match _up():
 		"main":
 			if readout:                     # 0x8001a904: R1 and L1 held at the last word
 				cell_readout(ot, look, KFMap.level, int(player.gx), int(player.gz))

@@ -54,18 +54,23 @@ func _initialize() -> void:
 	lows_held = false                       # sound_play runs whole there, and leaves its own on the stack
 	var args := OS.get_cmdline_user_args()
 	path = args[0]
-	var raw := FileAccess.get_file_as_bytes(path)
-	if path.ends_with(".gz"):
-		raw = raw.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
-	var d = JSON.parse_string(raw.get_string_from_utf8())
+	var d := document(path)
 	doc_grids = d.get("grids", {})
 	queue = d["sequences"]
-	if args.size() > 1:
+	if args.size() > 1 and args[1].is_valid_int():
 		queue = [queue[int(args[1])]]
 	seqs = queue.size()
 	for s in queue:
 		for fr in s["frames"]:
 			total += int(fr[22][3])
+
+
+# @port check -- a file tools/recorded.py wrote, read
+static func document(of: String) -> Dictionary:
+	var raw := FileAccess.get_file_as_bytes(of)
+	if of.ends_with(".gz"):
+		raw = raw.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+	return JSON.parse_string(raw.get_string_from_utf8())
 
 
 # The level comes in as a save of that moment brings it: what was taken is
@@ -92,6 +97,19 @@ func _first_pass(s: Dictionary) -> void:
 		if loot.rows.has(k) and k < KEYS:   # spawn_thing doubles some, a save read does not
 			loot.rows[k]["size"] = b.decode_u16(o + 0x2C) / 4096.0 / (2.0 if int(KFObjTable.types[24 * typ + 3]) & 0x10 != 0 else 1.0)
 	_table_as(b)
+
+
+# @port check -- framecheck.gd's, and level_load's own words
+func _side_of(s: Dictionary) -> void:
+	super._side_of(s)
+	side["change"] = str(s["midway"]["change"])
+
+
+# @port check -- framecheck.gd's, and those words when they are others
+func _on(fr: Array) -> void:
+	super._on(fr)
+	if fr[24] is String:
+		side["change"] = fr[24]
 
 
 # @port check -- the bytes that differ put into the port's object table
@@ -201,47 +219,13 @@ func _creatures_as(b: PackedByteArray, an) -> void:
 
 # @port check -- the grid's bytes into the port's own and its copies, the count of a cell less who stands there now
 func _grid_as(g: PackedByteArray, pl, an) -> void:
-	var c = pl.coll
-	var own := g.duplicate()
-	KFGrid.bytes = own
-	var cells: PackedInt32Array = c.cells
-	var upper: PackedByteArray = c.upper
-	var light: PackedByteArray = c.light
-	var fence: PackedByteArray = c.fence
-	var occ := PackedInt32Array()
-	occ.resize(6400)
+	KFGrid.bytes = g.duplicate()
 	var stand := [[pl.gx, pl.gz, KFCollision.PLAYER_MARK]]
 	for a in an.actors:
 		if a != null and int(a["cat"]) != KFActorTable.FREE and int(a["st"]) == an.ACTIVE:
 			stand.append([a["px"], a["pz"], a["radius"]])
-	for m in stand:
-		var r := int(m[2]) + 0x800
-		for cz in range(maxi((int(m[1]) - r) >> 11, 0), mini((int(m[1]) + r) >> 11, 79) + 1):
-			for cx in range(maxi((int(m[0]) - r) >> 11, 0), mini((int(m[0]) + r) >> 11, 79) + 1):
-				occ[cz * 80 + cx] -= 1
-	for i in 6400:
-		var o := 10 * i
-		var q := 6 * i
-		cells[q] = g[o + 3]
-		cells[q + 1] = g[o + 2] & 3
-		cells[q + 2] = g[o + 1]
-		cells[q + 3] = g[o + 8]
-		cells[q + 4] = g[o + 7] & 3
-		cells[q + 5] = g[o + 6]
-		if not upper.is_empty():
-			upper[i] = g[o + 5]
-		if light.size() >= 12800:
-			light[2 * i] = g[o + 4] & 0x3F
-			light[2 * i + 1] = g[o + 9] & 0x3F
-		if not fence.is_empty():
-			fence[i] = (g[o + 4] >> 6 & 1) | (g[o + 9] >> 5 & 2)
-		occ[i] += g[o + 2] >> 2
-	c.cells = cells
-	c.upper = upper
-	c.light = light
-	c.fence = fence
-	c.occ = occ
-	c.drift = PackedInt32Array()
+	pl.coll.take(KFCollision.fields_of(g))
+	pl.coll.counted(g, stand)
 
 
 # @port check -- the vertical blanks so far as the pass began, and what else the pass goes by
@@ -465,11 +449,10 @@ func _page_frame(doc, pages: Array) -> void:
 			menu_why = "a page: the game's %s, the port's %s" % [path, "none" if doc.page == null else doc.page.resource_path]
 	var m: Array = of[0]
 	KFPad.now = int(m[page_words]) if page_words < m.size() else 0x8000 * (page_words % 2)
-	var draws: bool = doc.draws()
-	if doc.phase == 2 or draws and doc.s2 + (doc.FADE if doc.phase == 1 else -doc.FADE) in range(1, 0x78):
+	if doc.phase == 2 or doc.put_up and (doc.phase == 1 or doc.s2 - doc.FADE > 0):      # a look is to come, a fade in's last frame's the wait's own
 		page_words += 1
 	doc._process(1.0 / doc.FRAME_HZ)
-	if draws:
+	if doc.put_up:
 		page_drew.append(doc.shown)
 	if doc.is_open():
 		return

@@ -28,9 +28,11 @@ extends RefCounted
 # in hand and level_change_busy is cleared.
 #
 # This keeps the level block's fields and logs what the machine calls, in
-# order, for whoever acts it: crossing.gd runs it as far as the bank (the
-# port's reads are at once: `arrive`), and audio.gd the rest, on its own
-# clock, for the fade. What a call brings in is the module's it names.
+# order, for whoever acts it: audio.gd change_step runs it a step a frame, its
+# reads asked of the disc, the sound's calls its own and the level's
+# crossing.gd's; in the checks that count frames (disc.gd timed) crossing.gd
+# runs it at once as far as the bank. What a call brings in is the module's it
+# names.
 #
 # @exe game
 
@@ -107,12 +109,26 @@ func _read(archive: int, entry: int, to: int) -> void:
 # visited noted in the story flags, and the change begins at phase 0.
 # @orig game:0x80017c78 object_trigger  status:verified -- tools/routines.py level_change_cases, 420 of 420 calls of the game's own over strewn blocks in hand and asked, at rest and at every phase of a change under way: the level block, the music's words, the calls in order and the flags; the self-test this to it. What the calls do is their own routines': map.gd leave, KFLevelState, ExitCriticalSection none here
 func trigger(b: Array, by: Array) -> void:
-	var want := block_of(b)
-	var by3 := [int(by[0]) & 0xFF, int(by[1]) & 0xFF, int(by[2]) & 0xFF]
-	if want[4] == MUSIC_ONLY:
+	if int(b[4]) & 0xFF == MUSIC_ONLY:
 		if playing == 0:
 			calls.append(["music_start"])
 		return
+	var a := asks(b)
+	while waits_on(a):
+		calls.append(["res_upload_wait"])
+		arrive()
+		if a["whole"]:
+			step()
+	if not a.is_empty():
+		begins(a, by)
+
+
+# What a change to the block `b` comes to beside the one in hand and the one
+# under way: {} for nothing, else the five asked, what they would leave in hand,
+# and whether one under way is waited for to its end.
+# @port helper -- object_trigger's tests, up to its waits
+func asks(b: Array) -> Dictionary:
+	var want := block_of(b)
 	# what the change would leave in hand, and what would stand pending. Of a
 	# block that names its first byte the rest are not looked at: the four
 	# in hand stand for them, and in the pending the four asked
@@ -122,28 +138,35 @@ func trigger(b: Array, by: Array) -> void:
 		var kept: bool = want[i] == KEEP if want[0] == KEEP else i != 0
 		comes.append(hand[i] if kept else want[i])
 		stands.append(pending[i] if want[0] == KEEP and want[i] == KEEP else want[i])
+	var whole := false
 	if busy == 0:
 		if comes == hand:
-			return
+			return {}
 	else:
 		if (busy != 1 or pending[0] == stands[0]) and pending.slice(1) == stands.slice(1):
-			return
-		var ends := false
+			return {}
 		for i in 5:
 			if pending[i] == KEEP and hand[i] == (comes[0] if i == 0 else want[i]):
-				return
-			ends = ends or (pending[i] != KEEP and want[i] == KEEP)
-		if ends:
-			while busy != 0:
-				calls.append(["res_upload_wait"])
-				arrive()
-				step()
-		else:
-			while phase == READING:
-				calls.append(["res_upload_wait"])
-				arrive()
-		if shifted != 0 and want[0] != KEEP and by3[0] == NO_SHIFT and pending[0] != want[0]:
-			by3 = shift.map(func(v): return -int(v) & 0xFF)
+				return {}
+			whole = whole or (pending[i] != KEEP and want[i] == KEEP)
+	return {"want": want, "comes": comes, "whole": whole, "over": busy != 0}
+
+
+# Whether the loop such a change waits in goes round again: res_upload_wait
+# till the read under way is in, or with level_load too till that change is over.
+# @port helper -- the tests of object_trigger's two loops (0x800181c8 and the phase's)
+func waits_on(a: Dictionary) -> bool:
+	return not a.is_empty() and a["over"] and (busy != 0 if a["whole"] else phase == READING)
+
+
+# The change `a` (asks) begun, nothing left to wait for.
+# @port helper -- object_trigger's end: the shift back, the level in hand left, the flags, the machine at its start
+func begins(a: Dictionary, by: Array) -> void:
+	var want: Array = a["want"]
+	var comes: Array = a["comes"]
+	var by3 := [int(by[0]) & 0xFF, int(by[1]) & 0xFF, int(by[2]) & 0xFF]
+	if a["over"] and shifted != 0 and want[0] != KEEP and by3[0] == NO_SHIFT and pending[0] != want[0]:
+		by3 = shift.map(func(v): return -int(v) & 0xFF)
 	if hand[0] != NOTHING and hand[0] != comes[0]:
 		calls.append(["map_mark_seen"])
 		calls.append(["walked_zero"])
@@ -353,14 +376,14 @@ func run() -> void:
 			hand[3 + i] = sound[i]
 
 
-# The rest of a change `run` leaves: its bank and its music, from phase 4
-# with nothing of the level's or the textures' to do.
+# The rest of a change `run` leaves: its bank and its music, with nothing of
+# the level's or the textures' to do.
 # @port helper -- a change of bytes 3 and 4 alone
 static func sound_change(b3: int, b4: int) -> KFLevelLoad:
 	var c := KFLevelLoad.new()
 	c.pending = [KEEP, KEEP, KEEP, b3 & 0xFF, b4 & 0xFF]
+	c.shift = [NO_SHIFT, NO_SHIFT, NO_SHIFT]
 	c.busy = 1
-	c.phase = 4
 	return c
 
 

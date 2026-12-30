@@ -51,6 +51,8 @@ var dim: ColorRect
 var words := []                    # [subtract, add]
 var acc := 0.0
 var reading := 0                   # the vertical blanks its read still takes, nothing drawn yet
+var put_up := false                # a fade's frame stands, and the look at the pad a blank after it is to come
+var gone := Callable()             # told in the blank the page goes: loot.gd, whose turn of it is over by then
 # Beside the emulator (follow): the game's page, as load_entry was handed it,
 # and nothing of this file's own frames running.
 var followed := false
@@ -156,6 +158,7 @@ func show_page(t: Texture2D) -> void:
 	closed_by = 0
 	down = 0
 	reading = 0
+	put_up = false
 
 
 # The page as its quads take it: u 0 to 0xff across 256 pixels, a texel less
@@ -224,22 +227,35 @@ func draws() -> bool:
 	return phase == 1 or phase == 3
 
 
-# @port engine -- load_wait_screen's frames, one a vertical blank; the wait reads the pad every rendered frame
+# load_wait_screen's frames and load_entry's wait, by the vertical blank. A
+# frame is drawn, its blank waited for and the pad looked at, and the next is
+# drawn in that same blank: so is the first one out, in the blank of the press,
+# and the frame the page held goes on in the blank after its last. Until
+# 2026-12-30 the look was in the frame's own blank, and a page took two more to go.
+# @port engine -- step() by the blank, the look a blank after the frame it is of
 func _process(dt: float) -> void:
 	if phase == 0 or followed:
 		_show()
 		return
-	if phase == 2:
-		step(KFPad.now)
-	else:
-		acc = minf(acc + dt, 0.25)
-		while acc >= 1.0 / FRAME_HZ and phase != 0 and phase != 2:
-			acc -= 1.0 / FRAME_HZ
-			if reading > 0:
-				reading -= 1
-			else:
-				step(KFPad.now)
+	acc = minf(acc + dt, 0.25)
+	while acc >= 1.0 / FRAME_HZ and phase != 0:
+		acc -= 1.0 / FRAME_HZ
+		if reading > 0:
+			reading -= 1
+			continue
+		if put_up:
+			put_up = false
+			step(KFPad.now)
+			if phase == LAST:
+				step(0)
+		if phase == 2:
+			step(KFPad.now)
+		if draws():
+			shown = s2
+			put_up = true
 	_show()
+	if phase == 0 and gone.is_valid() and can_process():      # not in the checks that run the nodes themselves
+		gone.call()
 
 
 # What one frame of load_wait_screen puts on the screen at s2: the scene at
