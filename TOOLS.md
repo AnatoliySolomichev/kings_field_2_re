@@ -3913,7 +3913,9 @@ and the picture. A menu inside a frame is gone through on the words its latch ga
 there, its picture held at each, and what it sounded, the options, the bindings,
 the shop's stock and the card after; the model that turns beside a list comes in
 after the drive's own time, so its yaw is taken over as it does. A movie is over at
-once. Left out are the frames of a change of level from its shift on, and those a save is
+once, but for what `str_play` does to the models: it lets go of them all and takes its three
+buffers out of their heap, and a creature whose model went so throws its fire from its
+middle, not from its hand, until it is next in view. Left out are the frames of a change of level from its shift on, and those a save is
 read in. After a pass that differs it puts the port where the game stands
 and goes on, so each counts for itself. `--sample 5` takes every fifth keyframe.
 The game's side is kept in `out/recorded/`, under a digest of the code that made
@@ -3928,8 +3930,8 @@ menu one by one. Here (`godot/livecheck.gd`) it has the scene as a player has it
 at its own `_process` sixty times a second (`--fixed-fps 60`, so as fast as the
 machine runs it), its own heap of models, its own disc, and of the recording only what
 the hands did: each word of the pad at the vertical blank the game had it, and a pass
-begun when the game's was, for how long a frame takes to draw is the console's -- and
-so is when in the pass its loop came to the drive, which is given with it, to a hundredth
+begun when the game's was, for how long a frame takes to draw is the console's, a frame
+inside a hold too -- and so is when in the pass its loop came to the drive, which is given with it, to a hundredth
 of a blank: what it asked for, its look at what was in, the drawing of the objects.
 After each pass it is held to the game's tables as before, and through a change of
 level too, with `level_load`'s own words. What the game's side has no passes of -- a

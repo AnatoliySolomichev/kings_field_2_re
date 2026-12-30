@@ -165,12 +165,14 @@ class Bios:
     recorded save over a full one has it (20261111-190512, frame 40947). `takes` is told how many vertical blanks a
     call stands: the BIOS has a frame of a card, 128 bytes, read or written in
     two, and its files' calls look at the directory (clocked in the emulator over
-    three of the recorded saves and loads, 2026-12-30)."""
+    three of the recorded saves and loads, 2026-12-30). The 0x6000 bytes of a file
+    are the menus' heap's, taken and given back with the program's own calls by
+    `runs`, or at `buffer` where nothing else of that heap is looked at."""
 
-    def __init__(self, cpu, image, event=0, buffer=0x801F0000, takes=lambda blanks: None):
+    def __init__(self, cpu, image, event=0, buffer=0x801F0000, takes=lambda blanks: None, runs=None):
         self.image, self.event, self.at, self.fds, self.lost, self.made = bytearray(image), event, 0, {}, 0, False
-        self.buffer, self.takes = buffer, takes
-        for a, fn in ((0x80028034, self.start), (0x80028090, lambda c: 0), (0x80028C98, self.wait), (0x80028D0C, lambda c: 0), (0x80061BE4, lambda c: 0),
+        self.buffer, self.takes, self.runs = buffer, takes, runs
+        for a, fn in ((0x80028034, self.start), (0x80028090, self.over), (0x80028C98, self.wait), (0x80028D0C, lambda c: 0), (0x80061BE4, lambda c: 0),
                       (0x80079600, self.first), (0x80079570, self.next), (0x800795E0, self.open), (0x80079320, lambda c: 0),
                       (0x80079590, self.read), (0x80079330, self.write), (0x80079350, self.erase), (0x80079370, self.format),
                       (0x80079650, self.memset), (0x80079660, self.strcat), (0x800796A0, self.strcpy),
@@ -179,7 +181,12 @@ class Bios:
 
     def start(self, c):
         self.takes(147)
-        c.wr(c.r[28] + 0x1B4, 4, self.buffer)
+        c.wr(c.r[28] + 0x1B4, 4, self.runs(0x800194F0, 0x6000) if self.runs else self.buffer)
+        return 0
+
+    def over(self, c):
+        if self.runs:
+            self.runs(0x80019518, c.rd(c.r[28] + 0x1B4, 4))      # free_resource
         return 0
 
     def wait(self, _c):

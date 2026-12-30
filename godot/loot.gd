@@ -149,7 +149,7 @@ var pace := HOLD.new()             # the time of whatever holds the world here
 var give := {}                     # object_give while it runs
 var fountains := []                # the slots of classes 0x12 and 0x16 (godot/fountains.gd)
 var fountain := {}                 # a fountain's light ramps while they run
-var light := []                    # the levels' code's light ramps still to play, a frame each (_light)
+var light := []                    # the levels' code's light ramps still to play, a frame each (_light), and what that code does after them
 var light_holds := false           # whether the ramps hold the world (KFGame.modal) themselves
 var obj_frames := []                # the levels' code's inline frames still to play: {slot: its record}
 var obj_final := {}                 # slot -> its record as the code left it, put back after them
@@ -219,7 +219,7 @@ func _ready() -> void:
 	for nm in ["../UI/Document", "../UI/Menu"]:
 		var up := get_node_or_null(nm)
 		if up != null:
-			up.gone = _page_gone
+			up.gone = _goes_on
 	# the table as level_load makes it -- cleared, the game's loader over the
 	# level's records -- or, without them in the project, objload's after
 	# the first frame; a death reloads level 0 too
@@ -1356,15 +1356,19 @@ func _process(dt: float) -> void:
 		frames_hold = false
 		KFGame.modal = false
 	# a light the levels' code asked for plays before anything goes on, as
-	# sub_8005d948's frames do inside the call that asks for it
+	# sub_8005d948's frames do inside the call that asks for it; then the rest of
+	# that code, and the talk it is in
 	if not light.is_empty():
 		for _i in pace.due(dt):
 			if light.is_empty():
 				break
+			if light[0] is Callable:
+				while not light.is_empty() and light[0] is Callable:
+					(light.pop_front() as Callable).call()
+				_goes_on()
+				return
 			player.flash_frame(light.pop_front())
 			player.hold_frame()
-			while not light.is_empty() and light[0] is Dictionary:      # the picture's tint put out after it, no frame of its own
-				player.tint_set(light.pop_front()["tint"])
 		if light.is_empty():
 			pace.last()
 		return
@@ -1384,6 +1388,7 @@ func _process(dt: float) -> void:
 		else:
 			talk_ending = false
 			_talk_release()
+		_goes_on()
 		return
 	# a level with nothing to open -- 25 and 27 -- still has its frame: the
 	# triggers, the level's code (_tick), USE on a creature
@@ -1455,8 +1460,10 @@ func _process(dt: float) -> void:
 			if fountain.is_empty():
 				break
 			_fountain_tick()
-			if not fountain.is_empty():
-				player.hold_frame()
+			if fountain.is_empty():
+				_goes_on()
+				break
+			player.hold_frame()
 		_draw()
 		return
 	if not give.is_empty():
@@ -1479,6 +1486,8 @@ func _process(dt: float) -> void:
 				player.hold_frame(player.TURNED)
 			else:
 				_give_done()
+				_goes_on()
+				break
 		_draw()
 		return
 	if not gifts.is_empty() and not KFGame.modal:
@@ -1489,19 +1498,25 @@ func _process(dt: float) -> void:
 	_draw()
 
 
-# A page or a menu goes after this node has had its turn of the rendered frame
-# (document.gd and menu.gd gone), and what it held goes on in the same blank: the
-# walk, or the next line, or a thing given, whose flight's first frame is drawn at
-# once.
+# What held the frame is over, and the game goes on in the same blank: the walk, or
+# the next line, or a thing given, whose flight's first frame is drawn at once -- and
+# so is a talker's animation's, whose frames are actors.gd's. A page or a menu goes
+# after this node has had its turn of the rendered frame (document.gd and menu.gd
+# gone); a flight, a light and a talker's animation end inside it. Until
+# 2026-12-30 only the first two were gone on from so, and the second of two things
+# handed over in one call set out a frame late.
 # @port engine -- the turn over again, no time gone by
-func _page_gone() -> void:
-	if KFCrossing.leaving:
+func _goes_on() -> void:
+	if KFCrossing.leaving or not can_process():      # nor in the checks that run the nodes themselves
 		return
 	pace.rest()
 	_process(0.0)
 	var doc := get_node_or_null("../UI/Document")
 	if _inside() and (doc == null or not doc.is_open()):
 		_process(0.0)
+	var an := get_node_or_null("../Actors")
+	if an != null and not (an.talk_frames as Array).is_empty():
+		an._process(0.0)
 
 
 # load_entry's word on what shut the page (0x80044300, and load_wait_screen's
@@ -2771,6 +2786,10 @@ func _talk_next() -> void:
 		talk_line = NO_LINE
 		if entry == NO_LINE:
 			entry = KFTalk.advance(talking, func(x: int) -> void: _hook(lv, x))
+		if not light.is_empty():             # sub_8005d948 inside the hook: its frames and the rest of the arm, the line after
+			talk_line = entry
+			light.append(_talk_next)
+			return
 		if not gifts.is_empty():             # object_give inside the hook: the thing first, the line after
 			talk_line = entry
 			_gift(int(gifts.pop_front()))
@@ -2925,8 +2944,10 @@ func _sage_page(doc: Node, page: int) -> void:
 # skills and the spells into the character -- and its calls acted out:
 # stamp_rect into the cells (doors.gd), the equipment, the stats, a banner,
 # and a thing given (object_give), whose flight runs before the line that
-# follows (_talk_next); the light's frames (0x8005d948) played before
-# anything goes on (_light); smith_choose, which level 3's arm 1 asks for,
+# follows (_talk_next); the light's frames (0x8005d948), which the three arms that
+# ask for them do before all else they show, and so the rest here after them (_light,
+# _hooked) -- until 2026-12-30 it was done at once and the line came up under the
+# light; smith_choose, which level 3's arm 1 asks for,
 # holds the call until it answers (talking's "wait", _choose_back). An
 # object's +0, +0x3f and scale go back with its lock and state:
 # level 17's arm 0 puts the pad, object 63, on its floor (+0 2) as it sets
@@ -2966,6 +2987,24 @@ func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 		# until it answers, then the arm again with the answer (_choose_back)
 		talking["wait"] = true
 		choosing = [lv, a]
+	for call in calls:
+		if str(call[0]) == "light":
+			_light(call)
+	var rest := _hooked.bind(lv, a, calls, w, [cats, floors], objs, before)
+	if light.is_empty():
+		rest.call()
+	else:
+		light.append(rest)
+
+
+# What the arm did, beyond the flags, the pack and the calls that hold the frame,
+# into the port: see _hook.
+# @port engine -- the creatures, the objects and the calls of an arm of the level's entry 4 back
+func _hooked(lv: int, a: int, calls: Array, w: Dictionary, was: Array, objs: Array, before: Array) -> void:
+	var an := get_node_or_null("../Actors")
+	var list: Array = an.get("actors") if an != null and an.get("actors") != null else []
+	var cats: Array = was[0]
+	var floors: Array = was[1]
 	for k in list.size():
 		if list[k] == null:
 			continue
@@ -2998,13 +3037,8 @@ func _hook(lv: int, a: int, chosen := -1, again := false) -> void:
 				recalc = true
 			"announce":
 				KFMessages.announce(int(call[1]))
-			"light":
-				_light(call)
-			"da10":                     # after the ramps before it
-				if light.is_empty():
-					player.tint_set(call.slice(1))
-				else:
-					light.append({"tint": call.slice(1)})
+			"da10":
+				player.tint_set(call.slice(1))
 	if recalc:
 		player.recalc_stats()
 	KFInfo.note("talk: level %d's entry 4, arm %d: %s" % [lv, a, str(calls)])

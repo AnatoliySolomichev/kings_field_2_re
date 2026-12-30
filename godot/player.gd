@@ -55,6 +55,7 @@ extends Node3D
 const UNIT := 1000.0
 const CELL := 2048.0
 const LOOT := preload("res://loot.gd")   # fixed_madd and angle_lerp, for a scene's walk
+const HOLD := preload("res://hold.gd")
 const SPEED_MAX := 200               # 0x801b2664 in the recorded session; the
                                      # acceleration is a quarter of it, the decay an eighth
 const SPEED_MAX_RUN := 400           # not the game's -- its run is USE held, to 336
@@ -295,6 +296,7 @@ const MEM := [
 	[0x801B25F8, 4, true, "gz", -1],
 	[0x801B2618, 2, true, "tilt", 0], [0x801B261A, 2, true, "tilt", 1],
 	[0x801B261C, 2, true, "tilt", 2], [0x801B261E, 2, true, "death_frames", -1],
+	[0x801B2608, 2, true, "seen", 0], [0x801B260C, 2, true, "seen", 2],
 	[0x801B2656, 2, true, "vvel", -1], [0x801B2658, 2, false, "flash_colour", -1],
 	[0x801B265A, 2, true, "flash", -1],
 	[0x801B266C, 2, true, "push", 0], [0x801B266E, 2, true, "push", 1],
@@ -622,6 +624,7 @@ func _ready() -> void:
 		gy = int(-position.y * UNIT)
 		gz = int(-position.z * UNIT)
 		facing = int(rotation.y / TAU * 4096.0) & 0xFFF
+		seen[1] = facing
 	inventory.start()               # a new game's; a crossing's or the crystal's own come with `arrive`
 	recalc_stats()
 	var au := KFAudio.get_audio()       # the hand's banks, as equip_weapon and set_spell_a/b left them
@@ -636,6 +639,7 @@ func _ready() -> void:
 			gy = int(respawn[1])
 			gz = int(respawn[2])
 			facing = int(respawn[3])
+			seen[1] = facing
 			rotation.y = float(facing) * TAU / 4096.0
 			_to_godot()
 	respawn = null
@@ -1257,17 +1261,15 @@ func _let_go() -> void:
 
 # The end of the frame a hold cut short, `dt` of the next rendered one's time
 # still to be counted. frame_limit's four blanks go by from the last frame drawn,
-# one inside the hold too: that stood its four, and this one stands as many, or
-# after a menu or a page, whose own frames do not go through it, the two or so
-# its drawing takes. A level that stood up inside one (crossing.gd _stood) takes
-# no time of it.
+# one inside the hold too (hold.gd ends). A level that stood up inside one
+# (crossing.gd _stood) takes no time of it.
 # @port engine -- _tick from where it was held, drawn, and how soon the next comes
 func _go_on(dir: Vector3, dt: float) -> void:
 	var goes := held_at == 8
-	var stood := KFGame.frame_vblanks
+	var ends := HOLD.ends()
 	_tick(dir)
 	_drawn()
-	acc = kept_acc + minf(dt, 1.0 / 60.0) - dt if goes else 1.0 / TICK_HZ - clampi(8 - stood, 2, 4) / 60.0 - dt
+	acc = kept_acc + minf(dt, 1.0 / 60.0) - dt if goes else 1.0 / TICK_HZ - ends / 60.0 - dt
 	if held_at == 0:
 		acc -= _stood()
 
@@ -1313,7 +1315,10 @@ func hold_frame(how := KEPT, bare := false) -> void:
 	_view()
 	KFGame.bare = bare
 	if not hold_asked.is_valid() or hold_asked.call():
+		var late := KFGame.frame_vblanks >= HOLD.GONE_BY
 		_render_frame(bare)
+		if late:                            # after a page or a menu: it stands for its drawing alone
+			KFGame.frame_vblanks = 4 - HOLD.drawn
 
 
 # render_frame_bare (0x80030568), which sub_800305d8 calls before pause_menu,
@@ -1340,10 +1345,13 @@ func still_frame() -> void:
 	_see()
 
 
+# The place is the player's now, and the angles are view_angles, as player_controller's
+# end left them (_end_view) or who put the player down since: a warp, a teleport,
+# sub_80028e9c. So a scene's fade to black, which the walk's last frame runs before that
+# end, looks where the frame before did. Until 2026-12-31 the port had turned already.
 # @port helper -- what camera_pose makes of the player as they stand
 func _pose() -> Array:
-	return [Vector3i(gx, gy, gz), bob, crouch, [view_word(), facing + int(tilt[1]) + int(scene_tilt[1]),
-		roll + int(tilt[2]) + int(scene_tilt[2])]]
+	return [Vector3i(gx, gy, gz), bob, crouch, [(view_pitch if view_pitch >= 0 else int(seen[0])) & 0xFFFF, int(seen[1]), int(seen[2])]]
 
 
 # render_frame's steps that move what the port keeps, in its order
@@ -1373,7 +1381,19 @@ func _render_frame(bare := false) -> void:
 	if cp and cp.has_method("render_step"):
 		cp.render_step()
 	_render_walk()
-	_screen()                 # with its own frame: who holds it may come after this node, and a world just in was seen for a blank before its black
+	_overlaid()
+
+
+# What is laid over the world, with the frame it belongs to: the node that ends a
+# hold comes after these in the tree. A blank late, a world just in was seen before
+# its black, and a menu went into a frame with neither the panel nor the compass.
+# @port engine -- the fade, the panel and the compass brought up to the frame just asked for
+func _overlaid() -> void:
+	_screen()
+	for n in ["../UI/Panel", "../UI/Compass"]:
+		var nd := get_node_or_null(n)
+		if nd != null:
+			nd._process(0.0)
 
 
 # render_walk's steps that move what the port keeps, in its order
@@ -3662,7 +3682,7 @@ func _restore() -> void:
 # facing and roll as they stand; damage_scale 0x1000; no action pending;
 # the run's two bytes 0; the three planes' depths 0x2710. player_restore's
 # last call, and save_loaded_fixup's first.
-# @orig game:0x80028e9c sub_80028e9c  status:verified -- through player_restore's cases (tools/against.py); view_angles the port works out every frame (view_angles), the nod's pair at 0x801b262a it has no field for
+# @orig game:0x80028e9c sub_80028e9c  status:verified -- through player_restore's cases (tools/against.py); the nod's pair at 0x801b262a the port has no field for
 func _clear_motion() -> void:
 	bob = 0
 	bob_phase = 0
@@ -3673,6 +3693,7 @@ func _clear_motion() -> void:
 	dip = 0
 	scene_tilt = [0, 0, 0]
 	tilt = [0, 0, 0]
+	seen = [KFWeapon.s16(pitch), KFWeapon.s16(facing), KFWeapon.s16(roll)]
 	damage_k = 0x1000
 	pending = 0xFF
 	caps["run"] = 0

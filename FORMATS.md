@@ -2063,17 +2063,20 @@ last it was given):
 | `use_item`, a statue's scene (`0x8005cf20` and three more) | one a step | 0, 0 |
 | `render_frame_bare` (`0x800305a0`) | one, before a menu: `sub_800305d8`, a save point, a conversation's service -- also `0x1n` and `0x2n`, which have that frame and nothing else | 0, 0 |
 | `sub_800305d8` (`0x800306f4`) | one, when the menu hands a thing back to use | 0, 0 |
-| `fade_frames` (`0x80046c7c`) | one a step of the fade | `camera_pose`'s, asked anew |
+| `fade_frames` (`0x80046c7c`) | one a step of the fade | `camera_pose`'s, asked anew: the place now, `view_angles` as they stand |
 
 `render_frame_bare`'s has neither the panel nor the compass, whose styles it puts
 to 0 for that frame, and the compass's ball, which `render_frame` swings by the
 style (`0x80042448`), waits with them.
 
-So the step and the turn of the frame under way are not in any of them but a
+So the step of the frame under way is not in any of them but a
 fade's: they are drawn from the eye of the frame before, and that frame's own
 drawing is the first with the new one. `view_angles` holds what the frame before
-left until `player_controller`'s end, so a flight's frames differ in the pitch
-alone, which the flight moves.
+left until `player_controller`'s end (`0x80032028`), so a flight's frames differ in the
+pitch alone, which the flight moves, and a scene's fade to black, which the last frame
+of the walk to it runs before that end (`0x80031444`), looks where the frame before did,
+from the place the walk has come to. Who puts the player down writes them too: `warp_to`,
+the teleports, `sub_80028e9c` at a death and a save read.
 
 **A menu's frames and a page's are not among them.** `ui_menu_chrome`'s loop and
 `load_wait_screen` lay theirs over the picture that stands, so under them the
@@ -2089,6 +2092,13 @@ fifteenth of a second late. Found by the recordings (`tools/recorded.py`): the
 ball's yaw and speed and the water's row after a page, and the zones' clocks.
 And the frame that is finished after a hold stands its four blanks like any
 other: the port, whose clock ran on meanwhile, gave it three until 2026-12-28.
+After a page or a menu, whose own frames do not reset `frame_limit`'s count, the
+four are long gone by, and the next frame stands only for its drawing: two or
+three blanks in the recordings, one to five by what is in view. So a thing used
+from the menu costs a frame of its own: `sub_800305d8` draws one before `use_item`
+(`0x800306f4`), and the frame under way ends four blanks after that one. A thing
+that `item_consume` eats costs two more before it, `ui_sound(9)`'s two `VSync(0)`
+between one ear and the other.
 
 ### Looking up and down: the other half of `player_look`
 
@@ -5411,7 +5421,9 @@ levels have one, 45 arms between them, read off the overlays whole
   first (`0x8005d948(0x200, ...)`, a colour moved over frames of the game,
   and back -- "The fountains" has the ramp; the port plays it, `loot.gd`
   `_light`). Level 17's arm 1 adds `0x1e` to skill 4, with no bound, and
-  `skill_unlock(4)`, in a white light.
+  `skill_unlock(4)`, after a grey light. The ramps are drawn inside the arm, so all
+  it does after them -- the spells, the skill's banner, slot 56 gone -- and the
+  line that follows it come with the first frame after the light's last (`_hooked`).
 * **level 0's clock** -- arm 2 keeps the play clock's minute
   (`play_minutes % 60`) in `flags[4]` and `(player_exp % 10000) / 100` in
   `flags[5]`; arm 4 sets `flags[6]` once either has moved out of the ten

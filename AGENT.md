@@ -322,15 +322,14 @@ the equipment tables, against a RAM snapshot           3264/3264, 2112/2112, 16/
                                                        player_recalc_stats 483 of
                                                        483 values over 21 snapshots
 the conversation hooks, two readings of one table      23 of 23
-how much of the game the port has (portmap progress)   the logic 89.0% (game
-                                                       89.6%, open 75.0%, end
-                                                       65.2%); the engine 74.5% of
-                                                       11 632 instructions; all as
-                                                       first counted 76.3%
-the port against the game, function by function        1619 of 1619 placed: 783
-                                                       reproduce the game, 836 the
-                                                       port's own; 876 markers and
-                                                       1702 cited addresses, every
+how much of the game the port has (portmap progress)   the logic 100.0% of 69 742
+                                                       instructions; the engine
+                                                       100.0% of 11 604; all as
+                                                       first counted 85.7%
+the port against the game, function by function        2336 of 2336 placed: 911
+                                                       reproduce the game, 1425 the
+                                                       port's own; 1020 markers and
+                                                       2137 cited addresses, every
                                                        one resolving
 actor_start_anim's +2, which nothing turns on          4 reads of 0x80199148 and
 (tools/ai.py --anim-flag)                              0x80199150, no store or
@@ -368,10 +367,15 @@ the running world: level 0's scene played headless     347 of 347 objects in the
                                                        objects' arms in the
                                                        game's slot order, 385 of
                                                        385 slots in five frames
-somebody's play gone on with (tools/recorded.py        37 560 of 37 560 frames,
---port): from each of the 129 keyframes of the 18      every table, rand, the
-recorded sessions the game's own code and the port     sounds, the pages, the
-side by side, 300 frames                               lights and the picture
+somebody's play gone on with (tools/recorded.py        522 226 of 522 226 frames,
+--port --frames 100000): from each of the 129          every table, rand, the
+keyframes of the 18 recorded sessions to the next      sounds, the pages, the
+the game's own code and the port side by side          lights and the picture
+the same played by the port itself (--live): its       524 644 of 524 644 frames,
+own time, disc, models and menus, and of the           and out of 43 of 43
+recordings the hands alone                             changes of level, deaths,
+                                                       loads and warps where the
+                                                       game is
 the lighting table, against every snapshot             89 856 of 89 856 bytes
 the panel's sprite table, against every snapshot       520 of 520 fields
 the compass's records, against every snapshot          105 of 105 fields

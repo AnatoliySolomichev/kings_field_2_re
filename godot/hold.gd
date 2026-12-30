@@ -20,6 +20,7 @@ const GONE_BY := 8                 # the blanks since the last frame drawn by wh
 const DRAWN := 2                   # and those the drawing of a frame takes after one, more often than not
 
 static var drawn := DRAWN          # the console's own, which livecheck.gd has from the recordings
+static var each := FRAME           # and how long a frame stands: longer in the few the console was so long drawing
 
 var acc := 0.0
 var fresh := true                  # the next frame is a hold's first
@@ -41,17 +42,31 @@ func standing(dt: float) -> bool:
 	if not stands:
 		return false
 	acc += dt
-	stands = acc < FRAME
+	stands = acc < each
 	fresh = not stands
 	return stands
 
 
+# How soon a frame asked for now is over, frame_limit's four blanks counted from the
+# end of the one before: four, that one having stood its own; more, if it was asked
+# for in this very blank; fewer after a page or a menu, but never fewer than its
+# drawing takes. (Three gone by are four a rounding short.)
+# @port engine -- the blanks from here to where the frame after it is due
+static func ends() -> int:
+	return 4 if KFGame.frame_vblanks == 3 else maxi(8 - KFGame.frame_vblanks, drawn)
+
+
 # @port engine -- how many of the hold's frames are due after dt more seconds
 func due(dt: float) -> int:
-	acc = minf(acc + dt, MOST) if not fresh else FRAME if KFGame.frame_vblanks < GONE_BY else FRAME + (4 - drawn) / 60.0
+	if not fresh:
+		acc = minf(acc + dt, MOST)
+	else:                                  # begun as a frame of the loop's own begins, however long the last one took; or not
+		var stood := KFGame.frame_vblanks
+		var four := stood < GONE_BY and (stood >= 3 or not KFDisc.timed)      # no blank goes by in the checks that count frames
+		acc = each + (4.01 - (4 if four else ends())) / 60.0
 	fresh = false
 	var n := 0
-	while acc >= FRAME:
-		acc -= FRAME
+	while acc >= each:
+		acc -= each
 		n += 1
 	return n

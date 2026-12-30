@@ -13,15 +13,15 @@ extends RefCounted
 # randi() -- where the game has the one; since 2026-12-24 every one asks
 # this. The checks that feed a routine recorded draws still do so through
 # their own seams (ai.gd's rand, effects.gd's world.rand(), levelup.gd's
-# roll). The seed is 1, the port's: the order the port's parts call it in is
-# not yet the game's frame, so the sequences could not agree in any case.
+# roll). The seed is 1, the port's; from any state of the game's on the draws
+# are the game's, its parts asking in the game's order (tools/recorded.py).
 #
 # @exe game
 
 static var next := 1
 
 
-# @orig game:0x800796c0 rand  status:transcribed -- BIOS A0:2F behind it, read off the thunk and the BIOS's documented rule; the seed is the port's
+# @orig game:0x800796c0 rand  status:verified -- BIOS A0:2F behind it: the state after each pass of the recordings gone on with, 512 380 of 512 380 (tools/recorded.py --live --frames 100000), and that is the emulator's own BIOS's in the 495 867 frames which are the recordings' to the byte; where it starts is the port's
 static func rand() -> int:
 	next = (next * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
 	return (next >> 16) & 0x7FFF

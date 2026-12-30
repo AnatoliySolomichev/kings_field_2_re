@@ -250,9 +250,7 @@ func _process(dt: float) -> void:
 		if get_node_or_null("../Cutscene") == null:
 			_fading(dt)
 		return
-	if not bank_due.is_empty():
-		KFAudio.get_audio().level_bank(KFGame.block, bank_due)
-		bank_due = []
+	_sound_due()
 	if player == null or asked.is_empty() or KFGame.modal or KFGame.follow:
 		return
 	var c: KFLevelLoad = asked["change"]
@@ -377,7 +375,7 @@ static func on_its_way() -> KFLevelLoad:
 #   the textures           those of a change of them alone, VRAM's being the
 #                          drive's time (disc.gd stream)
 #
-# @orig game:0x80018468 level_load+0x110  status:transcribed -- phases 1 to 4 as the world has them; the machine, its reads and its order KFLevelLoad's
+# @orig game:0x80018468 level_load+0x110  status:verified -- phases 1 to 4 as the world has them, the machine, its reads and its order KFLevelLoad's: every pass of the recordings' 25 changes of level from the shift to where the next one stands, 2304 of 2304, the tables, the grid and level_load's words the game's (tools/recorded.py --live --frames 100000)
 func _acted(c: KFLevelLoad, call: Array) -> void:
 	var n := int(c.pending[0])
 	match str(call[0]):
@@ -466,7 +464,7 @@ func _uncounted() -> void:
 # world_shift over the world as it stands: the player, the effects, the
 # objects, the creatures and the props, and the nodes of those that do not go
 # by their record each frame.
-# @orig game:0x80017aa4 world_shift  status:transcribed -- whole, over the port's fields; the player's part, the effects' and the objects' each held to the game's own (shifted, effects.gd shift_slots, objtable.gd shifted)
+# @orig game:0x80017aa4 world_shift  status:verified -- whole, over the port's fields: the same 2304 passes, each change's first the shift's own; and the player's part, the effects' and the objects' each held to the game's own (shifted, effects.gd shift_slots, objtable.gd shifted)
 func _shifted(by: Vector3i) -> void:
 	player.gx += by.x
 	player.gy += by.y
@@ -790,7 +788,7 @@ func _anew(b: Array) -> void:
 
 # @port engine -- and the reads over, the world changed
 func _anew_in(b: Array, stood: bool) -> void:
-	KFGame.block = KFLevelLoad.block_of(b)
+	KFGame.block = _but_sound(b, block_asked, range(5).map(func(_i): return KFLevelLoad.NOTHING))
 	if stood and int(b[0]) != KFGame.level:
 		gone_through(KFGame.level)
 	KFGame.level = int(b[0])
@@ -880,6 +878,25 @@ func _waited_out() -> bool:
 static func _effects_over(fx: Node, by: Vector3i) -> void:
 	if fx != null and fx.has_method("cross"):
 		fx.cross(by)
+
+
+# The bank and the music warp_to and level_enter_anew ask for last, their fades over
+# and the frame they were called in not yet: a change of its own for level_load's
+# frames to come.
+# @port engine -- object_trigger (0xff, 0xff, 0xff, b3, b4), begun where a level came in without
+func _sound_due() -> void:
+	if not bank_due.is_empty():
+		KFAudio.get_audio().level_bank(KFGame.block, bank_due)
+		bank_due = []
+
+
+# @port helper -- a block as it is in hand till its sound, `asked_for`, is in: those bytes out of `was`; the checks that count frames have it in at once
+static func _but_sound(block: Array, asked_for: Array, was: Array) -> Array:
+	var b := KFLevelLoad.block_of(block)
+	for i in [3, 4] if KFDisc.timed else []:
+		if i < asked_for.size() and int(asked_for[i]) != KFLevelLoad.KEEP and i < was.size():
+			b[i] = int(was[i])
+	return b
 
 
 # What a change of level notes in the story flags: 0 the highest level block
@@ -1118,6 +1135,8 @@ func _fading(dt: float) -> void:
 			"clear":
 				KFGame.screen_fade(0xFF, 0, 0, 0)
 		if movie == null and fade_then == "" and rounds.is_empty():
+			if KFDisc.timed:                   # inside the frame that called it; the checks that count frames have it in at once
+				_sound_due()
 			scene_held = false
 		return
 
@@ -1155,6 +1174,10 @@ func _jump(plan: Dictionary) -> void:
 		same = stood and int(KFGame.block[0]) == lv
 	if not same:
 		KFModels.leave(int(KFGame.block[0]))
+	# its first object_trigger, which notes the level as visited: the
+	# level's three, or on its own level the textures again
+	_visited(change([KFLevelLoad.KEEP, KFLevelLoad.KEEP, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP] if same
+		else [lv, lv, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP], shift_bytes(null)))
 	_read_through(2, KFLevelLoad.block_of(KFGame.block), [KFLevelLoad.KEEP, KFLevelLoad.KEEP, lv] if same else [lv, lv, lv],
 			0 if plan.get("pad", false) else -1, _jump_in.bind(plan, same, stood))
 
@@ -1176,16 +1199,12 @@ func _jump_in(plan: Dictionary, same: bool, stood: bool) -> void:
 	if bool(plan.get("tilt", true)):     # a pad leaves it (warps.gd)
 		player.tilt = [0, 0, 0]          # the angles alone (0x8005cbb4): what they turn by stays
 	player.scene_tilt = [0, 0, 0]         # 0x801b2620..24, warp_to's and the pads' alike
-	# its first object_trigger, which notes the level as visited: the
-	# level's three, or on its own level the textures again
-	_visited(change([KFLevelLoad.KEEP, KFLevelLoad.KEEP, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP] if same
-		else [lv, lv, lv, KFLevelLoad.KEEP, KFLevelLoad.KEEP], shift_bytes(null)))
 	var sound: Array = plan.get("sound", [0xFF, 0xFF])
 	if same:               # its second, for the bank and the music, notes it too (0x8005cb80)
 		_visited(change([KFLevelLoad.KEEP, KFLevelLoad.KEEP, KFLevelLoad.KEEP, int(sound[0]), int(sound[1])],
 			shift_bytes(null)))
 	block_asked = sound_asked(sound)
-	KFGame.block = (plan["block"] as Array).map(func(v): return int(v))
+	KFGame.block = _but_sound(plan["block"], block_asked, KFGame.block)
 	if int(plan.get("answer", 0)):
 		player.recalc_stats()            # 0x8005cba8, by the level come to
 	KFInfo.note("warp: level %d, cell (%d, %d), facing 0x%x, block %s" % [lv, at.x >> 11,

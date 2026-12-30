@@ -26,6 +26,7 @@ const SCROLL := preload("res://scroll.gd")
 var path := ""
 var row := 0                        # passes that differ, running
 var bad_at := -9                    # the last of them
+var flames := []                    # the frame after the last sequence's, and its props' masks
 var flights := []                   # its things' flights: the frames each waits for its model, then the words read
 var walks := []                     # the blanks as each of its frames came to render_walk
 var inner := 0                      # those drawn inside a hold so far
@@ -99,15 +100,33 @@ func _first_pass(s: Dictionary) -> void:
 	_table_as(b)
 
 
+# A level lights its props by the story's flags as it is come into, and the game's may
+# stand otherwise by then: one of level 26's marked by a hit that lit none (levelin.gd
+# entry18). What the sequence before left them at, the picture of every pass held to
+# the game's, is what this one begins with.
+# @port check -- framecheck.gd's, the props' masks kept from a sequence for the one that goes on from it
+func _run(s: Dictionary) -> bool:
+	var well := super._run(s)
+	var pr = world.get_node_or_null("Props") if is_instance_valid(world) else null
+	flames = []
+	if pr != null and (s.get("after", []) as Array).is_empty():
+		var at := int(s["at"])
+		for fr in s["frames"]:
+			at += int(fr[22][3])
+		flames = [at] + (pr.table as Array).map(func(t): return int(t["mask"]))
+	return well
+
+
 # @port check -- framecheck.gd's, and level_load's own words
 func _side_of(s: Dictionary) -> void:
 	super._side_of(s)
 	side["change"] = str(s["midway"]["change"])
 
 
-# @port check -- framecheck.gd's, and those words when they are others
+# @port check -- framecheck.gd's, and those words when they are others, with what they were before
 func _on(fr: Array) -> void:
 	super._on(fr)
+	side["under"] = side["change"]
 	if fr[24] is String:
 		side["change"] = fr[24]
 
@@ -133,6 +152,9 @@ func _given(s: Dictionary, pl, an, fields: Array, block: PackedByteArray, pack: 
 		for t in KFLevelState.decoded(lv).get("talks", []):
 			KFTalk.states["%d/%d" % [lv, int(t[0])]] = {"pc": int(t[1]), "retry": int(t[2])}
 	KFLevelState.mem = _unpacked(str(w["streams"]))
+	if not flames.is_empty() and flames[0] == int(s["at"]):
+		for i in flames.size() - 1:
+			world.get_node("Props").set_mask(i, flames[i + 1])
 	_creatures_as(str(s["actors"]).hex_decode(), an)
 	_grid_as(_grid_of(s), pl, an)
 	an.frame = int(w["ticks"])
@@ -228,8 +250,14 @@ func _grid_as(g: PackedByteArray, pl, an) -> void:
 	pl.coll.counted(g, stand)
 
 
+# A change of level may be under way in it, or one of the music alone, which the port
+# is not at here: what the pass asks of it is what the one before left in the game.
 # @port check -- the vertical blanks so far as the pass began, and what else the pass goes by
 func _blanks(_s: Dictionary, fr: Array, _f: int) -> int:
+	var w := str(side["under"]).hex_decode()
+	KFGame.level_change_busy = w.decode_u16(0)
+	KFGame.level_change_phase = w.decode_u16(2)
+	KFGame.block = Array(w.slice(4, 9))
 	flights = fr[21].duplicate()
 	ran = int(fr[22][3])
 	walks = fr[22][1]
@@ -244,6 +272,7 @@ func _blanks(_s: Dictionary, fr: Array, _f: int) -> int:
 # @port check -- the models KFModels answers for
 func _models_told(here: Array) -> void:
 	KFModels.told = {}
+	KFModels.told_from = {}
 	for m in here:
 		KFModels.told[int(m)] = true
 
@@ -260,7 +289,8 @@ func _hold_asked() -> bool:
 
 # The count render_walk had, by which the zones' clocks are put; and the
 # models as it met them: in memory by the logic's end, or come in before the
-# game drew one of them.
+# game drew one of them -- between two of its objects, maybe, the first already
+# gone by.
 # @port check -- the drawing's blank and its models
 func _draws_as(fr: Array) -> void:
 	KFAudio.get_audio().blanks = int(walks[-1]) + _least(walks.size() - 1)
@@ -270,7 +300,10 @@ func _draws_as(fr: Array) -> void:
 	var shown := {}
 	for d in fr[13]:
 		if d[2] != null:
-			shown[int(d[2][1])] = true
+			var m := int(d[2][1])
+			shown[m] = true
+			if str(d[0]) == "object" and after.has(m) and not KFModels.told.has(m):
+				KFModels.told_from[m] = mini(int(d[1]), int(KFModels.told_from.get(m, KFObjTable.COUNT)))
 	for m in after:
 		if shown.has(m):
 			KFModels.told[m] = true
@@ -353,7 +386,7 @@ func _pump(pl, loot, an, pages: Array, menus: Array, word: int) -> void:
 			if not is_same(loot.give, give):
 				give = loot.give
 				words = flights.pop_front() if not flights.is_empty() else [0, 0]
-				if not loot.talking.is_empty():      # what the pad held as a line's page was shut, whose words have no blank here
+				if not loot.talking.is_empty() or pages_at > 0:      # what the pad held as a page was shut, whose words have no blank here
 					loot.pad_was = int(words[1])
 				waits = int(words[0])
 				step = 0
@@ -425,6 +458,7 @@ func _turned_as(menu, want: String) -> String:
 		return ""
 	if not turning:
 		KFMenuModel.m.encode_s16(KFMenuModel.ANGLES + 2, int(want.split(" ")[6]))
+		menu_stood = _menu_after(menu)      # and how it stands some frames on, by which a screen this very word brings is known
 	turning = true
 	var own := super._menu_lines(menu)[-1]
 	return "" if own == want else "the menu's model: the game %s, the port %s" % [want, own]

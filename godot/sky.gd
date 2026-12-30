@@ -79,6 +79,7 @@ func _ready() -> void:
 	player = get_node_or_null("../Player")
 	var lv: int = player._level() if player else 0
 	_made(lv)
+	_process(0.0)                       # a world is drawn once as it comes in, before any node of it has had its turn: the sky was black for that blank
 
 
 # @port engine -- level `lv`'s dome, on the shader in CODE

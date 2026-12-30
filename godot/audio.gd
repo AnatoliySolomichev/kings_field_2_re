@@ -242,6 +242,7 @@ func level_bank(block: Array, asked := []) -> void:
 	changing = KFLevelLoad.sound_change(int(b[3]), int(b[4]))
 	changing.hand = KFLevelLoad.block_of(block)
 	music_loaded = false                       # 0x80018a8c, as the phase turns 5
+	change_words()
 	if music_playing == 0:
 		change_step()
 

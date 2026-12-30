@@ -125,6 +125,8 @@ ENDS = {0x8003DAEC: "capture", 0x80029188: "a level entered anew"}      # screen
 MENUS = {**menuframe.NAMES, W.MENU_SAVE: "save", W.PAUSE_SCREEN: "still"}
 GIVEN_UP = 0x80027A28                # pad_drain_press on its ninth look, the button still held: the pulse put back
 LOADED, QUIT = -3, -2                # what pause_menu answers for LOAD and for QUIT GAME
+STREAMS, FILM, MARK = 0x80061108, 0x801AAB54, 0x80019474      # str_play with its name made, its three buffers' words of model_table, and the state of a block of that heap written
+PACKETS = 0x80199158, (0x8019915C, 0x1A000), (0x80199164, 0x1A000), (0x80199168, 0x34000)      # where a frame's packets go, half of it lent to the film
 GRID_IN, GRID_OF = 0x80018458, 0x8018FADD      # level_load's phase 1: the other level's grid, and the player shifted onto it; and which level's lies there
 WAITED = "a blank"
 ON_ITS_WAY, ANOTHER = "a level on its way", "another level"      # the passes of a change of level from its shift to its end
@@ -234,7 +236,7 @@ class Play:
         self.at, self.masked = 0, False              # the sector under its head
         self.spin = (0, 0, 0, 0, None)               # the last look at the pad: from where, the word, and when
         self.costs, self.stage = {}, None            # a tile's walk: [how many, their instructions]; and the step of the change of level they are of
-        self.card = memcard.Bios(cpu, open(self.base + ".mc1", "rb").read(), takes=self._stands)
+        self.card = memcard.Bios(cpu, open(self.base + ".mc1", "rb").read(), takes=self._stands, runs=self.run)
         cpu.hooks.update({a: (lambda c: 0) for a in QUIET})
         cpu.hooks.update({RAND: self._rand, mipsrun.PAD_READ: self._pad, mipsrun.VSYNC: self._vsync, mipsrun.CLEAR_OTAG_R: mipsrun.clear_otag_r,
                           CD_CONTROL: self._control, CD_READ: self._read, CD_READ_SYNC: self._waited, READ_C: self._read_c,
@@ -453,10 +455,19 @@ class Play:
                 self.at, self.menu = self.menu[0], None
 
     def _movie(self, c):
-        """str_play, its streaming aside."""
-        self.run(W.CLEAR_MOVEMENT)
-        if c.rd(c.rd(W.CUT_RECORD, 4), 1) >= W.MOVIES:
-            self._rand(c)
+        """str_play up to its file -- every model let go, three buffers taken for the film out of the models' heap, a dream's
+        number drawn -- and those given back, as it ends; its streaming aside."""
+        keep, pc, hilo = list(c.r), c.pc, (c.hi, c.lo)
+        whole = c.hooks.pop(W.STR_PLAY)
+        c.r[29], c.r[31], c.pc = c.r[29] - 0x800 & ~7, mipsrun.RETURN, W.STR_PLAY
+        self.until(frozenset((mipsrun.RETURN, STREAMS)))
+        c.hooks[W.STR_PLAY] = whole
+        c.r[:], c.pc, (c.hi, c.lo) = keep, pc, hilo
+        for i in range(3):
+            if p := c.rd(FILM + 4 * i, 4):
+                self.run(MARK, p, 1)
+        for a, n in PACKETS[1:]:
+            c.wr(a, 4, c.rd(PACKETS[0], 4) + n)
         return 0
 
     # the recording

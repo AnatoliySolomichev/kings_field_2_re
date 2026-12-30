@@ -156,6 +156,7 @@ var pad_screen := ""                # the screen pad_st is of
 var over_screen := ""               # the screen at its end, which stands while its last waits go by (state "over")
 var over_waits := []                # they, as pad_st's plan has them
 var over_then := Callable()         # and what comes after them
+var ate := false                    # the thing chosen was eaten among them (_eaten)
 var gone := Callable()              # told in the blank a menu goes, as document.gd's
 var moved := false                  # gp+0x54: the choice moved this frame
 var model_drawn := false            # sub_80025be8 drew the turning model this frame (KFMenuModel)
@@ -2023,7 +2024,8 @@ func _screen() -> String:
 
 # Whether this blank goes by before the screen reads the pad, by what is left
 # of its plan: `f` a frame, `w` the buttons let go, a number that VSync, so
-# many blanks from the last frame or VSync, one at the least. All but the
+# many blanks from the last frame or VSync, one at the least; or something done
+# between them, which says what has to be waited for after it. All but the
 # frames take no blank of their own once they are done.
 # @orig game:0x80027c64 sub_80027bb4+0xb0  status:verified -- its two VSync(4): tools/worldframe.py --only pace, 59 507 looks at the pad in 8076 of 8076 frames over all 28 levels, each at the game's own blank; left out either way, or the wait, and it fails
 # @orig game:0x80027d60 sub_80027c8c+0xd4  status:verified -- and its own two, the same
@@ -2047,6 +2049,10 @@ func _stands() -> bool:
 				return true
 			pad_st["let_go"] = false
 			plan.remove_at(0)
+			continue
+		if plan[0] is Callable:
+			var brings: Array = (plan.pop_front() as Callable).call()
+			plan.append_array(brings)
 			continue
 		if int(pad_st["until"]) < 0:
 			pad_st["until"] = maxi(int(pad_st["last"]) + int(plan[0]), now + 1)
@@ -3298,7 +3304,8 @@ func _step(press: int) -> void:
 				moved = true
 			if r[1] != null:
 				if int(r[1]) == 0:                  # ui_prompt's wait (0x80024e44) and sub_80027c8c (0x8001adb0)
-					_ends(["f", "w", 4, 4], _use.bind(int(list["ids"][int(list["sel"])])))
+					var id := int(list["ids"][int(list["sel"])])
+					_ends(["f", "w", 4, 4, _eaten.bind(id)], _use.bind(id))
 				else:
 					state = "use_item"
 		"use_magic", "use_magic_prompt":
@@ -3795,11 +3802,23 @@ func _open_key() -> void:
 # (godot/useitem.gd, through loot.gd).
 # @orig game:0x8001adc0 menu_use_item+0x33c  status:verified -- as 0x8001acb4
 func _use(id: int) -> void:
-	var eaten := false
-	if id >= 0x68 and id <= 0x78 and not _kept(id):
-		eaten = player.item_consume(id)
+	var eaten := ate or _eats(id)
+	ate = false
 	KFInfo.note("use: item %d%s" % [id, " eaten" if eaten else ""])
 	_answer(id)                         # pause_menu's answer: the thing, to use_item
+
+
+# @port helper -- the thing to item_consume where menu_use_item gives it one, and whether it ate it
+func _eats(id: int) -> bool:
+	return id >= 0x68 and id <= 0x78 and not _kept(id) and player.item_consume(id)
+
+
+# item_consume's ui_sound(9) plays one ear, waits two blanks and plays the other
+# (0x80027970, 0x80027978), and only then does the menu answer.
+# @port engine -- _eats inside the waits of the list's end, with the two it takes
+func _eaten(id: int) -> Array:
+	ate = _eats(id)
+	return [0, 0] if ate else []
 
 
 # @port helper -- menu_use_item's level-2 test: the player's cell, rounded towards 0 as the sra after addiu 0x7ff does

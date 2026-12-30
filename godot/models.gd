@@ -29,6 +29,7 @@ const FILMS := [0x10000, 0x10000, 0x3C00]    # and their sizes
 static var on := false
 static var given := false            # the checks': every model is given, as to the game's side of them
 static var told = null               # recordcheck.gd's: those the game had, by their numbers, or null
+static var told_from := {}           # and of one that came in while the objects were being drawn, the first slot it was there for
 static var m := PackedByteArray()    # the heap's headers in their places; what the blocks hold is not kept
 static var table := PackedByteArray()        # model_table
 static var sizes := []               # models.json: MO.T's entries' bytes, and MOF.T's

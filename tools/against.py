@@ -426,9 +426,8 @@ def make_plane_depth(rng, cpu):
 RESTORE_ALLOW = {
     **{a: "objects_forced_present: KFCard.kept's, the save's, which player.gd _restore zeroes"
        for a in (0x801B2574, 0x801B2575)},
-    **{a: "view_angles' pitch and roll: the port works view_angles out every frame from "
-          "the pitch, the facing, the roll and the tilts (player.gd view_angles)"
-       for a in (0x801B2608, 0x801B2609, 0x801B260C, 0x801B260D, 0x801B260E, 0x801B260F)},
+    **{a: "the halfword after view_angles' three, copied with them, which nothing reads"
+       for a in (0x801B260E, 0x801B260F)},
     **{a: "the nod's pair at 0x801b262a, which the port has no field for (view_angles)"
        for a in range(0x801B262A, 0x801B262E)},
 }

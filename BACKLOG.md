@@ -1223,8 +1223,10 @@ once. In order:
    state is RAM and the registers, and `tools/mipsrun.py` runs the game on from
    there, frame for frame the recording's. The port is put at a keyframe's
    moment and goes on free, held after every frame to the game's tables, sounds and
-   picture. From each of the 129 keyframes, 300 frames: 37 560 of 37 560 the
-   port does over, and 354 more are not given to it.
+   picture. From each of the 129 keyframes on to the next or the session's end, since
+   2026-12-30: 522 226 of 522 226 frames the port does over, all of the 525 241 but the
+   3015 in which a level changes, a save is read or a death ends (`--frames 100000`;
+   the whole `--check` takes 300 from each).
    What the first runs found: a hold's frames drawn by a clock of their own
    (FORMATS.md, "The frames drawn inside a frame"), one too many of them for
    every page and thing taken; and a press met twice (`loot.gd pad_was`): with the
@@ -1243,7 +1245,33 @@ once. In order:
    `godot/livecheck.gd`): real nodes at sixty frames a second, its own models and disc, and
    of the recording the hands alone. Since 2026-12-30 it is held through a change of level
    too, every pass of it (below); a save read and a death it goes through on the same
-   words and is held to where the game comes out of them.
+   words and is held to where the game comes out of them. Over the whole of the
+   recordings: 524 644 of 524 644 frames, and out of 43 of 43 changes of
+   level, deaths, loads and warps where the game is; in 28 of its 512 380 passes a thing
+   was drawn a frame sooner or later than there, its model just in.
+   What the whole runs found that 300 frames from each keyframe had not: a warp's bank and
+   music, asked for a frame of the game's late (`crossing.gd _sound_due`); the second of
+   two things handed over in one call, which set out a frame after the first had gone
+   (`loot.gd _goes_on`) -- one pass in all of the sessions'; and, by reading what else
+   goes on after a hold, a light in a conversation, the lessons of levels 6 and 8 and
+   level 17's guard, which played under the line that comes after it, and at the call's
+   end with the world let go (`_hook`, `_hooked`); a scene's fade to black, which looked
+   where the walk to the scene ends and not where the frame before did (`player.gd
+   _pose`). By the holds' own time, a thing used from the menu, two to five blanks short
+   (`hold.gd ends`, `menu.gd _eaten`). The other differences were the check's own: the
+   port was not told that a change of the music was under way as a sequence begins, nor
+   which of level 26's flames the hits had lit, nor that a model had come in between two
+   of the objects drawn, and at a flight after a page took the button that shut the page
+   for a press; one flight the console drew at five blanks a frame, where the press that
+   hurries it met another of its frames (`livecheck.gd _each`: how long a frame inside a
+   hold stands is the console's, as how long a pass takes is); the game's side left out
+   what a movie does to the models' heap, and wrote a save over the menus' heap, after
+   which the program never came out of a list with a big thing in it. And watched blank by
+   blank, by thumbnails of every frame the port drew over a dozen of their stretches,
+   single blanks of a picture the game never shows: a world with neither the panel nor the
+   compass as a menu goes (`player.gd _overlaid`), and after a shop, whose keeper's
+   parting animation began a blank after it had gone (`loot.gd _goes_on`); a black sky as
+   a level comes in.
 6. **The walkthrough.** The port goes from one level into the next as the game
    does, so nothing puts it back in step any more. The events of a session (`playlog.py
    events`) are the script: walk the route, finish a creature the session killed
@@ -1295,15 +1323,16 @@ taken on from a session's crossing with other hands -- and in with it:
   comes two later, as `frame_limit` finds its four gone by; it came five later.
 
 **The time a hold takes, 2026-12-30**, by `--live`'s count of blanks from the pass that
-held to the next, over eighty-five holds of eight keyframes: a thing taken, a door's or a
-chest's flight the game's to the blank (72, 112, 132, 144, 160 and 188 of them); a menu, a
-shop, the inn, a page and a conversation alike or one short, nine in ten of them within two
-(507 the game, 506 the port; 574 and 572; 1028 and 1027; 788 and 786) and the longest, three
-minutes in a shop, ten blanks off. A page had taken two blanks more to go, and what
+held to the next, over all the recordings', 834 with the movies left out: 599 of them the
+game's to the blank, 756 within one, 794 within two. A thing taken, a light and a
+conversation are exact in 322 of 331, a shop and the inn in 18 of 18, a menu within two in
+372 of 375; the farthest are the saves, ten blanks short of the game's some 1400 more often
+than not and 24 once. A page had taken two blanks more to go, and what
 came after it in the same frame three: its look at the pad is a blank after each frame, the
-next is drawn in that same one (`document.gd`), a hold's first frame after it stands one
-blank, `frame_limit`'s four gone by (`hold.gd`), and a conversation goes on in the blank its
-page or its menu goes (`loot.gd _page_gone`). And since the same day the reads and the card
+next is drawn in that same one (`document.gd`), a hold's first frame after it stands as long
+as its drawing takes, `frame_limit`'s four gone by -- one to three blanks at sixty-odd places
+of the sessions, by what is in view, two in the port (`hold.gd`) -- and a conversation goes on
+in the blank its page or its menu goes (`loot.gd _goes_on`). And since the same day the reads and the card
 the game waits for with the picture standing, by the drive's own time and by the card's
 (FORMATS.md, "The two worlds in between", "The card's time"; `crossing.gd _read_through`,
 `_enters`, `disc.gd stands`, `begins`, `card.gd takes`), which the port had at once:
@@ -1313,7 +1342,8 @@ the game waits for with the picture standing, by the drive's own time and by the
 | a death, two of the sessions' | 450, 459 | 452, 460 |
 | a save read off the card and its level | 2764 | 2756 |
 | a save written | 1292 | 1282 |
-| `warp_to`, to another level and on its own (no session has one: the game's own code called from a session's moment) | 539, 493; 171 | 539, 493; 169 |
+| `warp_to`, three of the sessions', with the menu each was asked in | 908, 823, 1442 | 906, 822, 1441 |
+| and on its own level (the game's own code called from a session's moment) | 171 | 169 |
 | "Data Loading", before the title's screen and after a new game's answer till its scene (the game's own code from its first instruction) | 373; 394 | 375; 395 |
 
 **Left**:

@@ -240,7 +240,8 @@ func ask_poses() -> void:
 func model_here(k: int) -> bool:
 	if not KFModels.on and KFModels.told == null:
 		return true
-	return KFModels.here(KFModels.of_type(KFObjTable.u16(k, 6)))
+	var model := KFModels.of_type(KFObjTable.u16(k, 6))
+	return KFModels.here(model) and k >= int(KFModels.told_from.get(model, 0))
 
 
 # The test of each object against the frame's view, and its meshes in or out.

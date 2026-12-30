@@ -83,6 +83,7 @@ func _process(dt: float) -> bool:
 				_card_as(m)
 	KFPad.live_word = _word()
 	HOLD.drawn = _drawn()
+	HOLD.each = _each()
 	KFDisc.asked = _into(2)
 	KFDisc.drawn = _into(3)
 	KFDisc.into = (_into(0) + [0])[0]
@@ -143,25 +144,51 @@ func _into(k: int) -> Array:
 
 
 # How long the next frame after a page or a menu stands, which frame_limit does not
-# hold: the console's drawing alone, and by it the frames after stand.
+# hold: from where the port has it, as the menu goes, to where the console was done
+# drawing it. That is told by the pass's end, the frames after it counted off, or with
+# another page before that by the next frame's objects, drawn a blank and some after.
 # @port check -- the blanks from such a frame of the pass to its next, HOLD's own where the pass has none to come
 func _drawn() -> int:
 	var fr = live["frames"][mini(pass_at, live["frames"].size() - 1)] if alone.is_empty() else null
 	if not fr is Array:
 		return HOLD.DRAWN
 	var w: Array = fr[22][1]
-	for i in range(1, w.size() - 1):
-		if int(w[i]) - int(fr[22][0]) >= since - 1 and int(w[i]) - int(w[i - 1]) > HOLD.GONE_BY:
-			return clampi(int(w[i + 1]) - int(w[i]), 1, 4)
+	var things: Array = fr[22][6][3]
+	for i in mini(w.size(), things.size()) - 1:
+		if int(w[i]) - int(fr[22][0]) < since - 1 or int(w[i]) - int(w[i - 1] if i > 0 else fr[22][0]) <= HOLD.GONE_BY:
+			continue
+		var done := int(things[i + 1]) / 100 - 1
+		if pass_at + 1 < live["frames"].size() and range(i + 2, w.size()).all(func(k): return int(w[k]) - int(w[k - 1]) <= HOLD.GONE_BY):
+			done = int(live["frames"][pass_at + 1][22][0]) - int(fr[22][0]) - 4 - roundi((int(things[w.size() - 1]) - int(things[i + 1])) / 100.0)
+		return maxi(done - since, 1) if done - since <= 4 else HOLD.DRAWN
 	return HOLD.DRAWN
 
 
-# @port check -- the word the hands had on the pad at this vertical blank of it
+# How long the frame a hold has on the screen stands: frame_limit's four blanks, but
+# where the console was longer about it. One thing's flight of the sessions' went by
+# at five a frame, and a press of the hands met another of its frames for it. The
+# objects of a frame may be come to late while a model of theirs is read: only what
+# the frames after are late by as well is a frame's own time.
+# @port check -- from that frame's objects to the next ones' in the recording, in seconds
+func _each() -> float:
+	var fr = live["frames"][mini(pass_at, live["frames"].size() - 1)] if under and alone.is_empty() else null
+	if inner == 0 or not fr is Array:
+		return HOLD.FRAME
+	var things: Array = fr[22][6][3]
+	var took := 1 << 30
+	for k in range(inner, mini(inner + 3, things.size())):
+		took = mini(took, roundi((int(things[k]) - int(things[inner - 1])) / 100.0) - 4 * (k - inner))
+	return (took if took > 4 and took <= HOLD.GONE_BY else 4) * A_BLANK
+
+
+# @port check -- the word the hands had on the pad at this vertical blank of it, one let go in the blank it came in for a blank of its own
 func _word() -> int:
 	var strokes := _strokes()
 	var word := int(strokes[0][1]) if not strokes.is_empty() else 0
+	var from := -1
 	for e in strokes:
-		if under and int(e[0]) > since:
+		from = maxi(int(e[0]), from + 1)
+		if under and from > since:
 			break
 		word = int(e[1])
 	return word
@@ -186,6 +213,7 @@ func _begins(s: Dictionary) -> void:
 	if why != "":
 		print("DIFF " + why)
 	KFModels.told = null
+	KFModels.told_from = {}
 	KFModels.start()
 	var change := str(s["midway"]["change"]).hex_decode()
 	_music_on(change)

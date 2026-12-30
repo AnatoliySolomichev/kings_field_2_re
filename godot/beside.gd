@@ -18,7 +18,7 @@ extends "res://livecheck.gd"
 # @port-file check -- the running game on a recording's pad, in a window beside the emulator
 # @exe game
 
-const PATIENCE := 60                # the frames past a pass's last stroke before it is taken that the port is in something the game is not
+const PATIENCE := 60                # the frames past a pass's own length (_long_there) before it is taken that the port is in something the game is not
 const NEAR := 0x100                 # a creature so far from the game's own is out of its place
 const OWN_WAY := 150                # the passes apart after which it is put back, ten seconds
 const END := -2                     # told to go: the tool is stopped, and a Godot out of a snap takes no signal
@@ -103,6 +103,8 @@ func _process(dt: float) -> bool:
 	var theirs := _emulators()
 	if theirs == END:
 		return true
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:      # every world that comes in takes it, and a mouse moved over the window turned the head
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_read_ahead_of_it()
 	if live.is_empty() and world == null:
 		_take_ahead()
@@ -128,8 +130,8 @@ func _process(dt: float) -> bool:
 	last = Time.get_ticks_usec()
 	if under and alone.is_empty():
 		var its := int(live["frames"][pass_at][22][3])
-		var end := int(_strokes()[-1][0]) if not _strokes().is_empty() else 0
-		if theirs > at_frame + its and since > end + (4 * its if astray else PATIENCE):
+		var end := _long_there()
+		if theirs > at_frame + its and since > end + (0 if astray else PATIENCE):
 			if home:                       # out of it, and in again where the next sequence begins
 				over = true
 				home = false
@@ -137,6 +139,15 @@ func _process(dt: float) -> bool:
 			astray = true
 			_goes_by()
 	return super._process(dt)
+
+
+# How long the game was in the pass, to the drawing of its last frame: a window behind
+# the emulator may have a thing's flight back to its place or a save to see through
+# yet, long after the last stroke of the hands.
+# @port check -- the blanks from the pass's beginning to its last frame's or its last stroke
+func _long_there() -> int:
+	var at: Array = live["frames"][pass_at][22]
+	return maxi(int(at[1][-1]) - int(at[0]), int(_strokes()[-1][0]) if not _strokes().is_empty() else 0)
 
 
 # @port check -- never given up: the recording goes on without it (_goes_by)
