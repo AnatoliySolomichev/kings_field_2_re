@@ -43,9 +43,9 @@ and `@port` says which kind of the port's own code a function is:
 
 ## How much is covered
 
-2336 functions in 96 files: **911 reproduce
-code of the game** and 1425 are the port's own
-(446 check, 61 data, 378 engine, 540 helper). 1020 markers, 2137 addresses cited in
+2337 functions in 96 files: **911 reproduce
+code of the game** and 1426 are the port's own
+(447 check, 61 data, 378 engine, 540 helper). 1020 markers, 2137 addresses cited in
 comments, every one of them with its executable.
 
 | executable | routines | with a marker | stretches marked inside them | instructions | covered |
@@ -592,11 +592,12 @@ The whole file is the port's own: **check** — the running game on a recording'
 | [`_beside`](godot/beside.gd#L202) | — port's own, *check*: what a pass left, against the game's, counted and shown | |
 | [`_differs_now`](godot/beside.gd#L218) | — port's own, *check*: a pass that is not the game's, the first of them kept | |
 | [`_home`](godot/beside.gd#L228) | — port's own, *check*: the port put where the emulator stands: on another level, where the next sequence begins | |
-| [`_next`](godot/beside.gd#L242) | — port's own, *check*: the sequence after this one gone on with, nothing put into the port, or the end | |
-| [`_came_out`](godot/beside.gd#L252) | — port's own, *check*: the same past a change of level or a save read, wherever the port came out | |
-| [`_panel`](godot/beside.gd#L257) | — port's own, *check*: what the panel says: the frames, the first difference and how far apart the two are | |
-| [`_apart`](godot/beside.gd#L272) | — port's own, *check*: the player and the creatures of the two, now | |
-| [`_counted`](godot/beside.gd#L300) | — port's own, *check*: what the whole of it came to | |
+| [`_there`](godot/beside.gd#L240) | — port's own, *check*: the game's side put into the port, so many passes into the sequence | |
+| [`_next`](godot/beside.gd#L251) | — port's own, *check*: the next sequence with the port as it stands, or the end | |
+| [`_came_out`](godot/beside.gd#L264) | — port's own, *check*: the same past a change of level or a save read, wherever the port came out | |
+| [`_panel`](godot/beside.gd#L269) | — port's own, *check*: what the panel says: the frames, the first difference and how far apart the two are | |
+| [`_apart`](godot/beside.gd#L284) | — port's own, *check*: the player and the creatures of the two, now | |
+| [`_counted`](godot/beside.gd#L312) | — port's own, *check*: what the whole of it came to | |
 
 ### [`godot/boot.gd`](godot/boot.gd)
 

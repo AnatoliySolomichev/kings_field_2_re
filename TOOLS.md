@@ -2861,8 +2861,12 @@ side of a keyframe's five minutes is made while the one before it plays, unless
 gone for a few seconds, while the port goes on without a stop: over a longer way
 it may leave the recording, or end in an exception with the window still up. One that
 stands far longer than the player did is ended, and the next keyframe is its
-next; after its last the port plays the rest by itself, sixty blanks a second. The two together take a core and a half and a gigabyte. Ctrl-C ends both, the
-port by a word in `live.txt`, for a Godot out of a snap takes no signal.
+next; after its last the port plays the rest by itself, sixty blanks a second. A port
+alike to where a keyframe begins is put there: the game's side before it was run on by
+`recorded.py` from the last one, and may have come to the emulator's saved state a byte
+off (an empty slot's leftover yaw, `20261111-190512` at frame 63000). The two together
+take a core and a half and a gigabyte. Ctrl-C ends both, the port by a word in
+`live.txt`, for a Godot out of a snap takes no signal.
 
 What follows is the older way, by hand, with `bp16.lua`, which compares the
 movement frame by frame.

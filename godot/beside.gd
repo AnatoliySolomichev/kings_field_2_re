@@ -230,22 +230,34 @@ func _home(rand: int) -> void:
 	if int(world.get_node("Player")._level()) != int(live["level"]):
 		over = true
 		return
-	_put_as(world.get_node("Player"), world.get_node("Actors"), side)
-	world.get_node("Actors").frame = int(live["midway"]["ticks"]) + pass_at + 1      # by which each creature's turn to be looked at comes
-	KFRand.next = rand
+	_there(rand, pass_at + 1)
 	first_why = ""
 	alike = 0
 	apart = 0
 
 
-# @port check -- the sequence after this one gone on with, nothing put into the port, or the end
+# @port check -- the game's side put into the port, so many passes into the sequence
+func _there(rand: int, gone: int) -> void:
+	_put_as(world.get_node("Player"), world.get_node("Actors"), side)
+	world.get_node("Actors").frame = int(live["midway"]["ticks"]) + gone      # by which each creature's turn to be looked at comes
+	KFRand.next = rand
+
+
+# The sequence after this one gone on with, nothing put into the port. But a keyframe's
+# first is the emulator's own, from its saved state, and the game's side up to it may
+# have come a byte off that by itself: a port that was alike to there is put where the
+# keyframe stands, and not told that it differs.
+# @port check -- the next sequence with the port as it stands, or the end
 func _next() -> void:
+	var seam := queue.is_empty()
 	_take_ahead()
 	if queue.is_empty():
 		over = true
 		return
 	_goes_into(queue.pop_front())
 	at_frame = int(live["at"])
+	if seam and first_why == "" and int(world.get_node("Player")._level()) == int(live["level"]):
+		_there(int(live["seed"]), 0)
 
 
 # @port check -- the same past a change of level or a save read, wherever the port came out
