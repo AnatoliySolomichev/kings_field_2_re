@@ -2103,7 +2103,9 @@ func _process(dt: float) -> void:
 				plan = ["f", _read_wait(), "w"]
 			elif owner != model_owner:
 				plan += ([4, 4] if model_owner != 0 else []) + ([4, 4] if owner != 0 else [])
-			pad_st["plan"] = plan
+			var stood := KFDisc.stands + (KFCard.takes(state) if KFDisc.timed and not KFGame.enhanced else 0)
+			KFDisc.stands = 0               # a weapon's model read into the hand, or the card under its box
+			pad_st["plan"] = plan + ([stood] if stood > 0 else [])
 			from_view = state in VIEWS
 			model_owner = owner
 			pad_screen = screen
@@ -2399,8 +2401,13 @@ func _answer(a: int, loaded := {}) -> void:
 			"save_loaded_fixup":
 				KFCard.put(loaded)
 				player.carry_over(Vector3i(player.gx, player.gy, player.gz))   # what the save has not stays as it is
+				var w := KFCard.num(loaded, "weapon") & 0xFF
+				KFDisc.stands = 0 if w == 0xFF else KFDisc.takes(4, 0x62 + w)     # its equip_weapon's model, read before the level
 				KFInfo.note("menu: a save loaded, level %d" % KFGame.level)
 			"level_enter_anew":
+				var cr := get_node_or_null("../../Crossing")
+				if cr != null and KFDisc.timed and not KFGame.enhanced:
+					cr._keep_picture(true)      # the "loading" box, which stands through the level's reads
 				KFCrossing.enter_anew([int(c[1]), int(c[2]), int(c[3]), int(c[4]), int(c[5])])
 			"clear_movement_state":
 				player.clear_movement()

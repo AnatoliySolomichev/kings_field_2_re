@@ -317,15 +317,20 @@ func _wait_out() -> void:
 # touched: a level a game begins on is not noted as visited.
 # @orig game:0x8001796c enter_current_level  status:verified -- tools/routines.py level_change_cases, 60 of 60 runs of the game's own with level_load its own, over strewn blocks: the level block, the music's words, every call in order; the self-test this to it
 func enter() -> void:
+	entering()
+	_wait_out()
+	calls.append(["tile_table"])
+	calls.append(["cutscene_reset"])
+	calls.append(["entry5"])
+
+
+# @port helper -- enter_current_level up to its wait: the block in hand to be read whole
+func entering() -> void:
 	busy = 1
 	phase = 0
 	pending = hand.duplicate()
 	hand = [NOTHING, NOTHING, NOTHING, NOTHING, NOTHING]
 	shift = [NO_SHIFT, NO_SHIFT, NO_SHIFT]
-	_wait_out()
-	calls.append(["tile_table"])
-	calls.append(["cutscene_reset"])
-	calls.append(["entry5"])
 
 
 # A level entered anew -- a save loaded from the pause menu, a death: the

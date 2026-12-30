@@ -662,6 +662,7 @@ func _ready() -> void:
 		take_save(KFCard.loaded, stood)
 		KFCard.loaded = null
 	_refresh()
+	_screen()                           # its rectangles made: the first frame of a world entered anew is black
 
 
 # Where the frame stands that a warp, a death or a save loaded cut short: the
@@ -950,6 +951,8 @@ func equip_weapon(id: int) -> void:
 	wstate["meter"] = 0
 	wstate["strength"] = 0
 	weapon_id = id
+	if id != 0xFF:
+		KFDisc.stands = KFDisc.takes(4, 0x62 + id)      # read_entry_b, waited for on the spot
 	KFAudio.get_audio().weapon_bank(id)
 	wstate["clock"] = -1
 	combo["time"] = 0
@@ -1230,9 +1233,18 @@ func _process(dt: float) -> void:
 		acc -= 1.0 / TICK_HZ
 		_tick(dir, have_coll and not flying)
 		_drawn()
+		if held_at == 0:
+			acc -= _stood()
 	_to_godot()
 	_see()
 	_refresh()
+
+
+# @port helper -- the seconds a read waited for in the frame just gone by has the next one late
+func _stood() -> float:
+	var n := KFDisc.stands
+	KFDisc.stands = 0
+	return n / 60.0
 
 
 # A hold ends in the node that has it, which comes after this one in the tree: the
@@ -1256,6 +1268,8 @@ func _go_on(dir: Vector3, dt: float) -> void:
 	_tick(dir)
 	_drawn()
 	acc = kept_acc + minf(dt, 1.0 / 60.0) - dt if goes else 1.0 / TICK_HZ - clampi(8 - stood, 2, 4) / 60.0 - dt
+	if held_at == 0:
+		acc -= _stood()
 
 
 # game_main's sixteenth, render_frame: once the frame's logic is through. Until
@@ -1359,6 +1373,7 @@ func _render_frame(bare := false) -> void:
 	if cp and cp.has_method("render_step"):
 		cp.render_step()
 	_render_walk()
+	_screen()                 # with its own frame: who holds it may come after this node, and a world just in was seen for a blank before its black
 
 
 # render_walk's steps that move what the port keeps, in its order
@@ -1378,6 +1393,7 @@ func _render_walk() -> void:
 	var an := get_node_or_null("../Actors")
 	if an and an.has_method("render_step"):
 		an.render_step()
+	KFAudio.get_audio().disc.next(KFDisc.drawn)
 	var wk := get_node_or_null("../Walk")
 	if wk and wk.has_method("render_step"):
 		wk.render_step()
@@ -3811,7 +3827,9 @@ func _dying() -> void:
 		KFTalk.load_level(0)
 		KFTalk.flags[9] = 1
 		KFSeq.reset()                     # build_seq_index (0x80031e40)
-		# new_character itself is the reloaded world's player's (_ready)
+		# new_character itself is the reloaded world's player's (_ready); the
+		# model its equip_weapon(0) reads is waited for here, before the level's
+		KFDisc.stands = KFDisc.takes(4, 0x62)
 	arrive["died"] = died
 	fade = 0
 	# either way level 0, entered anew (level_enter_anew(0, 0, 0, 0, 0, 0xff),
@@ -4013,32 +4031,12 @@ func _tints(tints: Array) -> void:
 # @port engine -- the screen's fade, as a layer over the view
 func _screen() -> void:
 	var q := KFGame.fade_quad(KFGame.screen)
-	var over := get_node_or_null("../UI/FadeOver") as ColorRect
-	var under := get_node_or_null("ScreenFade/Quad") as ColorRect
-	for r in [over, under]:
-		if r:
-			r.visible = false
+	var rects := [_fade_rect(false), _fade_rect(true)]
+	for r in rects:
+		r.visible = false
 	if q.is_empty():
 		return
-	var rect: ColorRect = over if bool(q["over"]) else under
-	if rect == null:
-		rect = ColorRect.new()
-		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rect.material = CanvasItemMaterial.new()
-		var ui := get_node_or_null("../UI")
-		if bool(q["over"]) and ui != null:
-			rect.name = "FadeOver"
-			ui.add_child(rect)
-			if ui.has_node("Messages"):
-				ui.move_child(rect, ui.get_node("Messages").get_index())
-		else:
-			var layer := CanvasLayer.new()
-			layer.name = "ScreenFade"
-			layer.layer = -3
-			rect.name = "Quad"
-			layer.add_child(rect)
-			add_child(layer)
+	var rect: ColorRect = rects[int(bool(q["over"]))]
 	rect.visible = true
 	var mat := rect.material as CanvasItemMaterial
 	var c := KFGame.tinted(q["eight"])
@@ -4054,6 +4052,34 @@ func _screen() -> void:
 			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 			c.a = 0.25
 	rect.color = c
+
+
+# The rectangle of either, made as the world comes in (_ready): in the frame it is made
+# in, Godot has the compass over it still.
+# @port engine -- the fade's rectangle under the panel, or over it
+func _fade_rect(over: bool) -> ColorRect:
+	var ui := get_node_or_null("../UI") if over else null
+	var had := (ui.get_node_or_null("FadeOver") if ui != null else get_node_or_null("ScreenFade/Quad")) as ColorRect
+	if had != null:
+		return had
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.material = CanvasItemMaterial.new()
+	rect.visible = false
+	if ui != null:
+		rect.name = "FadeOver"
+		ui.add_child(rect)
+		if ui.has_node("Messages"):
+			ui.move_child(rect, ui.get_node("Messages").get_index())
+		return rect
+	var layer := CanvasLayer.new()
+	layer.name = "ScreenFade"
+	layer.layer = -3
+	rect.name = "Quad"
+	layer.add_child(rect)
+	add_child(layer)
+	return rect
 
 
 # The planes' tints (KFGame.plane_quads, off depth18, depth19 and eye_room)

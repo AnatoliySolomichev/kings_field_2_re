@@ -104,6 +104,7 @@ MASKED = 0x80079310, 0x800795C0      # EnterCriticalSection and ExitCriticalSect
 RING_HEAD, ARCHIVES, REQUEST_WAIT = 0x801C1728, 0x801C172C, 0x80019B1C      # the last, through which everything asked of the drive goes
 READ_C, READING, LEFT, INTO = 0x80027D88, GP + 0x1C, GP + 0x20, GP + 0x16C      # the menus' own reads, a sector an interrupt
 RENDER_WALK, ZONE, CHANGE_STEP = 0x80040AE4, 0x1F, 0x8018FAD6      # and level_load's phase
+THING_LOOKS, THINGS_DRAWN, COMING = (0x80040EE0, 0x80040FF0, 0x80041350), 0x8004154C, 3      # where model_ptr returns to in render_walk's loop over the objects, and models_keep after it; and the state of a model's block that is still being read
 CHANGE = 0x8018FAD4, 0x1E            # level_load's own words: busy, the phase, the block in hand, the one pending, what the crossing shifts by, the music's fade
 CONTROLLER_READ, PAGE_WAIT = 0x80031128, 0x800442E0        # where PadRead returns in player_controller, and in load_entry's wait
 SPINS = PAGE_WAIT, 0x80027A54        # and in the loops that do nothing else but ask: that wait, and pad_wait_release
@@ -233,7 +234,7 @@ class Play:
         self.at, self.masked = 0, False              # the sector under its head
         self.spin = (0, 0, 0, 0, None)               # the last look at the pad: from where, the word, and when
         self.costs, self.stage = {}, None            # a tile's walk: [how many, their instructions]; and the step of the change of level they are of
-        self.card = memcard.Bios(cpu, open(self.base + ".mc1", "rb").read())
+        self.card = memcard.Bios(cpu, open(self.base + ".mc1", "rb").read(), takes=self._stands)
         cpu.hooks.update({a: (lambda c: 0) for a in QUIET})
         cpu.hooks.update({RAND: self._rand, mipsrun.PAD_READ: self._pad, mipsrun.VSYNC: self._vsync, mipsrun.CLEAR_OTAG_R: mipsrun.clear_otag_r,
                           CD_CONTROL: self._control, CD_READ: self._read, CD_READ_SYNC: self._waited, READ_C: self._read_c,
@@ -305,6 +306,12 @@ class Play:
         self.passed, self.blanked = self.passed + PER, c.steps
         self._drive()
         self._menu_read()
+
+    def _stands(self, n):
+        """A call of the card's BIOS, which goes by the vertical blank."""
+        for _ in range(n):
+            self.blank()
+        self.tick = self.cpu.steps + PER
 
     def _vsync(self, c):
         """VSync (n): the next blank, or n from the last one waited for."""
@@ -531,7 +538,7 @@ class Passes(Play):
         self.word, self.inside, self.whose = None, [], None      # the controller's word, the routines under way that take the pad for themselves, and whose model the menus have
         self.shown, self.looked, self.lying, self.lows, self.was, self.began = {}, None, None, [], self.stands(), 0
         self.other, self.of = c.rd(W.BUSY, 2) != 0 and c.rd(GRID_OF, 1) != c.rd(W.IN_HAND, 1), ""      # the grid is another level's, and its change not done; and level_load's words as last given
-        c.watch.update({LOGIC_DONE: self._logic, GRID_IN: lambda c: setattr(self, "other", True), W.LEVEL_LOAD: self._loads, REQUEST_WAIT: self._requests, W.GIVE: self._flight, W.LOAD_ENTRY: self._page, W.FLASH: lambda c: self.held.append("light"),
+        c.watch.update({LOGIC_DONE: self._logic, GRID_IN: lambda c: setattr(self, "other", True), W.LEVEL_LOAD: self._loads, REQUEST_WAIT: self._requests, W.MODEL_PTR: self._a_look, W.MODELS_KEEP: self._things_drawn, W.GIVE: self._flight, W.LOAD_ENTRY: self._page, W.FLASH: lambda c: self.held.append("light"),
                         W.RENDER_FRAME: self._renders, W.FRAME_END[0]: self._drawn, W.EFFECT_TICK: self._first_effect,
                         P.PLAYER_CONTROLLER: self._walks, W.DRIVER: self._walked,
                         W.SOUND_PLAY_3D: self._cue, W.SOUND_PLAY: lambda c: self._sound("play", 4), W.UI_SOUND: self._ui,
@@ -566,8 +573,8 @@ class Passes(Play):
         self.held, self.pages, self.flights, self.flashes, self.sounds, self.stack, self.low = [], [], [], [], [], [], [None] * 3
         self.models, self.marks, self.tiles, self.hand, self.drawing, self.frame, self.quiet = {}, [], [], [], False, None, False
         self.word, self.missed, self.inner, self.walks, self.late, self.before, self.strokes = None, [], 0, [], [], [], []
-        self.sure = 0, 0, 0                          # the blank of the pass up to which the strokes and what was asked are the recording's, and how many of each (_on_time)
-        self.into = [None, None, []]                 # how far into the pass the loop comes to level_load with a change under way, looks at what is in with something asked for, and asks (_since)
+        self.sure = 0, 0, 0, 0                       # the blank of the pass up to which the strokes, what was asked and what was drawn are the recording's, and how many of each (_on_time)
+        self.into, self.vain = [None, None, [], []], None      # how far into the pass the loop comes to level_load with a change under way, looks at what is in with something asked for, asks, and draws the objects (_since)
         self.menus, self.up, self.picture, self.turned, self.held_on = [], None, ["", ""], "", False      # those gone by, the one that is up, its last frame's picture, the model turning in the next, and a button held on
 
     def _movie(self, c):
@@ -590,15 +597,17 @@ class Passes(Play):
         return v
 
     def _on_time(self, now, want):
-        """The strokes since the last of the recording's frames, and what was asked of the drive, where the recording has
-        them: this one is `want` blanks into the pass there and `now` here, a page's waits having run some hundredth
-        longer or shorter."""
-        (a, i, j), self.sure = self.sure, (want, len(self.strokes), len(self.into[2]))
-        if now <= a or now == want:
+        """What the pad gave and what was asked of the drive since the last of the recording's frames, where the recording
+        has it: this one is `want` blanks into the pass there and `now` here. A blank more than here is the drawing's, at
+        the frame's end; those less are a menu's or a page's, whose waits have run some hundredth longer here: the strokes
+        are drawn together over it, and the drive's own clock has gone by them all the same."""
+        (a, i, *j), self.sure = self.sure, (want, len(self.strokes), len(self.into[2]), len(self.into[3]))
+        if now <= a or now <= want:
             return
         for s in self.strokes[i:]:
             s[0] = a + round((s[0] - a) * (want - a) / (now - a))
-        self.into[2][j:] = [100 * a + round((v - 100 * a) * (want - a) / (now - a)) for v in self.into[2][j:]]
+        for of, n in zip(self.into[2:], j):
+            of[n:] = [max(100 * a, v + 100 * (want - now)) for v in of[n:]]
 
     def _while(self, c, what):
         """`what` until the routine just entered returns."""
@@ -790,6 +799,17 @@ class Passes(Play):
     def _requests(self, c):
         self.into[2].append(self._since())
 
+    # The objects of a frame ask for their models one after another: the first that is told its own is still being read
+    # says which side of the read's end the frame was; with none such, the last of them.
+    def _a_look(self, c):
+        if self.vain is None and c.r[31] in THING_LOOKS and (p := c.rd(W.MODEL_TABLE + 4 * c.r[4], 4)) and c.ram[p - 0xC & 0x1FFFFF] == COMING:
+            self.vain = self._since()
+
+    def _things_drawn(self, c):
+        if c.r[31] == THINGS_DRAWN:
+            self.into[3].append(self._since() if self.vain is None else self.vain)
+            self.vain = None
+
     def _renders(self, c):
         self.styles = [c.rd(a, 1) for a in W.LOOKS[:2]]              # the panel's and the compass's, which render_frame_bare has none of
         if c.r[31] == MAIN_RENDER:
@@ -882,7 +902,7 @@ class Passes(Play):
             why = "a frame not drawn"
         self.ran = self.f - f
         if why in (None, ON_ITS_WAY, ANOTHER) and len(self.frame) == 25:
-            self.frame[22][1:] = [self.walks[:-1] + [self.walked_at], self.inner, self.ran, self.late, self.strokes] + ([self.into] if self.into != [None, None, []] else [])      # as frame_limit has put it right, how many of the recording's frames it is, what the pad gave and when, and when the drive was asked and looked at
+            self.frame[22][1:] = [self.walks[:-1] + [self.walked_at], self.inner, self.ran, self.late, self.strokes, self.into]      # as frame_limit has put it right, how many of the recording's frames it is, what the pad gave and when, and when the drive was asked and looked at
         return why
 
 

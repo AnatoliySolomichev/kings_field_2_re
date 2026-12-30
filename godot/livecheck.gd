@@ -16,6 +16,7 @@ extends "res://recordcheck.gd"
 # @exe game
 
 const A_BLANK := 1.0 / 60.0
+const HOLD := preload("res://hold.gd")
 const LONG := 1200                  # the frames a pass may last past the game's before it is given up
 
 var live := {}                      # the sequence under way
@@ -81,9 +82,11 @@ func _process(dt: float) -> bool:
 			if m is Dictionary and m.has("card"):
 				_card_as(m)
 	KFPad.live_word = _word()
-	KFDisc.into = _into(0)
-	KFDisc.looked = _into(1)
+	HOLD.drawn = _drawn()
 	KFDisc.asked = _into(2)
+	KFDisc.drawn = _into(3)
+	KFDisc.into = (_into(0) + [0])[0]
+	KFDisc.looked = (_into(1) + [0])[0]
 	var cr = world.get_node("Crossing")
 	if cr.movie != null:
 		cr._movie_done()
@@ -123,20 +126,34 @@ func _long() -> int:
 
 
 # Where in its frame the game comes to level_load with a change of level under
-# way (0), looks at what is in (1) and next asks for something off the disc (2): it
-# goes by how many creatures are awake, a tenth of a blank or as much as two and a
-# half. A read just in is seen a pass sooner or later by it, and a thing taken turns
-# one step more or less while its model comes.
-# @port check -- the hundredths of a blank still to go to there, 0 where this pass has none so near
-func _into(k: int) -> int:
+# way (0), looks at what is in (1), asks for something off the disc (2) and draws the
+# objects (3): it goes by how many creatures are awake, a tenth of a blank or as much
+# as two and a half -- or twenty, where the heap has to be put in order and what is on
+# its way waited for. A read just in is seen a pass sooner or later by it, and a thing
+# taken turns one step more or less while its model comes.
+# @port check -- the thousandths of a blank still to go to each of them this pass has: with frames drawn inside it, those before the next
+func _into(k: int) -> Array:
 	var fr = live["frames"][mini(pass_at, live["frames"].size() - 1)] if alone.is_empty() else alone[0][4] if alone[0].size() > 4 else null
-	if not under or not fr is Array or fr[22].size() < 7:
-		return 0
-	for v in fr[22][6][k] if k == 2 else [fr[22][6][k]]:
-		var n := int(v) - KFDisc.A_BLANK * since if v != null else -1
-		if n >= 0:
-			return n if n < 4 * KFDisc.A_BLANK else 0
-	return 0
+	if not under or not fr is Array:
+		return []
+	var v = fr[22][6][k]
+	var most := 4 * KFDisc.A_BLANK if int(fr[22][2]) > 0 or not (fr[10] as Array).is_empty() else 1 << 30
+	return (v if v is Array else [] if v == null else [v]).map(func(n): return 10 * int(n) - KFDisc.A_BLANK * since) \
+			.filter(func(n): return n >= 0 and n < most)
+
+
+# How long the next frame after a page or a menu stands, which frame_limit does not
+# hold: the console's drawing alone, and by it the frames after stand.
+# @port check -- the blanks from such a frame of the pass to its next, HOLD's own where the pass has none to come
+func _drawn() -> int:
+	var fr = live["frames"][mini(pass_at, live["frames"].size() - 1)] if alone.is_empty() else null
+	if not fr is Array:
+		return HOLD.DRAWN
+	var w: Array = fr[22][1]
+	for i in range(1, w.size() - 1):
+		if int(w[i]) - int(fr[22][0]) >= since - 1 and int(w[i]) - int(w[i - 1]) > HOLD.GONE_BY:
+			return clampi(int(w[i + 1]) - int(w[i]), 1, 4)
+	return HOLD.DRAWN
 
 
 # @port check -- the word the hands had on the pad at this vertical blank of it
@@ -170,8 +187,9 @@ func _begins(s: Dictionary) -> void:
 		print("DIFF " + why)
 	KFModels.told = null
 	KFModels.start()
-	_music_on()
-	_change_under(str(s["midway"]["change"]).hex_decode())
+	var change := str(s["midway"]["change"]).hex_decode()
+	_music_on(change)
+	_change_under(change)
 	_memory_as(s["midway"]["memory"])
 	KFSound.asked = null
 	var au := KFAudio.get_audio()
@@ -188,12 +206,18 @@ func _begins(s: Dictionary) -> void:
 
 
 # The level comes in without its music here; in the game that has played since the
-# change that brought the level was over, and the next one's waits for its fade.
+# change that brought the level was over, and the next one's waits for its fade. A
+# level entered anew has none in hand, and the last life's plays on till that fade:
+# the one to come stands for it, as in most deaths it is the same.
 # @port check -- the bank and the sequence of the block in hand in, and played
-func _music_on() -> void:
+func _music_on(w: PackedByteArray) -> void:
 	var au := KFAudio.get_audio()
 	au.changing = null
-	au.level_bank(KFGame.block)
+	var b := KFGame.block.duplicate()
+	for i in [3, 4]:
+		if int(b[i]) == KFLevelLoad.NOTHING:
+			b[i] = w[0x10 + i]
+	au.level_bank(b)
 	au.level_wait()
 
 
@@ -271,7 +295,7 @@ func _memory_as(w: Dictionary) -> void:
 		if i == 0 and w["left"] == null:
 			q["in"] = true                 # it waits for the frame's look
 		elif i == 0:
-			q["left"] = int(w["left"]) + KFDisc.A_BLANK      # from the pass's first blank on, which the drive has here before the pass
+			q["left"] = 10 * int(w["left"]) + KFDisc.summed(q) + KFDisc.A_BLANK      # from the pass's first blank on, which the drive has here before the pass
 
 
 # @port check -- vab_load_step for a bank's header _memory_as made: its samples, the entry after it, asked for at once

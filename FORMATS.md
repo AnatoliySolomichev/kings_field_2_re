@@ -4675,11 +4675,28 @@ primitive for primitive after words that turn between the answers, and 100
 of 100 runs on scripted words -- the answer, the words it took and the
 sounds -- `godot/menu.gd format_page` and `format_press`.
 
-Whether the BIOS makes the file on a formatted card with **no block free**
-is the BIOS's and is not known: if it does not, a full card answers 2 and
-the save asks to format it. The emulator's card 1 is such a card -- five
-saves, fifteen blocks -- so one save over a slot there settles it
-(PLAYTEST.md B18).
+On a formatted card with **no block free** the file is made all the same, for
+`FileOpen` asks for no block of it: the emulator's card 1 is such a card -- five
+saves, fifteen blocks -- and a recorded session has a save written over a slot of
+it (`20261111-190512`, frame 40947), "saving" after "yes" and no question. That is
+the emulator's own BIOS; the console's is not tried.
+
+**The card's time.** The BIOS reads and writes a card a frame of it, 128 bytes, in
+two vertical blanks, and the box stands meanwhile with everything under it. Clocked
+in the emulator over two of the recorded saves and a load, each call at its blank
+(2026-12-30):
+
+| | blanks |
+|---|---|
+| the card started, `sub_80028034` | 147 |
+| `card_state`: the wait for the event, its file made and taken away | 1, 8 and 8; with no block free 2 and 2 |
+| the directory, `firstfile` | 2 |
+| and of each of the game's saves in it, opened and its first `0x280` bytes read | 2 and 10 |
+| a save written, `0x6000` bytes | 390 |
+| read back, or loaded | 384 |
+
+So "checking memory card" stands three seconds and a half, "saving" thirteen, "loading"
+six and a half. The port has the same (`card.gd takes`), but with F4 on.
 
 **The card's boxes.** Ten builders, each a routine of its own, write their
 lines into the buffer their caller hands them: 0x1c bytes a line -- x
@@ -4721,7 +4738,7 @@ others; `godot/menu.gd card_box` is all ten.
   card file, else the emulator's first, else a new one, formatted): the
   event is always the end of the I/O -- the card never leaves the slot --
   and the file is made when the card is formatted ("MC" and its size), the
-  full card included until B18 says. A card file that is not a card is the
+  full card included. A card file that is not a card is the
   unformatted card: the save asks, "yes" writes a new card over it
   (`KFCard.format`) and saves, "no" puts up the box. `write_slot` writes on
   no unformatted card, where it used to make it blank and say nothing.
@@ -6489,7 +6506,12 @@ CLUT (0x723c, VRAM row 456), and the words' strip, 128 x 24 from v 120, at
 drawn. The port showed the whole TIM, under the first CLUT, stretched to the
 window, until 2026-12-23, behind the title's list until 2026-12-26
 (`loadscreen.gd draw_card` now, held to what `load_data_screen` hands over:
-`tools/cardq.py data_card`). Then:
+`tools/cardq.py data_card`). It stands for all that block reads, 373 blanks by the
+recordings' drive -- the archives' directories, the tables of FDAT.T's entry 97, the
+resident textures and bank, the model of the weapon in hand -- and then under
+`enter_current_level`, another 394 on level 0 until a new game's scene (the game's own
+code run from its first instruction, 2026-12-30; the port alike, where it had stood a
+second and a half: `disc.gd begins`, `crossing.gd _enters`). Then:
 
 1. "checking memory card" with no title (`sub_8002090c`, `sub_8001eb3c(9,
    ...)`), the card started, `card_state` up to ten times while it answers
@@ -8647,6 +8669,22 @@ till the read on its way is in, or till that change is over when it moves a byte
 the new one leaves (`object_trigger`; 44 and 179 blanks in two crossings walked
 back over at once); a warp, a death and a save loaded, to its end.
 
+Those three then read the level they bring in the same loop, whatever level it is:
+`level_enter_anew` and `warp_to` ask for its first three bytes anew, the picture as
+the frame before left it. A death in the sessions, 450 blanks from its last frame to the
+first of the new life, seven seconds and a half:
+
+| | blanks |
+|---|---|
+| the weapon's model, `new_character`'s `equip_weapon(0)` waiting for it (`read_entry_b(4, 0x62)`, 24 sectors); a save loaded has as much for its own (`save_loaded_fixup`) | 22 |
+| the level's own reads, 139 sectors, `res_upload_wait` and `level_load` in turn | 118 |
+| its textures, sixteen sectors every ten turns of `res_wait` | 160 |
+| the black frame, and `res_wait` for what it asked for | 18 |
+| `fade_frames`' thirty-three, of four blanks each | 132 |
+
+`warp_to` has no `res_wait` before its white frame, so the textures are still coming as
+that is drawn, and waits after it; the pads (opcode `0xeb`) wait before theirs too.
+
 **In the port**: `tools/level3d.py N` writes `worldNN.tscn` for each level it
 builds, beside the per-level data it always wrote; `godot/crossing.gd` runs the
 arm over the object's own record, and the change goes as the game's does, a step a
@@ -9102,7 +9140,11 @@ each after that                         1/150 s, 0.4
 
 So a read of one sector is over in a blank and one of two takes thirteen: level
 4's thirteen models of a sector each, one after another on the disc, are all in
-after four frames. And a bank's piece of 0x14 sectors takes 20 blanks and a
+after four frames. A plain read (type `0x10`) has its checksum taken as its last
+sector is in, before its callback and the next request (`file_checksum`,
+`0x80019b68`, five instructions a word): nine thousandths of a blank a sector, a
+tenth of one for those thirteen; the pieces of a bank and of a level's textures
+have none. And a bank's piece of 0x14 sectors takes 20 blanks and a
 fiftieth, by which it misses the fifth frame's `res_upload_spu`: six frames a piece, or
 five where that fiftieth of a blank went the other way. The figure of 16.5 had
 been fitted to the frames a thing taken waits for its model, a far read of a

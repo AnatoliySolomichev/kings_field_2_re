@@ -298,13 +298,36 @@ static func answer(event: int, fd: int) -> int:
 
 # card_state over the port's card: _card_info's event is the end of the
 # I/O -- the port's card is never out of the slot, never broken, never newly
-# put in -- and the file is made when the card is formatted. Whether the
-# BIOS makes it on a formatted card with no block free is not known (a
-# session settles it, PLAYTEST B18); the port says it does, which asks no
-# question that would format a full card.
+# put in -- and the file is made when the card is formatted, one with no block
+# free among them: a recorded save over a card of five (20261111-190512, frame
+# 40947) goes on to the write with no question, FileOpen asking for no block.
 # @port engine -- the BIOS's _card_info and FileOpen(FCREAT) over the port's card file
 static func check() -> int:
 	return answer(event, 3 if formatted(card_image()) else -1)
+
+
+# How long a box over the card stands, in vertical blanks, and the picture with it:
+# the BIOS has a frame of a card, 128 bytes, read or written in two of them. By its
+# calls, as the emulator the sessions were recorded in takes them (its Lua over two
+# of the recorded saves and a load, every call at its blank, 2026-12-30): the card
+# started 147 (sub_80028034); card_state 17, or 5 with no block free; the directory
+# 2, and of every save in it the first 0x280 bytes, 12 with its opening; a save
+# written 391 and read back 386, as one loaded is. Until then all of it was at once.
+# @port engine -- the time of the BIOS's calls over the port's card file, by the box they are made under (menu.gd)
+static func takes(box: String) -> int:
+	var c := card_image()
+	var listed := 2 + 12 * files(c).keys().filter(func(n): return str(n).begins_with(NAME)).size()
+	var asked := 5 if used_bytes(c) >= 15 * BLOCK else 17
+	match box:
+		"load_probe":
+			return 147 + listed
+		"title_probe", "save_probe":
+			return 147 + asked + listed
+		"saving":
+			return asked + 3 + 391 + 386
+		"loading":
+			return 386
+	return 0
 
 
 static var lost := 0               # the checks': so many writes refused, every other one spoilt instead

@@ -58,10 +58,9 @@ finish, none of them blocking:
   card's ten boxes are each builder's own lines (`menu.gd card_box`, held
   byte for byte to the game's own); the card's state that chooses among
   them (`card_state`, `KFCard.check`) and the format (`card_format_question`,
-  `card_format`) are in, held to the game's own. Open: whether the BIOS
-  makes `card_state`'s file on a formatted card with no block free -- if
-  not, a full card is asked to be formatted (PLAYTEST.md B18); the port says
-  it does. The title's screen is in as the game draws and runs it
+  `card_format`) are in, held to the game's own; a full card is asked no
+  question, as a recorded save has it (FORMATS.md, "The card's time"). The
+  title's screen is in as the game draws and runs it
   (`menu.gd open_title`, FORMATS.md "The title's screen"), a load that fails
   there going on as the game's does; `save_loaded_fixup` over the state the
   block left is not run there (the new character it would act on). The
@@ -1304,14 +1303,24 @@ minutes in a shop, ten blanks off. A page had taken two blanks more to go, and w
 came after it in the same frame three: its look at the pad is a blank after each frame, the
 next is drawn in that same one (`document.gd`), a hold's first frame after it stands one
 blank, `frame_limit`'s four gone by (`hold.gd`), and a conversation goes on in the blank its
-page or its menu goes (`loot.gd _page_gone`). **Left**, what the port has at once:
+page or its menu goes (`loot.gd _page_gone`). And since the same day the reads and the card
+the game waits for with the picture standing, by the drive's own time and by the card's
+(FORMATS.md, "The two worlds in between", "The card's time"; `crossing.gd _read_through`,
+`_enters`, `disc.gd stands`, `begins`, `card.gd takes`), which the port had at once:
 
-* a warp and `level_enter_anew`, whose reads the game waits out with the picture gone. The
-  fourteen deaths in the sessions stand 279 to 302 blanks from the last frame to the first of
-  the new life, five seconds, the two fades among them; the port only the fades;
-* the card: a save's write is a thousand blanks in the sessions (the "saving" box up for
-  seventeen seconds), and none in the port;
+| | the game, blanks | the port |
+|---|---|---|
+| a death, two of the sessions' | 450, 459 | 452, 460 |
+| a save read off the card and its level | 2764 | 2756 |
+| a save written | 1292 | 1282 |
+| `warp_to`, to another level and on its own (no session has one: the game's own code called from a session's moment) | 539, 493; 171 | 539, 493; 169 |
+| "Data Loading", before the title's screen and after a new game's answer till its scene (the game's own code from its first instruction) | 373; 394 | 375; 395 |
+
+**Left**:
+
 * a movie, which the check has over at once and a player does not;
+* a change of level still under way as a death, a load or a warp begins, which they wait out
+  first (`crossing.gd _waited_out`);
 * the console's own work: its logic and its drawing come to the drive one to two and a half
   blanks into a frame, the port at its beginning, so a thing taken may wait for its model a
   frame less. The check is told (`KFDisc.into`), a player is not.

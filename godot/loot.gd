@@ -2662,7 +2662,7 @@ func _carry(d) -> void:
 	KFInfo.note("pad: slot %d into level %d" % [int(d["slot"]), int(d["lock"])])
 	var cr := get_node_or_null("../Crossing")
 	if cr:
-		cr.warp(KFWarps.plan(d, KFGame.block, player.pitch))
+		cr.warp(KFWarps.plan(d, KFGame.block, player.pitch).merged({"pad": true}))
 
 
 # world_slide: the player, and by as much every live effect and creature, so

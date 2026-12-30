@@ -37,17 +37,19 @@ var video: VideoStreamPlayer
 var started := false
 var card: Control
 var card_frames := 0
+var reads := false                 # the level is being read under the card
 
-# The port has nothing to load, so the card would flash by. Ninety frames is
-# this port's, not the game's: there the card stays up for as long as the CD
-# takes.
+# Where the reads have no time of their own -- with F4 on, in the checks -- the
+# card would flash by. Ninety frames is this port's; in the game, and in the port
+# since 2026-12-30, it stands for as long as the CD takes, six seconds for the
+# first level behind the six before the title's screen (loadscreen.gd).
 const CARD_FRAMES := 90
 
 
 # @orig game:0x80014ddc game_main+0x208  status:verified -- a new game's music paused before its scene (cue_sound), as the PAUSE screen's: tools/routines.py opening_music_cases, 100 of 100 runs of the game's own stretch over the music byte, the word and the branch strewn; the self-test
 # @orig game:0x80014e4c game_main+0x278  status:verified -- the guard bne $s1, 1, so on a new game only: cutscene_number 3, cutscene_record, then 0x80061bc4 -> str_play: which movie by the record it leaves, or none, in the game's own run whole, tools/worldframe.py --only start, 84 of 84 games begun (50 new, 34 off a card)
 # @orig game:0x80061bc4 sub_80061bc4  status:verified -- a bare call of str_play, the same check
-# @orig game:0x8003c9dc load_data_screen  status:transcribed -- LOAD.MSG read and drawn as its two quads (loadscreen.gd draw_card, verified); the read itself is Godot's, and how long the card stands -- in the game as long as the CD takes -- the port's CARD_FRAMES
+# @orig game:0x8003c9dc load_data_screen  status:transcribed -- LOAD.MSG read and drawn as its two quads (loadscreen.gd draw_card, verified); the read itself is Godot's, and the card stands as long as the drive takes (loadscreen.gd, crossing.gd _enters)
 # @orig game:0x80060d20 str_play  status:transcribed -- which movie (build_str_name is a label inside it), streamed to its end by Godot's VideoStreamPlayer, no button read; the skip only with F4 (IMPROVEMENTS.md 2)
 func _ready() -> void:
 	# game_main's $s1: read_overlay_arg2 answered -1 -- NEW, or CONTINUE
@@ -66,8 +68,10 @@ func _ready() -> void:
 	if KFGame.side_by_side() or not due or (not ResourceLoader.exists(path) and not has_card):
 		queue_free()
 		return
-	_music(false)
-	KFModels.film(0, true)
+	reads = KFDisc.timed and not KFGame.enhanced
+	if not reads:
+		_music(false)
+		KFModels.film(0, true)
 	layer = 10
 	var back := ColorRect.new()
 	back.color = Color.BLACK
@@ -85,6 +89,8 @@ func _ready() -> void:
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_top = -22
+	hint.name = "Hint"
+	hint.visible = false                # with the movie, not over the card
 	add_child(hint)
 	if has_card:
 		card = Control.new()
@@ -92,10 +98,11 @@ func _ready() -> void:
 		card.anchor_bottom = 1.0
 		card.draw.connect(_draw_card)
 		add_child(card)
-		card_frames = CARD_FRAMES
+		card_frames = 1 if reads else CARD_FRAMES
 		video.visible = false
 	else:
 		video.play()
+		hint.visible = true
 		started = true
 	# The world runs on behind the movie in the game too, but the player should
 	# not be walking about during it.
@@ -104,13 +111,20 @@ func _ready() -> void:
 		p.set_process(false)
 
 
-# @port engine -- the card's 90 frames, then the movie to its end. GAME.EXE's
+# @port engine -- the card while the level is read, or its 90 frames, then the movie to its end. GAME.EXE's
 # str_play reads no button -- of the 124 routines it reaches only
 # clear_movement_state touches `buttons`, to mask it, and none calls PadRead --
 # so the game's movies play out; with F4 on (KFGame.enhanced, IMPROVEMENTS.md
 # 2) START, a face button or Escape skips it, OPEN.EXE's play_movie rule
 func _process(_dt: float) -> void:
 	KFPad.poll()
+	if reads:
+		var cr := get_node_or_null("../Crossing")
+		if cr != null and not cr.rounds.is_empty():
+			return                      # enter_current_level, the card up yet
+		reads = false
+		_music(false)
+		KFModels.film(0, true)
 	if card_frames > 0:
 		# load_data_screen goes up first; the movie only follows it.
 		card_frames -= 1
@@ -120,6 +134,7 @@ func _process(_dt: float) -> void:
 				card = null
 			if video.stream:
 				video.visible = true
+				get_node("Hint").visible = true
 				video.play()
 				started = true
 			else:

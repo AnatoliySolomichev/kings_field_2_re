@@ -22,6 +22,7 @@ const PATIENCE := 60                # the frames past a pass's last stroke befor
 const NEAR := 0x100                 # a creature so far from the game's own is out of its place
 const OWN_WAY := 150                # the passes apart after which it is put back, ten seconds
 const END := -2                     # told to go: the tool is stopped, and a Godot out of a snap takes no signal
+const GONE := 1 << 30               # no emulator, or none any more: the port goes on by itself
 
 var told_by := ""                   # the emulator's line of every frame (emu/kfrec.lua live)
 var at_frame := -1                  # the recording's frames gone by here
@@ -80,15 +81,17 @@ func _take_ahead() -> void:
 	ahead = {}
 
 
-# @port check -- the emulator's frame, -1 before its first, END when it is all over
+# @port check -- the emulator's frame, -1 before its first, GONE when there is none, END when it is all over
 func _emulators() -> int:
 	if told_by == "":
-		return 1 << 30
+		return GONE
 	var f := FileAccess.open(told_by, FileAccess.READ)
 	if f != null:
 		var head := f.get_buffer(12).get_string_from_ascii().get_slice(" ", 0)
 		if head == "end":
 			return END
+		if head == "gone":
+			return GONE
 		if head.is_valid_int():
 			seen = int(head)
 			return seen
@@ -119,7 +122,7 @@ func _process(dt: float) -> bool:
 		OS.delay_msec(2)
 		return false
 	paused = false
-	if told_by != "" and theirs <= at_frame:      # level with it: no quicker than the console
+	if told_by != "" and (theirs <= at_frame or theirs == GONE):      # level with it, or alone in its window: no quicker than the console
 		while Time.get_ticks_usec() - last < 16600:
 			OS.delay_usec(500)
 	last = Time.get_ticks_usec()

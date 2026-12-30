@@ -75,8 +75,8 @@ def stopped(fr, live):
     end in an exception of its own, its window still up."""
     try:
         with open(live) as f:
-            n = int(f.read(12).split()[0])
-        return n + 1 < len(fr) and time.time() - os.path.getmtime(live) > 20 + 3 * (fr[n + 1]["vblank"] - fr[n]["vblank"]) / 60
+            n = int(f.read(12).split()[0])       # frame n is fr[n - 1]
+        return 0 < n < len(fr) and time.time() - os.path.getmtime(live) > 20 + 4 * (fr[n]["vblank"] - fr[n - 1]["vblank"]) / 60
     except (OSError, ValueError, IndexError):
         return False
 
@@ -85,6 +85,7 @@ def emulator(s, keys, until, live, quiet):
     """The emulator in a window over the session, in a group of its own: from each keyframe to the next, for over a
     longer way it may leave the recording."""
     os.setsid()
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)        # main's own is not for this one
     os.environ["KF_LIVE"] = live
     start, fr = {t[0]: t[1] for t in playlog.keys(s)}, playlog.frames(s)
     for k, end in zip(keys, [start[k] for k in keys[1:]] + [until]):
@@ -93,6 +94,8 @@ def emulator(s, keys, until, live, quiet):
         except SystemExit as e:              # it stood, and was ended before its report
             said = str(e)
         print(said.rstrip().rpartition("\n")[2], flush=True)
+    with open(live, "w") as f:               # the port plays the rest by itself
+        f.write("gone")
 
 
 def main(argv):
@@ -126,6 +129,8 @@ def main(argv):
                             + ["--script", "res://beside.gd", "--", *files], env=dict(os.environ, KF_LIVE="" if a.alone else live),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     emu = None
+    for stop in (signal.SIGINT, signal.SIGTERM):     # begun in the background it is told by either
+        signal.signal(stop, signal.default_int_handler)
     try:
         for line in port.stdout:
             if line.startswith("READY"):

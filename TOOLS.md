@@ -2861,7 +2861,7 @@ side of a keyframe's five minutes is made while the one before it plays, unless
 gone for a few seconds, while the port goes on without a stop: over a longer way
 it may leave the recording, or end in an exception with the window still up. One that
 stands far longer than the player did is ended, and the next keyframe is its
-next. The two together take a core and a half and a gigabyte. Ctrl-C ends both, the
+next; after its last the port plays the rest by itself, sixty blanks a second. The two together take a core and a half and a gigabyte. Ctrl-C ends both, the
 port by a word in `live.txt`, for a Godot out of a snap takes no signal.
 
 What follows is the older way, by hand, with `bp16.lua`, which compares the
@@ -3895,8 +3895,8 @@ on from there with the program itself, `game_main`'s loop with its drawing, its
 menus and its reads off the disc's image, 25 to 90 ms a frame, and gives every
 call of `PadRead` the word the recording has for it. What has to be made up is
 time: a vertical blank every 282 199 instructions (the emulator's 263 lines of 2146
-cycles, two an instruction) and the drive (FORMATS.md, "The drive's time"). With
-those the frames after a keyframe are the recording's own to the last bit of
+cycles, two an instruction), the drive (FORMATS.md, "The drive's time") and the memory
+card ("The card's time"; `tools/memcard.py Bios`). With those the frames after a keyframe are the recording's own to the last bit of
 its record: the calls of the pad, `rand`, the place, the HP and the hashes of the
 objects, the creatures, the effects, the player, the state block and the grid --
 through a change of level too, and most of the five minutes to the next keyframe.
@@ -3928,13 +3928,15 @@ menu one by one. Here (`godot/livecheck.gd`) it has the scene as a player has it
 at its own `_process` sixty times a second (`--fixed-fps 60`, so as fast as the
 machine runs it), its own heap of models, its own disc, and of the recording only what
 the hands did: each word of the pad at the vertical blank the game had it, and a pass
-begun when the game's was, for how long a frame takes to draw is the console's.
+begun when the game's was, for how long a frame takes to draw is the console's -- and
+so is when in the pass its loop came to the drive, which is given with it, to a hundredth
+of a blank: what it asked for, its look at what was in, the drawing of the objects.
 After each pass it is held to the game's tables as before, and through a change of
 level too, with `level_load`'s own words. What the game's side has no passes of -- a
 save read, a death -- the port goes through by itself on the same words, and is held
 to where the game comes out: the level, the place, the facing, the HP. Not counted against it, and said apart, is a
-pass in which nothing but the bit of an object drawn (+3's 0x80) differs: its model
-came a frame sooner or later than there. This is the check that sees what is
+pass in which nothing but the bit of an object drawn (+3's 0x80) differs: two things of
+one model, whose read ended between the game's looks for the one and the other. This is the check that sees what is
 between the frames: the frame after a hold a blank short, and the drive's time,
 were found by it.
 

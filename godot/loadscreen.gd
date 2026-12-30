@@ -40,6 +40,8 @@ static var card_pages := {}        # the two pictures, once read
 
 var shell: Node
 var menu: KFMenu
+var stands := 0.0                  # the blanks the card stands for the game's reads yet
+var card_in := 0.0                 # and of those the ones it is up for: LOAD.MSG is read before them
 
 
 # @port engine -- game_main's order: its block, then the title's screen put up, the menu's node over the "Data Loading" card, read_overlay_arg2's screen in it
@@ -55,7 +57,12 @@ func _ready() -> void:
 	# beside the screen, not in it: the menu scales itself to the window --
 	# deferred, the screen's parent being busy while this comes up
 	shell.screen.get_parent().add_child.call_deferred(menu)
-	_open.call_deferred()
+	if KFDisc.timed and not KFGame.enhanced:
+		card_in = float(KFDisc.begins(false)) / KFDisc.A_BLANK
+		stands = card_in + float(KFDisc.begins(true)) / KFDisc.A_BLANK
+		KFCrossing._ahead(KFGame.scene_of(KFGame.current_level()))      # a new game's world, read under it
+	else:
+		_open.call_deferred()
 	queue_redraw()
 
 
@@ -68,9 +75,20 @@ func _open() -> void:
 	menu.open_title(int(shell.overlay_arg2), _enter)
 
 
-# @port engine -- the pad read once a rendered frame, for the menu's latch
-func _process(_dt: float) -> void:
+# init_level_state's reads take six seconds, the card standing, before
+# read_overlay_arg2 is asked (KFDisc.begins); with F4 on nothing is waited for
+# (IMPROVEMENTS.md 6). Until 2026-12-30 its box came at once.
+# @port engine -- the pad read once a rendered frame, for the menu's latch, and the time of the reads before it
+func _process(dt: float) -> void:
 	KFPad.poll()
+	if stands <= 0.0:
+		return
+	var up := stands <= card_in
+	stands = 0.0 if KFGame.enhanced else stands - 60.0 * dt
+	if up != (stands <= card_in):
+		queue_redraw()
+	if stands <= 0.0:
+		_open()
 
 
 # game_main's block of initialisation, of what the port keeps: the level
@@ -172,13 +190,14 @@ func _enter(slot: int, f: Dictionary) -> void:
 		return
 	KFTalk.load_level(0)                  # a new game: story_flags + 9 set (0x80014ea4)
 	KFTalk.flags[9] = 1
-	get_tree().change_scene_to_file(KFGame.scene_of(KFGame.current_level()))
+	get_tree().change_scene_to_packed(KFCrossing.brought(KFGame.scene_of(KFGame.current_level())))
 
 
 # @port engine -- what read_overlay_arg2's screen stands over: the "Data Loading" card load_data_screen put up, or black
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 240), Color.BLACK)
-	draw_card(self, Vector2(640, 240))
+	if stands <= card_in:
+		draw_card(self, Vector2(640, 240))
 
 
 # load_data_screen's two quads (0x8003cacc, 0x8003cb18), each sub_8003c868's

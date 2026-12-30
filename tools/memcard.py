@@ -160,23 +160,35 @@ class Bios:
     under tools/mipsrun.py: open, close, read, write, erase, format, firstfile
     and nextfile, _card_info's answer (`event`, card_event_wait's), and the
     library's string routines beside them, which are the BIOS's too. A file
-    made takes the first free blocks in the directory's order, chained; that a
-    formatted card with no block free still makes card_state's TEMP is taken as
-    the port has it (PLAYTEST B18)."""
+    made takes the first free blocks in the directory's order, chained; a
+    formatted card with no block free still makes card_state's TEMP, as the
+    recorded save over a full one has it (20261111-190512, frame 40947). `takes` is told how many vertical blanks a
+    call stands: the BIOS has a frame of a card, 128 bytes, read or written in
+    two, and its files' calls look at the directory (clocked in the emulator over
+    three of the recorded saves and loads, 2026-12-30)."""
 
-    def __init__(self, cpu, image, event=0, buffer=0x801F0000):
-        self.image, self.event, self.at, self.fds, self.lost = bytearray(image), event, 0, {}, 0
-        self.buffer = buffer
-        for a, fn in ((0x80028034, self.start), (0x80028090, lambda c: 0), (0x80028C98, lambda c: self.event), (0x80028D0C, lambda c: 0), (0x80061BE4, lambda c: 0),
+    def __init__(self, cpu, image, event=0, buffer=0x801F0000, takes=lambda blanks: None):
+        self.image, self.event, self.at, self.fds, self.lost, self.made = bytearray(image), event, 0, {}, 0, False
+        self.buffer, self.takes = buffer, takes
+        for a, fn in ((0x80028034, self.start), (0x80028090, lambda c: 0), (0x80028C98, self.wait), (0x80028D0C, lambda c: 0), (0x80061BE4, lambda c: 0),
                       (0x80079600, self.first), (0x80079570, self.next), (0x800795E0, self.open), (0x80079320, lambda c: 0),
-                      (0x80079590, self.read), (0x80079330, self.write), (0x80079350, lambda c: 1), (0x80079370, self.format),
+                      (0x80079590, self.read), (0x80079330, self.write), (0x80079350, self.erase), (0x80079370, self.format),
                       (0x80079650, self.memset), (0x80079660, self.strcat), (0x800796A0, self.strcpy),
                       (0x800796B0, self.strncmp), (0x800796D0, self.atoi)):
             cpu.hooks[a] = fn
 
     def start(self, c):
+        self.takes(147)
         c.wr(c.r[28] + 0x1B4, 4, self.buffer)
         return 0
+
+    def wait(self, _c):
+        self.takes(1)
+        return self.event
+
+    def erase(self, _c):
+        self.takes(8 if self.made else 4)
+        return 1
 
     def formatted(self):
         return self.image[:2] == b"MC"
@@ -192,6 +204,7 @@ class Bios:
         return out
 
     def first(self, c):
+        self.takes(2)
         self.at = 0
         return self.next(c, c.r[5])
 
@@ -210,7 +223,9 @@ class Bios:
         if mode & 0x200:
             blocks = mode >> 16
             free = [i for i in range(1, 16) if struct.unpack_from("<I", self.image, i * FRAME)[0] & 0xF0 == 0xA0]
-            if not self.formatted() or have or len(free) < blocks:
+            self.made = self.formatted() and not have and len(free) >= blocks
+            self.takes(8 if self.made else 2)
+            if not self.made:
                 return 0xFFFFFFFF
             for k, i in enumerate(free[:blocks]):
                 state = FIRST if k == 0 else LAST if k == blocks - 1 else MIDDLE
@@ -218,6 +233,7 @@ class Bios:
                 self._frame(i, f + (name if k == 0 else b""))
                 self.image[i * BLOCK:(i + 1) * BLOCK] = bytes(BLOCK)
             return 2
+        self.takes(2)
         if have is None:
             return 0xFFFFFFFF
         self.fds[3] = have
@@ -231,12 +247,14 @@ class Bios:
         self.image[i * FRAME:(i + 1) * FRAME] = f + bytes([x])
 
     def read(self, c):
+        self.takes(2 * c.r[6] // FRAME)
         i, _state, size, _next, _name = self.fds[c.r[4]]
         data = b"".join(self.image[b * BLOCK:(b + 1) * BLOCK] for b in self._chain(i))[:size][:c.r[6]]
         put(c, c.r[5], data)
         return len(data)
 
     def write(self, c):
+        self.takes(2 * c.r[6] // FRAME + 6)
         if self.lost:                              # a write a bad card spoils, or refuses
             self.lost -= 1
             if self.lost % 2 == 0:

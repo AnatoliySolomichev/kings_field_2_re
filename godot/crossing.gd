@@ -98,6 +98,8 @@ func _ready() -> void:
 		if typeof(d) == TYPE_ARRAY:
 			trig = d
 	KFAudio.get_audio().acts = _acted
+	var enters: KFLevelLoad = null
+	KFDisc.stands = 0                          # what the player coming in took up was waited for before its level (player.gd _dying, menu.gd _answer)
 	var goes := on_its_way()                   # the change that brought it goes on, the block in hand the last level's till its end
 	if goes == null and (KFGame.block.is_empty() or int(KFGame.block[1]) != lv):
 		KFGame.block = own_block(lv, trig)
@@ -109,11 +111,13 @@ func _ready() -> void:
 	elif not block_asked.is_empty():
 		KFAudio.get_audio().level_bank(KFGame.block, block_asked)
 	else:                                      # as a game begins: all five loaded
-		var c := KFLevelLoad.new()
-		c.hand = KFLevelLoad.block_of(KFGame.block)
-		c.enter()
-		KFAudio.get_audio().level_bank(c.hand)
-		KFAudio.get_audio().level_wait()       # enter_current_level waits the whole change out
+		enters = KFLevelLoad.new()
+		enters.hand = KFLevelLoad.block_of(KFGame.block)
+		if not place_back or not KFDisc.timed or KFGame.enhanced:
+			enters.enter()
+			KFAudio.get_audio().level_bank(enters.hand)
+			KFAudio.get_audio().level_wait()   # enter_current_level waits the whole change out
+			enters = null
 	bank_late = false
 	block_asked = []
 	_vram_in(lv)
@@ -149,6 +153,19 @@ func _ready() -> void:
 	elif leaving:
 		KFGame.modal = false
 	leaving = false
+	if enters != null:
+		_enters(enters)
+
+
+# enter_current_level's wait, as a game begins on the title: the level is up here,
+# and what the game draws of it waits for its reads, "Data Loading" or the box of the
+# save's own standing meanwhile; then the new game's scene and the fade back.
+# @port engine -- the level's whole change read with the picture standing
+func _enters(c: KFLevelLoad) -> void:
+	c.entering()
+	_waits_for(c, 0, -1, func():
+		KFGame.modal = true
+		pace.rest())
 
 
 # A level coming in: its retexNN.json, and what VRAM holds under its own
@@ -520,8 +537,9 @@ static var bared := false              # the menu's frame without the panel has 
 static var picture: CanvasLayer = null # that frame, once the world it was of is gone
 
 
+# `whole`, over the panel too: nothing is opened on it, as the menu is on the other.
 # @port engine -- the screen as it stands over the next world, till that draws a frame of its own (player.gd _render_frame)
-func _keep_picture() -> void:
+func _keep_picture(whole := false) -> void:
 	let_go()
 	var img: Image = null if DisplayServer.get_name() == "headless" else get_viewport().get_texture().get_image()
 	if img == null or img.is_empty():
@@ -531,7 +549,7 @@ func _keep_picture() -> void:
 	on.set_anchors_preset(Control.PRESET_FULL_RECT)
 	on.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture = CanvasLayer.new()
-	picture.layer = 0
+	picture.layer = 9 if whole else 0
 	picture.add_child(on)
 	get_tree().root.add_child(picture)
 
@@ -744,7 +762,9 @@ func _retextured(e: int) -> void:
 # in hand leaves (gone_through).
 # Both its callers are inside player_controller, whose frame goes on on the
 # level it brings: it is held where it stands (player.gd _held), and _process
-# makes the change.
+# makes the change. The picture stands through the reads, five seconds of a death
+# or a save loaded with the fades among them (_read_through); until 2026-12-30 the
+# port had the level at once.
 # @port engine -- a level to be entered anew, once the frame that asks is held
 static func enter_anew(b: Array) -> void:
 	anew_due = b
@@ -764,6 +784,12 @@ func _anew(b: Array) -> void:
 	block_asked = c.pending
 	bank_late = true
 	KFModels.leave(int(c.hand[0]) if c.hand[0] != KFLevelLoad.NOTHING else int(KFGame.block[0]))    # sub_800290d8
+	var nothing := range(5).map(func(_i): return KFLevelLoad.NOTHING)
+	_read_through(2, nothing, [int(b[0]), int(b[1]), int(b[2])], 2, _anew_in.bind(b, stood))
+
+
+# @port engine -- and the reads over, the world changed
+func _anew_in(b: Array, stood: bool) -> void:
 	KFGame.block = KFLevelLoad.block_of(b)
 	if stood and int(b[0]) != KFGame.level:
 		gone_through(KFGame.level)
@@ -774,8 +800,53 @@ func _anew(b: Array) -> void:
 	clear_back = false
 	_effects_over(get_node_or_null("../Effects"), Vector3i.ZERO)
 	leaving = true
+	KFGame.modal = true
 	KFInfo.note("the level entered anew: block %s" % str(KFGame.block))
-	get_tree().change_scene_to_file(KFGame.scene_of(int(b[0])))
+	_go(KFGame.scene_of(int(b[0])))
+
+
+# A level's own three read with the picture standing, as level_enter_anew, warp_to
+# and the pads have it: res_upload_wait and level_load round and round, a first
+# time for a change under way, then res_wait for what is still on its way, the
+# textures, and `after` it so many blanks (a VSync(2)); -1, no res_wait there: the
+# first frame of the fades back is drawn first, and that waits (_settled). No world
+# is stood up by it: `then` brings it. What the picture stood for before that, a
+# weapon's model read into the hand, is waited out with it.
+# @port engine -- object_trigger's change of the first three bytes and its reads, with no world's part in it
+func _read_through(first: int, hand: Array, three: Array, after: int, then: Callable) -> void:
+	var c := KFLevelLoad.new()
+	c.hand = hand
+	c.trigger(three + [KFLevelLoad.KEEP, KFLevelLoad.KEEP], shift_bytes(null))
+	var own := int(three[0]) == KFLevelLoad.KEEP     # the level in hand's textures alone
+	var goes := func():
+		if own:
+			_retextured(int(three[2]))
+		then.call()
+	if c.busy == 0 or not KFDisc.timed or KFGame.enhanced:
+		goes.call()
+		return
+	if not own:
+		_ahead(_scene_of(c))
+	_waits_for(c, first, after, goes)
+
+
+# @port engine -- the reads of a change waited out with the picture standing, level_load's machine at them and nothing of the world acted
+func _waits_for(c: KFLevelLoad, first: int, after: int, then: Callable) -> void:
+	var au := KFAudio.get_audio()
+	var goes := func():
+		au.acts = _acted
+		then.call()
+	if picture == null:
+		_keep_picture(true)            # a death's black, a warp's white: the next world draws the frame after it
+	au.acts = Callable()
+	au.changing = c
+	first += KFDisc.stands
+	KFDisc.stands = 0
+	_round_and_round(first, true, func(): return au.changing == null and (after < 0 or au.disc.ring.is_empty()), func():
+		if after > 0:
+			_round_and_round(after, false, func(): return true, goes)
+		else:
+			goes.call())
 
 
 # warp_to and level_enter_anew wait out a change under way before they load a
@@ -847,7 +918,7 @@ func warp(plan: Dictionary) -> void:
 	scene_held = true                      # warp_to returns into the frame it was called from
 	if out.is_empty() and bool(plan["same"]):
 		_jump(plan)
-		scene_held = fade_then != ""
+		scene_held = fade_then != "" or not rounds.is_empty()
 		return
 	fade_plan = plan
 	if not bool(plan["same"]) and KFDisc.timed:
@@ -1018,9 +1089,11 @@ func _fade(runs: Array, then: String) -> void:
 func _fading(dt: float) -> void:
 	for _i in pace.due(dt):
 		if not fades.is_empty():
+			if fade_black and int(fades[0][1]) < 0xFF:
+				fade_black = false
+				if not _settled():
+					return
 			var f: Array = fades.pop_front()
-			if fade_black and int(f[1]) < 0xFF:
-				_settled()
 			fade_black = int(f[1]) == 0xFF
 			KFGame.screen_fade(int(f[0]), int(f[1]), int(f[2]), int(f[3]))
 			if player != null:
@@ -1044,16 +1117,17 @@ func _fading(dt: float) -> void:
 					KFGame.leave(get_tree(), int(fade_plan.get("word", 0)))
 			"clear":
 				KFGame.screen_fade(0xFF, 0, 0, 0)
-		if movie == null and fade_then == "":
+		if movie == null and fade_then == "" and rounds.is_empty():
 			scene_held = false
 		return
 
 
 # What the black frame's own render_frame asked of the disc, waited for before
 # the world is faded back: game_main's start, level_enter_anew and warp_to
-# each call res_wait there, so the models in view are in and drawn.
-# @port engine -- render_walk's marks for the view stood in, then res_wait
-func _settled() -> void:
+# each call res_wait there, so the models in view are in and drawn. The black, or a
+# warp's white, stands meanwhile, and the next frame is drawn as it ends.
+# @port engine -- render_walk's marks for the view stood in, then res_wait; whether the fade goes on at once
+func _settled() -> bool:
 	var an := get_node_or_null("../Actors")
 	if an != null:
 		an.render_step()
@@ -1061,10 +1135,17 @@ func _settled() -> void:
 	if wk != null:
 		wk.cull()
 		wk.keep_models()
-	KFAudio.get_audio().disc.wait()
+	var disc = KFAudio.get_audio().disc
+	if not KFDisc.timed or KFGame.enhanced or disc.ring.is_empty():
+		disc.wait()
+		return true
+	_round_and_round(0, false, func(): return disc.ring.is_empty(), func():
+		KFGame.modal = true
+		pace.rest())
+	return false
 
 
-# @port engine -- the player put down where warp_to's plan says, and its fades back
+# @port engine -- warp_to's change of level, or its own level's textures again, read with the picture standing, and then the rest of it
 func _jump(plan: Dictionary) -> void:
 	var lv := int(plan["level"])
 	var stood := true
@@ -1072,6 +1153,16 @@ func _jump(plan: Dictionary) -> void:
 	if on_its_way() != null or not asked.is_empty():      # the level in hand another than as the warp was asked for
 		stood = _waited_out()
 		same = stood and int(KFGame.block[0]) == lv
+	if not same:
+		KFModels.leave(int(KFGame.block[0]))
+	_read_through(2, KFLevelLoad.block_of(KFGame.block), [KFLevelLoad.KEEP, KFLevelLoad.KEEP, lv] if same else [lv, lv, lv],
+			0 if plan.get("pad", false) else -1, _jump_in.bind(plan, same, stood))
+
+
+# @port engine -- the player put down where warp_to's plan says, and its fades back
+func _jump_in(plan: Dictionary, same: bool, stood: bool) -> void:
+	var lv := int(plan["level"])
+	KFGame.modal = false
 	var p: Array = plan["pos"]
 	var at := Vector3i(int(p[0]), int(p[1]), int(p[2]))
 	var back: Array = plan.get("back", [])
@@ -1120,6 +1211,7 @@ func _jump(plan: Dictionary) -> void:
 			return
 		if not back.is_empty() or clear:
 			_fade(back, "clear" if clear else "")
+		scene_held = fade_then != ""
 		return
 	load_from = Vector3i(player.gx, player.gy, player.gz)
 	player.carry_over(at)
